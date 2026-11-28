@@ -6658,8 +6658,9 @@ mark[data-color],
 .checkbox-label:has(> span > small) {
   align-items: flex-start;
 }
+/* Centred on the first line (#677); the box shares the label's font. */
 .checkbox-label:has(> span > small) > input {
-  margin-top: 3px;
+  margin-top: calc((1lh - 16px) / 2);
 }
 .checkbox-label > span:has(> small) {
   display: grid;
@@ -9591,12 +9592,6 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .configurable-table td:first-child {
   min-width: 0;
 }
-.configurable-table .selection-cell {
-  width: 42px;
-  min-width: 42px;
-  padding: 10px;
-  text-align: center;
-}
 .selection-cell input {
   width: 16px;
   height: 16px;
@@ -10078,11 +10073,17 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   min-width: 76px;
   padding: 5px;
 }
+/* Header and rows share this structure (handle or its spacer, checkbox),
+   so "select all" stands right above the rows' checkboxes (#676). */
 .row-selection-controls {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
+}
+.row-order-handle-spacer {
+  flex-shrink: 0;
+  width: 30px;
 }
 .row-order-handle {
   color: var(--muted);
@@ -19882,8 +19883,8 @@ label.task-due {
   text-decoration: line-through;
 }
 .my-tasks-group li input[type="checkbox"] {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   accent-color: var(--blue);
 }
 /* The state of a task in progress, deferred or cancelled (#201). */
@@ -26309,9 +26310,10 @@ h3 .block-reactions {
   gap: 4px 10px;
   font-size: var(--text-md-plus);
 }
+/* Centred on the title's first line (line-height 1.4, below; #677). */
 .my-tasks-group li.my-record > input[type="checkbox"] {
   align-self: start;
-  margin-top: 2px;
+  margin-top: calc((1.4em - 16px) / 2);
 }
 .my-record-main {
   display: grid;
