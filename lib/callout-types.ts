@@ -1,13 +1,16 @@
 import type { CalloutType } from "./document-schema";
 
 type T = (de: string, en: string) => string;
-// Names of the five callout kinds (GitHub alerts), for menus and slash commands.
+// Names of the five callout kinds (GitHub alerts), for menus and slash
+// commands, and the title line of a callout (lib/content-labels.ts, #695).
+// Keys of their own: the terms of GitHub's alerts, apart from "Note" (a
+// note one writes) or "Warning" (a status).
 export const calloutLabels = (t: T): Record<CalloutType, string> => ({
-  note: t("Hinweis", "Note"),
-  tip: t("Tipp", "Tip"),
-  important: t("Wichtig", "Important"),
-  warning: t("Warnung", "Warning"),
-  caution: t("Achtung", "Caution"),
+  note: t("Hinweis", "Note||callout"),
+  tip: t("Tipp", "Tip||callout"),
+  important: t("Wichtig", "Important||callout"),
+  warning: t("Warnung", "Warning||callout"),
+  caution: t("Achtung", "Caution||callout"),
 });
 export const calloutDescriptions = (t: T): Record<CalloutType, string> => ({
   note: t("Nützliche Information", "Useful information"),

@@ -11,7 +11,6 @@ import { rememberLocale } from "@/lib/user-locale";
 import { requestLocale } from "@/lib/i18n-server";
 import { AppEntry } from "@/components/app-entry";
 import { phoneUserAgent } from "@/lib/start-screen";
-import { MaintenanceBanner } from "@/components/maintenance-banner";
 import { MoveBanner } from "@/components/move-banner";
 import { readOnlyState } from "@/lib/instance-read-only";
 import { redirect } from "next/navigation";
@@ -79,11 +78,12 @@ export default async function Home({
   const startGate = initial.startScreen === "capture" && !invite && !join && !useTemplate && phoneUserAgent(head.get("user-agent"), head.get("sec-ch-ua-mobile"));
   return (
     <>
-      {/* A scheduled maintenance announced in Administration → Operations. */}
       <MoveBanner initial={move} poll />
-      <MaintenanceBanner initial={await maintenanceNotice()} />
       <AppEntry
         startGate={startGate}
+        // A scheduled maintenance announced in Administration → Operations:
+        // a bar in the page above the top bar (#683).
+        maintenance={await maintenanceNotice()}
         initial={initial as never}
         inviteResult={invite ? (invited ? "accepted" : "invalid") : undefined}
         joinResult={joined ? (joined.status === "refused" ? joined.reason : joined.status) : undefined}

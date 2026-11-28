@@ -1,7 +1,6 @@
 /* The page break block (#216, lib/page-break-node.ts): a dashed line with
    its name on screen; in print only the break itself. */
 .page-break {
-  --page-break-label: "Page break";
   position: relative;
   height: 0;
   margin: 22px 0;
@@ -9,17 +8,10 @@
   border-top: 1px dashed var(--border);
   user-select: none;
 }
-:lang(de) .page-break {
-  --page-break-label: "Seitenumbruch";
-}
-:lang(fr) .page-break {
-  --page-break-label: "Saut de page";
-}
-:lang(zh) .page-break {
-  --page-break-label: "分页符";
-}
+/* The name in the page's language: --page-break-label on the root, from
+   the translations (lib/content-labels.ts, app/layout.tsx, #695). */
 .page-break::after {
-  content: var(--page-break-label);
+  content: var(--page-break-label, "Page break");
   position: absolute;
   top: 0;
   left: 50%;

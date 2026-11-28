@@ -11,7 +11,12 @@
 //   assertive for errors, so screen readers announce every toast.
 // - On phones the toast sits above the tab bar and the safe area
 //   (app/globals.css, .toast).
+// - Rendered into <body>, outside the workspace shell (#683): the shell is
+//   inert while presenting or switching workspaces, and the toast stays
+//   readable and clickable above the presentation and the viewers
+//   (--z-toast); into the element shown full screen while there is one.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { ArrowCounterClockwise, Check, WarningCircle, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -84,6 +89,15 @@ export function Toaster() {
   const toast = useSyncExternalStore(subscribe, currentToast, () => null);
   const ref = useRef<HTMLDivElement>(null);
   const [paused, setPaused] = useState(false);
+  // Where it is rendered: <body>, or the element shown full screen (the
+  // presentation) – the top layer covers everything outside it.
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => {
+    const place = () => setHost(document.fullscreenElement ?? document.body);
+    place();
+    document.addEventListener("fullscreenchange", place);
+    return () => document.removeEventListener("fullscreenchange", place);
+  }, []);
   // The timer: restarts for each toast, waits while paused.
   useEffect(() => {
     if (!toast || paused) return;
@@ -165,7 +179,8 @@ export function Toaster() {
       </button>
     </div>
   );
-  return (
+  if (!host) return null;
+  return createPortal(
     <>
       <div className="toast-live" role="status" aria-live="polite" aria-atomic="true">
         {toast && toast.tone !== "error" ? body : null}
@@ -173,6 +188,7 @@ export function Toaster() {
       <div className="toast-live" role="alert" aria-live="assertive" aria-atomic="true">
         {toast && toast.tone === "error" ? body : null}
       </div>
-    </>
+    </>,
+    host,
   );
 }

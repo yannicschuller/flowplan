@@ -132,9 +132,12 @@ test("the undo toast: a focusable button, Mod+Z, live regions, not while typing"
   document.body.append(host);
   const root = createRoot(host);
   act(() => root.render(React.createElement(Toaster)));
-  const polite = host.querySelector('[aria-live="polite"]')!,
-    assertive = host.querySelector('[aria-live="assertive"]')!;
+  // Rendered into <body>, outside the (possibly inert) shell (#683).
+  const polite = document.body.querySelector('[aria-live="polite"]')!,
+    assertive = document.body.querySelector('[aria-live="assertive"]')!;
   assert.ok(polite && assertive, "both live regions exist before any toast");
+  assert.equal(polite.parentElement, document.body);
+  assert.ok(!host.contains(polite));
 
   let undone = 0;
   const since = toastSerial();

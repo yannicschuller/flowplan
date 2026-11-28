@@ -34,6 +34,14 @@
   --mark-fg: var(--text);
   --shadow: 0 12px 40px #1d1a1414;
   --radius: 10px;
+  /* The layers that have to stay in order (#683): dialogs, the image and
+     PDF viewers, the presentation, and the toast above them all – it reports
+     errors and offers undo whatever covers the workspace. */
+  --z-modal-overlay: 50;
+  --z-modal: 51;
+  --z-viewer: 200;
+  --z-presentation: 1000;
+  --z-toast: 1050;
   /* The type scale of the interface (#639): the desktop sizes, which every
      window with a mouse and every tablet keeps. A phone in the hand moves
      it up (below), so captions start at 14 px and each step keeps its
@@ -2165,7 +2173,7 @@ kbd,
 .image-viewer {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-viewer);
   display: grid;
   place-items: center;
   padding: calc(24px + var(--safe-top, 0px)) calc(24px + var(--safe-right, 0px)) calc(24px + var(--safe-bottom, 0px)) calc(24px + var(--safe-left, 0px));
@@ -2442,7 +2450,9 @@ kbd,
   display: none;
 }
 /* Callouts in the five kinds of GitHub alerts: a tinted box, a
-   light background and a title line with icon, in the reader's language. */
+   light background and a title line with icon, in the reader's language
+   (--callout-label-* on the root from the translations, lib/content-labels.ts,
+   #695; English without them). */
 .editor-callout,
 aside[data-callout] {
   position: relative;
@@ -2455,7 +2465,7 @@ aside[data-callout] {
 }
 .editor-callout::before,
 aside[data-callout]::before {
-  content: var(--callout-label, "Note");
+  content: var(--callout-label, var(--callout-label-note, "Note"));
   display: block;
   margin-bottom: 6px;
   padding-left: 24px;
@@ -2484,13 +2494,7 @@ aside[data-callout] p:last-child {
 [data-callout="note"] {
   --callout: #0969da;
   --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M8 7.25v4'/%3E%3Ccircle cx='8' cy='4.9' r='.4' fill='black'/%3E%3C/svg%3E");
-  --callout-label: "Note";
-}
-:lang(de) [data-callout="note"] {
-  --callout-label: "Hinweis";
-}
-:lang(fr) [data-callout="note"] {
-  --callout-label: "Remarque";
+  --callout-label: var(--callout-label-note, "Note");
 }
 [data-theme="dark"] [data-callout="note"] {
   --callout: #4493f8;
@@ -2498,13 +2502,7 @@ aside[data-callout] p:last-child {
 [data-callout="tip"] {
   --callout: #1a7f37;
   --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 13.25h4M6.5 15h3M8 1.25a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.2v.6h4v-.6c0-.5.2-.9.6-1.2A4.5 4.5 0 0 0 8 1.25z'/%3E%3C/svg%3E");
-  --callout-label: "Tip";
-}
-:lang(de) [data-callout="tip"] {
-  --callout-label: "Tipp";
-}
-:lang(fr) [data-callout="tip"] {
-  --callout-label: "Astuce";
+  --callout-label: var(--callout-label-tip, "Tip");
 }
 [data-theme="dark"] [data-callout="tip"] {
   --callout: #3fb950;
@@ -2512,13 +2510,7 @@ aside[data-callout] p:last-child {
 [data-callout="important"] {
   --callout: #8250df;
   --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 2.75h12v8.5H8.5L5 14v-2.75H2z'/%3E%3Cpath d='M8 4.75v3.25'/%3E%3Ccircle cx='8' cy='9.6' r='.4' fill='black'/%3E%3C/svg%3E");
-  --callout-label: "Important";
-}
-:lang(de) [data-callout="important"] {
-  --callout-label: "Wichtig";
-}
-:lang(fr) [data-callout="important"] {
-  --callout-label: "Important";
+  --callout-label: var(--callout-label-important, "Important");
 }
 [data-theme="dark"] [data-callout="important"] {
   --callout: #ab7df8;
@@ -2526,13 +2518,7 @@ aside[data-callout] p:last-child {
 [data-callout="warning"] {
   --callout: #9a6700;
   --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 1.75 15 14H1z'/%3E%3Cpath d='M8 6v3.75'/%3E%3Ccircle cx='8' cy='11.9' r='.4' fill='black'/%3E%3C/svg%3E");
-  --callout-label: "Warning";
-}
-:lang(de) [data-callout="warning"] {
-  --callout-label: "Warnung";
-}
-:lang(fr) [data-callout="warning"] {
-  --callout-label: "Avertissement";
+  --callout-label: var(--callout-label-warning, "Warning");
 }
 [data-theme="dark"] [data-callout="warning"] {
   --callout: #d29922;
@@ -2540,13 +2526,7 @@ aside[data-callout] p:last-child {
 [data-callout="caution"] {
   --callout: #cf222e;
   --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.4 1.25h5.2l3.65 3.65v5.2l-3.65 3.65H5.4L1.75 10.1V4.9z'/%3E%3Cpath d='M8 4.75v3.75'/%3E%3Ccircle cx='8' cy='10.9' r='.4' fill='black'/%3E%3C/svg%3E");
-  --callout-label: "Caution";
-}
-:lang(de) [data-callout="caution"] {
-  --callout-label: "Achtung";
-}
-:lang(fr) [data-callout="caution"] {
-  --callout-label: "Attention";
+  --callout-label: var(--callout-label-caution, "Caution");
 }
 [data-theme="dark"] [data-callout="caution"] {
   --callout: #f85149;
@@ -2554,13 +2534,7 @@ aside[data-callout] p:last-child {
 [data-callout="true"] {
   --callout: #0969da;
   --callout-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.25'/%3E%3Cpath d='M8 7.25v4'/%3E%3Ccircle cx='8' cy='4.9' r='.4' fill='black'/%3E%3C/svg%3E");
-  --callout-label: "Note";
-}
-:lang(de) [data-callout="true"] {
-  --callout-label: "Hinweis";
-}
-:lang(fr) [data-callout="true"] {
-  --callout-label: "Remarque";
+  --callout-label: var(--callout-label-note, "Note");
 }
 [data-theme="dark"] [data-callout="true"] {
   --callout: #4493f8;
@@ -4821,7 +4795,7 @@ tr:hover .row-open,
   inset: 0;
   background: #17243845;
   backdrop-filter: blur(3px);
-  z-index: 50;
+  z-index: var(--z-modal-overlay);
   animation: fade-in 0.12s ease;
 }
 /* Centred by insets and auto margins, not a transform: a transformed dialog
@@ -4841,7 +4815,7 @@ tr:hover .row-open,
   --modal-pad-bottom: calc(var(--modal-pad) - var(--modal-edge));
   --modal-bg: var(--bg);
   position: fixed;
-  z-index: 51;
+  z-index: var(--z-modal);
   inset: 0;
   margin: auto;
   height: fit-content;
@@ -6616,7 +6590,7 @@ mark[data-color],
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 80;
+  z-index: var(--z-toast);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -19604,10 +19578,12 @@ label.task-due {
 .my-tasks-target-panel {
   min-width: 260px;
   max-width: min(360px, calc(100vw - 24px));
-  max-height: min(60dvh, 480px);
+}
+.chip-popover.my-tasks-target-panel {
+  max-height: max(180px, min(60dvh, 480px, var(--chip-popover-room, 60dvh)));
+}
+.my-tasks-target-panel > .chip-popover-body {
   padding: 6px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .my-tasks-target-name {
   display: inline-flex;
@@ -19652,10 +19628,12 @@ label.task-due {
    small heading; the records' tools and the link to the own page last. */
 .my-tasks-filters-panel {
   width: min(440px, calc(100vw - 24px));
-  max-height: min(72dvh, 640px);
+}
+.chip-popover.my-tasks-filters-panel {
+  max-height: max(180px, min(72dvh, 640px, var(--chip-popover-room, 72dvh)));
+}
+.my-tasks-filters-panel > .chip-popover-body {
   padding: 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .my-tasks-filter-body {
   display: grid;
@@ -19806,10 +19784,12 @@ label.task-due {
    below them (components/database-toolbar.tsx). */
 .group-chip-popover {
   min-width: 240px;
-  max-height: min(70dvh, 560px);
+}
+.chip-popover.group-chip-popover {
+  max-height: max(180px, min(70dvh, 560px, var(--chip-popover-room, 70dvh)));
+}
+.group-chip-popover > .chip-popover-body {
   padding: 6px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 .group-chip-more {
   padding: 0 6px 6px;
@@ -23737,7 +23717,7 @@ h3 .block-reactions {
 .pdf-viewer {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: var(--z-viewer);
   display: flex;
   flex-direction: column;
   background: color-mix(in srgb, #16151b 92%, transparent);
@@ -27741,13 +27721,13 @@ h3 .block-reactions {
 .main > .demo-banner:first-child {
   padding-top: calc(10px + var(--safe-top));
 }
-.main > :is(.instance-announcement, .offline-banner):first-child {
+.main > :is(.instance-announcement, .maintenance-banner, .offline-banner):first-child {
   padding-top: calc(8px + var(--safe-top));
 }
 .main > .offline-copy-age:first-child {
   padding-top: calc(4px + var(--safe-top));
 }
-.main > :is(.demo-banner, .instance-announcement, .offline-banner, .offline-copy-age) ~ .topbar {
+.main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .offline-banner, .offline-copy-age) ~ .topbar {
   height: 57px;
   min-height: 57px;
   padding-top: 0;
@@ -27760,7 +27740,7 @@ h3 .block-reactions {
     height: calc(55px + var(--safe-top));
     min-height: calc(55px + var(--safe-top));
   }
-  .main > :is(.demo-banner, .instance-announcement, .offline-banner, .offline-copy-age) ~ .topbar {
+  .main > :is(.demo-banner, .instance-announcement, .maintenance-banner, .offline-banner, .offline-copy-age) ~ .topbar {
     height: 55px;
     min-height: 55px;
   }
@@ -27788,9 +27768,6 @@ h3 .block-reactions {
 .offline-refresh-status {
   left: calc(12px + var(--safe-left));
   bottom: calc(12px + var(--safe-bottom));
-}
-.maintenance-banner {
-  top: calc(10px + var(--safe-top));
 }
 /* (The popover keeps its place below its button: .outline-popover wins.) */
 .document-outline {
@@ -32631,7 +32608,13 @@ td.ai-filled {
   min-width: 300px;
   width: max-content;
   max-width: min(560px, calc(100vw - 16px));
-  padding: 12px;
+  /* No taller than the room below the chip (components/chip-popover.tsx),
+     at most 70 % of the window, and never a sliver (#694): the content
+     scrolls inside. */
+  display: flex;
+  flex-direction: column;
+  max-height: max(180px, min(70dvh, var(--chip-popover-room, 70dvh)));
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
@@ -32644,8 +32627,21 @@ td.ai-filled {
 .chip-popover:focus {
   outline: none;
 }
-.chip-popover-filter {
-  width: min(640px, calc(100vw - 16px));
+/* The scroll area: the padding inside it, so focus rings at the edges are
+   not cut off, and a control reached with Tab scrolls fully into view. */
+.chip-popover-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  border-radius: inherit;
+}
+/* Filters: 640 px wide where the window has room (#694). */
+.chip-popover.chip-popover-filter {
+  width: min(640px, calc(100vw - 16px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+  max-width: min(640px, calc(100vw - 16px - var(--safe-left, 0px) - var(--safe-right, 0px)));
 }
 .chip-panel {
   display: grid;
@@ -33948,8 +33944,16 @@ html.hide-keyboard-fab-shown .modal {
   margin-top: -3px;
 }
 @media (max-width: 767.98px) {
+  /* The toast lives in <body>, outside the shell (#683): the bar's room
+     of the shell it belongs to. */
   .toast {
-    bottom: calc(12px + var(--tab-bar-space));
+    bottom: calc(12px + var(--toast-bar-space, var(--safe-bottom, 0px)));
+  }
+  body:has(.app-shell) {
+    --toast-bar-space: calc(56px + var(--safe-bottom));
+  }
+  body:has(.app-shell:is(.keyboard-open, .focus-mode)) {
+    --toast-bar-space: 0px;
   }
   .comments-panel {
     bottom: var(--tab-bar-space);
@@ -34179,23 +34183,24 @@ html.hide-keyboard-fab-shown .modal {
 .time-report-rate-list small {
   color: var(--muted);
 }
+/* In the page above the top bar, like the instance's announcement (#683):
+   it covers neither the top bar nor a dialog. */
 .maintenance-banner {
-  position: fixed;
-  z-index: 60;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(680px, calc(100vw - 32px));
-  padding: 8px 10px 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  padding: 6px 10px 6px 16px;
   background: var(--blue-light);
   color: var(--text);
-  box-shadow: var(--shadow);
   font-size: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.maintenance-banner > span {
+  flex: 1;
+  min-width: 0;
+}
+.maintenance-banner > svg {
+  flex: none;
 }
 .maintenance-banner button {
   display: inline-grid;
@@ -34225,7 +34230,7 @@ html.hide-keyboard-fab-shown .modal {
 .presentation {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: var(--z-presentation);
   display: flex;
   flex-direction: column;
   background: var(--bg);
