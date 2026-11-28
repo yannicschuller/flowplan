@@ -26,8 +26,11 @@ const create = async (title: string, parentId?: string) =>
 const bulk = async (operation: string, pageIds: string[], extra: Record<string, unknown> = {}) =>
   (await command(owner, { action: "pages.bulk", workspaceId: wid, operation, pageIds, ...extra })) as { count: number; created: string[] };
 // Generous against a slow CI machine: before #675 moving 1000 pages took
-// about 8 s and duplicating them over 30 s; now about 1–2 s each.
-const GUARD_MS = 10_000;
+// about 8 s and duplicating them over 30 s; now about 1–2 s each on SQLite.
+// PostgreSQL pays a round trip per statement (the CI's shared runner took
+// about 13 s to move them), so it gets more room – still far below the
+// quadratic times before the fix.
+const GUARD_MS = /^postgres/.test(process.env.DATABASE_URL || "") ? 40_000 : 10_000;
 const timed = async <T>(label: string, f: () => Promise<T>): Promise<T> => {
   const started = performance.now();
   const value = await f();

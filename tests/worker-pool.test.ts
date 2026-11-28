@@ -25,6 +25,7 @@ const { exportJira } = await import("../lib/export-jira");
 const { exportConfluence } = await import("../lib/export-confluence");
 const { exportMarkdown } = await import("../lib/markdown-export");
 const { parseImportOffThread } = await import("../lib/importers/parse-transfer");
+const { importFileData } = await import("../lib/importers/types");
 const { HttpError } = await import("../lib/auth");
 const { z } = await import("zod");
 const pool = await import("../lib/worker-pool");
@@ -135,13 +136,14 @@ test("reading an import gives the same tree in the worker", async () => {
   const { bytes } = await inThread(() => exportMarkdown(owner, { spaceId: space, format: "zip", includeSubpages: true }));
   const plain = (tree: Awaited<ReturnType<typeof parseImportOffThread>>) =>
     JSON.parse(
-      JSON.stringify({ ...tree, files: [...tree.files].map(([key, file]) => [key, { ...file, data: "data" in file ? file.data.toString("base64") : null }]), report: tree.report ? { entries: tree.report.entries, counts: tree.report.counts } : null }),
+      JSON.stringify({ ...tree, files: [...tree.files].map(([key, file]) => [key, { key: file.key, name: file.name, mime: file.mime, data: importFileData(file).toString("base64") }]), report: tree.report ? { entries: tree.report.entries, counts: tree.report.counts } : null }),
     );
   const here = plain(await inThread(() => parseImportOffThread("handbuch.zip", bytes, "obsidian")));
   const there = plain(await inWorker(() => parseImportOffThread("handbuch.zip", bytes, "obsidian")));
   assert.ok(here.pages.length >= 3);
   assert.deepEqual(there, here);
-  // An upload on disk is read by the worker itself.
+  // An upload on disk is read by the worker itself; its attachments stay in
+  // the ZIP until written (#673), with the same bytes.
   const file = join(process.env.FLOWPLAN_DATA_DIR!, "upload.zip");
   writeFileSync(file, bytes);
   assert.deepEqual(plain(await inWorker(() => parseImportOffThread("handbuch.zip", { path: file }, "obsidian"))), here);
