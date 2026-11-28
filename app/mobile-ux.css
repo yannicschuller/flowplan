@@ -307,11 +307,17 @@ label.hit-check {
     margin: -7px;
     padding: 11px;
   }
-  /* Back beside it (#647): 44 px to hit as well, a little narrower drawn. */
+  /* Back beside it (#647): 44 px to hit as well. The menu button reaches
+     7 px past its drawn box, so back starts after that – the two areas
+     must not overlap, or a finger between them hits neither fully. */
+  .topbar .mobile-menu + .history-nav,
+  .topbar .mobile-menu ~ .history-nav {
+    margin-inline-start: 7px;
+  }
   .topbar .history-button[data-direction="back"] {
-    width: 40px;
+    width: 44px;
     height: 44px;
-    margin: -8px -4px;
+    margin: -8px -4px -8px 0;
     padding: 11px;
   }
   /* "Suchen und Filter als Sammlung speichern" in an empty sidebar. */
