@@ -133,7 +133,7 @@
   box-shadow: 0 1px 3px #1d1a1426;
 }
 [data-theme="dark"] .ink-selection-bar .ink-text-menu .ink-segmented button.active {
-  background: #3a3842;
+  background: var(--raised);
   box-shadow: 0 1px 2px #0006;
 }
 /* Alignment: icons only, the names for screen readers. */

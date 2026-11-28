@@ -142,7 +142,7 @@
 }
 [data-theme="dark"] .ink-toolbar .ink-segmented button.active,
 [data-theme="dark"] .ink-toolbar .ink-segmented button.active:hover:not(:disabled) {
-  background: #3a3842;
+  background: var(--raised);
   box-shadow: 0 1px 2px #0006;
 }
 .ink-segmented button:focus-visible {
@@ -526,14 +526,14 @@
   color: var(--text);
 }
 .ink-toolbar .ink-panel button.button.danger-solid {
-  color: #fff;
+  color: var(--on-danger);
 }
 .ink-toolbar .ink-panel button.button:hover:not(:disabled) {
   background: var(--hover);
 }
 .ink-toolbar .ink-panel button.button.danger-solid:hover:not(:disabled) {
-  background: var(--signal);
-  color: #fff;
+  background: var(--danger-solid-hover);
+  color: var(--on-danger);
 }
 
 /* Favourites: reorder and remove. */
@@ -733,7 +733,7 @@
   outline-offset: 1px;
 }
 [data-theme="dark"] .notebook-paper-dialog .segmented label[data-active="true"] {
-  background: #3a3842;
+  background: var(--raised);
   box-shadow: 0 1px 2px #0006;
 }
 .paper-dialog-ori {
@@ -906,7 +906,7 @@
     box-shadow: 0 1px 3px #1d1a1426;
   }
   [data-theme="dark"] .paper-dialog-scopes label[data-active="true"] {
-    background: #3a3842;
+    background: var(--raised);
     box-shadow: 0 1px 2px #0006;
   }
   .paper-dialog-scopes input {

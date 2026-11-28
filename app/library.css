@@ -80,7 +80,7 @@
   margin-left: -7px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: var(--background);
+  background: var(--bg);
 }
 .library-back {
   display: flex;

@@ -392,7 +392,7 @@
   stroke: #d9822b;
 }
 .sv-ring.full .sv-ring-value {
-  stroke: #c43a3a;
+  stroke: var(--danger);
 }
 .sv-ring-text {
   fill: var(--text);
@@ -948,7 +948,7 @@
   }
 }
 .sv-start-tile.alert {
-  border-color: #e3b3b4;
+  border-color: var(--danger-border);
 }
 .sv-start-tile .status-badge {
   justify-self: start;
@@ -1075,7 +1075,7 @@
   box-shadow: 0 1px 2px #1724390a;
 }
 .sv-glance-panel.alert {
-  border-color: #e3b3b4;
+  border-color: var(--danger-border);
 }
 /* "Aktive Personen und Serverlast": the whole width, on top. */
 .sv-glance-panel.wide {
@@ -1198,9 +1198,6 @@
 /* "Alle Diagramme" only where the grid is cut (phones). */
 .sv-glance-more {
   display: none;
-}
-[data-theme="dark"] .sv-glance-panel.alert {
-  border-color: #7a3a3c;
 }
 .sv-start-all {
   display: none;

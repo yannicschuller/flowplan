@@ -115,7 +115,8 @@ test("Flowplan's own look keeps its exact colours: every fallback equals the old
     "var(--logo-from, #4146e6)",
     "var(--logo-to, #6a3fe0)",
     "var(--logo-glow, #4146e659)",
-    "var(--avatar-ink, #5d6478)",
+    // The initials of default avatars: a token with a dark value (#679), #5d6478 in light.
+    "var(--avatar-ink, var(--avatar-text))",
   ])
     assert.ok(css.includes(fallback), fallback);
 });

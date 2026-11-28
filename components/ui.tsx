@@ -550,7 +550,8 @@ export function Avatar({
     .slice(0, 2)
     .join("")
     .toUpperCase();
-  const tint = ["#e5edff", "#f1e8fb", "#e6f2ed", "#fcebcf"][name.charCodeAt(0) % 4];
+  // One of four pastels by name, light and dark (--avatar-tint-0…3, globals.css).
+  const tint = `var(--avatar-tint-${(name.charCodeAt(0) || 0) % 4})`;
   return (
     <span
       title={name}

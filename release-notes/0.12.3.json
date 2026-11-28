@@ -137,6 +137,34 @@
       "issues": [
         650
       ]
+    },
+    {
+      "de": "Löschen-Knöpfe und Fehlermeldungen sind jetzt rot statt orange und gut lesbar, hell wie dunkel. Fehler im Filterfeld, das Pflicht-Sternchen in Formularen und einige Hinweise waren bisher gar nicht rot, im Dunkelmodus oft zu blass; das Titelfeld der Bibliothek hat wieder einen Hintergrund.",
+      "en": "Delete buttons and error messages are now red instead of orange and easy to read, in light and dark mode. Filter errors, the required asterisk in forms and some notices were not red at all, and often too pale in dark mode; the library’s title field has its background back.",
+      "issues": [
+        678
+      ]
+    },
+    {
+      "de": "Dunkelmodus: Der Fokusrahmen von Feldern und markierte Tabellenzellen sind deutlich sichtbar, Profilkreise ohne Bild nicht mehr hell leuchtend, die gewählte Option im Notizbuch passt zu den übrigen Farben. Volle Speicher- und Kontingentanzeigen sind überall rot.",
+      "en": "Dark mode: the focus ring of fields and selected table cells are clearly visible, avatar circles without a picture no longer glare, and the selected option in notebooks matches the other colours. Full storage and quota meters are red everywhere.",
+      "issues": [
+        679
+      ]
+    },
+    {
+      "de": "Der Hauptknopf wird beim Überfahren dunkler im selben Blau statt in ein anderes Blau zu wechseln, und auf Touchscreens bleibt er nach dem Tippen nicht in der Hover-Farbe stehen.",
+      "en": "Hovering the primary button now darkens the same blue instead of switching to another one, and on touch screens it no longer stays in the hover colour after a tap.",
+      "issues": [
+        692
+      ]
+    },
+    {
+      "de": "Tags von Seiten und Tags in Tabellen haben bei gleichem Farbnamen jetzt genau dieselbe Farbe, hell und dunkel.",
+      "en": "Page tags and table tags with the same colour name now have exactly the same colour, in light and dark mode.",
+      "issues": [
+        700
+      ]
     }
   ]
 }

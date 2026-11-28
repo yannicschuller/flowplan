@@ -751,7 +751,7 @@ p.wb-frame-notes {
   min-width: 140px;
 }
 .wb-pdf-pick-ranges input[aria-invalid="true"] {
-  border-color: var(--danger, #c92a2a);
+  border-color: var(--danger);
 }
 .wb-pdf-pick p {
   margin: 6px 0 10px;
