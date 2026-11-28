@@ -158,6 +158,10 @@
       "issues": [
         696
       ]
+    },
+    {
+      "de": "Überwachung → Server mit mehreren Prozessen: Eine Tabelle zeigt jeden Prozess mit RSS, Heap und nativem Speicher. Der Container zählt einmal, mit Datei-Cache getrennt; „Flowplan belegt …“ sagt, dass es alle Prozesse zusammen sind. Bisher beschrieben die Details nur den einen Prozess, der antwortete.",
+      "en": "Monitoring → Server with several processes: a table shows each process with its RSS, heap and native memory. The container counts once, with its file cache apart, and “Flowplan uses …” says it is all processes together. The details used to describe only the one process that answered."
     }
   ],
   "fixes": [

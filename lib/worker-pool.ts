@@ -440,6 +440,29 @@ export function workerPoolState() {
     stopping: p.stopping,
   };
 }
+// The V8 heaps of the worker threads (the server metrics, once a minute):
+// part of the process's RSS but not of process.memoryUsage().heapTotal.
+// Threads that do not answer within `timeoutMs` are left out.
+export async function workerHeaps(timeoutMs = 500): Promise<{ threads: number; used: number; total: number }> {
+  const slots = [...pool().slots];
+  const out = { threads: 0, used: 0, total: 0 };
+  if (!slots.length) return out;
+  const late = () =>
+    new Promise<null>((resolve) => {
+      const timer = setTimeout(() => resolve(null), timeoutMs) as unknown as { unref?: () => void };
+      timer.unref?.();
+    });
+  const stats = await Promise.all(
+    slots.map((slot) => (typeof slot.worker.getHeapStatistics === "function" ? Promise.race([slot.worker.getHeapStatistics().catch(() => null), late()]) : null)),
+  );
+  for (const s of stats) {
+    if (!s) continue;
+    out.threads++;
+    out.used += s.used_heap_size;
+    out.total += s.total_heap_size;
+  }
+  return out;
+}
 // Tests: a fresh pool (after stopWorkers), optionally with another script.
 export async function resetWorkerPool(script?: URL | string) {
   await stopWorkers();

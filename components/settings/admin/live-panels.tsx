@@ -106,6 +106,20 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
     ramLine = p.map((x) => x.memory);
   const hasPeople = on && known(people) > 0;
   const rss = last(p.map((x) => x.rss));
+  const lastPoint = [...p].reverse().find((x) => x.rss !== null);
+  // What the figure is: the container's memory (all processes, counted
+  // once), or the processes' RSS added up – per host once.
+  const memoryScope = (() => {
+    if (!lastPoint) return "";
+    const n = lastPoint.processes ?? 1,
+      hosts = lastPoint.hosts ?? 1;
+    const parts = [
+      lastPoint.container ? (hosts > 1 ? t(`${num(hosts)} Container`, `${num(hosts)} containers`) : t("Container", "container")) : "",
+      hosts > 1 ? t(`${num(n)} Prozesse zusammen`, `${num(n)} processes together`) : n > 1 ? t(`alle ${num(n)} Prozesse zusammen`, `all ${num(n)} processes together`) : "",
+      lastPoint.container && lastPoint.fileCache ? t(`davon ${bytes(lastPoint.fileCache)} Datei-Cache`, `of which ${bytes(lastPoint.fileCache)} file cache`) : "",
+    ].filter(Boolean);
+    return parts.length ? ` (${parts.join(", ")})` : "";
+  })();
   const lastPct = (values: (number | null)[]) => {
     const v = last(values);
     return v === null ? "–" : percent(v);
@@ -119,7 +133,7 @@ export function livePanels(d: MonitoringStart, t: T): Panel[] {
     wide: true,
     line: [
       on ? t(`${num(k.activeToday)} heute · ${num(k.active24h)} in 24 Std.`, `${num(k.activeToday)} today · ${num(k.active24h)} in 24 h`) : "",
-      rss !== null ? t(`Flowplan belegt ${bytes(rss)} Arbeitsspeicher`, `Flowplan uses ${bytes(rss)} of memory`) : "",
+      rss !== null ? t(`Flowplan belegt ${bytes(rss)} Arbeitsspeicher${memoryScope}`, `Flowplan uses ${bytes(rss)} of memory${memoryScope}`) : "",
     ]
       .filter(Boolean)
       .join(" · "),
