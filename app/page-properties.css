@@ -505,6 +505,10 @@ button.page-tag:focus-visible,
   .record-properties-summary {
     min-height: 44px;
   }
+  /* The chips' hit areas (app/mobile-ux.css, #677) do not overlap. */
+  .page-property dd .multi-options {
+    row-gap: 12px;
+  }
 }
 /* Printed (and the print view) as before: all properties, no fold. */
 @media print {

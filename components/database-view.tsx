@@ -4112,26 +4112,31 @@ function DatabaseViewBody({
               <tr>
                 {editable && (
                   <th className="selection-cell sticky-col" style={{ left: 0 }}>
-                    <label className="hit-check">
-                      <input
-                        type="checkbox"
-                        aria-label={t("Alle sichtbaren Einträge auswählen", "Select all visible records")}
-                        disabled={bulkBusy}
-                        checked={
-                          selectableRows.length > 0 &&
-                          selectableRows.every((r) => selection.has(r.id))
-                        }
-                        onChange={(e) =>
-                          setSelection(
-                            e.target.checked
-                              ? new Map(
-                                  selectableRows.map((r) => [r.id, r.version]),
-                                )
-                              : new Map(),
-                          )
-                        }
-                      />
-                    </label>
+                    {/* The rows' structure (handle, checkbox): "select all"
+                        stands right above their checkboxes (#676). */}
+                    <div className="row-selection-controls">
+                      {viewEditable && <span className="row-order-handle-spacer" aria-hidden="true" />}
+                      <label className="hit-check">
+                        <input
+                          type="checkbox"
+                          aria-label={t("Alle sichtbaren Einträge auswählen", "Select all visible records")}
+                          disabled={bulkBusy}
+                          checked={
+                            selectableRows.length > 0 &&
+                            selectableRows.every((r) => selection.has(r.id))
+                          }
+                          onChange={(e) =>
+                            setSelection(
+                              e.target.checked
+                                ? new Map(
+                                    selectableRows.map((r) => [r.id, r.version]),
+                                  )
+                                : new Map(),
+                            )
+                          }
+                        />
+                      </label>
+                    </div>
                   </th>
                 )}
                 {visibleFields.map((f, index) => (

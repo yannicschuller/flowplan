@@ -260,6 +260,14 @@
       "issues": [
         675
       ]
+    },
+    {
+      "de": "Kästchen stehen jetzt genau, wo sie hingehören: „Alle auswählen“ im Tabellenkopf über denen der Zeilen, Kästchen mit Erklärung und in „Meine Aufgaben“ mittig auf der ersten Zeile. Auf dem Handy bleiben die Chips einer Mehrfachauswahl so flach wie am Desktop.",
+      "en": "Checkboxes now sit exactly where they belong: “Select all” in a table’s header above the rows’ boxes, boxes with an explanation and in “My tasks” centred on the first line. On phones, a multi-select’s chips stay as compact as on desktop.",
+      "issues": [
+        676,
+        677
+      ]
     }
   ]
 }

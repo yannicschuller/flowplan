@@ -394,8 +394,25 @@ label.hit-check {
   .row-title-tools .text-button {
     min-height: 44px;
   }
-  label.checkbox-label {
+  /* Not the multi-select chips: they keep their height and reach their
+     hit area through an ::after (below, #677). */
+  label.checkbox-label:not(.multi-options > *) {
     min-height: 44px;
+  }
+  .multi-options {
+    row-gap: 12px;
+  }
+  .multi-options > label.checkbox-label::after {
+    content: "";
+    position: absolute;
+    /* 40 px high to hit at least; 6 px between chips on a line, 12 px
+       between lines: neighbouring areas do not overlap. */
+    inset: min(-1px, calc((100% - 40px) / 2)) -3px;
+    /* Around the chip, not over it: its checkbox stays the target. */
+    z-index: -1;
+  }
+  .multi-options > label.checkbox-label {
+    z-index: 0;
   }
   .row-document-heading > .icon-button {
     width: 44px;
@@ -480,13 +497,11 @@ label.hit-check {
     width: 44px;
     min-height: 44px;
   }
-  /* "Select all" stands above the rows' checkboxes. */
-  .configurable-table th.selection-cell {
-    text-align: right;
-    padding-inline-end: 2px;
+  /* "Select all" keeps the handle's room too (#676). */
+  .row-order-handle-spacer {
+    width: 44px;
   }
-  .row-selection-controls .hit-check,
-  .selection-cell > .hit-check {
+  .row-selection-controls .hit-check {
     width: 44px;
     height: 44px;
     justify-content: center;
