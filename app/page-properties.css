@@ -4,8 +4,8 @@
 
 /* ---- Tag chips: nine colours, light and dark ---- */
 .page-tag {
-  --tag-bg: #eff0f3;
-  --tag-fg: #555a66;
+  --tag-bg: var(--chip-gray-bg);
+  --tag-fg: var(--chip-gray-fg);
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -19,19 +19,15 @@
   line-height: 1.5;
   white-space: nowrap;
 }
-.page-tag-blue { --tag-bg: #e6eefc; --tag-fg: #335d9c; }
-.page-tag-green { --tag-bg: #e3f2e8; --tag-fg: #2f6544; }
-.page-tag-red { --tag-bg: #fbe9e9; --tag-fg: #9e4246; }
-.page-tag-yellow { --tag-bg: #faf0d6; --tag-fg: #725f22; }
+/* The colours tables' tags have too (--chip-*, app/globals.css, #700). */
+.page-tag-blue { --tag-bg: var(--chip-blue-bg); --tag-fg: var(--chip-blue-fg); }
+.page-tag-green { --tag-bg: var(--chip-green-bg); --tag-fg: var(--chip-green-fg); }
+.page-tag-red { --tag-bg: var(--chip-red-bg); --tag-fg: var(--chip-red-fg); }
+.page-tag-yellow { --tag-bg: var(--chip-yellow-bg); --tag-fg: var(--chip-yellow-fg); }
 .page-tag-orange { --tag-bg: #fcebdc; --tag-fg: #8f4d1c; }
 .page-tag-purple { --tag-bg: #efe8fb; --tag-fg: #64449e; }
 .page-tag-pink { --tag-bg: #fbe7f1; --tag-fg: #95386a; }
 .page-tag-teal { --tag-bg: #dff3f1; --tag-fg: #276761; }
-[data-theme="dark"] .page-tag { --tag-bg: rgba(170, 175, 190, 0.18); --tag-fg: #c9cdd6; }
-[data-theme="dark"] .page-tag-blue { --tag-bg: rgba(110, 140, 240, 0.22); --tag-fg: #b8c9f6; }
-[data-theme="dark"] .page-tag-green { --tag-bg: rgba(90, 170, 120, 0.2); --tag-fg: #a9dbbc; }
-[data-theme="dark"] .page-tag-red { --tag-bg: rgba(235, 110, 110, 0.2); --tag-fg: #f4b4b4; }
-[data-theme="dark"] .page-tag-yellow { --tag-bg: rgba(240, 200, 100, 0.17); --tag-fg: #ead08f; }
 [data-theme="dark"] .page-tag-orange { --tag-bg: rgba(240, 150, 90, 0.2); --tag-fg: #f2c19c; }
 [data-theme="dark"] .page-tag-purple { --tag-bg: rgba(170, 130, 240, 0.22); --tag-fg: #d3c0f6; }
 [data-theme="dark"] .page-tag-pink { --tag-bg: rgba(235, 120, 175, 0.2); --tag-fg: #f2b6d3; }
@@ -864,12 +860,8 @@ button.page-tag:focus-visible,
 /* Cells and board columns: the chip in the tag's colour (the defaults have
    no weight, so page-tag-<colour> sets the colour). */
 :where(.tag-from-tags) {
-  --tag-bg: #eff0f3;
-  --tag-fg: #555a66;
-}
-[data-theme="dark"] :where(.tag-from-tags) {
-  --tag-bg: rgba(170, 175, 190, 0.18);
-  --tag-fg: #c9cdd6;
+  --tag-bg: var(--chip-gray-bg);
+  --tag-fg: var(--chip-gray-fg);
 }
 .tag.tag-from-tags {
   background: var(--tag-bg);

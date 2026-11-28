@@ -699,13 +699,13 @@
 
 /* ---- network fields and roles (#187) ---- */
 .wb-field-error {
-  color: var(--red, #c92a2a);
+  color: var(--danger);
   font-size: 11.5px;
   line-height: 1.35;
 }
 .wb-rack-form [aria-invalid="true"],
 .wb-rack-ports [aria-invalid="true"] {
-  border-color: var(--red, #c92a2a);
+  border-color: var(--danger);
 }
 .wb-rack-roles {
   display: flex;

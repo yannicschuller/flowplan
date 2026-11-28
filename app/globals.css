@@ -22,8 +22,22 @@
   --cell-selection: #3b3fd81f;
   /* A selected row, column or block of cells (#240): clearly marked. */
   --cell-selection-strong: #3b3fd833;
-  --primary-hover: #2468cf;
+  /* The hovered primary button darkens the same hue (DESIGN.md), as a
+     workspace's own accent does (lib/workspace-theme.ts). */
+  --primary-hover: var(--accent-strong);
   --signal: #f0663a;
+  /* Destructive actions and errors (#678): --danger for text and lines
+     (4.5:1 and more on --bg, --surface and --hover), --danger-solid for
+     filled buttons with --on-danger on them (4.5:1 and more), --danger-soft
+     and --danger-border for tinted surfaces and their edges. */
+  --danger: #b42318;
+  --danger-solid: #b42318;
+  --danger-solid-hover: #9a1d13;
+  --on-danger: #ffffff;
+  --danger-soft: #fdecea;
+  --danger-border: #e3b3b4;
+  /* A segment or tab raised from its track (segmented controls). */
+  --raised: var(--bg);
   /* Inline code (#241): an accent colour on a light grey, as in Notion;
      the colour darker than Notion's #eb5757 for 4.5:1 on every background
      preset (tests/workspace-theme.test.ts). Highlight without a colour:
@@ -64,6 +78,26 @@
     monospace;
   /* Pages set in "Serif"; a workspace's heading face takes its place. */
   --font-page-serif: Georgia, serif;
+  /* Default avatars (components/ui.tsx Avatar): four pastels by name, the
+     initials in --avatar-text. */
+  --avatar-tint-0: #e5edff;
+  --avatar-tint-1: #f1e8fb;
+  --avatar-tint-2: #e6f2ed;
+  --avatar-tint-3: #fcebcf;
+  --avatar-text: #5d6478;
+  /* Colour chips (#700): one pair per colour name, shared by the tags of
+     tables (.tag-*) and of pages (.page-tag-*). The options of select
+     fields (app/option-colors.css) are stronger on purpose. */
+  --chip-gray-bg: #eff0f3;
+  --chip-gray-fg: #636873;
+  --chip-blue-bg: #e9f0fc;
+  --chip-blue-fg: #3f6aa8;
+  --chip-green-bg: #e8f3ec;
+  --chip-green-fg: #3f6d52;
+  --chip-red-bg: #fbecec;
+  --chip-red-fg: #a64f52;
+  --chip-yellow-bg: #fbf1dc;
+  --chip-yellow-fg: #7d6a35;
   font-family: var(--font-ui);
   font-feature-settings: "ss01", "cv05";
   color-scheme: light;
@@ -364,8 +398,11 @@ kbd,
   color: var(--on-accent);
   border-color: var(--blue);
 }
-.button.primary:hover {
-  background: var(--primary-hover);
+/* Only with a mouse: a tapped button would keep the hover colour (iOS). */
+@media (hover: hover) {
+  .button.primary:hover {
+    background: var(--primary-hover);
+  }
 }
 .button.compact {
   padding: 6px 10px;
@@ -376,7 +413,7 @@ kbd,
   margin-top: 12px;
 }
 .danger {
-  color: #cf4850 !important;
+  color: var(--danger) !important;
 }
 .text-button {
   color: var(--secondary);
@@ -1057,7 +1094,7 @@ kbd,
      workspace's accent with white or dark text, whichever reaches 4.5:1
      (#277, lib/workspace-theme.ts readableOn). */
   background-color: var(--avatar-bg, var(--avatar-tint));
-  color: var(--avatar-ink, #5d6478);
+  color: var(--avatar-ink, var(--avatar-text));
   flex-shrink: 0;
 }
 .avatar.small {
@@ -2813,7 +2850,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   }
 }
 .dropdown .dropdown-item.danger {
-  color: var(--signal);
+  color: var(--danger);
 }
 .subpages {
   margin-top: 25px;
@@ -3254,26 +3291,27 @@ tr:hover .row-open,
   color: var(--secondary);
   white-space: nowrap;
 }
-/* Chip text one step darker than its tint: 4.5:1 and more at 11 px. */
+/* Chip text one step darker than its tint: 4.5:1 and more at 11 px. The
+   pairs are tokens (:root, dark below), shared with .page-tag-* (#700). */
 .tag-blue {
-  background: #e9f0fc;
-  color: #3f6aa8;
+  background: var(--chip-blue-bg);
+  color: var(--chip-blue-fg);
 }
 .tag-green {
-  background: #e8f3ec;
-  color: #3f6d52;
+  background: var(--chip-green-bg);
+  color: var(--chip-green-fg);
 }
 .tag-red {
-  background: #fbecec;
-  color: #a64f52;
+  background: var(--chip-red-bg);
+  color: var(--chip-red-fg);
 }
 .tag-yellow {
-  background: #fbf1dc;
-  color: #7d6a35;
+  background: var(--chip-yellow-bg);
+  color: var(--chip-yellow-fg);
 }
 .tag-gray {
-  background: #eff0f3;
-  color: #636873;
+  background: var(--chip-gray-bg);
+  color: var(--chip-gray-fg);
 }
 .tags {
   display: inline-flex;
@@ -5977,7 +6015,7 @@ td:hover .link-cell-edit,
   color: var(--secondary);
 }
 .media-delete:hover {
-  color: var(--red);
+  color: var(--danger);
 }
 @container main (max-width: 640px) {
   .media-grid {
@@ -7000,7 +7038,7 @@ mark[data-color],
   background: #d9822b;
 }
 .usage-meter.full .usage-meter-bar > span {
-  background: var(--signal);
+  background: var(--danger);
 }
 .save-bar {
   position: sticky;
@@ -7900,11 +7938,11 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --muted: #8e8a98;
   --secondary: #b3afbd;
   --blue: #959bff;
-  /* Hovered primary buttons: a lighter lavender, not the light theme's
-     blue – with the dark text on it that was hard to read. */
-  --primary-hover: #aeb3ff;
   --blue-light: #2a2a55;
   --accent-strong: #b9bcff;
+  /* Hovered primary buttons: the lighter lavender of --accent-strong,
+     declared again so a dark element inside a light page resolves it here. */
+  --primary-hover: var(--accent-strong);
   --on-accent: #121117;
   --signal: #ff8a5c;
   --code-inline-fg: #e9695e;
@@ -7912,6 +7950,34 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --mark-bg: rgba(230, 190, 20, 0.3);
   --mark-fg: var(--text);
   --shadow: 0 12px 50px #0007;
+  /* The light theme's alphas hardly show on the dark page: the ring and
+     the selection at those of a workspace's dark accent
+     (lib/workspace-theme.ts derivePalette). */
+  --focus-ring: #959bff33;
+  --cell-selection: #959bff33;
+  --cell-selection-strong: #959bff52;
+  --danger: #ff8f96;
+  --danger-solid: #c62f33;
+  --danger-solid-hover: #ad272b;
+  --on-danger: #ffffff;
+  --danger-soft: #3a2224;
+  --danger-border: #7a3a3c;
+  --raised: #3a3842;
+  --avatar-tint-0: #2c3350;
+  --avatar-tint-1: #362c48;
+  --avatar-tint-2: #263a33;
+  --avatar-tint-3: #3d3222;
+  --avatar-text: #d6d4de;
+  --chip-gray-bg: rgba(170, 175, 190, 0.18);
+  --chip-gray-fg: #c3c7d1;
+  --chip-blue-bg: rgba(110, 140, 240, 0.2);
+  --chip-blue-fg: #b4c6f5;
+  --chip-green-bg: rgba(90, 170, 120, 0.18);
+  --chip-green-fg: #a8d8b9;
+  --chip-red-bg: rgba(235, 110, 110, 0.18);
+  --chip-red-fg: #f3b0b0;
+  --chip-yellow-bg: rgba(240, 200, 100, 0.14);
+  --chip-yellow-fg: #e8c98a;
   color-scheme: dark;
 }
 [data-theme="dark"] .recent-illustration {
@@ -7935,25 +8001,11 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   background: #ffffff0d;
   border-color: #ffffff17;
 }
-[data-theme="dark"] .tag {
+/* Dark chips: a translucent tint with light text (the --chip-* tokens of
+   the dark block); only the plain tag is dimmed, so a coloured tag looks
+   like the page tag of the same colour (#700). */
+[data-theme="dark"] .tag:not(.tag-blue, .tag-green, .tag-red, .tag-yellow, .tag-gray, .tag-from-tags) {
   filter: brightness(0.85);
-}
-/* Dark chips: a translucent tint with light text instead of the light tints. */
-[data-theme="dark"] .tag-blue {
-  background: rgba(110, 140, 240, 0.2);
-  color: #b4c6f5;
-}
-[data-theme="dark"] .tag-green {
-  background: rgba(90, 170, 120, 0.18);
-  color: #a8d8b9;
-}
-[data-theme="dark"] .tag-red {
-  background: rgba(235, 110, 110, 0.18);
-  color: #f3b0b0;
-}
-[data-theme="dark"] .tag-gray {
-  background: rgba(170, 175, 190, 0.18);
-  color: #c3c7d1;
 }
 [data-theme="dark"] .quick-icon {
   filter: brightness(0.8);
@@ -9646,7 +9698,7 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   margin-bottom: 9px;
 }
 .form-question legend > span {
-  color: var(--red);
+  color: var(--danger);
 }
 .form-question input:not([type="checkbox"]),
 .form-question :is(select, .fp-select) {
@@ -12656,7 +12708,7 @@ details[data-heading] > summary {
   gap: 2px;
 }
 .block-select-actions .icon-button.danger:not(:disabled) {
-  color: var(--signal);
+  color: var(--danger);
 }
 .block-select-actions .icon-button:disabled {
   opacity: 0.35;
@@ -12764,7 +12816,7 @@ details[data-heading] > summary {
   gap: 8px;
 }
 .lifecycle-error {
-  color: var(--red, #b42318);
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 /* Trash (#123, #124): one fixed icon column, so titles line up whether the
@@ -16260,12 +16312,15 @@ html[data-view-transition="page"] .split-primary > .main-scroll {
   border-bottom: 0;
 }
 .button.danger-solid {
-  border-color: var(--signal);
-  background: var(--signal);
-  color: #fff;
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
+  color: var(--on-danger);
 }
-.button.danger-solid:hover {
-  filter: brightness(0.95);
+@media (hover: hover) {
+  .button.danger-solid:hover:not(:disabled) {
+    border-color: var(--danger-solid-hover);
+    background: var(--danger-solid-hover);
+  }
 }
 .delete-account p {
   margin: 0 0 8px;
@@ -21515,7 +21570,7 @@ h3 .block-reactions {
   justify-content: center;
 }
 .notebook-menu .notebook-audio-actions .icon-button.danger {
-  color: var(--red, #b42318);
+  color: var(--danger);
 }
 @media (max-width: 640px) {
   .notebook-audio-bar {
@@ -27553,7 +27608,7 @@ h3 .block-reactions {
   justify-content: flex-start;
 }
 .record-menu .dropdown-item.danger {
-  color: var(--signal);
+  color: var(--danger);
 }
 .transfer-dialog {
   display: grid;
@@ -28256,17 +28311,8 @@ h3 .block-reactions {
 /* The danger zone's buttons: red text that keeps 4.5:1 on the card. */
 .settings-body .danger-zone .button.danger,
 .settings-body .button.danger {
-  color: #b02f38 !important;
-  border-color: color-mix(in srgb, #b02f38 40%, var(--border));
-}
-[data-theme="dark"] .settings-body .danger-zone .button.danger,
-[data-theme="dark"] .settings-body .button.danger {
-  color: #f3b0b0 !important;
-}
-.delete-account .button.danger-solid,
-.e2ee-form .button.danger-solid {
-  border-color: #b8432b;
-  background: #b8432b;
+  color: var(--danger) !important;
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--border));
 }
 /* Benachrichtigungen: one row per kind, three switches. Wide screens: a
    matrix with column heads; phones: the switches carry their own names. */
@@ -29122,10 +29168,6 @@ h3 .block-reactions {
   }
 }
 
-[data-theme="dark"] .tag-yellow {
-  background: rgba(240, 200, 100, 0.14);
-  color: #e8c98a;
-}
 
 
 /* AI settings (components/ai-settings.tsx) */
@@ -30715,7 +30757,7 @@ h3 .block-reactions {
 }
 .ai-model-choice-error {
   margin: 4px 0 0;
-  color: var(--danger, #c0392b);
+  color: var(--danger);
   font-size: 12px;
 }
 .ai-footer.with-choice {
@@ -32715,7 +32757,7 @@ td.ai-filled {
 .chip-panel-alert {
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--red);
+  color: var(--danger);
 }
 .chip-property-list {
   display: grid;
@@ -33312,7 +33354,7 @@ tr:hover .row-open-mark,
   color: var(--muted);
 }
 .dashboard-overdue {
-  color: var(--red, #b42318);
+  color: var(--danger);
 }
 .dashboard-number {
   display: flex;
@@ -35677,7 +35719,7 @@ html.split-resizing * {
   background: var(--blue);
 }
 .admin-usage.full .admin-usage-bar > span {
-  background: #c98a1b;
+  background: var(--danger);
 }
 .admin-quota {
   display: inline-flex;
@@ -36075,12 +36117,8 @@ html.split-resizing * {
   border-radius: 8px;
 }
 .ws-danger-icon:hover {
-  color: #b3343c;
-  background: #fbecec;
-}
-[data-theme="dark"] .ws-danger-icon:hover {
-  color: #f3b0b0;
-  background: #3a2224;
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 .ws-value {
   max-width: 44ch;
@@ -36395,11 +36433,8 @@ label.ws-search input {
   font-size: 22px;
 }
 .setting-group.danger-zone .button.danger:not(:disabled) {
-  border-color: color-mix(in srgb, #b3343c 45%, var(--border));
-  color: #b3343c !important;
-}
-[data-theme="dark"] .setting-group.danger-zone .button.danger:not(:disabled) {
-  color: #f3b0b0 !important;
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  color: var(--danger) !important;
 }
 .setting-group.danger-zone .button.danger:disabled {
   opacity: 0.6;
@@ -37133,7 +37168,7 @@ label.ws-search input {
   opacity: 0.4;
 }
 .notebook-selection-actions button.danger {
-  color: #c92a2a;
+  color: var(--danger);
 }
 .notebook-overview-grid {
   position: relative;
@@ -39166,7 +39201,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .push-test-error {
   margin: 0;
-  color: var(--danger, #a43c3f);
+  color: var(--danger);
   font-size: var(--text-md);
 }
 .push-test-results {
@@ -40539,7 +40574,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 }
 .security-actions .text-button.danger,
 .security-center .text-button.danger {
-  color: var(--danger, #a43c3f);
+  color: var(--danger);
 }
 .security-filters {
   display: flex;
@@ -40886,7 +40921,7 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-weight: 600;
 }
 .limits-file-head[data-tone="error"] {
-  color: var(--red, #b42318);
+  color: var(--danger);
 }
 .limits-file-list {
   margin: 4px 0 0;

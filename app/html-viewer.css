@@ -87,5 +87,5 @@
 }
 .html-viewer-problem-text {
   flex-shrink: 0;
-  color: var(--red);
+  color: var(--danger);
 }

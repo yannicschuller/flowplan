@@ -181,7 +181,7 @@
   outline: none;
 }
 .tabs-menu button.danger {
-  color: var(--danger, #b42318);
+  color: var(--danger);
 }
 .tabs-menu button[aria-disabled="true"] {
   opacity: 0.45;

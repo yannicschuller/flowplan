@@ -32,6 +32,9 @@ Dekoration, die beim Arbeiten stört.
 | `--accent-strong` | `#2c2fb5` | `#b9bcff` | Akzent auf Akzentflächen, Hover des Hauptknopfs |
 | `--on-accent` | `#ffffff` | `#121117` | Schrift/Symbol auf `--blue` |
 | `--signal` | `#f0663a` | `#ff8a5c` | nur Markenmomente (Punkt der Begrüßung) |
+| `--danger` | `#b42318` | `#ff8f96` | Fehlertexte, Pflicht-`*`, rote Schrift destruktiver Aktionen, „voll“ bei Speicher und Kontingent |
+| `--danger-solid` | `#b42318` | `#c62f33` | gefüllte destruktive Knöpfe (`.button.danger-solid`), Schrift `--on-danger` (weiß) |
+| `--danger-soft` / `--danger-border` | `#fdecea` / `#e3b3b4` | `#3a2224` / `#7a3a3c` | getönte Warnflächen und ihre Rahmen |
 
 Regeln:
 
@@ -39,6 +42,9 @@ Regeln:
   `--blue` bleibt aus Kompatibilitätsgründen.
 - Schrift auf Akzentflächen immer `--on-accent` – nie fest `white`, sonst
   kippt der Kontrast im Dunkelmodus (heller Akzent).
+- **Destruktiv ist rot, nicht orange.** Löschen, Entfernen und Fehler nehmen
+  `--danger` (Schrift) bzw. `--danger-solid` (Fläche); `--signal` bleibt den
+  Markenmomenten vorbehalten.
 - Farben für Inhalte (Auswahloptionen, Whiteboard-Notizen, Diagramme) sind
   Nutzerdaten und folgen nicht dem Markenakzent.
 - Keine Farbe fest im Code, wenn ein Token passt. Ausnahmen sind Illustrationen
@@ -115,7 +121,9 @@ Regeln:
 ## Komponentenregeln (Kurzform)
 
 - **Knöpfe:** `.button` neutral mit Rahmen; `.button.primary` Akzentfläche
-  mit `--on-accent`. Pro Bereich höchstens ein Hauptknopf.
+  mit `--on-accent`, Hover `--accent-strong`. Pro Bereich höchstens ein
+  Hauptknopf. Hover-Regeln stehen in `@media (hover: hover)`, sonst bleibt
+  der Hover-Zustand nach dem Tippen hängen (iOS).
 - **Auswahllisten:** `components/select.tsx` – natives `<select>` bleibt
   als unsichtbare Basis (Tastatur, Screenreader, Tests), die Liste wird
   gestaltet darüber gerendert.

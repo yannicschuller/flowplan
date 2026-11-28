@@ -54,10 +54,10 @@
   background: #d9822b;
 }
 .ai-quota-bar.full progress::-webkit-progress-value {
-  background: var(--signal);
+  background: var(--danger);
 }
 .ai-quota-bar.full progress::-moz-progress-bar {
-  background: var(--signal);
+  background: var(--danger);
 }
 .ai-quota-bar small,
 .ai-quota-unit,
@@ -76,7 +76,7 @@
   font-size: var(--text-sm-plus);
 }
 .ai-quota-note.full {
-  color: var(--danger, #b42318);
+  color: var(--danger);
 }
 .ai-quota-note svg {
   flex: none;
@@ -191,7 +191,7 @@
   font-size: var(--text-sm-plus);
 }
 .ai-rule-error {
-  color: var(--danger, #b42318);
+  color: var(--danger);
 }
 .ai-rule-row {
   display: flex;
