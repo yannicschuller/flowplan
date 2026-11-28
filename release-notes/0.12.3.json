@@ -158,6 +158,10 @@
       "issues": [
         696
       ]
+    },
+    {
+      "de": "Das Docker-Image begrenzt die Speicherbereiche der C-Bibliothek auf zwei, damit freigegebener Speicher weniger zersplittert: Nach großen Importen oder Uploads geben die Prozesse ihn eher wieder frei, statt dauerhaft mehr Arbeitsspeicher zu belegen.",
+      "en": "The Docker image limits the C library's memory arenas to two, so freed memory fragments less: after large imports or uploads the processes give it back more readily instead of holding on to more memory for good."
     }
   ],
   "fixes": [

@@ -146,6 +146,12 @@ COPY --chmod=755 docker/healthcheck-curl.mjs /usr/local/bin/curl
 # Explicit modes: the checkout may be private (umask 077); the app runs as node.
 COPY --chmod=644 docker/litestream.yml /etc/litestream.yml
 COPY --chmod=755 docker/entrypoint.sh /app/entrypoint.sh
+# glibc's allocator: with one arena per thread, native memory that large
+# imports and uploads freed stays fragmented in the process instead of
+# going back to the system (a production instance kept ~0.5–0.9 GB per
+# process after a few ZIP imports). Two arenas is the usual setting for
+# Node in containers; it can be overridden in the environment.
+ENV MALLOC_ARENA_MAX=2
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000 FLOWPLAN_DATA_DIR=/app/data
 RUN mkdir /app/data && chown node:node /app/data
 COPY --from=standalone --chown=node:node /out ./
