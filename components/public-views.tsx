@@ -290,10 +290,13 @@ export async function PublicChart({
     const { flows, graph } = chartFlows(records, fields, config);
     return (
       <section className="public-chart" aria-label={t(`Sankey-Diagramm: ${measure}`, `Sankey diagram: ${measure}`)}>
-        <div
-          className="chart-flow"
-          dangerouslySetInnerHTML={{ __html: flowSvg(graph, { unit: chartFlowUnit(config), locale: tag, palette: colors, t, label: measure }) }}
-        />
+        {/* At least 520 px wide: it scrolls sideways in its own box, not the page (#685). */}
+        <div className="public-chart-scroll">
+          <div
+            className="chart-flow"
+            dangerouslySetInnerHTML={{ __html: flowSvg(graph, { unit: chartFlowUnit(config), locale: tag, palette: colors, t, label: measure }) }}
+          />
+        </div>
         <table className="data-table public-chart-table">
           <caption className="muted">{measure}</caption>
           <thead>

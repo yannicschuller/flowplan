@@ -5,7 +5,9 @@
    app's tokens (app/globals.css) and its controls (.button, .segmented,
    .fp-select). */
 .modal.np-dialog {
-  --np-pad: 23px;
+  /* The dialog's padding (app/globals.css .modal: 23 px, 20 px on phones up
+     to 767 px) – the footer reaches out over exactly that much (#693). */
+  --np-pad: var(--modal-pad);
   display: flex;
   flex-direction: column;
   width: min(480px, calc(100% - 32px));
@@ -237,7 +239,6 @@
 
 @media (max-width: 600px) {
   .modal.modal-sheet.np-dialog {
-    --np-pad: 20px;
     width: 100%;
   }
   .np-footer {

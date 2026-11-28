@@ -20707,6 +20707,12 @@ label.task-due {
   display: grid;
   gap: 3px;
 }
+/* A Sankey chart (.chart-flow, at least 520 px) scrolls in its own box on
+   narrow screens instead of widening the public page (#685). */
+.public-chart-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
 .public-chart-legend {
   display: flex;
   flex-wrap: wrap;
@@ -21079,8 +21085,8 @@ h3 .block-reactions {
   font-weight: 600;
 }
 @media (max-width: 700px) {
+  /* (Its distance from the bottom edge: with the safe areas, below.) */
   .focus-bar {
-    bottom: 10px;
     gap: 8px;
   }
   .focus-count small,
@@ -27771,6 +27777,12 @@ h3 .block-reactions {
 .focus-bar {
   bottom: calc(18px + var(--safe-bottom));
 }
+/* In focus mode a toast rises above the bar (48 px high, 57 px on touch
+   screens) instead of covering it (#688) – unless it stands above the
+   keyboard. */
+html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
+  bottom: calc(84px + var(--safe-bottom));
+}
 /* A banner above the top bar (demo, announcement, offline, signed out) takes
    the status bar's room instead, and the top bar under it needs none. */
 .main > .demo-banner:first-child {
@@ -27801,7 +27813,12 @@ h3 .block-reactions {
   }
   .comments-panel {
     top: calc(55px + var(--safe-top));
-    padding-bottom: var(--safe-bottom);
+  }
+  /* The panel ends above the tab bar, which keeps the home indicator's
+     room (#689); without the bar (keyboard open, focus mode) the panel
+     reaches the bottom edge and pads for it itself. */
+  .app-shell:is(.keyboard-open, .focus-mode) .comments-panel {
+    padding-bottom: calc(20px + var(--safe-bottom));
   }
 }
 @media (max-width: 767.98px) {
@@ -33987,9 +34004,13 @@ html.hide-keyboard-fab-shown .modal {
 }
 @media (max-width: 767.98px) {
   /* The toast lives in <body>, outside the shell (#683): the bar's room
-     of the shell it belongs to. */
+     of the shell it belongs to. Above the tab bar, or – where it is gone
+     (keyboard open, focus mode) – above the home indicator (#684, #688). */
   .toast {
-    bottom: calc(12px + var(--toast-bar-space, var(--safe-bottom, 0px)));
+    bottom: calc(12px + max(var(--toast-bar-space, 0px), var(--safe-bottom, 0px)));
+  }
+  .offline-refresh-status {
+    bottom: calc(12px + max(var(--tab-bar-space, 0px), var(--safe-bottom, 0px)));
   }
   body:has(.app-shell) {
     --toast-bar-space: calc(56px + var(--safe-bottom));
