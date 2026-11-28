@@ -206,9 +206,9 @@
 
 /* ===== Hit areas: on touch screens every button, link, tab, checkbox and
    handle can be hit in at least 44 × 44 px (tests/browser/hit-areas.spec.ts
-   measures it at 390 px). Where there is room the area grows invisibly (an
-   ::after around the element); where neighbours stand closer than that,
-   phones give them the room. ===== */
+   measures it at 390 px, and at 810 and 932 px below). Where there is room
+   the area grows invisibly (an ::after around the element); where
+   neighbours stand closer than that, phones give them the room. ===== */
 /* A label around a lone checkbox (its touch area): none of a form label's
    own spacing. */
 label.hit-check {
@@ -290,6 +290,196 @@ label.hit-check {
     content: "";
     position: absolute;
     inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+}
+/* ===== Hit areas on touch screens of any width (#681): an iPad, a phone in
+   landscape. From 768 px they keep the layout of a desktop window – its
+   drawn sizes and its density; only the areas to hit grow, invisibly, to
+   44 px where there is room, and up to the neighbour where controls stand
+   closer. An area never lies over another control: in a row of tools the
+   row is a layer of its own (isolation) and the areas lie in it below the
+   controls (z-index: -1), so they fill the room around and between them
+   while every control's own box stays its own; elsewhere an area reaches
+   out only into free room – downwards and to the right freely (a later
+   neighbour is drawn over it), upwards and to the left at most half the
+   gap. The rows of the page tree (31 px apart) keep their height. Phones
+   (below 768 px) keep their own sizes, above. ===== */
+@media (pointer: coarse) and (min-width: 768px) {
+  :is(
+      .sidebar-top,
+      .main-nav,
+      .nav-section-title,
+      .sidebar-tools,
+      .history-nav,
+      .page-top-actions,
+      .editor-toolbar,
+      .database-tabs,
+      .toolbar-right,
+      .row-selection-controls,
+      .modal-heading,
+      .modal-heading-actions,
+      .row-document-heading
+    ) {
+    isolation: isolate;
+  }
+  /* (Without specificity: a control placed absolutely, like the caret that
+     folds the navigation, stays where it is.) */
+  :where(
+      .sidebar-top,
+      .main-nav,
+      .nav-section-title,
+      .nav-section-tools,
+      .sidebar-tools,
+      .history-nav,
+      .page-top-actions,
+      .editor-toolbar,
+      .database-tabs,
+      .toolbar-right,
+      .row-selection-controls,
+      .modal-heading,
+      .modal-heading-actions,
+      .row-document-heading
+    )
+    > :where(button:enabled, a[href]) {
+    position: relative;
+  }
+  :where(
+      .sidebar-top,
+      .main-nav,
+      .nav-section-title,
+      .nav-section-tools,
+      .sidebar-tools,
+      .history-nav,
+      .page-top-actions,
+      .editor-toolbar,
+      .database-tabs,
+      .toolbar-right,
+      .row-selection-controls,
+      .modal-heading,
+      .modal-heading-actions,
+      .row-document-heading
+    )
+    > :where(button:enabled, a[href])::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+    z-index: -1;
+  }
+  /* A row's checkbox puts its area into the row's layer as well. */
+  .row-selection-controls > .hit-check {
+    z-index: auto;
+  }
+  /* The empty part of the database's tool row lets taps through to the
+     areas of the chips below it. */
+  .toolbar-right {
+    pointer-events: none;
+  }
+  .toolbar-right > * {
+    pointer-events: auto;
+  }
+  /* Room for the areas inside the boxes that clip them: the views' tabs
+     (they scroll sideways, the last one keeps 9 px to the edge), the
+     sidebar's list (up to the workspace's name), the breadcrumb (the bar's
+     height; its links stay centred in it). Padding and margin cancel out:
+     nothing moves. */
+  .database-tabs {
+    padding-block: 2px;
+    margin-block: -2px;
+    scroll-padding-inline: 9px;
+  }
+  .database-tabs::after {
+    content: "";
+    flex: none;
+    width: 9px;
+  }
+  .sidebar-scroll {
+    padding-top: 4px;
+    margin-top: -4px;
+  }
+  .topbar > .breadcrumb {
+    align-self: stretch;
+    margin-inline-start: -8px;
+    padding-inline-start: 8px;
+  }
+  .breadcrumb-path {
+    padding-block: 13px;
+    margin-block: -13px;
+  }
+  /* Controls with room above and below: 44 px high to hit. Those that cut
+     off their text (overflow) let the area reach out of them. */
+  :where(
+    .workspace-switch,
+    .breadcrumb-link,
+    .add-space,
+    .page-nav > .tree-toggle,
+    .toolbar-chip,
+    .configurable-table th > button,
+    .column-calculation,
+    .data-table .new-record,
+    .record-properties-toggle,
+    .record-properties-summary,
+    .related-pages-toggle,
+    .related-page,
+    .record-property-handle,
+    .record-value,
+    .button
+  ) {
+    position: relative;
+  }
+  :is(
+      .workspace-switch,
+      .breadcrumb-link,
+      .add-space,
+      .configurable-table th > button,
+      .column-calculation,
+      .data-table .new-record,
+      .record-properties-toggle,
+      .record-properties-summary,
+      .related-pages-toggle,
+      .button
+    )::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+  :is(.configurable-table th > button, .record-properties-toggle, .record-properties-summary, .related-pages-toggle) {
+    overflow: clip;
+    overflow-clip-margin: 13px;
+  }
+  /* A page's fold arrow at the sidebar's left edge: out to the edge. */
+  .page-nav > .tree-toggle::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 -7px;
+  }
+  /* The database's chips, in rows 6 px apart. */
+  .toolbar-chip::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0 -10px;
+  }
+  .toolbar-chip.toolbar-chip-icon::after {
+    inset: -8px -9px -10px -3px;
+  }
+  /* A row's title from the left edge of its cell, beside the checkbox. */
+  .title-cell .row-title-link::after {
+    left: -9px;
+  }
+  /* A record's properties and its related pages: lists of rows. */
+  .record-value::after,
+  .related-page::after {
+    content: "";
+    position: absolute;
+    inset: -3px 0 -7px;
+  }
+  .row-property-sortable:not(.row-property-sortable + .row-property-sortable) .record-value::after,
+  li:first-child > .related-page::after {
+    top: -6px;
+  }
+  .record-property-handle::after {
+    content: "";
+    position: absolute;
+    inset: -4px -10px -8px;
   }
 }
 @media (pointer: coarse) and (max-width: 767.98px) {
@@ -947,6 +1137,16 @@ label.hit-check {
     width: 40px;
     height: 40px;
     margin-left: -8px;
+  }
+}
+/* Fields below 16 px make iOS zoom into the page when they take the focus
+   (#690): the record search, a saved view's name and a record's properties
+   (in a dialog, after its 16 px .modal input – app/globals.css). */
+@media (max-width: 767.98px), (pointer: coarse) {
+  .record-search input,
+  .record-view-name input,
+  .row-property input {
+    font-size: 16px;
   }
 }
 

@@ -138,5 +138,15 @@ test("a database chart as a flow diagram, in the app and published", async ({ pa
   await visitor.goto(`${origin}/share/${token}?view=chart`);
   await expect(visitor.locator(".public-chart .flow-node")).toHaveCount(4);
   await expect(visitor.locator(".public-chart-table tr", { hasText: "Essen" })).toContainText("450");
+  // On a phone the chart (at least 520 px) scrolls in its own box; the
+  // page does not scroll sideways (#685).
+  const phone = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })).newPage();
+  await phone.goto(`${origin}/share/${token}?view=chart`);
+  await expect(phone.locator(".public-chart .flow-node")).toHaveCount(4);
+  expect(await phone.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  const scroller = phone.locator(".public-chart-scroll");
+  expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await scroller.evaluate((el) => el.getBoundingClientRect().right)).toBeLessThanOrEqual(390);
+  await phone.context().close();
   expect(errors).toEqual([]);
 });

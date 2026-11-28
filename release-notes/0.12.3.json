@@ -137,6 +137,31 @@
       "issues": [
         650
       ]
+    },
+    {
+      "de": "Auf dem Handy liegt der Speicherstand der Offline-Kopie nicht mehr unter der Leiste unten. Im Fokusmodus bleiben Hinweise und die Fokusleiste über dem Home-Balken, Hinweise stehen über der Fokusleiste. Die Kommentare enden ohne leeren Rand.",
+      "en": "On phones, the offline copy’s saving status no longer hides under the bottom bar. In focus mode, notices and the focus bar stay above the home indicator, and notices sit above the focus bar. Comments end without an empty strip at the bottom.",
+      "issues": [
+        684,
+        688,
+        689
+      ]
+    },
+    {
+      "de": "iPhone und iPad zoomen nicht mehr in die Suche von „Meine Aufgaben“ und in Eigenschaften im Dialog. „Neue Seite“ scrollt zwischen 601 und 767 px nicht mehr seitwärts, und ein veröffentlichtes Sankey-Diagramm scrollt auf dem Handy in seinem Kasten statt der ganzen Seite.",
+      "en": "iPhone and iPad no longer zoom into the search of “My tasks” or into properties in a dialog. “New page” no longer scrolls sideways between 601 and 767 px, and a published Sankey chart scrolls within its box on phones instead of the whole page.",
+      "issues": [
+        690,
+        693,
+        685
+      ]
+    },
+    {
+      "de": "Auf dem iPad und auf Handys im Querformat lassen sich kleine Schaltflächen jetzt in mindestens 44 px treffen, wo Platz ist, sonst bis zum Nachbarn – unsichtbar: Größen und Dichte der Oberfläche bleiben wie mit der Maus.",
+      "en": "On iPads and on phones in landscape, small buttons can now be hit within at least 44 px where there is room, otherwise up to their neighbour – invisibly: the sizes and density of the interface stay as with a mouse.",
+      "issues": [
+        681
+      ]
     }
   ]
 }
