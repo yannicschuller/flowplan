@@ -1,0 +1,21 @@
+/* The question before a destructive action (#696, components/confirm-dialog.tsx):
+   a small alert dialog above every other layer – it can be asked from a
+   dialog, a viewer or the presentation. */
+.confirm-overlay {
+  z-index: 1200;
+}
+.modal.confirm-dialog {
+  z-index: 1201;
+  width: min(420px, calc(100% - 32px));
+}
+.confirm-dialog-text {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog .modal-actions {
+  margin-top: 20px;
+  flex-wrap: wrap;
+}

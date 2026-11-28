@@ -3,7 +3,8 @@
 // asks for something first), compact rows with the person or the type,
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   Alarm,
   ArrowRight,
@@ -27,6 +28,7 @@ import {
   type Icon,
 } from "@phosphor-icons/react";
 import { api, Avatar } from "./ui";
+import { safeCollisionPadding } from "./safe-area";
 import { useT } from "./i18n";
 import { NotificationText } from "./notification-text";
 import { relativeTime } from "./home/format";
@@ -122,22 +124,6 @@ export function Inbox(props: InboxProps) {
   );
   const more = olderMore ?? props.more;
   const shown = items.filter((i) => filter === "all" || i.unread);
-
-  useEffect(() => {
-    if (!menu) return;
-    const pointer = (e: PointerEvent) => {
-      if (!(e.target as Element).closest(".inbox-menu, .inbox-more")) setMenu(null);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenu(null);
-    };
-    document.addEventListener("pointerdown", pointer);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", pointer);
-      document.removeEventListener("keydown", key);
-    };
-  }, [menu]);
 
   const patchOlder = (ids: Set<string>, op: "read" | "unread" | "delete") =>
     setOlder((list) =>
@@ -295,29 +281,33 @@ export function Inbox(props: InboxProps) {
             <Trash aria-hidden />
           </button>
         </span>
-        <button
-          type="button"
-          className="icon-button inbox-more"
-          aria-label={t(`Aktionen: ${lineText(i.line)}`, `Actions: ${lineText(i.line)}`)}
-          aria-haspopup="menu"
-          aria-expanded={menu === i.n.id}
-          onClick={() => setMenu(menu === i.n.id ? null : i.n.id)}
-        >
-          <DotsThree weight="bold" aria-hidden />
-        </button>
-        {menu === i.n.id && (
-          <div className="inbox-menu" role="menu">
-            <button type="button" role="menuitem" onClick={() => (setMenu(null), open(i))}>
-              <ArrowRight aria-hidden /> {action || t("Öffnen", "Open")}
-            </button>
-            <button type="button" role="menuitem" onClick={() => (setMenu(null), change([i], i.unread ? "read" : "unread"))}>
-              {i.unread ? <EnvelopeSimpleOpen aria-hidden /> : <EnvelopeSimple aria-hidden />} {markLabel(i)}
-            </button>
-            <button type="button" role="menuitem" onClick={() => (setMenu(null), change([i], "delete"))}>
-              <Trash aria-hidden /> {t("Entfernen", "Remove")}
-            </button>
-          </div>
-        )}
+        {/* The shared dropdown (as the page's ⋯ menu): arrow keys, Home/End,
+            Escape back to ⋯, its own layer above the rows (#697). */}
+        <Dropdown.Root open={menu === i.n.id} onOpenChange={(open) => setMenu(open ? i.n.id : null)}>
+          <Dropdown.Trigger className="icon-button inbox-more" aria-label={t(`Aktionen: ${lineText(i.line)}`, `Actions: ${lineText(i.line)}`)}>
+            <DotsThree weight="bold" aria-hidden />
+          </Dropdown.Trigger>
+          <Dropdown.Portal>
+            <Dropdown.Content
+              className="dropdown inbox-menu"
+              align="end"
+              loop
+              collisionPadding={safeCollisionPadding()}
+              // Tab leaves the menu (Radix keeps the focus in it otherwise).
+              onKeyDown={(e) => e.key === "Tab" && (e.preventDefault(), setMenu(null))}
+            >
+              <Dropdown.Item className="dropdown-item" onSelect={() => open(i)}>
+                <ArrowRight aria-hidden /> {action || t("Öffnen", "Open")}
+              </Dropdown.Item>
+              <Dropdown.Item className="dropdown-item" onSelect={() => change([i], i.unread ? "read" : "unread")}>
+                {i.unread ? <EnvelopeSimpleOpen aria-hidden /> : <EnvelopeSimple aria-hidden />} {markLabel(i)}
+              </Dropdown.Item>
+              <Dropdown.Item className="dropdown-item" onSelect={() => change([i], "delete")}>
+                <Trash aria-hidden /> {t("Entfernen", "Remove")}
+              </Dropdown.Item>
+            </Dropdown.Content>
+          </Dropdown.Portal>
+        </Dropdown.Root>
       </li>
     );
   };

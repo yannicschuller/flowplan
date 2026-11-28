@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowCounterClockwise, Check, Info, Palette, TextAa, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
 import { CONTROL, EmptyState, SaveBar, SettingGroup, SettingRow } from "../../settings-ui";
 import { ColorPicker } from "../../ink/color-picker";
@@ -501,7 +502,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
                   title={t("Löschen", "Delete")}
                   onClick={() =>
                     void (async () => {
-                      if (!confirm(t(`Schrift „${f.name}“ löschen? Wo sie gewählt ist, gilt wieder die Standardschrift.`, `Delete the font “${f.name}”? Where it is chosen, the default font applies again.`))) return;
+                      if (!(await confirmDanger(t(`Schrift „${f.name}“ löschen? Wo sie gewählt ist, gilt wieder die Standardschrift.`, `Delete the font “${f.name}”? Where it is chosen, the default font applies again.`), t("Löschen", "Delete")))) return;
                       try {
                         onLook((await mutate({ action: "workspace.font.delete", workspaceId, fontId: f.id })) as WorkspaceLook);
                       } catch (e) {

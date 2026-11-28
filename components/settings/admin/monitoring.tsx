@@ -39,6 +39,7 @@ import type { OpsOverview, WorkerStatus } from "@/lib/admin-ops";
 import { AI_FEATURES } from "@/lib/ai/features";
 import { settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { BarChart, ChartTable, Donut, Legend, LineChart } from "../../charts";
 import { Sparkline } from "../../sparkline";
@@ -1292,7 +1293,7 @@ function Statistics({ d, onChange }: { d: MonitoringOverview; onChange: () => vo
             type="button"
             className="button danger"
             onClick={async () => {
-              if (!confirm(t("Die gesamte Statistik löschen?", "Delete all statistics?"))) return;
+              if (!(await confirmDanger(t("Die gesamte Statistik löschen?", "Delete all statistics?"), t("Löschen", "Delete")))) return;
               try {
                 await api("/api/admin/monitoring", { action: "metrics.clear" });
                 onChange();

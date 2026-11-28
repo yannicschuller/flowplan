@@ -123,6 +123,8 @@ export function SidebarToolRow({ tools, onHide, onCustomize }: { tools: SidebarT
           data-sidebar-tool={id}
           aria-label={label}
           title={title ?? label}
+          // The place shown now, as in the sheet (#698).
+          aria-current={selected ? "page" : undefined}
           className={[className, selected ? "selected" : ""].filter(Boolean).join(" ") || undefined}
           onClick={onSelect}
           {...menuHandlers(id)}

@@ -201,15 +201,16 @@ test("draw.io editor: maximize and restore, remembered on the device, changes ke
   expect(opened.length).toBe(1);
   await expect(frame.locator("#loaded")).toHaveText("neu");
   expect(await page.evaluate(() => localStorage.getItem("flowplan.drawio-maximized"))).toBe("1");
-  // Esc still asks before throwing the changes away; staying keeps them.
-  const asked: string[] = [];
-  page.once("dialog", (question) => {
-    asked.push(question.message());
-    void question.dismiss();
-  });
+  // Esc still asks before throwing the changes away (the themed question,
+  // #696); Escape there cancels, and staying keeps them.
   await restore.focus();
   await page.keyboard.press("Escape");
-  await expect.poll(() => asked).toEqual(["Änderungen am Diagramm verwerfen?"]);
+  const question = page.getByRole("alertdialog", { name: "Änderungen am Diagramm verwerfen?" });
+  await expect(question).toBeVisible();
+  await expect(question.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(question).toHaveCount(0);
+  await expect(restore).toBeFocused();
   await expect(dialog).toBeVisible();
   await expect(frame.locator("#loaded")).toHaveText("neu");
   await frame.getByRole("button", { name: "Speichern und beenden" }).click();

@@ -113,13 +113,11 @@ test("the settings menu opens anchored below the gear and closes with Escape, no
   expect(await block.locator(".meeting-tabs").boundingBox()).toEqual(tabs);
   // Delete audio asks first.
   await gear.click();
-  let asked = "";
-  page.once("dialog", (d) => {
-    asked = d.message();
-    void d.dismiss();
-  });
   await page.getByRole("menuitem", { name: "Audio jetzt löschen …" }).click();
-  expect(asked).toContain("Audio jetzt löschen?");
+  const asked = page.getByRole("alertdialog", { name: /^Audio jetzt löschen\?/ });
+  await expect(asked.getByRole("button", { name: "Löschen" })).toBeVisible();
+  await asked.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(asked).toHaveCount(0);
   await page.screenshot({ path: "test-results/meeting-block-menu.png" });
   expect(errors).toEqual([]);
 });

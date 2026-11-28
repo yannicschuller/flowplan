@@ -11,6 +11,7 @@ import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
 import { flushOpenDocuments } from "@/lib/document-flush";
 
@@ -177,8 +178,8 @@ export function MarkdownSourceView({
           <button
             type="button"
             className="text-button"
-            onClick={() => {
-              if (!edited || confirm(t("Den Text neu laden? Deine Änderungen hier gehen verloren.", "Reload the text? Your changes here will be lost.")))
+            onClick={async () => {
+              if (!edited || await confirmDanger(t("Den Text neu laden? Deine Änderungen hier gehen verloren.", "Reload the text? Your changes here will be lost."), t("Neu laden", "Reload")))
                 void load();
             }}
           >

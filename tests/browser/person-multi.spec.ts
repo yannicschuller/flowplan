@@ -133,13 +133,10 @@ test("several people: chips with a search, both columns on the board, off keeps 
   const toggle = settings.getByRole("checkbox", { name: "Mehrere Personen" });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
-  const asked: string[] = [];
-  page.once("dialog", (dialog) => {
-    asked.push(dialog.message());
-    void dialog.accept();
-  });
   await settings.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect.poll(() => asked).toEqual(["„Mehrere Personen“ ausschalten? 1 Eintrag hat mehr als eine Person – er behält nur die erste."]);
+  const asked = page.getByRole("alertdialog");
+  await expect(asked).toHaveAccessibleName("„Mehrere Personen“ ausschalten? 1 Eintrag hat mehr als eine Person – er behält nur die erste.");
+  await asked.getByRole("button", { name: "Ausschalten" }).click();
   await expect.poll(async () => (await cells()).team).toBe(cleo);
   const logo = ((await read(db.id)).rows as { cells: Record<string, unknown> }[]).find((r) => r.cells.title === "Logo")!;
   expect(logo.cells.team).toBe(ben);

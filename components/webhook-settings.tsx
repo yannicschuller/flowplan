@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Copy, PaperPlaneTilt, PencilSimple, Plus, WebhooksLogo } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
 import { Select } from "./select";
 import { CONTROL, DangerZone, EmptyState, SettingGroup, SettingRow, StatusBadge, Switch, SwitchRow } from "./settings-ui";
@@ -385,7 +386,7 @@ function WebhookEditor({
     }
   };
   const remove = async () => {
-    if (!hook || !confirm(t("Webhook löschen? Es werden keine Ereignisse mehr an die Adresse gesendet.", "Delete the webhook? No more events are sent to the address."))) return;
+    if (!hook || !(await confirmDanger(t("Webhook löschen? Es werden keine Ereignisse mehr an die Adresse gesendet.", "Delete the webhook? No more events are sent to the address."), t("Löschen", "Delete")))) return;
     try {
       await api("/api/command", { action: "webhook.delete", workspaceId, id: hook.id });
       await onDone();

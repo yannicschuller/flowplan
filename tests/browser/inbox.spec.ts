@@ -114,3 +114,68 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   if (testInfo.project.name === "desktop") await expect(page.locator(".notification-count").first()).toHaveText("121");
   expect(errors).toEqual([]);
 });
+
+// The ⋯ menu by touch is the app's shared dropdown (#697): reachable and
+// usable with a keyboard, on its own layer above the rows below it.
+test("a notification's ⋯ menu works with the keyboard and lies above the rows", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile", "The ⋯ menu is the touch layout; a mouse gets the row's own buttons.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const boot = await demo(page);
+  const tag = `menu${Date.now()}`;
+  const db = database();
+  for (const body of [`Oben ${tag}`, `Mitte ${tag}`, `Unten ${tag}`])
+    db.prepare("INSERT INTO notifications(id,user_id,body) VALUES(?,?,?)").run(randomUUID(), boot.user.id, body);
+  db.close();
+  await page.goto("/#inbox");
+  const item = page.locator(".inbox .notification-item").filter({ hasText: `Unten ${tag}` });
+  const trigger = item.getByRole("button", { name: /^Aktionen: / });
+  await expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  const items = menu.getByRole("menuitem");
+  await expect(items).toHaveText(["Öffnen", "Als gelesen markieren", "Entfernen"]);
+  // (While open, the rest of the page is hidden from assistive tech.)
+  await expect(item.locator(".inbox-more")).toHaveAttribute("aria-expanded", "true");
+  // The focus moves into the menu; arrow keys, Home and End move it (one
+  // item in the tab order at a time).
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(items.first()).toBeFocused();
+  // The shared dropdown, above every row (not under the next one).
+  await expect(menu).toHaveClass(/\bdropdown\b/);
+  const top = await menu.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.bottom - 6);
+    return { inside: !!hit && el.contains(hit), z: getComputedStyle(el).zIndex };
+  });
+  expect(top).toEqual({ inside: true, z: "60" });
+  // Escape closes it and gives the focus back to ⋯.
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  // Tab closes it as well.
+  await page.keyboard.press("ArrowDown");
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  // Enter on an item runs it.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveCount(0);
+  await expect(item).not.toHaveClass(/unread/);
+  expect(errors).toEqual([]);
+});

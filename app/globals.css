@@ -475,9 +475,6 @@ kbd,
   align-items: center;
   justify-content: space-between;
 }
-.sidebar-hide {
-  color: #b0b5bd;
-}
 .workspace-switch {
   display: flex;
   gap: 9px;
@@ -32288,8 +32285,12 @@ td.ai-filled {
 .sidebar-resizing .sidebar-resize::after {
   opacity: 1;
 }
+/* Reached by keyboard: a ring inside the strip as well (#699), so focus
+   does not look like hover. */
 .sidebar-resize:focus-visible {
-  outline: none;
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+  border-radius: 3px;
 }
 .sidebar-resizing,
 .sidebar-resizing * {
@@ -34843,7 +34844,9 @@ html.tab-dragging * {
   background: var(--blue);
 }
 .split-divider:focus-visible {
-  outline: none;
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+  border-radius: 3px;
 }
 html.split-resizing,
 html.split-resizing * {

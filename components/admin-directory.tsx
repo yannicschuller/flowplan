@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, Copy, Key, Plugs, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
 import { EmptyState, ResponsiveTable, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import { when } from "./settings/admin/format";
@@ -159,8 +160,8 @@ export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<ty
                     title={t("Widerrufen", "Revoke")}
                     aria-label={t(`Token ${token.name} widerrufen`, `Revoke token ${token.name}`)}
                     disabled={!!busy}
-                    onClick={() => {
-                      if (confirm(t("Token widerrufen? Der Anbieter kann dann nichts mehr bereitstellen.", "Revoke the token? The provider can then no longer provision.")))
+                    onClick={async () => {
+                      if (await confirmDanger(t("Token widerrufen? Der Anbieter kann dann nichts mehr bereitstellen.", "Revoke the token? The provider can then no longer provision."), t("Widerrufen", "Revoke")))
                         void act("scim.token.revoke", { id: token.id });
                     }}
                   >

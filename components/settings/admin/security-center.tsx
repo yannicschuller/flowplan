@@ -12,6 +12,7 @@ import type { securityIncident, securityOverview, securityEvents } from "@/lib/s
 import { securityKinds, securityRules, type SecurityKind, type SecurityRule } from "@/lib/security-kinds";
 import { securityPlaybooks, type PlaybookStep } from "@/lib/security-playbooks";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { BarChart, Legend } from "../../charts";
 import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge, type Tone } from "../../settings-ui";
@@ -29,6 +30,9 @@ type IncidentList = Overview["incidents"];
 type Incident = IncidentList["items"][number];
 type IncidentDetailData = Awaited<ReturnType<typeof securityIncident>>;
 type T = (de: string, en: string) => string;
+// A plain question (the browser asks) or, before a destructive action, the
+// themed one with the action's name on its button (components/confirm-dialog.tsx).
+type Question = string | { text: string; confirm: string };
 
 const URL = "/api/admin/security";
 const tone = (severity: string): Tone => (severity === "critical" ? "error" : severity === "warn" ? "warn" : "ok");
@@ -41,8 +45,8 @@ export default function SecurityCenterSection() {
   const d = live.data;
   const incidentId = useIncidentRoute();
   // Every action answers with the fresh overview.
-  const act = async (body: Record<string, unknown>, question?: string) => {
-    if (question && !confirm(question)) return;
+  const act = async (body: Record<string, unknown>, question?: Question) => {
+    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return;
     setBusy(true);
     try {
       live.setData(await api<Overview>(URL, body));
@@ -96,7 +100,7 @@ export default function SecurityCenterSection() {
   );
 }
 
-type Act = (body: Record<string, unknown>, question?: string) => Promise<void>;
+type Act = (body: Record<string, unknown>, question?: Question) => Promise<void>;
 
 /* ---------- At a glance ---------- */
 
@@ -445,7 +449,7 @@ function EndSessions({ actor, act, busy }: { actor: Actor; act: Act; busy: boole
       type="button"
       className="text-button"
       disabled={busy}
-      onClick={() => void act({ action: "sessions.end", userId: actor.id }, t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`))}
+      onClick={() => void act({ action: "sessions.end", userId: actor.id }, { text: t(`Alle Sitzungen von ${person(actor)} beenden? Die Person muss sich neu anmelden.`, `End all sessions of ${person(actor)}? They have to sign in again.`), confirm: t("Beenden", "End") })}
     >
       {t("Sitzungen beenden", "End sessions")}
     </button>
@@ -458,7 +462,7 @@ function DisableAccount({ actor, act, busy }: { actor: Actor; act: Act; busy: bo
       type="button"
       className="text-button danger"
       disabled={busy}
-      onClick={() => void act({ action: "user.disable", userId: actor.id }, t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`))}
+      onClick={() => void act({ action: "user.disable", userId: actor.id }, { text: t(`Das Konto von ${person(actor)} sperren? Alle Sitzungen und Tokens enden; unter Personen lässt es sich wieder freigeben.`, `Disable the account of ${person(actor)}? All sessions and tokens end; it can be enabled again under People.`), confirm: t("Sperren", "Disable") })}
     >
       {t("Konto sperren", "Disable account")}
     </button>
@@ -931,7 +935,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (s) => (
-              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`))}>
+              <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "sessions.end", userId: s.id }, { text: t(`Alle Sitzungen von ${s.name || s.email} beenden?`, `End all sessions of ${s.name || s.email}?`), confirm: t("Beenden", "End") })}>
                 {t("Sitzungen beenden", "End sessions")}
               </button>
             ),
@@ -962,7 +966,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`))}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "token.revoke", id: r.id }, { text: t(`Das Token „${r.name}“ von ${r.owner} widerrufen? Skripte damit hören sofort auf zu funktionieren.`, `Revoke the token “${r.name}” of ${r.owner}? Scripts using it stop working at once.`), confirm: t("Widerrufen", "Revoke") })}>
                 {t("Widerrufen", "Revoke")}
               </button>
             ),
@@ -984,7 +988,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`))}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "share.revoke", id: r.id }, { text: t(`Den Link „${r.name}“ zu „${r.page}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${r.name}” to “${r.page}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
                 {t("Löschen", "Delete")}
               </button>
             ),
@@ -1003,7 +1007,7 @@ function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
             key: "action",
             header: "",
             render: (r) => (
-              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`))}>
+              <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "publication.end", pageId: r.id }, { text: t(`„${r.page}“ nicht mehr veröffentlichen?`, `Stop publishing “${r.page}”?`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
                 {t("Veröffentlichung beenden", "Stop publishing")}
               </button>
             ),

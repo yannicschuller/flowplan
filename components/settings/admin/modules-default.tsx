@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import { FEATURE_MODULES, hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { setFeatureModulesOff, setFeatureModulesStandard } from "@/lib/feature-modules-client";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 import { ModuleSwitches, moduleTexts } from "../user/feature-modules";
@@ -93,12 +94,13 @@ export function InstanceModules() {
   };
   const applyAll = async () => {
     if (
-      !confirm(
+      !(await confirmDanger(
         t(
           "Allen bestehenden Konten diese Auswahl zuweisen? Eigene Auswahlen gehen verloren; alle folgen ab jetzt dem Standard der Instanz. Jede Person kann danach wieder selbst wählen.",
           "Apply this choice to all existing accounts? Their own choices are lost; everyone follows the instance default from now on. Everyone can choose for themselves again afterwards.",
         ),
-      )
+        t("Zuweisen", "Apply"),
+      ))
     )
       return;
     setBusy(true);

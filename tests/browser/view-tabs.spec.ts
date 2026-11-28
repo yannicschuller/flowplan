@@ -56,6 +56,7 @@ test("view tabs can be renamed, duplicated, reordered and deleted", async ({ pag
   await tab("Offen").click();
   await tab("Offen").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Ansicht löschen" }).click();
+  await page.getByRole("alertdialog", { name: /^Ansicht „Offen“ löschen\?/ }).getByRole("button", { name: "Löschen" }).click();
   await expect.poll(viewNames).toEqual(start);
   await expect(tab(first)).toHaveAttribute("aria-current", "true");
   await tab(first).click({ button: "right" });

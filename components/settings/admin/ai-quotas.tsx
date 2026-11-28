@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Info, Trash } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api, reportError } from "../../ui";
 import { Select } from "../../select";
 import { ResponsiveTable, SaveState, SettingGroup, SettingRow, Switch, useSaveState } from "../../settings-ui";
@@ -195,9 +196,9 @@ function QuotaSettings({ view, save, status }: { view: AdminQuotaView; save: (pa
         <Select
           id={ids.unit}
           value={view.settings.unit}
-          onChange={(e) => {
+          onChange={async (e) => {
             const unit = e.target.value;
-            if (hasLimits && !window.confirm(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"))) return;
+            if (hasLimits && !(await confirmDanger(t("Die eingetragenen Grenzen gelten in der alten Einheit und werden geleert. Fortfahren?", "The limits entered are in the old unit and will be cleared. Continue?"), t("Leeren und wechseln", "Clear and switch")))) return;
             save({ settings: { unit } });
           }}
         >

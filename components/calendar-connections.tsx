@@ -9,6 +9,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
 
 type Provider = "google" | "microsoft" | "caldav";
@@ -123,8 +124,8 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
             <button
               type="button"
               className="button"
-              onClick={() => {
-                if (confirm(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet.", "Disconnect? The sync of all connected views ends.")))
+              onClick={async () => {
+                if (await confirmDanger(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet.", "Disconnect? The sync of all connected views ends."), t("Trennen", "Disconnect")))
                   void act({ action: "calendarSync.disconnect", connectionId: c.id });
               }}
             >

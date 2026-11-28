@@ -189,8 +189,8 @@ test("the administration's default reaches new accounts, and can be applied to e
     // Their own choice, then "Allen zuweisen" puts it back on the default.
     await freshPage.locator("#modules").getByRole("switch", { name: "Whiteboards" }).click();
     await expect.poll(async () => (await (await freshPage.request.get(`${origin}/api/bootstrap`)).json()).modules.own).toBe(true);
-    adminPage.once("dialog", (d) => void d.accept());
     await card.getByRole("button", { name: "Allen zuweisen" }).click();
+    await adminPage.getByRole("alertdialog").getByRole("button", { name: "Zuweisen" }).click();
     await expect(card.getByText(/Zugewiesen/)).toBeVisible();
     expect((await (await freshPage.request.get(`${origin}/api/bootstrap`)).json()).modules).toEqual({ hidden: ["whiteboards", "ai"], own: false, standard: ["whiteboards", "ai"] });
     await freshContext.close();

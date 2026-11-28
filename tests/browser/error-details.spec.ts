@@ -86,8 +86,8 @@ test("a 5xx shows up in the error details with its stack frames and request id",
   await page.emulateMedia({ colorScheme: "light" });
 
   // Clear: the empty state.
-  page.once("dialog", (dialog) => void dialog.accept());
   await card.getByRole("button", { name: "Zurücksetzen" }).click();
+  await page.getByRole("alertdialog", { name: /^Alle Fehlerdetails löschen\?/ }).getByRole("button", { name: "Löschen" }).click();
   await expect(card.getByText("Keine Fehler in den letzten 14 Tagen.")).toBeVisible();
   await card.screenshot({ path: `test-results/error-details/${testInfo.project.name}-empty.png` });
 });

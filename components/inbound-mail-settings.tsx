@@ -9,6 +9,7 @@ import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import type { Page } from "@/lib/types";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
 import { Select } from "./select";
 import { EmptyState, SettingGroup, StatusBadge } from "./settings-ui";
@@ -187,8 +188,8 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                     className="icon-button"
                     title={t("Neues Token erzeugen", "Generate a new token")}
                     aria-label={t("Neues Token erzeugen", "Generate a new token")}
-                    onClick={() => {
-                      if (confirm(t("Die bisherige Adresse funktioniert danach nicht mehr. Fortfahren?", "The current address stops working. Continue?")))
+                    onClick={async () => {
+                      if (await confirmDanger(t("Die bisherige Adresse funktioniert danach nicht mehr. Fortfahren?", "The current address stops working. Continue?"), t("Neu erzeugen", "Regenerate")))
                         void act({ action: "inbound.rotate", id: a.id });
                     }}
                   >
@@ -199,8 +200,8 @@ export function InboundMailSettings({ workspaceId, pages, onError }: { workspace
                     className="icon-button ws-danger-icon"
                     title={t("Löschen", "Delete")}
                     aria-label={t("E-Mail-Eingang löschen", "Delete inbound address")}
-                    onClick={() => {
-                      if (confirm(t("Diesen E-Mail-Eingang löschen?", "Delete this inbound address?"))) void act({ action: "inbound.delete", id: a.id });
+                    onClick={async () => {
+                      if (await confirmDanger(t("Diesen E-Mail-Eingang löschen?", "Delete this inbound address?"), t("Löschen", "Delete"))) void act({ action: "inbound.delete", id: a.id });
                     }}
                   >
                     <Trash size={18} />

@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowsLeftRight, PencilSimple, Plus, Tag as TagIcon, Trash } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
 import { Modal, api } from "../../ui";
 import { EmptyState, SettingGroup } from "../../settings-ui";
@@ -206,8 +207,8 @@ export default function TagsSection() {
                         className="icon-button"
                         aria-label={t(`${def.name} löschen`, `Delete ${def.name}`)}
                         disabled={busy}
-                        onClick={() => {
-                          if (confirm(t(`Eigenschaft „${def.name}“ mit allen Werten löschen?`, `Delete the property “${def.name}” with all its values?`)))
+                        onClick={async () => {
+                          if (await confirmDanger(t(`Eigenschaft „${def.name}“ mit allen Werten löschen?`, `Delete the property “${def.name}” with all its values?`), t("Löschen", "Delete")))
                             void run({ action: "property.delete", propertyId: def.id });
                         }}
                       >
@@ -460,9 +461,9 @@ function TagRow({
             aria-label={t(`${tag.name} zusammenführen mit`, `Merge ${tag.name} into`)}
             value=""
             disabled={busy}
-            onChange={(e) => {
+            onChange={async (e) => {
               const into = tags.find((x) => x.id === e.target.value);
-              if (into && confirm(t(`„${tag.name}“ mit „${into.name}“ zusammenführen? Alle Seiten bekommen „${into.name}“, „${tag.name}“ wird gelöscht.`, `Merge “${tag.name}” into “${into.name}”? All its pages get “${into.name}”, “${tag.name}” is deleted.`)))
+              if (into && await confirmDanger(t(`„${tag.name}“ mit „${into.name}“ zusammenführen? Alle Seiten bekommen „${into.name}“, „${tag.name}“ wird gelöscht.`, `Merge “${tag.name}” into “${into.name}”? All its pages get “${into.name}”, “${tag.name}” is deleted.`), t("Zusammenführen", "Merge")))
                 void run({ action: "tag.merge", tagId: tag.id, into: into.id });
             }}
           >
@@ -493,8 +494,8 @@ function TagRow({
           className="icon-button"
           aria-label={t(`${tag.name} löschen`, `Delete ${tag.name}`)}
           disabled={busy}
-          onClick={() => {
-            if (confirm(t(`Tag „${tag.name}“ löschen? Er verschwindet von ${pages}.`, `Delete the tag “${tag.name}”? It is removed from ${pages}.`)))
+          onClick={async () => {
+            if (await confirmDanger(t(`Tag „${tag.name}“ löschen? Er verschwindet von ${pages}.`, `Delete the tag “${tag.name}”? It is removed from ${pages}.`), t("Löschen", "Delete")))
               void run({ action: "tag.delete", tagId: tag.id });
           }}
         >

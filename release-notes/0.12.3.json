@@ -151,6 +151,13 @@
       "issues": [
         673
       ]
+    },
+    {
+      "de": "Löschen, Entfernen, Verwerfen oder Beenden fragt jetzt in einem Dialog im Stil von Flowplan statt im Browserfenster nach: Der Fokus steht zuerst auf „Abbrechen“, Escape bricht ab, die Aktion steht rot auf ihrem Knopf.",
+      "en": "Deleting, removing, discarding or ending something now asks in a dialog in Flowplan’s look instead of the browser’s window: the focus starts on “Cancel”, Escape cancels, and the action is named on its red button.",
+      "issues": [
+        696
+      ]
     }
   ],
   "fixes": [
@@ -365,6 +372,21 @@
       "en": "On iPads and on phones in landscape, small buttons can now be hit within at least 44 px where there is room, otherwise up to their neighbour – invisibly: the sizes and density of the interface stay as with a mouse.",
       "issues": [
         681
+      ]
+    },
+    {
+      "de": "Das ⋯-Menü einer Benachrichtigung im Posteingang (auf Touch-Geräten) lässt sich jetzt mit der Tastatur bedienen – Pfeiltasten, Pos1/Ende, Escape zurück zu ⋯, Tab schließt – und liegt wie die anderen Menüs über den Zeilen darunter.",
+      "en": "A notification’s ⋯ menu in the inbox (on touch devices) now works with the keyboard – arrow keys, Home/End, Escape back to ⋯, Tab closes it – and sits above the rows below like the other menus.",
+      "issues": [
+        697
+      ]
+    },
+    {
+      "de": "Seitenleiste: Der Knopf zum Ausblenden ist im hellen Design wieder gut zu sehen, das gewählte Symbol der Werkzeugleiste wird Screenreadern angesagt, und die Griffe zum Ändern der Breite zeigen mit der Tastatur einen Fokusring statt nur der Linie beim Darüberfahren.",
+      "en": "Sidebar: the hide button is clearly visible again in the light theme, screen readers announce the selected symbol of the tool row, and the handles that change widths show a focus ring with the keyboard instead of only the hover line.",
+      "issues": [
+        698,
+        699
       ]
     }
   ]

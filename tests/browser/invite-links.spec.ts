@@ -78,8 +78,8 @@ test("an invite link lets a new person sign up and join until it is revoked", as
     // Owner: one join counted; revoke.
     await o.page.reload();
     await expect(item.locator("[data-invite-link-uses]")).toContainText("1 von 2 Beitritten", { timeout: 30_000 });
-    o.page.once("dialog", (d) => void d.accept());
     await item.getByRole("button", { name: "Zurückziehen" }).click();
+    await o.page.getByRole("alertdialog", { name: /^Einladungslink zurückziehen\?/ }).getByRole("button", { name: "Zurückziehen" }).click();
     await expect(item).toHaveCount(0, { timeout: 15_000 });
 
     // Revoked: the link no longer opens sign-up.

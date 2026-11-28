@@ -12,6 +12,7 @@ import type { MySecurity, SecurityCheck } from "@/lib/my-security";
 import { securityKinds, type SecurityKind } from "@/lib/security-kinds";
 import { settingsHash } from "@/lib/settings-sections";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { EmptyState, ResponsiveTable, SettingGroup, StatusBadge } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
@@ -36,9 +37,10 @@ export default function SecuritySection() {
     void load();
   }, [load]);
   // Closing a link or an access: the existing commands, then a fresh check.
-  // An empty question: nothing to confirm (forgetting is undone by allowing again).
-  const act = async (body: Record<string, unknown>, question: string) => {
-    if (question && !confirm(question)) return;
+  // An empty question: nothing to confirm (forgetting is undone by allowing
+  // again); a destructive one as { text, confirm } (components/confirm-dialog.tsx).
+  const act = async (body: Record<string, unknown>, question: string | { text: string; confirm: string }) => {
+    if (typeof question === "string" ? question && !confirm(question) : question && !(await confirmDanger(question.text, question.confirm))) return;
     setBusy(true);
     try {
       await mutate(body);
@@ -239,7 +241,7 @@ function Checks({ data }: { data: MySecurity }) {
 
 /* ---------- What you shared ---------- */
 
-type Act = (body: Record<string, unknown>, question: string) => Promise<void>;
+type Act = (body: Record<string, unknown>, question: string | { text: string; confirm: string }) => Promise<void>;
 
 function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean }) {
   const t = useT();
@@ -278,7 +280,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
                 key: "action",
                 header: "",
                 render: (l) => (
-                  <button type="button" className="text-button danger" disabled={busy} onClick={() => void act(l.rowId ? { action: "record.share.revoke", pageId: l.pageId, rowId: l.rowId, token: l.token } : { action: "share.revoke", pageId: l.pageId, token: l.token }, t(`Den Link „${l.name}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${l.name}”? Whoever has it can no longer get in.`))}>
+                  <button type="button" className="text-button danger" disabled={busy} onClick={() => void act(l.rowId ? { action: "record.share.revoke", pageId: l.pageId, rowId: l.rowId, token: l.token } : { action: "share.revoke", pageId: l.pageId, token: l.token }, { text: t(`Den Link „${l.name}“ löschen? Wer ihn hat, kommt nicht mehr hinein.`, `Delete the link “${l.name}”? Whoever has it can no longer get in.`), confirm: t("Löschen", "Delete") })}>
                     {t("Löschen", "Delete")}
                   </button>
                 ),
@@ -300,7 +302,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
                 key: "action",
                 header: "",
                 render: (p) => (
-                  <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "page.publish", pageId: p.pageId, enabled: false }, t(`„${p.page}“ nicht mehr veröffentlichen? Die öffentliche Adresse funktioniert dann nicht mehr.`, `Stop publishing “${p.page}”? The public address stops working.`))}>
+                  <button type="button" className="text-button danger" disabled={busy} onClick={() => void act({ action: "page.publish", pageId: p.pageId, enabled: false }, { text: t(`„${p.page}“ nicht mehr veröffentlichen? Die öffentliche Adresse funktioniert dann nicht mehr.`, `Stop publishing “${p.page}”? The public address stops working.`), confirm: t("Nicht mehr veröffentlichen", "Stop publishing") })}>
                     {t("Veröffentlichung beenden", "Stop publishing")}
                   </button>
                 ),
@@ -331,7 +333,7 @@ function Shared({ data, act, busy }: { data: MySecurity; act: Act; busy: boolean
                     onClick={() =>
                       void act(
                         { action: "page.shareUpdate", pageId: p.pageId, role: "remove", ...(p.userId ? { userId: p.userId } : { email: p.email }) },
-                        t(`${p.name || p.email} den Zugriff auf „${p.page}“ entziehen?`, `Remove the access of ${p.name || p.email} to “${p.page}”?`),
+                        { text: t(`${p.name || p.email} den Zugriff auf „${p.page}“ entziehen?`, `Remove the access of ${p.name || p.email} to “${p.page}”?`), confirm: t("Entfernen", "Remove") },
                       )
                     }
                   >

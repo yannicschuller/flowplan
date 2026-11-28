@@ -7,6 +7,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { confirmDanger } from "../confirm-dialog";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { showToast } from "../toast";
@@ -516,7 +517,7 @@ export function RackLibrary({ board, onClose, title }: { board: BoardApi; onClos
                       aria-label={t(`„${o.name}“ löschen`, `Delete “${o.name}”`)}
                       title={t("Eigenes Gerät löschen", "Delete own device")}
                       onClick={async () => {
-                        if (!confirm(t(`Eigenes Gerät „${o.name}“ für alle im Arbeitsbereich löschen?`, `Delete the own device “${o.name}” for everyone in the workspace?`))) return;
+                        if (!(await confirmDanger(t(`Eigenes Gerät „${o.name}“ für alle im Arbeitsbereich löschen?`, `Delete the own device “${o.name}” for everyone in the workspace?`), t("Löschen", "Delete")))) return;
                         try {
                           await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "delete", templateId: o.id });
                           setOwn((list) => list.filter((x) => x.id !== o.id));
