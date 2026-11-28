@@ -127,10 +127,6 @@
 .inbox .notification-item.nested {
   margin-left: 28px;
 }
-/* The open ⋯ menu above the rows after it (each row fades in on its own layer). */
-.inbox .notification-item:has(> .inbox-menu) {
-  z-index: 6;
-}
 .inbox .notification-row {
   flex: 1;
   min-width: 0;
@@ -306,32 +302,6 @@
 }
 .inbox-more {
   display: none;
-}
-.inbox-menu {
-  position: absolute;
-  right: 6px;
-  top: calc(100% - 4px);
-  z-index: 5;
-  min-width: 210px;
-  display: flex;
-  flex-direction: column;
-  padding: 5px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
-  box-shadow: var(--shadow);
-}
-.inbox-menu button {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 9px 10px;
-  border-radius: 6px;
-  text-align: left;
-}
-.inbox-menu button:hover {
-  background: var(--hover);
 }
 .inbox-note {
   margin: 16px 10px;

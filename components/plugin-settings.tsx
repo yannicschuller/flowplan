@@ -3,6 +3,7 @@
 // by its address, see what it may do, switch it off, allow it on published
 // pages, pick the databases it may read and fill in its settings.
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { useCallback, useEffect, useState } from "react";
 import { PuzzlePiece, Trash } from "@phosphor-icons/react";
 import { api } from "./ui";
@@ -138,10 +139,10 @@ export function PluginSettings({
                     className="icon-button ws-danger-icon"
                     title={t("Erweiterung entfernen", "Remove extension")}
                     aria-label={t("Erweiterung entfernen", "Remove extension")}
-                    onClick={() =>
-                      confirm(t("Erweiterung entfernen? Ihre Blöcke zeigen danach nur noch ihren Text.", "Remove the extension? Its blocks then only show their text.")) &&
-                      void act({ action: "plugin.delete", pluginId: plugin.id })
-                    }
+                    onClick={async () => {
+                      if (await confirmDanger(t("Erweiterung entfernen? Ihre Blöcke zeigen danach nur noch ihren Text.", "Remove the extension? Its blocks then only show their text."), t("Entfernen", "Remove")))
+                        void act({ action: "plugin.delete", pluginId: plugin.id });
+                    }}
                   >
                     <Trash size={18} />
                   </button>

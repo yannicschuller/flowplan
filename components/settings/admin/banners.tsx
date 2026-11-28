@@ -9,6 +9,7 @@ import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { AdminBanner, Banner } from "@/lib/instance-banners";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Select } from "../../select";
 import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
@@ -298,8 +299,8 @@ export function BannersSection() {
                 <button
                   type="button"
                   className="text-button admin-banner-delete"
-                  onClick={() => {
-                    if (confirm(t("Banner löschen? Er verschwindet sofort für alle; die Zahlen dazu gehen mit.", "Delete the banner? It disappears for everyone right away; its numbers go with it.")))
+                  onClick={async () => {
+                    if (await confirmDanger(t("Banner löschen? Er verschwindet sofort für alle; die Zahlen dazu gehen mit.", "Delete the banner? It disappears for everyone right away; its numbers go with it."), t("Löschen", "Delete")))
                       void act({ action: "banners.delete", id: b.id });
                   }}
                 >

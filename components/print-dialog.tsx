@@ -10,6 +10,7 @@
 import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Buildings, FloppyDisk, PencilSimple, Printer, Star, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { Modal, reportError } from "./ui";
 import { Select } from "./select";
 import {
@@ -313,7 +314,7 @@ function PrintDialog({
   }
   async function remove(scope: Scope, presetId: string) {
     const preset = listOf(scope).find((p) => p.id === presetId);
-    if (!preset || !confirm(t(`Druckvorlage „${preset.name}“ löschen?`, `Delete the print preset “${preset.name}”?`))) return;
+    if (!preset || !(await confirmDanger(t(`Druckvorlage „${preset.name}“ löschen?`, `Delete the print preset “${preset.name}”?`), t("Löschen", "Delete")))) return;
     if (await store(scope, listOf(scope).filter((p) => p.id !== presetId), scope === "workspace" && shared.defaultId !== presetId ? shared.defaultId : null)) setChosen("");
   }
   function print() {
@@ -490,8 +491,8 @@ export function PresetManager({
                     aria-label={t(`${preset.name} löschen`, `Delete ${preset.name}`)}
                     title={t("Löschen", "Delete")}
                     disabled={busy}
-                    onClick={() => {
-                      if (confirm(t(`Druckvorlage „${preset.name}“ löschen?`, `Delete the print preset “${preset.name}”?`))) void save(presets.filter((p) => p.id !== preset.id));
+                    onClick={async () => {
+                      if (await confirmDanger(t(`Druckvorlage „${preset.name}“ löschen?`, `Delete the print preset “${preset.name}”?`), t("Löschen", "Delete"))) void save(presets.filter((p) => p.id !== preset.id));
                     }}
                   >
                     <Trash size={16} />

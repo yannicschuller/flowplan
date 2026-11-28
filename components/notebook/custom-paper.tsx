@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { confirmDanger } from "../confirm-dialog";
 import { api, Modal } from "../ui";
 import { PdfBackground } from "./paper";
 import { useFileSrc } from "../ink/ink-picture";
@@ -82,7 +83,7 @@ export function CustomPaperSection({
     }
   };
   const remove = async (template: TemplateEntry) => {
-    if (!window.confirm(t(`„${template.name}“ löschen? Blätter mit dieser Vorlage behalten sie.`, `Delete “${template.name}”? Sheets with this template keep it.`))) return;
+    if (!(await confirmDanger(t(`„${template.name}“ löschen? Blätter mit dieser Vorlage behalten sie.`, `Delete “${template.name}”? Sheets with this template keep it.`), t("Löschen", "Delete")))) return;
     try {
       await api("/api/command", { action: "notebook.template.delete", templateId: template.id });
       if (chosen === template.id) onChoose(null);

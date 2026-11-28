@@ -18,6 +18,7 @@ import { suggestedPrefix } from "@/lib/ticket-ids";
 import { parentField, treeOrder } from "@/lib/subtasks";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
 import { RowAccess, rowAccessSummary } from "./row-access";
 import TicketThread from "./ticket-thread";
@@ -871,7 +872,7 @@ function DatabaseViewBody({
   // Duplicate or delete the records of the right-click menu.
   async function recordsAction(rowIds: string[], operation: "duplicate" | "delete") {
     const list = data.rows.filter((r) => rowIds.includes(r.id));
-    if (operation === "delete" && list.length > 1 && !window.confirm(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`))) return;
+    if (operation === "delete" && list.length > 1 && !(await confirmDanger(t(`${list.length} Einträge löschen?`, `Delete ${list.length} records?`), t("Löschen", "Delete")))) return;
     const since = toastSerial();
     if (operation === "delete") setSelection(new Map());
     const result = await act({ action: "rows.bulk", operation, rows: list.map((r) => ({ id: r.id, version: r.version })) });
@@ -1667,7 +1668,7 @@ function DatabaseViewBody({
   async function deleteView(id: string) {
     if (views.length < 2) return;
     const gone = views.find((v) => v.id === id);
-    if (!gone || !window.confirm(t(`Ansicht „${gone.name}“ löschen? Die Einträge bleiben erhalten.`, `Delete the view “${gone.name}”? The records are kept.`))) return;
+    if (!gone || !(await confirmDanger(t(`Ansicht „${gone.name}“ löschen? Die Einträge bleiben erhalten.`, `Delete the view “${gone.name}”? The records are kept.`), t("Löschen", "Delete")))) return;
     const rest = views.filter((v) => v.id !== id);
     if (await updateSchema(fields, rest)) if (viewId === id) setViewId(rest[Math.max(0, views.indexOf(gone) - 1)].id);
   }
@@ -5695,7 +5696,7 @@ function DatabaseViewBody({
               const several = recordsWithSeveralPeople(data.rows, stored.id);
               if (
                 several > 0 &&
-                !window.confirm(
+                !(await confirmDanger(
                   several === 1
                     ? t(
                         "„Mehrere Personen“ ausschalten? 1 Eintrag hat mehr als eine Person – er behält nur die erste.",
@@ -5705,7 +5706,8 @@ function DatabaseViewBody({
                         `„Mehrere Personen“ ausschalten? ${several} Einträge haben mehr als eine Person – sie behalten nur die erste.`,
                         `Turn off “Several people”? ${several} records have more than one person – they keep only the first.`,
                       ),
-                )
+                  t("Ausschalten", "Turn off"),
+                ))
               )
                 return;
             }

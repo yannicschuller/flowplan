@@ -63,15 +63,14 @@ test("a stuck replica: warning, rebuild on the next start, restart now", async (
   await warning.scrollIntoViewIfNeeded();
   await warning.screenshot({ path: `test-results/litestream-replica/${testInfo.project.name}-stuck.png` });
 
-  // Rebuild: confirmed first, then repaired on the next start.
+  // Rebuild: confirmed first (the themed question, #696), then repaired on
+  // the next start.
   let question = "";
-  page.once("dialog", (dialog) => {
-    question = dialog.message();
-    void dialog.accept();
-  });
   await warning.getByRole("button", { name: "Replik jetzt neu aufbauen" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toContainText("löscht Flowplan den Ordner db/");
+  await ask.getByRole("button", { name: "Neu aufbauen" }).click();
   await expect(warning).toContainText("wird beim nächsten Neustart repariert");
-  expect(question).toContain("löscht Flowplan den Ordner db/");
   expect(posted).toEqual(["litestream.rebuild"]);
   await expect(warning).toContainText("Vorher gesichert: flowplan-2026-11-18T12-00-00.sqlite.enc");
   const restart = warning.getByRole("button", { name: "Jetzt neu starten" });

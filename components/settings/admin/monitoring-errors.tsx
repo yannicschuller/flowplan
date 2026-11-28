@@ -25,6 +25,7 @@ import { ArrowClockwise, ArrowSquareOut, CheckCircle, Copy, GithubLogo, Magnifyi
 import type { ErrorDetails, UpstreamFailures } from "@/lib/error-details";
 import { frameText, githubSearchUrl, issueReport, publicReport, type BuildVersion, type ErrorGroupView, type ErrorOccurrence, type UpstreamFailureView } from "@/lib/error-report";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Sparkline } from "../../sparkline";
 import { EmptyState, ResponsiveTable, SaveState, SettingRow, StatusBadge, Switch, useSaveState } from "../../settings-ui";
@@ -90,7 +91,7 @@ export function ErrorDetailsCard({ range, refreshKey, slot, onSlot }: { range: R
     void load();
   }, [load, refreshKey]);
   const clear = async () => {
-    if (!confirm(t("Alle Fehlerdetails löschen? Die Zählung der Fehler (5xx) bleibt.", "Clear all error details? The count of errors (5xx) stays."))) return;
+    if (!(await confirmDanger(t("Alle Fehlerdetails löschen? Die Zählung der Fehler (5xx) bleibt.", "Clear all error details? The count of errors (5xx) stays."), t("Löschen", "Delete")))) return;
     setBusy(true);
     try {
       setData(await api<ErrorDetails>("/api/admin/monitoring", { action: "errors.clear" }));

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CloudArrowUp, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { SettingGroup, SettingRow, StatusBadge, SwitchRow } from "../../settings-ui";
 import { bytes } from "../../admin-storage";
@@ -343,7 +344,7 @@ export function SftpBackup({ onError }: { onError: (message: string) => void }) 
               className="button"
               disabled={!!busy}
               onClick={async () => {
-                if (!confirm(t("SFTP-Ziel entfernen? Die Sicherungen auf dem Server bleiben.", "Remove the SFTP target? The backups on the server stay."))) return;
+                if (!(await confirmDanger(t("SFTP-Ziel entfernen? Die Sicherungen auf dem Server bleiben.", "Remove the SFTP target? The backups on the server stay."), t("Entfernen", "Remove")))) return;
                 const next = await act("remove", { action: "remove" });
                 if (next) {
                   setForm(next.settings);

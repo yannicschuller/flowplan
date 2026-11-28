@@ -41,6 +41,7 @@ import { useLevelName } from "../../settings-level";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { moduleTexts } from "../user/feature-modules";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
 import { Select } from "../../select";
 import { EmptyState, NumberField, SaveState, StatusBadge, useSaveState, type Tone } from "../../settings-ui";
@@ -202,8 +203,8 @@ export default function UsersSection() {
       setBulk(false);
     }
   };
-  const block = (u: User) => {
-    if (confirm(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`)))
+  const block = async (u: User) => {
+    if (await confirmDanger(t(`${u.name} sperren? Alle Sitzungen enden; die Person kann sich nicht mehr anmelden.`, `Block ${u.name}? All sessions end; the person can no longer sign in.`), t("Sperren", "Block")))
       void act({ action: "admin.user", userId: u.id, disabled: true });
   };
   const signOut = async (u: User) => {
@@ -376,9 +377,9 @@ export default function UsersSection() {
                 type="button"
                 className="button danger"
                 disabled={bulk}
-                onClick={() => {
+                onClick={async () => {
                   const n = chosen.filter((u) => !u.disabled).length;
-                  if (confirm(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`)))
+                  if (await confirmDanger(t(`${n} Konten sperren? Ihre Sitzungen enden, sie können sich nicht mehr anmelden.`, `Block ${n} accounts? Their sessions end and they can no longer sign in.`), t("Sperren", "Block")))
                     void runBulk((u) =>
                       u.disabled
                         ? null
@@ -1619,13 +1620,14 @@ function UserDrawer({
               <button
                 type="button"
                 className="button compact"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    await confirmDanger(
                       t(
                         `Authenticator-App für ${u.name} ausschalten? Danach meldet sich ${u.name} nur mit Passwort (oder Passkey) an und kann sie neu einrichten.`,
                         `Turn off the authenticator app for ${u.name}? ${u.name} then signs in with the password (or a passkey) and can set it up again.`,
                       ),
+                      t("Ausschalten", "Turn off"),
                     )
                   )
                     void run({ action: "admin.twoFactorReset", userId: u.id }, t("Zwei-Faktor zurückgesetzt.", "Two-factor reset."));

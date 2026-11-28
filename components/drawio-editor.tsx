@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { Modal } from "./ui";
 import { beginUndoStep, nodeTargetPosition, openedNode } from "@/lib/node-target";
 import { onEditableChange } from "./editor-editable";
@@ -259,8 +260,8 @@ export function DrawioEditorDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const dismiss = () => {
-    if (modified.current && !window.confirm(t("Änderungen am Diagramm verwerfen?", "Discard changes to the diagram?"))) return;
+  const dismiss = async () => {
+    if (modified.current && !(await confirmDanger(t("Änderungen am Diagramm verwerfen?", "Discard changes to the diagram?"), t("Verwerfen", "Discard")))) return;
     onClose();
   };
   // Maximized: the dialog fills the window (safe areas kept free); the

@@ -13,6 +13,7 @@ import { ArrowClockwise, ArrowsCounterClockwise, WarningCircle } from "@phosphor
 import type { SystemOverview } from "@/lib/cluster/system";
 import type { LitestreamAction } from "@/lib/litestream-health";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { useAdmin } from "../admin-context";
 import { bytes, dateTime, num } from "./monitoring-format";
@@ -42,13 +43,14 @@ export function LitestreamWarning({ s, reload }: { s: SystemOverview; reload: ()
       reload();
     }
   };
-  const rebuild = () => {
+  const rebuild = async () => {
     if (
-      confirm(
+      await confirmDanger(
         t(
           "Replik jetzt neu aufbauen? Beim nächsten Neustart löscht Flowplan den Ordner db/ der Litestream-Replik im Bucket und lädt einen vollständigen Snapshot hoch. Bis dahin gibt es im Bucket keinen früheren Zeitpunkt zum Wiederherstellen; Dateien, Sicherungen und die Datenbank im Volume bleiben. Sind geplante Sicherungen an, legt Flowplan vorher eine an.",
           "Rebuild the replica now? On the next restart Flowplan deletes the db/ folder of the Litestream replica in the bucket and uploads a full snapshot. Until then there is no earlier point in time to restore from the bucket; files, backups and the database in the volume stay. If scheduled backups are on, Flowplan makes one first.",
         ),
+        t("Neu aufbauen", "Rebuild"),
       )
     )
       void act("litestream.rebuild");

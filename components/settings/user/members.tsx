@@ -8,6 +8,7 @@ import { Copy, EnvelopeSimple, LinkSimple, Plus, UserPlus, X } from "@phosphor-i
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Bootstrap } from "@/lib/types";
 import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal } from "../../ui";
 import { showToast } from "../../toast";
 import { Select } from "../../select";
@@ -70,7 +71,7 @@ function MemberItem({ member: m }: { member: Member }) {
             disabled={status.state === "saving"}
             onChange={async (e) => {
               const role = e.target.value;
-              if (role === "remove" && !confirm(t(`${m.name} aus dem Arbeitsbereich entfernen?`, `Remove ${m.name} from the workspace?`))) {
+              if (role === "remove" && !(await confirmDanger(t(`${m.name} aus dem Arbeitsbereich entfernen?`, `Remove ${m.name} from the workspace?`), t("Entfernen", "Remove")))) {
                 e.target.value = m.role;
                 return;
               }
@@ -222,7 +223,7 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
           type="button"
           className="button"
           onClick={async () => {
-            if (!confirm(t("Einladungslink zurückziehen? Wer ihn noch hat, kann damit nicht mehr beitreten. Wer schon beigetreten ist, bleibt Mitglied.", "Revoke the invite link? Whoever still has it can no longer join with it. People who already joined stay members."))) return;
+            if (!(await confirmDanger(t("Einladungslink zurückziehen? Wer ihn noch hat, kann damit nicht mehr beitreten. Wer schon beigetreten ist, bleibt Mitglied.", "Revoke the invite link? Whoever still has it can no longer join with it. People who already joined stay members."), t("Zurückziehen", "Revoke")))) return;
             if (await act({ action: "inviteLink.revoke", linkId: l.id })) showToast({ text: t("Einladungslink zurückgezogen.", "Invite link revoked.") });
           }}
         >

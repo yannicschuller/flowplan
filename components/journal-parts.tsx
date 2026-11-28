@@ -6,6 +6,7 @@ import { MeetingNoteButton } from "./meeting-note-button";
 import { JournalDaysPanel } from "./journal-days-settings";
 import { useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/lib/locale-tag";
 import { useCallback, useEffect, useState } from "react";
@@ -1341,7 +1342,7 @@ export function JournalLockScreen({
   // sign-in.
   const [stepUp, setStepUp] = useState<{ pending: Pending; methods: StepUpMethods } | null>(null);
   const reset = async () => {
-    if (!window.confirm(t("PIN entfernen? Das Journal ist dann für alle mit Zugriff wieder offen. Wer es angelegt hat, wird benachrichtigt.", "Remove the PIN? The journal is then open again to everyone with access. Whoever created it is notified.")))
+    if (!(await confirmDanger(t("PIN entfernen? Das Journal ist dann für alle mit Zugriff wieder offen. Wer es angelegt hat, wird benachrichtigt.", "Remove the PIN? The journal is then open again to everyone with access. Whoever created it is notified."), t("Entfernen", "Remove"))))
       return;
     setBusy(true);
     setError("");

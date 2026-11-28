@@ -41,6 +41,7 @@ import "./comment-margin.css";
 import "./comment-content.css";
 import "./side-panel.css";
 import "./inbox.css";
+import "./confirm-dialog.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";
@@ -52,6 +53,7 @@ import { HtmlViewerHost } from "@/components/html-viewer";
 import { SheetViewerHost } from "@/components/sheet-viewer";
 import { OfficeViewerHost } from "@/components/office-viewer";
 import { ClipboardFallback } from "@/components/clipboard-fallback";
+import { ConfirmHost } from "@/components/confirm-dialog";
 import { headers } from "next/headers";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { ROUTE_PENDING_SCRIPT } from "@/lib/route-pending";
@@ -154,6 +156,7 @@ export default async function RootLayout({
           <OfficeViewerHost />
           {/* Copy buttons on a plain-http instance (#62). */}
           <ClipboardFallback />
+          <ConfirmHost />
         </LocaleProvider>
       </body>
     </html>

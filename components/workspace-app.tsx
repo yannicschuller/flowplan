@@ -4683,7 +4683,9 @@ export default function WorkspaceApp({
             )}
           </a>
           <button
+            type="button"
             className="icon-button sidebar-hide"
+            aria-label={t("Navigation schließen", "Close navigation")}
             title={t("Navigation schließen", "Close navigation")}
             onClick={() => {
               setMobile(false);

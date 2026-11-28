@@ -52,6 +52,7 @@ import {
   BellRinging,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { serverMessage } from "@/lib/server-message";
 import { useEditorEditable } from "./editor-editable";
 import { Meeting, MeetingCite, MeetingTranscript } from "@/lib/meeting-schema";
@@ -432,7 +433,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const stop = async () => {
     if (!recorder) return;
     // Ending means: transcribe, summarise, done – asked once.
-    if (!window.confirm(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."))) return;
+    if (!(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End")))) return;
     try {
       await recorder.stop(spoken);
     } catch (error) {
@@ -534,7 +535,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     await load();
   };
   const deleteAudio = async () => {
-    if (!window.confirm(t("Audio jetzt löschen? Transkript und Zusammenfassung bleiben erhalten.", "Delete the audio now? The transcript and the summary are kept."))) return;
+    if (!(await confirmDanger(t("Audio jetzt löschen? Transkript und Zusammenfassung bleiben erhalten.", "Delete the audio now? The transcript and the summary are kept."), t("Löschen", "Delete")))) return;
     try {
       await postJson(`/api/meetings/${meetingId}/audio/delete`, {});
     } catch (error) {
@@ -542,8 +543,8 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     }
     await load();
   };
-  const deleteTranscript = () => {
-    if (!window.confirm(t("Transkript löschen? Die Zusammenfassung bleibt; ihre Quellenverweise zeigen dann ins Leere. Rückgängig machen geht mit ⌘Z / Strg+Z.", "Delete the transcript? The summary stays; its source references then point nowhere. Undo with ⌘Z / Ctrl+Z.")))
+  const deleteTranscript = async () => {
+    if (!(await confirmDanger(t("Transkript löschen? Die Zusammenfassung bleibt; ihre Quellenverweise zeigen dann ins Leere. Rückgängig machen geht mit ⌘Z / Strg+Z.", "Delete the transcript? The summary stays; its source references then point nowhere. Undo with ⌘Z / Ctrl+Z."), t("Löschen", "Delete"))))
       return;
     const pos = position();
     if (pos === undefined) return;

@@ -4,6 +4,7 @@ import { Copy, GithubLogo, Plus, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
 import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
@@ -90,8 +91,8 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
       setTested("");
       await load();
     });
-  const remove = (c: Connection) => {
-    if (!confirm(t("Verbindung entfernen? Die Synchronisierung der verbundenen Datenbanken endet; Einträge und Issues bleiben.", "Remove the connection? The sync of the connected databases ends; records and issues stay."))) return;
+  const remove = async (c: Connection) => {
+    if (!(await confirmDanger(t("Verbindung entfernen? Die Synchronisierung der verbundenen Datenbanken endet; Einträge und Issues bleiben.", "Remove the connection? The sync of the connected databases ends; records and issues stay."), t("Entfernen", "Remove")))) return;
     void work(async () => {
       await api("/api/command", { action: "issueSync.disconnect", workspaceId, id: c.id });
       await load();
