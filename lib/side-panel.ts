@@ -5,6 +5,8 @@
 // comments also use (lib/side-dock.ts coordinates them). This module is
 // free of React and the DOM: widths, places and the record order.
 
+import { PHONE_BELOW, PHONE_MEDIA } from "./phone-media";
+
 export type SidePanelKind = "record" | "pdf";
 
 // Width per kind, dragged at the panel's left edge and kept per device.
@@ -50,9 +52,9 @@ export function writeSidePanelWidth(kind: SidePanelKind, width: number | null, s
 
 // Phones (below 768 px): a bottom sheet over the lower part of the page.
 // From there the panel docks beside the page. app/globals.css has the
-// same widths.
-export const SIDE_SHEET_BELOW = 768;
-export const SIDE_SHEET_MEDIA = `(max-width: ${SIDE_SHEET_BELOW - 1}px)`;
+// same widths (lib/phone-media.ts, #680).
+export const SIDE_SHEET_BELOW = PHONE_BELOW;
+export const SIDE_SHEET_MEDIA = PHONE_MEDIA;
 // A record docks only where the view keeps a useful width beside it; on
 // narrower windows it opens as a page of its own (the issue: a full page,
 // not the overlay). Published pages decide the same way, by width.

@@ -7,6 +7,7 @@ import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/rea
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
 import { coveredBelow } from "@/lib/keyboard-caret";
+import { keyboardViewport, softKeyboardOpen } from "@/lib/soft-keyboard";
 
 const TEXT_INPUT = /^(text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/;
 // Whether a text field has the focus (the on-screen keyboard is up for it).
@@ -22,11 +23,11 @@ export function typing() {
 // Measured as soon as the module loads, before any field can have the focus.
 const viewport =
   typeof window === "undefined"
-    ? { width: 0, tallest: 0 }
-    : { width: window.innerWidth, tallest: window.visualViewport?.height ?? window.innerHeight };
+    ? keyboardViewport(0, 0)
+    : keyboardViewport(window.innerWidth, window.visualViewport?.height ?? window.innerHeight);
 
-// Whether the on-screen keyboard is (very likely) open: the visual viewport
-// got clearly shorter than it was at this width, or – on touch screens, where
+// Whether the on-screen keyboard is (very likely) open: on touch screens, the
+// visual viewport got clearly shorter than it was at this size, or – where
 // browsers do not always resize – a text field has the focus.
 //
 // While it is open, --keyboard-inset on <html> says how far the keyboard
@@ -71,25 +72,21 @@ function watchKeyboard() {
   const vv = window.visualViewport;
   const root = document.documentElement;
   const coarse = window.matchMedia("(pointer: coarse)");
-  if (viewport.width !== window.innerWidth) {
-    viewport.width = window.innerWidth;
-    viewport.tallest = vv?.height ?? window.innerHeight;
-  }
+  if (viewport.width !== window.innerWidth) Object.assign(viewport, keyboardViewport(window.innerWidth, vv?.height ?? window.innerHeight));
   let frame = 0;
   let inset = -1;
   let cover = -1;
   let visibleEnd = -1;
   let visibleTop = -1;
   const measure = () => {
-    const height = vv?.height ?? window.innerHeight;
-    // A rotation or a resized window starts over.
-    if (window.innerWidth !== viewport.width) {
-      viewport.width = window.innerWidth;
-      viewport.tallest = height;
-    }
-    viewport.tallest = Math.max(viewport.tallest, height);
-    const shrunk = height < viewport.tallest * 0.8 && viewport.tallest - height > 120;
-    const open = shrunk || (coarse.matches && typing());
+    // A rotation or a resized window starts over; only a touch screen has
+    // an on-screen keyboard (lib/soft-keyboard.ts, #682).
+    const open = softKeyboardOpen(viewport, {
+      width: window.innerWidth,
+      height: vv?.height ?? window.innerHeight,
+      coarse: coarse.matches,
+      typing: typing(),
+    });
     // What of the layout viewport lies below the visible area. Zoomed in,
     // the two do not line up with the keyboard; the toolbar stays put.
     const below = vv && open && vv.scale < 1.01 ? Math.round(window.innerHeight - vv.offsetTop - vv.height) : 0;

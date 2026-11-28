@@ -12,13 +12,14 @@
 // edge – "back" in Safari, the person's choice in the iOS app – decides
 // lib/edge-swipe.ts; where back owns it, the swipe that opens starts a
 // little further in, where back never begins.
+import "@/app/drawer-swipe.css";
 import { useEffect, useRef } from "react";
 import { canScrollBack, sidewaysBoxes } from "@/lib/sideways-scroll";
 import { OPEN_EDGE, drawerSwipeApplies, openFrom } from "@/lib/edge-swipe";
 import { edgeSwipePref, onEdgeSwipePref, reportEdgeSwipe } from "@/lib/edge-swipe-pref";
 import { nativeApp } from "@/lib/native-app";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 
-const PHONE = "(max-width: 767.98px)";
 // Moved this far before deciding: sideways (drawer) or not (scroll).
 const DECIDE = 10;
 // Sideways only when clearly more sideways than up or down: scrolling the
@@ -34,7 +35,7 @@ export function useDrawerSwipe(
   const state = useRef({ open, setOpen });
   state.current = { open, setOpen };
   useEffect(() => {
-    const phone = window.matchMedia(PHONE);
+    const phone = window.matchMedia(PHONE_MEDIA);
     const ios =
       /iP(hone|ad|od)/.test(navigator.userAgent) ||
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -88,13 +89,23 @@ export function useDrawerSwipe(
         scrim.style.opacity = String(shown);
       }
     };
+    // After a release the stylesheet takes over again: the inline place of
+    // the drag goes, once the transition has carried the drawer there.
+    let settling = 0;
     const release = () => {
+      window.clearTimeout(settling);
+      settling = 0;
       const { sidebar, scrim } = parts();
       for (const el of [sidebar, scrim]) el?.removeAttribute("style");
+      scrim?.classList.remove("drawer-settling");
     };
     const down = (e: TouchEvent) => {
       // A drag whose end never arrived settles first instead of staying put.
       if (dragging) up();
+      // A release still under way hands over to the stylesheet now, not in
+      // the middle of this gesture (#687: the timer wiped the place a new
+      // drag had just written, the drawer snapped back under the finger).
+      if (settling) release();
       start = null;
       dragging = false;
       if (e.touches.length !== 1) return;
@@ -203,11 +214,15 @@ export function useDrawerSwipe(
         sidebar.style.transform = next ? "translateX(0)" : "translateX(-100%)";
       }
       if (scrim) {
-        scrim.style.transition = "opacity 0.18s ease";
+        // The fade is the stylesheet's (app/drawer-swipe.css), so it
+        // follows "reduce motion" (#701).
+        scrim.style.removeProperty("transition");
+        scrim.classList.add("drawer-settling");
         scrim.style.opacity = next ? "1" : "0";
       }
       state.current.setOpen(next);
-      window.setTimeout(release, 220);
+      window.clearTimeout(settling);
+      settling = window.setTimeout(release, 220);
     };
     // Once the drawer has the gesture, the page underneath gets nothing more
     // of it (a block handle in the document would otherwise drag along).

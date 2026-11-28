@@ -35,6 +35,7 @@ import { AiMarkdown } from "./ai-markdown";
 import { SidebarResize } from "./sidebar-resize";
 import { SHEET_HANDLE, useSheetDrag } from "./sheet-drag";
 import { useMedia } from "./use-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { addBackCloser } from "@/lib/app-back";
 import { ASK_DEFAULT, ASK_MIN, ASK_OVERLAY_MEDIA, ASK_SHEET_BELOW, askMax, clampAsk } from "@/lib/ask-panel";
 import { askAi, aiPageReadable, aiUsable, citationParts, helpSourceUrl, planAi, splitSources, suggestPageChanges, type AskScope, type AskSource } from "@/lib/ai/client";
@@ -70,7 +71,7 @@ const MAX_TURNS = 20;
 
 // Up to this width the panel is a bottom sheet (the phone layout of
 // app/globals.css). Its width on wider screens: lib/ask-panel.ts.
-export const ASK_SHEET_MEDIA = `(max-width: ${ASK_SHEET_BELOW - 1}px)`;
+export const ASK_SHEET_MEDIA = PHONE_MEDIA;
 // A request to open: `n` changes with every request, `question` fills the
 // field when it is not empty.
 export type AskRequest = { question: string; n: number };
