@@ -137,6 +137,23 @@
       "issues": [
         650
       ]
+    },
+    {
+      "de": "In Fenstern knapp unter 768 px Breite (Zoom, Skalierung) öffnen Seitenleiste und „KI fragen“ wieder als Blatt unten wie der Rest der Handy-Ansicht, statt daneben anzudocken. Auf dem Handy blitzt beim Öffnen von Ansichten wie dem Kalender nicht mehr kurz die Desktop-Ansicht auf.",
+      "en": "In windows just under 768 px wide (zoom, display scaling), the side panel and “Ask AI” open as a bottom sheet again like the rest of the phone layout, instead of docking beside the page. On phones, views such as the calendar no longer flash their desktop layout as they open.",
+      "issues": [
+        680,
+        686
+      ]
+    },
+    {
+      "de": "Die untere Leiste der Handy-Ansicht verschwindet nicht mehr, wenn ein schmales Fenster am Computer niedriger gezogen wird – nur für die Bildschirmtastatur. Ein zweites schnelles Wischen an der Navigation folgt dem Finger, und „Bewegung reduzieren“ gilt auch für das Abdunkeln daneben.",
+      "en": "The bottom bar of the phone layout no longer disappears when a narrow window on a computer is made lower – only for the on-screen keyboard. A second quick swipe on the navigation follows your finger, and “reduce motion” now also applies to the dimming beside it.",
+      "issues": [
+        682,
+        687,
+        701
+      ]
     }
   ]
 }

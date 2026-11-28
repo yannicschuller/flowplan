@@ -51,6 +51,8 @@ import { AiBuilderDialog, StartScreen } from "./start";
 import { localizedMessage } from "@/lib/i18n-errors";
 import type { CanvasProps, NodeStatus } from "./canvas";
 import { shortcutLetter } from "@/lib/keymap";
+import { useMedia } from "../use-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 
 const NO_STATUS = new Map<string, NodeStatus>();
 const NOOP = () => {};
@@ -71,17 +73,6 @@ export type WorkflowViewProps = {
   onError: (error: unknown, retry?: () => void) => void;
 };
 
-function useMedia(query: string) {
-  const [match, setMatch] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia(query);
-    const on = () => setMatch(m.matches);
-    on();
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, [query]);
-  return match;
-}
 const inField = (el: EventTarget | null) => !!(el as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true], [role=dialog]");
 
 // How many nodes and connections differ from the active version.
@@ -107,7 +98,7 @@ export default function WorkflowView(props: WorkflowViewProps) {
   const t = useStableT();
   const locale = useLocale();
   const { workflow: state, pageId } = props;
-  const phone = useMedia("(max-width: 767.98px)");
+  const phone = useMedia(PHONE_MEDIA);
   const [tab, setTab] = useState<"editor" | "runs" | "approvals" | "versions">("editor");
   const [runId, setRunId] = useState<string | null>(null);
   const [activating, setActivating] = useState(false);

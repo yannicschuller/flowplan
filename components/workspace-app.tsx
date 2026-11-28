@@ -79,6 +79,7 @@ import { SidebarMore, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
 import { openPageAliases, AliasIcon } from "./page-aliases";
 import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
+import { PHONE_MEDIA, TABLET_UP_MEDIA, TOUCH_PHONE_MEDIA, isPhoneLayout } from "@/lib/phone-media";
 import { ASK_OVERLAY_MEDIA, writeAskPinned, writeAskWidth } from "@/lib/ask-panel";
 import { dockState, evictDock, serverDockState, subscribeDock } from "@/lib/side-dock";
 import { proposalPayload, type DatabaseProposal } from "./ai-database";
@@ -569,11 +570,11 @@ export default function WorkspaceApp({
   const setStatus = saveStatus.set;
   // Phones (≤ 767 px, app/globals.css): the page's top bar keeps the title;
   // follow, favourite, share and reading mode move into its ⋯ menu.
-  const phone = useMedia("(max-width: 767.98px)");
+  const phone = useMedia(PHONE_MEDIA);
   // A phone held in the hand (app/mobile-ux.css): "Mehr" is the last entry
   // of the drawer's list, with no bar of its own below it (#629). A narrow
   // window with a mouse keeps the bar.
-  const touchPhone = useMedia("(pointer: coarse) and (max-width: 767.98px)");
+  const touchPhone = useMedia(TOUCH_PHONE_MEDIA);
   // Touch screens, tablets included: pages move by their handle alone, the
   // rows are not draggable (WebKit's own drag would compete, #637).
   const coarsePointer = useMedia("(pointer: coarse)");
@@ -846,14 +847,14 @@ export default function WorkspaceApp({
   desktopCollapsedRef.current = desktopCollapsed;
   const chooseCollapsed = (collapsed: boolean) => {
     setDesktopCollapsed(collapsed);
-    if (matchMedia("(min-width: 768px)").matches) setCollapsedChoice(collapsed);
+    if (matchMedia(TABLET_UP_MEDIA).matches) setCollapsedChoice(collapsed);
   };
   // In the phone layout (a narrow window too, e.g. half a screen at 150 %)
   // the sidebar is the drawer: its buttons, the shortcut and the command
   // palette open and close it and leave the docked sidebar as the person
   // chose it – collapsing there would change nothing visible and hide or
   // show the sidebar once the window gets wider again (#510).
-  const phoneLayout = () => matchMedia("(max-width: 767.98px)").matches;
+  const phoneLayout = () => isPhoneLayout();
   const toggleCollapsed = () => {
     if (phoneLayout()) setMobile((open) => !open);
     else chooseCollapsed(!desktopCollapsedRef.current);
@@ -939,7 +940,7 @@ export default function WorkspaceApp({
     [pageDrag, setPageDrag] = useState(false),
     [splitDropOver, setSplitDropOver] = useState(false);
   // Tabs and frames (#279): on tablets and computers, not on phones.
-  const tabletUp = useMedia("(min-width: 768px)");
+  const tabletUp = useMedia(TABLET_UP_MEDIA);
   const newTabSearch = useRef<(frame: number) => void>(() => {});
   // The frame a command picked for a new tab opens its screen in (runCommand).
   const commandTab = useRef<number | null>(null);
@@ -1438,7 +1439,7 @@ export default function WorkspaceApp({
   // again. The same when the collapsed sidebar is docked again.
   useEffect(() => {
     if (!mobile) return;
-    const wide = matchMedia("(min-width: 768px)");
+    const wide = matchMedia(TABLET_UP_MEDIA);
     const close = () => {
       if (wide.matches && !desktopCollapsed) setMobile(false);
     };

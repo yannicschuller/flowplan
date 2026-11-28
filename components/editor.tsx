@@ -292,6 +292,8 @@ import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/lib/block
 import { shortcutLetter } from "@/lib/keymap";
 import { fileBlock } from "@/lib/file-blocks";
 import { useDatabaseEntries } from "./database-picker";
+import { useMedia } from "./use-media";
+import { TOUCH_PHONE_MEDIA } from "@/lib/phone-media";
 // Blocks of the toolbar (#292) that go in at the caret, not in a block of
 // their own: they belong in the sentence.
 // Delay of a save after a change: with others in the document, and alone (#515).
@@ -305,18 +307,7 @@ const BLOCKS_AT_CARET = new Set<ToolbarBlock>(["block:mention", "block:fraction"
 const BLOCKS_IN_PLACE = new Set<ToolbarBlock>(["block:text", "block:h1", "block:h2", "block:h3", "block:h4", "block:quote"]);
 // A touch screen as wide as a phone: where the toolbar docks at the bottom,
 // above the on-screen keyboard (app/globals.css, max-width: 767.98px).
-const TOUCH_PHONE = "(pointer: coarse) and (max-width: 767.98px)";
-function useTouchPhone() {
-  const [matches, setMatches] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia(TOUCH_PHONE);
-    const update = () => setMatches(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return matches;
-}
+const useTouchPhone = () => useMedia(TOUCH_PHONE_MEDIA);
 
 // The symbol a plugin's manifest names for a block type, as a menu icon.
 function emojiIcon(symbol: string) {

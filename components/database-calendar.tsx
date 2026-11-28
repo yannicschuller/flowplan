@@ -22,6 +22,7 @@ import {
 } from "@phosphor-icons/react";
 import { Modal } from "./ui";
 import { useMedia } from "./use-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { dragCursor, usePointerDrag } from "./pointer-drag";
 import { CalendarSubscribe } from "./calendar-subscribe";
 import DateInput from "./date-input";
@@ -130,7 +131,7 @@ export default function DatabaseCalendar({
     weekends = config.showWeekends !== false,
     // Phones: the month is seven narrow columns and the chosen day's
     // entries are listed below them (#346).
-    phone = useMedia("(max-width: 767.98px)"),
+    phone = useMedia(PHONE_MEDIA),
     compact = phone && config.mode === "month",
     foreignZone = zone !== browserZone(),
     firstDay = calendarWeekStart(config, locale),

@@ -1,0 +1,12 @@
+/* The dimmed page beside the sidebar drawer fading in or out after a swipe
+   (components/drawer-swipe.ts). During the drag it follows the finger
+   without a transition; released, this class carries it the rest of the
+   way – at once with "reduce motion" (#701). */
+.app-shell > .mobile-scrim.drawer-settling {
+  transition: opacity 0.18s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell > .mobile-scrim.drawer-settling {
+    transition: none;
+  }
+}

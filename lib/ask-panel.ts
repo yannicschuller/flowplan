@@ -6,6 +6,8 @@
 
 // Width: 420 px unless dragged, never narrower than 320 px and never more
 // than 45 % of the window (on windows below ~710 px the minimum wins).
+import { PHONE_BELOW } from "./phone-media";
+
 export const ASK_WIDTH_KEY = "flowplan-ask-width";
 export const ASK_DEFAULT = 420;
 export const ASK_MIN = 320;
@@ -21,7 +23,7 @@ export const clampAsk = (value: number | null, viewport: number) =>
 // bottom sheet. app/globals.css has the same widths.
 export const ASK_PIN_KEY = "flowplan-ask-pinned";
 export const ASK_OVERLAY_BELOW = 1100;
-export const ASK_SHEET_BELOW = 768;
+export const ASK_SHEET_BELOW = PHONE_BELOW;
 export const ASK_OVERLAY_MEDIA = `(min-width: ${ASK_SHEET_BELOW}px) and (max-width: ${ASK_OVERLAY_BELOW - 1}px)`;
 export type AskMode = "sheet" | "overlay" | "docked";
 export const askMode = (viewport: number, pinned: boolean): AskMode =>

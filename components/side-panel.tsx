@@ -40,7 +40,7 @@ function useViewportWidth() {
 }
 
 // Dialogs, menus and lists that take Escape themselves.
-const OWN_ESCAPE = '[aria-modal="true"], [role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], .dropdown, .modal-backdrop';
+const OWN_ESCAPE = '[aria-modal="true"], [role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], .dropdown';
 const editableTarget = (target: EventTarget | null) =>
   target instanceof Element && !!target.closest("input, textarea, select, [contenteditable=true]");
 
