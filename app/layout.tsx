@@ -60,6 +60,7 @@ import { NativeAppZoomLock } from "@/components/native-app-zoom-lock";
 import { APP_BARS_SCRIPT } from "@/lib/app-safe-areas";
 import { runningBuild } from "@/lib/offline-assets-server";
 import { BUILD_META, selfHealScript } from "@/lib/stale-copy";
+import { contentLabelsCss } from "@/lib/content-labels";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await requestLocale();
   const say = translate(locale);
@@ -142,6 +143,9 @@ export default async function RootLayout({
           crossOrigin=""
         />
         <link rel="stylesheet" href="/fonts.css" />
+        {/* The labels the style sheets draw (page break, callouts) in the
+            page's language, from the translations (lib/content-labels.ts). */}
+        <style data-content-labels="" dangerouslySetInnerHTML={{ __html: contentLabelsCss(translate(locale)) }} />
       </head>
       <body>
         <LocaleProvider locale={locale}>

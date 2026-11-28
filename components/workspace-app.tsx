@@ -1,7 +1,7 @@
 "use client";
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
-import { applyTheme, setThemeChoice, themeChoice, watchTheme, type ThemeChoice } from "@/lib/theme";
+import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, type ThemeChoice } from "@/lib/theme";
 import { readModeIds, toggleReadMode } from "@/lib/read-mode";
 import { foldAllSections } from "@/lib/heading-folds";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/lib/settings-sections";
@@ -44,6 +44,8 @@ import { SpaceExportDialog } from "./space-export";
 import type { OnboardingStep } from "./onboarding";
 import { FindInPage } from "./find-in-page";
 import { InstanceBanners } from "./instance-banners";
+import { MaintenanceBanner } from "./maintenance-banner";
+import type { MaintenanceNotice } from "@/lib/admin-ops";
 import { LimitsNotice } from "./limits-notice";
 import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
@@ -538,8 +540,12 @@ export default function WorkspaceApp({
   inviteResult,
   joinResult,
   layout,
+  maintenance = null,
 }: {
   initial: Bootstrap;
+  // A scheduled maintenance (Administration → Operations), read by the
+  // server with the page; later changes come over the live stream.
+  maintenance?: MaintenanceNotice | null;
   // The layout kept on this device (lib/layout-cookie.ts), read by the
   // server from the cookie; null on the first load without one.
   layout?: StoredLayout | null;
@@ -2100,6 +2106,9 @@ export default function WorkspaceApp({
     setLibraryPlace(null);
     go("library");
   }
+  // The browser's bars in the background of the workspace's look (#691).
+  const shownLook = boot.plainLook ? null : boot.look;
+  useEffect(() => syncThemeColor(), [shownLook]);
   useEffect(() => {
     installTaskFeedback();
     const choice = themeChoice();
@@ -5390,6 +5399,7 @@ export default function WorkspaceApp({
             {boot.instance.announcement}
           </div>
         )}
+        <MaintenanceBanner initial={maintenance} />
         <InstanceBanners initial={boot.instance?.banners || []} />
         {/* Storage or the AI quota at 80 % / 100 % (Speicher & KI). */}
         <LimitsNotice boot={boot} />

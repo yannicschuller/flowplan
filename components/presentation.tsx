@@ -14,7 +14,7 @@ import { useT } from "./i18n";
 import { ReadOnlyDocument } from "./read-only-document";
 import { printPage } from "./print-page";
 import { planSlides } from "@/lib/slides";
-import { applyTheme } from "@/lib/theme";
+import { applyTheme, syncThemeColor } from "@/lib/theme";
 
 export type Slide = { html: string; notes: string };
 export type Deck = { title: string; slides: Slide[] };
@@ -127,6 +127,7 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
   // The look of the slides: the page's colours change along, and come back.
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    syncThemeColor();
   }, [dark]);
   useEffect(() => () => void applyTheme(), []);
   // Keys win over the app's own shortcuts while presenting.

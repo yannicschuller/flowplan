@@ -167,9 +167,6 @@
   background: #3a2c14;
   color: #f2d9a8;
 }
-.move-banner ~ .maintenance-banner {
-  top: calc(64px + var(--safe-top, 0px));
-}
 @media (max-width: 640px) {
   .move-check {
     flex-direction: column;

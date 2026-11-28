@@ -137,6 +137,34 @@
       "issues": [
         650
       ]
+    },
+    {
+      "de": "Meldungen wie „Rückgängig“ oder Fehler erscheinen jetzt auch während einer Präsentation und über dem Bild- und PDF-Betrachter und lassen sich anklicken. Der Hinweis auf eine geplante Wartung steht als Leiste über der Kopfzeile, statt sie und offene Dialoge zu verdecken.",
+      "en": "Messages such as “Undo” or errors now also show during a presentation and above the image and PDF viewers, and can be clicked. The notice of a scheduled maintenance is a bar above the top bar instead of covering it and open dialogs.",
+      "issues": [
+        683
+      ]
+    },
+    {
+      "de": "Der Filter einer Datenbank ist jetzt 640 px breit, wo das Fenster Platz hat, und scrollt bei vielen Bedingungen in sich, statt über den Bildschirmrand hinauszuragen. Das gilt auch für Sortieren, Gruppieren und die Filter in „Meine Aufgaben“.",
+      "en": "A database’s filter panel is now 640 px wide where the window has room, and with many conditions it scrolls within itself instead of reaching past the edge of the screen. The same goes for sorting, grouping and the filters in “My tasks”.",
+      "issues": [
+        694
+      ]
+    },
+    {
+      "de": "Die Beschriftung eines Seitenumbruchs und die Titel von Hinweisboxen (Hinweis, Tipp, Wichtig …) stehen jetzt in jeder Sprache der Oberfläche, auch auf Polnisch, Portugiesisch, Russisch und Chinesisch, auch beim Drucken.",
+      "en": "The label of a page break and the titles of callouts (Note, Tip, Important …) now appear in every interface language, including Polish, Portuguese, Russian and Chinese, also when printing.",
+      "issues": [
+        695
+      ]
+    },
+    {
+      "de": "Die Leiste des Browsers und der installierten App hat jetzt die Farbe des in Flowplan gewählten Erscheinungsbilds (hell oder dunkel, mit dem Hintergrund des Arbeitsbereichs), nicht mehr die des Geräts.",
+      "en": "The bar of the browser and of the installed app now takes the colour of the appearance chosen in Flowplan (light or dark, with the workspace’s background), no longer the device’s.",
+      "issues": [
+        691
+      ]
     }
   ]
 }
