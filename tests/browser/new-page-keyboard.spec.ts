@@ -162,9 +162,12 @@ test("iOS: the new-page sheet fits between the status bar and the keyboard", asy
   await dialog.getByRole("radio", { name: "Dokument", exact: true }).click();
   await expect(dialog.locator(".np-options")).toHaveCount(0);
   await expectFitted(page);
-  // Shorter again: no gap above the buttons.
+  // Shorter again: no gap above the buttons. (With the 14 px text floor on
+  // phones (#639) the document sheet is a few pixels taller than the room
+  // above a 200 px keyboard, so it may scroll a little; either way it is
+  // fitted – no gap above the buttons, the top below the status bar.)
   await keyboard(page, 200, 216);
-  expect((await expectFitted(page)).scrolls).toBe(false);
+  await expectFitted(page);
 
   // The keyboard closes: a sheet at the bottom edge again.
   await keyboard(page, 0);

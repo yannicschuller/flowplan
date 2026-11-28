@@ -337,6 +337,12 @@ test("on a touch screen of desktop width the controls keep their drawn sizes", a
   const both = Object.keys(mouse).filter((key) => key in finger);
   // Enough of them found on both (a renamed class would make this pass empty).
   expect(both.length).toBeGreaterThan(60);
-  const differing = both.filter((key) => mouse[key] !== finger[key]).map((key) => `${key}: ${mouse[key]} with a mouse, ${finger[key]} on touch`);
+  // Sizes are rounded to whole pixels: a text box can land 1 px apart.
+  const same = (a: string, b: string) => {
+    const [aw, ah] = a.split("×").map(Number),
+      [bw, bh] = b.split("×").map(Number);
+    return Math.abs(aw - bw) <= 1 && Math.abs(ah - bh) <= 1;
+  };
+  const differing = both.filter((key) => !same(mouse[key], finger[key])).map((key) => `${key}: ${mouse[key]} with a mouse, ${finger[key]} on touch`);
   expect(differing, differing.join("\n")).toEqual([]);
 });
