@@ -10,6 +10,7 @@
     "components/calculation-editor.tsx",
     "components/calendar-subscribe.tsx",
     "components/comment-popover.tsx",
+    "components/confirm-dialog.tsx",
     "components/contacts.tsx",
     "components/context-menu.tsx",
     "components/database-calendar.tsx",
