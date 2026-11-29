@@ -86,6 +86,8 @@ export async function quotaCheckpoint(workspaceId: string) {
       );
   };
 }
+// German, as the message: lib/i18n-errors.ts writes the numbers again in the
+// reader's notation (#769).
 const formatMb = (bytes: number) =>
   `${(bytes / 1024 / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
 

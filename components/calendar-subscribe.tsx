@@ -1,9 +1,10 @@
 "use client";
 import { useT } from "./i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarPlus, Copy } from "@phosphor-icons/react";
 import { Modal, api } from "./ui";
 import { canInstallProfile, installProfile } from "./caldav-profile";
+import { copyRefusedText, copyToClipboard } from "./clipboard-fallback";
 
 // "Abonnieren": a personal secret link for Apple, Google or Outlook
 // calendars (lib/calendar-feed.ts). The link is shown once; a new one
@@ -16,6 +17,7 @@ export function CalendarSubscribe({ pageId, viewId }: { pageId: string; viewId: 
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [caldav, setCaldav] = useState(false);
+  const linkField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!open) return;
     setUrl("");
@@ -54,14 +56,19 @@ export function CalendarSubscribe({ pageId, viewId }: { pageId: string; viewId: 
             <>
               <label>
                 {t("Abo-Link (nur jetzt sichtbar)", "Subscription link (visible only now)")}
-                <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
+                <input ref={linkField} readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={t("Abo-Link", "Subscription link")} />
               </label>
               <div className="calendar-subscribe-actions">
                 <button
                   className="button primary"
                   onClick={async () => {
-                    await navigator.clipboard.writeText(url).catch(() => {});
-                    setMessage(t("Link kopiert.", "Link copied."));
+                    // Success only when it was copied (#747); otherwise the
+                    // link is selected in its field to copy by hand.
+                    if (await copyToClipboard(url)) setMessage(t("Link kopiert.", "Link copied."));
+                    else {
+                      linkField.current?.focus();
+                      setMessage(copyRefusedText(t));
+                    }
                   }}
                 >
                   <Copy size={15} /> {t("Kopieren", "Copy")}

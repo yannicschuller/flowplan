@@ -1,6 +1,6 @@
 // English for the server's error messages (HttpError, validation). The
 // server answers in German; the browser shows the reader's language.
-import { translate, type Locale } from "./i18n";
+import { localeTag, translate, type Locale } from "./i18n";
 import { PAGE_LOCALE } from "./locale-tag";
 import { securityRules } from "./security-kinds";
 
@@ -2048,22 +2048,43 @@ function taskFailureEnglish(message: string): string | null {
 
 // " · 📎 2 Anhänge" after a comment's notification (lib/comment-extras.ts).
 const ATTACHMENT_NOTE = / · 📎 (\d+) (?:Anhang|Anhänge)$/;
+// Messages whose values carry numbers in German notation ("1.234,5 MB",
+// lib/user-limits.ts, lib/instance-ops.ts): they are written again in the
+// reader's notation instead of passing through as they are (#769).
+const GERMAN_NUMBERS = /^(?:Speicherkontingent des Arbeitsbereichs|Dein Speicher) /;
+// German numbers ("1.234,5", "5000") in a value, in the notation of `locale`.
+const GERMAN_NUMBER = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/g;
+export function localNumbers(value: string, locale: Locale): string {
+  return value.replace(GERMAN_NUMBER, (n) =>
+    Number(n.replace(/\./g, "").replace(",", ".")).toLocaleString(localeTag(locale), { maximumFractionDigits: 1 }),
+  );
+}
+// One argument only: it is handed to .map() as it is.
 export function englishMessage(message: string): string {
+  return english(message, "en");
+}
+// `locale` only sets the notation of numbers in the values (GERMAN_NUMBERS);
+// the text is English.
+function english(message: string, locale: Locale): string {
   if (exact[message]) return exact[message];
   const note = ATTACHMENT_NOTE.exec(message);
   if (note)
-    return `${englishMessage(message.slice(0, note.index))} · 📎 ${note[1]} ${note[1] === "1" ? "attachment" : "attachments"}`;
+    return `${english(message.slice(0, note.index), locale)} · 📎 ${note[1]} ${note[1] === "1" ? "attachment" : "attachments"}`;
   const task = taskFailureEnglish(message);
   if (task) return task;
   const incident = incidentEnglish(message);
   if (incident) return incident;
-  for (const [pattern, english] of patterns)
-    if (pattern.test(message)) return message.replace(pattern, english);
+  const numbers = GERMAN_NUMBERS.test(message);
+  for (const [pattern, text] of patterns)
+    if (pattern.test(message))
+      return numbers
+        ? message.replace(pattern, (...groups: string[]) => text.replace(/\$(\d)/g, (_, n: string) => localNumbers(groups[Number(n)] ?? "", locale)))
+        : message.replace(pattern, text);
   return message;
 }
 // A German message in another language (e-mails, push notifications).
 export function localizedMessage(message: string, locale: Locale) {
-  return locale === "de" ? message : translate(locale)(message, englishMessage(message));
+  return locale === "de" ? message : translate(locale)(message, english(message, locale));
 }
 // A message from the server in the language of the page.
 export function serverMessage(message: string): string;

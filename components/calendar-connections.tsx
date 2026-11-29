@@ -159,7 +159,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
         </SettingRow>
       )}
       {connected && (
-        <p className="save-state saved setting-row wide" role="status">
+        <p className="setting-note" role="status">
           {connected}
         </p>
       )}

@@ -906,8 +906,11 @@ function ImportDialog({
             <label>
               {t("Arbeitsbereich", "Workspace")}
               <Select value={ws.id} disabled={busy || !onSwitchWorkspace} onChange={(e) => void onSwitchWorkspace?.(e.target.value)}>
+                {/* Only where the import may go (as MovePageDialog, #767); the
+                    open workspace stays listed so the select shows it, with
+                    the note below. */}
                 {boot.workspaces
-                  .filter((w) => !w.guest)
+                  .filter((w) => w.id === ws.id || workspaces.some((x) => x.id === w.id))
                   .map((w) => (
                     <option key={w.id} value={w.id}>
                       {w.name}

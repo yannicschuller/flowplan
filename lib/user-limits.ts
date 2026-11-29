@@ -156,6 +156,8 @@ export const userBytes = async (userId: string) =>
   // Faces uploaded for a workspace's look (lib/workspace-fonts.ts).
   Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM workspace_fonts WHERE created_by=?", userId))?.n || 0);
 export const ownedWorkspaces = async (userId: string) => Number((await one<{ n: number }>("SELECT count(*) n FROM members WHERE user_id=? AND role='owner'", userId))?.n || 0);
+// German, as the message: lib/i18n-errors.ts writes the numbers again in the
+// reader's notation (#769).
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toLocaleString("de-DE", { maximumFractionDigits: 1 })} MB`;
 const limited = (user: Pick<Identity, "id" | "isAdmin">) => !user.isAdmin;
 

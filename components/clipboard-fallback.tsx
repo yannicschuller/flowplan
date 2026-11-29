@@ -47,3 +47,20 @@ installClipboardFallback();
 export function ClipboardFallback() {
   return null;
 }
+
+// Copies text and says whether it worked: the clipboard can still refuse
+// (no user gesture, a denied permission, execCommand failing on plain http),
+// and a copy button should then say so instead of failing silently (#747).
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// What a copy button says when copying did not work: the text stays in its
+// field, selected, to copy by hand.
+export const copyRefusedText = (t: (de: string, en: string) => string) =>
+  t("Kopieren ging nicht – der Text ist markiert, kopiere ihn selbst.", "Copying did not work – the text is selected, copy it yourself.");

@@ -71,6 +71,9 @@ export function FollowButton({
   );
 }
 
+// How many readers the "Gesehen von" list shows; the server sends up to 50.
+const READERS_SHOWN = 20;
+
 export function ReadersButton({ readers }: { readers: Reader[] }) {
   const t = useT();
   const locale = useLocale();
@@ -85,7 +88,7 @@ export function ReadersButton({ readers }: { readers: Reader[] }) {
       <Dropdown.Portal>
         <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown readers-menu" align="end" sideOffset={6}>
           <Dropdown.Label className="menu-label">{t("Gesehen von", "Seen by")}</Dropdown.Label>
-          {others.slice(0, 20).map((reader) => (
+          {others.slice(0, READERS_SHOWN).map((reader) => (
             <div className="reader" key={reader.id}>
               <Avatar name={reader.name} userId={reader.id} small />
               <span>
@@ -101,6 +104,12 @@ export function ReadersButton({ readers }: { readers: Reader[] }) {
               )}
             </div>
           ))}
+          {/* The trigger counts everyone; the list says how many it leaves out (#756). */}
+          {others.length > READERS_SHOWN && (
+            <p className="readers-more" data-testid="readers-more">
+              {t(`${others.length - READERS_SHOWN} weitere`, `${others.length - READERS_SHOWN} more`)}
+            </p>
+          )}
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>
