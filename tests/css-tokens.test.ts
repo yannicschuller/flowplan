@@ -34,6 +34,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/option-picker.tsx", ["--option-list-left", "--option-list-top", "--option-list-width", "--option-list-max"], "a measured list position"],
   ["components/link-preview.tsx", ["--preview-left", "--preview-top"], "a measured preview position"],
   ["components/find-in-page.tsx", ["--topbar-bottom"], "the top bar's measured bottom edge for the find bar"],
+  ["components/table-scroll-width.ts", ["--table-scroll-width"], "the visible width of a grouped table for its sticky group rows"],
   ["components/document-outline.tsx", ["--dialog-top", "--dialog-right", "--dialog-bottom", "--outline-top", "--outline-right"], "the outline's measured position"],
   ["components/comment-margin.tsx", ["--card-top", "--margin-extent"], "the comment cards' positions"],
   ["components/comment-popover.tsx", ["--comment-sheet-room", "--popover-left", "--popover-top", "--popover-max-height", "--sheet-bottom", "--sheet-height"], "the comment popover and sheet"],
