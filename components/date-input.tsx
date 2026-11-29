@@ -91,6 +91,8 @@ export default function DateInput({
     new Error(t("Datum konnte nicht gespeichert werden. Bitte erneut versuchen.", "The date could not be saved. Please try again."));
   async function save() {
     if (commit !== "blur" || !changed.current) return;
+    // Taken before the request: the unmount below must not send it again.
+    changed.current = false;
     try {
       const next = dateToSave(resolve(draft, timed, choice), value);
       if (next !== null) {
@@ -98,11 +100,31 @@ export default function DateInput({
         if (result === null || result === false) throw failed();
       }
       setError("");
-      changed.current = false;
     } catch (e) {
+      changed.current = true;
       setError(serverMessage((e as Error).message));
     }
   }
+  // A change still pending when the editor goes away is saved then, as in
+  // the plain cell fields (components/cell-input.tsx): a table cell's
+  // popover (components/cell-popover.tsx) closes on a press elsewhere right
+  // after blurring the field, and where that blur dispatches no event (the
+  // phone runs of the browser specs in CI's Chromium) the edit was dropped,
+  // with no request at all. A draft that
+  // cannot be read is not saved; a dropped edit (Escape) is ignored by the
+  // popover.
+  const pending = useRef<() => void>(() => {});
+  pending.current = () => {
+    if (commit !== "blur" || !changed.current) return;
+    changed.current = false;
+    try {
+      const next = dateToSave(draftDateValue(draft, timed, choice, value, zone), value);
+      if (next !== null) void Promise.resolve(onChange(next)).catch(() => {});
+    } catch {
+      // Unreadable: nothing to save.
+    }
+  };
+  useEffect(() => () => pending.current(), []);
   // "Datum entfernen": saves "" at once. A pending draft is dropped, so the
   // blur that follows cannot bring the old date back. The time goes with
   // the date: the field is all-day again (#314).

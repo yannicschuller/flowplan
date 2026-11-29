@@ -284,6 +284,13 @@
       "issues": [
         751
       ]
+    },
+    {
+      "de": "Formulare prüfen wie Umfragen mit Hinweisen an der Frage statt Browser-Blasen: Die Frage ist als ungültig markiert, der Hinweis gehört zu ihr, der Fokus springt zur ersten fehlenden Antwort, und ein ungültiges Datum wird nie gesendet. Nach dem Willkommensbildschirm steht der Titel oben.",
+      "en": "Forms check answers like surveys, with messages at the question instead of browser bubbles: the question is marked invalid, the message belongs to it, the focus moves to the first missing answer, and an invalid date is never sent. After the welcome screen the title heads the page.",
+      "issues": [
+        716
+      ]
     }
   ],
   "fixes": [
@@ -750,6 +757,13 @@
         770,
         771,
         773
+      ]
+    },
+    {
+      "de": "Tabellen: Eine geöffnete Zelle hat sofort den Fokus – du kannst gleich tippen –, Escape verwirft die Eingabe, und wer die Zelle ohne Änderung verlässt, schließt sie, statt dass der Editor stehen bleibt. Eine im Datumsfeld geänderte Uhrzeit wird gespeichert, auch wenn du direkt woanders tippst.",
+      "en": "Tables: an opened cell has the focus at once, so you can type right away; Escape drops what you typed, and leaving the cell without a change closes it instead of leaving the editor stuck. A time changed in a date cell is saved even when you tap elsewhere right away.",
+      "issues": [
+        711
       ]
     }
   ]
