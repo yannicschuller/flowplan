@@ -36,6 +36,7 @@ Dekoration, die beim Arbeiten stört.
 | `--danger-solid` | `#b42318` | `#c62f33` | gefüllte destruktive Knöpfe (`.button.danger-solid`), Schrift `--on-danger` (weiß) |
 | `--danger-soft` / `--danger-border` | `#fdecea` / `#e3b3b4` | `#3a2224` / `#7a3a3c` | getönte Warnflächen und ihre Rahmen |
 | `--ok` | `#3f6d52` | `#a8d8b9` | Erfolg und „in Ordnung“ als Schrift oder kleine Marke: gespeichert, verbunden, Ziel erreicht |
+| `--warn` | `#bf6a17` | `#e8a35a` | „fast voll“ als Fläche: Balken und Ringe von Speicher, Kontingent und KI-Nutzung ab 80 % (mindestens 3:1 auf `--surface` und der `--hover`-Spur); keine Schrift |
 
 Regeln:
 

@@ -179,8 +179,8 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGr
     {
       title: t("Präsentation", "Presentation"),
       items: [
-        { label: t("Nächste Folie", "Next slide"), keys: ["→", t("Leertaste", "Space"), "Page Down"] },
-        { label: t("Vorherige Folie", "Previous slide"), keys: ["←", "Page Up"] },
+        { label: t("Nächste Folie", "Next slide"), keys: ["→", "↓", t("Leertaste", "Space"), "↵", "Page Down"] },
+        { label: t("Vorherige Folie", "Previous slide"), keys: ["←", "↑", k("Backspace"), "Page Up"] },
         { label: t("Erste / letzte Folie", "First / last slide"), keys: ["Home", "End"] },
         { label: t("Präsentation beenden", "End the presentation"), keys: ["Esc"] },
       ],

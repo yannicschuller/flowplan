@@ -2,6 +2,7 @@
 // Records a voice note in the browser (MediaRecorder); the recording is
 // uploaded as audio and, if the server has Whisper, turned into text.
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { formatTimestamp } from "@/lib/transcript";
 import { useT } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Microphone, Stop, Trash } from "@phosphor-icons/react";
@@ -16,7 +17,6 @@ function pickType() {
     MediaRecorder.isTypeSupported(t),
   ) || "";
 }
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 export function VoiceRecorder({
   open,
@@ -57,7 +57,12 @@ export function VoiceRecorder({
   };
   useEffect(() => {
     if (!open) {
-      if (recorder.current?.state === "recording") recorder.current.stop();
+      // Detach the recorder before stopping it: its onstop fires
+      // asynchronously, after this reset, and must not bring back the
+      // recording the user discarded by closing (#759).
+      const rec = recorder.current;
+      recorder.current = null;
+      if (rec?.state === "recording") rec.stop();
       stopAll();
       setState("idle");
       setSeconds(0);
@@ -90,6 +95,7 @@ export function VoiceRecorder({
     const rec = new MediaRecorder(stream.current, { mimeType: type, audioBitsPerSecond: 32_000 });
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
+      if (recorder.current !== rec) return; // cancelled by closing the dialog
       stopAll();
       const base = type.split(";")[0];
       const ext = base.includes("mp4") ? "m4a" : base.includes("ogg") ? "ogg" : "webm";
@@ -114,7 +120,7 @@ export function VoiceRecorder({
         {state === "recording" ? (
           <>
             <span className="voice-live" aria-hidden="true" />
-            <strong className="voice-time" aria-live="polite">{clock(seconds)}</strong>
+            <strong className="voice-time" aria-live="polite">{formatTimestamp(seconds)}</strong>
             <small>{t("Höchstens", "At most")}{" "}{MAX_SECONDS / 60} {t("Minuten", "minutes")}</small>
             <button type="button" className="button primary voice-button" onClick={() => recorder.current?.stop()}>
               <Stop size={18} weight="fill" /> {t("Aufnahme beenden", "Stop recording")}
@@ -123,7 +129,7 @@ export function VoiceRecorder({
         ) : state === "done" && file ? (
           <>
             {url && <audio controls src={url} aria-label={t("Aufnahme anhören", "Listen to the recording")} />}
-            <small>{clock(seconds)} · {(file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB</small>
+            <small>{formatTimestamp(seconds)} · {(file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB</small>
             {transcription ? (
               <label className="voice-option">
                 <input type="checkbox" checked={toText} onChange={(e) => setToText(e.target.checked)} />

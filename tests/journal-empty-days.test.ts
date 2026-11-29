@@ -1,7 +1,9 @@
 // The automatic tidying of empty journal days (lib/journal.ts rollJournal):
 // a day with nothing of its own but something under "An diesem Tag
 // erledigt" (tasks and records done that day elsewhere, as the person
-// opening the journal sees the list) stays; a really empty day goes to the
+// opening the journal sees the list) stays with the journal's "Tage mit
+// erledigten Aufgaben behalten" on (#547, off by default: then it goes as
+// well – most journals here switch it on); a really empty day goes to the
 // trash, never away for good, and comes back when its date is opened again.
 // A day a person moved to the trash stays there.
 import { test } from "node:test";
@@ -54,9 +56,11 @@ async function tickedElsewhere(iso: string, as = lena) {
   assert.ok(logged, "the tick is logged");
   await run("UPDATE task_done_log SET at=? WHERE id=?", Date.parse(iso), logged!.id);
 }
-// A journal whose newest day `date` holds only a task carried over from the day before.
-async function journalWithCarriedDay(name: string, date: string) {
+// A journal whose newest day `date` holds only a task carried over from the
+// day before; `keepCompleted`: "Tage mit erledigten Aufgaben behalten".
+async function journalWithCarriedDay(name: string, date: string, keepCompleted = true) {
   const jid = (await act({ action: "page.create", spaceId: space, title: `Journal ${name}`, kind: "journal" })).id as string;
+  if (keepCompleted) await act({ action: "journal.settings", pageId: jid, options: { keepCompleted } });
   const before = shift(date, -1);
   const first = (await rollJournal(lena, await pageOf(jid), before, before)).dayId;
   await setHtml(first, `<p>Notiz ${name}</p>${list(item(`Offen ${name}`))}`);
@@ -83,6 +87,13 @@ test("a day with only carried tasks but tasks done elsewhere that day stays", as
   // The open task moved on as usual and is no longer on the kept day.
   assert.doesNotMatch(await html(day), /Offen kept/);
   assert.match(await html(next), /Offen kept/);
+});
+
+test("without “Tage mit erledigten Aufgaben behalten” (the default) such a day goes to the trash", async () => {
+  const { jid, day } = await journalWithCarriedDay("not kept", "2026-08-14", false);
+  await tickedElsewhere("2026-08-14T10:00:00Z");
+  await roll(jid, "2026-08-15");
+  assert.ok((await pageOf(day)).deleted_at);
 });
 
 test("a really empty day goes to the trash (restorable), without the tasks that moved on", async () => {

@@ -565,3 +565,10 @@ export function pandocCitation(key: string, locator = "") {
   const where = clean(locator, 100).replace(/[\[\]]/g, "");
   return `[${safe}${where ? `, ${/^\d/.test(where) ? "p. " : ""}${where}` : ""}]`;
 }
+
+// The BibTeX placeholder of the citation dialog, in the interface language
+// ("de", "en", "fr" …): a German sample name only for German (#774).
+export const bibtexPlaceholder = (language: string) =>
+  language === "de"
+    ? "@article{mueller2021,\n  author = {Müller, Anna},\n  title = {…},\n  year = {2021}\n}"
+    : "@article{smith2021,\n  author = {Smith, Jane},\n  title = {…},\n  year = {2021}\n}";

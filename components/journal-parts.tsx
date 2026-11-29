@@ -50,12 +50,14 @@ export type JournalSettings = {
   icsUrl?: string;
   // create: "Seite des Tages anlegen" – when the day starts or on the first write.
   // completed: "An diesem Tag erledigt" below each day (#169).
+  // keepCompleted: days with nothing but that list are kept, not tidied (#547).
   // carried: where the open tasks of the day before go in a new day (#247).
   // carry: whether they move there or are copied (#469).
   options?: {
     place: boolean;
     events: boolean;
     completed?: boolean;
+    keepCompleted?: boolean;
     create?: "auto" | "write";
     sidebar?: SidebarMode;
     carried?: CarriedMode;
@@ -234,7 +236,7 @@ export function JournalSettingsDialog({
     }
   };
   // Switches move at once; a failed save puts them back.
-  const setOption = async (key: "place" | "events" | "completed", value: boolean) => {
+  const setOption = async (key: "place" | "events" | "completed" | "keepCompleted", value: boolean) => {
     const before = current;
     setCurrent({ ...current, options: { ...options, [key]: value } });
     if (!(await save({ options: { [key]: value } }))) setCurrent(before);
@@ -711,6 +713,8 @@ export function JournalSettingsDialog({
           <JournalDaysPanel
             pageId={pageId}
             mode={options.create || "auto"}
+            keepCompleted={!!options.keepCompleted}
+            onKeepCompleted={(value) => void setOption("keepCompleted", value)}
             busy={busy}
             onMode={(create) => {
               const before = current;
@@ -1298,9 +1302,9 @@ export function JournalDayBar({
       </div>
       )}
       {(events?.length || calendarError) ? (
-        <div className="journal-daybar-events" aria-label={t("Termine", "Events")}>
-          <CalendarBlank size={15} />
-          <ul>
+        <div className="journal-daybar-events">
+          <CalendarBlank size={15} aria-hidden="true" />
+          <ul aria-label={t("Termine", "Events")}>
             {events?.map((event, i) => (
               <li key={`${event.rowId || event.title}-${i}`}>
                 <time>{eventTime(event)}</time>

@@ -93,6 +93,15 @@ test("the app's back goes through the history when the entry before is the place
   // A settings section goes to the settings' start page, also by history.
   const section = parentLocation("settings/account", ["home", "settings"]);
   assert.equal(backThroughHistory(section, stepOf("#settings")), true);
+  // Opened from another place (an incident from the inbox, #775): back to
+  // that place, through the history; from another section or the start
+  // page still to the start page.
+  const incident = parentLocation("settings/instance/threats/incident/x", ["inbox", "settings"], "inbox");
+  assert.deepEqual(incident, { hash: "inbox", pop: true });
+  assert.equal(backThroughHistory(incident, stepOf("#inbox")), true);
+  assert.deepEqual(parentLocation("settings/account", ["home", `page=${A}`, "settings"], `page=${A}`), { hash: `page=${A}`, pop: true });
+  assert.deepEqual(parentLocation("settings/account", ["home", "settings"], "settings/instance/threats"), { hash: "settings", pop: false });
+  assert.deepEqual(parentLocation("settings/account", ["home", "settings"], "settings"), { hash: "settings", pop: false });
 });
 
 test("visited places: the most recent first, once, at most RECENT_SIZE; no place, no change", () => {

@@ -66,6 +66,11 @@ export const journalOptionsSchema = z.object({
   events: z.boolean().default(true),
   // "An diesem Tag erledigt" below each day (lib/journal-completed.ts).
   completed: z.boolean().default(true),
+  // "Tage mit erledigten Aufgaben behalten" (#547): a day that holds nothing
+  // of its own but its "An diesem Tag erledigt" list stays (a log of done
+  // work, #169). Off: such a day counts as empty (lib/journal-days.ts
+  // emptyJournalDay), for the automatic tidying and "Leere Tage suchen".
+  keepCompleted: z.boolean().default(false),
   // "Seite des Tages anlegen": when the day starts (auto) or with the first
   // keystroke, ticked task, tracker value or file (write; lib/journal-days.ts).
   create: z.enum(["auto", "write"]).default("auto"),
@@ -100,7 +105,7 @@ export async function journalSettings(journalId: string) {
   try {
     if (row) trackers = z.array(trackerSchema).parse(JSON.parse(row.trackers)).map(localizedTracker);
   } catch {}
-  let options: JournalOptions = { place: true, events: true, completed: true, create: "auto", sidebar: DEFAULT_SIDEBAR_MODE, carried: "top", carriedHeading: "", carry: "move", dayTitleFormat: "long", dayTitleCustom: "" };
+  let options: JournalOptions = { place: true, events: true, completed: true, keepCompleted: false, create: "auto", sidebar: DEFAULT_SIDEBAR_MODE, carried: "top", carriedHeading: "", carry: "move", dayTitleFormat: "long", dayTitleCustom: "" };
   try {
     options = journalOptionsSchema.parse(JSON.parse(row?.options || "{}"));
   } catch {}

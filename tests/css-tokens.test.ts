@@ -99,18 +99,19 @@ test("the runtime list is current: each property is set in its file and read in 
   }
 });
 
-// Status colours (#739): errors take --danger, success --ok – not the hand
-// copies they replaced. Only token definitions may still hold them (the
-// chip palette, the release notes' section colours).
-test("no hand-copied status red or green outside custom property definitions", () => {
-  const LITERAL = /#(?:a43c3f|f3b0b0|3f6d52|a8d8b9)\b/gi;
+// Status colours (#739): errors take --danger, success --ok, "almost full"
+// --warn (and the orange it replaced) – not hand copies. Only token
+// definitions may still hold them (the chip palette, the release notes'
+// section colours).
+test("no hand-copied status red, green or orange outside custom property definitions", () => {
+  const LITERAL = /#(?:a43c3f|f3b0b0|3f6d52|a8d8b9|d9822b|bf6a17|e8a35a)\b/gi;
   const found: string[] = [];
   for (const { file, css } of sheets)
     css.split("\n").forEach((line, i) => {
       if (LITERAL.test(line) && !/^\s*--[\w-]+\s*:/.test(line)) found.push(`${file}:${i + 1} ${line.trim()}`);
       LITERAL.lastIndex = 0;
     });
-  assert.deepEqual(found, [], "use var(--danger) / var(--ok)");
+  assert.deepEqual(found, [], "use var(--danger) / var(--ok) / var(--warn)");
 });
 
 test("--ok keeps 4.5:1 as text on the page and surface backgrounds, light and dark (#739)", () => {
@@ -126,4 +127,19 @@ test("--ok keeps 4.5:1 as text on the page and surface backgrounds, light and da
   };
   for (const text of [block(":root {"), block('[data-theme="dark"] {')])
     for (const bg of ["bg", "surface"]) assert.ok(contrast(token(text, "ok"), token(text, bg)) >= 4.5, `--ok on --${bg}`);
+});
+
+test("--warn keeps 3:1 as a bar on the page, the surface and the bars' track, light and dark (#739)", () => {
+  const css = readFileSync("app/globals.css", "utf8");
+  const block = (start: string) => {
+    const at = css.indexOf(start);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  const token = (text: string, name: string) => {
+    const m = new RegExp(`\\n\\s*--${name}: ([^;]+);`).exec(text);
+    assert.ok(m, `--${name}`);
+    return m[1].trim();
+  };
+  for (const text of [block(":root {"), block('[data-theme="dark"] {')])
+    for (const bg of ["bg", "surface", "hover"]) assert.ok(contrast(token(text, "warn"), token(text, bg)) >= 3, `--warn on --${bg}`);
 });

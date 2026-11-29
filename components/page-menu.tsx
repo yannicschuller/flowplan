@@ -14,6 +14,7 @@ import { Children, createContext, useContext, useRef, useState, type KeyboardEve
 import { CaretRight } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "./safe-area";
 import { Modal } from "./ui";
+import { nextMenuIndex } from "@/lib/menu-keys";
 
 // Set inside the sheet: closes it after an entry was chosen.
 const SheetMenu = createContext<(() => void) | null>(null);
@@ -87,17 +88,10 @@ export function Root({
 
 // Up, Down, Home and End move between the entries, as in the dropdown.
 function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  const keys = ["ArrowDown", "ArrowUp", "Home", "End"];
-  if (!keys.includes(event.key)) return;
   const items = [...event.currentTarget.querySelectorAll<HTMLElement>("[role^='menuitem']:not([aria-disabled='true'])")];
-  if (!items.length) return;
+  const next = nextMenuIndex(event.key, items.indexOf(document.activeElement as HTMLElement), items.length);
+  if (next === null) return;
   event.preventDefault();
-  const at = items.indexOf(document.activeElement as HTMLElement);
-  const next =
-    event.key === "Home" ? 0
-    : event.key === "End" ? items.length - 1
-    : event.key === "ArrowDown" ? (at + 1) % items.length
-    : (at - 1 + items.length) % items.length;
   items[next].focus();
 }
 

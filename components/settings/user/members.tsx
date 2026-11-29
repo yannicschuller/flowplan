@@ -70,9 +70,16 @@ function MemberItem({ member: m }: { member: Member }) {
             value={m.role}
             disabled={status.state === "saving"}
             onChange={async (e) => {
-              const role = e.target.value;
+              const select = e.target;
+              const role = select.value;
+              // The reset below comes back here as a change to the role the member has.
+              if (role === m.role) return;
               if (role === "remove" && !(await confirmDanger(t(`${m.name} aus dem Arbeitsbereich entfernen?`, `Remove ${m.name} from the workspace?`), t("Entfernen", "Remove")))) {
-                e.target.value = m.role;
+                // Back to the role, with the change event the styled Select
+                // shows its label from – a plain assignment left it on
+                // "Entfernen" (#745).
+                select.value = m.role;
+                select.dispatchEvent(new Event("change", { bubbles: true }));
                 return;
               }
               const changed = await save({ action: "member.role", userId: m.id, role });

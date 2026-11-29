@@ -135,7 +135,7 @@ function DatabaseSummary({ changes }: { changes: DatabaseChanges }) {
     !changes.rows.removed.length &&
     !changes.rows.changed.length;
   return (
-    <div className="version-diff database" aria-label={t("Datenbankänderungen", "Database changes")}>
+    <div className="version-diff database" role="group" aria-label={t("Datenbankänderungen", "Database changes")}>
       {empty && <p role="status">{t("Keine Änderungen seit dieser Version.", "No changes since this version.")}</p>}
       {list(t("Neue Eigenschaften", "New properties"), changes.fields.added)}
       {list(t("Entfernte Eigenschaften", "Removed properties"), changes.fields.removed)}
@@ -228,7 +228,7 @@ export function TextChanges({
     </p>
   );
   return (
-    <div className="version-diff" aria-label={t("Textänderungen", "Text changes")}>
+    <div className="version-diff" role="group" aria-label={t("Textänderungen", "Text changes")}>
       <p className="muted">
         <del>{t("Entfernt", "Removed")}</del> · <ins>{t("Hinzugefügt", "Added")}</ins> {t("· unveränderte Absätze sind abgeblendet.", "· unchanged paragraphs are dimmed.")}
       </p>

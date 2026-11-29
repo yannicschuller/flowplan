@@ -42,7 +42,9 @@ test("today is a draft until the first keystroke creates exactly one page", asyn
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const { dayId: before } = await command({ action: "journal.roll", pageId: journal.id, date: localDay(yesterday) });
-  await write(before, '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Angebot schicken</p></li></ul>');
+  // A line of its own: the day stays when its task moves on (a day whose
+  // only task moved on is empty, #547).
+  await write(before, '<p>Gestern</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Angebot schicken</p></li></ul>');
   await command({ action: "journal.settings", pageId: journal.id, options: { create: "write" } });
 
   await page.goto(`/#page=${journal.id}`);
@@ -157,6 +159,13 @@ test("empty days are listed before they go to the trash", async ({ page }, info)
   // The setting: "beim ersten Schreiben".
   await page.getByRole("radio", { name: /Beim ersten Schreiben/ }).check();
   await expect.poll(async () => (await (await page.request.get(`/api/pages/${journal.id}`)).json()).journal.settings.options.create).toBe("write");
+  // "Tage mit erledigten Aufgaben behalten" (#547): off by default, saved
+  // with the journal's options.
+  const keep = page.getByRole("switch", { name: /Tage mit erledigten Aufgaben behalten/ });
+  await expect(keep).not.toBeChecked();
+  await keep.check();
+  await expect(keep).toBeChecked();
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${journal.id}`)).json()).journal.settings.options.keepCompleted).toBe(true);
   await command({ action: "page.delete", pageId: journal.id });
 });
 

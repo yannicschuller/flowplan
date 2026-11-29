@@ -45,10 +45,36 @@ test("server messages have an English version, with values kept", async () => {
   assert.equal(englishMessage("Seite nicht gefunden."), "Page not found.");
   assert.equal(
     englishMessage("Speicherkontingent des Arbeitsbereichs erschöpft (12,5 MB von 10 MB belegt)."),
-    "The workspace's storage quota is used up (12,5 MB of 10 MB used).",
+    "The workspace's storage quota is used up (12.5 MB of 10 MB used).",
   );
   assert.equal(englishMessage("Eigenschaft „Status“ wurde nicht gefunden."), "Property “Status” was not found.");
   assert.equal(englishMessage("Something else"), "Something else");
+});
+
+test("storage messages carry their numbers in the reader's notation (#769)", async () => {
+  const { englishMessage, localizedMessage, localNumbers } = await import("../lib/i18n-errors");
+  const { registerCatalog } = await import("../lib/i18n-catalogs");
+  const { readFileSync } = await import("node:fs");
+  registerCatalog("fr", JSON.parse(readFileSync(new URL("../locales/fr.json", import.meta.url), "utf8")));
+  assert.equal(localNumbers("1.234,5 MB", "en"), "1,234.5 MB");
+  assert.equal(localNumbers("5000", "en-US"), "5,000");
+  assert.equal(localNumbers("0,3 MB", "fr"), "0,3 MB");
+  const full = "Dein Speicher ist voll (1.234,5 MB von 5000 MB belegt).";
+  assert.equal(englishMessage(full), "Your storage is full (1,234.5 MB of 5,000 MB used).");
+  assert.equal(localizedMessage(full, "en"), "Your storage is full (1,234.5 MB of 5,000 MB used).");
+  assert.equal(localizedMessage(full, "de"), full);
+  const french = localizedMessage(full, "fr");
+  assert.match(french, /^Votre stockage est plein/);
+  assert.ok(french.includes((1234.5).toLocaleString("fr-FR")), french);
+  assert.ok(!french.includes("1.234,5"), french);
+  assert.equal(
+    englishMessage("Dein Speicher reicht dafür nicht (12,5 MB von 100 MB belegt, benötigt zusätzlich 1.024 MB)."),
+    "Your storage is not enough for this (12.5 MB of 100 MB used, 1,024 MB more needed).",
+  );
+  assert.equal(
+    englishMessage("Speicherkontingent des Arbeitsbereichs reicht nicht (2.048 MB von 2048 MB belegt, benötigt zusätzlich 0,5 MB)."),
+    "The workspace's storage quota is not enough (2,048 MB of 2,048 MB used, 0.5 MB more needed).",
+  );
 });
 
 test("every German HttpError or Error message has an English version", async () => {

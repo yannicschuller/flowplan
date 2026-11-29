@@ -355,7 +355,7 @@ export function CoverPicker({
         )}
       </fieldset>
       {error && (
-        <p role="alert" className="math-validation">
+        <p role="alert" className="form-error">
           {error}
         </p>
       )}

@@ -163,7 +163,7 @@ export function MovePageDialog({
               {writable.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
-                  {w.id === currentWorkspace ? " (aktuell)" : ""}
+                  {w.id === currentWorkspace ? t(" (aktuell)", " (current)") : ""}
                 </option>
               ))}
             </Select>

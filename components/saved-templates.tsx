@@ -398,7 +398,7 @@ export default function SavedTemplates({
               {!deleted && (
                 <a
                   className="button compact"
-                  aria-label={`${template.name} exportieren`}
+                  aria-label={t(`${template.name} exportieren`, `Export ${template.name}`)}
                   href={`/api/templates/${template.id}/export?workspace=${workspaceId}`}
                   download
                 >
@@ -719,7 +719,7 @@ export default function SavedTemplates({
         title={t("Vorlage löschen", "Delete template")}
       >
         <p>
-          „{removing?.name}{t("“ in den Vorlagen-Papierkorb verschieben? Die Vorlage kann wiederhergestellt werden. Bereits erstellte Seiten bleiben erhalten.", "” to the template trash? The template can be restored. Pages already created are kept.")}
+          {t(`„${removing?.name ?? ""}“ in den Vorlagen-Papierkorb verschieben? Die Vorlage kann wiederhergestellt werden. Bereits erstellte Seiten bleiben erhalten.`, `Move “${removing?.name ?? ""}” to the template trash? The template can be restored. Pages already created are kept.`)}
         </p>
         <button
           className="button danger"
@@ -735,7 +735,7 @@ export default function SavedTemplates({
         title={t("Vorlage endgültig löschen", "Delete template permanently")}
       >
         <p>
-          „{purging?.name}{t("“ endgültig löschen? Die Vorlage und ihre Dateien werden gelöscht; bereits erstellte Seiten bleiben erhalten. Das kann nicht rückgängig gemacht werden.", "” permanently? The template and its files are deleted; pages already created are kept. This cannot be undone.")}
+          {t(`„${purging?.name ?? ""}“ endgültig löschen? Die Vorlage und ihre Dateien werden gelöscht; bereits erstellte Seiten bleiben erhalten. Das kann nicht rückgängig gemacht werden.`, `Delete “${purging?.name ?? ""}” permanently? The template and its files are deleted; pages already created are kept. This cannot be undone.`)}
         </p>
         <div className="modal-actions">
           <button className="button" disabled={busy} onClick={() => setPurging(null)}>

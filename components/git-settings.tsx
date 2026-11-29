@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { ChatCircleText, Copy, GitBranch } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
+import { copyRefusedText, copyToClipboard } from "./clipboard-fallback";
 import { useT } from "./i18n";
 import { ISSUE_PROVIDER_NAMES, type IssueProvider as Provider } from "./issue-provider";
 import { Select } from "./select";
@@ -30,6 +31,7 @@ export function GitSettings({
   const [config, setConfig] = useState<Config | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState("");
+  const [refused, setRefused] = useState(false);
   const load = () =>
     api<Config>(`/api/git-config?page=${pageId}`)
       .then(setConfig)
@@ -39,12 +41,24 @@ export function GitSettings({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId]);
   const url = config ? `${location.origin}/api/git/${config.token}` : "";
-  const copy = async (text: string, what: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopied(what);
-    setTimeout(() => setCopied(""), 1500);
+  // On a refused clipboard the field gets the focus (which selects it) and
+  // a line says to copy by hand (#747).
+  const copy = async (button: HTMLElement, text: string, what: string) => {
+    if (await copyToClipboard(text)) {
+      setRefused(false);
+      setCopied(what);
+      setTimeout(() => setCopied(""), 1500);
+    } else {
+      (button.previousElementSibling as HTMLInputElement | null)?.focus();
+      setRefused(true);
+    }
   };
-  if (config === undefined) return <p className="muted">{t("Wird geladen …", "Loading …")}</p>;
+  if (config === undefined)
+    return (
+      <p className="settings-loading" role="status">
+        {t("Wird geladen …", "Loading …")}
+      </p>
+    );
   return (
     <div className="git-settings">
       <p className="muted">
@@ -81,7 +95,7 @@ export function GitSettings({
             {t("Webhook-Adresse (Payload URL)", "Webhook address (payload URL)")}
             <div className="copy-field">
               <input readOnly value={url} onFocus={(e) => e.target.select()} />
-              <button type="button" className="button compact" onClick={() => void copy(url, "url")}>
+              <button type="button" className="button compact" onClick={(e) => void copy(e.currentTarget, url, "url")}>
                 <Copy /> {copied === "url" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
               </button>
             </div>
@@ -90,11 +104,16 @@ export function GitSettings({
             {t("Secret (bei GitLab: Secret token)", "Secret (GitLab: secret token)")}
             <div className="copy-field">
               <input readOnly value={config.secret} onFocus={(e) => e.target.select()} />
-              <button type="button" className="button compact" onClick={() => void copy(config.secret, "secret")}>
+              <button type="button" className="button compact" onClick={(e) => void copy(e.currentTarget, config.secret, "secret")}>
                 <Copy /> {copied === "secret" ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
               </button>
             </div>
           </label>
+          {refused && (
+            <p className="muted small" role="status">
+              {copyRefusedText(t)}
+            </p>
+          )}
           <details>
             <summary>GitHub</summary>
             <p>

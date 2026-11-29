@@ -146,6 +146,7 @@ function SettingsScreen(props: UserSettingsProps) {
               section={found}
               anchor={route.anchor}
               level={found.area === "settings" ? levelProp : undefined}
+              describePlace={props.describePlace}
               detailActions={found.area === "admin" && !OWN_REFRESH.has(found.id) ? <AdminRefresh onSummary={() => void loadSummary()} /> : undefined}
             />
           ) : (

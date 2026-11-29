@@ -39,7 +39,7 @@ import { PHONE_MEDIA } from "@/lib/phone-media";
 import { addBackCloser } from "@/lib/app-back";
 import { ASK_DEFAULT, ASK_MIN, ASK_OVERLAY_MEDIA, ASK_SHEET_BELOW, askMax, clampAsk } from "@/lib/ask-panel";
 import { askAi, aiPageReadable, aiUsable, citationParts, helpSourceUrl, planAi, splitSources, suggestPageChanges, type AskScope, type AskSource } from "@/lib/ai/client";
-import { plainQuestion, type PlanReadItem } from "@/lib/ai/plan-shared";
+import { plainQuestion, readItemText, type PlanReadItem } from "@/lib/ai/plan-shared";
 import type { PlanState } from "./ai-plan";
 import { AI_PROVIDER_NAMES, AI_PROVIDER_NAMES_EN, type AiStatus } from "@/lib/ai/features";
 import { askSuggestions, firstName, modelDisplayName, recentAskPages, type AskSuggestion } from "@/lib/ai/ask-suggestions";
@@ -977,8 +977,6 @@ function AnswerText({ text, sources, onOpen, streaming }: { text: string; source
 
 // What the AI reads while planning, for the progress line.
 function readingText(items: PlanReadItem[], t: (de: string, en: string) => string) {
-  const names = items.map((item) =>
-    item.kind === "search" ? t(`Suche „${item.title}“`, `search “${item.title}”`) : item.kind === "list" ? t(`Seiten in „${item.title}“`, `pages in “${item.title}”`) : `„${item.title}“`,
-  );
+  const names = items.map((item) => readItemText(item, t));
   return names.slice(0, 3).join(", ") + (names.length > 3 ? " …" : "");
 }

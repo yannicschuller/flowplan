@@ -12,12 +12,23 @@ import { api, showNotice } from "./ui";
 function localDay(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+// The person's time zone: "An diesem Tag erledigt" keeps a day for the
+// search as for the automatic tidying (#547, lib/journal-days.ts).
+function localZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    return "";
+  }
+}
 type EmptyDay = { id: string; date: string; title: string };
 const longDate = new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 export function JournalDaysPanel({
   pageId,
   mode,
+  keepCompleted,
+  onKeepCompleted,
   busy,
   onMode,
   onChanged,
@@ -25,6 +36,10 @@ export function JournalDaysPanel({
 }: {
   pageId: string;
   mode: "auto" | "write";
+  // "Tage mit erledigten Aufgaben behalten" (#547): one rule for the
+  // automatic tidying and the search below (lib/journal-days.ts).
+  keepCompleted: boolean;
+  onKeepCompleted: (value: boolean) => void;
   busy: boolean;
   onMode: (mode: "auto" | "write") => void;
   onChanged: () => Promise<unknown> | void;
@@ -38,7 +53,7 @@ export function JournalDaysPanel({
   const find = async () => {
     setWorking(true);
     try {
-      const { days } = await api<{ days: EmptyDay[] }>(`/api/journals/${pageId}/empty?today=${localDay()}`);
+      const { days } = await api<{ days: EmptyDay[] }>(`/api/journals/${pageId}/empty?today=${localDay()}&zone=${encodeURIComponent(localZone())}`);
       setPreview(days);
       setChosen(new Set(days.map((d) => d.id)));
     } catch (e) {
@@ -55,6 +70,7 @@ export function JournalDaysPanel({
         pageId,
         dayIds: [...chosen],
         today: localDay(),
+        zone: localZone(),
       });
       showNotice(
         removed === 1
@@ -101,6 +117,18 @@ export function JournalDaysPanel({
           </label>
         ))}
       </fieldset>
+      <label className="js-switch">
+        <input type="checkbox" role="switch" checked={keepCompleted} disabled={busy} onChange={(e) => onKeepCompleted(e.target.checked)} />
+        <span>
+          <strong>{t("Tage mit erledigten Aufgaben behalten", "Keep days with completed tasks")}</strong>
+          <small>
+            {t(
+              "Ein Tag, unter dem nur „An diesem Tag erledigt“ etwas zeigt, bleibt dann als Protokoll stehen – sonst zählt er als leer.",
+              "A day where only “Completed this day” shows something then stays as a log – otherwise it counts as empty.",
+            )}
+          </small>
+        </span>
+      </label>
       <div className="js-field js-empty">
         <strong className="js-label">{t("Leere Tage entfernen", "Remove empty days")}</strong>
         <small className="muted">

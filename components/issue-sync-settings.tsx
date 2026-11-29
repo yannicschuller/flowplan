@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Copy, GithubLogo, Plus, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { serverMessage } from "@/lib/server-message";
+import { copyRefusedText, copyToClipboard } from "./clipboard-fallback";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { ISSUE_PROVIDER_NAMES, IssueProviderLogo, type IssueProvider as Provider } from "./issue-provider";
@@ -98,10 +99,15 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
       await load();
     });
   };
-  const copy = async (text: string, what: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopied(what);
-    setTimeout(() => setCopied(""), 1500);
+  // A refused clipboard (#747): the field gets the focus, which selects it.
+  const copy = async (field: HTMLInputElement | null, text: string, what: string) => {
+    if (await copyToClipboard(text)) {
+      setCopied(what);
+      setTimeout(() => setCopied(""), 1500);
+    } else {
+      field?.focus();
+      onError(copyRefusedText(t));
+    }
   };
   // Forgejo/Gitea has no public server: its address is needed.
   const forgejo = draft?.provider === "forgejo";
@@ -134,7 +140,7 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
     <SettingRow wide id={id} label={label}>
       <div className="copy-field">
         <input id={id} readOnly value={value} onFocus={(e) => e.target.select()} />
-        <button type="button" className="button" onClick={() => void copy(value, what)}>
+        <button type="button" className="button" onClick={(e) => void copy(e.currentTarget.previousElementSibling as HTMLInputElement | null, value, what)}>
           <Copy aria-hidden /> {copied === what ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
         </button>
       </div>

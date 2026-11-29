@@ -37,14 +37,22 @@ export default function MeetingsSection() {
   }, [workspaceId, onError]);
   const save = async (change: Partial<Settings>) => {
     if (!settings) return;
-    setSettings({ ...settings, ...change });
+    // Optimistic; a failed save puts back what the server still has (#746).
+    const before = Object.fromEntries(Object.keys(change).map((key) => [key, settings[key as keyof Settings]])) as Partial<Settings>;
+    setSettings((s) => s && { ...s, ...change });
     try {
       setSettings(await postJson<Settings>("/api/meetings/settings", { workspaceId, settings: change }));
     } catch (e) {
+      setSettings((s) => s && { ...s, ...before });
       onError((e as Error).message);
     }
   };
-  if (!settings) return <p className="muted">{t("Wird geladen …", "Loading …")}</p>;
+  if (!settings)
+    return (
+      <p className="settings-loading" role="status">
+        {t("Wird geladen …", "Loading …")}
+      </p>
+    );
   return (
     <>
       {!settings.transcription && (

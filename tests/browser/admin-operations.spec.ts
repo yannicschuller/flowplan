@@ -68,7 +68,7 @@ test("admins see operations metrics and quotas block uploads beyond the limit", 
     await expect(sidebar.getByRole("link", { name: /^Überwachung/ })).toBeVisible();
     await admin.goto(`${origin}/#settings/instance/general`);
     // The running version and commit (the test server runs from a checkout).
-    const build = admin.getByLabel("Laufende Version");
+    const build = admin.locator(".admin-build");
     await expect(build).toContainText(/^v\d+\.\d+\.\d+/);
     await expect(build.getByRole("link")).toHaveAttribute("href", /github\.com\/yannicschuller\/flowplan\/commit\/[0-9a-f]{40}$/);
     await admin.screenshot({ path: `test-results/admin-verification/${testInfo.project.name}-version.png` });

@@ -31,12 +31,51 @@ test("a voice note is recorded and inserted as audio", async ({ page }, info) =>
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Sprachnotiz" });
   await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
-  await expect(dialog.locator(".voice-time")).toHaveText("0:02", { timeout: 5000 });
+  await expect(dialog.locator(".voice-time")).toHaveText("00:02", { timeout: 5000 });
   await dialog.getByRole("button", { name: "Aufnahme beenden" }).click();
   await expect(dialog.getByLabel("Aufnahme anhören")).toBeVisible();
   // Without WHISPER_URL there is no transcription, only the audio.
   await expect(dialog).toContainText("nicht eingerichtet");
   await dialog.getByRole("button", { name: "Einfügen" }).click();
   await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator("audio")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+// #759: closing the dialog mid-recording discards the recording – the
+// recorder's late onstop must not bring it back when the dialog reopens.
+test("closing the dialog mid-recording discards the recording", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Same recorder on mobile.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const pageId = (
+    await (
+      await page.request.post("/api/command", {
+        headers: { origin },
+        data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Sprachnotiz verwerfen ${Date.now()}`, kind: "document" },
+      })
+    ).json()
+  ).id;
+  await page.goto(`/#page=${pageId}`);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  await editor.click();
+  await page.keyboard.type("/sprachnotiz");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Sprachnotiz" });
+  await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
+  await expect(dialog.getByRole("button", { name: "Aufnahme beenden" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  // Give the recorder's asynchronous onstop time to fire.
+  await page.waitForTimeout(500);
+  await editor.click();
+  await page.keyboard.type("/sprachnotiz");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Aufnahme starten" })).toBeVisible();
+  await expect(dialog.getByLabel("Aufnahme anhören")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Einfügen" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

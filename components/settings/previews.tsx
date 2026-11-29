@@ -314,7 +314,7 @@ export function FeatureTiles({ off, disabled, onToggle }: { off: readonly Featur
           );
         })}
       </ul>
-      <div className="sv-features-preview" aria-label={t("Was Personen sehen", "What people see")}>
+      <div className="sv-features-preview" role="group" aria-label={t("Was Personen sehen", "What people see")}>
         <strong>{t("„Neue Seite“ für alle", "“New page” for everyone")}</strong>
         <ul>
           {menu.map((item) => {

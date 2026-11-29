@@ -7,8 +7,9 @@
 // midnight, the append step resolved "today" anew to the next day, created
 // it the way opening the journal does – and that removed the day before as
 // "untouched" (a hard delete, not into the trash), with the summary of the
-// 17th on the 18th. Now tasks done that day keep it, and an empty day goes
-// to the trash. Against a stub model and a mocked clock (Date only).
+// 17th on the 18th. Now tasks done that day keep it (with the journal option
+// keepCompleted on, #547), and an empty day goes to the trash. Against a
+// stub model and a mocked clock (Date only).
 import { test, after, mock as nodeMock } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -66,9 +67,12 @@ const PROMPT = (readId: string) =>
 // opening: only the carried tasks, no text of its own (or, with
 // `create: "write"`, still a draft). A task is ticked in a database at
 // 23:27 Berlin.
-async function setup(name: string, opts: { create?: "open" | "write"; ticked?: string | null } = {}) {
+// `keepCompleted`: "Tage mit erledigten Aufgaben behalten" (#547, off by
+// default), the reporter's journal keeps days as a log of done work.
+async function setup(name: string, opts: { create?: "open" | "write"; ticked?: string | null; keepCompleted?: boolean } = {}) {
   clock("2026-11-16T08:00:00Z");
   const jid = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: `Journal ${name}`, kind: "journal" })).id as string;
+  if (opts.keepCompleted) await act({ action: "journal.settings", pageId: jid, options: { keepCompleted: true } });
   if (opts.create === "write") await act({ action: "journal.settings", pageId: jid, options: { create: "write" } });
   const d16 = (await rollJournal(owner, await journalPage(jid), "2026-11-16", "2026-11-16", false, { write: true })).dayId;
   await setHtml(d16, `<p>Montag ${name}</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Offen A ${name}</p></li><li data-type="taskItem" data-checked="false"><p>Offen B ${name}</p></li></ul>`);
@@ -270,8 +274,9 @@ test("the reporter's night with the old UTC default: the 17th has tasks done els
   // What happened: the run fires 23:55 UTC = 00:55 Berlin. Opening the
   // journal at 00:10 Berlin starts the 18th; the 17th had nothing of its
   // own, only carried tasks and "An diesem Tag erledigt" – it was removed
-  // for good. Now that list keeps the day.
-  const { jid, d17 } = await setup("old");
+  // for good. Now that list keeps the day – with "Tage mit erledigten
+  // Aufgaben behalten" on, as in the reporter's journal.
+  const { jid, d17 } = await setup("old", { keepCompleted: true });
   const { pageId, append } = await nightly("old", jid);
   clock("2026-11-17T23:10:00Z");
   await rollJournal(owner, await journalPage(jid), berlinDay(), "2026-11-17", false, { zone: BERLIN });

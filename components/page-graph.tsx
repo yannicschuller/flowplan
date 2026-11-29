@@ -172,12 +172,27 @@ export function PageGraph({
     node.journalId ? onOpen(node.journalId) : node.pageId ? onOpen(node.pageId, node.id) : onOpen(node.id);
   const dayCount = nodes.reduce((sum, n) => sum + (n.kind === "journal-month" ? n.days || 0 : 0), 0);
   const pageCount = nodes.filter((n) => n.kind !== "journal-month").length;
-  const zoom = (factor: number, cx: number, cy: number) =>
-    setView((v) => {
-      const k = Math.min(4, Math.max(0.15, v.k * factor));
-      const f = k / v.k;
-      return { k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f };
-    });
+  // Wheel zooms the graph and must not scroll the page as well (#761): React's
+  // onWheel is passive, so a native listener that may preventDefault.
+  const shown = !!graph;
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      setView((v) => {
+        const k = Math.min(4, Math.max(0.15, v.k * factor));
+        const f = k / v.k;
+        return { k, x: cx - (cx - v.x) * f, y: cy - (cy - v.y) * f };
+      });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [shown]);
   return (
     <div className="utility-content page-graph">
       <div className="utility-title">
@@ -225,10 +240,6 @@ export function PageGraph({
           className="graph-canvas"
           role="img"
           aria-label={t(`Graph mit ${nodes.length} Seiten`, `Graph with ${nodes.length} pages`)}
-          onWheel={(e) => {
-            const rect = svg.current!.getBoundingClientRect();
-            zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - rect.left, e.clientY - rect.top);
-          }}
           onPointerDown={(e) => {
             if ((e.target as Element).closest("[data-node]")) return;
             drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };

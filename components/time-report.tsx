@@ -256,7 +256,7 @@ export function TimeReport({ pageId, workspaceId, title }: { pageId?: string; wo
           <h2 className="time-report-print-title">
             {scope === "database" ? title : t("Zeiten im Arbeitsbereich", "Time in the workspace")} · {date(new Date(`${report.from}T12:00:00`).getTime())} – {date(new Date(`${report.to}T12:00:00`).getTime())}
           </h2>
-          <div className="time-report-totals" aria-label={t("Summen", "Totals")}>
+          <div className="time-report-totals" role="group" aria-label={t("Summen", "Totals")}>
             <div>
               <span>{t("Gesamt", "Total")}</span>
               <strong>{t(`${decimal(report.total.seconds)} Std.`, `${decimal(report.total.seconds)} h`)}</strong>
