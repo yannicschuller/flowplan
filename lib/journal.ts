@@ -1,5 +1,5 @@
 import { journalDayEvent } from "./workflows/hooks";
-import { dayTitle as localDayTitle, automaticDayTitle, type DayTitleFormat } from "./journal-title";
+import { dayTitle as localDayTitle, type DayTitleFormat } from "./journal-title";
 import { contentLocale } from "./content-locale";
 // Journals: a page that keeps one sub page per day. When a new day starts,
 // its page is created and the open tasks of the last day move over to it –
@@ -16,7 +16,6 @@ import { Fragment, Node as PMNode } from "@tiptap/pm/model";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
 import { z } from "zod";
 import { all, audit, one, run, nowText } from "./db";
-import { validZone } from "./date-values";
 import { documentSchema } from "./document-schema";
 import { htmlState, stateHtml } from "./document-server";
 import { createPage } from "./seed";
@@ -29,17 +28,13 @@ import { indexPageTasks } from "./doc-tasks";
 import { isContinuedTask, statusAttrs, taskStatusOf } from "./task-status";
 import {
   contentLines,
-  readableText,
-  hasEntryData,
   journalSettings,
-  onlyTemplate,
   templateNodes,
-  templateNodesOf,
   templateTaskTexts,
 } from "./journal-extras";
 import {
-  dayTemplateHtml,
   draftId as journalDraftId,
+  emptyJournalDay,
   ensureDraft,
   rememberDay,
   rememberTemplate,
@@ -219,102 +214,44 @@ async function storeDocument(pageId: string, ydoc: Y.Doc, doc: PMNode) {
   documentChanged(pageId);
   await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), pageId);
 }
-// A page nobody touched: no own text, same title (spaces and capitals
-// aside), no icon or cover set, no comments, no sub pages, no files and not
-// shared or published.
-async function untouched(page: Page, doc: PMNode) {
-  // Compared with the template the day was created from, so a later change
-  // of the template does not keep untouched days (and with today's one).
-  const created = await dayTemplateHtml(page.id);
-  if (
-    hasOwnEntry(doc, page.journal_date!) &&
-    !(await onlyTemplate(page.parent_id!, doc, page.journal_date!)) &&
-    !(created !== null && await onlyTemplate(page.parent_id!, doc, page.journal_date!, templateNodesOf(created)))
-  )
-    return false;
-  if (await hasEntryData(page.id)) return false;
-  if (!automaticDayTitle(page.title, page.journal_date!, (await journalSettings(page.parent_id!)).options.dayTitleCustom)) return false;
-  if (page.icon !== "day" || page.cover) return false;
-  const used = async (sql: string) => !!(await one(sql, page.id));
-  return !(
-    await used("SELECT 1 FROM pages WHERE parent_id=? LIMIT 1") ||
-    await used("SELECT 1 FROM comments WHERE page_id=? LIMIT 1") ||
-    await used("SELECT 1 FROM files WHERE page_id=? LIMIT 1") ||
-    await used(
-      "SELECT 1 FROM inline_threads WHERE page_id=? LIMIT 1",
-    ) ||
-    await used("SELECT 1 FROM share_links WHERE root_id=? LIMIT 1") ||
-    await used("SELECT 1 FROM share_link_pages WHERE page_id=? LIMIT 1") ||
-    await used("SELECT 1 FROM publications WHERE page_id=? LIMIT 1") ||
-    await used("SELECT 1 FROM publication_pages WHERE page_id=? LIMIT 1")
-  );
-}
-// Whether "An diesem Tag erledigt" lists something below the day (tasks
-// ticked off and records done that day in other pages, lib/journal-
-// completed.ts) – the list as the person opening the journal sees it: by
-// their choice "Nur meine" / "Alle" for the journal, "Nur meine" until
-// they chose. Nothing when the journal switched the list off. The day in
-// the person's time zone; without one, in any time zone (from 14 hours
-// before UTC midnight to 12 hours after the next), so it rather stays.
-async function completedThatDay(user: Identity, day: Page, zone?: string) {
-  if (!(await journalSettings(day.parent_id!)).options.completed) return false;
-  const { completedOn, completedMineChoice } = await import("./journal-completed");
-  const mine = (await completedMineChoice(user, day.parent_id!)) ?? true;
-  const midnight = Date.parse(`${day.journal_date}T00:00:00Z`);
-  const known = !!zone && validZone(zone);
-  const list = await completedOn(user, day.workspace_id, day.journal_date!, known ? zone! : "UTC", {
-    dayId: day.id,
-    mine,
-    limit: 1,
-    ...(known ? {} : { window: { start: midnight - 14 * 3600e3, end: midnight + 36 * 3600e3 } }),
-  });
-  return list.items.length > 0;
-}
-// A day that goes to the trash when a later day begins: untouched, and
-// nothing under "An diesem Tag erledigt".
-async function emptyDay(user: Identity, day: Page, doc: PMNode, zone?: string) {
-  return (await untouched(day, doc)) && !(await completedThatDay(user, day, zone));
-}
-// How far back a new day looks at the days before it again (#547).
+// How far back a new day judges the days before it again (#547): those
+// dated in the last week – a day emptied since, one brought back from the
+// trash by opening its date, one judged without the person's time zone –
+// and those made in the last week, whatever their date (a past day from
+// the day picker, made before it was written in).
 export const TIDY_DAYS = 7;
-// The other days of the last week (besides the newest one before today,
-// which rollJournal judges as it hands on its tasks), judged by the same
-// rule once more: a day that was not judged when the next one began – one
-// made from the day picker or by a workflow, one brought back from the
-// trash by opening its date, one that held something then and was emptied
-// since, one judged without the person's time zone – would otherwise stay
-// for good (#547). A day that holds an open task of its own or carried
-// over (and not handed on) stays: the task would get lost; so does one
-// whose own tasks moved on to a later day, and one a person took back out
-// of the trash.
-async function tidyEarlierDays(user: Identity, journal: Page, today: string, judged: string | undefined, zone?: string) {
+// Taken back out of the trash by a person: kept on purpose, never tidied
+// away by the journal again ("Leere Tage suchen" still lists it).
+const restoredByPerson = async (day: Page) =>
+  !!(await one("SELECT 1 FROM audit WHERE action='page.restore' AND resource_id=? LIMIT 1", day.id));
+// The automatic side of the one rule (lib/journal-days.ts emptyJournalDay):
+// the day goes to the trash when the rule says empty and no person brought
+// it back from there.
+async function tidyDay(user: Identity, day: Page, today: string, zone?: string) {
+  if (await restoredByPerson(day)) return false;
+  if (!(await emptyJournalDay(user, day, today, zone))) return false;
+  await trashDay(user, day);
+  return true;
+}
+// When the page of a new day is made – opening the journal, a workflow, a
+// widget, a capture or the app's offline entry: rollJournal in every case –
+// the journal judges its other days by the one rule (#547), those of the
+// last week (TIDY_DAYS). `made`: the new day; `spare`: days left alone this
+// time – the day before for a workflow (it may still append to it), the
+// day rollJournal has just judged.
+async function sweepEmptyDays(user: Identity, journal: Page, today: string, made: string, spare: (string | undefined)[], zone?: string) {
   const days = await all<Page>(
-    "SELECT * FROM pages WHERE parent_id=? AND journal_date>=? AND journal_date<? AND deleted_at IS NULL ORDER BY journal_date",
+    `SELECT p.* FROM pages p LEFT JOIN journal_day_meta m ON m.page_id=p.id
+     WHERE p.parent_id=? AND p.journal_date IS NOT NULL AND p.journal_date<? AND p.deleted_at IS NULL AND p.id<>?
+       AND (p.journal_date>=? OR m.created_at>=?)
+     ORDER BY p.journal_date`,
     journal.id,
-    shiftDay(today, -TIDY_DAYS),
     today,
+    made,
+    shiftDay(today, -TIDY_DAYS),
+    Date.now() - TIDY_DAYS * 86400e3,
   );
-  for (const day of days) {
-    if (day.id === judged) continue;
-    // Taken back out of the trash by a person: kept on purpose.
-    if (await one("SELECT 1 FROM audit WHERE action='page.restore' AND resource_id=? LIMIT 1", day.id)) continue;
-    const doc = await dayDoc(day.id);
-    const created = await dayTemplateHtml(day.id);
-    const daily = new Set([
-      ...(await templateTaskTexts(journal.id)),
-      ...(created ? await templateTaskTexts(journal.id, templateNodesOf(created)) : []),
-    ].map(readableText));
-    if (openTasks(doc).some((task) => !daily.has(readableText(task.textContent)))) continue;
-    // Tasks written on that day and moved on since: something happened.
-    if (await one(
-      "SELECT 1 FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.parent_id=? AND p.id<>? AND d.html LIKE ? LIMIT 1",
-      journal.id,
-      day.id,
-      `%data-journal-since="${day.journal_date}"%`,
-    ))
-      continue;
-    if (await emptyDay(user, day, doc, zone)) await trashDay(user, day);
-  }
+  for (const day of days) if (!spare.includes(day.id)) await tidyDay(user, day, today, zone);
 }
 // The audit entry that marks a day the journal moved to the trash by itself
 // (detail: its deleted_at). Only such a day comes back when its date is
@@ -374,9 +311,10 @@ export async function rollJournal(
   // Today's page is in the trash and a fresh one is wanted.
   recreate = false,
   // `keep`: the day before stays even when nobody wrote in it (the
-  // workflow step "An Journaltag anhängen", ensureJournalDay) – only a
-  // person opening the journal tidies an empty day away. `zone`: that
-  // person's time zone, for "An diesem Tag erledigt" (completedThatDay).
+  // workflow step "An Journaltag anhängen", ensureJournalDay); the older
+  // days are judged all the same (sweepEmptyDays). `zone`: the person's
+  // time zone, for "An diesem Tag erledigt" (lib/journal-days.ts
+  // emptyJournalDay).
   options: { write?: boolean; keep?: boolean; zone?: string } = {},
 ): Promise<{
   // Today's page – or, while it is a draft, the draft's id (it opens like
@@ -410,13 +348,24 @@ export async function rollJournal(
   if (existing && existing.deleted_at && recreate) {
     // The deleted page stays in the trash as an ordinary page.
     await run("UPDATE pages SET journal_date=NULL WHERE id=?", existing.id);
-  } else if (existing)
+  } else if (existing) {
+    // Today was made another way first – by a workflow, which leaves the
+    // day before alone –: the day before is judged now (#547).
+    if (!options.keep && !existing.deleted_at) {
+      const previous = await one<Page>(
+        "SELECT * FROM pages WHERE parent_id=? AND journal_date<? AND deleted_at IS NULL ORDER BY journal_date DESC LIMIT 1",
+        journal.id,
+        today,
+      );
+      if (previous) await tidyDay(user, previous, today, options.zone);
+    }
     return {
       dayId: existing.id,
       changed: false,
       trashed: !!existing.deleted_at,
       ...(options.write ? { generation: await generationOf(existing.id) } : {}),
     };
+  }
   // Created on the first write: nothing is stored yet, carried tasks stay
   // where they are; the draft id is the same for every device.
   if (!options.write && (await journalSettings(journal.id)).options.create === "write")
@@ -424,7 +373,6 @@ export async function rollJournal(
   const { previous, before, carried, daily, doc, mode } = await dayStart(journal, today);
   if (previous && before) {
     const { ydoc, doc: previousDoc } = before;
-    const empty = !options.keep && (await emptyDay(user, previous, previousDoc, options.zone));
     if (carried.length) {
       const isDaily = (task: PMNode) => daily.has(task.textContent.trim());
       await storeDocument(
@@ -437,16 +385,18 @@ export async function rollJournal(
       // ones are only there (continued originals are not indexed).
       await indexPageTasks(previous.id, false);
     }
-    // An empty day goes to the trash (restorable like any page, never
-    // deleted for good here) – without the tasks that moved on. Judged
-    // before the copy marks its originals: a day that only held carried
-    // tasks and passed them on is empty in both modes.
-    if (empty) await trashDay(user, previous);
     ydoc.destroy();
+    // An empty day goes to the trash (restorable like any page, never
+    // deleted for good here) – judged as it is now, after its open tasks
+    // moved on (or were copied, marked as carried over), by the rule of
+    // "Leere Tage suchen" (#547): a day that only held carried tasks is
+    // empty in both modes, one whose own task moved on (not copied) too.
+    if (!options.keep) await tidyDay(user, previous, today, options.zone);
   }
   const { dayId, generation } = await storeNewDay(user, journal, today, doc);
-  // After the new day is stored: the tasks it took over are there.
-  if (!options.keep) await tidyEarlierDays(user, journal, today, previous?.id, options.zone);
+  // After the new day is stored: the tasks it took over are there. A
+  // workflow leaves the day before alone (it may still append to it).
+  await sweepEmptyDays(user, journal, today, dayId, [previous?.id], options.zone);
   return { dayId, changed: true, ...(options.write ? { generation } : {}) };
 }
 // Stores a new day page with `doc` and announces it (page tree, My tasks,
@@ -496,10 +446,12 @@ async function storeNewDay(user: Identity, journal: Page, today: string, doc: PM
 // first write" counts as written). A day before an existing later one gets
 // the template only: open tasks have moved past it already. A day in the
 // trash stays there – unless the journal put it there itself (an empty day,
-// rollJournal): that one comes back. Days after `today` are not made. It never removes,
-// moves or renames another day: the day before keeps its page even when it
-// only held carried tasks (they move on – or are copied – as usual) – a workflow running
-// just after midnight must not make yesterday disappear.
+// rollJournal): that one comes back. Days after `today` are not made. The
+// day before `today` keeps its page even when it only held carried tasks
+// (they move on – or are copied – as usual): a workflow running just after
+// midnight must not make yesterday disappear. When it makes the newest
+// day, older empty days go to the trash as with any new day
+// (sweepEmptyDays, #547).
 export async function ensureJournalDay(user: Identity, journal: Page, date: string, today: string): Promise<{ dayId: string; created: boolean }> {
   if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
   journalDate.parse(date);
@@ -541,6 +493,8 @@ export async function openJournalDay(
   if (await restoreAutoTrashed(existing)) return { dayId: existing!.id, changed: true };
   if (existing?.deleted_at) throw new HttpError(409, "Dieser Tag liegt im Papierkorb.");
   if (existing) return { dayId: existing.id, changed: false };
+  // Not judged now: it is about to be written in. The next new day judges
+  // it with the others made in the last week (sweepEmptyDays).
   const { dayId } = await storeNewDay(user, journal, date, dayDocument([], await templateNodes(journal.id, schema())));
   return { dayId, changed: true };
 }

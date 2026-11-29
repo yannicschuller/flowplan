@@ -42,7 +42,9 @@ test("today is a draft until the first keystroke creates exactly one page", asyn
   const yesterday = new Date();
   yesterday.setDate(yesterday.getDate() - 1);
   const { dayId: before } = await command({ action: "journal.roll", pageId: journal.id, date: localDay(yesterday) });
-  await write(before, '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Angebot schicken</p></li></ul>');
+  // A line of its own: the day stays when its task moves on (a day whose
+  // only task moved on is empty, #547).
+  await write(before, '<p>Gestern</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Angebot schicken</p></li></ul>');
   await command({ action: "journal.settings", pageId: journal.id, options: { create: "write" } });
 
   await page.goto(`/#page=${journal.id}`);

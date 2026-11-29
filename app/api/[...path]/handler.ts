@@ -158,7 +158,7 @@ import { whiteboardRowCards } from "@/lib/whiteboard-cards";
 import { transcribe } from "@/lib/transcribe";
 import { requireTokenAi } from "@/lib/ai/token-access";
 import { journalDate } from "@/lib/journal";
-import { dayOrDraft, emptyJournalDays, journalDraftPage } from "@/lib/journal-days";
+import { dayOrDraft, emptyJournalDays, journalDraftPage, journalZone } from "@/lib/journal-days";
 import {
   calendarEvents,
   databaseEvents,
@@ -770,7 +770,9 @@ async function handleGET(
       const journal = await requirePage(user, z.uuid().parse(path[1]), true);
       await requireUnlocked(user, journal);
       return NextResponse.json(
-        { days: await emptyJournalDays(journal, journalDate.parse(url.searchParams.get("today"))) },
+        // `zone`: the person's time zone, for "An diesem Tag erledigt" (the
+        // same rule as the automatic tidying, lib/journal-days.ts).
+        { days: await emptyJournalDays(user, journal, journalDate.parse(url.searchParams.get("today")), journalZone(url.searchParams.get("zone"))) },
         { headers: { "Cache-Control": "no-store" } },
       );
     }

@@ -322,7 +322,7 @@ test("Titel des Tages: new presets and a custom pattern for new days, offline to
   const tuesday = await roll("2026-11-24");
   assert.equal((await page(tuesday)).title, "2026/11/24");
   assert.equal((await page(monday)).deleted_at, null);
-  assert.ok(!(await emptyJournalDays(await journal(), "2026-11-26")).some((day) => day.id === monday));
+  assert.ok(!(await emptyJournalDays(user, await journal(), "2026-11-26")).some((day) => day.id === monday));
   // Another form picked: the pattern stays stored, its days still untouched.
   await settings({ dayTitleFormat: "iso" });
   assert.deepEqual(await boot(), ["iso", "YYYY/MM/DD"]);

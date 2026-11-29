@@ -22,6 +22,7 @@ import { all, audit, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
 import { pageRole } from "./permissions";
 import { isEncryptedPage } from "./e2ee-server";
+import { validZone } from "./date-values";
 import {
   hasEntryData,
   journalLocked,
@@ -253,17 +254,51 @@ export async function journalDayLink(
   return answer(rolled.dayId, String((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", rolled.dayId))?.title || (await journalDayTitle(journal.id, date))));
 }
 
-// ---- "Leere Tage entfernen" ----
+// ---- Empty days: one rule (#547) ----
 
 const like = (value: string) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-// A day nobody wrote in, as conservatively as possible: nothing beyond the
-// template (the one it was created from or today's), no open task of its
-// own, no tracker value or place, title and icon as created, no cover,
-// files, comments, sub pages, links to it, favourites or sharing.
-// `settings`: the journal's, read once for all its days.
-async function emptyDay(day: Page, today: string, settings: Awaited<ReturnType<typeof journalSettings>>) {
-  if (!day.journal_date || day.journal_date >= today || day.deleted_at) return false;
+type JournalSettings = Awaited<ReturnType<typeof journalSettings>>;
+// A time zone a client sent, when it is one (else undefined: any zone).
+export const journalZone = (value: unknown) =>
+  typeof value === "string" && value.length <= 100 && validZone(value) ? value : undefined;
+// Whether "An diesem Tag erledigt" lists something below the day (tasks
+// ticked off and records done that day in other pages, lib/journal-
+// completed.ts) – the list as `user` sees it: by their choice "Nur meine" /
+// "Alle" for the journal, "Nur meine" until they chose. Nothing when the
+// journal switched the list off. The day in the person's time zone;
+// without one, in any time zone (from 14 hours before UTC midnight to 12
+// hours after the next), so it rather stays.
+async function completedThatDay(user: Identity, day: Page, settings: JournalSettings, zone?: string) {
+  if (!settings.options.completed) return false;
+  const { completedOn, completedMineChoice } = await import("./journal-completed");
+  const mine = (await completedMineChoice(user, day.parent_id!)) ?? true;
+  const midnight = Date.parse(`${day.journal_date}T00:00:00Z`);
+  const known = !!zone && validZone(zone);
+  const list = await completedOn(user, day.workspace_id, day.journal_date!, known ? zone! : "UTC", {
+    dayId: day.id,
+    mine,
+    limit: 1,
+    ...(known ? {} : { window: { start: midnight - 14 * 3600e3, end: midnight + 36 * 3600e3 } }),
+  });
+  return list.items.length > 0;
+}
+// The one rule for an empty day (#547), for the automatic tidying
+// (lib/journal.ts sweepEmptyDays, when a later day begins) and "Leere Tage
+// suchen" alike, so that a day the search lists is also one the journal
+// tidies away by itself. A day before `today`, as it is now: nothing beyond
+// the template (the one it was created from or today's) and carried tasks,
+// no open task that is not the template's own (it would get lost), no
+// tracker value or place, title and icon as created (spaces and capitals
+// aside), no cover, lock or publication, no files, comments, sub pages,
+// favourites, sharing or links from other pages, and nothing under "An
+// diesem Tag erledigt" as `user` sees it in `zone`. A task written on the
+// day that moved on to a later one leaves nothing behind there (copied on,
+// its original stays, and so does the day). `settings`: the journal's,
+// read once for all its days.
+export async function emptyJournalDay(user: Identity, day: Page, today: string, zone?: string, settings?: JournalSettings) {
+  if (!day.journal_date || !day.parent_id || day.journal_date >= today || day.deleted_at) return false;
   if (day.locked || day.public_token || day.cover || day.icon !== "day") return false;
+  settings ??= await journalSettings(day.parent_id);
   if (!automaticDayTitle(day.title, day.journal_date, settings.options.dayTitleCustom)) return false;
   if (await hasEntryData(day.id)) return false;
   const used = async (sql: string, ...args: string[]) => !!(await one(sql, ...args));
@@ -303,23 +338,26 @@ async function emptyDay(day: Page, today: string, settings: Awaited<ReturnType<t
   // Open tasks that are not the template's own would get lost.
   const daily = new Set((await flatMapAsync(templates, async (nodes) => [...await templateTaskTexts(day.parent_id!, nodes)])).map(readableText));
   if (openTasks(doc).some((task) => !daily.has(readableText(task.textContent)))) return false;
-  return !hasOwnEntry(doc, day.journal_date) || await someAsync(templates, async (nodes) => await onlyTemplate(day.parent_id!, doc, day.journal_date!, nodes));
+  const own = hasOwnEntry(doc, day.journal_date) && !(await someAsync(templates, async (nodes) => await onlyTemplate(day.parent_id!, doc, day.journal_date!, nodes)));
+  return !own && !(await completedThatDay(user, day, settings, zone));
 }
-export async function emptyJournalDays(journal: Page, today: string) {
+// "Leere Tage suchen": the journal's empty days (emptyJournalDay), with "An
+// diesem Tag erledigt" as `user` sees it in `zone`.
+export async function emptyJournalDays(user: Identity, journal: Page, today: string, zone?: string) {
   if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
   journalDate.parse(today);
   const settings = await journalSettings(journal.id);
   return (await filterAsync(await all<Page>(
     "SELECT * FROM pages WHERE parent_id=? AND journal_date IS NOT NULL AND deleted_at IS NULL ORDER BY journal_date DESC",
     journal.id,
-  ), async (day) => await emptyDay(day, today, settings)))
+  ), async (day) => await emptyJournalDay(user, day, today, zone, settings)))
     .map((day) => ({ id: day.id, date: day.journal_date!, title: day.title }));
 }
-// Moves the chosen days to the trash – only those still empty; never
-// automatically, always from the preview a person confirmed.
-export async function removeEmptyJournalDays(user: Identity, journal: Page, ids: string[], today: string) {
+// Moves the chosen days to the trash – only those still empty – from the
+// preview a person confirmed.
+export async function removeEmptyJournalDays(user: Identity, journal: Page, ids: string[], today: string, zone?: string) {
   const wanted = new Set(ids);
-  const removed = (await emptyJournalDays(journal, today)).filter((day) => wanted.has(day.id));
+  const removed = (await emptyJournalDays(user, journal, today, zone)).filter((day) => wanted.has(day.id));
   for (const day of removed) {
     await run("UPDATE pages SET deleted_at=?,public_token=NULL WHERE id=?", nowText(), day.id);
   }

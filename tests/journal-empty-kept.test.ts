@@ -154,7 +154,7 @@ const own: [string, string, string][] = [
   ["a heading of the template rewritten", TEMPLATE, "<h3>Dankbar für Tee</h3><p></p><h3>Fokus heute</h3><p></p>"],
   ["a template line twice", TEMPLATE, `${TEMPLATE}<h3>Fokus heute</h3>`],
   ["the template's lines in another order", TEMPLATE, "<h3>Fokus heute</h3><p></p><h3>Dankbar für</h3><p></p>"],
-  ["a task of its own", "", `${list(item("Anrufen"))}<p></p>`],
+  ["a task of its own done", "", `${list(item("Anrufen", true))}<p></p>`],
   ["an empty task ticked off", "", `${list(item("", true))}<p></p>`],
   ["a template task ticked off", `${list(item("Meditieren"))}<p></p>`, `${list(item("Meditieren", true))}<p></p>`],
   ["a divider", "", "<p></p><hr><p></p>"],
@@ -190,6 +190,9 @@ test("days more than a week back are not judged again", async () => {
   await sync(old, "<p>Notiz</p>");
   const next = (await roll(jid, "2026-07-02")).dayId;
   await sync(next, "<p>Etwas</p>");
+  // Made back then (not in the last week, when they would be judged
+  // whatever their date).
+  await run("UPDATE journal_day_meta SET created_at=? WHERE page_id IN (?,?)", Date.now() - 20 * 86400e3, old, next);
   // Emptied later; the next new day is three weeks on.
   await sync(old, "<p></p>");
   await roll(jid, "2026-07-20");

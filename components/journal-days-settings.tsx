@@ -12,6 +12,15 @@ import { api, showNotice } from "./ui";
 function localDay(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+// The person's time zone: "An diesem Tag erledigt" keeps a day for the
+// search as for the automatic tidying (#547, lib/journal-days.ts).
+function localZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    return "";
+  }
+}
 type EmptyDay = { id: string; date: string; title: string };
 const longDate = new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -38,7 +47,7 @@ export function JournalDaysPanel({
   const find = async () => {
     setWorking(true);
     try {
-      const { days } = await api<{ days: EmptyDay[] }>(`/api/journals/${pageId}/empty?today=${localDay()}`);
+      const { days } = await api<{ days: EmptyDay[] }>(`/api/journals/${pageId}/empty?today=${localDay()}&zone=${encodeURIComponent(localZone())}`);
       setPreview(days);
       setChosen(new Set(days.map((d) => d.id)));
     } catch (e) {
@@ -55,6 +64,7 @@ export function JournalDaysPanel({
         pageId,
         dayIds: [...chosen],
         today: localDay(),
+        zone: localZone(),
       });
       showNotice(
         removed === 1
