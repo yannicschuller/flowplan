@@ -284,6 +284,10 @@
       "issues": [
         716
       ]
+    },
+    {
+      "de": "Empfehlungen der Instanz: „Langsame Endpunkte“ meldet keine KI-Anfragen mehr – deren Zeit ist die des Modells und meist gestreamt; dafür gibt es die eigene Empfehlung „KI antwortet langsam“.",
+      "en": "Instance recommendations: “Slow endpoints” no longer lists AI requests – their time is the model’s and mostly streamed; the separate “AI answers slowly” recommendation covers them."
     }
   ],
   "fixes": [

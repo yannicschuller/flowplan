@@ -131,6 +131,11 @@ test("slow endpoints name the route, its numbers and a known cause", () => {
   // Rarely used or fast: quiet.
   assert.equal(r.slowEndpoints(input({ routes: [route("GET /api/export", 9000, 3), route("GET /api/pages/:id", 300)] }), T), null);
   assert.equal(r.slowEndpoints(input({ routes: [route("GET /api/x", 7000)] }), T)!.level, "warn");
+  // The AI provider's time is the AI latency rule's: no "slow endpoint".
+  assert.equal(r.slowEndpoints(input({ routes: [route("POST /api/ai/write", 20000, 23)] }), T), null);
+  const mixed = r.slowEndpoints(input({ routes: [route("POST /api/ai/write", 20000, 23), route("GET /api/pages/:id", 2500)] }), T)!;
+  assert.match(mixed.reason[0], /^GET \/api\/pages\/:id braucht p95/);
+  assert.doesNotMatch(mixed.reason[0], /KI|weitere/);
 });
 
 test("documents per person", () => {

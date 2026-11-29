@@ -415,11 +415,14 @@ function routeCause(route: string, backlog: number): [string, string] {
   if (/export|archive|backup/.test(route)) return [" – Exporte und Sicherungen dauern bei großen Bereichen lange", " – exports and backups take long for large spaces"];
   if (/import/.test(route)) return [" – ein großer Import", " – a large import"];
   if (/\(pages\)/.test(route)) return [" – das erste Laden der Seiten (Rendern auf dem Server)", " – the first load of pages (rendering on the server)"];
-  if (/\bai\b|ai\./.test(route)) return [" – wartet auf den KI-Anbieter", " – waits for the AI provider"];
   return ["", ""];
 }
+// Requests to the AI provider are left out: their time is the model's,
+// mostly streamed while the person already reads the answer, and the AI
+// latency rule (aiLatency, #516) judges them with thresholds of its own.
+const isAiRoute = (route: string) => /\/api\/ai\/|\bai\b|\bai\./.test(route);
 export const slowEndpoints: Rule = (x, t) => {
-  const slow =x.routes.filter((r) => (r.p95 ?? 0) >= t.slowRouteMs && r.requests >= 20).sort((a, b) => (b.p95 ?? 0) - (a.p95 ?? 0));
+  const slow = x.routes.filter((r) => !isAiRoute(r.route) && (r.p95 ?? 0) >= t.slowRouteMs && r.requests >= 20).sort((a, b) => (b.p95 ?? 0) - (a.p95 ?? 0));
   if (!slow.length) return null;
   const top = slow[0];
   const cause = routeCause(top.route, x.searchBacklog);
