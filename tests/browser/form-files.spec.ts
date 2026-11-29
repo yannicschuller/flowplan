@@ -60,7 +60,12 @@ test("public forms accept file uploads, enforce limits and ignore injected file 
   await form.goto(`${origin}/forms/${token}`);
   await form.getByRole("textbox", { name: "Name" }).fill("Kim");
   const group = form.getByRole("group", { name: "Lebenslauf", exact: true });
-  await group.getByLabel("Lebenslauf: Dateien auswählen").setInputFiles([
+  // The picker opens from a real button (#712).
+  const [chooser] = await Promise.all([
+    form.waitForEvent("filechooser"),
+    group.getByRole("button", { name: "Lebenslauf: Dateien auswählen" }).click(),
+  ]);
+  await chooser.setFiles([
     {
       name: "cv.pdf",
       mimeType: "application/pdf",

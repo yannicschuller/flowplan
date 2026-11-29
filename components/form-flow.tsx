@@ -3,7 +3,7 @@
 // text blocks, pages with a progress bar, and – for signed-in people – a
 // draft to continue later. Also the shared thank-you screen (placeholders,
 // redirect) and the draft hook used by forms and surveys.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
@@ -12,6 +12,33 @@ import type { SuggestSource } from "./form-suggest-input";
 import { formItems, formLogicItems, validateFormValues, type FormConfig, type FormItem } from "@/lib/form-settings";
 import { answersByName, evaluateLogic, fillPlaceholders, logicPages, redirectTarget } from "@/lib/form-logic";
 import type { Field } from "@/lib/types";
+
+// After a failed check (#716): the first invalid question is scrolled into
+// view and its first control takes the focus (the group itself when it has
+// none), so the message is not missed at the bottom of a long page.
+export function focusFirstError(root: HTMLElement | null) {
+  const group = root?.querySelector<HTMLElement>('fieldset[aria-invalid="true"]');
+  if (!group) return;
+  const control = group.querySelector<HTMLElement>(
+    'input:not([type="hidden"]):not([hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])',
+  );
+  group.scrollIntoView?.({ block: "center", behavior: "smooth" });
+  if (control) control.focus({ preventScroll: true });
+  else {
+    group.tabIndex = -1;
+    group.focus({ preventScroll: true });
+  }
+}
+
+// Runs focusFirstError once the errors of a failed check are rendered.
+export function useFocusFirstError() {
+  const root = useRef<HTMLFormElement>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (attempt) focusFirstError(root.current);
+  }, [attempt]);
+  return { root, failed: () => setAttempt((n) => n + 1) };
+}
 
 export type Draft = { cells: Record<string, unknown>; page: number } | null;
 
@@ -164,6 +191,7 @@ export function FormFlow({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const { logic, pages } = useFormPages(fields, config, values, internal);
+  const invalid = useFocusFirstError();
   const [pageKey, setPageKey] = useState(() => pages[Math.min(initial?.page ?? 0, pages.length - 1)]?.key ?? "");
   const at = Math.max(0, pages.findIndex((p) => p.key === pageKey));
   const page = pages[at];
@@ -174,6 +202,7 @@ export function FormFlow({
     const here = new Set(page.items.filter((i) => i.kind === "question").map((i) => i.id));
     const mine = Object.fromEntries(Object.entries(result.errors).filter(([key]) => here.has(key)));
     setErrors(mine);
+    if (Object.keys(mine).length) invalid.failed();
     return !Object.keys(mine).length;
   };
   const go = (index: number) => {
@@ -210,13 +239,16 @@ export function FormFlow({
       ) : null,
     );
   return (
+    // The questions are checked by check() with inline errors only (#716);
+    // the browser's own bubbles are off (noValidate).
     <form
+      ref={invalid.root}
       noValidate
       className="form-flow"
       onSubmit={async (e) => {
         e.preventDefault();
         setError("");
-        if (!e.currentTarget.reportValidity() || !check()) return;
+        if (!check()) return;
         if (!last) return go(at + 1);
         setBusy(true);
         try {

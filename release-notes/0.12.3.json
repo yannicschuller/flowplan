@@ -404,6 +404,55 @@
     {
       "de": "Ein großer Import (ZIP, Obsidian, Confluence, AFFiNE …) blockiert die Datenbank nicht mehr: Er schreibt in kurzen Schritten, andere Anfragen kommen dazwischen, statt nach Sekunden mit „database is locked“ abzubrechen. Bricht der Import ab, wird alles schon Importierte wieder entfernt.",
       "en": "A large import (ZIP, Obsidian, Confluence, AFFiNE …) no longer blocks the database: it writes in short steps and other requests get in between instead of failing after seconds with “database is locked”. If the import fails, everything it imported so far is removed again."
+    },
+    {
+      "de": "Öffentliche Formulare und Umfragen: „Dateien auswählen“ ist ein echter Knopf, den du mit Tab erreichst und mit Enter oder Leertaste öffnest; die gewählten Dateien werden Screenreadern angesagt.",
+      "en": "Public forms and surveys: “Choose files” is a real button you reach with Tab and open with Enter or Space; the chosen files are announced to screen readers.",
+      "issues": [
+        712
+      ]
+    },
+    {
+      "de": "Formulare prüfen wie Umfragen nur noch mit Hinweisen an der Frage statt Browser-Blasen: Die Frage ist als ungültig markiert, der Hinweis gehört zu ihr, und der Fokus springt zur ersten fehlenden Antwort. Nach dem Willkommensbildschirm steht der Titel oben und hat den Fokus.",
+      "en": "Forms now check answers like surveys, with messages at the question instead of browser bubbles: the question is marked invalid, the message belongs to it, and the focus moves to the first missing answer. After the welcome screen the title heads the page and has the focus.",
+      "issues": [
+        716
+      ]
+    },
+    {
+      "de": "Das Auswahlrechteck für Blöcke ist jetzt auch in einem geöffneten Datenbankeintrag zu sehen.",
+      "en": "The rectangle for choosing blocks now also shows inside an open database record.",
+      "issues": [
+        705
+      ]
+    },
+    {
+      "de": "Auf der Seite suchen: Die Leiste steht auch unter einem Banner (Demo, Ankündigung, offline) unter der oberen Leiste statt auf ihren Knöpfen, und die Treffer sind im dunklen Design gut lesbar.",
+      "en": "Find on page: the bar sits below the top bar also under a banner (demo, announcement, offline) instead of on its buttons, and the matches are easy to read in the dark theme.",
+      "issues": [
+        706
+      ]
+    },
+    {
+      "de": "Kopieren zeigt, ob es geklappt hat: Der Knopf eines Codeblocks zeigt kurz „Kopiert“, ein Fehler erscheint als Meldung; „Kopieren“ im Textmenü meldet Erfolg und Fehler.",
+      "en": "Copying shows whether it worked: a code block’s button briefly says “Copied” and a failure shows a message; “Copy” in the text menu reports success and failure.",
+      "issues": [
+        707
+      ]
+    },
+    {
+      "de": "Die Untermenüs des Textmenüs halten auf iPhones mit Notch Abstand zu Notch und Home-Leiste.",
+      "en": "The text menu’s submenus keep clear of the notch and the home indicator on iPhones.",
+      "issues": [
+        708
+      ]
+    },
+    {
+      "de": "Fokusmodus: Escape, das ein Menü oder den /-Befehl schließt, beendet den Fokusmodus nicht mehr, und der Fortschritt zum Wortziel wird in jeder Sprache angesagt.",
+      "en": "Focus mode: Escape that closes a menu or the / command no longer ends focus mode, and the progress towards the word goal is announced in every language.",
+      "issues": [
+        709
+      ]
     }
   ]
 }

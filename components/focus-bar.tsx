@@ -15,6 +15,11 @@ export function countWords(html: string) {
   return text ? text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0;
 }
 
+// Menus, popovers and dialogs that take Escape themselves: closing one of
+// them leaves focus mode on (#709).
+const LAYERS = '[role="menu"], [role="listbox"], [role="dialog"], [data-radix-popper-content-wrapper], .text-menu, .slash-menu, [data-layer]';
+const layerOpen = () => [...document.querySelectorAll(LAYERS)].some((el) => el.getClientRects().length > 0);
+
 export function FocusBar({
   pageId,
   html,
@@ -37,10 +42,25 @@ export function FocusBar({
   });
   useEffect(() => {
     const timer = setInterval(() => setWords(countWords(html())), 800);
-    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    // Whether a layer was open when Escape was pressed: seen first (window,
+    // capture), before the layer closes and is gone from the page.
+    let layered = false;
+    const before = (event: KeyboardEvent) => {
+      if (event.key === "Escape") layered = layerOpen();
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const target = event.target as Element | null;
+      // Not event.defaultPrevented: the editor takes every Escape (it
+      // chooses the block, #237), and that one still ends the mode.
+      if (layered || target?.closest?.(LAYERS)) return;
+      onClose();
+    };
+    window.addEventListener("keydown", before, true);
     window.addEventListener("keydown", key);
     return () => {
       clearInterval(timer);
+      window.removeEventListener("keydown", before, true);
       window.removeEventListener("keydown", key);
     };
   }, [html, onClose]);
@@ -73,7 +93,15 @@ export function FocusBar({
         />
       </label>
       {goal > 0 && (
-        <span className={`focus-progress${progress >= 1 ? " done" : ""}`} aria-label={`${Math.round(progress * 100)} % des Ziels`}>
+        <span
+          className={`focus-progress${progress >= 1 ? " done" : ""}`}
+          role="progressbar"
+          aria-label={t("Fortschritt zum Wortziel", "Progress towards the word goal")}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          aria-valuetext={t(`${Math.round(progress * 100)} % des Ziels`, `${Math.round(progress * 100)} % of the goal`)}
+        >
           <i style={{ width: `${progress * 100}%` }} />
         </span>
       )}

@@ -87,6 +87,7 @@ import { bulkTasks, canBulkTasks, selectionTasks, type BulkTaskAction } from "@/
 import { mathActionResult } from "@/lib/math-action";
 import type { MathAction } from "@/lib/math-solve";
 import { showToast } from "./toast";
+import { safeCollisionPadding, safeInsets } from "./safe-area";
 import { textMenuMarks, textMenuSide, type MenuRect } from "@/lib/text-menu-placement";
 import { toolbarLayout } from "@/lib/toolbar-layout-client";
 
@@ -401,10 +402,13 @@ export function TextMenu({
       const left = place.mode === "selection" ? place.x - rect.width / 2 : place.x + 2;
       const top = place.mode === "selection" ? place.y - rect.height - GAP : place.y + 2;
       const vv = window.visualViewport;
-      const minY = (vv?.offsetTop ?? 0) + 8;
-      const maxX = (vv?.width ?? window.innerWidth) - 8;
-      let maxY = (vv ? vv.offsetTop + vv.height : window.innerHeight) - 8;
-      const x = left < 8 || rect.width > maxX - 8 ? 8 - left : left + rect.width > maxX ? maxX - left - rect.width : 0;
+      // Clear of the safe areas (#708), like the toolbar's menus.
+      const safe = safeInsets();
+      const minX = safe.left + 8;
+      const minY = (vv?.offsetTop ?? 0) + safe.top + 8;
+      const maxX = (vv?.width ?? window.innerWidth) - safe.right - 8;
+      let maxY = (vv ? vv.offsetTop + vv.height : window.innerHeight) - safe.bottom - 8;
+      const x = left < minX || rect.width > maxX - minX ? minX - left : left + rect.width > maxX ? maxX - left - rect.width : 0;
       if (place.mode !== "selection" || !editor || editor.isDestroyed) {
         const y = top < minY ? minY - top : top + rect.height > maxY ? maxY - top - rect.height : 0;
         if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
@@ -547,7 +551,8 @@ export function TextMenu({
           side="bottom"
           align="start"
           sideOffset={6}
-          collisionPadding={8}
+          // Clear of the notch and the home indicator (#708).
+          collisionPadding={safeCollisionPadding()}
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
           {props.children}
@@ -1004,7 +1009,15 @@ export function TextMenu({
           <button
             type="button"
             role="menuitem"
-            onClick={run(() => void navigator.clipboard?.writeText(editor.state.doc.textBetween(from, to, "\n")))}
+            onClick={run(() => {
+              // Feedback like "Copy result" above (#707); no clipboard at
+              // all (an insecure context) counts as a failure.
+              const text = editor.state.doc.textBetween(from, to, "\n");
+              const write = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"));
+              void write
+                .then(() => showToast({ text: t("Kopiert", "Copied") }))
+                .catch(() => showToast({ text: t("Kopieren nicht möglich.", "Copying failed."), tone: "error" }));
+            })}
           >
             <Copy size={15} /> {t("Kopieren", "Copy")}
           </button>

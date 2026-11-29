@@ -104,6 +104,7 @@ export default function FormClient({
               )}
               {draft.loaded ? (
                 <SurveyRunner
+                  titled
                   survey={config.survey}
                   fields={fields}
                   texts={{ title, description: config.description, ...texts }}
