@@ -803,6 +803,20 @@ label.hit-check {
   }
 }
 
+/* The start page's recently visited pills on touch screens from 768 px
+   (#681): drawn as on a desktop, they reach 44 px to hit – up to half the
+   6 px gap above them, the rest downwards (the next row is drawn over it). */
+@media (pointer: coarse) and (min-width: 768px) {
+  .visited-list button {
+    position: relative;
+  }
+  .visited-list button::after {
+    content: "";
+    position: absolute;
+    inset: -3px min(0px, calc((100% - 44px) / 2)) min(0px, calc(100% - 41px));
+  }
+}
+
 /* ===== The sidebar's less used places on phones (#185,
    components/sidebar-tools.tsx): in the drawer (up to 767 px, the phone
    layout of app/globals.css) one small "Mehr" button at the left of the
