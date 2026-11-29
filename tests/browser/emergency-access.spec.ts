@@ -46,7 +46,11 @@ test("a trusted contact requests emergency access and reads the holder's pages",
     const space = await command({ action: "space.create", name: "Privat", private: true });
     const pageTitle = `Testament ${Date.now()}`;
     await command({ action: "page.create", spaceId: space.id, title: pageTitle, kind: "document" });
-    // Holder: add the contact.
+    // Holder: add the contact. Loaded afresh at that address: a change of
+    // only the hash while the start page still hydrates is undone by
+    // Next.js, which writes the address it was loaded with ("/#home") into
+    // the history when it starts – the start page stayed.
+    await h.page.goto("about:blank");
     await h.page.goto(`${origin}/#settings/account/emergency`);
     await expect(h.page.getByText("Deine Vertrauenspersonen")).toBeVisible({ timeout: 30_000 });
     await h.page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill(contact.email);
@@ -80,6 +84,9 @@ test("a trusted contact requests emergency access and reads the holder's pages",
     await expect(c.page.getByRole("button", { name: "Als Markdown herunterladen" })).toBeVisible({ timeout: 15_000 });
     // The open page (#743): aria-current and the active entry's look, not the hover grey.
     await expect(entry).toHaveAttribute("aria-current", "page");
+    // Compared once the buttons' colour transition (0.14 s, app/globals.css)
+    // has run: read during it, the colours are still between hover and active.
+    await entry.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const look = await entry.evaluate((el) => {
       const probe = document.createElement("span");
       probe.style.color = "var(--blue)";
