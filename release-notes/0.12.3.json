@@ -265,13 +265,6 @@
       ]
     },
     {
-      "de": "Formulare prüfen wie Umfragen nur noch mit Hinweisen an der Frage statt Browser-Blasen: Die Frage ist als ungültig markiert, der Hinweis gehört zu ihr, und der Fokus springt zur ersten fehlenden Antwort. Nach dem Willkommensbildschirm steht der Titel oben und hat den Fokus.",
-      "en": "Forms now check answers like surveys, with messages at the question instead of browser bubbles: the question is marked invalid, the message belongs to it, and the focus moves to the first missing answer. After the welcome screen the title heads the page and has the focus.",
-      "issues": [
-        716
-      ]
-    },
-    {
       "de": "Bibliothek: Schlägt die Suche fehl (Server, abgelaufene Anmeldung, offline), steht das da, mit „Erneut versuchen“ – statt „Nichts gefunden.“",
       "en": "Library: when the search fails (server, expired sign-in, offline), it says so, with “Try again” – instead of “Nothing found.”",
       "issues": [
@@ -664,8 +657,8 @@
       ]
     },
     {
-      "de": "Tabellen: Eine geöffnete Zelle hat sofort den Fokus – du kannst gleich tippen –, Escape verwirft die Eingabe, und wer die Zelle ohne Änderung verlässt, schließt sie. Auf dem Handy öffnet eine Auswahl weiterhin ohne Tastatur.",
-      "en": "Tables: an opened cell has the focus at once, so you can type right away; Escape drops what you typed, and leaving the cell without a change closes it. On a phone, a select still opens without the keyboard.",
+      "de": "Tabellen: Eine geöffnete Zelle hat sofort den Fokus, Escape verwirft die Eingabe, und wer sie ohne Änderung verlässt, schließt sie. Eine geänderte Uhrzeit wird auch beim direkten Wegtippen gespeichert, und auf dem Handy öffnet eine Auswahl weiterhin ohne Tastatur.",
+      "en": "Tables: an opened cell has the focus at once, Escape drops what you typed, and leaving it without a change closes it. A changed time is saved even when you tap elsewhere right away, and on a phone a select still opens without the keyboard.",
       "issues": [
         711
       ]
@@ -757,13 +750,6 @@
         770,
         771,
         773
-      ]
-    },
-    {
-      "de": "Tabellen: Eine geöffnete Zelle hat sofort den Fokus – du kannst gleich tippen –, Escape verwirft die Eingabe, und wer die Zelle ohne Änderung verlässt, schließt sie, statt dass der Editor stehen bleibt. Eine im Datumsfeld geänderte Uhrzeit wird gespeichert, auch wenn du direkt woanders tippst.",
-      "en": "Tables: an opened cell has the focus at once, so you can type right away; Escape drops what you typed, and leaving the cell without a change closes it instead of leaving the editor stuck. A time changed in a date cell is saved even when you tap elsewhere right away.",
-      "issues": [
-        711
       ]
     }
   ]
