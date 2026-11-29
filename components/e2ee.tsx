@@ -487,10 +487,10 @@ export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChange
                 <>
                   <label>
                     {t("Rolle", "Role")}
-                    <select value={role} onChange={(e) => setRole(e.target.value as "editor" | "viewer")}>
+                    <Select className={CONTROL.sm} value={role} onChange={(e) => setRole(e.target.value as "editor" | "viewer")}>
                       <option value="editor">{t("Bearbeiten", "Edit")}</option>
                       <option value="viewer">{t("Ansehen", "View||role")}</option>
-                    </select>
+                    </Select>
                   </label>
                   <ul className="e2ee-members">
                     {info.candidates.map((c) => (

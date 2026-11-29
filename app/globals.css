@@ -20173,6 +20173,12 @@ label.task-due {
   color: var(--muted);
   font-size: 12px;
 }
+.readers-menu .readers-more {
+  margin: 0;
+  padding: 6px 8px 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
 .reader-current {
   color: var(--blue);
 }

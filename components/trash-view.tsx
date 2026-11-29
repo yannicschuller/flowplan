@@ -60,8 +60,10 @@ export default function TrashView({
   const left = useLeft(days, clock);
   const trashed = boot.pages.filter((p) => p.deleted_at);
   const [rowsVersion, setRowsVersion] = useState(0),
-    [rowCount, setRowCount] = useState(0),
-    [fileCount, setFileCount] = useState(0);
+    // null until the deleted records and files have loaded: "empty" waits
+    // for them instead of flashing first (#764).
+    [rowCount, setRowCount] = useState<number | null>(null),
+    [fileCount, setFileCount] = useState<number | null>(null);
   const [purging, setPurging] = useState<Page | null>(null),
     [emptying, setEmptying] = useState<Summary | null>(null),
     [busy, setBusy] = useState(false);
@@ -79,12 +81,12 @@ export default function TrashView({
     }
     return below.size - 1;
   };
-  const empty = !trashed.length && !boot.trashedSpaces?.length && !rowCount && !fileCount;
+  const empty = !trashed.length && !boot.trashedSpaces?.length && rowCount === 0 && fileCount === 0;
   async function openEmpty() {
     try {
       setEmptying(await api<Summary>(`/api/trash/summary?workspace=${boot.workspace.id}`));
     } catch {
-      setEmptying({ pages: trashed.length, spaces: boot.trashedSpaces?.length || 0, records: rowCount, files: fileCount, days });
+      setEmptying({ pages: trashed.length, spaces: boot.trashedSpaces?.length || 0, records: rowCount ?? 0, files: fileCount ?? 0, days });
     }
   }
   async function confirmEmpty() {
@@ -277,15 +279,17 @@ function RowTrash({
   onOpen: (pageId: string, rowId: string) => void;
 }) {
   const t = useT();
-  const [entries, setEntries] = useState<RowEntry[]>([]);
+  const [entries, setEntries] = useState<RowEntry[] | null>(null);
   const load = useCallback(() => {
     api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`)
       .then(setEntries)
       .catch(() => setEntries([]));
   }, [workspaceId]);
   useEffect(load, [load]);
-  useEffect(() => onCount(entries.length), [entries.length, onCount]);
-  if (!entries.length) return null;
+  useEffect(() => {
+    if (entries) onCount(entries.length);
+  }, [entries, onCount]);
+  if (!entries?.length) return null;
   return (
     <section className="row-trash" aria-label={t("Gelöschte Einträge", "Deleted records")}>
       <h2>{t("Gelöschte Einträge", "Deleted records")}</h2>
@@ -358,7 +362,7 @@ function FileTrash({
   onCount: (count: number) => void;
 }) {
   const t = useT();
-  const [entries, setEntries] = useState<FileEntry[]>([]),
+  const [entries, setEntries] = useState<FileEntry[] | null>(null),
     [purging, setPurging] = useState<FileEntry | null>(null),
     [busy, setBusy] = useState(false);
   const load = useCallback(() => {
@@ -367,7 +371,9 @@ function FileTrash({
       .catch(() => setEntries([]));
   }, [workspaceId]);
   useEffect(load, [load]);
-  useEffect(() => onCount(entries.length), [entries.length, onCount]);
+  useEffect(() => {
+    if (entries) onCount(entries.length);
+  }, [entries, onCount]);
   async function confirmPurge() {
     if (!purging) return;
     setBusy(true);
@@ -380,7 +386,7 @@ function FileTrash({
       setBusy(false);
     }
   }
-  if (!entries.length) return null;
+  if (!entries?.length) return null;
   return (
     <section className="row-trash file-trash" aria-label={t("Gelöschte Dateien", "Deleted files")}>
       <h2>{t("Gelöschte Dateien", "Deleted files")}</h2>

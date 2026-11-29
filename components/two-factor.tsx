@@ -298,7 +298,7 @@ export function TwoFactorSettings({
           </div>
         </form>
       ) : !status ? (
-        <p className="muted">{t("Lädt …", "Loading …")}</p>
+        <p className="settings-loading" role="status">{t("Wird geladen …", "Loading …")}</p>
       ) : status.enabled ? (
         <div className="totp-enabled">
           <p>
@@ -435,7 +435,7 @@ export function TwoFactorSettings({
           </button>
         )}
         {enabled && !codes && (
-          <button type="button" className="button" aria-expanded={open} aria-controls="two-factor-details" onClick={() => setOpen(!open)}>
+          <button type="button" className="button" aria-expanded={open} onClick={() => setOpen(!open)}>
             {open ? t("Schließen", "Close") : t("Verwalten", "Manage")}
           </button>
         )}

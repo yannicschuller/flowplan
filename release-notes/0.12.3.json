@@ -226,6 +226,34 @@
       "issues": [
         744
       ]
+    },
+    {
+      "de": "Einstellungen: Die Rollenauswahl in verschlüsselten Bereichen nutzt die gewohnte Auswahl, die Meldung nach dem Verbinden eines Kalenders steht als Hinweiszeile, Ladezeilen werden Screenreadern angesagt, und „Verwalten“ der Zwei-Faktor-Anmeldung verweist auf kein fehlendes Element mehr.",
+      "en": "Settings: the role choice in encrypted spaces uses the usual select, the note after connecting a calendar sits in a proper note row, loading lines are announced to screen readers, and “Manage” of two-factor sign-in no longer points to a missing element.",
+      "issues": [
+        749
+      ]
+    },
+    {
+      "de": "Seitenaktivität: „Gesehen von“ sagt unter den ersten 20 Personen, wie viele weitere die Seite gesehen haben.",
+      "en": "Page activity: “Seen by” says below the first 20 people how many more have seen the page.",
+      "issues": [
+        756
+      ]
+    },
+    {
+      "de": "Marktplatz-Import: Die Auswahl des Arbeitsbereichs zeigt nur Arbeitsbereiche, in denen du anlegen darfst.",
+      "en": "Marketplace import: the workspace choice lists only workspaces you may create things in.",
+      "issues": [
+        767
+      ]
+    },
+    {
+      "de": "Speichergrenzen: Meldungen wie „Dein Speicher ist voll“ zeigen die Zahlen in der Schreibweise deiner Sprache, auf Englisch etwa 1,234.5 MB statt 1.234,5 MB.",
+      "en": "Storage limits: messages such as “Your storage is full” show their numbers in your language’s notation – in English 1,234.5 MB instead of 1.234,5 MB.",
+      "issues": [
+        769
+      ]
     }
   ],
   "fixes": [
@@ -490,10 +518,11 @@
       ]
     },
     {
-      "de": "Kopieren zeigt, ob es geklappt hat: Der Knopf eines Codeblocks zeigt kurz „Kopiert“, ein Fehler erscheint als Meldung; „Kopieren“ im Textmenü meldet Erfolg und Fehler.",
-      "en": "Copying shows whether it worked: a code block’s button briefly says “Copied” and a failure shows a message; “Copy” in the text menu reports success and failure.",
+      "de": "Kopieren zeigt, ob es geklappt hat: Der Knopf eines Codeblocks zeigt kurz „Kopiert“, ein Fehler erscheint als Meldung; „Kopieren“ im Textmenü meldet Erfolg und Fehler. Ohne Zwischenablage (etwa ohne HTTPS) markieren Git-Anbindung, Issues und Kalender-Abo den Text zum Selbstkopieren.",
+      "en": "Copying shows whether it worked: a code block’s button briefly says “Copied” and a failure shows a message; “Copy” in the text menu reports success and failure. In settings (Git, issues, calendar subscription), a refused clipboard, as without HTTPS, selects the text to copy yourself.",
       "issues": [
-        707
+        707,
+        747
       ]
     },
     {
@@ -662,6 +691,15 @@
       "en": "Databases: time added by hand lands on today in your time zone instead of the UTC day, the WIP limit field shows the saved value after a refused or remotely changed number, and “Empty” as a new database’s kind is no longer overridden.",
       "issues": [
         720
+      ]
+    },
+    {
+      "de": "Mitglieder: Nach abgebrochenem „Entfernen“ zeigt die Auswahl wieder die Rolle. Besprechungen: Schlägt das Speichern einer Einstellung fehl, steht wieder der gespeicherte Wert da. Papierkorb: „Dein Papierkorb ist leer.“ blitzt nicht mehr auf, bevor gelöschte Einträge und Dateien geladen sind.",
+      "en": "Members: after cancelling “Remove”, the select shows the role again. Meetings: when saving a setting fails, the saved value is back. Trash: “Your trash is empty.” no longer flashes up before deleted records and files have loaded.",
+      "issues": [
+        745,
+        746,
+        764
       ]
     }
   ]
