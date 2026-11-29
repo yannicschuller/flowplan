@@ -4,9 +4,11 @@
 // - The limit follows the largest upload of the person (Administration →
 //   Grenzen & Aufbewahrung → "Größte Datei beim Hochladen", or their own
 //   limit under Benutzer), but is never below 100 MB; FLOWPLAN_IMPORT_MAX_MB
-//   replaces it for the whole instance. The AFFiNE workspace file and
-//   Obsidian and Confluence ZIPs (#673) are read from disk; other
-//   ZIP-based exports stay within the ZIP reader's 100 MB.
+//   replaces it for the whole instance. The AFFiNE workspace file,
+//   Obsidian and Confluence ZIPs (#673) and the Markdown/Notion ZIP of
+//   POST /api/import/zip (0.12.3, a form streamed to disk by
+//   saveImportForm) are read from disk; other ZIP-based exports stay
+//   within the ZIP reader's 100 MB.
 // - The upload is streamed (never buffered) into data/tmp/imports, one
 //   folder per upload, named after the person, and kept after a preview so
 //   the import does not upload it again. It is deleted after the import, on
@@ -20,6 +22,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { HttpError } from "../auth";
 import { maxUploadMbFor } from "../user-limits";
+import { readMultipartStream } from "../multipart-stream";
 import type { Identity } from "../types";
 
 export const IMPORT_MIN_MB = 100;
@@ -109,6 +112,38 @@ export async function saveImportUpload(userId: string, body: ReadableStream<Uint
       throw new HttpError(503, "Die Datei konnte nicht zwischengespeichert werden (Objektspeicher nicht erreichbar). Bitte versuche es gleich noch einmal.");
     }
   return { id, path, size };
+}
+
+// A multipart form with the file streamed into a new upload folder
+// (POST /api/import/zip, 0.12.3): the fields in memory, the file on disk,
+// never more than maxBytes. `discard` removes the folder; one left behind
+// is swept with the others.
+export async function saveImportForm(
+  userId: string,
+  body: ReadableStream<Uint8Array> | null,
+  contentType: string | null,
+  maxBytes: number,
+  tooLarge: () => HttpError,
+  beforeFile?: (fields: Map<string, string>) => Promise<void>,
+) {
+  sweepImportUploads();
+  const dir = folderOf(userId, randomUUID());
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const discard = () => rmSync(dir, { recursive: true, force: true });
+  try {
+    const form = await readMultipartStream(body, contentType, { uploads: dir, maxFileBytes: maxBytes, tooLarge, beforeFile });
+    return { fields: form.fields, file: form.file, discard };
+  } catch (error) {
+    discard();
+    throw error;
+  }
+}
+// A folder of its own for files an import unpacks (the part ZIPs of a
+// Notion export); the caller removes it, the sweep at the latest.
+export function importScratchDir(userId: string) {
+  const dir = folderOf(userId, randomUUID());
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  return dir;
 }
 
 // Parts of 16 MB: each is sealed (encrypted) on its own.

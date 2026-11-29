@@ -5,9 +5,11 @@
 // are stored only when a page refers to them.
 import { tagColorFrom } from "../page-properties";
 import { colorOptions } from "../option-colors";
-import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
-import { all, id, one, onTransactionRollback, run, transaction, nowText } from "../db";
+import { all, id, one, run, nowText } from "../db";
+import { writeZipData } from "../zip-file";
+import { BATCH_MS, importRun } from "./batches";
 import { HttpError } from "../auth";
 import { isGuest, memberRole, pageRole, requireMember, spaceRole } from "../permissions";
 import { createPage } from "../seed";
@@ -35,7 +37,7 @@ import { quotaCheckpoint } from "../instance-ops";
 import { pageIconSchema } from "../page-appearance";
 import { documentAnchors, findAnchor, type DocumentAnchors } from "../import-anchors";
 import type { Field, Identity, Page, Space } from "../types";
-import { filterAsync, forEachAsync, forEachLimited } from "../each-async";
+import { filterAsync, forEachLimited } from "../each-async";
 import { sourceName, writeImportReport, type ReportSummary } from "./report";
 import { propertyColumns } from "./property-columns";
 import { publishUpload } from "../storage";
@@ -141,14 +143,16 @@ const TEMPLATE_FILES = 200;
 const TEMPLATE_FILE_BYTES = 10 * 1024 * 1024;
 // The journal days of an import go to: the writable journal in the target
 // space, else one elsewhere in the workspace, else a new one.
-async function importJournal(user: Identity, workspaceId: string, spaceId: string) {
+async function importJournal(user: Identity, workspaceId: string, spaceId: string, created: (pageId: string) => void) {
   const journals = await filterAsync(await all<Page>(
     "SELECT * FROM pages WHERE workspace_id=? AND kind='journal' AND deleted_at IS NULL ORDER BY (space_id=?) DESC, updated_at DESC",
     workspaceId,
     spaceId,
   ), async (j) => ["editor", "owner"].includes(await pageRole(user, j) || "") && !j.locked && !(await journalLocked(user, j)) && !(await isEncryptedPage(j)));
   if (journals[0]) return { id: journals[0].id, spaceId: journals[0].space_id };
-  return { id: await createPage(workspaceId, spaceId, user.id, ct("Journal", "Journal"), "journal"), spaceId };
+  const journal = await createPage(workspaceId, spaceId, user.id, ct("Journal", "Journal"), "journal");
+  created(journal);
+  return { id: journal, spaceId };
 }
 
 export async function requireSpace(user: Identity, workspaceId: string, spaceId: string) {
@@ -280,10 +284,10 @@ export async function writeImport(
 
   // Without journal days nothing the pages' content refers to depends on
   // the database: the ids are chosen now and every document's HTML and
-  // editor state is prepared before the transaction (#594), while the
+  // editor state is prepared before anything is written (#594), while the
   // person sees the progress and everybody else's requests are answered.
-  // The transaction then mostly writes. With journal days (an existing day
-  // of the date or a new one) the content is prepared inside it, as the
+  // The transactions then mostly write. With journal days (an existing day
+  // of the date or a new one) the content is prepared in them, as the
   // pages are made.
   const early = mode === "pages" && !ordered.some(({ page }) => page.journalDate);
   const documents = ordered.filter(({ page }) => isDocument(page));
@@ -300,7 +304,7 @@ export async function writeImport(
   const pageIds = new Map<string, string>();
   const rowIds = new Map<string, string>();
   const records = new Map<string, { pageId: string; rowId: string }>();
-  // Files: their id, name and type (stored in the transaction).
+  // Files: their id, name and type (stored as the pages are written).
   const fileUrls = new Map<string, { url: string; name: string; mime: string }>();
   let databaseId: string | undefined;
   // Records that carry a document of the import (#82): their ids before
@@ -387,7 +391,7 @@ export async function writeImport(
     const source = page.url && /^https?:\/\//i.test(page.url) ? `<p><a href="${esc(page.url)}">${esc(page.url)}</a></p>` : "";
     return cleanHtml(source + resolveLinks(prepared(page.key).html));
   };
-  // The documents prepared before the transaction (early), by page key.
+  // The documents prepared before the writing (early), by page key.
   const ready = new Map<string, { body: string; state: Uint8Array }>();
   if (early) {
     for (const { page } of ordered) pageIds.set(page.key, id());
@@ -411,28 +415,34 @@ export async function writeImport(
     }
   }
 
-  // The pages are made and written now (in one transaction).
+  // The pages are made and written now, in short transactions that let
+  // other writers in between (lib/importers/batches.ts); a failure deletes
+  // what the import made so far.
   await progress("create", 0, ordered.length);
-  const result = await transaction(async () => {
-    const quota = tree.templates?.length ? (await quotaCheckpoint(workspaceId)) : () => {};
+  const batches = importRun(user, workspaceId);
+  const result = await (async (): Promise<ImportResult> => {
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
     const existingDays = new Set<string>();
     // The space of each page made here (for its tags and properties).
     const spaces = new Map<string, string>();
     if (mode === "database") {
-      databaseId = await createPage(workspaceId, spaceId, user.id, tree.title.slice(0, 200) || "Import", "database");
+      databaseId = await batches.step(async () => {
+        const pid = await createPage(workspaceId, spaceId, user.id, tree.title.slice(0, 200) || "Import", "database");
+        batches.page(pid);
+        return pid;
+      });
       for (const { page } of ordered) if (!page.folder) rowIds.set(page.key, id());
     } else {
       // Journal days: an existing day of that date, or one new day per date.
       const days = new Map<string, { id: string; existing: boolean }>();
-      const journal = ordered.some(({ page }) => page.journalDate) ? (await importJournal(user, workspaceId, spaceId)) : null;
+      const journal = ordered.some(({ page }) => page.journalDate) ? (await batches.step(() => importJournal(user, workspaceId, spaceId, batches.page))) : null;
       // The pages placed so far, and the last position below each parent
       // (the pages this import makes have no other children yet).
       const placed = new Set<string>();
       const made = new Set<string>();
       const last = new Map<string, number | null>();
       let created = 0;
-      for (const { page } of ordered) {
+      await batches.each(ordered, async ({ page }) => {
         if (page.journalDate && journal && mode === "pages") {
           let day = days.get(page.journalDate);
           if (!day) {
@@ -446,6 +456,7 @@ export async function writeImport(
               ? { id: existing.id, existing: true }
               : { id: await createPage(workspaceId, journal.spaceId, user.id, await journalDayTitle(journal.id, page.journalDate), "document", journal.id), existing: false };
             if (!existing) {
+              batches.page(day.id);
               await run("UPDATE pages SET journal_date=?,icon='day',position=? WHERE id=?", page.journalDate, -Number(page.journalDate.replaceAll("-", "")), day.id);
               spaces.set(day.id, journal.spaceId);
             }
@@ -453,7 +464,7 @@ export async function writeImport(
           }
           pageIds.set(page.key, day.id);
           placed.add(page.key);
-          continue;
+          return;
         }
         const parent = page.parent && placed.has(page.parent) ? pageIds.get(page.parent)! : null;
         // At the end of its siblings (as createPage places a page), in the
@@ -482,43 +493,60 @@ export async function writeImport(
           early ? pageIds.get(page.key)! : id(),
           { position, icon },
         );
+        batches.page(pid);
         made.add(pid);
         spaces.set(pid, spaceId);
         pageIds.set(page.key, pid);
         placed.add(page.key);
-        await progress("create", created, ordered.length);
-      }
+      }, (count) => progress("create", count, ordered.length));
       for (const day of days.values()) if (day.existing) existingDays.add(day.id);
       if (!early) recordIds();
     }
-    // Files: stored once, at the page that uses them first.
-    const fileRows: [string, string, string, string, number, string][] = [];
+    // Files: stored once, at the page that uses them first – written to the
+    // uploads outside a transaction (a file in a ZIP streamed, #673), a
+    // batch of them then recorded in one; a failure removes the batch's
+    // files (those recorded go with their pages).
     if (used.size) mkdirSync(dir, { recursive: true });
-    for (const [key, pageKey] of used) {
-      const file = tree.files.get(key)!;
-      // Read here (large workspaces): one file in memory at a time.
-      const data = importFileData(file);
-      const known = fileUrls.get(key);
-      const fid = known ? known.url.slice("/api/files/".length) : id();
-      const name = known?.name ?? sanitizeFileName(file.name, "datei");
-      const mime = known?.mime ?? verifiedMime(file.mime, data);
-      writeFileSync(resolve(dir, fid), data);
-      onTransactionRollback(() => unlinkSync(resolve(dir, fid)));
-      fileRows.push([fid, databaseId || pageIds.get(pageKey)!, name, mime, data.length, user.id]);
-      fileUrls.set(key, { url: `/api/files/${fid}`, name, mime });
-    }
-    // Cluster mode: each file in the bucket before the transaction commits.
-    await forEachLimited(fileRows, PUBLISH_AT_ONCE, ([fid]) => publishUpload(fid));
-    for (let i = 0; i < fileRows.length; i += FILE_ROWS) {
-      const chunk = fileRows.slice(i, i + FILE_ROWS);
-      await run(`INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES${chunk.map(() => "(?,?,?,?,?,?)").join(",")}`, ...chunk.flat());
+    const usedFiles = [...used];
+    for (let at = 0; at < usedFiles.length; ) {
+      const start = performance.now();
+      const fileRows: [string, string, string, string, number, string][] = [];
+      const written: string[] = [];
+      try {
+        do {
+          const [key, pageKey] = usedFiles[at++];
+          const file = tree.files.get(key)!;
+          const known = fileUrls.get(key);
+          const fid = known ? known.url.slice("/api/files/".length) : id();
+          const name = known?.name ?? sanitizeFileName(file.name, "datei");
+          const mime = known?.mime ?? verifiedMime(file.mime, importFileHead(file));
+          written.push(fid);
+          const size = await writeZipData("data" in file ? file.data : file, resolve(dir, fid));
+          fileRows.push([fid, databaseId || pageIds.get(pageKey)!, name, mime, size, user.id]);
+          fileUrls.set(key, { url: `/api/files/${fid}`, name, mime });
+        } while (at < usedFiles.length && performance.now() - start < BATCH_MS);
+        // Cluster mode: each file in the bucket before it is recorded.
+        await forEachLimited(fileRows, PUBLISH_AT_ONCE, ([fid]) => publishUpload(fid));
+        await batches.step(async () => {
+          for (let i = 0; i < fileRows.length; i += FILE_ROWS) {
+            const chunk = fileRows.slice(i, i + FILE_ROWS);
+            await run(`INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES${chunk.map(() => "(?,?,?,?,?,?)").join(",")}`, ...chunk.flat());
+          }
+        });
+      } catch (error) {
+        for (const fid of written) rmSync(resolve(dir, fid), { force: true });
+        throw error;
+      }
     }
     // Covers: an image stored at its page.
     if (!databaseId)
-      for (const { page } of ordered) {
-        const cover = page.cover ? fileUrls.get(page.cover) : undefined;
-        if (cover && isImage(cover.mime) && used.get(page.cover!) === page.key) await run("UPDATE pages SET cover=? WHERE id=?", cover.url, pageIds.get(page.key)!);
-      }
+      await batches.each(
+        ordered.filter(({ page }) => {
+          const cover = page.cover ? fileUrls.get(page.cover) : undefined;
+          return cover && isImage(cover.mime) && used.get(page.cover!) === page.key;
+        }),
+        async ({ page }) => await run("UPDATE pages SET cover=? WHERE id=?", fileUrls.get(page.cover!)!.url, pageIds.get(page.key)!),
+      );
     let rows = 0;
     if (databaseId) {
       const notes = ordered.filter(({ page }) => !page.folder);
@@ -548,13 +576,15 @@ export async function writeImport(
       const tagColors = Object.fromEntries(tags.flatMap((name) => (tree.tagColors?.[name] ? [[name, tagColorFrom(tree.tagColors[name])]] : [])));
       if (Object.keys(tagColors).length) fields[1].optionColors = tagColors;
       colorOptions(fields);
-      await run(
-        "UPDATE databases SET fields=?,views=? WHERE page_id=?",
-        JSON.stringify(fields),
-        JSON.stringify([{ id: id(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] }]),
-        databaseId,
+      await batches.step(() =>
+        run(
+          "UPDATE databases SET fields=?,views=? WHERE page_id=?",
+          JSON.stringify(fields),
+          JSON.stringify([{ id: id(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] }]),
+          databaseId!,
+        ),
       );
-      await forEachAsync(notes, async ({ page }, i) => {
+      await batches.each(notes, async ({ page }, i) => {
         const rid = rowIds.get(page.key)!;
         const html = page.html ? resolveHtml(prepared(page.key).html) : "";
         const folder = folderOf(page);
@@ -581,16 +611,16 @@ export async function writeImport(
         );
         if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
         rows++;
-        await progress("write", i + 1, notes.length);
-      });
+      }, (count) => progress("write", count, notes.length));
     } else {
       const placeholders = new Map([...pageIds].map(([key, pid]) => [pageRef(key), pid]));
       const dayBodies = new Map<string, { title: string; body: string }[]>();
       const boardBytes = { bytes: preview.bytes };
       const meta: MetaContext = { spaces, manage: new Map(), hints: tree.propertyTypes };
-      let written = 0;
-      for (const { page } of ordered) {
-        await progress("write", written++, ordered.length);
+      // Records of the imported databases, written after the pages in
+      // batches of their own (a database may have thousands).
+      const recordWrites: (() => Promise<void>)[] = [];
+      await batches.each(ordered, async ({ page }) => {
         const pid = pageIds.get(page.key)!;
         if (page.kind === "whiteboard" && page.board) {
           const urls = await storeBoardImages(user, pid, workspaceId, page.board, boardBytes);
@@ -600,7 +630,7 @@ export async function writeImport(
             ? { ...page.board, items: page.board.items.map((item) => (item.type === "card" && item.pageId && recordOf.has(item.pageId) ? { ...item, ...recordOf.get(item.pageId)! } : item)) }
             : page.board;
           await writeWhiteboard(pid, boardState(board, urls), placeholders);
-          continue;
+          return;
         }
         if (page.kind === "notebook") {
           // Each sheet with its page of the PDF as background (lib/notebook.ts):
@@ -611,7 +641,7 @@ export async function writeImport(
             return fid ? [{ background: { file: fid, page: sheet.page, width: sheet.width, height: sheet.height } }] : [];
           });
           if (sheets.length) await importNotebook(pid, { paper: {}, sheets }, new Map(sheets.map((s) => [s.background.file, s.background.file])), user.id);
-          continue;
+          return;
         }
         if (page.kind === "database" && page.database) {
           const { views, rows: rowsOf } = page.database;
@@ -629,7 +659,7 @@ export async function writeImport(
           // Settings (a deck's card mapping) before the records: the card
           // index sees them as they come (lib/db.ts study triggers).
           if (page.database.settings) await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify(page.database.settings), pid);
-          await forEachAsync(rowsOf.slice(0, tree.maxRows ?? MAX_IMPORT_ROWS), async (record, i) => {
+          rowsOf.slice(0, tree.maxRows ?? MAX_IMPORT_ROWS).forEach((record, i) => recordWrites.push(async () => {
             const own = record.key ? records.get(record.key) : undefined;
             const rid = record.id || (own?.pageId === pid ? own.rowId : id());
             const html = record.html ? resolveHtml(record.html) : "";
@@ -657,8 +687,8 @@ export async function writeImport(
             );
             if (html) await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", rid, htmlState(html), html, id());
             rows++;
-          });
-          continue;
+          }));
+          return;
         }
         const doc = ready.get(page.key);
         ready.delete(page.key);
@@ -668,7 +698,7 @@ export async function writeImport(
         await importPageMeta(user, workspaceId, pid, page, tree.tagColors, meta);
         if (page.journalDate) {
           dayBodies.set(pid, [...(dayBodies.get(pid) || []), { title: page.title, body }]);
-          continue;
+          return;
         }
         await run("UPDATE documents SET html=?,state=? WHERE page_id=?", body, doc?.state ?? cleanHtmlState(body), pid);
         // Aliases and the source's time of the last change: one statement,
@@ -679,19 +709,23 @@ export async function writeImport(
           ...(page.created ? [["created_at", sqlTime(page.created)] as const] : []),
         ];
         if (set.length) await run(`UPDATE pages SET ${set.map(([column]) => `${column}=?`).join(",")} WHERE id=?`, ...set.map(([, value]) => value), pid);
-      }
-      for (const [pid, bodies] of dayBodies) {
+      }, (count) => progress("write", count, ordered.length));
+      await batches.each(recordWrites, (write) => write());
+      await batches.each([...dayBodies], async ([pid, bodies]) => {
         // Several documents of one day, or text added to a day that already
         // has some, follow under their title.
         const titled = bodies.length > 1 || existingDays.has(pid);
         const body = cleanHtml(bodies.map((b) => (titled ? `<h2>${esc(b.title)}</h2>` : "") + b.body).join(""));
         if (existingDays.has(pid)) appends.push({ pageId: pid, html: body });
         else await run("UPDATE documents SET html=?,state=? WHERE page_id=?", body, htmlState(body), pid);
-      }
+      });
     }
     // Templates (#116): saved templates of the workspace, category "other";
-    // their files go with them (template_files), as when saving one.
-    const templateWarnings = await writeTemplates(user, workspaceId, tree, preview.templateVisibility || "private", (template) => {
+    // their files go with them (template_files), as when saving one – in
+    // one transaction with the check of the workspace's quota.
+    const templateWarnings = !tree.templates?.length ? [] : await batches.step(async () => {
+    const quota = await quotaCheckpoint(workspaceId);
+    const warnings = await writeTemplates(user, workspaceId, tree, preview.templateVisibility || "private", batches.template, (template) => {
       const own = new Map<string, { url: string; name: string; mime: string }>();
       const stored: { original: string; name: string; mime: string; data: Buffer }[] = [];
       let skipped = 0;
@@ -712,22 +746,30 @@ export async function writeImport(
       // Fresh block ids, as the pages get (#88).
       return { resolve: (html: string) => (html ? resolveHtml(documentAnchors(html, "", true).html, own) : ""), files: stored, skipped };
     });
-    quota();
+    await quota();
+    return warnings;
+    });
     // The import report (lib/importers/report.ts): each entry with a link
-    // to the page or record it concerns.
+    // to the page or record it concerns – in the last transaction, which
+    // also ends the run's record.
     const recordTitles = new Map(
       tree.pages.flatMap((p) => (p.database?.rows || []).flatMap((r) => (r.key ? [[r.key, String(r.cells.title ?? "")] as [string, string]] : []))),
     );
-    const report = await writeImportReport(user, workspaceId, spaceId, sourceName(tree.source, tree.title), tree.report, (entry) => {
-      const url = entry.page ? pageUrl(entry.page) : null;
-      if (!url || !entry.page) return null;
-      return { href: url, title: sources.get(entry.page)?.title || recordTitles.get(entry.page) || ct("Ohne Titel", "Untitled") };
-    });
+    const report = await batches.finish(() =>
+      writeImportReport(user, workspaceId, spaceId, sourceName(tree.source, tree.title), tree.report, (entry) => {
+        const url = entry.page ? pageUrl(entry.page) : null;
+        if (!url || !entry.page) return null;
+        return { href: url, title: sources.get(entry.page)?.title || recordTitles.get(entry.page) || ct("Ohne Titel", "Untitled") };
+      }),
+    );
     const rootIds = databaseId
       ? [databaseId]
       : [...new Set(ordered.filter(({ page }) => !page.parent || !pageIds.has(page.parent)).map(({ page }) => pageIds.get(page.key)!))];
     return { ...preview, warnings: [...preview.warnings, ...templateWarnings], rootIds, rows, ...(databaseId ? { databaseId } : {}), ...(report ? { report } : {}) };
-  }, user);
+  })().catch(async (error: unknown) => {
+    await batches.abort();
+    throw error;
+  });
   for (const append of appends)
     try {
       await appendHtmlToPage(user, append);
@@ -746,6 +788,8 @@ async function writeTemplates(
   workspaceId: string,
   tree: ImportTree,
   visibility: "workspace" | "private",
+  // Each template saved (the import's record, lib/importers/batches.ts).
+  saved: (templateId: string) => void,
   prepare: (template: ImportTemplate) => { resolve: (html: string) => string; files: { original: string; name: string; mime: string; data: Buffer }[]; skipped: number },
 ) {
   const warnings: string[] = [];
@@ -772,6 +816,7 @@ async function writeTemplates(
       continue;
     }
     const templateId = id();
+    saved(templateId);
     await run(
       "INSERT INTO templates(id,workspace_id,name,kind,payload,created_by,visibility,category) VALUES(?,?,?,?,?,?,?,?)",
       templateId,

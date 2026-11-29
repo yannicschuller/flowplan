@@ -1,11 +1,15 @@
 import { escapeInline } from "./inline-markdown";
-import { mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, statSync } from "node:fs";
 import { posix, resolve } from "node:path";
 import Papa from "papaparse";
-import { id, one, onTransactionRollback, run, transaction } from "./db";
+import { id, one, run } from "./db";
 import { HttpError } from "./auth";
 import { requireMember, spaceRole } from "./permissions";
-import { readZip } from "./archive";
+import { LAZY_ZIP_TEXT, LAZY_ZIP_TOTAL, readZip, readZipFile } from "./archive";
+import { extractZipEntry, writeZipData, zipText, type ZipData } from "./zip-file";
+import { importRun } from "./importers/batches";
+import { importScratchDir } from "./importers/upload";
+import { jobProgress } from "./background-jobs";
 import { decodeName } from "./zip-names";
 import { createPage } from "./seed";
 import { htmlState } from "./document-server";
@@ -76,22 +80,63 @@ function nodeKey(path: string) {
   return path.replace(/\.(md|html?|csv|excalidraw|drawio)$/i, "").replace(/_all$/i, "");
 }
 
-// Notion puts a large export into several inner ZIP files.
-async function entriesOf(bytes: Buffer) {
-  // One budget for the outer ZIP and every inner one.
-  const budget = { left: 512 * 1024 * 1024 };
-  let entries = await readZip(bytes, { foreign: true, maxEntries: maxImportEntries(), budget });
-  const names = [...entries.keys()];
-  if (names.length && names.every((n) => /\.zip$/i.test(n))) {
-    const merged = new Map<string, Buffer>();
-    for (const inner of entries.values())
-      for (const [name, data] of await readZip(inner, {
-        foreign: true,
-        maxEntries: maxImportEntries(),
-        budget,
-      }))
-        merged.set(name, data);
-    entries = merged;
+// The entries the import reads as text at once (pages, tables, drawings,
+// the README of a Flowplan export); everything else of a ZIP on disk stays
+// in it until it is written (lib/archive.ts readZipFile).
+const TEXT_ENTRY = /\.(md|html?|csv|excalidraw|drawio)$|(^|\/)README\.txt$/i;
+const sizeOf = (data: ZipData) => (Buffer.isBuffer(data) ? data.length : data.size);
+const bytesOf = (data: ZipData) => (Buffer.isBuffer(data) ? data : data.read());
+
+// The upload: its bytes (up to 100 MB, read in memory), or the path of the
+// upload on disk (POST /api/import/zip, up to the import limit,
+// lib/importers/upload.ts). `scratch`: a folder for the part ZIPs of a
+// Notion export, removed after the import.
+type ZipSource = Buffer | { path: string };
+async function entriesOf(source: ZipSource, scratch: () => string) {
+  let entries: Map<string, ZipData>;
+  if (Buffer.isBuffer(source)) {
+    // One budget for the outer ZIP and every inner one.
+    const budget = { left: 512 * 1024 * 1024 };
+    entries = await readZip(source, { foreign: true, maxEntries: maxImportEntries(), budget });
+    const names = [...entries.keys()];
+    if (names.length && names.every((n) => /\.zip$/i.test(n))) {
+      const merged = new Map<string, ZipData>();
+      for (const inner of entries.values())
+        for (const [name, data] of await readZip(inner as Buffer, {
+          foreign: true,
+          maxEntries: maxImportEntries(),
+          budget,
+        }))
+          merged.set(name, data);
+      entries = merged;
+    }
+  } else {
+    // From disk (0.12.3): text within LAZY_ZIP_TEXT at once, attachments
+    // when they are written; the zip-bomb checks of readZipFile.
+    const size = statSync(source.path).size;
+    let total = Math.max(LAZY_ZIP_TOTAL, 2 * size),
+      text = LAZY_ZIP_TEXT;
+    entries = await readZipFile(source.path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text });
+    const names = [...entries.keys()];
+    // Notion's part ZIPs: each streamed into a file of the scratch folder
+    // (checked as it is unpacked) and read from there in turn, with one
+    // budget for all of them.
+    if (names.length && names.every((n) => /\.zip$/i.test(n))) {
+      const merged = new Map<string, ZipData>();
+      let part = 0;
+      for (const inner of entries.values()) {
+        if (Buffer.isBuffer(inner) || !inner.zip) continue;
+        const path = resolve(scratch(), `part-${++part}.zip`);
+        await extractZipEntry(inner.zip, path);
+        const read = await readZipFile(path, { maxEntries: maxImportEntries(), eager: (name) => TEXT_ENTRY.test(name), totalBytes: total, textBytes: text });
+        for (const [name, data] of read) {
+          total -= sizeOf(data);
+          if (TEXT_ENTRY.test(name)) text -= sizeOf(data);
+          merged.set(name, data);
+        }
+      }
+      entries = merged;
+    }
   }
   // A single top folder around everything is not a page.
   const tops = new Set([...entries.keys()].map((n) => n.split("/")[0]));
@@ -150,8 +195,9 @@ function flowplanDays(nodes: Map<string, Node>, text: (path: string) => string) 
 // each database, and leaves out what is no page (the space's list, comments
 // and versions of the history option).
 const SUBPAGES = /\n+## (?:Unterseiten|Sub-pages)\n([\s\S]*)$/;
-function flowplanLayout(entries: Map<string, Buffer>, nodes: Map<string, Node>, text: (path: string) => string) {
-  if (!entries.has("index.md") || !/^﻿?Flowplan Markdown/.test(entries.get("README.txt")?.toString("utf8") || "")) return null;
+function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>, text: (path: string) => string) {
+  const readme = entries.get("README.txt");
+  if (!entries.has("index.md") || !/^﻿?Flowplan Markdown/.test(readme ? zipText(readme) : "")) return null;
   const units = [...nodes.keys()].filter((key) => /^[^/]+\/index$/.test(key)).map((key) => key.slice(0, -"index".length));
   // A space export: the space's own list is no page.
   if (units.length) nodes.delete("index");
@@ -226,7 +272,7 @@ export async function importZip(
   user: Identity,
   workspaceId: string,
   spaceId: string,
-  bytes: Buffer,
+  source: ZipSource,
 ) {
   await requireMember(user, workspaceId, "editor");
   const space = await one<Space>(
@@ -236,7 +282,17 @@ export async function importZip(
   );
   if (!space || !["editor", "owner"].includes(await spaceRole(user, space) || ""))
     throw new HttpError(403, "Keine Schreibrechte im Zielbereich.");
-  const entries = await entriesOf(bytes);
+  // Part ZIPs of a Notion export unpacked to disk: removed afterwards
+  // (else swept with the import uploads, lib/importers/upload.ts).
+  let scratch: string | null = null;
+  try {
+    return await importEntries(user, workspaceId, spaceId, await entriesOf(source, () => (scratch ??= importScratchDir(user.id))));
+  } finally {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+async function importEntries(user: Identity, workspaceId: string, spaceId: string, entries: Map<string, ZipData>) {
   // An Obsidian vault (its settings folder): wikilinks, embeds, folder
   // notes and tags need the vault importer (lib/importers/obsidian.ts).
   if ([...entries.keys()].some((name) => name.startsWith(".obsidian/"))) {
@@ -255,7 +311,7 @@ export async function importZip(
     const kind = /\.md$/i.test(path)
       ? "document"
       : isHtml(path)
-        ? !withMarkdown || isNotionHtml(entries.get(path)!.subarray(0, 64 * 1024).toString("utf8"))
+        ? !withMarkdown || isNotionHtml(bytesOf(entries.get(path)!).subarray(0, 64 * 1024).toString("utf8"))
           ? "document"
           : null
         : /\.csv$/i.test(path)
@@ -277,8 +333,7 @@ export async function importZip(
       depth: key.split("/").length,
     });
   }
-  const text = (path: string) =>
-    entries.get(path)!.toString("utf8").replace(/^﻿/, "");
+  const text = (path: string) => zipText(entries.get(path)!).replace(/^﻿/, "");
   // Notion's HTML pages, read once: their title and content.
   const htmlPages = new Map<string, ReturnType<typeof notionHtmlPage>>();
   const htmlPage = (path: string) => {
@@ -345,12 +400,16 @@ export async function importZip(
         });
       }
   const journals = new Set([...days.values()].filter((d) => !d.skip).map((d) => d.journal));
-  return await transaction(async () => {
+  // Written in short transactions (lib/importers/batches.ts): other
+  // requests write in between; a failure deletes what was made so far.
+  // Documents and records are converted outside of them.
+  const batches = importRun(user, workspaceId);
+  return await (async () => {
     const pageIds = new Map<string, string>();
     const ordered = [...nodes.values()].sort(
       (a, b) => a.depth - b.depth || a.key.localeCompare(b.key, "de"),
     );
-    for (const node of ordered) {
+    await batches.each(ordered, async (node) => {
       const day = days.get(node.key);
       const parent = pageIds.get(parentKey(node.key)) || null;
       const created = await createPage(
@@ -368,8 +427,9 @@ export async function importZip(
           -Number(day.date.replaceAll("-", "")),
           created,
         );
+      batches.page(created);
       pageIds.set(node.key, created);
-    }
+    }, (count) => jobProgress(0.1 + (0.2 * count) / ordered.length, { phase: "create", done: count, total: ordered.length }));
     const dir = resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
     const uploaded = new Map<string, string>();
     let bytesAdded = 0;
@@ -413,24 +473,33 @@ export async function importZip(
         if (uploaded.has(target)) return uploaded.get(target)!;
         const fid = id(),
           ext = target.split(".").pop()!.toLowerCase();
-        bytesAdded += data.length;
+        const url = `/api/files/${fid}`;
+        // Taken at once: the same file named twice while it is written.
+        uploaded.set(target, url);
+        bytesAdded += sizeOf(data);
         await enforceQuota(workspaceId, bytesAdded);
         await enforceUserStorage(user, bytesAdded);
         mkdirSync(dir, { recursive: true });
-        writeFileSync(resolve(dir, fid), data);
-        onTransactionRollback(() => unlinkSync(resolve(dir, fid)));
-        await publishUpload(fid);
-        await run(
-          "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
-          fid,
-          pageId,
-          posix.basename(target).slice(0, 200),
-          mimeTypes[ext] || "application/octet-stream",
-          data.length,
-          user.id,
-        );
-        const url = `/api/files/${fid}`;
-        uploaded.set(target, url);
+        // Written outside a transaction (an entry of a ZIP on disk streamed),
+        // then recorded in one; removed again when that fails.
+        try {
+          const size = await writeZipData(data, resolve(dir, fid));
+          await publishUpload(fid);
+          await batches.step(() =>
+            run(
+              "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
+              fid,
+              pageId,
+              posix.basename(target).slice(0, 200),
+              mimeTypes[ext] || "application/octet-stream",
+              size,
+              user.id,
+            ),
+          );
+        } catch (error) {
+          rmSync(resolve(dir, fid), { force: true });
+          throw error;
+        }
         return url;
       };
     // A Notion HTML page: its links and images resolved like Markdown's,
@@ -461,14 +530,18 @@ export async function importZip(
     const report = importReport();
     const databases = new Map<string, { fields: Field[]; path: string; title: string }>();
     const allRows: { rid: string; pid: string; title: string; cells: Record<string, unknown>; relations: { field: string; items: RelationItem[] }[] }[] = [];
+    let converted = 0;
     for (const node of ordered) {
+      await jobProgress(0.3 + (0.5 * converted) / ordered.length, { phase: "write", done: converted++, total: ordered.length });
       const pid = pageIds.get(node.key)!;
       if (node.kind === "whiteboard") {
-        imageBytes.bytes = bytesAdded;
-        const urls = await storeBoardImages(user, pid, workspaceId, boards.get(node.key)!, imageBytes);
-        bytesAdded = imageBytes.bytes;
-        boardImages += urls.size;
-        await writeWhiteboard(pid, boardState(boards.get(node.key)!, urls));
+        await batches.step(async () => {
+          imageBytes.bytes = bytesAdded;
+          const urls = await storeBoardImages(user, pid, workspaceId, boards.get(node.key)!, imageBytes);
+          bytesAdded = imageBytes.bytes;
+          boardImages += urls.size;
+          await writeWhiteboard(pid, boardState(boards.get(node.key)!, urls));
+        });
         continue;
       }
       if (node.kind === "document" && isHtml(node.path)) {
@@ -482,12 +555,15 @@ export async function importZip(
         // frontmatter with nothing else (as Flowplan exports it) is dropped.
         const { data, body: rest } = splitFrontmatter(text(node.path));
         const aliases = frontmatterAliases(data);
-        if (aliases.length) await run("UPDATE pages SET aliases=? WHERE id=?", storedAliases(aliases), pid);
-        if (numberedInFrontmatter(data)) await run("UPDATE pages SET caption_numbers=1 WHERE id=?", pid);
-        // Tags and properties (#70): known properties by name; other keys
-        // become properties when the person manages them.
-        const { meta, consumed } = await frontmatterMeta(data, workspaceId, people, { createDefinitions: manageProperties, spaceId });
-        await applyPortableMeta(user, { id: pid, workspace_id: workspaceId, space_id: spaceId }, meta, { createDefinitions: manageProperties });
+        const consumed = await batches.step(async () => {
+          if (aliases.length) await run("UPDATE pages SET aliases=? WHERE id=?", storedAliases(aliases), pid);
+          if (numberedInFrontmatter(data)) await run("UPDATE pages SET caption_numbers=1 WHERE id=?", pid);
+          // Tags and properties (#70): known properties by name; other keys
+          // become properties when the person manages them.
+          const { meta, consumed } = await frontmatterMeta(data, workspaceId, people, { createDefinitions: manageProperties, spaceId });
+          await applyPortableMeta(user, { id: pid, workspace_id: workspaceId, space_id: spaceId }, meta, { createDefinitions: manageProperties });
+          return consumed;
+        });
         // Flowplan's own keys (a journal day's id and date) go too.
         const taken = new Set(consumed.map((key) => key.trim().toLowerCase()));
         const keys = Object.keys(data).map((key) => key.trim().toLowerCase());
@@ -550,14 +626,18 @@ export async function importZip(
           );
       databases.set(pid, { fields, path: node.path, title: node.title });
       // Default views may refer to default properties; start with a table.
-      await run(
-        "UPDATE databases SET fields=?,views=? WHERE page_id=?",
-        JSON.stringify(fields),
-        JSON.stringify([
-          { id: id(), name: "Tabelle", type: "table", filters: [], sorts: [] },
-        ]),
-        pid,
+      await batches.step(() =>
+        run(
+          "UPDATE databases SET fields=?,views=? WHERE page_id=?",
+          JSON.stringify(fields),
+          JSON.stringify([
+            { id: id(), name: "Tabelle", type: "table", filters: [], sorts: [] },
+          ]),
+          pid,
+        ),
       );
+      // The records: converted one by one, then written in batches.
+      const rowWrites: (() => Promise<void>)[] = [];
       // Record pages are matched by title in order of appearance.
       const pagesByTitle = new Map<string, string[]>();
       for (const key of rowPages.get(node.key) || []) {
@@ -602,23 +682,28 @@ export async function importZip(
             : "";
         const rid = id();
         if (pageKey) recordIds.set(pageKey, rid);
-        await run(
-          "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content) VALUES(?,?,?,?,?,?,?)",
-          rid,
-          pid,
-          JSON.stringify(cells),
-          i,
-          user.id,
-          user.id,
-          html,
-        );
         // Created and edited time of Notion's columns as the record's own.
         const stamp = (value: string | null) => (value ? value.replace("T", " ").slice(0, 16).padEnd(16, " 00:00").slice(0, 16) + ":00" : null);
-        if (created || updated)
-          await run("UPDATE rows SET created_at=COALESCE(?,created_at),updated_at=COALESCE(?,?,updated_at) WHERE id=?", stamp(created), stamp(updated), stamp(created), rid);
+        const [createdAt, updatedAt] = [stamp(created), stamp(updated)];
+        const stored = JSON.stringify(cells);
+        rowWrites.push(async () => {
+          await run(
+            "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,content) VALUES(?,?,?,?,?,?,?)",
+            rid,
+            pid,
+            stored,
+            i,
+            user.id,
+            user.id,
+            html,
+          );
+          if (createdAt || updatedAt)
+            await run("UPDATE rows SET created_at=COALESCE(?,created_at),updated_at=COALESCE(?,?,updated_at) WHERE id=?", createdAt, updatedAt, createdAt, rid);
+        });
         allRows.push({ rid, pid, title, cells, relations: relationCells });
         if (html) recordDocs.push({ rid, html });
       });
+      await batches.each(rowWrites, (write) => write());
     }
     // Relations (Notion): a cell names records by their record page's path,
     // Notion address or title – of this database or another of the export.
@@ -689,38 +774,54 @@ export async function importZip(
           field.type = "text";
           changedDatabases.add(pid);
         }
-        for (const row of rowsOf) await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify(row.cells), row.rid);
+        await batches.each(rowsOf, (row) => run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify(row.cells), row.rid));
       }
     }
-    for (const pid of changedDatabases) await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(databases.get(pid)!.fields), pid);
+    await batches.each([...changedDatabases], (pid) => run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(databases.get(pid)!.fields), pid));
     // Pages of records below their record (#231); one whose record page
     // matched no row of the table stays below the database.
-    for (const node of ordered) {
+    await batches.each(ordered, async (node) => {
       const record = recordOf(node.key);
       const rid = record && recordIds.get(record);
       if (rid) await run("UPDATE pages SET parent_row_id=? WHERE id=?", rid, pageIds.get(node.key)!);
-    }
-    // Links to blocks and headings, now that every document has its ids.
+    });
+    // Links to blocks and headings, now that every document has its ids;
+    // the editor state is computed outside the transactions.
     const lookup = (pageId: string, anchor: string) => findAnchor(anchors.get(pageId), anchor);
-    for (const doc of documents) {
-      const html = resolvePendingAnchors(doc.html, lookup);
-      await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), doc.pid);
-    }
-    for (const record of recordDocs) {
-      const html = resolvePendingAnchors(record.html, lookup);
-      if (html !== record.html) await run("UPDATE rows SET content=? WHERE id=?", html, record.rid);
-      await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", record.rid, htmlState(html), html, id());
-    }
+    const total = documents.length + recordDocs.length;
+    await batches.prepared(
+      documents,
+      (doc) => {
+        const html = resolvePendingAnchors(doc.html, lookup);
+        return { html, state: htmlState(html) };
+      },
+      (prepared, doc) => run("UPDATE documents SET html=?,state=? WHERE page_id=?", prepared.html, prepared.state, doc.pid),
+      (count) => jobProgress(0.8 + (0.2 * count) / Math.max(1, total), { phase: "write", done: count, total: Math.max(1, total) }),
+    );
+    await batches.prepared(
+      recordDocs,
+      (record) => {
+        const html = resolvePendingAnchors(record.html, lookup);
+        return { html, state: htmlState(html) };
+      },
+      async (prepared, record) => {
+        if (prepared.html !== record.html) await run("UPDATE rows SET content=? WHERE id=?", prepared.html, record.rid);
+        await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", record.rid, prepared.state, prepared.html, id());
+      },
+    );
     const titles = new Map(ordered.map((n) => [pageIds.get(n.key)!, days.get(n.key)?.title || n.title]));
     const rowTitles = new Map(allRows.map((r) => [r.rid, r.title]));
     const rootIds = ordered.filter((n) => !pageIds.has(parentKey(n.key))).map((n) => pageIds.get(n.key)!);
-    const summary = await writeImportReport(user, workspaceId, spaceId, notionPages.size ? "Notion" : ct("ZIP-Import", "ZIP import"), report, (entry) =>
-      entry.page && titles.has(entry.page)
-        ? {
-            href: `/#page=${entry.page}${entry.row ? `&row=${entry.row}` : ""}`,
-            title: entry.row ? `${titles.get(entry.page)} › ${rowTitles.get(entry.row) || ct("Ohne Titel", "Untitled")}` : titles.get(entry.page)!,
-          }
-        : null,
+    // The report in the last transaction, which also ends the run's record.
+    const summary = await batches.finish(() =>
+      writeImportReport(user, workspaceId, spaceId, notionPages.size ? "Notion" : ct("ZIP-Import", "ZIP import"), report, (entry) =>
+        entry.page && titles.has(entry.page)
+          ? {
+              href: `/#page=${entry.page}${entry.row ? `&row=${entry.row}` : ""}`,
+              title: entry.row ? `${titles.get(entry.page)} › ${rowTitles.get(entry.row) || ct("Ohne Titel", "Untitled")}` : titles.get(entry.page)!,
+            }
+          : null,
+      ),
     );
     return {
       rootIds,
@@ -729,5 +830,8 @@ export async function importZip(
       files: uploaded.size + boardImages,
       ...(summary ? { report: summary } : {}),
     };
-  }, user);
+  })().catch(async (error: unknown) => {
+    await batches.abort();
+    throw error;
+  });
 }

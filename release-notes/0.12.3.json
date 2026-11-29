@@ -158,6 +158,10 @@
       "issues": [
         696
       ]
+    },
+    {
+      "de": "Markdown- und Notion-ZIPs dürfen jetzt größer als 100 MB sein, bis zur Importgrenze. Flowplan legt die Datei auf der Festplatte ab und liest sie von dort, auch die Teil-ZIPs eines großen Notion-Exports: Texte sofort, Bilder und Anhänge erst beim Speichern, so bleibt der Speicher niedrig.",
+      "en": "Markdown and Notion ZIPs may now be larger than 100 MB, up to the import limit. Flowplan saves the upload to disk and reads it from there, also the part ZIPs of a large Notion export: text at once, pictures and attachments only when they are saved, so memory stays low."
     }
   ],
   "fixes": [
@@ -388,6 +392,10 @@
         698,
         699
       ]
+    },
+    {
+      "de": "Ein großer Import (ZIP, Obsidian, Confluence, AFFiNE …) blockiert die Datenbank nicht mehr: Er schreibt in kurzen Schritten, andere Anfragen kommen dazwischen, statt nach Sekunden mit „database is locked“ abzubrechen. Bricht der Import ab, wird alles schon Importierte wieder entfernt.",
+      "en": "A large import (ZIP, Obsidian, Confluence, AFFiNE …) no longer blocks the database: it writes in short steps and other requests get in between instead of failing after seconds with “database is locked”. If the import fails, everything it imported so far is removed again."
     }
   ]
 }

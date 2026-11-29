@@ -1621,8 +1621,10 @@ async function handlePOST(
       path.length === 2 && path[0] === "import" && path[1] === "source" && !req.headers.get("content-type")?.startsWith("multipart/form-data");
     // File uploads (/api/upload) are streamed to disk and checked against
     // the person's upload limit there (up to 10 GB) – before, the general
-    // 12 MB below cut every larger upload off, whatever the limit said.
-    const maxBody = rawImport || (path.length === 1 && path[0] === "upload")
+    // 12 MB below cut every larger upload off, whatever the limit said. So
+    // is the Markdown/Notion ZIP (/api/import/zip), against the import limit.
+    const zipImport = path.length === 2 && path[0] === "import" && path[1] === "zip";
+    const maxBody = rawImport || zipImport || (path.length === 1 && path[0] === "upload")
       ? Number.MAX_SAFE_INTEGER
       : path[0] === "import" || path[1] === "import" || path[2] === "import-markdown" || (path[0] === "marketplace" && path[1] === "check")
         ? ARCHIVE_LIMIT + 1_000_000
@@ -2188,19 +2190,37 @@ async function handlePOST(
       const job = await launchJob(user, "import", "BookStack", work, (task) => after(task));
       return NextResponse.json({ job }, { status: 202 });
     }
+    // The Markdown/Notion ZIP (lib/zip-import.ts): the form is streamed,
+    // its file to disk (lib/importers/upload.ts), up to the person's import
+    // limit (FLOWPLAN_IMPORT_MAX_MB), and read from there; removed after
+    // the import.
     if (path[0] === "import" && path[1] === "zip") {
-      const data = await readFormData(req);
-      const file = data.get("file");
-      if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
-      if (file.size > ARCHIVE_LIMIT)
-        throw new HttpError(413, "ZIP darf maximal 100 MB groß sein.");
-      await requirePlaintextSpace({ id: z.uuid().parse(data.get("spaceId")) });
-      const bytes = Buffer.from(await file.arrayBuffer());
-      const workspaceId = z.uuid().parse(data.get("workspaceId"));
-      const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, z.uuid().parse(data.get("spaceId")), bytes));
-      // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
-      await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
-      return NextResponse.json(result);
+      const upload = await import("@/lib/importers/upload");
+      const limitMb = await upload.importLimitFor(user);
+      const tooLarge = () => upload.importTooLarge(limitMb);
+      // The form's fields add a little to the file.
+      const length = req.headers.get("content-length");
+      if (length && Number(length) > upload.importLimitBytes(limitMb) + 1024 * 1024) throw tooLarge();
+      const target = (fields: Map<string, string>) => ({ workspaceId: z.uuid().parse(fields.get("workspaceId")), spaceId: z.uuid().parse(fields.get("spaceId")) });
+      const form = await upload.saveImportForm(user.id, req.body, req.headers.get("content-type"), upload.importLimitBytes(limitMb), tooLarge, async (fields) => {
+        // Rights before the file is read (the app sends the ids first).
+        if (!fields.has("workspaceId") || !fields.has("spaceId")) return;
+        const { workspaceId, spaceId } = target(fields);
+        const { requireSpace } = await import("@/lib/importers/write");
+        await requireSpace(user, workspaceId, spaceId);
+      });
+      try {
+        if (!form.file?.size) throw new HttpError(400, "Datei fehlt.");
+        const { workspaceId, spaceId } = target(form.fields);
+        await requirePlaintextSpace({ id: spaceId });
+        const file = form.file;
+        const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }));
+        // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
+        await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
+        return NextResponse.json(result);
+      } finally {
+        form.discard();
+      }
     }
     // A DOI as a citation: metadata via DOI content negotiation (cached),
     // then into the workspace's bibliography.
