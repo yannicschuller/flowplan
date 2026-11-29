@@ -236,3 +236,15 @@ export function SubPages({
     </div>
   );
 }
+
+// Above a database: how many changes made offline wait for the connection.
+export function OfflinePending({ count, syncing }: { count: number; syncing: boolean }) {
+  const t = useT();
+  if (!count) return null;
+  return (
+    <p className="offline-pending" role="status">
+      {count} {t("Offline-Änderungen warten auf die Verbindung", "Offline changes are waiting for the connection")}
+      {syncing ? t(" · werden übertragen …", " · being sent …") : "."}
+    </p>
+  );
+}

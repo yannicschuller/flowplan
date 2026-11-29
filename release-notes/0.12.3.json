@@ -344,8 +344,8 @@
       ]
     },
     {
-      "de": "In der geteilten Ansicht sieht eine Seite rechts jetzt genauso aus wie links: gleich großer Titel, Tags und Eigenschaften, verwandte Seiten, Unterseiten mit „Unterseite hinzufügen“ und dieselben Abstände – auch wenn dieselbe Datenbank in beiden Hälften offen ist.",
-      "en": "In split view, a page on the right now looks just like it does on the left: the same title size, tags and properties, related pages, sub-pages with “Add sub-page” and the same spacing – also when the same database is open in both halves.",
+      "de": "In der geteilten Ansicht sieht eine Seite rechts jetzt genauso aus wie links: gleicher Titel, Tags und Eigenschaften, verwandte Seiten, Unterseiten und genau dieselben Abstände. Ist der Server nicht erreichbar, zeigt auch die rechte Hälfte die Offline-Kopie statt „Seite nicht verfügbar“.",
+      "en": "In split view, a page on the right now looks just like it does on the left: the same title, tags and properties, related pages, sub-pages and exactly the same spacing. When the server cannot be reached, the right half also shows the offline copy instead of “Page not available”.",
       "issues": [
         652
       ]

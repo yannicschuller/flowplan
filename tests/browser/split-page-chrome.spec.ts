@@ -5,7 +5,11 @@ import { join } from "node:path";
 // page as the main frame does (components/page-chrome.tsx) – the title in
 // the same size and weight, the tags and properties, the related pages,
 // the sub-pages with "Unterseite hinzufügen" – for a database and for a
-// document, also when the same page is open in both frames.
+// document, also when the same page is open in both frames. Both frames
+// lay the page out at the same heights below their tab strips (the right
+// one also offers "Cover hinzufügen", whose row takes room with the icon
+// beside the title), and the right frame keeps showing the kept copy when
+// the server cannot be reached, as the main frame does.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.SPLIT_SHOTS;
 
@@ -111,5 +115,116 @@ test("the same document in both frames looks the same and syncs (#652)", async (
   await sideTitle.fill(`Notiz neu ${stamp}`);
   await sideTitle.press("Tab");
   await expect(page.locator(`.page-nav[data-page-id="${doc}"] .page-nav-title`).first()).toHaveText(`Notiz neu ${stamp}`, { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
+// A database with a table view and one record.
+async function databaseWithRecord(page: Page, title: string, record: string) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const spaceId = boot.spaces[0].id as string;
+  const db = (await command({ action: "page.create", spaceId, title, kind: "database", databaseKind: "empty" })).id as string;
+  const first = await (await page.request.get(`/api/pages/${db}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db,
+    version: first.database.version,
+    fields: [{ id: "title", name: "Name", type: "text" }],
+    views: [
+      { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [] },
+      { id: "gallery", name: "Galerie", type: "gallery", filters: [], sorts: [], gallery: { cover: "none", fit: "cover", size: "medium" } },
+    ],
+  });
+  await command({ action: "row.create", pageId: db, cells: { title: record } });
+  await command({ action: "page.create", spaceId, title: `${title} Unterseite`, kind: "document", parentId: db });
+  return { db, command };
+}
+
+// Where a part of each frame's page sits below that frame's tab strip.
+async function offsets(page: Page, selector: string) {
+  const below = async (frame: string) => {
+    const strip = await page.locator(`${frame} .frame-tab-list`).boundingBox();
+    const part = await page.locator(`${frame} article.page-content ${selector}`).first().boundingBox();
+    expect(strip && part, `${frame} ${selector}`).toBeTruthy();
+    return part!.y - strip!.y;
+  };
+  return [await below(".split-primary"), await below(".split-pane")];
+}
+
+for (const place of ["above", "inline"] as const) {
+  test(`both frames lay a database out at the same heights, icon ${place} (#652)`, async ({ page }, info) => {
+    test.skip(info.project.name !== "desktop", "The split view is for wide screens.");
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const stamp = `${Date.now()}`;
+    const { db, command } = await databaseWithRecord(page, `Inventaire ${stamp}`, `Karte ${stamp}`);
+    // "Neben dem Titel" (#214): "Cover hinzufügen" takes a row of its own
+    // above the title – in the right frame too.
+    await command({ action: "profile.pageIcon", pageIcon: place });
+    try {
+      await page.goto(`/?split=${db}#page=${db}`);
+      for (const frame of frames(page)) {
+        await expect(frame.locator("textarea.page-title")).toHaveValue(`Inventaire ${stamp}`, { timeout: 30_000 });
+        await expect(frame.locator("tr[data-row-id]", { hasText: `Karte ${stamp}` })).toBeVisible({ timeout: 30_000 });
+      }
+      const [main, side] = frames(page);
+      await expect(side.locator(".document-header .add-cover")).toHaveCount(await main.locator(".document-header .add-cover").count());
+      for (const part of ["textarea.page-title", ".database-tabs", ".database-toolbar"]) {
+        const [left, right] = await offsets(page, part);
+        expect(Math.abs(left - right), `${part}: ${left} vs ${right}`).toBeLessThanOrEqual(1);
+      }
+      if (shots) await page.screenshot({ path: join(shots, `s652-online-${place}.png`) });
+    } finally {
+      await command({ action: "profile.pageIcon", pageIcon: "above" });
+    }
+  });
+}
+
+test("the right frame shows the kept copy while the server cannot be reached (#652)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The split view is for wide screens.");
+  test.setTimeout(150_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const stamp = `${Date.now()}`;
+  const { db } = await databaseWithRecord(page, `Inventaire ${stamp}`, `Karte ${stamp}`);
+  await page.goto(`/?split=${db}#page=${db}`);
+  const [main, side] = frames(page);
+  for (const frame of [main, side]) await expect(frame.locator("tr[data-row-id]", { hasText: `Karte ${stamp}` })).toBeVisible({ timeout: 30_000 });
+  const unavailable = page.getByText("Seite nicht verfügbar.");
+
+  // The server restarts: the proxy in front of it answers 502 with its own
+  // page. The right frame's refresh (every 10 s) fails – its page stays.
+  let refused = 0;
+  await page.route(/\/api\/pages\//, (route) => {
+    refused++;
+    return route.fulfill({ status: 502, contentType: "text/html", body: "<html><body>502 Bad Gateway</body></html>" });
+  });
+  await expect.poll(() => refused, { timeout: 20_000 }).toBeGreaterThan(0);
+  await page.waitForTimeout(1000);
+  await expect(unavailable).toHaveCount(0);
+  for (const frame of [main, side]) await expect(frame.locator("tr[data-row-id]", { hasText: `Karte ${stamp}` })).toBeVisible();
+
+  // No network for pages at all, and the app opened again: both frames
+  // open the database from the kept copy.
+  await page.unroute(/\/api\/pages\//);
+  await page.route(/\/api\/pages\//, (route) => route.abort("internetdisconnected"));
+  await page.reload();
+  for (const frame of [main, side]) {
+    await expect(frame.locator("textarea.page-title")).toHaveValue(`Inventaire ${stamp}`, { timeout: 30_000 });
+    await expect(frame.locator("tr[data-row-id]", { hasText: `Karte ${stamp}` })).toBeVisible({ timeout: 30_000 });
+  }
+  await expect(unavailable).toHaveCount(0);
+  if (shots) await page.screenshot({ path: join(shots, "s652-offline.png") });
+
+  // A page never opened has no copy: the same message as the main frame.
+  await side.locator(".subpages").getByRole("button", { name: `Inventaire ${stamp} Unterseite` }).click();
+  await expect(page.locator(".split-pane").getByText("Seite nicht verfügbar.")).toBeVisible({ timeout: 30_000 });
+  if (shots) await page.screenshot({ path: join(shots, "s652-offline-not-kept.png") });
   expect(errors).toEqual([]);
 });

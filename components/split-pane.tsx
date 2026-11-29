@@ -5,20 +5,29 @@
 // pane loads and shows its active tab's page on its own – documents with
 // their editor, databases, whiteboards and dashboards – under the frame's
 // tab bar, framed as in the main frame (components/page-chrome.tsx, #652):
-// cover, icon and title, tags and properties, related pages, sub-pages. The divider resizes both frames with the pointer or the arrow
-// keys. components/workspace-app.tsx keeps which page is open in the
-// address (?split=<id>) and hides the frame on narrow screens.
+// cover, icon and title, tags and properties, related pages, sub-pages,
+// with the same icon and cover dialogs. It loads its page as the main frame
+// does: a kept copy (lib/swr-cache.ts, the same one the main frame keeps)
+// shows at once and stays when the fresh one cannot be fetched – offline,
+// or while the server restarts (#652). The divider resizes both frames
+// with the pointer or the arrow keys. components/workspace-app.tsx keeps
+// which page is open in the address (?split=<id>) and hides the frame on
+// narrow screens.
 import dynamic from "next/dynamic";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
-import { api, PageSkeleton, reportError } from "./ui";
+import { api, ApiError, PageSkeleton, reportError } from "./ui";
 import type { DatabaseData } from "./database-view";
 import { ViewSkeleton } from "./skeleton";
 import { readModeIds } from "@/lib/read-mode";
 import { featureModules } from "@/lib/feature-modules-client";
 import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
-import { PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "./page-chrome";
+import { OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "./page-chrome";
+import { PageIconPicker } from "./page-icon-picker";
+import { appCache, pageKey, type CachePolicy } from "@/lib/swr-cache";
+import { applyQueue, type QueuedChange } from "@/lib/offline-queue";
+import type { PageImage } from "@/lib/page-appearance";
 import { showsFullWidth } from "@/lib/page-width-pref";
 import { pageLocationHash } from "@/lib/page-location";
 import type { WorkspaceTaxonomy } from "@/lib/page-properties";
@@ -29,6 +38,7 @@ const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: 
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <ViewSkeleton /> });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
 const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
+const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
 const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageSkeleton compact /> });
 
 type PaneData = DatabaseData & {
@@ -45,6 +55,8 @@ type PaneData = DatabaseData & {
   properties?: import("@/lib/page-properties").PageMeta;
   propertiesCollapsed?: boolean | null;
   backlinks?: Backlink[];
+  images?: PageImage[];
+  encrypted?: unknown;
 };
 
 // The editor's HTML is not needed here; one function, so the editor does not restart.
@@ -135,6 +147,9 @@ export function SplitPane({
   onAddSubPage,
   onChanged,
   reloadRef,
+  workspaceId,
+  cachePolicy,
+  offlineQueue,
 }: {
   pageId: string;
   userId: string;
@@ -161,13 +176,31 @@ export function SplitPane({
   // Set to this frame's reload while it shows: the main frame's changes
   // reload it too (the same database open in both frames).
   reloadRef?: React.RefObject<(() => Promise<void>) | null>;
+  // The kept copies are shared with the main frame: its workspace and how
+  // a page may be kept there (components/workspace-app.tsx).
+  workspaceId: string;
+  cachePolicy: (data: unknown) => CachePolicy;
+  // Changes made offline that wait for the connection (lib/offline-queue.ts).
+  offlineQueue: { queue: QueuedChange[]; syncing: boolean };
 }) {
   const t = useT();
-  const [data, setData] = useState<PaneData | null>(null),
+  // The page's kept copy (lib/swr-cache.ts): the one the main frame keeps
+  // too, so a page open there shows here at once, also without a server.
+  const kept = (id: string) => {
+    const value = appCache().get<PaneData>(pageKey(id))?.value;
+    return value && value.page.workspace_id === workspaceId ? value : null;
+  };
+  const [data, setData] = useState<PaneData | null>(() => kept(pageId)),
     [failed, setFailed] = useState(false),
+    [iconPicker, setIconPicker] = useState(false),
+    [coverPicker, setCoverPicker] = useState(false),
     [, setStatus] = useState("Gespeichert");
   const current = useRef(pageId);
   current.current = pageId;
+  const shown = useRef(data);
+  shown.current = data;
+  const policy = useRef(cachePolicy);
+  policy.current = cachePolicy;
   const reload = useCallback(async () => {
     const id = current.current;
     try {
@@ -175,17 +208,31 @@ export function SplitPane({
       if (current.current === id) {
         setData(next);
         setFailed(false);
+        // The kept copy for the next visit, in either frame.
+        appCache().set(pageKey(id), next, { version: next.page.updated_at, policy: policy.current(next) });
       }
     } catch (error) {
       if (current.current !== id) return;
-      setFailed(true);
+      // Gone or no longer allowed: the kept copy goes too.
+      if (error instanceof ApiError && [403, 404, 423].includes(error.status)) {
+        appCache().delete(pageKey(id));
+        setData(null);
+        setFailed(true);
+      }
+      // Otherwise (offline, the server restarting) the copy shown stays,
+      // as in the main frame (#332); without one the page is not available.
+      else if (shown.current?.page.id !== id) setFailed(true);
       throw error;
     }
   }, []);
   useEffect(() => {
-    setData(null);
+    const copy = kept(pageId);
+    setData(copy);
     setFailed(false);
-    reload().catch((error) => reportError(error));
+    // With a kept copy showing, the failed fetch says nothing: the offline
+    // icon in the top bar does (as in the main frame).
+    reload().catch((error) => reportError(error, { background: !!copy }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- kept() reads the cache once per page
   }, [pageId, reload]);
   // Databases and dashboards follow changes made elsewhere (documents sync live).
   useEffect(() => {
@@ -240,23 +287,28 @@ export function SplitPane({
   let body: React.ReactNode;
   if (failed) body = <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
   else if (!data) body = <PageSkeleton kind={page?.kind === "database" ? "database" : "document"} />;
-  else if (data.page.kind === "database")
+  else if (data.page.kind === "database") {
+    const waiting = offlineQueue.queue.filter((c) => c.pageId === data.page.id && c.kind !== "page" && c.kind !== "upload").length;
     body = (
-      <DatabaseView
-        key={data.page.id}
-        page={data.page}
-        userId={userId}
-        onRefresh={reload}
-        data={data}
-        members={members}
-        pages={pages}
-        editable={editable}
-        ai={ai}
-        mutate={mutate}
-        onError={onError}
-      />
+      <>
+        <OfflinePending count={waiting} syncing={offlineQueue.syncing} />
+        <DatabaseView
+          key={data.page.id}
+          page={data.page}
+          userId={userId}
+          onRefresh={reload}
+          // With the changes made offline, as in the main frame.
+          data={{ ...data, rows: applyQueue(data.rows, offlineQueue.queue, data.page.id, { fields: data.database.fields, creator: userId }) }}
+          members={members}
+          pages={pages}
+          editable={editable}
+          ai={ai}
+          mutate={mutate}
+          onError={onError}
+        />
+      </>
     );
-  else if (data.page.kind === "whiteboard" && data.whiteboard)
+  } else if (data.page.kind === "whiteboard" && data.whiteboard)
     body = (
       <Whiteboard
         key={`${data.page.id}-${data.whiteboard.generation}`}
@@ -334,12 +386,16 @@ export function SplitPane({
             </article>
           ) : (
             <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom })}>
-              <PageCover page={data.page} />
+              <PageCover page={data.page} onChange={editable ? () => setCoverPicker(true) : undefined} />
+              {/* The same actions as in the main frame: with "Cover
+                  hinzufügen" the head has the same height there (#652). */}
               <PageHeader
                 key={data.page.id}
                 page={data.page}
                 readOnly={!editable}
                 kindOff={kindOff}
+                onIcon={editable ? () => setIconPicker(true) : undefined}
+                onAddCover={editable && !data.encrypted ? () => setCoverPicker(true) : undefined}
                 onTitle={(title) => void act({ action: "page.update", pageId: data.page.id, patch: { title } })}
               />
               {!data.locked && (
@@ -377,6 +433,24 @@ export function SplitPane({
           )}
         </div>
       </div>
+      <PageIconPicker open={iconPicker && !!data} page={data?.page} images={data?.images || []} onClose={() => setIconPicker(false)} act={act} />
+      {coverPicker && data && (
+        <CoverPicker
+          key={data.page.id}
+          page={data.page}
+          images={data.images || []}
+          removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
+          onClose={() => setCoverPicker(false)}
+          onSave={async (appearance, base) =>
+            !!(await act({
+              action: "page.update",
+              pageId: data.page.id,
+              coverBase: base,
+              patch: { cover: appearance.cover, cover_position: appearance.coverPosition },
+            }))
+          }
+        />
+      )}
     </section>
   );
 }

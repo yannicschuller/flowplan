@@ -91,8 +91,7 @@ import type { AiSummaryTarget } from "./ai-summary";
 import { aiUsable } from "@/lib/ai/client";
 import type { AiCardsStart } from "./study/ai-cards";
 import { CommandPalette, type CommandAction, type CommandPaletteProps, type PaletteDeck, type PaletteHandle, type PaletteOpenOptions } from "./command-palette";
-import { IconImagePicker } from "./icon-image-picker";
-import { IconLibraryPicker } from "./icon-library-picker";
+import { PageIconPicker } from "./page-icon-picker";
 import { VersionChanges } from "./version-changes";
 import { LinkPreview } from "./link-preview";
 import { Inbox } from "./inbox";
@@ -310,7 +309,7 @@ import {
   rememberedDatabaseKind,
   type DatabaseChoice,
 } from "./database-kind-picker";
-import { PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "./page-chrome";
+import { OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "./page-chrome";
 import { NewPageDialog } from "./new-page-dialog";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { carriesFiles } from "@/lib/file-page-uploads";
@@ -370,9 +369,8 @@ import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSign
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
 // Shown while the parts load (they use the reader's language).
-function Loading({ what }: { what: "emoji" | "document" | "whiteboard" }) {
+function Loading({ what }: { what: "document" | "whiteboard" }) {
   const t = useT();
-  if (what === "emoji") return <p>{t("Emojis werden geladen …", "Loading emojis …")}</p>;
   return (
     <PageSkeleton
       compact
@@ -380,10 +378,6 @@ function Loading({ what }: { what: "emoji" | "document" | "whiteboard" }) {
     />
   );
 }
-const EmojiPicker = dynamic(() => loadView(() => import("./emoji-picker")), {
-  ssr: false,
-  loading: () => <Loading what="emoji" />,
-});
 // The views a page made offline opens (#370), loaded through one function
 // each: next/dynamic gives an import() written inside its call a loader of
 // its own (with a wrapper chunk), so the code loaded ahead below
@@ -1072,9 +1066,6 @@ export default function WorkspaceApp({
   // category in the gallery, hidden while there are none (#132).
   const [savedTemplateCount, setSavedTemplateCount] = useState(0);
   const shownCategory = galleryCategory === "mine" && !savedTemplateCount ? "all" : galleryCategory;
-  const [iconTab, setIconTab] = useState<"emoji" | "image" | "library">(
-    "emoji",
-  );
   const [versionChanges, setVersionChanges] = useState<{
     id: string;
     label: string;
@@ -6226,20 +6217,11 @@ export default function WorkspaceApp({
                   <ViewBoundary key={`view-${data.page.id}`}>
                   {data.page.kind === "database" ? (
                     <>
-                      {!recordFull && offlineQueue.queue.some(
-                        (c) => c.pageId === data.page.id && c.kind !== "page" && c.kind !== "upload",
-                      ) && (
-                        <p className="offline-pending" role="status">
-                          {
-                            offlineQueue.queue.filter(
-                              (c) => c.pageId === data.page.id && c.kind !== "page" && c.kind !== "upload",
-                            ).length
-                          }{" "}
-                          {t("Offline-Änderungen warten auf die Verbindung", "Offline changes are waiting for the connection")}
-                          {offlineQueue.syncing
-                            ? t(" · werden übertragen …", " · being sent …")
-                            : "."}
-                        </p>
+                      {!recordFull && (
+                        <OfflinePending
+                          count={offlineQueue.queue.filter((c) => c.pageId === data.page.id && c.kind !== "page" && c.kind !== "upload").length}
+                          syncing={offlineQueue.syncing}
+                        />
                       )}
                       <DatabaseView
                         key={data.page.id}
@@ -6684,6 +6666,9 @@ export default function WorkspaceApp({
                     onAddSubPage={(parentId, spaceId) => addPage("document", parentId, spaceId)}
                     onChanged={() => void refresh().catch(() => {})}
                     reloadRef={splitReload}
+                    workspaceId={boot.workspace.id}
+                    cachePolicy={cachePolicy}
+                    offlineQueue={offlineQueue}
                   />
                 );
               })()}
@@ -7275,97 +7260,7 @@ export default function WorkspaceApp({
           }}
         />
       )}
-      <Modal
-        open={iconPicker}
-        sheet
-        onClose={() => setIconPicker(false)}
-        title={t("Seiten-Icon", "Page icon")}
-      >
-        {iconPicker && data && (
-          <>
-            <div
-              className="icon-tabs"
-              role="tablist"
-              aria-label={t("Art des Seitensymbols", "Kind of page icon")}
-            >
-              {(
-                [
-                  ["emoji", t("Emoji", "Emoji")],
-                  ["image", t("Bild", "Image")],
-                  ["library", t("Symbole", "Icons")],
-                ] as const
-              ).map(([tab, label]) => (
-                <button
-                  key={tab}
-                  role="tab"
-                  aria-selected={iconTab === tab}
-                  className={`chip${iconTab === tab ? " active" : ""}`}
-                  onClick={() => setIconTab(tab)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <label className="icon-size">
-              {t("Größe", "Size")}
-              <Select
-                aria-label={t("Symbolgröße", "Icon size")}
-                value={data.page.icon_size || ""}
-                onChange={(e) =>
-                  void act({
-                    action: "page.update",
-                    pageId: data.page.id,
-                    patch: { icon_size: e.target.value },
-                  })
-                }
-              >
-                <option value="">{t("Standard", "Default")}</option>
-                <option value="small">{t("Klein", "Small")}</option>
-                <option value="large">{t("Groß", "Large")}</option>
-              </Select>
-            </label>
-            {iconTab === "library" ? (
-              <IconLibraryPicker
-                current={data.page.icon}
-                onSelect={async (icon) => {
-                  const result = await act({
-                    action: "page.update",
-                    pageId: data.page.id,
-                    patch: { icon },
-                  });
-                  if (result) setIconPicker(false);
-                }}
-              />
-            ) : iconTab === "emoji" ? (
-              <EmojiPicker
-                selected={data.page.icon}
-                onSelect={async (icon) => {
-                  const result = await act({
-                    action: "page.update",
-                    pageId,
-                    patch: { icon },
-                  });
-                  if (result) setIconPicker(false);
-                }}
-              />
-            ) : (
-              <IconImagePicker
-                pageId={data.page.id}
-                current={data.page.icon}
-                images={data.images || []}
-                onSelect={async (icon) => {
-                  const result = await act({
-                    action: "page.update",
-                    pageId: data.page.id,
-                    patch: { icon },
-                  });
-                  if (result) setIconPicker(false);
-                }}
-              />
-            )}
-          </>
-        )}
-      </Modal>
+      <PageIconPicker open={iconPicker} page={data?.page} images={data?.images || []} onClose={() => setIconPicker(false)} act={act} />
       {coverPicker && data && (
         <CoverPicker
           key={data.page.id}
