@@ -9,10 +9,11 @@
 // or .doc is only downloaded.
 import { Suspense, lazy, useEffect, useState } from "react";
 import { loadView } from "@/components/view-fallback";
+import { ViewerLoading } from "@/components/viewer-state";
 import { isPreviewableOffice } from "@/lib/office-files";
 import { fileLink } from "./pdf-viewer";
 
-const OfficeViewerDialog = lazy(() => loadView(() => import("./office-viewer-dialog")));
+const OfficeViewerDialog = lazy(() => loadView(() => import("./office-viewer-dialog"), { viewer: true }));
 const EVENT = "flowplan:office";
 
 export function openOffice(src: string, title: string) {
@@ -50,7 +51,7 @@ export function OfficeViewerHost() {
   }, []);
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
       <OfficeViewerDialog key={open.n} src={open.src} title={open.title} onClose={() => setOpen(null)} />
     </Suspense>
   );

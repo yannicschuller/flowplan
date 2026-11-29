@@ -9,6 +9,7 @@ import { catchError, type ErrorInfo } from "next/error";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/lib/stale-copy";
+import { ViewerFrame } from "./viewer-state";
 
 const online = () => typeof navigator === "undefined" || navigator.onLine !== false;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -53,7 +54,11 @@ export function ViewUnavailable({ onRetry, busy = false }: { onRetry: () => void
 // real component on "Try again" or when the connection is back. The loader
 // itself never rejects: React.lazy keeps a rejected import for good, so a
 // rejection could not be retried without reloading the page.
-export function loadView<M extends { default: ComponentType<never> }>(load: () => Promise<M>): Promise<M> {
+// { viewer: true } for the file viewers (#725), which the root layout
+// mounts after the page (below the fold of the app's shell): the card
+// stands in the viewer's frame over the page, with the file's name and a
+// close button (the viewer's own `title` and `onClose` props).
+export function loadView<M extends { default: ComponentType<never> }>(load: () => Promise<M>, options: { viewer?: boolean } = {}): Promise<M> {
   return load().catch(async () => {
     if (online()) {
       await wait(500);
@@ -90,7 +95,14 @@ export function loadView<M extends { default: ComponentType<never> }>(load: () =
           });
       }, []);
       if (loaded) return createElement(loaded as ComponentType<object>, props as object);
-      return <ViewUnavailable onRetry={retry} busy={busy} />;
+      const card = <ViewUnavailable onRetry={retry} busy={busy} />;
+      if (!options.viewer) return card;
+      const { title, onClose } = props as { title?: string; onClose?: () => void };
+      return (
+        <ViewerFrame title={title} onClose={onClose}>
+          {card}
+        </ViewerFrame>
+      );
     }
     return { default: Unavailable } as unknown as M;
   });

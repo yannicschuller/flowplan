@@ -6,6 +6,7 @@
 // when a PDF is opened. PdfThumbnail draws the first page.
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { loadView } from "@/components/view-fallback";
+import { ViewerLoading } from "@/components/viewer-state";
 import { ArrowsOut, FilePdf, SidebarSimple } from "@phosphor-icons/react";
 import { ContextMenu } from "./context-menu";
 import { useT } from "./i18n";
@@ -14,8 +15,8 @@ import { canvasSize } from "@/lib/ink/coords";
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // The viewer itself (pages, zoom, annotating) loads on first use, as does
 // the side panel (pdf-panel.tsx, #392).
-const PdfViewerDialog = lazy(() => loadView(() => import("./pdf-viewer-dialog")));
-const PdfPanel = lazy(() => loadView(() => import("./pdf-panel")));
+const PdfViewerDialog = lazy(() => loadView(() => import("./pdf-viewer-dialog"), { viewer: true }));
+const PdfPanel = lazy(() => loadView(() => import("./pdf-panel"), { viewer: true }));
 const EVENT = "flowplan:pdf";
 // Sent with { src } when the annotations of a PDF were saved
 // (pdf-annotations.tsx): PDFs on whiteboards show them (#455).
@@ -334,12 +335,14 @@ export function PdfViewerHost() {
         />
       )}
       {panel && (
+        // The side panel loads beside the page, nothing over it; only when
+        // it cannot load does its card stand over the page (#725).
         <Suspense fallback={null}>
           <PdfPanel src={panel.src} title={panel.title} page={panel.page} request={panel.n} onClose={() => setPanel(null)} />
         </Suspense>
       )}
       {open && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
           <PdfViewerDialog key={open.n} src={open.src} title={open.title} page={open.page} onClose={() => setOpen(null)} />
         </Suspense>
       )}

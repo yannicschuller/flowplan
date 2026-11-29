@@ -18,6 +18,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useViewerDialog } from "../use-viewer-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { MODEL_FORMAT_LABELS, isCadFormat, type LengthUnit, type ModelFormat } from "@/lib/model-formats";
 import { formatBox, formatLength, type StandardView, type Vec3 } from "@/lib/model-geometry";
@@ -85,28 +86,18 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
     };
   }, [src, format]);
 
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "Escape") return closeRef.current();
-      const scene = sceneRef.current;
-      if (!scene || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
-      if (event.key === "+" || event.key === "=") scene.zoom(1);
-      else if (event.key === "-") scene.zoom(-1);
-      else if (event.key === "0" || event.key === "Home") scene.home();
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener("keydown", key);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.body.style.overflow = previous;
-    };
-  }, []);
+  // Keys, focus in and back to the opener, the page held (#727).
+  const dialog = useViewerDialog((event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Escape") return onClose();
+    const scene = sceneRef.current;
+    if (!scene || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
+    if (event.key === "+" || event.key === "=") scene.zoom(1);
+    else if (event.key === "-") scene.zoom(-1);
+    else if (event.key === "0" || event.key === "Home") scene.home();
+    else return;
+    event.preventDefault();
+  });
 
   const scene = () => sceneRef.current;
   const toggleMeasuring = () => {
@@ -136,7 +127,7 @@ export default function ModelViewerDialog({ src, title, format, onClose }: { src
   const ready = !!info && !problem;
   const unit = info?.unit || "mm";
   return (
-    <div className="viewer3d" role="dialog" aria-modal="true" aria-label={name}>
+    <div className="viewer3d" role="dialog" aria-modal="true" aria-label={name} ref={dialog} tabIndex={-1}>
       <header className="viewer3d-bar">
         <Cube size={20} aria-hidden />
         <strong title={name}>{name}</strong>

@@ -6691,6 +6691,7 @@
   "Keys are stored encrypted with AES-256-GCM, using a key in secrets.key in the data folder. This file is not part of the instance backup: after restoring on another server the API keys have to be entered again.": "Ключи хранятся в зашифрованном виде с AES-256-GCM с помощью ключа в файле secrets.key в папке данных. Этот файл не входит в резервную копию экземпляра: после восстановления на другом сервере API-ключи нужно ввести заново.",
   "Keys for encrypted spaces. Only you know the passphrase and the recovery key – if both are lost, the data is lost.": "Ключи для зашифрованных разделов. Парольную фразу и ключ восстановления знаете только вы – если потерять оба, данные будут утрачены.",
   "Keys from WEB_PUSH_PUBLIC_KEY and WEB_PUSH_PRIVATE_KEY.": "Ключи из WEB_PUSH_PUBLIC_KEY и WEB_PUSH_PRIVATE_KEY.",
+  "Keys go to the preview now – Esc closes once you click beside it.": "Клавиши сейчас передаются в предпросмотр – Esc закроет его, когда вы нажмёте рядом.",
   "ki fragen frage antwort assistent chat ai ask question answer assistant": "ии спросить вопрос ответ ассистент чат ki fragen ai ask question answer assistant chat",
   "ki karteikarten lernen generieren vorschlagen pdf ai flashcards generate cards quiz": "ии карточки учить сгенерировать предложить pdf ki karteikarten ai flashcards generate cards quiz",
   "Kickoff notes": "Заметки к старту",

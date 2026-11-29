@@ -31,6 +31,7 @@ import { DownloadSimple, FileHtml, Info, Play, Stop, X } from "@phosphor-icons/r
 import { useT } from "./i18n";
 import { htmlPreviewUrl } from "@/lib/html-files";
 import { api } from "./ui";
+import { useViewerDialog } from "./use-viewer-dialog";
 import "@/app/viewer3d.css";
 import "@/app/html-viewer.css";
 
@@ -51,7 +52,6 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
   const fileId = ownFileId(src);
   const name = title || "HTML";
   const preview = htmlPreviewUrl(src);
-  const dialog = useRef<HTMLDivElement>(null);
 
   // Asked first (HEAD): a file too large or gone gets a message here, not
   // an error page in the frame.
@@ -91,25 +91,42 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
     }
   };
 
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  // Keys, focus in and back to the opener, the page held (#727).
+  const dialog = useViewerDialog((event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Escape") onClose();
+  });
+  // Keys pressed in the frame never reach this page: the page in it has an
+  // origin of its own (#731). A click into the frame gives it the focus
+  // (the window here hears "blur"): shown inert, nothing in it takes keys,
+  // so the focus comes back to the dialog at once and Escape closes. With
+  // scripts running, the page may want its keys (a field, a game): it
+  // keeps them, and the note says how to get out.
+  const scriptsRef = useRef(scripts);
+  scriptsRef.current = scripts;
+  const [inFrame, setInFrame] = useState(false);
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
-    // Keys pressed inside the frame stay there; Escape works around it.
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "Escape") closeRef.current();
+    let timer = 0;
+    const blur = () => {
+      clearTimeout(timer);
+      // The frame is the active element only once the blur is through.
+      timer = window.setTimeout(() => {
+        const box = dialog.current;
+        const active = document.activeElement;
+        if (!box || !(active instanceof HTMLIFrameElement) || !box.contains(active)) return;
+        if (scriptsRef.current) setInFrame(true);
+        else box.focus({ preventScroll: true });
+      });
     };
-    document.addEventListener("keydown", key);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const back = () => setInFrame(false);
+    window.addEventListener("blur", blur);
+    window.addEventListener("focus", back);
     return () => {
-      document.removeEventListener("keydown", key);
-      document.body.style.overflow = previous;
-      opener?.focus?.();
+      clearTimeout(timer);
+      window.removeEventListener("blur", blur);
+      window.removeEventListener("focus", back);
     };
-  }, []);
+  }, [dialog]);
 
   const download = (
     <a className="icon-button" href={src} download={name} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
@@ -129,7 +146,7 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
           </button>
         </span>
       </header>
-      <div className={scripts ? "html-viewer-note is-running" : "html-viewer-note"}>
+      <div className={scripts ? "viewer3d-note html-viewer-note is-running" : "viewer3d-note html-viewer-note"}>
         <Info size={16} aria-hidden />
         <span className="html-viewer-note-text" role="status">
           {scripts
@@ -154,6 +171,11 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
             </span>
           )}
         </span>
+        {inFrame && scripts && (
+          <span className="html-viewer-keys" role="status">
+            {t("Tasten gehen jetzt an die Vorschau – Esc schließt, sobald du daneben klickst.", "Keys go to the preview now – Esc closes once you click beside it.")}
+          </span>
+        )}
         {problem && (
           <span className="html-viewer-problem-text" role="alert">
             {problem}
@@ -194,7 +216,7 @@ export default function HtmlViewerDialog({ src, title, onClose }: { src: string;
           </p>
         )}
         {state !== "loading" && state !== "ready" && (
-          <div className="viewer3d-message is-error html-viewer-problem" role="alert">
+          <div className="viewer3d-message is-error viewer3d-problem" role="alert">
             <p>
               {state === "large"
                 ? t("Die Datei ist zu groß für die Vorschau. Du kannst sie herunterladen.", "The file is too large for the preview. You can download it.")

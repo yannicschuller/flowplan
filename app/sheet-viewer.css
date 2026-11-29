@@ -4,9 +4,6 @@
    rendered, the spacers above and below take the others' room. Column
    widths (--w), the table's width and the spacers' heights are custom
    properties set from script. */
-.sheet-viewer:focus {
-  outline: none;
-}
 .sheet-viewer-tools {
   display: flex;
   flex-wrap: wrap;
@@ -55,21 +52,6 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.sheet-viewer-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 7px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--secondary);
-  font-size: 13px;
-  line-height: 1.4;
-}
-.sheet-viewer-note svg {
-  flex-shrink: 0;
-}
 .sheet-viewer-stage {
   background: var(--bg);
 }
@@ -82,14 +64,6 @@
 .sheet-viewer-scroll:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: -2px;
-}
-.sheet-viewer-problem {
-  flex-direction: column;
-  gap: 14px;
-}
-.sheet-viewer-problem p {
-  max-width: 420px;
-  margin: 0;
 }
 .sheet-viewer-empty {
   position: sticky;
@@ -272,14 +246,7 @@
   .sheet-viewer-count {
     order: 2;
   }
-  .sheet-viewer-note {
-    padding: 6px 12px;
-    font-size: 12px;
-  }
   .sheet-grid {
     font-size: 12px;
-  }
-  .sheet-tabs {
-    padding-bottom: env(safe-area-inset-bottom);
   }
 }

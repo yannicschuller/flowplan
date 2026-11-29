@@ -1,23 +1,33 @@
 /* ---------- 3D viewer (#384, components/viewer3d) ----------
    Loaded with the viewer, not with the workspace. The canvas gets its size
    from here (the renderer never sets a style attribute); the scene is drawn
-   transparent over the stage, whose background follows the theme. */
+   transparent over the stage, whose background follows the theme.
+   The office, spreadsheet, HTML and drawing viewers share this frame.
+   Safe areas (#721): the app's tokens (globals.css, zero in the Android
+   app), never raw env() – the frame keeps clear of the sides and the
+   bottom, the bar of the top, as the PDF viewer does. */
 .viewer3d {
   position: fixed;
   inset: 0;
   z-index: 200;
   display: flex;
   flex-direction: column;
+  padding: 0 var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
   background: var(--bg);
   color: var(--text);
   animation: fade-in 0.15s ease both;
+}
+/* Focused when it opens (components/use-viewer-dialog.ts): no ring round
+   the whole screen. */
+.viewer3d:focus {
+  outline: none;
 }
 .viewer3d-bar {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 52px;
-  padding: 6px 12px 6px 16px;
+  min-height: calc(52px + var(--safe-top, 0px));
+  padding: calc(6px + var(--safe-top, 0px)) 12px 6px 16px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -161,6 +171,31 @@
 .viewer3d-message.is-error {
   color: var(--text);
 }
+/* The note under the bar and the problem in the stage, as the office,
+   spreadsheet and HTML viewers show them (#726). */
+.viewer3d-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 7px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.viewer3d-note svg {
+  flex-shrink: 0;
+}
+.viewer3d-problem {
+  flex-direction: column;
+  gap: 14px;
+}
+.viewer3d-problem p {
+  max-width: 420px;
+  margin: 0;
+}
 .viewer3d-hint {
   position: absolute;
   top: 12px;
@@ -182,7 +217,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 16px;
-  padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 8px 16px;
   border-top: 1px solid var(--border);
   background: var(--surface);
   font-size: 13px;
@@ -217,6 +252,10 @@
 @media (max-width: 600px) {
   .viewer3d-format {
     display: none;
+  }
+  .viewer3d-note {
+    padding: 6px 12px;
+    font-size: 12px;
   }
   /* Two rows rather than tools out of sight. */
   .viewer3d-tools {

@@ -18,7 +18,8 @@ import {
 import { useT } from "./i18n";
 import { useInkShortcuts } from "./ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
-import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { useViewerDialog } from "./use-viewer-dialog";
 import { stepZoom } from "@/lib/pinch-zoom";
 import { usePinchZoom } from "./notebook/use-pinch-zoom";
 import { shortcutLetter } from "@/lib/keymap";
@@ -75,55 +76,58 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
     onClose();
     window.dispatchEvent(new CustomEvent("flowplan:flashcards-ai", { detail: { file: { id: fileId, name: title || "PDF", pages } } }));
   }
-  const closeRef = useRef(close);
-  closeRef.current = close;
-  const saveRef = useRef(save);
-  saveRef.current = save;
-
   useEffect(() => {
     let alive = true;
     loadPdf(src)
       .then((d) => alive && setDoc(d))
       .catch(() => alive && setError(true));
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.key === "Escape") void closeRef.current();
-      if ((event.metaKey || event.ctrlKey) && shortcutLetter(event) === "s") {
-        event.preventDefault();
-        void saveRef.current();
-      }
-      if ((event.metaKey || event.ctrlKey) && (event.key === "+" || event.key === "=")) {
-        event.preventDefault();
-        setZoom((z) => stepZoom(z, 1, ZOOMS.step, ZOOMS));
-      }
-      if ((event.metaKey || event.ctrlKey) && event.key === "-") {
-        event.preventDefault();
-        setZoom((z) => stepZoom(z, -1, ZOOMS.step, ZOOMS));
-      }
-    };
-    document.addEventListener("keydown", key);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     return () => {
       alive = false;
-      document.removeEventListener("keydown", key);
-      document.body.style.overflow = previous;
     };
   }, [src]);
-  // Pages fit the window width (at most 900 px), times the zoom.
+  // Keys, focus in and back to the opener, the page held (#727).
+  const dialog = useViewerDialog((event) => {
+    if (event.defaultPrevented) return;
+    if (event.key === "Escape") void close();
+    // ⌘/Ctrl+S saves annotations being written that are not saved yet
+    // (#723) – otherwise it does nothing: no empty version, no error for
+    // who may not write on the PDF, and no browser "Save page" either.
+    if ((event.metaKey || event.ctrlKey) && shortcutLetter(event) === "s") {
+      event.preventDefault();
+      if (annotating && editor.dirty && ink?.canEdit) void save();
+    }
+    if ((event.metaKey || event.ctrlKey) && (event.key === "+" || event.key === "=")) {
+      event.preventDefault();
+      setZoom((z) => stepZoom(z, 1, ZOOMS.step, ZOOMS));
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key === "-") {
+      event.preventDefault();
+      setZoom((z) => stepZoom(z, -1, ZOOMS.step, ZOOMS));
+    }
+  });
+  // Pages fit the width of the pages area (at most 900 px), times the
+  // zoom – measured whenever it changes (#728): with the window, and when
+  // the scrollbar comes with the pages.
   useEffect(() => {
-    const measure = () => setFitWidth(Math.min(900, (scroller.current?.clientWidth || window.innerWidth) - 32));
+    const el = scroller.current;
+    if (!el) return;
+    const measure = () => setFitWidth(Math.max(120, Math.min(900, (el.clientWidth || window.innerWidth) - 32)));
     measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
+  // Pages not drawn yet take page 1's proportions (#728), so a jump to a
+  // page lands on it.
+  const placeholder = useFirstPageSize(doc);
   const onScroll = useCallback(() => setCurrent(currentPageOf(scroller.current)), []);
-  // Opened at a page (a link to it, #392): there once the pages are laid out.
+  // Opened at a page (a link to it, #392): there once the pages are laid
+  // out in their proportions.
   useEffect(() => {
-    if (!doc || !startPage || startPage < 2) return;
+    if (!doc || placeholder === undefined || !startPage || startPage < 2) return;
     const frame = requestAnimationFrame(() => scrollToPage(scroller.current, Math.min(startPage, doc.numPages)));
     return () => cancelAnimationFrame(frame);
-  }, [doc, startPage]);
+  }, [doc, placeholder, startPage]);
   // Two fingers (also while the pen draws, pen-only or not) and trackpads
   // zoom anchored where they pinch, and two fingers pan (use-pinch-zoom.ts).
   const pagesBox = useRef<HTMLDivElement>(null);
@@ -131,7 +135,7 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
   const width = Math.round(fitWidth * zoom);
   const { annotated, exporting, pageInk } = ann;
   return (
-    <div className={`pdf-viewer${annotating ? " is-annotating" : ""}`} role="dialog" aria-modal="true" aria-label={title || "PDF"}>
+    <div className={`pdf-viewer${annotating ? " is-annotating" : ""}`} role="dialog" aria-modal="true" aria-label={title || "PDF"} ref={dialog} tabIndex={-1}>
       <header className="pdf-viewer-bar">
         <FilePdf size={20} />
         <strong title={title}>{title || "PDF"}</strong>
@@ -203,7 +207,7 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
         ) : (
           <div className="pdf-viewer-sheets" ref={pagesBox}>
             {Array.from({ length: doc.numPages }, (_, i) => (
-              <ViewerPage key={i} doc={doc} number={i + 1} width={width} ink={pageInk} />
+              <ViewerPage key={i} doc={doc} number={i + 1} width={width} ink={pageInk} placeholder={placeholder} />
             ))}
           </div>
         )}
