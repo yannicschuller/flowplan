@@ -1,0 +1,81 @@
+"use client";
+// The editor of a table cell that opens in the cell itself (#711) – every
+// kind but the date, which opens in a popover (components/cell-popover.tsx).
+// It takes the focus when it opens (unless the editor already took it, like
+// the option picker or a link), Escape closes it, and leaving it closes it –
+// with a change the editor saved on its blur first, without one nothing is
+// saved and the cell shows its value again instead of an editor stuck open.
+import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { escapeForLayer } from "./layer-host";
+
+// What takes the focus first: a field to type into, else any control.
+const TYPING = 'input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"]';
+const CONTROL = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+// Lists and menus an editor shows outside the cell (in <body> or the dialog).
+const OWN_LAYER = ".fp-select-list, .option-picker-list, [data-layer]";
+
+// Whether an editor is inside such a cell: Escape there drops what was typed
+// (components/cell-input.tsx), as in the date's popover.
+const InlineCell = createContext(false);
+export const useInlineCell = () => useContext(InlineCell);
+
+export function InlineCellEditor({
+  children,
+  onClose,
+  onClickCapture,
+}: {
+  children: ReactNode;
+  // The edit ended (Escape, or the focus went elsewhere).
+  onClose: () => void;
+  onClickCapture?: (e: MouseEvent<HTMLSpanElement>) => void;
+}) {
+  const box = useRef<HTMLSpanElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latestClose = useRef(onClose);
+  latestClose.current = onClose;
+  useEffect(() => {
+    const el = box.current;
+    if (el && !el.contains(document.activeElement))
+      (el.querySelector<HTMLElement>(TYPING) ?? el.querySelector<HTMLElement>(CONTROL))?.focus({ preventScroll: true });
+    return () => clearTimeout(timer.current);
+  }, []);
+  const outside = (node: Node | null) => {
+    if (!node || box.current?.contains(node)) return false;
+    return !(node instanceof Element && node.closest(OWN_LAYER) && !node.closest("tr"));
+  };
+  return (
+    // data-layer: Escape closes the editor, not a dialog around the table
+    // (components/layer-host.ts).
+    <span
+      ref={box}
+      className="inline-cell"
+      data-layer=""
+      onClickCapture={onClickCapture}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+        if (e.defaultPrevented && !escapeForLayer(e.nativeEvent)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const row = box.current?.closest<HTMLElement>("tr");
+        latestClose.current();
+        if (row) requestAnimationFrame(() => row.isConnected && row.focus({ preventScroll: true }));
+      }}
+      onBlur={(e) => {
+        const to = e.relatedTarget as Node | null;
+        if (to && !outside(to)) return;
+        clearTimeout(timer.current);
+        // After a moment: the focus may come back (a tap on the editor's
+        // own list), and the editor saves on its blur first.
+        timer.current = setTimeout(() => {
+          const active = document.activeElement;
+          if (!box.current || box.current.contains(active)) return;
+          if (active && active !== document.body && !outside(active)) return;
+          latestClose.current();
+        }, 120);
+      }}
+    >
+      <InlineCell.Provider value={true}>{children}</InlineCell.Provider>
+    </span>
+  );
+}

@@ -275,3 +275,17 @@ export function daySegments(
   finish();
   return segments;
 }
+
+// The clock time of an instant in the calendar's zone, as the start
+// property shows times (#714): "14:30", or "2:30 PM" with timeFormat "12"
+// (lib/date-values.ts formatDateValue).
+export function calendarClock(
+  at: string | Temporal.Instant,
+  zone: string,
+  timeFormat?: Field["timeFormat"],
+) {
+  const time = (typeof at === "string" ? Temporal.Instant.from(at) : at).toZonedDateTimeISO(zone).toPlainTime();
+  const minutes = String(time.minute).padStart(2, "0");
+  if (timeFormat === "12") return `${time.hour % 12 || 12}:${minutes} ${time.hour < 12 ? "AM" : "PM"}`;
+  return `${String(time.hour).padStart(2, "0")}:${minutes}`;
+}

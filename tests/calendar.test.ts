@@ -16,6 +16,7 @@ import {
   calendarRange,
   rangeOnDay,
   daySegments,
+  calendarClock,
 } from "../lib/database-calendar";
 import { formConfigSchema, validateFormValues } from "../lib/form-settings";
 import type { Field, View, Row, Identity } from "../lib/types";
@@ -505,4 +506,15 @@ test("exported repeat rules clamp month ends like the app and skip in the expans
     icsRecurrenceLines({ freq: "weekly", interval: 1, exclude: ["2026-11-17"] }, "2026-11-09T23:30:00Z", true, "Europe/Berlin"),
     ["RRULE:FREQ=WEEKLY;INTERVAL=1", "EXDATE:20261116T233000Z"],
   );
+});
+
+test("calendar times follow the property's 12-hour format (#714)", () => {
+  const at = "2026-03-10T13:05:00Z";
+  assert.equal(calendarClock(at, "Europe/Berlin"), "14:05");
+  assert.equal(calendarClock(at, "Europe/Berlin", "24"), "14:05");
+  assert.equal(calendarClock(at, "Europe/Berlin", "12"), "2:05 PM");
+  assert.equal(calendarClock("2026-03-10T23:30:00Z", "Europe/Berlin", "12"), "12:30 AM");
+  assert.equal(calendarClock("2026-03-10T11:00:00Z", "UTC", "12"), "11:00 AM");
+  assert.equal(calendarClock("2026-03-10T12:00:00Z", "UTC", "12"), "12:00 PM");
+  assert.equal(calendarClock("2026-03-10T08:07:00Z", "UTC"), "08:07");
 });

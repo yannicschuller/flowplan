@@ -89,7 +89,7 @@ function FeedEntry({
         {orderHandle}
       </header>
       {editing && editor ? (
-        <div className="feed-editor" aria-label={`${title} bearbeiten`}>
+        <div className="feed-editor" aria-label={t(`${title} bearbeiten`, `Edit ${title}`)}>
           {[titleField, ...properties].map((field) => (
             <div className="feed-edit-property" key={field.id}>
               <span>{field.name}</span>
@@ -244,9 +244,12 @@ export default function DatabaseFeed({
   const properties = visibleFields.filter((f) => f.id !== fields[0].id);
   return (
     <section className="database-feed" aria-label={t("Datenbank-Feed", "Database feed")}>
-      <p className="feed-count muted" role="status">
-        {Math.min(limit, rows.length)} {t("von", "of")}{" "}{rows.length} {t("Einträgen", "records")}
-      </p>
+      {/* No records: the view's one empty state says so (#717). */}
+      {rows.length > 0 && (
+        <p className="feed-count muted" role="status">
+          {Math.min(limit, rows.length)} {t("von", "of")}{" "}{rows.length} {t("Einträgen", "records")}
+        </p>
+      )}
       {rows.slice(0, limit).map((row) => (
         <FeedEntry
           key={`${row.id}-${view.feed?.content || "full"}`}

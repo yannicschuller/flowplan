@@ -3794,6 +3794,20 @@ tr:hover .row-open,
   font-size: 10px;
   margin-top: 3px;
 }
+/* Today's column in the week and day view, like today's date in the
+   month (#714). */
+.calendar-hours-heading.calendar-today {
+  box-shadow: inset 0 3px 0 var(--blue);
+}
+.calendar-hours-heading.calendar-today > strong {
+  color: var(--blue);
+}
+/* "Zeitzone" while its row is open (#720), like an active icon button. */
+.button.calendar-zone-toggle.active {
+  color: var(--blue);
+  background: var(--blue-light);
+  border-color: var(--blue-light);
+}
 .calendar-all-day {
   margin-top: 4px;
   max-height: 78px;
@@ -10867,6 +10881,25 @@ tr.order-drop-after > td {
   gap: 10px;
   min-height: 46px;
   padding: 8px 12px;
+}
+/* The grouped table scrolled sideways (#718): a group's toggle, name,
+   summary and buttons – and the footer's "New row" and count – stay in
+   view, as wide as what is visible (--table-scroll-width, set from
+   components/table-scroll-width.ts), while their row still spans every
+   column. */
+/* The cell may not clip (overflow: hidden makes it the box the header
+   would stick in). */
+.pinned-table-scroll .database-group-row > th,
+.pinned-table-scroll .table-footer-row > td {
+  overflow: visible;
+}
+.pinned-table-scroll .database-group-row > th > .database-group-header,
+.pinned-table-scroll .table-footer-row > td > .table-footer-bar {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--table-scroll-width, 100%);
+  max-width: 100%;
 }
 .database-group-header .group-toggle {
   display: flex;

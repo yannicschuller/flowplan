@@ -4268,7 +4268,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/tasks/all`, { query }, options);
   }
 
-  /** Records across all databases — With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them. (GET /api/records) */
+  /** Records across all databases — With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. (GET /api/records) */
   async records(query: { workspace: string; filter?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/records`, { query }, options);
   }

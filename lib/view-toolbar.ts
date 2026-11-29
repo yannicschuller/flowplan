@@ -64,7 +64,7 @@ export function propertiesChipLabel(
   fields: Pick<Field, "id">[],
   t: Translate,
 ): ChipLabel {
-  const hidden = (view.hiddenFields || []).filter((id) =>
+  const hidden = viewHiddenFields(view, fields).filter((id) =>
     fields.some((f) => f.id === id),
   ).length;
   if (!hidden) return { label: t("Eigenschaften", "Properties"), active: false };
@@ -105,4 +105,14 @@ export function viewRecordOpenMode(
   layout: Pick<RecordLayout, "open">,
 ): RecordOpenMode {
   return view.recordOpen || layout.open;
+}
+
+// The title property (the first field) cannot be hidden in a view (#710):
+// it is what opens a record in the table. A view stored with the title
+// hidden (before it was refused) shows it all the same.
+export function canHideField(fields: Pick<Field, "id">[], id: string) {
+  return id !== fields[0]?.id;
+}
+export function viewHiddenFields(view: Pick<View, "hiddenFields">, fields: Pick<Field, "id">[]): string[] {
+  return (view.hiddenFields || []).filter((id) => canHideField(fields, id));
 }

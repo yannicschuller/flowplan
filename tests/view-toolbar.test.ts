@@ -5,8 +5,10 @@ import {
   groupChipLabel,
   hasNestedFilterGroups,
   MAX_VIEW_TABS,
+  canHideField,
   propertiesChipLabel,
   sortChipLabel,
+  viewHiddenFields,
   viewRecordOpenMode,
   visibleViewTabs,
 } from "../lib/view-toolbar";
@@ -80,4 +82,12 @@ test("records open as the view says, else as the database layout", () => {
   // The view schema accepts the setting and refuses other values.
   assert.equal(viewSchema.safeParse({ ...base, recordOpen: "center" }).success, true);
   assert.equal(viewSchema.safeParse({ ...base, recordOpen: "popup" }).success, false);
+});
+
+test("the title property cannot be hidden, also not in a stored view (#710)", () => {
+  assert.equal(canHideField(fields, "title"), false);
+  assert.equal(canHideField(fields, "due"), true);
+  assert.deepEqual(viewHiddenFields({ hiddenFields: ["title", "due"] }, fields), ["due"]);
+  assert.deepEqual(viewHiddenFields({}, fields), []);
+  assert.equal(propertiesChipLabel({ hiddenFields: ["title"] }, fields, en).label, "Properties");
 });

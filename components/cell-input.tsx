@@ -9,6 +9,7 @@ import { InlineText } from "./inline-text";
 import { fieldUnit, ratingMax, stripUnit } from "@/lib/field-format";
 import { parseNumber } from "@/lib/table-database";
 import DateInput from "./date-input";
+import { useInlineCell } from "./inline-cell-editor";
 import { cellText } from "@/lib/database";
 import {
   fileIdOf,
@@ -159,6 +160,7 @@ function CellInputBody({
 }) {
   const t = useT();
   const sprints = useSprints();
+  const inCell = useInlineCell();
   const rich = useRichTextEditor(f.type === "text" && !!formatted);
   const [draft, setDraft] = useState(cellText(value));
   // What was typed into a plain field (commit "blur") and not saved yet.
@@ -169,8 +171,17 @@ function CellInputBody({
   }, [value]);
   // Plain fields saved on blur: Enter saves too and, without a change, ends
   // the edit (a table cell closes) – as in the other cell editors.
+  // Escape in an edited cell (#711) drops what was typed and ends the edit.
+  const discarded = useRef(false);
   const enterSaves = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== "Enter" || commit !== "blur" || e.nativeEvent.isComposing) return;
+    if (e.nativeEvent.isComposing) return;
+    // The cell's editor (components/inline-cell-editor.tsx) closes on it.
+    if (e.key === "Escape" && inCell) {
+      discarded.current = true;
+      unsaved.current = null;
+      return;
+    }
+    if (e.key !== "Enter" || commit !== "blur") return;
     e.preventDefault();
     e.currentTarget.blur();
     if (draft === cellText(value)) onCancel?.();
@@ -189,6 +200,7 @@ function CellInputBody({
   );
   const blurred = (v: unknown) => {
     unsaved.current = null;
+    if (discarded.current) return;
     if (commit === "blur") onChange(v);
   };
   if (f.type === "date")
@@ -261,7 +273,7 @@ function CellInputBody({
   }
   if (f.type === "sprint")
     return (
-      <Select aria-label={f.name} disabled={disabled} value={cellText(value)} onChange={(e) => onChange(e.target.value)}>
+      <Select aria-label={f.name} disabled={disabled} autoFocus={!!editing} value={cellText(value)} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t("Backlog (kein Sprint)", "Backlog (no sprint)")}</option>
         {sprints
           .filter((s) => s.state !== "closed" || s.id === value)
@@ -309,6 +321,7 @@ function CellInputBody({
       <Select
         aria-label={f.name}
         disabled={disabled}
+        autoFocus={!!editing}
         value={f.type === "person" ? (personIds(value)[0] ?? "") : cellText(value)}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -355,6 +368,7 @@ function CellInputBody({
       <input
         aria-label={f.name}
         disabled={disabled}
+        autoFocus={!!editing}
         value={draft}
         placeholder={placeholder ?? t("z. B. PAC, Pompe à chaleur", "e.g. PAC, heat pump")}
         title={t("Andere Namen, durch Kommas getrennt – @-Erwähnungen und die Suche finden den Eintrag auch darüber.", "Other names, separated by commas – @ mentions and search find the record by them too.")}
@@ -473,6 +487,7 @@ function CellInputBody({
       }
       step={f.type === "number" ? "any" : undefined}
       disabled={disabled}
+      autoFocus={!!editing}
       value={draft}
       placeholder={placeholder ?? t("Leer", "Empty")}
       onChange={(e) => {
@@ -637,6 +652,7 @@ function FilesInput({
     files.find((file) => file.url === url)?.mime.startsWith("image/") ||
     (!fileIdOf(url) && /\.(png|jpe?g|gif|webp|avif)$/i.test(url));
   const full = urls.length >= MAX_CELL_FILES;
+  const fileInput = useRef<HTMLInputElement>(null);
   async function add() {
     const parsed = fileRefSchema.safeParse(link.trim());
     if (!parsed.success) {
@@ -715,12 +731,23 @@ function FilesInput({
       {!disabled && !full && (
         <div className="files-actions">
           {upload && (
-            <label className="button compact">
-              {busy ? t("Wird hochgeladen …", "Uploading …") : t("Datei hochladen", "Upload file")}
+            <>
+              {/* A real button (#712): the hidden file input in a <label>
+                  could not be reached with the keyboard. */}
+              <button
+                type="button"
+                className="button compact"
+                disabled={busy}
+                onClick={() => fileInput.current?.click()}
+              >
+                {busy ? t("Wird hochgeladen …", "Uploading …") : t("Datei hochladen", "Upload file")}
+              </button>
               <input
+                ref={fileInput}
                 type="file"
                 multiple
                 hidden
+                tabIndex={-1}
                 disabled={busy}
                 aria-label={t(`${name}: Datei hochladen`, `${name}: upload file`)}
                 onChange={async (event) => {
@@ -743,7 +770,7 @@ function FilesInput({
                   if (added.length) await onChange([...urls, ...added]);
                 }}
               />
-            </label>
+            </>
           )}
           <input
             type="url"

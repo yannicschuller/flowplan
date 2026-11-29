@@ -5,7 +5,8 @@
 // apply to records – the database, a search and the saved views
 // (lib/cross-records.ts).
 import { useState, type ReactNode } from "react";
-import { BookmarkSimple, Database, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { BookmarkSimple, CalendarBlank, Database, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { choiceChipClass, type OptionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { Avatar, PageIcon } from "./ui";
@@ -21,6 +22,8 @@ export type TaskRecord = {
   title: string;
   rowIcon: string;
   status: string;
+  // The status option's colour (#719); older servers send none.
+  statusColor?: OptionColor | null;
   due: string | null;
   done: boolean;
   tracked: boolean;
@@ -39,9 +42,10 @@ export type RecordsResult = {
   views: RecordView[];
 };
 
-// A status pill tinted like the board's: done green, in progress blue.
-const statusTone = (r: TaskRecord) =>
-  r.done ? "green" : /^(in arbeit|in progress|doing|in bearbeitung|läuft|en cours|进行中)$/i.test(r.status) ? "blue" : "gray";
+// The status as its chip in the database's own views (#719): the option's
+// colour, else the fixed look of an option without one.
+export const statusChipClass = (r: Pick<TaskRecord, "status" | "statusColor">) =>
+  choiceChipClass({ type: "select", optionColors: r.statusColor ? { [r.status]: r.statusColor } : undefined }, r.status);
 
 // One record among the tasks: the box ticks it off (its status or checkbox,
 // as the widgets do), the title opens it; its database, status, due date
@@ -103,10 +107,10 @@ export function RecordRow({
         )}
       </button>
       <span className="my-record-meta">
-        {r.status && !settling && <span className={`tag tag-${statusTone(r)} my-record-status`}>{r.status}</span>}
+        {r.status && !settling && <span className={`${statusChipClass(r)} my-record-status`}>{r.status}</span>}
         {r.due && (
           <span className={`task-due task-due-${dueState(r.due, checked)}`}>
-            <span className="task-due-icon" aria-hidden="true">📅</span>
+            <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
             {dueLabel(r.due)}
           </span>
         )}

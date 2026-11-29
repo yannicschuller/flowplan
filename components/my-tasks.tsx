@@ -59,7 +59,7 @@ import { loadView } from "./view-fallback";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CheckSquare, FunnelSimple, Plus, Tray, X } from "@phosphor-icons/react";
+import { CalendarBlank, CheckSquare, FunnelSimple, Plus, Tray, X } from "@phosphor-icons/react";
 import { optimistic } from "@/lib/optimistic";
 import { api, Modal, PageIcon, SHEET_MEDIA } from "./ui";
 import { activeTaskFilters, type TaskFilterKey } from "@/lib/task-filter-count";
@@ -774,7 +774,7 @@ export function MyTasks({
         <label className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add"}`}>
           {task.due ? (
             <>
-              <span className="task-due-icon" aria-hidden="true">📅</span>
+              <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
               {dueLabel(task.due)}
             </>
           ) : (

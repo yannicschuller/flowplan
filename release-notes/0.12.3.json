@@ -205,6 +205,20 @@
       "issues": [
         729
       ]
+    },
+    {
+      "de": "Leere Datenbank-Ansichten zeigen nur noch einen Hinweis statt zwei, und „Füge deinen ersten Eintrag hinzu“ ist ein Knopf, der einen Eintrag anlegt.",
+      "en": "Empty database views show a single notice instead of two, and “Add your first record” is a button that creates a record.",
+      "issues": [
+        717
+      ]
+    },
+    {
+      "de": "Meine Aufgaben: Status-Chips von Einträgen haben die Farbe ihrer Option wie in der Tabelle, und Fälligkeit und WIP-Sperre zeigen Symbole der App statt Emoji.",
+      "en": "My tasks: records’ status chips take their option’s colour as in the table, and the due date and WIP lock show the app’s icons instead of emoji.",
+      "issues": [
+        719
+      ]
     }
   ],
   "fixes": [
@@ -599,6 +613,48 @@
       "issues": [
         723,
         728
+      ]
+    },
+    {
+      "de": "Datenbanken: Die Titel-Eigenschaft lässt sich in einer Ansicht nicht mehr ausblenden – über sie öffnest du einen Eintrag. Ansichten, in denen sie schon ausgeblendet war, zeigen sie wieder.",
+      "en": "Databases: the title property can no longer be hidden in a view – it is how you open a record. Views where it was already hidden show it again.",
+      "issues": [
+        710
+      ]
+    },
+    {
+      "de": "Tabellen: Eine geöffnete Zelle hat sofort den Fokus – du kannst gleich tippen –, Escape verwirft die Eingabe, und wer die Zelle ohne Änderung verlässt, schließt sie, statt dass der Editor stehen bleibt.",
+      "en": "Tables: an opened cell has the focus at once, so you can type right away; Escape drops what you typed, and leaving the cell without a change closes it instead of leaving the editor stuck.",
+      "issues": [
+        711
+      ]
+    },
+    {
+      "de": "Datei-Eigenschaften in Tabellen und Einträgen: „Datei hochladen“ ist jetzt ein echter Knopf und mit der Tastatur erreichbar.",
+      "en": "File properties in tables and records: “Upload file” is now a real button and reachable with the keyboard.",
+      "issues": [
+        712
+      ]
+    },
+    {
+      "de": "Kalender: Uhrzeiten folgen dem 12-Stunden-Format der Datumseigenschaft, die Beschriftung der Termine ist auch auf Englisch übersetzt, und die Woche markiert den heutigen Tag wie der Monat.",
+      "en": "Calendar: times follow the 12-hour format of the date property, event labels are translated into English too, and the week marks today like the month does.",
+      "issues": [
+        714
+      ]
+    },
+    {
+      "de": "Gruppierte Tabellen: Kopfzeilen der Gruppen und „Neue Zeile“ bleiben beim seitlichen Scrollen sichtbar.",
+      "en": "Grouped tables: group headers and “New row” stay visible while the table scrolls sideways.",
+      "issues": [
+        718
+      ]
+    },
+    {
+      "de": "Datenbanken: Von Hand nachgetragene Zeiten landen am heutigen Tag deiner Zeitzone statt am UTC-Tag, das WIP-Limit-Feld zeigt nach einer abgelehnten oder anderswo geänderten Zahl den gespeicherten Wert, und „Leer“ als Art einer neuen Datenbank wird nicht mehr überschrieben.",
+      "en": "Databases: time added by hand lands on today in your time zone instead of the UTC day, the WIP limit field shows the saved value after a refused or remotely changed number, and “Empty” as a new database’s kind is no longer overridden.",
+      "issues": [
+        720
       ]
     }
   ]

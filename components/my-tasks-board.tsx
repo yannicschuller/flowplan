@@ -159,7 +159,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                       </span>
                       {card.due && (
                         <span className={`task-due task-due-${dueState(card.due, card.checked)}`}>
-                          <span className="task-due-icon" aria-hidden="true">📅</span>
+                          <CalendarBlank className="task-due-icon" size={12} aria-hidden="true" />
                           {dueLabel(card.due)}
                         </span>
                       )}
