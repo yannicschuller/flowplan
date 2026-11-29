@@ -151,7 +151,7 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
             workspaceId={initial.workspace.id}
             online={online}
             mutate={mutate}
-            notify={notify}
+            onError={(error) => setMessage(friendlyError(error))}
             onClose={onApp}
             onSaved={(_pageId, _rowId, offline) => {
               setMessage("");

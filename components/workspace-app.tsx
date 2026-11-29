@@ -7134,7 +7134,7 @@ export default function WorkspaceApp({
           online={online}
           onClose={() => setCapture(false)}
           mutate={mutate}
-          notify={notify}
+          onError={notifyError}
           onSaved={(pid, rowId, offline) => {
             setCapture(false);
             if (offline) notify(t("Gespeichert auf diesem Gerät – wird erfasst, sobald die Verbindung zurück ist.", "Saved on this device – captured once the connection is back."));

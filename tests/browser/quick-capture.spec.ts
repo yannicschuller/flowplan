@@ -1,0 +1,56 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Quick capture save failures (#751): a refused capture must surface as an
+// error toast through the workspace error path, while keeping the capture
+// sheet open with the entered text intact.
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function setup(page: Page) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const tag = Date.now();
+  const inbox = (await command({
+    action: "page.create",
+    workspaceId: boot.workspace.id,
+    spaceId: boot.spaces[0].id,
+    title: `Eingang ${tag}`,
+    kind: "database",
+  })).id as string;
+  await command({ action: "capture.target", workspaceId: boot.workspace.id, pageId: inbox });
+  return { tag };
+}
+
+test("quick capture: a refused save shows an error toast and keeps the sheet open", async ({ page }) => {
+  const { tag } = await setup(page);
+  await page.goto("/#capture");
+
+  const sheet = page.getByRole("dialog", { name: "Erfassen" });
+  await expect(sheet).toBeVisible({ timeout: 30_000 });
+
+  const title = `Gedanke ${tag}`;
+  await sheet.getByLabel("Titel", { exact: true }).fill(title);
+
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON() as Record<string, unknown>;
+    if (body?.action === "capture.record") {
+      return route.fulfill({
+        status: 403,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Keine Berechtigung" }),
+      });
+    }
+    return route.continue();
+  });
+
+  await sheet.getByRole("button", { name: "Erfassen", exact: true }).click();
+
+  await expect(page.locator(".toast-error")).toBeVisible({ timeout: 10_000 });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel("Titel", { exact: true })).toHaveValue(title);
+});
