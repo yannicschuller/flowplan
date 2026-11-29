@@ -138,6 +138,36 @@ test("the day before a person took back out of the trash stays when the next day
   assert.ok(!(await trashed(day)), "kept on purpose");
 });
 
+// ---- "Tage mit erledigten Aufgaben behalten" ----
+
+test("keeping days with completed tasks is off by default, also for journals stored before it, and is saved", async () => {
+  const { journalSettings } = await import("../lib/journal-extras");
+  const jid = await journal("", { carry: "copy" });
+  assert.equal((await journalSettings(jid)).options.keepCompleted, false);
+  // Options stored before the setting existed.
+  await run("UPDATE journal_settings SET options=? WHERE page_id=?", JSON.stringify({ completed: true, carry: "move" }), jid);
+  assert.equal((await journalSettings(jid)).options.keepCompleted, false);
+  await act({ action: "journal.settings", pageId: jid, options: { keepCompleted: true } });
+  assert.equal((await journalSettings(jid)).options.keepCompleted, true);
+  assert.equal((await journalSettings(jid)).options.carry, "move");
+  await assert.rejects(act({ action: "journal.settings", pageId: jid, options: { keepCompleted: "yes" } }));
+});
+
+test("switching it on later keeps a done-that-day day the search had listed; off again, the next day tidies it", async () => {
+  const jid = await journal();
+  const day = (await roll(jid, "2026-05-04")).dayId;
+  await tickedElsewhere("2026-05-04T10:00:00Z");
+  await ensureJournalDay(lena, await pageOf(jid), "2026-05-05", "2026-05-05");
+  assert.deepEqual(await searched(jid, "2026-05-05"), ["2026-05-04"]);
+  await act({ action: "journal.settings", pageId: jid, options: { keepCompleted: true } });
+  assert.deepEqual(await searched(jid, "2026-05-05"), []);
+  await roll(jid, "2026-05-06");
+  assert.ok(!(await trashed(day)));
+  await act({ action: "journal.settings", pageId: jid, options: { keepCompleted: false } });
+  await roll(jid, "2026-05-07");
+  assert.ok(await trashed(day));
+});
+
 // ---- Both ways, one rule ----
 
 type Variant = { name: string; template?: string; options?: Record<string, unknown>; set: (day: string, jid: string, date: string) => Promise<void>; empty: boolean };
@@ -163,8 +193,12 @@ const variants: Variant[] = [
     },
     empty: false,
   },
-  { name: "a task done elsewhere that day", set: async (_day, _jid, date) => await tickedElsewhere(`${date}T10:00:00Z`), empty: false },
-  { name: "a task done elsewhere, list switched off", options: { completed: false }, set: async (_day, _jid, date) => await tickedElsewhere(`${date}T10:00:00Z`), empty: true },
+  // "Tage mit erledigten Aufgaben behalten" (option keepCompleted, off by
+  // default): only with it on does "An diesem Tag erledigt" keep a day.
+  { name: "a task done elsewhere that day", set: async (_day, _jid, date) => await tickedElsewhere(`${date}T10:00:00Z`), empty: true },
+  { name: "a task done elsewhere, days with completed tasks kept", options: { keepCompleted: true }, set: async (_day, _jid, date) => await tickedElsewhere(`${date}T10:00:00Z`), empty: false },
+  { name: "a task done elsewhere, kept but the list switched off", options: { keepCompleted: true, completed: false }, set: async (_day, _jid, date) => await tickedElsewhere(`${date}T10:00:00Z`), empty: true },
+  { name: "a task done elsewhere another day, days with completed tasks kept", options: { keepCompleted: true }, set: async (_day, _jid, date) => await tickedElsewhere(`${shift(date, -3)}T10:00:00Z`), empty: true },
 ];
 let base = "2026-06-01";
 for (const variant of variants)

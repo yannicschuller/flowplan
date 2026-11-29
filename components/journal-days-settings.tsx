@@ -27,6 +27,8 @@ const longDate = new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "short", day: "n
 export function JournalDaysPanel({
   pageId,
   mode,
+  keepCompleted,
+  onKeepCompleted,
   busy,
   onMode,
   onChanged,
@@ -34,6 +36,10 @@ export function JournalDaysPanel({
 }: {
   pageId: string;
   mode: "auto" | "write";
+  // "Tage mit erledigten Aufgaben behalten" (#547): one rule for the
+  // automatic tidying and the search below (lib/journal-days.ts).
+  keepCompleted: boolean;
+  onKeepCompleted: (value: boolean) => void;
   busy: boolean;
   onMode: (mode: "auto" | "write") => void;
   onChanged: () => Promise<unknown> | void;
@@ -111,6 +117,18 @@ export function JournalDaysPanel({
           </label>
         ))}
       </fieldset>
+      <label className="js-switch">
+        <input type="checkbox" role="switch" checked={keepCompleted} disabled={busy} onChange={(e) => onKeepCompleted(e.target.checked)} />
+        <span>
+          <strong>{t("Tage mit erledigten Aufgaben behalten", "Keep days with completed tasks")}</strong>
+          <small>
+            {t(
+              "Ein Tag, unter dem nur „An diesem Tag erledigt“ etwas zeigt, bleibt dann als Protokoll stehen – sonst zählt er als leer.",
+              "A day where only “Completed this day” shows something then stays as a log – otherwise it counts as empty.",
+            )}
+          </small>
+        </span>
+      </label>
       <div className="js-field js-empty">
         <strong className="js-label">{t("Leere Tage entfernen", "Remove empty days")}</strong>
         <small className="muted">

@@ -706,8 +706,8 @@
       ]
     },
     {
-      "de": "Journal: Leere Tage verschwinden wieder von selbst, auch nie geöffnete – nach derselben Regel wie „Leere Tage suchen“, wie auch immer der neue Tag entsteht, auch durch einen Workflow. Ein Tag, dessen einzige Aufgabe weitergezogen ist, gilt als leer; selbst wiederhergestellte Tage bleiben.",
-      "en": "Journal: empty days go away by themselves again, also ones never opened – by the same rule as “Find empty days”, however the new day is made, a workflow included. A day whose only task moved on counts as empty; days you restored yourself stay.",
+      "de": "Journal: Leere Tage verschwinden wieder von selbst, auch nie geöffnete oder per Workflow angelegte – nach derselben Regel wie „Leere Tage suchen“. Tage mit nur „An diesem Tag erledigt“ gelten als leer, außer mit der neuen Einstellung „Tage mit erledigten Aufgaben behalten“.",
+      "en": "Journal: empty days go away by themselves again, also ones never opened or made by a workflow – by the same rule as “Find empty days”. A day with only “Completed this day” counts as empty unless the new setting “Keep days with completed tasks” is on.",
       "issues": [
         547
       ]
