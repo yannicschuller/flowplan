@@ -1,0 +1,96 @@
+/* ---------- A file viewer before its code is there (#725, components/viewer-state.tsx) ----------
+   In the shell (the hosts in the root layout mount it): the viewer's frame
+   with the file's name and a close button, a spinner while the viewer's
+   chunk loads, the "Try again" card (view-fallback.tsx) when it could not
+   load. Over the page like the viewers themselves, clear of the safe areas
+   (the app's tokens, zero in the Android app). */
+.viewer-state {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer, 200);
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
+  background: var(--bg);
+  color: var(--text);
+  animation: fade-in 0.15s ease both;
+}
+.viewer-state:focus {
+  outline: none;
+}
+.viewer-state-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: calc(52px + var(--safe-top, 0px));
+  padding: calc(6px + var(--safe-top, 0px)) 12px 6px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.viewer-state-bar strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.viewer-state-bar .icon-button {
+  margin-left: auto;
+}
+.viewer-state-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: auto;
+}
+.viewer-state-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--secondary);
+  font-size: 14px;
+  /* A quick load shows only the frame, no flash of the spinner. */
+  animation: fade-in 0.2s ease 0.25s both;
+}
+.viewer-state-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--border);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer-state-spinner {
+    animation-duration: 2.4s;
+  }
+}
+/* The "could not load" card (view-fallback.tsx ViewUnavailable), wherever
+   it stands: a card of its own, its text no wider than it reads well. */
+.view-unavailable {
+  max-width: 420px;
+  margin: 0 auto;
+  color: var(--secondary);
+}
+.view-unavailable p {
+  margin: 0;
+  line-height: 1.5;
+}
+.viewer-state .view-unavailable {
+  padding: 28px 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.viewer-state .view-unavailable svg {
+  color: var(--secondary);
+}
+@media print {
+  .viewer-state {
+    display: none;
+  }
+}

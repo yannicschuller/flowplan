@@ -12,6 +12,7 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { useViewerDialog } from "./use-viewer-dialog";
 import { localeTag } from "@/lib/i18n";
 import { columnName, filterRows, sheetKindOf, sheetPreviewUrl, sortRows, type SheetPreview } from "@/lib/sheet-files";
 import "@/app/viewer3d.css";
@@ -45,7 +46,6 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   const [header, setHeader] = useState(true);
   const [sort, setSort] = useState<{ column: number; descending: boolean } | null>(null);
   const [view, setView] = useState({ top: 0, height: 800 });
-  const dialog = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const [sheets, setSheets] = useState<string[]>([]);
@@ -71,27 +71,14 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
     return () => controller.abort();
   }, [src, sheet]);
 
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.key !== "Escape") return;
-      // Escape in a filled filter empties it first.
-      const field = event.target as HTMLInputElement | null;
-      if (field?.classList?.contains("sheet-viewer-search") && field.value) return;
-      closeRef.current();
-    };
-    document.addEventListener("keydown", key);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.body.style.overflow = previous;
-      opener?.focus?.();
-    };
-  }, []);
+  // Keys, focus in and back to the opener, the page held (#727).
+  const dialog = useViewerDialog((event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.key !== "Escape") return;
+    // Escape in a filled filter empties it first.
+    const field = event.target as HTMLInputElement | null;
+    if (field?.classList?.contains("sheet-viewer-search") && field.value) return;
+    onClose();
+  });
 
   const data = state.status === "ready" ? state.data : null;
   const rows = useMemo(() => data?.rows ?? [], [data]);
@@ -167,7 +154,9 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
           </button>
         </span>
       </header>
-      {data && (
+      {/* There while a sheet loads too (#731): switching sheets does not
+          take the tools away and move the table up and back. */}
+      {(data || state.status === "loading") && (
         <div className="sheet-viewer-tools">
           <div className="sheet-viewer-filter">
             <MagnifyingGlass size={16} aria-hidden />
@@ -190,14 +179,16 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
             {t("Kopfzeile", "Header row")}
           </button>
           <span className="sheet-viewer-count" role="status">
-            {deferred.trim()
-              ? t(`${number(order.length)} von ${number(rows.length - first)} Zeilen`, `${number(order.length)} of ${number(rows.length - first)} rows`)
-              : t(`${number(rows.length - first)} Zeilen`, `${number(rows.length - first)} rows`)}
+            {!data
+              ? null
+              : deferred.trim()
+                ? t(`${number(order.length)} von ${number(rows.length - first)} Zeilen`, `${number(order.length)} of ${number(rows.length - first)} rows`)
+                : t(`${number(rows.length - first)} Zeilen`, `${number(rows.length - first)} rows`)}
           </span>
         </div>
       )}
       {data?.truncated && (
-        <p className="sheet-viewer-note">
+        <p className="viewer3d-note sheet-viewer-note">
           <Info size={16} aria-hidden />
           <span>
             {t(
@@ -283,7 +274,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
           </p>
         )}
         {state.status !== "loading" && state.status !== "ready" && (
-          <div className="viewer3d-message is-error sheet-viewer-problem" role="alert">
+          <div className="viewer3d-message is-error viewer3d-problem" role="alert">
             <p>
               {state.status === "large"
                 ? t("Die Datei ist zu groß für die Vorschau. Du kannst sie herunterladen.", "The file is too large for the preview. You can download it.")

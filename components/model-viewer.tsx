@@ -10,11 +10,12 @@
 // same way – a chunk of its own, with nothing of three.js.
 import { Suspense, lazy, useEffect, useState } from "react";
 import { loadView } from "@/components/view-fallback";
+import { ViewerLoading } from "@/components/viewer-state";
 import { isDrawingFormat, modelFormatOf, type ModelFormat } from "@/lib/model-formats";
 import { fileLink } from "./pdf-viewer";
 
-const ModelViewerDialog = lazy(() => loadView(() => import("./viewer3d/dialog")));
-const DrawingViewerDialog = lazy(() => loadView(() => import("./viewer2d/dialog")));
+const ModelViewerDialog = lazy(() => loadView(() => import("./viewer3d/dialog"), { viewer: true }));
+const DrawingViewerDialog = lazy(() => loadView(() => import("./viewer2d/dialog"), { viewer: true }));
 const EVENT = "flowplan:model";
 
 export function openModel(src: string, title: string) {
@@ -55,12 +56,12 @@ export function ModelViewerHost() {
   const format = open.format;
   if (isDrawingFormat(format))
     return (
-      <Suspense fallback={null}>
+      <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
         <DrawingViewerDialog key={open.n} src={open.src} title={open.title} format={format} onClose={() => setOpen(null)} />
       </Suspense>
     );
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
       <ModelViewerDialog key={open.n} src={open.src} title={open.title} format={open.format} onClose={() => setOpen(null)} />
     </Suspense>
   );

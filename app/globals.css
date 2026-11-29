@@ -2239,7 +2239,8 @@ span.task-status-icon[data-status="done"]::after {
 }
 .image-viewer img {
   max-width: 100%;
-  max-height: calc(100dvh - 48px);
+  /* Within the padding, safe areas included (#731). */
+  max-height: calc(100dvh - 48px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
   object-fit: contain;
   border-radius: 4px;
   box-shadow: 0 20px 60px -20px #000;
@@ -2258,6 +2259,13 @@ span.task-status-icon[data-status="done"]::after {
 }
 .image-viewer-close:hover {
   background: rgba(255, 255, 255, 0.26);
+}
+/* Printing prints the page, as with the other viewers – not a dark
+   overlay on every sheet (#731). */
+@media print {
+  .image-viewer {
+    display: none;
+  }
 }
 /* An image's alignment (#240): centred or right; in read-only views too. */
 .document-editor [data-resize-container]:has(img[data-align="center"]) {
@@ -27963,6 +27971,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .pdf-viewer-bar {
   padding-top: calc(6px + var(--safe-top));
+}
+/* Focused when it opens (components/use-viewer-dialog.ts, #727). */
+.pdf-viewer:focus {
+  outline: none;
 }
 .presentation {
   padding-top: var(--safe-top);

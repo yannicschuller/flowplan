@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowsIn, Blueprint, DownloadSimple, MagnifyingGlassMinus, MagnifyingGlassPlus, Moon, Ruler, Stack, Sun, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { useViewerDialog } from "../use-viewer-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { MODEL_FORMAT_LABELS } from "@/lib/model-formats";
 import { formatLength, roundLength } from "@/lib/model-geometry";
@@ -83,28 +84,18 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
   useEffect(() => viewRef.current?.setVisible(visible), [visible]);
   useEffect(() => viewRef.current?.setPaper(paper), [paper]);
 
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "Escape") return closeRef.current();
-      const view = viewRef.current;
-      if (!view || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
-      if (event.key === "+" || event.key === "=") view.zoom(1);
-      else if (event.key === "-") view.zoom(-1);
-      else if (event.key === "0" || event.key === "Home") view.fit();
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener("keydown", key);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.body.style.overflow = previous;
-    };
-  }, []);
+  // Keys, focus in and back to the opener, the page held (#727).
+  const dialog = useViewerDialog((event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Escape") return onClose();
+    const view = viewRef.current;
+    if (!view || (event.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
+    if (event.key === "+" || event.key === "=") view.zoom(1);
+    else if (event.key === "-") view.zoom(-1);
+    else if (event.key === "0" || event.key === "Home") view.fit();
+    else return;
+    event.preventDefault();
+  });
 
   const view = () => viewRef.current;
   const toggleMeasuring = () => {
@@ -121,7 +112,7 @@ export default function DrawingViewerDialog({ src, title, format, onClose }: { s
   const ready = !!scene && !problem;
   const shown = visible.filter(Boolean).length;
   return (
-    <div className="viewer3d viewer2d" role="dialog" aria-modal="true" aria-label={name}>
+    <div className="viewer3d viewer2d" role="dialog" aria-modal="true" aria-label={name} ref={dialog} tabIndex={-1}>
       <header className="viewer3d-bar">
         <Blueprint size={20} aria-hidden />
         <strong title={name}>{name}</strong>

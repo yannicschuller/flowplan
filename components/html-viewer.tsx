@@ -10,10 +10,11 @@
 // only with ⌘/Ctrl.
 import { Suspense, lazy, useEffect, useState } from "react";
 import { loadView } from "@/components/view-fallback";
+import { ViewerLoading } from "@/components/viewer-state";
 import { isHtmlName } from "@/lib/html-files";
 import { fileLink } from "./pdf-viewer";
 
-const HtmlViewerDialog = lazy(() => loadView(() => import("./html-viewer-dialog")));
+const HtmlViewerDialog = lazy(() => loadView(() => import("./html-viewer-dialog"), { viewer: true }));
 const EVENT = "flowplan:html";
 
 export function openHtml(src: string, title: string) {
@@ -51,7 +52,7 @@ export function HtmlViewerHost() {
   }, []);
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
       <HtmlViewerDialog key={open.n} src={open.src} title={open.title} onClose={() => setOpen(null)} />
     </Suspense>
   );

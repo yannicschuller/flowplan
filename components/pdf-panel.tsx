@@ -26,7 +26,7 @@ import { useT } from "./i18n";
 import { SidePanel } from "./side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
 import { loadPdf, openPdf, type PdfDocument } from "./pdf-viewer";
-import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
+import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { usePinchZoom } from "./notebook/use-pinch-zoom";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import { stepZoom } from "@/lib/pinch-zoom";
@@ -166,6 +166,8 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
   const t = useT();
   const remembered = places.get(src);
   const [doc, setDoc] = useState<PdfDocument | null>(null);
+  // Pages not drawn yet in page 1's proportions (#728).
+  const placeholder = useFirstPageSize(doc);
   const [error, setError] = useState(false);
   const [zoom, setZoom] = useState(remembered?.zoom ?? 1);
   const [fitWidth, setFitWidth] = useState(400);
@@ -351,6 +353,7 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
           <div className="pdf-viewer-sheets" ref={pagesBox}>
             {Array.from({ length: doc.numPages }, (_, i) => (
               <ViewerPage
+                placeholder={placeholder}
                 key={i}
                 doc={doc}
                 number={i + 1}

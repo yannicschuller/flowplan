@@ -6703,6 +6703,7 @@
   "Keys are stored encrypted with AES-256-GCM, using a key in secrets.key in the data folder. This file is not part of the instance backup: after restoring on another server the API keys have to be entered again.": "Les clés sont stockées chiffrées avec AES-256-GCM, à l’aide d’une clé contenue dans secrets.key dans le dossier de données. Ce fichier ne fait pas partie de la sauvegarde de l’instance : après une restauration sur un autre serveur, les clés d’API doivent être saisies à nouveau.",
   "Keys for encrypted spaces. Only you know the passphrase and the recovery key – if both are lost, the data is lost.": "Clés des espaces chiffrés. Vous seul connaissez la phrase secrète et la clé de récupération – si les deux sont perdues, les données sont perdues.",
   "Keys from WEB_PUSH_PUBLIC_KEY and WEB_PUSH_PRIVATE_KEY.": "Clés issues de WEB_PUSH_PUBLIC_KEY et WEB_PUSH_PRIVATE_KEY.",
+  "Keys go to the preview now – Esc closes once you click beside it.": "Les touches vont maintenant à l’aperçu – Échap ferme dès que vous cliquez à côté.",
   "ki fragen frage antwort assistent chat ai ask question answer assistant": "ki fragen frage antwort assistent chat ai ask question answer assistant ia demander question réponse assistant",
   "ki karteikarten lernen generieren vorschlagen pdf ai flashcards generate cards quiz": "ki karteikarten lernen generieren vorschlagen pdf ia fiches générer cartes quiz réviser",
   "Kickoff notes": "Notes de lancement",

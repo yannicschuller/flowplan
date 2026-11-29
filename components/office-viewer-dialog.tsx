@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CaretLeft, CaretRight, DownloadSimple, FileDoc, FilePpt, ImageBroken, Info, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { useViewerDialog } from "./use-viewer-dialog";
 import { localeTag } from "@/lib/i18n";
 import { isPresentationKind, listNumbers, officeImageUrl, officeKindOf, officePreviewUrl, type OfficeBlock, type OfficePreview } from "@/lib/office-files";
 import "@/app/viewer3d.css";
@@ -99,7 +100,6 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
   const [state, setState] = useState<State>({ status: "loading" });
   const [index, setIndex] = useState(0);
   const [notesOpen, setNotesOpen] = useState(false);
-  const dialog = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const outline = useRef<HTMLElement>(null);
 
@@ -126,34 +126,21 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
   const goRef = useRef({ go, index, count });
   goRef.current = { go, index, count };
 
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (event.key === "Escape") return closeRef.current();
-      const { go, index, count } = goRef.current;
-      if (!count) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest?.("input, textarea, select, [contenteditable=true]")) return;
-      const step = ({ ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 } as Record<string, number>)[event.key];
-      if (event.key === "Home") go(0);
-      else if (event.key === "End") go(count - 1);
-      else if (step) go(index + step);
-      else return;
-      event.preventDefault();
-    };
-    document.addEventListener("keydown", key);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", key);
-      document.body.style.overflow = previous;
-      opener?.focus?.();
-    };
-  }, []);
+  // Keys, focus in and back to the opener, the page held (#727).
+  const dialog = useViewerDialog((event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "Escape") return onClose();
+    const { go, index, count } = goRef.current;
+    if (!count) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.("input, textarea, select, [contenteditable=true]")) return;
+    const step = ({ ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 } as Record<string, number>)[event.key];
+    if (event.key === "Home") go(0);
+    else if (event.key === "End") go(count - 1);
+    else if (step) go(index + step);
+    else return;
+    event.preventDefault();
+  });
   // A new slide starts at its top, and its entry in the list stays in view.
   useEffect(() => {
     if (scroller.current) scroller.current.scrollTop = 0;
@@ -195,7 +182,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
         </span>
       </header>
       {data && (
-        <p className="office-viewer-note">
+        <p className="viewer3d-note office-viewer-note">
           <Info size={16} aria-hidden />
           <span>
             {t("Inhaltsvorschau – nicht das genaue Layout. Das Original bekommst du mit dem Download.", "Content preview – not the exact layout. Download the file for the original.")}
@@ -251,7 +238,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
           </p>
         )}
         {state.status !== "loading" && state.status !== "ready" && (
-          <div className="viewer3d-message is-error office-viewer-problem" role="alert">
+          <div className="viewer3d-message is-error viewer3d-problem" role="alert">
             <p>
               {state.status === "large"
                 ? t("Die Datei ist zu groß für die Vorschau. Du kannst sie herunterladen.", "The file is too large for the preview. You can download it.")

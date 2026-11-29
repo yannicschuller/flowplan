@@ -4,34 +4,8 @@
    slide (taller when its text needs it), the list of slides beside it on
    wide screens, the pager below. A text document: one scrolling page.
    List levels are classes (office-level-0 … 8), never style attributes. */
-.office-viewer:focus {
-  outline: none;
-}
-.office-viewer-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 7px 16px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--secondary);
-  font-size: 13px;
-  line-height: 1.4;
-}
-.office-viewer-note svg {
-  flex-shrink: 0;
-}
 .office-viewer-stage {
   background: var(--bg);
-}
-.office-viewer-problem {
-  flex-direction: column;
-  gap: 14px;
-}
-.office-viewer-problem p {
-  max-width: 420px;
-  margin: 0;
 }
 
 .office-slides {
@@ -309,10 +283,6 @@
   }
 }
 @media (max-width: 600px) {
-  .office-viewer-note {
-    padding: 6px 12px;
-    font-size: 12px;
-  }
   .office-scroll {
     padding: 14px 12px 24px;
   }
@@ -345,7 +315,6 @@
   }
   .office-pager {
     min-height: 52px;
-    padding-bottom: env(safe-area-inset-bottom);
   }
   .office-pager .viewer3d-tool {
     min-width: 44px;

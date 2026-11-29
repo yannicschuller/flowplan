@@ -8,10 +8,11 @@
 // in text being edited only with ⌘/Ctrl. An .xls is only downloaded.
 import { Suspense, lazy, useEffect, useState } from "react";
 import { loadView } from "@/components/view-fallback";
+import { ViewerLoading } from "@/components/viewer-state";
 import { isPreviewableSheet } from "@/lib/sheet-files";
 import { fileLink } from "./pdf-viewer";
 
-const SheetViewerDialog = lazy(() => loadView(() => import("./sheet-viewer-dialog")));
+const SheetViewerDialog = lazy(() => loadView(() => import("./sheet-viewer-dialog"), { viewer: true }));
 const EVENT = "flowplan:sheet";
 
 export function openSheet(src: string, title: string) {
@@ -49,7 +50,7 @@ export function SheetViewerHost() {
   }, []);
   if (!open) return null;
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
       <SheetViewerDialog key={open.n} src={open.src} title={open.title} onClose={() => setOpen(null)} />
     </Suspense>
   );

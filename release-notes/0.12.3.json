@@ -576,6 +576,30 @@
       "issues": [
         743
       ]
+    },
+    {
+      "de": "Datei-Viewer (PDF, Office, Tabelle, HTML, 3D, 2D) zeigen beim Laden sofort ihren Rahmen mit Ladeanzeige; lässt sich einer nicht laden (etwa offline), steht die Meldung mit „Erneut versuchen“ und Schließen gut sichtbar da. Ihre Leisten bleiben frei von Notch und Home-Indikator.",
+      "en": "File viewers (PDF, office, spreadsheet, HTML, 3D, 2D) show their frame with a spinner while they load; if one cannot load (offline, say), its message with “Try again” and a close button is on screen. Their bars keep clear of the notch and the home indicator.",
+      "issues": [
+        725,
+        721
+      ]
+    },
+    {
+      "de": "PDF-, 3D- und 2D-Viewer nehmen beim Öffnen den Tastaturfokus und geben ihn beim Schließen zurück. Escape schließt die HTML-Vorschau auch nach einem Klick hinein, die Leiste der Tabellenvorschau springt beim Blattwechsel nicht mehr, und die Bildansicht achtet auf die sicheren Bereiche.",
+      "en": "The PDF, 3D and 2D viewers take keyboard focus when they open and give it back when they close. Escape closes the HTML preview after a click into it too, the spreadsheet preview’s toolbar no longer jumps between sheets, and the image view keeps to the safe areas.",
+      "issues": [
+        727,
+        731
+      ]
+    },
+    {
+      "de": "PDF-Viewer: ⌘/Strg+S speichert nur noch ungesicherte Anmerkungen – keine leeren Versionen und keine Fehlermeldung mehr beim bloßen Lesen. Die Seiten passen sich der Breite auch an, wenn die Bildlaufleiste erscheint, und der Sprung zu einer Seite landet auf der richtigen.",
+      "en": "PDF viewer: ⌘/Ctrl+S saves only unsaved annotations – no more empty versions or error message when just reading. Pages fit the width also once the scrollbar appears, and jumping to a page lands on the right one.",
+      "issues": [
+        723,
+        728
+      ]
     }
   ]
 }
