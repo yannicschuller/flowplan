@@ -103,6 +103,8 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   const editorA = alice.page.locator(".e2ee-editor");
   await expect(editorA).toBeVisible({ timeout: 20000 });
   await expect(alice.page.locator(".e2ee-badge")).toBeVisible();
+  // The lock in the page's bar is announced, not only shown (#773).
+  await expect(alice.page.getByRole("img", { name: "Ende-zu-Ende-verschlüsselt" })).toBeVisible();
   // No share button, no comments: encrypted pages only list members.
   await expect(alice.page.locator(".share-button")).toHaveText(/Mitglieder/);
   await editorA.click();

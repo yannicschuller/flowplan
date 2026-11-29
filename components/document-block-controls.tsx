@@ -2343,7 +2343,7 @@ export function DocumentBlockControls({
       >
         {children}
         {editor?.isEditable && (
-          <div className={`block-handle-layer${handlesAlways ? " always-handles" : ""}${selecting ? " selecting-blocks" : ""}`} aria-label={t("Blockgriffe", "Block handles")}>
+          <div className={`block-handle-layer${handlesAlways ? " always-handles" : ""}${selecting ? " selecting-blocks" : ""}`} role="group" aria-label={t("Blockgriffe", "Block handles")}>
             {/* Takes the focus while blocks are chosen (#237): the keys act on
                 them; screen readers hear how many and what the keys do. */}
             <div

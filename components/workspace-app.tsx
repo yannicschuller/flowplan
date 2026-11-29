@@ -5581,8 +5581,8 @@ export default function WorkspaceApp({
                 </button>
               )}
               {data.encrypted && (
-                <span className="e2ee-page-lock" title={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")} aria-label={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")}>
-                  <LockKey size={18} weight="fill" />
+                <span className="e2ee-page-lock" role="img" title={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")} aria-label={t("Ende-zu-Ende-verschlüsselt", "End-to-end encrypted")}>
+                  <LockKey size={18} weight="fill" aria-hidden="true" />
                 </span>
               )}
               <ReadersButton readers={data.readers || []} />

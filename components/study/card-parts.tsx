@@ -36,8 +36,11 @@ function ClozeText({ text, formatted, n, reveal }: { text: string; formatted?: b
             {plainOrInline(s.answer, formatted)}
           </mark>
         ) : (
-          <span key={i} className="cloze-gap" aria-label={s.hint ? t(`Lücke: ${s.hint}`, `Gap: ${s.hint}`) : t("Lücke", "Gap")}>
-            [{s.hint || "…"}]
+          // A span's aria-label is not read (#773): the brackets are for the
+          // eyes, a screen reader hears "Gap: hint".
+          <span key={i} className="cloze-gap">
+            <span aria-hidden="true">[{s.hint || "…"}]</span>
+            <span className="sr-only">{s.hint ? t(`Lücke: ${s.hint}`, `Gap: ${s.hint}`) : t("Lücke", "Gap")}</span>
           </span>
         ),
       )}

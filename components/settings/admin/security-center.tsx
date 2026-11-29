@@ -36,6 +36,8 @@ type Question = string | { text: string; confirm: string };
 
 const URL = "/api/admin/security";
 const tone = (severity: string): Tone => (severity === "critical" ? "error" : severity === "warn" ? "warn" : "ok");
+// The severity of an event in words: its dot is only a colour (#773).
+const severityName = (severity: string, t: T) => (severity === "critical" ? t("Kritisch", "Critical") : severity === "warn" ? t("Warnung", "Warning") : t("Info", "Info"));
 
 export default function SecurityCenterSection() {
   const t = useT();
@@ -688,7 +690,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
             {events.map((e) => (
               <li key={e.id}>
                 <time dateTime={new Date(e.at).toISOString()}>{clock(e.at)}</time>
-                <i className={`security-dot ${e.severity}`} aria-label={e.severity} />
+                <i className={`security-dot ${e.severity}`} role="img" aria-label={severityName(e.severity, t)} />
                 <span>
                   <b>{kindTitle(e.kind, t)}</b>
                   <small className="muted">{[person(e.actor) || e.subject, e.network, e.country, e.device, e.detail].filter(Boolean).join(" · ")}</small>
@@ -882,7 +884,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
             primary: true,
             render: (e) => (
               <span className="security-event-kind">
-                <i className={`security-dot ${e.severity}`} aria-label={e.severity} />
+                <i className={`security-dot ${e.severity}`} role="img" aria-label={severityName(e.severity, t)} />
                 {kindTitle(e.kind, t)}
               </span>
             ),

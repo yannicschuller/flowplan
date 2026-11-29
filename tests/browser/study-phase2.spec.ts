@@ -108,7 +108,9 @@ test("cloze, typed and multiple choice cards in the focus mode", async ({ page }
   await expect(page.locator(".study-deck")).toContainText("2 Karten");
   await page.getByRole("button", { name: "Lernen starten" }).click();
   const focus = page.getByRole("dialog", { name: /^Lernen: / });
-  await expect(focus.locator(".study-front .cloze-gap")).toHaveText("[…]");
+  await expect(focus.locator(".study-front .cloze-gap [aria-hidden]")).toHaveText("[…]");
+  // Screen readers hear the gap as such, not the brackets (#773).
+  await expect(focus.locator(".study-front .cloze-gap .sr-only")).toHaveText("Lücke");
   await expect(focus.locator(".study-front")).toContainText("ist die Hauptstadt von Spanien");
   await expect(focus.locator(".study-front")).not.toContainText("Madrid");
   await focus.getByRole("button", { name: /^Antwort zeigen/ }).click();

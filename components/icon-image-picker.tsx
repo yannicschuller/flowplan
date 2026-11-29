@@ -2,7 +2,8 @@
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { needsConnection } from "./ui";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
+import { columnsFromTops, nextGridIndex } from "@/lib/menu-keys";
 import { imageAccept, type PageImage } from "@/lib/page-appearance";
 import { compressImage } from "@/lib/image-compress";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
@@ -27,6 +28,24 @@ export function IconImagePicker({
   const all = [
     ...new Map([...uploads, ...images].map((i) => [i.url, i])).values(),
   ];
+  // Roving focus (#771): one option is in the tab order – the chosen
+  // image, else the first; the arrow keys move in the grid (Up and Down by
+  // a row), Home and End to the first and last, Enter and Space choose (the
+  // options are buttons). Escape closes the dialog around it as before.
+  const grid = useRef<HTMLDivElement | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const chosen = all.findIndex((i) => i.url === current);
+  const at = Math.max(0, focused ? all.findIndex((i) => i.url === focused) : chosen);
+  function move(event: KeyboardEvent<HTMLDivElement>) {
+    const options = [...(grid.current?.querySelectorAll<HTMLButtonElement>("[role='option']") ?? [])];
+    const from = options.indexOf(document.activeElement as HTMLButtonElement);
+    const columns = columnsFromTops(options.map((o) => o.offsetTop));
+    const next = nextGridIndex(event.key, from < 0 ? at : from, options.length, columns);
+    if (next === null) return;
+    event.preventDefault();
+    options[next]?.focus();
+    setFocused(all[next]?.url ?? null);
+  }
   async function choose(url: string) {
     setBusy(true);
     setError("");
@@ -85,13 +104,18 @@ export function IconImagePicker({
       {all.length > 0 && (
         <div
           className="icon-image-grid"
+          ref={grid}
           role="listbox"
           aria-label={t("Bilder dieser Seite", "Images on this page")}
+          onKeyDown={move}
         >
-          {all.map((image) => (
+          {all.map((image, n) => (
             <button
               key={image.url}
+              type="button"
               role="option"
+              tabIndex={n === at ? 0 : -1}
+              onFocus={() => setFocused(image.url)}
               aria-selected={current === image.url}
               aria-label={t(`${image.name} als Seitensymbol`, `${image.name} as page icon`)}
               disabled={busy}

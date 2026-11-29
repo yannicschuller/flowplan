@@ -199,6 +199,7 @@ import { HIGHLIGHTER_COLORS, loadPenSettings, savePenSettings, strokeProps, type
 import { ownColorProps, ownColorSet, ownColorsFor, withOwnColors, type OwnColorProp } from "@/lib/whiteboard-own-colors";
 import { FoldButton, useFrameFolding } from "./frame-collapse";
 import { BoardColorPicker } from "./board-color-picker";
+import { focusMenu, useMenuKeys } from "../menu-keys";
 import { PenLookControls, PenOptions } from "./pen-options";
 import { setWhiteboardCanvasLocal, useDarkCanvas, useDarkTheme, whiteboardCanvas } from "@/lib/whiteboard-canvas-pref-client";
 
@@ -543,7 +544,29 @@ export default function Whiteboard({
   const penColor = penSettings[penSettings.mode].color,
     penWidth = penSettings[penSettings.mode].width;
   const plusButton = useRef<HTMLButtonElement>(null),
-    moderationButton = useRef<HTMLButtonElement>(null);
+    moderationButton = useRef<HTMLButtonElement>(null),
+    arrangeButton = useRef<HTMLButtonElement>(null),
+    shapeButton = useRef<HTMLButtonElement>(null);
+  // The arrange menu and the shapes take the arrow keys, Home and End;
+  // Escape closes them and goes back to their button (#770). The shapes
+  // also open by the shortcut while drawing: they take the focus only when
+  // opened from their button (shapeFocus), and stay open on a press on the
+  // board, as the other tool options do.
+  const arrangeMenu = useMenuKeys<HTMLSpanElement>({ open: arrangeOpen, close: () => setArrangeOpen(false), trigger: arrangeButton, orientation: "both" });
+  const arrangeMenuRef = useCallback(
+    (node: HTMLSpanElement | null) => {
+      arrangeMenu.ref.current = node;
+      fitBarMenu(node);
+    },
+    [arrangeMenu.ref],
+  );
+  const shapeMenuOpen = editable && tool === "shape" && menuFor === "shape";
+  const shapeMenu = useMenuKeys<HTMLDivElement>({ open: shapeMenuOpen, close: () => setMenuFor(null), trigger: shapeButton, orientation: "both", autoFocus: false, dismissOnOutside: false });
+  const shapeFocus = useRef(false);
+  useEffect(() => {
+    if (shapeMenuOpen && shapeFocus.current) focusMenu(shapeMenu.ref.current);
+    shapeFocus.current = false;
+  }, [shapeMenuOpen, shapeMenu.ref]);
   const [diagram, setDiagram] = useState<DiagramPanel | null>(null);
   // The right-docked panels (#722): frames (components/whiteboard/
   // board-extras.tsx), the libraries (diagram) and planning poker
@@ -3318,7 +3341,9 @@ export default function Whiteboard({
               <span className="wb-sep" />
               <span className="wb-arrange">
                 <button
+                  ref={arrangeButton}
                   aria-label={t("Anordnen", "Arrange")}
+                  aria-haspopup="menu"
                   aria-expanded={arrangeOpen}
                   title={t("Ausrichten, verteilen, stapeln, gruppieren", "Align, distribute, stack, group")}
                   onClick={() => setArrangeOpen(!arrangeOpen)}
@@ -3326,7 +3351,7 @@ export default function Whiteboard({
                   <Rows size={16} /> {t("Anordnen", "Arrange")}
                 </button>
                 {arrangeOpen && (
-                  <span ref={fitBarMenu} className="wb-arrange-menu" role="menu">
+                  <span ref={arrangeMenuRef} className="wb-arrange-menu" role="menu" aria-label={t("Anordnen", "Arrange")} onKeyDown={arrangeMenu.onKeyDown}>
                     <small>{t("Ausrichten", "Align")}</small>
                     <span className="wb-arrange-row">
                       <button role="menuitem" title={t("Links", "Left")} aria-label={t("Links ausrichten", "Align left")} onClick={() => arrange("left")}><AlignLeft size={16} /></button>
@@ -3615,10 +3640,15 @@ export default function Whiteboard({
         key={key}
         className={`${TOOL_MENUS.has(key) ? "wb-has-menu" : ""}${tool === key ? " active" : ""}`.trim() || undefined}
         aria-pressed={tool === key}
+        ref={key === "shape" ? shapeButton : undefined}
+        aria-haspopup={key === "shape" && editable ? "menu" : undefined}
         aria-expanded={TOOL_MENUS.has(key) ? tool === key && toolMenu : undefined}
         aria-label={label}
         title={`${label} (${shortcut})`}
-        onClick={() => pickTool(key)}
+        onClick={() => {
+          if (key === "shape") shapeFocus.current = true;
+          pickTool(key);
+        }}
       >
         {icon}
       </button>
@@ -4945,10 +4975,12 @@ export default function Whiteboard({
       )}
       {editable && tool === "shape" && toolMenu && (
         <div
+          ref={shapeMenu.ref}
           className="wb-shape-menu"
           role="menu"
           aria-label={t("Formen", "Shapes")}
           onPointerDown={(e) => e.stopPropagation()}
+          onKeyDown={shapeMenu.onKeyDown}
         >
           {shapeKinds.map((k) => (
             <button
@@ -4990,6 +5022,7 @@ export default function Whiteboard({
       {editable && tool === "sticky" && toolMenu && (
         <div
           className="wb-shape-menu"
+          role="group"
           aria-label={t("Zettelfarbe", "Note colour")}
           onPointerDown={(e) => e.stopPropagation()}
         >
@@ -5006,7 +5039,7 @@ export default function Whiteboard({
         </div>
       )}
       {editable && tool === "stamp" && toolMenu && (
-        <div className="wb-shape-menu" aria-label={t("Stempel wählen", "Choose stamp")} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="wb-shape-menu" role="group" aria-label={t("Stempel wählen", "Choose stamp")} onPointerDown={(e) => e.stopPropagation()}>
           {stampChoices.map((c) => (
             <button
               key={c}
@@ -5022,7 +5055,7 @@ export default function Whiteboard({
         </div>
       )}
       {editable && tool === "pen" && toolMenu && (
-        <div className="wb-shape-menu wb-pen-menu" aria-label={t("Stift", "Pen")} onPointerDown={(e) => e.stopPropagation()}>
+        <div className="wb-shape-menu wb-pen-menu" role="group" aria-label={t("Stift", "Pen")} onPointerDown={(e) => e.stopPropagation()}>
           {drawSwitch}
           {/* Pen or highlighter, colour, width and opacity (#455). */}
           <PenOptions

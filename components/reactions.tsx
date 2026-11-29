@@ -2,7 +2,7 @@
 // Emoji reactions under a comment (or on a block): existing reactions as
 // buttons, and a small picker with frequent emojis.
 import { useT } from "./i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Smiley } from "@phosphor-icons/react";
 import type { Reaction } from "@/lib/types";
 
@@ -21,6 +21,18 @@ export function Reactions({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement | null>(null);
+  const button = useRef<HTMLButtonElement | null>(null);
+  // As the Disclosure in ai-ask.tsx: a pointer down anywhere else closes the
+  // picker (#752).
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
   return (
     <div className="reactions">
       {reactions.map((r) => (
@@ -37,8 +49,24 @@ export function Reactions({
           {r.emoji} {r.count}
         </button>
       ))}
-      <span className="reaction-add">
+      <span
+        ref={wrap}
+        className="reaction-add"
+        // data-layer: inside a record's dialog, Escape closes the picker
+        // first, not the dialog (components/layer-host.ts).
+        data-layer={open ? "" : undefined}
+        onKeyDown={(e) => {
+          // Escape closes the picker and returns to the smiley, without
+          // closing the comment panel or dialog around it.
+          if (e.key !== "Escape" || !open) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setOpen(false);
+          button.current?.focus();
+        }}
+      >
         <button
+          ref={button}
           type="button"
           className="icon-button"
           aria-label={label ?? t("Reaktion hinzufügen", "Add reaction")}

@@ -96,7 +96,7 @@ export function PresenterView({ deckId }: { deckId: string }) {
     <main className="presenter-view">
       <header className="presenter-header">
         <h1>{deck.title}</h1>
-        <span className="presenter-time" aria-label={t("Verstrichene Zeit", "Elapsed time")}>
+        <span className="presenter-time" role="timer" aria-label={t("Verstrichene Zeit", "Elapsed time")}>
           <Timer size={16} aria-hidden="true" />
           {clock}
         </span>

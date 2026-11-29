@@ -517,7 +517,9 @@ function InboxWidget({ widget, config }: Props<"inbox">) {
             >
               <ChatCircle size={16} aria-hidden />
               <span>
-                {!n.read_at && <span className="unread-dot" aria-label={t("Ungelesen", "Unread")} />}
+                {/* The dot for the eyes, the word for screen readers (#773). */}
+                {!n.read_at && <span className="unread-dot" aria-hidden="true" />}
+                {!n.read_at && <span className="sr-only">{t("Ungelesen", "Unread")} </span>}
                 {(() => {
                   // The inbox's line, short.
                   const line = notificationLine(n, t, env.boot.members, serverMessage);
