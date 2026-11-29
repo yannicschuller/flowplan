@@ -291,7 +291,9 @@ async function completedThatDay(user: Identity, day: Page, settings: JournalSett
 // tracker value or place, title and icon as created (spaces and capitals
 // aside), no cover, lock or publication, no files, comments, sub pages,
 // favourites, sharing or links from other pages, and nothing under "An
-// diesem Tag erledigt" as `user` sees it in `zone`. A task written on the
+// diesem Tag erledigt" as `user` sees it in `zone` – that list keeps a day
+// only with the journal's "Tage mit erledigten Aufgaben behalten" on
+// (option `keepCompleted`, off by default). A task written on the
 // day that moved on to a later one leaves nothing behind there (copied on,
 // its original stays, and so does the day). `settings`: the journal's,
 // read once for all its days.
@@ -339,7 +341,7 @@ export async function emptyJournalDay(user: Identity, day: Page, today: string, 
   const daily = new Set((await flatMapAsync(templates, async (nodes) => [...await templateTaskTexts(day.parent_id!, nodes)])).map(readableText));
   if (openTasks(doc).some((task) => !daily.has(readableText(task.textContent)))) return false;
   const own = hasOwnEntry(doc, day.journal_date) && !(await someAsync(templates, async (nodes) => await onlyTemplate(day.parent_id!, doc, day.journal_date!, nodes)));
-  return !own && !(await completedThatDay(user, day, settings, zone));
+  return !own && !(settings.options.keepCompleted && await completedThatDay(user, day, settings, zone));
 }
 // "Leere Tage suchen": the journal's empty days (emptyJournalDay), with "An
 // diesem Tag erledigt" as `user` sees it in `zone`.
