@@ -54,5 +54,15 @@ test("a done task reworded in the editor stays under â€œAn diesem Tag erledigtâ€
   // The day shows it.
   await open(page, dayId);
   await expect(page.locator(".journal-completed")).toContainText(`Angebot ${stamp} und nachfassen`);
+  // The filter sits beside the heading, not in it (#743): the heading's
+  // name is the title and the count, the radiogroup has its own label.
+  const section = page.getByRole("region", { name: "An diesem Tag erledigt" });
+  const heading = section.getByRole("heading", { level: 3 });
+  await expect(heading).toHaveAccessibleName(/^An diesem Tag erledigt \d+$/);
+  await expect(heading.getByRole("radiogroup")).toHaveCount(0);
+  const filter = section.getByRole("radiogroup", { name: "Erledigtes" });
+  await expect(filter.getByRole("radio")).toHaveCount(2);
+  await filter.locator("label", { hasText: "Nur meine" }).click();
+  await expect(filter.getByRole("radio", { name: "Nur meine" })).toBeChecked();
   expect(errors).toEqual([]);
 });

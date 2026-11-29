@@ -602,11 +602,39 @@ function NotesWidget({ widget, config }: Props<"notes">) {
   const [saved, setSaved] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const typing = useRef(false);
+  // The text typed since the last save (null: nothing pending). Saved when
+  // the debounce runs out, on blur, when the tab is hidden and when the
+  // widget goes away (#741: a layout or view switch without a blur lost it).
+  const pending = useRef<string | null>(null);
+  const envRef = useRef(env);
+  envRef.current = env;
+  const flush = useRef(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const value = pending.current;
+    if (value === null) return false;
+    pending.current = null;
+    envRef.current.saveNote(widget.id, value);
+    typing.current = false;
+    return true;
+  });
   // Another device saved meanwhile: shown unless typing here.
   useEffect(() => {
     if (!typing.current) setText(config.text);
   }, [config.text]);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  useEffect(() => {
+    const save = flush.current;
+    const hidden = () => {
+      if (document.visibilityState === "hidden" && save()) setSaved(true);
+    };
+    document.addEventListener("visibilitychange", hidden);
+    window.addEventListener("pagehide", save);
+    return () => {
+      document.removeEventListener("visibilitychange", hidden);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, []);
   return (
     <>
       <Heading widget={widget}>
@@ -625,19 +653,14 @@ function NotesWidget({ widget, config }: Props<"notes">) {
           setText(value);
           setSaved(false);
           typing.current = true;
+          pending.current = value;
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => {
-            env.saveNote(widget.id, value);
-            typing.current = false;
-            setSaved(true);
+            if (flush.current()) setSaved(true);
           }, 700);
         }}
         onBlur={() => {
-          if (!timer.current || saved) return;
-          clearTimeout(timer.current);
-          env.saveNote(widget.id, text);
-          typing.current = false;
-          setSaved(true);
+          if (flush.current()) setSaved(true);
         }}
       />
     </>

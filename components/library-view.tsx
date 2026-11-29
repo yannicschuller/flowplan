@@ -9,7 +9,7 @@
 // to the space. Loaded when a library opens.
 import { useEffect, useId, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowLeft, BookOpen, Books, CaretRight, GearSix, MagnifyingGlass, PencilSimple, Plus, UsersThree, WarningCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { PageIcon } from "./ui";
 import { CoverFrame } from "./cover-frame";
@@ -616,25 +616,58 @@ function LibrarySearch({
   );
 }
 
+// A search that failed (#735): a server error, an expired session or no
+// connection – not the same as "nothing found", and it can be tried again.
+export function SearchFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  return (
+    <div className="library-search-failed" role="alert">
+      <WarningCircle size={18} aria-hidden="true" />
+      <p>
+        {offline
+          ? t("Die Suche hat nicht geklappt – du bist offline.", "Search failed – you're offline.")
+          : t("Die Suche hat nicht geklappt.", "Search failed.")}
+      </p>
+      <button type="button" className="button" onClick={onRetry}>
+        <ArrowClockwise size={14} aria-hidden="true" /> {t("Erneut versuchen", "Try again")}
+      </button>
+    </div>
+  );
+}
+
 function SearchResults({ workspaceId, spaceId, query }: { workspaceId: string; spaceId: string; query: string }) {
   const t = useT();
   const [hits, setHits] = useState<Hit[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setHits(null);
+    setFailed(false);
     const timer = setTimeout(() => {
       fetch(`/api/search?${new URLSearchParams({ workspace: workspaceId, q: query.trim(), space: spaceId, days: "0" })}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : []))
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
         .then((list: Hit[]) => setHits(Array.isArray(list) ? list : []))
         .catch(() => {
-          if (!controller.signal.aborted) setHits([]);
+          // An abort is a newer query (or leaving), not a failure.
+          if (!controller.signal.aborted) setFailed(true);
         });
-    }, 200);
+    }, attempt ? 0 : 200);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [workspaceId, spaceId, query]);
+  }, [workspaceId, spaceId, query, attempt]);
+  if (failed)
+    return (
+      <section className="library-results" aria-label={t("Suchergebnisse", "Search results")}>
+        <SearchFailed onRetry={() => setAttempt((n) => n + 1)} />
+      </section>
+    );
   return (
     <section className="library-results" aria-label={t("Suchergebnisse", "Search results")} aria-busy={hits === null}>
       <p className="sr-only" role="status">

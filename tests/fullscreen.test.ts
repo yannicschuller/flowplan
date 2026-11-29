@@ -2,7 +2,7 @@
 // nothing or throws, a refused promise, an element no longer in the document.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { enterFullscreen, leaveFullscreen } from "../lib/fullscreen";
+import { enterFullscreen, exitAnyFullscreen, fullscreenElement, leaveFullscreen, requestFullscreen } from "../lib/fullscreen";
 
 const element = (requestFullscreen: () => unknown, isConnected = true) => ({ isConnected, requestFullscreen }) as unknown as Element;
 
@@ -36,6 +36,42 @@ test("leaving full screen only when something is full screen, and never throwing
     g.document = { fullscreenElement: {}, exitFullscreen: () => { calls++; throw new Error("no"); } };
     leaveFullscreen();
     assert.equal(calls, 2);
+  } finally {
+    g.document = before;
+  }
+});
+
+test("requestFullscreen reports a grant only once the browser granted it (#730)", async () => {
+  // Granted.
+  assert.equal(await requestFullscreen(element(() => Promise.resolve())), true);
+  // Refused, thrown, or nothing returned (old webkit, extension wrappers): no grant.
+  assert.equal(await requestFullscreen(element(() => Promise.reject(new TypeError("Permissions check failed")))), false);
+  assert.equal(await requestFullscreen(element(() => { throw new Error("no"); })), false);
+  assert.equal(await requestFullscreen(element(() => undefined)), false);
+  // Not in the document, or nothing to call.
+  assert.equal(await requestFullscreen(element(() => Promise.resolve(), false)), false);
+  assert.equal(await requestFullscreen(null), false);
+  // The webkit-prefixed call where the standard one is missing.
+  let webkit = 0;
+  const old = { isConnected: true, webkitRequestFullscreen: () => { webkit++; return Promise.resolve(); } } as unknown as Element;
+  assert.equal(await requestFullscreen(old), true);
+  assert.equal(webkit, 1);
+});
+
+test("fullscreenElement and exitAnyFullscreen know the webkit names", () => {
+  const g = globalThis as unknown as { document?: unknown };
+  const before = g.document;
+  let exits = 0;
+  try {
+    const el = {};
+    g.document = { fullscreenElement: null, webkitFullscreenElement: el, webkitExitFullscreen: () => void exits++ };
+    assert.equal(fullscreenElement(), el);
+    exitAnyFullscreen();
+    assert.equal(exits, 1);
+    g.document = { fullscreenElement: null, webkitFullscreenElement: null, webkitExitFullscreen: () => void exits++ };
+    assert.equal(fullscreenElement(), null);
+    exitAnyFullscreen();
+    assert.equal(exits, 1);
   } finally {
     g.document = before;
   }

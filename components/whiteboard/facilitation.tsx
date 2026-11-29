@@ -78,6 +78,9 @@ export type FacilitationOptions = {
   onError: (message: string) => void;
   // Guests of an edit link (#280): no facilitation at all.
   off?: boolean;
+  // Planning poker steps aside while another right-docked panel is open
+  // (#722, lib/whiteboard-dock.ts); the estimation goes on.
+  pokerHidden?: boolean;
 };
 
 export function useFacilitation(o: FacilitationOptions) {
@@ -546,7 +549,7 @@ export function useFacilitation(o: FacilitationOptions) {
           </form>
         </div>
       )}
-      {estimation && (
+      {estimation && !o.pokerHidden && (
         <section className="wb-poker" aria-label={t("Schätzen", "Estimate||action")} onPointerDown={(e) => e.stopPropagation()}>
           <header>
             <Cards size={16} aria-hidden="true" />
@@ -776,5 +779,5 @@ export function useFacilitation(o: FacilitationOptions) {
       )}
     </span>
   ) : null;
-  return { actions, world, overlay, selectionTools, timerSettings, timerControls };
+  return { actions, world, overlay, selectionTools, timerSettings, timerControls, estimating: !!estimation };
 }

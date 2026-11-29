@@ -1,20 +1,20 @@
 "use client";
 // Administration → Arbeitsbereiche: every workspace with its owners, members,
 // pages, storage used and its own quota (saved when the field is left). A
-// table on wide screens, a list on phones; PAGE_SIZE rows at a time.
+// table on wide screens, a list on phones; pages of 25, 50 or 100 rows with
+// the users' pager (#738).
 import { useState } from "react";
-import { CaretLeft, CaretRight, MagnifyingGlass, Stack } from "@phosphor-icons/react";
+import { MagnifyingGlass, Stack } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { EmptyState, ResponsiveTable, SaveState, useSaveState } from "../../settings-ui";
 import { useAdminData, type AdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { AdminStatus, FixLink, NumberInput } from "./parts";
+import { AdminStatus, FixLink, NumberInput, Pager } from "./parts";
 import { mb } from "./format";
 
 // From this share of its quota a workspace counts as nearly full (as the
 // tile and the storage alert).
 const NEARLY_FULL = 0.9;
-const PAGE_SIZE = 25;
 type Row = AdminData["workspaces"][number] & {
   bytes: number;
   quotaMb: number | null;
@@ -26,7 +26,8 @@ export default function WorkspacesSection() {
   const t = useT();
   const { data } = useAdminData();
   const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(1),
+    [perPage, setPerPage] = useState(25);
   if (!data) return <AdminLoading />;
   const rows: Row[] = data.workspaces.map((w) => {
     const usage = data.usage.find((u) => u.id === w.id);
@@ -49,9 +50,10 @@ export default function WorkspacesSection() {
       w.name.toLocaleLowerCase().includes(needle) ||
       w.owners.some((o) => o.name.toLocaleLowerCase().includes(needle) || (o.email || "").toLocaleLowerCase().includes(needle)),
   );
-  const pages = Math.max(1, Math.ceil(found.length / PAGE_SIZE));
-  const current = Math.min(page, pages - 1);
-  const shown = found.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE);
+  const pages = Math.max(1, Math.ceil(found.length / perPage));
+  const current = Math.min(page, pages);
+  const first = (current - 1) * perPage;
+  const shown = found.slice(first, first + perPage);
   const quota = data.metrics.defaultQuotaMb;
   return (
     <>
@@ -93,7 +95,7 @@ export default function WorkspacesSection() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setPage(0);
+                setPage(1);
               }}
             />
           </span>
@@ -183,22 +185,18 @@ export default function WorkspacesSection() {
             },
           ]}
         />
-        {pages > 1 && (
-          <nav className="admin-pager" aria-label={t("Seiten der Arbeitsbereiche", "Workspace pages")}>
-            <span className="muted">
-              {t(
-                `${current * PAGE_SIZE + 1}–${current * PAGE_SIZE + shown.length} von ${found.length}`,
-                `${current * PAGE_SIZE + 1}–${current * PAGE_SIZE + shown.length} of ${found.length}`,
-              )}
-            </span>
-            <button type="button" className="button" disabled={current === 0} onClick={() => setPage(current - 1)} aria-label={t("Vorherige Seite", "Previous page")}>
-              <CaretLeft size={14} aria-hidden />
-            </button>
-            <span className="admin-pager-page">{t(`Seite ${current + 1} von ${pages}`, `Page ${current + 1} of ${pages}`)}</span>
-            <button type="button" className="button" disabled={current >= pages - 1} onClick={() => setPage(current + 1)} aria-label={t("Nächste Seite", "Next page")}>
-              <CaretRight size={14} aria-hidden />
-            </button>
-          </nav>
+        {found.length > 0 && (
+          <Pager
+            total={found.length}
+            first={first}
+            shown={shown.length}
+            page={current}
+            pages={pages}
+            perPage={perPage}
+            label={t("Seiten der Arbeitsbereiche", "Workspace pages")}
+            onPage={setPage}
+            onPerPage={(n) => (setPerPage(n), setPage(1))}
+          />
         )}
       </section>
     </>

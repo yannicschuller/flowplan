@@ -118,6 +118,11 @@
   border-radius: 9px;
   background: var(--hover);
 }
+/* One option per row (the eraser kind): long labels such as "Nur
+   Textmarker" fit in every language (#730). */
+.ink-segmented.is-stacked {
+  grid-auto-flow: row;
+}
 .ink-toolbar .ink-segmented button {
   display: flex;
   gap: 8px;
@@ -418,7 +423,7 @@
 .ink-toolbar .ink-panel button.switch[aria-checked="true"]:hover:not(:disabled) {
   background: var(--blue);
 }
-.ink-panel-select {
+.fp-select.ink-panel-select {
   max-width: 132px;
   height: 32px;
   padding: 0 8px;

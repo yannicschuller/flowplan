@@ -850,7 +850,7 @@ export default function NotebookView({
 
   return (
     <FileSrcContext.Provider value={fileUrl}>
-    <div className={`notebook-view${thumbs ? " with-thumbs" : ""}${guest ? " is-guest" : ""}`}>
+    <div className={`notebook-view${thumbs ? " with-thumbs" : ""}`}>
       <div className="notebook-bar">
         {canEdit && <InkToolbar editor={editor} toolKeys page={current} label={t("Schreibwerkzeuge", "Writing tools")} />}
         <div className="notebook-controls" role="toolbar" aria-label={t("Notizbuch", "Notebook")}>

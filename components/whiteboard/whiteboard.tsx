@@ -1,6 +1,7 @@
 "use client";
 import { enterFullscreen, leaveFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { diagramDock, dockToKeep, type RightDock } from "@/lib/whiteboard-dock";
 import { serverMessage } from "@/lib/server-message";
 import { useStatusLabel, useT } from "../i18n";
 import {
@@ -544,6 +545,12 @@ export default function Whiteboard({
   const plusButton = useRef<HTMLButtonElement>(null),
     moderationButton = useRef<HTMLButtonElement>(null);
   const [diagram, setDiagram] = useState<DiagramPanel | null>(null);
+  // The right-docked panels (#722): frames (components/whiteboard/
+  // board-extras.tsx), the libraries (diagram) and planning poker
+  // (facilitation.tsx) – one at a time, see the layout effect below.
+  const [framesOpen, setFramesOpen] = useState(false),
+    [pokerHidden, setPokerHidden] = useState(false);
+  const docksBefore = useRef<RightDock[]>([]);
   const container = useRef<HTMLDivElement>(null),
     svg = useRef<SVGSVGElement>(null),
     gesture = useRef<Gesture | null>(null),
@@ -1345,6 +1352,7 @@ export default function Whiteboard({
       return { width: rect?.width || 800, height: rect?.height || 600 };
     },
     timerRunning: !!meta.timer?.endsAt && meta.timer.endsAt > now,
+    pokerHidden,
   });
   // A message on a comment pin; formatted ones carry their content (#455,
   // components/whiteboard/board-comment.tsx). Returns its id.
@@ -2960,8 +2968,28 @@ export default function Whiteboard({
     dock: layout.dock,
     templatesOpen,
     setTemplatesOpen,
+    framesOpen,
+    setFramesOpen,
     folding,
   });
+  // One right-docked panel at a time (#722): the one opened last stays,
+  // the others close. Planning poker runs for everyone and cannot be closed
+  // here, so it steps aside and comes back once no other panel is open.
+  const estimating = facilitation.estimating;
+  useLayoutEffect(() => {
+    const libraryDock = diagramDock(diagram?.kind);
+    const now: RightDock[] = [];
+    if (framesOpen) now.push("frames");
+    if (libraryDock) now.push(libraryDock);
+    if (estimating && !pokerHidden) now.push("poker");
+    const keep = dockToKeep(docksBefore.current, now);
+    docksBefore.current = now;
+    if (keep) {
+      if (keep !== "frames" && framesOpen) setFramesOpen(false);
+      if (libraryDock && keep !== libraryDock) setDiagram(null);
+      if (keep !== "poker" && estimating && !pokerHidden) setPokerHidden(true);
+    } else if (pokerHidden && (!estimating || (!framesOpen && !libraryDock))) setPokerHidden(false);
+  }, [framesOpen, diagram?.kind, estimating, pokerHidden]);
 
   // ---- rendering ----
   const frames = items.filter((i) => i.type === "frame"),

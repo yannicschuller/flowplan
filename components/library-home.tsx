@@ -13,7 +13,7 @@ import { useLocale, useT } from "./i18n";
 import { PageIcon } from "./ui";
 import { SpaceIcon } from "./space-appearance";
 import { relativeTime } from "./home/format";
-import { BookCard, Snippet, WhoCanSee } from "./library-view";
+import { BookCard, SearchFailed, Snippet, WhoCanSee } from "./library-view";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { pageLocationHash } from "@/lib/page-location";
 import { bookNavigation, libraryHash, libraryShelves, readingNow, type LibraryShelf } from "@/lib/library";
@@ -343,22 +343,35 @@ function GroupedResults({ workspaceId, query }: { workspaceId: string; query: st
   const t = useT();
   const [found, setFound] = useState<Found | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<Group>>(new Set());
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     setFound(null);
+    setFailed(false);
     const timer = setTimeout(() => {
       fetch(`/api/library/search?${new URLSearchParams({ workspace: workspaceId, q: query, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`, { signal: controller.signal })
-        .then((r) => (r.ok ? r.json() : null))
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
         .then((data: Found | null) => setFound(data && Array.isArray(data.books) ? data : { query, shelves: [], books: [], chapters: [], pages: [], total: { shelves: 0, books: 0, chapters: 0, pages: 0 } }))
         .catch(() => {
-          if (!controller.signal.aborted) setFound({ query, shelves: [], books: [], chapters: [], pages: [], total: { shelves: 0, books: 0, chapters: 0, pages: 0 } });
+          // An abort is a newer query (or leaving); anything else failed (#735).
+          if (!controller.signal.aborted) setFailed(true);
         });
-    }, 200);
+    }, attempt ? 0 : 200);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [workspaceId, query]);
+  }, [workspaceId, query, attempt]);
+  if (failed)
+    return (
+      <section className="library-results library-grouped" aria-label={t("Suchergebnisse", "Search results")}>
+        <SearchFailed onRetry={() => setAttempt((n) => n + 1)} />
+      </section>
+    );
   const all = found ? GROUPS.reduce((n, g) => n + found.total[g], 0) : 0;
   return (
     <section className="library-results library-grouped" aria-label={t("Suchergebnisse", "Search results")} aria-busy={found === null}>

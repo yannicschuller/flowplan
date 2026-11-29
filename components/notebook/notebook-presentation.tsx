@@ -26,14 +26,12 @@ import type { NotebookSheet } from "@/lib/notebook";
 import type { NotebookLinkTarget } from "@/lib/notebook-organize-model";
 import { pointerTrail, type TrailPoint } from "@/lib/notebook-pointer";
 import { shortcutLetter } from "@/lib/keymap";
+import { exitAnyFullscreen, fullscreenElement, requestFullscreen } from "@/lib/fullscreen";
 
 type Tool = "laser" | "marker" | "hand";
 type Stroke = { points: TrailPoint[]; ended: number | null };
 export const LASER_MS = 700;
 export const MARKER_MS = 3000;
-
-type FullscreenElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
-type FullscreenDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
 
 // Trails and fading strokes of one pointer (own or the presenter's).
 function usePointerInk() {
@@ -165,26 +163,35 @@ export function NotebookPresentation({
   }, [follow?.userId, onPoint]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Full screen ----
+  // Through lib/fullscreen.ts like the whiteboard (#533). Presenting ends
+  // with the browser's own Escape only after full screen was really granted
+  // (#730): the request is awaited, a refusal keeps the presentation in the
+  // window, and fullscreenchange tells what is full screen – not the call.
   useEffect(() => {
-    const el = root.current as FullscreenElement | null;
-    const d = document as FullscreenDocument;
+    const el = root.current;
     let entered = false;
-    try {
-      const request = el?.requestFullscreen?.bind(el) ?? el?.webkitRequestFullscreen?.bind(el);
-      const result = request?.();
-      if (result && typeof (result as Promise<void>).then === "function") (result as Promise<void>).then(() => (entered = true)).catch(() => {});
-      else if (request) entered = true;
-    } catch {}
+    let gone = false;
     const change = () => {
-      // Leaving full screen with the browser's own Escape ends presenting.
-      if (entered && !(d.fullscreenElement || d.webkitFullscreenElement)) onCloseRef.current();
+      const now = fullscreenElement();
+      if (el && now === el) entered = true;
+      else if (entered && !now) {
+        entered = false;
+        onCloseRef.current();
+      }
     };
     document.addEventListener("fullscreenchange", change);
     document.addEventListener("webkitfullscreenchange", change);
+    void requestFullscreen(el).then((granted) => {
+      if (!granted) return;
+      // Closed while the browser was still asking: leave again.
+      if (gone) return exitAnyFullscreen();
+      if (fullscreenElement() === el) entered = true;
+    });
     return () => {
+      gone = true;
       document.removeEventListener("fullscreenchange", change);
       document.removeEventListener("webkitfullscreenchange", change);
-      if (d.fullscreenElement || d.webkitFullscreenElement) void (d.exitFullscreen?.() ?? d.webkitExitFullscreen?.())?.catch?.(() => {});
+      exitAnyFullscreen();
     };
   }, []);
   const close = useCallback(() => onClose(sheetRef.current || start), [onClose, start]);

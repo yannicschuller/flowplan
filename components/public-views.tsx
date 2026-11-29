@@ -283,7 +283,7 @@ export async function PublicChart({
       : value.toLocaleString(tag, { maximumFractionDigits: 2 });
   const measure =
     config.aggregate === "count"
-      ? chartAggregates.count
+      ? t(chartAggregates.count)
       : t(`${chartAggregates[config.aggregate]} von ${fields.find((f) => f.id === config.yField)?.name || ""}`, `${t(chartAggregates[config.aggregate])} of ${fields.find((f) => f.id === config.yField)?.name || ""}`);
   // Flow diagrams (#427): the SVG (escaped text) and a table of the flows.
   if (config.kind === "flow") {

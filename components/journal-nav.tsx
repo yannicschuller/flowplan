@@ -9,7 +9,7 @@ import { CalendarBlank, CaretDown, CaretLeft, CaretRight, CalendarCheck } from "
 import { useT } from "./i18n";
 import { Collapse } from "./motion";
 import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
-import { monthGrid, neighbourDays, shiftDate, shiftMonth, type DayLike } from "@/lib/journal-nav";
+import { monthGrid, neighbourDays, shiftDate, shiftMonth, weekdayOrder, type DayLike } from "@/lib/journal-nav";
 
 export const monthLabel = new Intl.DateTimeFormat(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" });
 const longDate = new Intl.DateTimeFormat(LOCALE_TAG, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -268,8 +268,7 @@ function MonthPicker({
     e.preventDefault();
     e.stopPropagation();
   };
-  const names = t("Mo Di Mi Do Fr Sa So", "Mo Tu We Th Fr Sa Su").split(" ");
-  const weekdays = WEEK_START === "sunday" ? [names[6], ...names.slice(0, 6)] : names;
+  const weekdays = weekdayOrder(t("Mo Di Mi Do Fr Sa So", "Mo Tu We Th Fr Sa Su").split(" "), WEEK_START);
   return (
     <div
       ref={root}

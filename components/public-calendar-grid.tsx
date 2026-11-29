@@ -1,7 +1,8 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { ArrowsLeftRight } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 
 export type PublicCalendarEntry = {
@@ -16,6 +17,11 @@ const shift = (date: string, days: number) => {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+};
+// The visitor's own day (YYYY-MM-DD), in their time zone.
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const between = (a: string, b: string) =>
   Math.round(
@@ -52,7 +58,11 @@ export function PublicCalendarGrid({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [over, setOver] = useState<string | null>(null),
-    [moving, setMoving] = useState<PublicCalendarEntry | null>(null);
+    [moving, setMoving] = useState<PublicCalendarEntry | null>(null),
+    // Today is marked once in the browser (#740): the server does not know
+    // the visitor's time zone, and the marker must not differ on hydration.
+    [today, setToday] = useState("");
+  useEffect(() => setToday(localToday()), []);
   async function move(entry: PublicCalendarEntry, day: string) {
     if (entry.occurrence || day === entry.start) return;
     setBusy(true);
@@ -109,8 +119,9 @@ export function PublicCalendarGrid({
         {days.map((day) => (
           <div
             key={day}
-            className={`public-calendar-day${day.startsWith(month) ? "" : " outside"}${over === day ? " drop" : ""}`}
+            className={`public-calendar-day${day.startsWith(month) ? "" : " outside"}${over === day ? " drop" : ""}${day === today ? " calendar-today" : ""}`}
             data-day={day}
+            aria-current={day === today ? "date" : undefined}
             onDragOver={(e) => {
               if (!editable || busy) return;
               e.preventDefault();
@@ -150,11 +161,12 @@ export function PublicCalendarGrid({
                     <button
                       type="button"
                       className="public-calendar-move"
-                      aria-label={`${e.title} verschieben`}
+                      aria-label={t(`${e.title} verschieben`, `Move ${e.title}`)}
+                      title={t("Verschieben", "Move")}
                       disabled={busy}
                       onClick={() => setMoving(e)}
                     >
-                      ⇄
+                      <ArrowsLeftRight size={14} aria-hidden="true" />
                     </button>
                   )}
                 </span>
@@ -166,7 +178,7 @@ export function PublicCalendarGrid({
         <form
           className="public-calendar-dialog"
           role="dialog"
-          aria-label={`${moving.title} verschieben`}
+          aria-label={t(`${moving.title} verschieben`, `Move ${moving.title}`)}
           onSubmit={(e) => {
             e.preventDefault();
             const value = new FormData(e.currentTarget).get("day");

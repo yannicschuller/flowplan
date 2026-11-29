@@ -11016,6 +11016,8 @@
   "Search devices": "搜索设备",
   "Search devices, e.g. switch, PDU …": "搜索设备，例如交换机、PDU…",
   "Search emoji": "搜索表情符号",
+  "Search failed – you're offline.": "搜索失败——你当前处于离线状态。",
+  "Search failed.": "搜索失败。",
   "Search field": "搜索栏",
   "Search file name …": "搜索文件名…",
   "Search files": "搜索文件",

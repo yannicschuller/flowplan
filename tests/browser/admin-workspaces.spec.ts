@@ -38,9 +38,12 @@ test("workspaces show their owners and come in pages", async ({ page }, info) =>
   await page.goto("/#settings/instance/workspaces");
   const section = page.locator("section[aria-labelledby='admin-workspaces-title']");
   await expect(section).toBeVisible({ timeout: 30_000 });
-  const pager = section.getByRole("navigation", { name: "Seiten der Arbeitsbereiche" });
+  // The users' pager (#738): the count, numbered pages, the page size.
+  const pager = section.locator(".ux-pager");
+  const pages = pager.getByRole("navigation", { name: "Seiten der Arbeitsbereiche" });
   await expect(pager).toBeVisible();
   await expect(section.locator("tbody tr")).toHaveCount(25);
+  await expect(section.locator(".admin-pager, .admin-pager-page")).toHaveCount(0);
 
   // By the owner's address: only the 30 workspaces of this run, on two pages.
   await section.getByRole("searchbox", { name: "Arbeitsbereiche suchen" }).fill(`olga-${run}`);
@@ -49,10 +52,44 @@ test("workspaces show their owners and come in pages", async ({ page }, info) =>
   await expect(first).toContainText(`Bereich ${run} 00`);
   await expect(first).toContainText(`Olga Owner ${run}`);
   await expect(first).toContainText(`olga-${run}@example.test`);
-  await pager.getByRole("button", { name: "Nächste Seite" }).click();
+  await expect(pages.getByRole("button", { name: "Seite 1", exact: true })).toHaveAttribute("aria-current", "page");
+  await pages.getByRole("button", { name: "Nächste Seite" }).click();
   await expect(pager).toContainText("26–30 von 30");
   await expect(section.locator("tbody tr")).toHaveCount(5);
-  await expect(pager.getByRole("button", { name: "Nächste Seite" })).toBeDisabled();
-  await pager.getByRole("button", { name: "Vorherige Seite" }).click();
+  await expect(pages.getByRole("button", { name: "Seite 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(pages.getByRole("button", { name: "Nächste Seite" })).toBeDisabled();
+  await pages.getByRole("button", { name: "Seite 1", exact: true }).click();
   await expect(pager).toContainText("1–25 von 30");
+  // 50 per page: all 30 on one page, no page buttons.
+  await pager.getByRole("combobox", { name: "Einträge pro Seite" }).selectOption("50");
+  await expect(pager).toContainText("1–30 von 30");
+  await expect(section.locator("tbody tr")).toHaveCount(30);
+  await expect(pages).toHaveCount(0);
+});
+
+test("phone: the workspaces pager follows the users' mobile rules", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phone layout");
+  const run = randomBytes(3).toString("hex");
+  const d = db();
+  const owner = randomUUID();
+  d.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(owner, `ws-owner:${owner}`, `Paula Phone ${run}`, `paula-${run}@example.test`, Date.now());
+  for (let i = 0; i < 30; i++) {
+    const ws = randomUUID();
+    d.prepare("INSERT INTO workspaces(id,name) VALUES(?,?)").run(ws, `Handy ${run} ${String(i).padStart(2, "0")}`);
+    d.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)").run(ws, owner, "owner");
+  }
+  d.close();
+  await signInAdmin(page);
+  await page.goto("/#settings/instance/workspaces");
+  const section = page.locator("section[aria-labelledby='admin-workspaces-title']");
+  await expect(section).toBeVisible({ timeout: 30_000 });
+  await section.getByRole("searchbox", { name: "Arbeitsbereiche suchen" }).fill(`paula-${run}`);
+  const pager = section.locator(".ux-pager");
+  await expect(pager).toContainText("1–25 von 30");
+  // Touch-sized page buttons, nothing wider than the screen.
+  const next = pager.getByRole("button", { name: "Nächste Seite" });
+  expect((await next.boundingBox())!.height).toBeGreaterThanOrEqual(39);
+  const width = page.viewportSize()!.width;
+  const box = (await pager.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
 });

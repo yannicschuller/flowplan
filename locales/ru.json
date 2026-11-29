@@ -11016,6 +11016,8 @@
   "Search devices": "Найти устройства",
   "Search devices, e.g. switch, PDU …": "Найти устройства, например switch, PDU…",
   "Search emoji": "Найти эмодзи",
+  "Search failed – you're offline.": "Поиск не удался – вы офлайн.",
+  "Search failed.": "Поиск не удался.",
   "Search field": "Поле поиска",
   "Search file name …": "Найти имя файла…",
   "Search files": "Найти файлы",

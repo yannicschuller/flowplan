@@ -4,6 +4,7 @@ import {
   allDaysKey,
   journalSidebar,
   monthGrid,
+  weekdayOrder,
   monthKey,
   neighbourDays,
   oneDayPerJournal,
@@ -197,4 +198,14 @@ test("recently edited: one day per journal, other pages untouched", () => {
     { id: "p2", parent_id: "j1", journal_date: null },
   ];
   assert.deepEqual(oneDayPerJournal(pages).map((p) => p.id), ["d3", "p1", "e1", "p2"]);
+});
+
+test("weekday names follow the columns of monthGrid (#743)", () => {
+  const names = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  assert.deepEqual(weekdayOrder(names), names);
+  assert.deepEqual(weekdayOrder(names, "sunday"), ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]);
+  // Column i of a Sunday grid is weekday i (0 = Sunday).
+  const week = monthGrid("2026-12", "sunday")[0];
+  const i = week.findIndex(Boolean);
+  assert.equal(new Date(`${week[i]}T00:00:00Z`).getUTCDay(), i);
 });
