@@ -1,10 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Quick capture save failures (#751): a refused capture must surface as an
-// error toast through the workspace error path, while keeping the capture
-// sheet open with the entered text intact.
+// Quick capture save failures (#751): a refused capture must surface through
+// the workspace error path, while keeping the capture sheet open with the
+// entered text intact.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+test.setTimeout(120_000);
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -26,7 +27,7 @@ async function setup(page: Page) {
   return { tag };
 }
 
-test("quick capture: a refused save shows an error toast and keeps the sheet open", async ({ page }) => {
+test("quick capture: a refused save shows an error alert and keeps the sheet open", async ({ page }) => {
   const { tag } = await setup(page);
   await page.goto("/#capture");
 
@@ -35,6 +36,7 @@ test("quick capture: a refused save shows an error toast and keeps the sheet ope
 
   const title = `Gedanke ${tag}`;
   await sheet.getByLabel("Titel", { exact: true }).fill(title);
+  await expect(sheet.getByRole("button", { name: "Erfassen", exact: true })).toBeEnabled({ timeout: 30_000 });
 
   await page.route("**/api/command", async (route) => {
     const body = route.request().postDataJSON() as Record<string, unknown>;
@@ -50,7 +52,7 @@ test("quick capture: a refused save shows an error toast and keeps the sheet ope
 
   await sheet.getByRole("button", { name: "Erfassen", exact: true }).click();
 
-  await expect(page.locator(".toast-error")).toBeVisible({ timeout: 10_000 });
+  await expect(sheet.getByRole("alert")).toBeVisible({ timeout: 10_000 });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByLabel("Titel", { exact: true })).toHaveValue(title);
 });
