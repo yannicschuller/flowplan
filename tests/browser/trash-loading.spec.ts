@@ -4,6 +4,9 @@ import { test, expect, type Page } from "@playwright/test";
 // It used to show on first paint for a trash holding only records or only
 // files, and vanish once they had loaded.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+// Requests the service worker answers bypass page.route – without it the
+// bootstrap filter below would not apply and pages other specs trashed show.
+test.use({ serviceWorkers: "block" });
 
 async function open(page: Page, rows: unknown[]) {
   // Records and files answer late; the bootstrap without trashed pages and
