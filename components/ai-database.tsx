@@ -85,7 +85,7 @@ export function AiFieldEditor({
           onChange={(e) => onChange({ ai: { ...draft.ai, prompt: e.target.value } })}
         />
       </label>
-      <div className="ai-field-references" aria-label={t("Eigenschaft einfügen", "Insert property")}>
+      <div className="ai-field-references" role="group" aria-label={t("Eigenschaft einfügen", "Insert property")}>
         {fields
           .filter((f) => f.id !== draft.id && REFERENCE_TYPES.includes(f.type))
           .map((f) => (
@@ -421,7 +421,7 @@ export function AiDatabaseCreator({
       </div>
       {busy && <div className="ai-proposal-loading" aria-hidden />}
       {proposal && !busy && (
-        <div className="ai-proposal" aria-label={t("Vorschlag prüfen", "Review proposal")}>
+        <div className="ai-proposal" role="group" aria-label={t("Vorschlag prüfen", "Review proposal")}>
           <p className="muted">{t("Prüfe den Vorschlag. Erst „Seite erstellen“ legt die Datenbank an.", "Review the proposal. Only “Create page” creates the database.")}</p>
           <ul>
             {proposal.fields.map((f, i) => (

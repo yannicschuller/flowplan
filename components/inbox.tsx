@@ -234,7 +234,8 @@ export function Inbox(props: InboxProps) {
               open(i);
             }}
           >
-            <span className="inbox-dot" aria-label={i.unread ? t("Ungelesen", "Unread") : undefined} />
+            <span className="inbox-dot" aria-hidden="true" />
+            {i.unread && <span className="sr-only">{t("Ungelesen", "Unread")}</span>}
             {face}
             <span className="inbox-text">
               <span className="inbox-line formatted">
@@ -248,7 +249,8 @@ export function Inbox(props: InboxProps) {
           </div>
         ) : (
           <button type="button" className="notification-row" onClick={() => open(i)}>
-            <span className="inbox-dot" aria-label={i.unread ? t("Ungelesen", "Unread") : undefined} />
+            <span className="inbox-dot" aria-hidden="true" />
+            {i.unread && <span className="sr-only">{t("Ungelesen", "Unread")}</span>}
             {face}
             {text}
             {time}
@@ -336,7 +338,8 @@ export function Inbox(props: InboxProps) {
       <Fragment key={key}>
         <li className={`notification-item inbox-cluster${unread ? " unread" : ""}`}>
           <button type="button" className="notification-row" aria-expanded={isOpen} onClick={toggle}>
-            <span className="inbox-dot" aria-label={unread ? t(`${unread} ungelesen`, `${unread} unread`) : undefined} />
+            <span className="inbox-dot" aria-hidden="true" />
+            {unread > 0 && <span className="sr-only">{t(`${unread} ungelesen`, `${unread} unread`)}</span>}
             <span className="inbox-face" data-category={first.line.category} data-severity={list.some((i) => i.line.severity === "critical") ? "critical" : first.line.severity}>
               <Glyph size={17} weight="bold" aria-hidden />
               <span className="inbox-stack" aria-hidden>

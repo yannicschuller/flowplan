@@ -138,7 +138,7 @@ export function ShareTarget({ title, text, url }: { title: string; text: string;
               {withArticle && article && <small> {article.words.toLocaleString(LOCALE_TAG)} {t("Wörter", "words")}</small>}
             </label>
           )}
-          <div className="share-target-preview" aria-label={t("Geteilter Inhalt", "Shared content")}>
+          <div className="share-target-preview" role="group" aria-label={t("Geteilter Inhalt", "Shared content")}>
             {text && <p>{text}</p>}
             {url && <p className="share-target-link">{url}</p>}
           </div>

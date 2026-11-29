@@ -61,7 +61,7 @@ export function SurveyResults({ survey, fields, rows }: { survey: Survey; fields
                   <strong>{r.nps.score > 0 ? `+${r.nps.score}` : r.nps.score}</strong>
                   <span>NPS</span>
                 </div>
-                <div className="nps-split" aria-label={t("Verteilung", "Distribution")}>
+                <div className="nps-split" role="group" aria-label={t("Verteilung", "Distribution")}>
                   <span data-band="high">
                     {t("Promotoren (9–10)", "Promoters (9–10)")}: {r.nps.promoters}
                   </span>

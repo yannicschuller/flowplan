@@ -1298,9 +1298,9 @@ export function JournalDayBar({
       </div>
       )}
       {(events?.length || calendarError) ? (
-        <div className="journal-daybar-events" aria-label={t("Termine", "Events")}>
-          <CalendarBlank size={15} />
-          <ul>
+        <div className="journal-daybar-events">
+          <CalendarBlank size={15} aria-hidden="true" />
+          <ul aria-label={t("Termine", "Events")}>
             {events?.map((event, i) => (
               <li key={`${event.rowId || event.title}-${i}`}>
                 <time>{eventTime(event)}</time>

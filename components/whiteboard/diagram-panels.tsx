@@ -7,6 +7,7 @@
 //   links and the timeline button in the style bar,
 // - pasting and dropping diagram texts, "Als Mermaid kopieren".
 import { useMemo, useRef, useState } from "react";
+import { useMenuKeys } from "../menu-keys";
 import { FlowArrow, PencilSimple, TreeStructure } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
@@ -308,6 +309,9 @@ export function runAutoLayout(board: BoardApi, direction: LayoutDirection, t: T)
 export function DiagramStyleControls({ board, selected }: { board: BoardApi; selected: WhiteboardItem[] }) {
   const t = useT();
   const [layoutOpen, setLayoutOpen] = useState(false);
+  // Arrow keys, Home, End and Escape as in the page menu (#770).
+  const layoutButton = useRef<HTMLButtonElement>(null);
+  const layoutMenu = useMenuKeys<HTMLSpanElement>({ open: layoutOpen, close: () => setLayoutOpen(false), trigger: layoutButton });
   const set = (props: Partial<WhiteboardItem>, list = selected) => board.transact(() => list.forEach((i) => !i.locked && board.setProps(i.id, props)));
   const connectors = selected.filter((i) => i.type === "connector");
   const onlyConnectors = connectors.length > 0 && connectors.length === selected.length;
@@ -343,11 +347,11 @@ export function DiagramStyleControls({ board, selected }: { board: BoardApi; sel
         <>
           <span className="wb-sep" />
           <span className="wb-arrange">
-            <button aria-label={t("Automatisch anordnen", "Arrange automatically")} aria-expanded={layoutOpen} title={t("Diagramm automatisch anordnen", "Arrange the diagram automatically")} onClick={() => setLayoutOpen(!layoutOpen)}>
+            <button ref={layoutButton} aria-label={t("Automatisch anordnen", "Arrange automatically")} aria-haspopup="menu" aria-expanded={layoutOpen} title={t("Diagramm automatisch anordnen", "Arrange the diagram automatically")} onClick={() => setLayoutOpen(!layoutOpen)}>
               <TreeStructure size={16} /> {t("Automatisch anordnen", "Arrange automatically")}
             </button>
             {layoutOpen && (
-              <span className="wb-arrange-menu" role="menu">
+              <span ref={layoutMenu.ref} className="wb-arrange-menu" role="menu" aria-label={t("Automatisch anordnen", "Arrange automatically")} onKeyDown={layoutMenu.onKeyDown}>
                 <button role="menuitem" onClick={(e) => (refocus(e), setLayoutOpen(false), runAutoLayout(board, "TB", t))}>
                   {t("Von oben nach unten", "Top to bottom")}
                 </button>

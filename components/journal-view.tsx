@@ -561,7 +561,7 @@ function Heatmap({
     cells.push({ date, day: byDate.get(date) });
   }
   return (
-    <div className="journal-heatmap" aria-label={t("Einträge im letzten Jahr", "Entries in the last year")}>
+    <div className="journal-heatmap" role="group" aria-label={t("Einträge im letzten Jahr", "Entries in the last year")}>
       {cells.map(({ date, day }) =>
         day ? (
           <button

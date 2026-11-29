@@ -663,6 +663,16 @@
       "issues": [
         720
       ]
+    },
+    {
+      "de": "Die Emoji-Auswahl an Kommentaren schließt per Klick daneben und Escape. Whiteboard-Menüs und Bilder fürs Seiten-Icon gehen per Pfeiltasten, Pos1 und Ende. Screenreader sagen Ungelesenes, das Schloss verschlüsselter Seiten, Lücken in Lernkarten und die Schwere von Sicherheitsereignissen an.",
+      "en": "The emoji picker under comments closes on a click elsewhere and on Escape. Whiteboard menus and the images for page icons work with the arrow keys, Home and End. Screen readers announce unread items, the lock of encrypted pages, flashcard gaps and the severity of security events.",
+      "issues": [
+        752,
+        770,
+        771,
+        773
+      ]
     }
   ]
 }

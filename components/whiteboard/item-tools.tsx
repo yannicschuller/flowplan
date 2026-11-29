@@ -184,7 +184,7 @@ export function ItemTools(props: Props) {
                 <>
                   <small>{t("Zu einem Rahmen springen", "Jump to a frame")}</small>
                   {frames.slice(0, 12).map((f) => (
-                    <button key={f.id} role="menuitem" {...keep} onClick={() => applyLink(`#item=${f.id}`)}>
+                    <button key={f.id} {...keep} onClick={() => applyLink(`#item=${f.id}`)}>
                       {f.text || t("Rahmen", "Frame")}
                     </button>
                   ))}
@@ -192,7 +192,6 @@ export function ItemTools(props: Props) {
               )}
               {single.link && !props.editingText && (
                 <button
-                  role="menuitem"
                   onClick={() => {
                     props.set({ link: undefined });
                     setOpen(null);

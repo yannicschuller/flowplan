@@ -108,7 +108,7 @@ export default function GeneralSection() {
           description={build?.builtAt ? t(`Gebaut am ${new Date(build.builtAt).toLocaleString(LOCALE_TAG)}`, `Built on ${new Date(build.builtAt).toLocaleString(LOCALE_TAG)}`) : undefined}
         >
           {build && (
-            <span className="admin-build" aria-label={t("Laufende Version", "Running version")}>
+            <span className="admin-build">
               {build.version && <strong>v{build.version}</strong>}
               {build.commit ? (
                 <a href={`${build.repository}/commit/${build.commit}`} target="_blank" rel="noreferrer" title={t(`Commit ${build.commit} auf GitHub ansehen`, `View commit ${build.commit} on GitHub`)}>
