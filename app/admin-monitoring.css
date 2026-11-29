@@ -55,7 +55,7 @@
   color: var(--muted);
 }
 .mon-kpi.tone-error .mon-kpi-label svg {
-  color: #a43c3f;
+  color: var(--danger);
 }
 .mon-kpi-value {
   font-size: 24px;
@@ -126,19 +126,11 @@
   flex: none;
 }
 .mon-delta.good {
-  color: #3f6d52;
+  color: var(--ok);
 }
 .mon-delta.bad,
 .mon-kpi-bad {
-  color: #a43c3f;
-}
-[data-theme="dark"] .mon-kpi.tone-error .mon-kpi-label svg,
-[data-theme="dark"] .mon-delta.bad,
-[data-theme="dark"] .mon-kpi-bad {
-  color: #f3b0b0;
-}
-[data-theme="dark"] .mon-delta.good {
-  color: #a8d8b9;
+  color: var(--danger);
 }
 [data-theme="dark"] .mon-kpi-meter.bad b {
   background: #eb6e6e;
@@ -289,7 +281,7 @@
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg-soft, color-mix(in srgb, var(--text) 4%, var(--bg)));
+  background: color-mix(in srgb, var(--text) 4%, var(--bg));
   font: 12px/1.55 var(--font-mono);
   white-space: pre;
   user-select: text;

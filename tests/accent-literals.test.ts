@@ -72,7 +72,6 @@ const CODE_ALLOWED: Record<string, string> = {
   "components/brand-mark.tsx": "the mark's default colours (CSS variables override them)",
   "components/settings/user/workspace-look.tsx": "Flowplan's own accent as a choice and in the preview",
   "components/publication-domain.tsx": "a custom domain's own accent setting",
-  "components/admin-storage.tsx": "chart palette",
   "components/text-menu.tsx": "default colours of new function plots (content)",
   "components/editor.tsx": "default colour of a new function plot (content)",
   "lib/function-plot.ts": "plot palette (content)",
@@ -107,11 +106,12 @@ test("no hard-coded brand blue in components and libraries outside the listed co
 
 test("Flowplan's own look keeps its exact colours: every fallback equals the old literal", () => {
   // The defaults the fallbacks stand for (#277 changed no default colour).
+  // The comments' links and mentions and the code and cover pickers' focus
+  // take the themed --blue since #703: their old fallbacks had no dark value.
   const css = stylesheets().map((f) => readFileSync(f, "utf8")).join("\n");
   for (const fallback of [
     "var(--accent-soft, #e9f0fc)",
     "var(--accent, #3f6aa8)",
-    "var(--accent, #5561c7)",
     "var(--logo-from, #4146e6)",
     "var(--logo-to, #6a3fe0)",
     "var(--logo-glow, #4146e659)",

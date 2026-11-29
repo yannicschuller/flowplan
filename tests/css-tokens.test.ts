@@ -1,0 +1,127 @@
+// Every custom property the style sheets read is defined (#703). An
+// undefined var() fails silently: the declaration falls back to its
+// fallback or becomes invalid – var(--font-sans) in a `font:` shorthand
+// dropped the whole shorthand, var(--accent, #3479ef) kept an unthemed blue
+// in dark mode. So every var(--x) in app/*.css – with a fallback too, since
+// a fallback only hides the miss – needs either a declaration `--x: …` in
+// app/*.css (the tokens in :root and [data-theme="dark"], or a property a
+// rule sets for its children) or an entry below: properties set at runtime
+// from script, each with the file that sets it (checked, so the list does
+// not go stale).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { contrast } from "../lib/workspace-theme";
+
+// Set from script (element.style.setProperty, CSSOM) or by a library.
+const RUNTIME: [string, string[], string][] = [
+  // A workspace's look (#196, #277, #591): written into :root only when the
+  // look sets an accent or a logo colour; every use keeps a fallback with
+  // Flowplan's own colour (tests/accent-literals.test.ts).
+  ["lib/workspace-theme.ts", ["--accent", "--accent-soft", "--avatar-bg", "--avatar-ink", "--logo-from", "--logo-to", "--logo-ink", "--logo-glow"], "a workspace's look"],
+  ["components/ui.tsx", ["--avatar-tint", "--modal-heading-bottom"], "an avatar's tint by name; the sticky dialog heading's height"],
+  ["lib/content-labels.ts", ["--callout-label-note", "--callout-label-tip", "--callout-label-important", "--callout-label-warning", "--callout-label-caution", "--page-break-label"], "translated CSS content labels"],
+  ["lib/collaboration-cursors.ts", ["--cursor-color"], "a collaborator's colour"],
+  ["lib/columns-view.ts", ["--handle-left"], "the column resize handle"],
+  ["components/ai-ask.tsx", ["--ask-field-height", "--ask-vv-height", "--ask-vv-top"], "the ask panel over the on-screen keyboard"],
+  ["components/sidebar-resize.tsx", ["--ask-width", "--sidebar-width"], "dragged widths"],
+  ["components/workspace-app.tsx", ["--overlay-width", "--side-dock-width", "--split"], "the workspace's panes"],
+  ["components/side-panel.tsx", ["--side-panel-inline-width", "--side-panel-width"], "the side panel's width"],
+  ["components/board-card-drag.ts", ["--drop-gap"], "the gap a dragged board card opens"],
+  ["components/cell-popover.tsx", ["--cell-popover-left", "--cell-popover-top", "--cell-popover-width"], "a measured popover position"],
+  ["components/chip-popover.tsx", ["--chip-popover-room"], "the room below a chip"],
+  ["components/option-picker.tsx", ["--option-list-left", "--option-list-top", "--option-list-width", "--option-list-max"], "a measured list position"],
+  ["components/link-preview.tsx", ["--preview-left", "--preview-top"], "a measured preview position"],
+  ["components/document-outline.tsx", ["--dialog-top", "--dialog-right", "--dialog-bottom", "--outline-top", "--outline-right"], "the outline's measured position"],
+  ["components/comment-margin.tsx", ["--card-top", "--margin-extent"], "the comment cards' positions"],
+  ["components/comment-popover.tsx", ["--comment-sheet-room", "--popover-left", "--popover-top", "--popover-max-height", "--sheet-bottom", "--sheet-height"], "the comment popover and sheet"],
+  ["components/code-block-static.ts", ["--code-collapsed-lines", "--code-gutter"], "a code block's line count and gutter"],
+  ["components/contacts.tsx", ["--contact-hue"], "a contact's hue by name"],
+  ["components/database-calendar.tsx", ["--calendar-columns", "--calendar-weekdays"], "the calendar grid"],
+  ["components/database-timeline.tsx", ["--bar-left", "--timeline-depth"], "timeline bars"],
+  ["components/timeline-frame.tsx", ["--timeline-day", "--timeline-line", "--timeline-line-offset", "--timeline-scroll", "--timeline-week-offset", "--timeline-weekend-color", "--timeline-width"], "the timeline's scale"],
+  ["components/file-page-uploads.tsx", ["--upload-share"], "upload progress"],
+  ["components/forward-swipe.ts", ["--forward-swipe-x", "--forward-swipe-y"], "a swipe's offset"],
+  ["components/sheet-gesture.ts", ["--sheet-pin-bottom", "--sheet-pin-top", "--sheet-pin-x"], "a dragged sheet"],
+  ["components/sheet-viewer-dialog.tsx", ["--sheet-after", "--sheet-before", "--sheet-width", "--w"], "spreadsheet viewer columns"],
+  ["components/keep-caret.ts", ["--keyboard-cover", "--keyboard-visible-top"], "the on-screen keyboard"],
+  ["components/mobile-tab-bar.tsx", ["--keyboard-inset", "--keyboard-visible-end"], "the on-screen keyboard"],
+  ["components/new-page-dialog.tsx", ["--np-height"], "the new-page sheet's height"],
+  ["components/sticky-table-head.ts", ["--sticky-head-y"], "a table head kept in view"],
+  ["components/survey-results.tsx", ["--heat"], "a result's share"],
+  ["components/image-annotator.tsx", ["--swatch"], "a colour swatch (also the ink colour pickers)"],
+  ["components/ink/color-picker.tsx", ["--hue"], "the picked hue"],
+  ["components/ink/draw-block-editor.tsx", ["--dot-color", "--dot-size", "--dot-x", "--dot-y"], "the pen's preview dot"],
+  ["components/ink/ink-panel.tsx", ["--arrow", "--mark"], "the tool panel's arrow and mark"],
+  ["components/ink/panel-parts.tsx", ["--p", "--t"], "a slider's position"],
+  ["components/whiteboard/board-color-picker.tsx", ["--own-color"], "a board's own colour"],
+  ["components/whiteboard/board-comment.tsx", ["--wb-comment-left", "--wb-comment-top"], "a board comment's position"],
+  ["components/whiteboard/board-export.ts", ["--wb-cell-fill", "--wb-cell-fill-text"], "a table cell's fill on a board"],
+  ["components/whiteboard/render.tsx", ["--wb-cell-head", "--wb-cell-head-text", "--wb-cell-line", "--wb-cell-text"], "a board table's colours"],
+];
+// Set by Radix on its menu content (@radix-ui/react-dropdown-menu).
+const LIBRARY_PREFIXES = ["--radix-"];
+
+const stylesheets = () => readdirSync("app").filter((f) => f.endsWith(".css")).map((f) => join("app", f));
+// Comments blanked, line breaks kept (for the line numbers).
+const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+const sheets = stylesheets().map((file) => ({ file, css: strip(readFileSync(file, "utf8")) }));
+
+const defined = new Set<string>();
+for (const { css } of sheets) for (const m of css.matchAll(/(--[\w-]+)\s*:/g)) defined.add(m[1]);
+const runtime = new Map(RUNTIME.flatMap(([file, names]) => names.map((n) => [n, file] as const)));
+
+test("every custom property read in app/*.css is defined in the style sheets or set at runtime", () => {
+  const missing: string[] = [];
+  for (const { file, css } of sheets)
+    css.split("\n").forEach((line, i) => {
+      for (const m of line.matchAll(/var\(\s*(--[\w-]+)/g)) {
+        const name = m[1];
+        if (defined.has(name) || runtime.has(name) || LIBRARY_PREFIXES.some((p) => name.startsWith(p))) continue;
+        missing.push(`${file}:${i + 1} ${name}`);
+      }
+    });
+  assert.deepEqual(missing, [], "use an existing token (DESIGN.md, app/globals.css :root) or define it in :root and [data-theme=\"dark\"]");
+});
+
+test("the runtime list is current: each property is set in its file and read in the style sheets", () => {
+  const read = new Set(sheets.flatMap(({ css }) => [...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1])));
+  for (const [file, names] of RUNTIME) {
+    assert.ok(existsSync(file), file);
+    const source = readFileSync(file, "utf8");
+    for (const name of names) {
+      assert.match(source, new RegExp(`${name.replace(/-/g, "\\-")}(?![\\w-])`), `${name} is not set in ${file}`);
+      assert.ok(read.has(name), `${name} is no longer read in app/*.css – remove it from the list`);
+    }
+  }
+});
+
+// Status colours (#739): errors take --danger, success --ok – not the hand
+// copies they replaced. Only token definitions may still hold them (the
+// chip palette, the release notes' section colours).
+test("no hand-copied status red or green outside custom property definitions", () => {
+  const LITERAL = /#(?:a43c3f|f3b0b0|3f6d52|a8d8b9)\b/gi;
+  const found: string[] = [];
+  for (const { file, css } of sheets)
+    css.split("\n").forEach((line, i) => {
+      if (LITERAL.test(line) && !/^\s*--[\w-]+\s*:/.test(line)) found.push(`${file}:${i + 1} ${line.trim()}`);
+      LITERAL.lastIndex = 0;
+    });
+  assert.deepEqual(found, [], "use var(--danger) / var(--ok)");
+});
+
+test("--ok keeps 4.5:1 as text on the page and surface backgrounds, light and dark (#739)", () => {
+  const css = readFileSync("app/globals.css", "utf8");
+  const block = (start: string) => {
+    const at = css.indexOf(start);
+    return css.slice(at, css.indexOf("}", at));
+  };
+  const token = (text: string, name: string) => {
+    const m = new RegExp(`\\n\\s*--${name}: ([^;]+);`).exec(text);
+    assert.ok(m, `--${name}`);
+    return m[1].trim();
+  };
+  for (const text of [block(":root {"), block('[data-theme="dark"] {')])
+    for (const bg of ["bg", "surface"]) assert.ok(contrast(token(text, "ok"), token(text, bg)) >= 4.5, `--ok on --${bg}`);
+});

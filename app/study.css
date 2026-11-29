@@ -1968,21 +1968,12 @@ polyline.occlusion-draft {
   flex-wrap: wrap;
   max-width: 100%;
 }
+/* Colours and the pressed state: the shared .segmented rule (#736). */
 .study-optimize .segmented button {
   display: inline-flex;
   align-items: center;
   padding: 6px 14px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--secondary);
   font-size: var(--text-md);
-  font-weight: 600;
-}
-.study-optimize .segmented button.selected {
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: 0 1px 3px #1d1a1426;
 }
 .study-optimize-status {
   margin: 12px 0 8px;

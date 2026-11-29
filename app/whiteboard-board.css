@@ -85,13 +85,13 @@ a.wb-mention:hover {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--accent, #3b3fd8);
-  color: var(--accent-ink, #ffffff);
+  background: var(--blue);
+  color: var(--on-accent);
   box-shadow: 0 1px 3px #0003;
   cursor: pointer;
 }
 .wb-link-badge:hover {
-  background: var(--accent-hover, #2f33b8);
+  background: var(--primary-hover);
 }
 .wb-card-excerpt {
   display: -webkit-box;
@@ -327,7 +327,7 @@ a.wb-mention:hover {
   transition: opacity 0.2s;
 }
 .wb-item.wb-tagged > * {
-  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent, #3b3fd8) 66.667%, transparent));
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--blue) 66.667%, transparent));
 }
 .wb-item.wb-offstage {
   opacity: 0;
@@ -367,8 +367,8 @@ a.wb-mention:hover {
   outline-offset: 2px;
 }
 .wb-minimap-view {
-  fill: color-mix(in srgb, var(--accent, #3b3fd8) 10.196%, transparent);
-  stroke: var(--accent, #3b3fd8);
+  fill: color-mix(in srgb, var(--blue) 10.196%, transparent);
+  stroke: var(--blue);
   stroke-width: 1.5;
 }
 /* Next to the frames panel instead of under it. */
@@ -775,7 +775,7 @@ p.wb-frame-notes {
   cursor: pointer;
 }
 .wb-pdf-pick-page.is-checked {
-  border-color: var(--accent, #3b3fd8);
+  border-color: var(--blue);
   background: var(--hover);
 }
 .wb-pdf-pick-page canvas {
