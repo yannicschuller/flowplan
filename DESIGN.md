@@ -53,6 +53,12 @@ Regeln:
   `tests/css-tokens.test.ts`; ein Fallback ersetzt die Definition nicht.
 - Keine Farbe fest im Code, wenn ein Token passt. Ausnahmen sind Illustrationen
   mit eigenen Hell/Dunkel-Werten (z. B. `.recent-illustration`).
+- **Auswahl auf Zeichenflächen** (Lasso, Auswahlrahmen, Griffe im Notizbuch
+  wie auf dem Whiteboard) nimmt `--blue`. Bewusste Ausnahme: die
+  Auswahlleiste des Notizbuchs (`.ink-selection-bar`, auch über einem
+  Textfeld) ist in beiden Themen dunkel – sie schwebt direkt über der
+  Tinte, und ein dunkler Balken bleibt auf jedem Papier und jeder
+  Stiftfarbe gleich gut lesbar.
 
 ## Schrift
 

@@ -15,7 +15,6 @@ import {
   ArrowUp,
   Copy,
   CaretDown,
-  CaretLeft,
   CaretRight,
   CaretUp,
   CaretUpDown,
@@ -51,7 +50,7 @@ import { PersonDirectoryGroups } from "./directory-groups";
 import { groupLabel } from "./group-picker";
 import { useAdminData, type AdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { AdminStatus, FixLink, type StatusItem } from "./parts";
+import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
 import { ago, duration, mbText } from "./format";
 import { activityState, type UserActivity } from "@/lib/user-activity-state";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -74,7 +73,6 @@ type SortKey = "name" | "status" | "workspaces" | "storage" | "last" | "created"
 type Sort = { key: SortKey; dir: "asc" | "desc" };
 // The direction a column starts with: names A–Z, the rest largest or newest first.
 const FIRST_DIR: Record<SortKey, Sort["dir"]> = { name: "asc", status: "asc", workspaces: "desc", storage: "desc", last: "desc", created: "desc" };
-const PAGE_SIZES = [25, 50, 100];
 // No sign-in for this long counts as inactive (the instance may disable such
 // accounts automatically after its own number of days).
 const INACTIVE_DAYS = 30;
@@ -100,16 +98,6 @@ const sizeText = (bytes: number) =>
         ? "0 KB"
         : mbText(bytes);
 const limitText = (mb: number) => (mb ? sizeText(mb * 1024 * 1024) : "∞");
-// The page buttons: all up to seven pages, else the first, the last and
-// the ones around the current page, gaps as null.
-function pageList(page: number, pages: number): (number | null)[] {
-  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1);
-  const around = [page - 1, page, page + 1].filter((p) => p > 1 && p < pages);
-  if (page <= 3) around.push(2, 3, 4);
-  if (page >= pages - 2) around.push(pages - 3, pages - 2, pages - 1);
-  const list = [...new Set([1, ...around, pages])].sort((a, b) => a - b);
-  return list.flatMap((p, i) => (i && p - list[i - 1] > 1 ? [null, p] : [p]));
-}
 
 export default function UsersSection() {
   const t = useT();
@@ -642,56 +630,6 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
         </form>
       )}
     </Modal>
-  );
-}
-
-// "1–25 von 112", the pages and the page size.
-function Pager({ total, first, shown, page, pages, perPage, onPage, onPerPage }: { total: number; first: number; shown: number; page: number; pages: number; perPage: number; onPage: (p: number) => void; onPerPage: (n: number) => void }) {
-  const t = useT();
-  const from = (first + 1).toLocaleString(LOCALE_TAG),
-    to = (first + shown).toLocaleString(LOCALE_TAG),
-    all = total.toLocaleString(LOCALE_TAG);
-  return (
-    <footer className="ux-pager">
-      <span className="ux-pager-count muted" aria-live="polite">
-        {t(`${from}–${to} von ${all}`, `${from}–${to} of ${all}`)}
-      </span>
-      {pages > 1 && (
-        <nav className="ux-pages" aria-label={t("Seiten", "Pages")}>
-          <button type="button" className="icon-button" aria-label={t("Vorherige Seite", "Previous page")} disabled={page <= 1} onClick={() => onPage(page - 1)}>
-            <CaretLeft size={14} aria-hidden className="ux-flip" />
-          </button>
-          {pageList(page, pages).map((p, i) =>
-            p === null ? (
-              <span key={`gap${i}`} className="ux-page-gap" aria-hidden>
-                …
-              </span>
-            ) : (
-              <button
-                key={p}
-                type="button"
-                className={`ux-page${p === page ? " on" : ""}`}
-                aria-current={p === page ? "page" : undefined}
-                aria-label={t(`Seite ${p}`, `Page ${p}`)}
-                onClick={() => onPage(p)}
-              >
-                {p}
-              </button>
-            ),
-          )}
-          <button type="button" className="icon-button" aria-label={t("Nächste Seite", "Next page")} disabled={page >= pages} onClick={() => onPage(page + 1)}>
-            <CaretRight size={14} aria-hidden className="ux-flip" />
-          </button>
-        </nav>
-      )}
-      <Select className="ux-per-page" aria-label={t("Einträge pro Seite", "Rows per page")} value={String(perPage)} onChange={(e) => onPerPage(Number(e.target.value))}>
-        {PAGE_SIZES.map((n) => (
-          <option key={n} value={n}>
-            {t(`${n} pro Seite`, `${n} per page`)}
-          </option>
-        ))}
-      </Select>
-    </footer>
   );
 }
 

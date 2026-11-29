@@ -11042,6 +11042,8 @@
   "Search devices": "Geräte suchen",
   "Search devices, e.g. switch, PDU …": "Geräte suchen, z. B. Switch, PDU …",
   "Search emoji": "Emoji suchen",
+  "Search failed – you're offline.": "Die Suche hat nicht geklappt – du bist offline.",
+  "Search failed.": "Die Suche hat nicht geklappt.",
   "Search field": "Suchfeld",
   "Search file name …": "Dateiname suchen …",
   "Search files": "Dateien suchen",

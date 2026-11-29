@@ -11,6 +11,7 @@ import { ArrowRight, CaretDown, CheckCircle, Confetti, X } from "@phosphor-icons
 import type { ChecklistItem, ChecklistView } from "@/lib/getting-started-items";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useT } from "./i18n";
+import { reportError } from "./ui";
 
 const FOLDED = "flowplan-getting-started-folded";
 
@@ -55,12 +56,14 @@ export default function GettingStarted({
   };
   const total = state.items.length;
   const all = total > 0 && state.doneCount === total;
-  const run = async (body: Record<string, unknown>) => {
+  // A failed change is shown, and what was shown at once goes back (#741).
+  const run = async (body: Record<string, unknown>, undo?: () => void) => {
     setBusy(true);
     try {
       await mutate(body);
-    } catch {
-      /* the app shows the error */
+    } catch (e) {
+      undo?.();
+      reportError(e);
     } finally {
       setBusy(false);
     }
@@ -102,7 +105,13 @@ export default function GettingStarted({
                     onChange={(e) => {
                       const done = e.target.checked;
                       setTicked((all) => ({ ...all, [item.id]: done }));
-                      void run({ action: "gettingStarted.mark", item: item.id, done });
+                      void run({ action: "gettingStarted.mark", item: item.id, done }, () =>
+                        setTicked((all) => {
+                          const rest = { ...all };
+                          delete rest[item.id];
+                          return rest;
+                        }),
+                      );
                     }}
                   />
                   <span>{text[item.id].label}</span>
@@ -131,8 +140,8 @@ export default function GettingStarted({
                         ? t(`Beispielseiten entfernt; ${result.keptPages} eigene Seiten bleiben im Bereich.`, `Sample pages removed; ${result.keptPages} pages of your own stay in the space.`)
                         : t("Beispielbereich entfernt.", "Sample space removed."),
                     );
-                  } catch {
-                    /* the app shows the error */
+                  } catch (e) {
+                    reportError(e);
                   } finally {
                     setBusy(false);
                   }

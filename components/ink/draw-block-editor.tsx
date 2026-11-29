@@ -20,6 +20,7 @@ import type { NodeViewProps } from "@tiptap/react";
 import { Selection } from "@tiptap/pm/state";
 import { ArrowCounterClockwise, ArrowDown, ArrowUp, Check, CopySimple, DotsThree, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
+import { Select } from "../select";
 import { api } from "../ui";
 import { BlockMenu, type BlockMenuClose, type BlockMenuItem } from "../block-menu";
 import { layerHost } from "../layer-host";
@@ -345,7 +346,7 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     if (!active) return;
     const outside = (event: PointerEvent) => {
       const target = event.target as Element | null;
-      if (root.current?.contains(target) || target?.closest?.(".ink-menu, .modal, .ink-shield")) return;
+      if (root.current?.contains(target) || target?.closest?.(".ink-menu, .modal, .ink-shield, .fp-select-list")) return;
       // The block flung out of sight: the shield lets touches through to
       // scroll back to it (#322), and drawing goes on until Done.
       if (event.pointerType !== "mouse" && document.querySelector(".ink-shield.is-away")) return;
@@ -490,13 +491,13 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
       {active && writable && (
         <InkToolbar editor={ink} label={t("Zeichenwerkzeuge", "Drawing tools")}>
           <label className="ink-block-paper">
-            <select value={paper} aria-label={t("Papier", "Paper")} onChange={(e) => updateAttributes({ paper: drawBlockPaper(e.target.value) })}>
+            <Select value={paper} aria-label={t("Papier", "Paper")} onChange={(e) => updateAttributes({ paper: drawBlockPaper(e.target.value) })}>
               {DRAW_BLOCK_PAPERS.map((value) => (
                 <option key={value} value={value}>
                   {paperName(value)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <span className="ink-status" role="status">
             {status}

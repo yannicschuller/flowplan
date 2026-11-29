@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, CaretRight, Check, PencilSimpleLine, Plus, Trash, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
+import { Select } from "../select";
 import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PencilSetting } from "@/lib/ink/presets";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/lib/ink/fonts";
 import { ERASER_SIZE, type EraserMode } from "@/lib/ink/eraser";
@@ -342,12 +343,12 @@ function InputSection({ editor, folded }: { editor: InkEditor; folded: boolean }
           {t("Apple Pencil doppelt tippen", "Apple Pencil double-tap")}
         </span>
         <span className="ink-panel-setting-desc">{t("Was Doppeltippen oder Drücken am Pencil auslöst.", "What a double-tap or squeeze on the Pencil does.")}</span>
-        <select className="ink-panel-select" aria-labelledby={`${id}-pencil`} value={editor.pencil} onChange={(e) => editor.setPencil(e.target.value as PencilSetting)}>
+        <Select className="ink-panel-select" aria-labelledby={`${id}-pencil`} value={editor.pencil} onChange={(e) => editor.setPencil(e.target.value as PencilSetting)}>
           <option value="system">{t("Wie iPad", "As on iPad")}</option>
           <option value="eraser">{t("Radierer", "Eraser")}</option>
           <option value="previous">{t("Letztes Werkzeug", "Last tool")}</option>
           <option value="off">{t("Nichts", "Nothing")}</option>
-        </select>
+        </Select>
       </div>
     </section>
   );
@@ -510,7 +511,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
   return (
     <div
       ref={ref}
-      className={`ink-menu ink-panel${align === "start" ? " is-start" : ""}`}
+      className="ink-menu ink-panel"
       role="dialog"
       aria-label={fromGear ? t("Stifteinstellungen", "Pen settings") : title}
       tabIndex={-1}

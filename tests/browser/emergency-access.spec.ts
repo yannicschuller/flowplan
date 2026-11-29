@@ -73,8 +73,25 @@ test("a trusted contact requests emergency access and reads the holder's pages",
     await expect(openContent).toBeVisible({ timeout: 30_000 });
     await openContent.click();
     await expect(c.page.locator(".emergency-tree")).toBeVisible({ timeout: 30_000 });
-    await c.page.locator(".emergency-tree").getByText(pageTitle).click();
+    const entry = c.page.locator(".emergency-tree").getByRole("button", { name: pageTitle });
+    await expect(entry).toHaveAttribute("type", "button");
+    await expect(entry).not.toHaveAttribute("aria-current", /.+/);
+    await entry.click();
     await expect(c.page.getByRole("button", { name: "Als Markdown herunterladen" })).toBeVisible({ timeout: 15_000 });
+    // The open page (#743): aria-current and the active entry's look, not the hover grey.
+    await expect(entry).toHaveAttribute("aria-current", "page");
+    const look = await entry.evaluate((el) => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--blue)";
+      probe.style.backgroundColor = "var(--blue-light)";
+      document.body.append(probe);
+      const want = getComputedStyle(probe);
+      const got = getComputedStyle(el);
+      const result = { color: got.color === want.color, background: got.backgroundColor === want.backgroundColor };
+      probe.remove();
+      return result;
+    });
+    expect(look).toEqual({ color: true, background: true });
     await expect(c.page.locator(".emergency-tree").getByText("Team")).toHaveCount(0);
     await c.page.screenshot({ path: test.info().outputPath("viewer.png") });
     expect(db.prepare("SELECT status FROM emergency_contacts WHERE holder_id=? AND contact_id=?").get(holder.uid, contact.uid)).toEqual({ status: "granted" });

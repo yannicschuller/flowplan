@@ -4,9 +4,11 @@
 // as soon as it changes, with the saving state next to the control. A form
 // sends only its own fields; the others keep their stored values.
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowRight, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import type { InstanceSettings } from "@/lib/instance-settings";
 import { docsLanguage } from "@/lib/i18n";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { PAGE_SIZES, pageList } from "@/lib/admin-pager";
 import { useLocale, useT } from "../../i18n";
 import { Select } from "../../select";
 import { SaveState, SettingRow, StatusBadge, Switch, useSaveState, type Tone } from "../../settings-ui";
@@ -308,5 +310,77 @@ export function InstanceText({
         )}
       </div>
     </SettingRow>
+  );
+}
+
+// The pager of the administration's tables (users, workspaces – #738):
+// "1–25 von 112", the pages and the page size. Pages count from 1.
+export function Pager({
+  total,
+  first,
+  shown,
+  page,
+  pages,
+  perPage,
+  onPage,
+  onPerPage,
+  label,
+}: {
+  total: number;
+  first: number;
+  shown: number;
+  page: number;
+  pages: number;
+  perPage: number;
+  onPage: (p: number) => void;
+  onPerPage: (n: number) => void;
+  // The name of the page navigation ("Seiten" when left out).
+  label?: string;
+}) {
+  const t = useT();
+  const from = (first + 1).toLocaleString(LOCALE_TAG),
+    to = (first + shown).toLocaleString(LOCALE_TAG),
+    all = total.toLocaleString(LOCALE_TAG);
+  return (
+    <footer className="ux-pager">
+      <span className="ux-pager-count muted" aria-live="polite">
+        {t(`${from}–${to} von ${all}`, `${from}–${to} of ${all}`)}
+      </span>
+      {pages > 1 && (
+        <nav className="ux-pages" aria-label={label || t("Seiten", "Pages")}>
+          <button type="button" className="icon-button" aria-label={t("Vorherige Seite", "Previous page")} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            <CaretLeft size={14} aria-hidden className="ux-flip" />
+          </button>
+          {pageList(page, pages).map((p, i) =>
+            p === null ? (
+              <span key={`gap${i}`} className="ux-page-gap" aria-hidden>
+                …
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                className={`ux-page${p === page ? " on" : ""}`}
+                aria-current={p === page ? "page" : undefined}
+                aria-label={t(`Seite ${p}`, `Page ${p}`)}
+                onClick={() => onPage(p)}
+              >
+                {p}
+              </button>
+            ),
+          )}
+          <button type="button" className="icon-button" aria-label={t("Nächste Seite", "Next page")} disabled={page >= pages} onClick={() => onPage(page + 1)}>
+            <CaretRight size={14} aria-hidden className="ux-flip" />
+          </button>
+        </nav>
+      )}
+      <Select className="ux-per-page" aria-label={t("Einträge pro Seite", "Rows per page")} value={String(perPage)} onChange={(e) => onPerPage(Number(e.target.value))}>
+        {PAGE_SIZES.map((n) => (
+          <option key={n} value={n}>
+            {t(`${n} pro Seite`, `${n} per page`)}
+          </option>
+        ))}
+      </Select>
+    </footer>
   );
 }

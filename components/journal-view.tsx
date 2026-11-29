@@ -2,6 +2,7 @@
 import { useT } from "./i18n";
 import { isAutoDayTitle } from "@/lib/journal-title";
 import { todayRollFailure } from "@/lib/journal-offline";
+import { monthGrid, weekdayOrder } from "@/lib/journal-nav";
 import { LOCALE_TAG, WEEK_START, tr } from "@/lib/locale-tag";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -145,6 +146,7 @@ export function JournalView({
   settings,
   editable,
   onOpen,
+  onCreateDay,
   onRoll,
   onToday,
   onChanged,
@@ -163,6 +165,9 @@ export function JournalView({
   revealDays?: boolean;
   onRevealed?: () => void;
   onOpen: (id: string) => void;
+  // A past day without an entry, from the calendar (#743); as the day
+  // page's month picker does (journal.roll with that day).
+  onCreateDay?: (date: string) => void;
   onRoll: (pageId: string, date: string, recreate?: boolean) => Promise<unknown>;
   // Today's entry when the day could not be asked for (offline, #333): the
   // stored page or the entry written on this device.
@@ -452,7 +457,7 @@ export function JournalView({
 
       <div ref={daysRef} className="journal-days" tabIndex={-1} aria-label={t("Alle Tage", "All days")} role="region">
       {layout === "calendar" ? (
-        <JournalCalendar days={days} today={today} mood={mood?.id} onOpen={onOpen} />
+        <JournalCalendar days={days} today={today} mood={mood?.id} onOpen={onOpen} onCreate={editable ? onCreateDay : undefined} />
       ) : past.length ? (
         [...months].map(([key, list]) => (
           <section className="journal-month" key={key}>
@@ -640,29 +645,27 @@ function TrackerTrends({
 }
 
 // A month as a calendar with the first photo of each day.
+// The grid is lib/journal-nav.ts monthGrid(), as in the day page's month
+// picker (#743): there as here a past day without an entry can be created.
 function JournalCalendar({
   days,
   today,
   mood,
   onOpen,
+  onCreate,
 }: {
   days: JournalDay[];
   today: string;
   mood?: string;
   onOpen: (id: string) => void;
+  onCreate?: (date: string) => void;
 }) {
   const t = useT();
   const [month, setMonth] = useState(today.slice(0, 7));
   const byDate = new Map(days.map((d) => [d.journal_date, d]));
   const first = `${month}-01`;
-  const offset = WEEK_START === "sunday" ? utc(first).getUTCDay() : (utc(first).getUTCDay() + 6) % 7;
-  const length = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  const names = t("Mo Di Mi Do Fr Sa So", "Mo Tu We Th Fr Sa Su").split(" ");
-  const weekdays = WEEK_START === "sunday" ? [names[6], ...names.slice(0, 6)] : names;
-  const cells = [
-    ...Array.from({ length: offset }, () => null),
-    ...Array.from({ length }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`),
-  ];
+  const weekdays = weekdayOrder(t("Mo Di Mi Do Fr Sa So", "Mo Tu We Th Fr Sa Su").split(" "), WEEK_START);
+  const cells = monthGrid(month, WEEK_START).flat();
   const move = (n: number) => setMonth(shiftMonths(first, n).slice(0, 7));
   return (
     <section className="journal-calendar" aria-label={t("Kalender", "Calendar")}>
@@ -697,6 +700,17 @@ function JournalCalendar({
               style={day.image ? { backgroundImage: `url(${day.image})` } : undefined}
               aria-label={t(`${longDate.format(utc(date))} öffnen`, `Open ${longDate.format(utc(date))}`)}
               onClick={() => onOpen(day.id)}
+            >
+              {content}
+            </button>
+          ) : onCreate && date <= today ? (
+            <button
+              key={date}
+              type="button"
+              className={`can-create${date === today ? " today" : ""}`}
+              aria-label={t(`Eintrag für ${longDate.format(utc(date))} anlegen`, `Create an entry for ${longDate.format(utc(date))}`)}
+              title={t("Eintrag anlegen", "Create entry")}
+              onClick={() => onCreate(date)}
             >
               {content}
             </button>

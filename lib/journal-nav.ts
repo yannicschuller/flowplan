@@ -168,6 +168,10 @@ export function monthGrid(month: string, weekStart: "monday" | "sunday" = "monda
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   return weeks;
 }
+// The weekday names (Monday first) in the order of monthGrid's columns.
+export function weekdayOrder<T>(mondayFirst: readonly T[], weekStart: "monday" | "sunday" = "monday"): T[] {
+  return weekStart === "sunday" ? [mondayFirst[6], ...mondayFirst.slice(0, 6)] : [...mondayFirst];
+}
 export function shiftMonth(month: string, by: number) {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + by, 1));

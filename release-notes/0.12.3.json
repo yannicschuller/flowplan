@@ -177,6 +177,34 @@
       "issues": [
         737
       ]
+    },
+    {
+      "de": "Whiteboard: Rahmenübersicht, Formenbibliothek, Racks und Schätzen am rechten Rand überdecken sich nicht mehr – öffnest du eines, schließen die anderen. Ein laufendes Schätzen tritt dabei zur Seite und kommt zurück, sobald nichts anderes mehr offen ist.",
+      "en": "Whiteboard: the frames panel, shape library, racks and estimation at the right edge no longer cover each other – opening one closes the others. A running estimation steps aside and comes back once nothing else is open.",
+      "issues": [
+        722
+      ]
+    },
+    {
+      "de": "Journal: In der Kalenderansicht legst du mit einem Klick auf einen vergangenen Tag ohne Eintrag einen an – wie im Monatswähler einer Tagesseite.",
+      "en": "Journal: in the calendar view, clicking a past day without an entry creates one – as in a day page’s month picker.",
+      "issues": [
+        743
+      ]
+    },
+    {
+      "de": "Administration: Die Arbeitsbereiche blättern wie die Benutzer – mit Seitenzahlen und 25, 50 oder 100 pro Seite, auch auf dem Handy.",
+      "en": "Administration: workspaces page like the users do – with page numbers and 25, 50 or 100 per page, on phones too.",
+      "issues": [
+        738
+      ]
+    },
+    {
+      "de": "Notizbuch: Lasso, Auswahlrahmen und Griffe nehmen die Akzentfarbe wie auf dem Whiteboard, auch die eigene eines Arbeitsbereichs. Die Auswahlleiste bleibt bewusst dunkel.",
+      "en": "Notebook: the lasso, selection frame and handles take the accent colour as on whiteboards, a workspace’s own one too. The selection bar stays dark on purpose.",
+      "issues": [
+        729
+      ]
     }
   ],
   "fixes": [
@@ -511,6 +539,42 @@
       "issues": [
         715,
         714
+      ]
+    },
+    {
+      "de": "Notizbuch: Die Arten des Radierers stehen untereinander und werden nicht mehr abgeschnitten; Papier und Pencil-Doppeltippen nutzen die gewohnte Auswahlliste; das Präsentieren endet nicht mehr, wenn der Browser den Vollbildmodus verweigert oder später gewährt.",
+      "en": "Notebook: the eraser kinds are listed one below the other and no longer cut off; paper and Pencil double-tap use the usual select list; presenting no longer ends when the browser refuses full screen or grants it late.",
+      "issues": [
+        730
+      ]
+    },
+    {
+      "de": "Veröffentlichte Diagramme und Kalender in der Sprache der Besucher: „Anzahl Einträge“ und „… verschieben“ erscheinen übersetzt. Der Kalender markiert heute und zeigt zum Verschieben ein Symbol statt ⇄.",
+      "en": "Published charts and calendars in the visitor’s language: “Number of records” and “Move …” appear translated. The calendar marks today and shows an icon instead of ⇄ for moving.",
+      "issues": [
+        734,
+        740
+      ]
+    },
+    {
+      "de": "Bibliothek: Schlägt die Suche fehl (Server, abgelaufene Anmeldung, offline), steht das da, mit „Erneut versuchen“ – statt „Nichts gefunden.“",
+      "en": "Library: when the search fails (server, expired sign-in, offline), it says so, with “Try again” – instead of “Nothing found.”",
+      "issues": [
+        735
+      ]
+    },
+    {
+      "de": "Startseite: Die Notiz speichert auch Text, der kurz vor einem Wechsel der Ansicht oder dem Schließen getippt wurde. Ein Haken in „Erste Schritte“, der nicht gespeichert werden konnte, verschwindet wieder, mit Fehlermeldung.",
+      "en": "Home: the note also saves text typed right before switching views or closing. A tick in “Getting started” that could not be saved goes away again, with an error.",
+      "issues": [
+        741
+      ]
+    },
+    {
+      "de": "Notfallzugang: Die geöffnete Seite ist hervorgehoben und wird Screenreadern angesagt. Journal: Der Filter „Alle / Nur meine“ gehört nicht mehr zum Namen der Überschrift „An diesem Tag erledigt“.",
+      "en": "Emergency access: the open page is highlighted and announced to screen readers. Journal: the “All / Only mine” filter is no longer part of the name of the “Completed this day” heading.",
+      "issues": [
+        743
       ]
     }
   ]

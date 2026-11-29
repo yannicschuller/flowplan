@@ -6281,6 +6281,7 @@ export default function WorkspaceApp({
                       settings={data.journal.settings}
                       editable={editable}
                       onOpen={(id) => void openPage(id)}
+                      onCreateDay={canCreate ? (date) => void openJournalDate(data.page.id, date) : undefined}
                       onRoll={rollJournal}
                       onToday={() => void openJournalToday(data.page.id)}
                       revealDays={revealJournalDays === data.page.id}

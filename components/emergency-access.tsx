@@ -401,7 +401,13 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
                     .filter((p) => p.spaceId === space.id)
                     .map((p) => (
                       <li key={p.id} className={`emergency-depth-${Math.min(depth(p), 6)}`}>
-                        <button className={`emergency-page${shown?.page.id === p.id ? " active" : ""}`} disabled={loading || (space.encrypted && !keys)} onClick={() => void open(p)}>
+                        <button
+                          type="button"
+                          className={`emergency-page${shown?.page.id === p.id ? " active" : ""}`}
+                          aria-current={shown?.page.id === p.id ? "page" : undefined}
+                          disabled={loading || (space.encrypted && !keys)}
+                          onClick={() => void open(p)}
+                        >
                           {titleOf(p)}
                         </button>
                       </li>

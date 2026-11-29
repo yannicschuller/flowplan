@@ -83,9 +83,18 @@
   text-align: start;
   cursor: pointer;
 }
-.emergency-page:hover,
-.emergency-page.active {
-  background: var(--hover, rgba(0, 0, 0, 0.05));
+@media (hover: hover) {
+  .emergency-page:hover:not(:disabled) {
+    background: var(--hover);
+  }
+}
+/* The open page (#743): the active entry as everywhere (DESIGN.md), not
+   the hover colour. */
+.emergency-page.active,
+.emergency-page.active:hover {
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
 }
 .emergency-depth-1 { padding-inline-start: 12px; }
 .emergency-depth-2 { padding-inline-start: 24px; }

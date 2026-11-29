@@ -5527,6 +5527,8 @@ td:hover .link-cell-edit,
   min-width: 0;
 }
 .public-calendar-move {
+  display: inline-grid;
+  place-items: center;
   font-size: 11px;
   padding: 0 3px;
   color: var(--secondary);
@@ -5606,6 +5608,18 @@ td:hover .link-cell-edit,
 }
 .public-calendar-date {
   font-size: 12px;
+}
+/* Today (#740), as in the app's calendar: the date in an accent circle. */
+.public-calendar-day.calendar-today .public-calendar-date {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--blue);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 .public-calendar-entry {
   font-size: 12px;
@@ -19012,6 +19026,16 @@ li[data-journal-since] > label::after {
 .journal-calendar-grid button:hover {
   border-color: var(--text);
 }
+/* A past day without an entry: a tap creates it (#743, as in the month
+   picker, #288). */
+.journal-calendar-grid > button.can-create {
+  color: var(--muted);
+}
+.journal-calendar-grid > button.can-create:hover {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--border));
+  color: var(--text);
+}
 .journal-day-excerpt {
   display: block;
   color: var(--muted);
@@ -19173,11 +19197,17 @@ li[data-journal-since] > label::after {
   font-size: 13px;
   color: var(--secondary);
 }
-.journal-completed h3 {
+.journal-completed-head {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0 0 8px;
+}
+.journal-completed h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
@@ -24165,7 +24195,7 @@ h3 .block-reactions {
   cursor: default;
 }
 .ink-lasso {
-  stroke: #1c7ed6;
+  stroke: var(--blue);
   stroke-width: 1.5;
   stroke-dasharray: 5 4;
 }
@@ -24180,19 +24210,22 @@ h3 .block-reactions {
   filter: drop-shadow(0 0 4px #ff2d2d) drop-shadow(0 0 9px #ff2d2d);
 }
 .ink-selection rect {
-  stroke: #1c7ed6;
+  stroke: var(--blue);
   stroke-width: 1.5;
   stroke-dasharray: 6 4;
 }
 .ink-handle {
   fill: #fff;
-  stroke: #1c7ed6;
+  stroke: var(--blue);
   stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
 .ink-ui {
   pointer-events: auto;
 }
+/* Deliberately dark in both themes (DESIGN.md, "Auswahl auf
+   Zeichenflächen", #729): it floats right over the ink and stays legible
+   on any paper and pen colour. */
 .ink-selection-bar {
   position: absolute;
   display: flex;
@@ -24228,11 +24261,11 @@ h3 .block-reactions {
    "In Text umwandeln" with the AI (components/ink/ink-selection-bar.tsx,
    components/ink/ai-convert.tsx). */
 .ink-rotate-stem {
-  stroke: #1c7ed6;
+  stroke: var(--blue);
   stroke-width: 1.5;
 }
 .ink-handle-rotate {
-  fill: #1c7ed6;
+  fill: var(--blue);
   stroke: #fff;
 }
 .ink-selection-bar {
@@ -24310,7 +24343,7 @@ h3 .block-reactions {
   min-width: 120px;
   margin: 0;
   padding: 0 2px;
-  border: 1px dashed #1c7ed6;
+  border: 1px dashed var(--blue);
   border-radius: 3px;
   background: #ffffffd9;
   font-family: Helvetica, Arial, sans-serif;
@@ -35708,18 +35741,6 @@ html.split-resizing * {
 .admin-owner .muted {
   font-size: 12px;
 }
-.admin-pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 16px;
-  border-top: 1px solid var(--border);
-  font-variant-numeric: tabular-nums;
-}
-.admin-pager .muted {
-  margin-right: auto;
-}
 .admin-search {
   display: inline-flex;
   align-items: center;
@@ -37996,10 +38017,10 @@ label.ws-search input {
   align-items: center;
   margin: 0 4px 0 0;
 }
-.ink-block-paper select {
+.ink-block-paper .fp-select {
   width: auto;
   height: 36px;
-  padding: 0 24px 0 8px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background-color: var(--bg);
@@ -38023,7 +38044,7 @@ label.ws-search input {
 .ink-block .ink-toolbar .ink-swatch.is-pen-hover.active {
   outline-color: var(--ink-bar-active);
 }
-.ink-block .ink-block-paper select.is-pen-hover {
+.ink-block .ink-block-paper .fp-select:has(> select.is-pen-hover) {
   border-color: var(--blue);
   box-shadow: 0 0 0 3px var(--blue-light);
 }
@@ -41424,7 +41445,7 @@ html.native-app body {
 .ink-image-frame {
   position: absolute;
   box-sizing: border-box;
-  border: 1.5px solid #1c7ed6;
+  border: 1.5px solid var(--blue);
   cursor: move;
   touch-action: none;
   transform-origin: 50% 50%;
@@ -41441,7 +41462,7 @@ html.native-app body {
   width: 14px;
   height: 14px;
   margin: -7px 0 0 -7px;
-  border: 2px solid #1c7ed6;
+  border: 2px solid var(--blue);
   border-radius: 50%;
   background: #fff;
   touch-action: none;
@@ -41498,7 +41519,7 @@ html.native-app body {
 }
 .is-cropping .ink-image-handle {
   border-radius: 2px;
-  background: #1c7ed6;
+  background: var(--blue);
   border-color: #fff;
 }
 .ink-image-rotate {
@@ -41509,13 +41530,13 @@ html.native-app body {
   width: 24px;
   height: 24px;
   margin: 0 0 0 -12px;
-  color: #1c7ed6;
+  color: var(--blue);
   cursor: grab;
 }
 .ink-image-whole {
   position: absolute;
   box-sizing: border-box;
-  outline: 1px dashed #1c7ed6a0;
+  outline: 1px dashed color-mix(in srgb, var(--blue) 63%, transparent);
   pointer-events: none;
 }
 .ink-image-whole img {
@@ -41730,7 +41751,7 @@ html.native-app body {
   overflow: visible;
 }
 .ink-shape-outline {
-  stroke: #1c7ed6;
+  stroke: var(--blue);
   stroke-width: 1;
   stroke-dasharray: 4 3;
   opacity: 0.8;
@@ -41745,10 +41766,10 @@ html.native-app body {
   cursor: grab;
 }
 .ink-shape-handle.rotate .ink-handle {
-  fill: #1c7ed6;
+  fill: var(--blue);
 }
 .ink-shape-stem {
-  stroke: #1c7ed6;
+  stroke: var(--blue);
   stroke-width: 1;
 }
 .ink-shape-bar {

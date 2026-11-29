@@ -6,7 +6,7 @@
 // embeds and PDFs, cropping pictures, the template gallery, exports and
 // the presenter view. whiteboard.tsx calls useBoardExtras() once and puts
 // its pieces where they belong (actions, style bar, world layer, overlays).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
 import * as Y from "yjs";
 import {
   DownloadSimple,
@@ -110,6 +110,10 @@ export type BoardApi = {
   dock: boolean;
   templatesOpen: boolean;
   setTemplatesOpen: (open: boolean) => void;
+  // The frames panel: kept by the board, which docks one right-hand panel
+  // at a time (#722, lib/whiteboard-dock.ts).
+  framesOpen: boolean;
+  setFramesOpen: Dispatch<SetStateAction<boolean>>;
   // Collapsed frames (#455): `items` is the folded view, this has the rest.
   folding: FrameFolding;
 };
@@ -137,12 +141,11 @@ function boardItemsNow(itemsMap: Y.Map<Y.Map<unknown>>): WhiteboardItem[] {
 
 export function useBoardExtras(api: BoardApi) {
   const t = useT();
-  const { items, byId, selection, editable, presenting, slides } = api;
+  const { items, byId, selection, editable, presenting, slides, framesOpen, setFramesOpen } = api;
   const ref = useRef(api);
   ref.current = api;
   const [entered, setEntered] = useState<string | null>(null),
     [minimap, setMinimap] = useState(() => stored("flowplan-board-minimap")),
-    [framesOpen, setFramesOpen] = useState(false),
     [searchOpen, setSearchOpen] = useState(false),
     [query, setQuery] = useState(""),
     [hit, setHit] = useState(0),

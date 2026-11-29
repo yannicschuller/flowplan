@@ -912,3 +912,22 @@ span.book-nav-step {
     font-size: 16px;
   }
 }
+
+/* A failed search (#735, components/library-view.tsx SearchFailed): not
+   the same as "nothing found", with a way to try again. */
+.library-search-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  color: var(--danger);
+}
+.library-search-failed p {
+  flex: 1 1 12em;
+  margin: 0;
+}
+.library-search-failed .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
