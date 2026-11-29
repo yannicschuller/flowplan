@@ -277,6 +277,13 @@
       "issues": [
         735
       ]
+    },
+    {
+      "de": "Schnellerfassen: Wird ein Eintrag abgelehnt, zeigt der Dialog jetzt eine Fehlermeldung statt eines neutralen Hinweises – er bleibt offen und dein Text bleibt erhalten. Danke an pr4j3sh.",
+      "en": "Quick capture: when a record is refused, the dialog now shows an error instead of a neutral note – it stays open and keeps your text. Thanks to pr4j3sh.",
+      "issues": [
+        751
+      ]
     }
   ],
   "fixes": [
