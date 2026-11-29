@@ -153,8 +153,8 @@
       ]
     },
     {
-      "de": "Löschen, Entfernen, Verwerfen oder Beenden fragt jetzt in einem Dialog im Stil von Flowplan statt im Browserfenster nach: Der Fokus steht zuerst auf „Abbrechen“, Escape bricht ab, die Aktion steht rot auf ihrem Knopf.",
-      "en": "Deleting, removing, discarding or ending something now asks in a dialog in Flowplan’s look instead of the browser’s window: the focus starts on “Cancel”, Escape cancels, and the action is named on its red button.",
+      "de": "Löschen, Entfernen, Verwerfen oder Beenden fragt jetzt in einem Dialog im Stil von Flowplan statt im Browserfenster nach: Der Fokus steht zuerst auf „Abbrechen“, Escape bricht ab – auch sofort nach dem Öffnen, statt den Dialog darunter erneut fragen zu lassen –, die Aktion steht rot auf ihrem Knopf.",
+      "en": "Deleting, removing, discarding or ending something now asks in a dialog in Flowplan’s look instead of the browser’s window: the focus starts on “Cancel”, Escape cancels (also right after it opens, instead of the dialog below asking again), and the action is named on its red button.",
       "issues": [
         696
       ]

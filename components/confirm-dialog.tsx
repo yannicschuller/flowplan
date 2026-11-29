@@ -42,10 +42,24 @@ function focusOrigin() {
   return active && active !== document.body ? active : null;
 }
 
+// Escape while a question is open cancels it, heard on the window before
+// anyone else. Radix adds the question's layer only a render after the
+// dialog is shown and "Abbrechen" has the focus: an Escape in between went
+// to the dialog below (draw.io's editor), which asked again – the question
+// stayed. Listening from the moment it is asked closes that gap, and
+// stopping the event keeps every dialog below out of it.
+function escape(event: KeyboardEvent) {
+  if (event.key !== "Escape" || event.isComposing || !current) return;
+  event.preventDefault();
+  event.stopPropagation();
+  settle(false);
+}
+
 function settle(ok: boolean) {
   const question = current;
   if (!question) return;
   current = null;
+  window.removeEventListener("keydown", escape, true);
   returnTo = question.returnTo;
   emit();
   question.resolve(ok);
@@ -59,6 +73,9 @@ export function confirmDanger(text: string, confirm: string): Promise<boolean> {
   settle(false);
   return new Promise<boolean>((resolve) => {
     current = { id: ++serial, text, confirm, resolve, returnTo: focusOrigin() };
+    // Added while the Escape that asked is still on its way: listeners added
+    // to the window then do not hear that one, only the next.
+    window.addEventListener("keydown", escape, true);
     emit();
   });
 }
@@ -75,8 +92,9 @@ export function ConfirmHost() {
     };
   }, []);
   return (
-    // Escape or a click beside it: cancelled once the event is over – closed
-    // at once, a dialog below would take the same Escape as its own.
+    // A click beside it (Escape is taken by escape() above): cancelled once
+    // the event is over – closed at once, a dialog below would take the
+    // same event as its own.
     <Dialog.Root open={!!question} onOpenChange={(open) => {
         const asked = current;
         if (!open) setTimeout(() => current === asked && settle(false));
