@@ -12,16 +12,16 @@ import { formReturnPath, loginReturnPath } from "@/lib/page-location";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { ArrowRight, ArrowSquareOut, EnvelopeSimple, Fingerprint, ShieldCheck, SpinnerGap } from "@phosphor-icons/react";
 import { PlainHttpNote, SetupTokenNote } from "./plain-http-note";
-import { LanguageSwitch, useLocale, useT } from "./i18n";
+import { useT } from "./i18n";
 import type { LoginOptions } from "@/lib/local-auth";
 import { joinRefusalText } from "./join-refusal";
 import type { LegalLinks } from "@/lib/legal-links";
-import { LegalFooter } from "./legal-footer";
-import { GITHUB_URL, LICENSE_URL } from "@/lib/about";
+import { GITHUB_URL } from "@/lib/about";
 import { AppProfilesLink } from "./app-profiles-link";
 import { startAppSignIn } from "@/lib/app-sign-in";
 import { appDeviceKey, desktopOnMac, desktopPasskeySignIn } from "@/lib/native-app";
 import { AuthLayout } from "./auth-layout";
+import { AuthFooter } from "./auth-screen";
 import {
   availableSignInWays,
   chooseSignInWays,
@@ -819,21 +819,7 @@ export default function Login({
         {plainHttp && <PlainHttpNote />}
       </div>
       {/* One quiet line: legal links and the language. */}
-      <footer className="login-footer">
-        <div className="login-footer-links">
-          {legal && <LegalFooter links={legal} locale={useLocale()} />}
-          {/* AGPL-3.0: the licence and the source of what runs here. */}
-          <nav className="legal-footer" aria-label={t("Lizenz und Quellcode", "Licence and source code")}>
-            <a href={LICENSE_URL} rel="noopener license">
-              AGPL-3.0
-            </a>
-            <a href={sourceUrl} rel="noopener">
-              {t("Quellcode", "Source code")}
-            </a>
-          </nav>
-          <LanguageSwitch className="language-switch" />
-        </div>
-      </footer>
+      <AuthFooter legal={legal} sourceUrl={sourceUrl} />
     </AuthLayout>
   );
 }

@@ -5,40 +5,28 @@
 // for Face ID, a fingerprint or its PIN; then the page goes back to the app –
 // or, opened by the desktop app in the default browser, says to close it
 // (the desktop app's window sees the new passkey itself).
-import { serverMessage } from "@/lib/server-message";
 import { appPasskeyCallback, passkeyName, type AppPasskeyStatus } from "@/lib/app-passkey";
 import { useEffect, useRef, useState } from "react";
 import { browserSupportsWebAuthn, startRegistration } from "@simplewebauthn/browser";
-import { BrandMark } from "./brand-mark";
-import { AuthLayout } from "./auth-layout";
+import { AuthScreen, authRequest, type AuthFrame } from "./auth-screen";
 import { useT } from "./i18n";
 
 type Options = Parameters<typeof startRegistration>[0]["optionsJSON"];
-async function post<T>(path: string, body: unknown): Promise<T> {
-  const response = await fetch(`/api/auth/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(serverMessage((data as { error?: string }).error) || response.statusText);
-  return data as T;
-}
 
 export default function AppPasskeyAdd({
   token,
   returnTo,
   account,
-  instanceName = "",
-}: {
+  ...frame
+}: AuthFrame & {
   token: string;
   // The phone app's callback; null: the desktop app's default browser
   // (no way back but closing the window); false: an invalid callback.
   returnTo: string | null | false;
   account: { name: string; email: string } | null;
-  instanceName?: string;
 }) {
   const t = useT();
+  const post = <T extends object>(path: string, body: unknown) => authRequest<T>(t, path, body);
   const [state, setState] = useState<"ready" | "busy" | "added" | "error">("ready"),
     [error, setError] = useState(""),
     [supported, setSupported] = useState(true);
@@ -75,7 +63,7 @@ export default function AppPasskeyAdd({
       }
       // The ceremony is used up by this, whatever the answer.
       options.current = null;
-      await post("passkey-app-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
+      await post<object>("passkey-app-register", { response, name: passkeyName(navigator.userAgent, navigator.maxTouchPoints) });
       setState("added");
       back("added");
     } catch (e) {
@@ -100,56 +88,49 @@ export default function AppPasskeyAdd({
           ? t("Passkey angelegt", "Passkey added")
           : t("Passkey hinzufügen", "Add a passkey");
   return (
-    <AuthLayout instanceName={instanceName} signedOut>
-      <div className="login-brand">
-        <BrandMark size={32} />
-        flowplan
-      </div>
-      <section className="login-card">
-        <h1>{heading}</h1>
-        {returnTo === false ? (
-          <p>{t("Schließe dieses Fenster und tippe in der Flowplan-App noch einmal auf „Passkey hinzufügen“.", "Close this window and tap “Add a passkey” in the Flowplan app again.")}</p>
-        ) : !account ? (
-          <>
-            <p>{t("Der Link gilt fünf Minuten und nur einmal. Tippe in der App noch einmal auf „Passkey hinzufügen“.", "The link is valid for five minutes and only once. Tap “Add a passkey” in the app again.")}</p>
-            {backLink("failed")}
-          </>
-        ) : state === "added" ? (
-          <>
-            <p role="status">
-              {returnTo
-                ? t("Du kannst dich jetzt in der App mit diesem Passkey anmelden.", "You can now sign in to the app with this passkey.")
-                : t("Du kannst dieses Fenster schließen: Die Flowplan-App zeigt den neuen Passkey, und du meldest dich damit an – auch hier im Browser.", "You can close this window: the Flowplan app shows the new passkey, and you sign in with it – here in the browser too.")}
-            </p>
-            {backLink("added")}
-          </>
-        ) : !supported ? (
-          <>
-            <p role="alert" className="error">
-              {t("Dieser Browser unterstützt keine Passkeys.", "This browser does not support passkeys.")}
-            </p>
-            {backLink("failed")}
-          </>
-        ) : (
-          <>
-            <p>
-              {t(
-                `Für dein Konto ${account.name} (${account.email}). Dein Gerät fragt gleich nach Face ID, Fingerabdruck oder Geräte-PIN und speichert den Passkey (iCloud-Schlüsselbund, Google-Passwortmanager oder dein Passwortmanager).`,
-                `For your account ${account.name} (${account.email}). Your device asks for Face ID, your fingerprint or its PIN and stores the passkey (iCloud Keychain, Google Password Manager or your password manager).`,
-              )}
-            </p>
-            {error && (
-              <div role="alert" className="error">
-                {error}
-              </div>
+    <AuthScreen {...frame} screen="passkey-add" title={heading}>
+      {returnTo === false ? (
+        <p className="auth-screen-text">{t("Schließe dieses Fenster und tippe in der Flowplan-App noch einmal auf „Passkey hinzufügen“.", "Close this window and tap “Add a passkey” in the Flowplan app again.")}</p>
+      ) : !account ? (
+        <>
+          <p className="auth-screen-text">{t("Der Link gilt fünf Minuten und nur einmal. Tippe in der App noch einmal auf „Passkey hinzufügen“.", "The link is valid for five minutes and only once. Tap “Add a passkey” in the app again.")}</p>
+          {backLink("failed")}
+        </>
+      ) : state === "added" ? (
+        <>
+          <p role="status" className="auth-screen-text">
+            {returnTo
+              ? t("Du kannst dich jetzt in der App mit diesem Passkey anmelden.", "You can now sign in to the app with this passkey.")
+              : t("Du kannst dieses Fenster schließen: Die Flowplan-App zeigt den neuen Passkey, und du meldest dich damit an – auch hier im Browser.", "You can close this window: the Flowplan app shows the new passkey, and you sign in with it – here in the browser too.")}
+          </p>
+          {backLink("added")}
+        </>
+      ) : !supported ? (
+        <>
+          <p role="alert" className="error">
+            {t("Dieser Browser unterstützt keine Passkeys.", "This browser does not support passkeys.")}
+          </p>
+          {backLink("failed")}
+        </>
+      ) : (
+        <>
+          <p className="auth-screen-text">
+            {t(
+              `Für dein Konto ${account.name} (${account.email}). Dein Gerät fragt gleich nach Face ID, Fingerabdruck oder Geräte-PIN und speichert den Passkey (iCloud-Schlüsselbund, Google-Passwortmanager oder dein Passwortmanager).`,
+              `For your account ${account.name} (${account.email}). Your device asks for Face ID, your fingerprint or its PIN and stores the passkey (iCloud Keychain, Google Password Manager or your password manager).`,
             )}
-            <button type="button" className="button primary wide" disabled={state === "busy"} onClick={() => void add()}>
-              {state === "error" ? t("Erneut versuchen", "Try again") : t("Passkey anlegen", "Create passkey")}
-            </button>
-            {backLink(state === "error" ? "failed" : "cancelled", false, t("Abbrechen", "Cancel"))}
-          </>
-        )}
-      </section>
-    </AuthLayout>
+          </p>
+          {error && (
+            <div role="alert" className="error">
+              {error}
+            </div>
+          )}
+          <button type="button" className="button primary wide" disabled={state === "busy"} onClick={() => void add()}>
+            {state === "error" ? t("Erneut versuchen", "Try again") : t("Passkey anlegen", "Create passkey")}
+          </button>
+          {backLink(state === "error" ? "failed" : "cancelled", false, t("Abbrechen", "Cancel"))}
+        </>
+      )}
+    </AuthScreen>
   );
 }

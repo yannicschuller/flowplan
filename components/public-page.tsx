@@ -25,6 +25,7 @@ import { PersonalFontStyle } from "./personal-font-style";
 import { renderedTheme } from "@/lib/custom-domains";
 import { workspaceLook } from "@/lib/workspace-fonts";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
+import { withPublicationAccent } from "@/lib/workspace-theme";
 import { publicPluginIds } from "@/lib/plugins";
 import { cleanHtml } from "@/lib/document-server";
 import { withPublicEmbeds } from "@/lib/public-embeds";
@@ -321,11 +322,11 @@ async function renderPublishedPage({
     );
   return (
     <main
-      className={publicPageClass({ wide: !!page.full_width, database: page.kind === "database", themed: !!theme?.accent, externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}
-      style={theme?.accent ? ({ "--blue": theme.accent, "--accent-strong": theme.accent } as React.CSSProperties) : undefined}
+      className={publicPageClass({ wide: !!page.full_width, database: page.kind === "database", externalLinkIcon: !publication || !!publication.external_link_icon, appearance: look })}
     >
-      {/* The look of the workspace (#196); the publication's own accent above wins. */}
-      <WorkspaceThemeStyle look={await workspaceLook(root.workspace_id)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
+      {/* The look of the workspace (#196) with the publication's own accent
+          over it – its palette derived for light and dark (#732). */}
+      <WorkspaceThemeStyle look={withPublicationAccent(await workspaceLook(root.workspace_id), theme?.accent)} fontUrl={(id) => `/api/share/${token}/fonts/${id}`} />
       {/* The sharer's font over it (#512, #526): only the bundled faces. */}
       <PersonalFontStyle font={look.font} />
       <header className="public-header">

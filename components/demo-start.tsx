@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, SpinnerGap } from "@phosphor-icons/react";
-import { BrandMark } from "./brand-mark";
+import { AuthScreen, type AuthFrame } from "./auth-screen";
 import { useT } from "./i18n";
 import { serverMessage } from "@/lib/server-message";
 
 // Starts a throwaway demo account right away and opens it; the button is
 // there if starting fails.
-export function DemoStart() {
+export function DemoStart(frame: AuthFrame) {
   const t = useT();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -31,32 +31,29 @@ export function DemoStart() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <main className="login">
-      <section className="login-card">
-        <div className="login-mark">
-          <BrandMark size={48} />
-        </div>
-        <h1>
-          {t("Deine Demo", "Your demo")}
-          <br />
-          {t("wird vorbereitet.", "is being prepared.")}
-        </h1>
+    <AuthScreen
+      {...frame}
+      screen="demo"
+      // The two lines of the heading as before, in one.
+      title={`${t("Deine Demo", "Your demo")} ${t("wird vorbereitet.", "is being prepared.")}`}
+      intro={
         <p>
           {t(
             "Ein eigener Arbeitsbereich mit Beispielen, ohne Konto. Er wird gelöscht, sobald du die Demo beendest.",
             "A workspace of your own with examples, without an account. It is deleted as soon as you end the demo.",
           )}
         </p>
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
-        <button className="button primary wide" onClick={() => void start()} disabled={busy}>
-          {busy ? <SpinnerGap className="spin" /> : <ArrowRight />}
-          {busy ? t("Demo wird vorbereitet …", "Preparing the demo …") : t("Demo starten", "Start the demo")}
-        </button>
-      </section>
-    </main>
+      }
+    >
+      {error && (
+        <div role="alert" className="error">
+          {error}
+        </div>
+      )}
+      <button className="button primary wide" onClick={() => void start()} disabled={busy}>
+        {busy ? <SpinnerGap className="spin" /> : <ArrowRight />}
+        {busy ? t("Demo wird vorbereitet …", "Preparing the demo …") : t("Demo starten", "Start the demo")}
+      </button>
+    </AuthScreen>
   );
 }

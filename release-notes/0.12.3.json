@@ -158,6 +158,13 @@
       "issues": [
         696
       ]
+    },
+    {
+      "de": "Passwort zurücksetzen, Willkommenslink, neue E-Mail-Adresse, Konto verbinden, Passkey aus der App, Pflicht zum zweiten Faktor und Demo sehen jetzt aus wie die Anmeldung – mit Namen der Instanz, Sprachwahl, Impressum, Datenschutz und Link zum Quellcode.",
+      "en": "Password reset, welcome link, new e-mail address, connecting an account, the app’s passkey, the required second factor and the demo now look like the sign-in – with the instance’s name, the language switch, legal notice, privacy and the source code link.",
+      "issues": [
+        737
+      ]
     }
   ],
   "fixes": [
@@ -387,6 +394,20 @@
       "issues": [
         698,
         699
+      ]
+    },
+    {
+      "de": "Passwort zurücksetzen, Willkommenslink und Bestätigen einer neuen E-Mail-Adresse: Nach einem Verbindungsfehler lässt sich der Knopf wieder drücken, und die Seite sagt, ob du offline bist oder der Server nicht antwortet.",
+      "en": "Password reset, welcome link and confirming a new e-mail address: after a connection error the button works again, and the page says whether you are offline or the server is not answering.",
+      "issues": [
+        733
+      ]
+    },
+    {
+      "de": "Veröffentlichte Seiten mit eigener Akzentfarbe: Knöpfe und Links bleiben im hellen und dunklen Design lesbar, auch bei sehr dunklen oder hellen Farben – die Farbe wird wie das Aussehen eines Arbeitsbereichs für beide angepasst.",
+      "en": "Published pages with their own accent colour: buttons and links stay readable in the light and dark theme, also with very dark or light colours – the colour is adjusted for both like a workspace’s look.",
+      "issues": [
+        732
       ]
     }
   ]

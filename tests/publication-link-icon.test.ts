@@ -75,12 +75,12 @@ test("only a boolean is accepted", async () => {
 
 test("the published page's root has the class only when the arrow is off", () => {
   const root = (externalLinkIcon: boolean) =>
-    renderToStaticMarkup(createElement("main", { className: publicPageClass({ wide: false, themed: false, externalLinkIcon }) }));
+    renderToStaticMarkup(createElement("main", { className: publicPageClass({ wide: false, externalLinkIcon }) }));
   assert.equal(root(true), '<main class="public-page"></main>');
   assert.equal(root(false), `<main class="public-page ${HIDE_EXTERNAL_LINK_ICON_CLASS}"></main>`);
-  assert.equal(publicPageClass({ wide: true, themed: true, externalLinkIcon: false }), `public-page public-wide public-themed ${HIDE_EXTERNAL_LINK_ICON_CLASS}`);
+  assert.equal(publicPageClass({ wide: true, externalLinkIcon: false }), `public-page public-wide ${HIDE_EXTERNAL_LINK_ICON_CLASS}`);
   // Database pages are always wide, like in the app (#391).
-  assert.equal(publicPageClass({ wide: false, database: true, themed: false, externalLinkIcon: true }), "public-page public-wide public-database");
+  assert.equal(publicPageClass({ wide: false, database: true, externalLinkIcon: true }), "public-page public-wide public-database");
   // The stylesheet hides the arrow below a root with the class.
   const css = readFileSync(join(process.cwd(), "app/globals.css"), "utf8");
   assert.match(css, /\.public-page\.hide-external-link-icon :is\(\.document-editor, \.shared-rich-editor, \.inline-comment-panel\) a\[href\^="http"\]::after/);

@@ -3,7 +3,7 @@ import AppPasskeyAdd from "@/components/app-passkey-add";
 import { serverT } from "@/lib/i18n-server";
 import { isAppPasskeyReturn } from "@/lib/app-passkey";
 import { appPasskeyTokenAccount } from "@/lib/local-auth";
-import { instanceSettings } from "@/lib/instance-settings";
+import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -23,5 +23,5 @@ export default async function AppPasskeyAddPage({ searchParams }: { searchParams
   // A callback anywhere else: nothing is looked up, the page only says so.
   const returnTo = params.return === undefined ? null : typeof params.return === "string" && isAppPasskeyReturn(params.return) ? params.return : false;
   const account = returnTo === false ? null : await appPasskeyTokenAccount(token);
-  return <AppPasskeyAdd token={account ? token : ""} returnTo={returnTo} account={account} instanceName={(await instanceSettings()).name} />;
+  return <AppPasskeyAdd token={account ? token : ""} returnTo={returnTo} account={account} {...await authFrame()} />;
 }

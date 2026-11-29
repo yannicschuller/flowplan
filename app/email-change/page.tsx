@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import EmailChangeLink from "@/components/email-change-link";
 import { serverT } from "@/lib/i18n-server";
+import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -13,5 +14,5 @@ export async function generateMetadata(): Promise<Metadata> {
 // button does.
 export default async function EmailChangePage({ searchParams }: { searchParams: Promise<{ token?: string; cancel?: string }> }) {
   const params = await searchParams;
-  return <EmailChangeLink token={params.token || ""} cancel={!!params.cancel} />;
+  return <EmailChangeLink token={params.token || ""} cancel={!!params.cancel} {...await authFrame()} />;
 }

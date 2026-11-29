@@ -29332,12 +29332,18 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   margin: 10vh auto 0;
   padding: 28px;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: 16px;
   background: var(--surface);
 }
+/* An entrance: the heading in the display face, like the sign-in's (#737). */
 .share-gate-card h1 {
   margin: 0 0 10px;
-  font-size: 22px;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 .share-password-form {
   display: grid;
@@ -29409,17 +29415,16 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   flex-wrap: wrap;
   gap: 8px;
 }
-.two-factor-required {
-  text-align: left;
+.auth-screen[data-screen="two-factor"] .two-factor {
+  margin: 0;
 }
-.two-factor-required .two-factor {
-  margin: 8px 0 14px;
-}
-.two-factor-required .text-button {
+.auth-screen[data-screen="two-factor"] .login-body > .text-button {
+  justify-self: center;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 12px;
+  min-height: 44px;
+  margin-top: 4px;
 }
 /* Footnotes (lib/footnotes.ts): the number comes from the order of the
    markers, the notes are listed at the end of the document. */
@@ -41210,26 +41215,6 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .step-up-confirm .text-button {
   justify-self: start;
 }
-.link-account {
-  display: grid;
-  gap: 12px;
-}
-.link-account h1 {
-  margin: 0;
-  line-height: 1.3;
-}
-.link-account p {
-  margin: 0;
-}
-.link-account-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  color: var(--blue);
-  background: color-mix(in srgb, var(--blue) 12%, transparent);
-}
 .link-account-other {
   display: flex;
   flex-wrap: wrap;
@@ -42216,6 +42201,23 @@ html.native-app body {
     border: 0;
     box-shadow: none;
   }
+}
+/* The other pages before signing in (components/auth-screen.tsx, #737):
+   the sign-in's column. A heading that is a whole sentence is set smaller
+   than the greeting; text in the column reads like the lines under it. */
+.login-head h1[data-long] {
+  font-size: 34px;
+  line-height: 1.1;
+}
+.auth-screen .auth-screen-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--secondary);
+  text-wrap: pretty;
+}
+.auth-screen .login-body > .error {
+  margin: 0;
 }
 
 /* ---- Meeting block (#199, components/meeting-block.tsx) ---- */
