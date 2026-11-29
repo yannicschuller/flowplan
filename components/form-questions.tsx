@@ -1,7 +1,8 @@
 "use client";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { serverMessage } from "@/lib/server-message";
 import { CellInput } from "./cell-input";
 import { FormText } from "./inline-text";
 import { FormSuggestInput, type SuggestSource } from "./form-suggest-input";
@@ -51,11 +52,21 @@ export default function FormQuestions({
   return (
     <>
       {orderedFormFields(fields, config, internal).filter((f) => !only || f.id === only).map((f) => (
-        <fieldset className="form-question" key={f.id}>
+        // The error is tied to the question like in surveys (#716): the
+        // group is marked invalid and described by its message.
+        <fieldset
+          className="form-question"
+          key={f.id}
+          aria-invalid={!!errors[f.id]}
+          aria-describedby={errors[f.id] ? `question-${f.id}-error` : undefined}
+        >
           <legend>
             {f.name}
             {config.requiredFields.includes(f.id) && (
-              <span aria-label={t("Pflichtfeld", "Required")}> *</span>
+              <>
+                <span className="survey-required" aria-hidden> *</span>
+                <span className="sr-only"> ({t("Pflichtfeld", "Required")})</span>
+              </>
             )}
           </legend>
           {config.descriptions[f.id] && (
@@ -138,8 +149,8 @@ export default function FormQuestions({
             />
           )}
           {errors[f.id] && (
-            <p className="error field-error" role="alert">
-              {errors[f.id]}
+            <p className="error field-error" id={`question-${f.id}-error`} role="alert">
+              {serverMessage(errors[f.id])}
             </p>
           )}
         </fieldset>
@@ -168,6 +179,9 @@ export function FormFiles({
     ? value.filter((v): v is File => v instanceof File)
     : [];
   const [error, setError] = useState("");
+  // The names of the files just chosen, announced to screen readers.
+  const [chosen, setChosen] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
   return (
     <div className="files-input" role="group" aria-label={name}>
       {files.length > 0 && (
@@ -191,14 +205,25 @@ export function FormFiles({
         </ul>
       )}
       {files.length < FORM_FILES_PER_QUESTION && (
-        <label className="button compact">
-          {t("Dateien auswählen", "Choose files")}
+        // A real button opens the picker (#712): the file input itself is
+        // hidden, and a hidden input takes no focus.
+        <>
+          <button
+            type="button"
+            className="button compact files-input-choose"
+            disabled={disabled}
+            aria-label={t(`${name}: Dateien auswählen`, `${name}: choose files`)}
+            onClick={() => picker.current?.click()}
+          >
+            {t("Dateien auswählen", "Choose files")}
+          </button>
           <input
+            ref={picker}
             type="file"
             multiple
             hidden
+            tabIndex={-1}
             disabled={disabled}
-            aria-label={t(`${name}: Dateien auswählen`, `${name}: choose files`)}
             onChange={(event) => {
               const chosen = [...(event.target.files || [])];
               event.target.value = "";
@@ -206,16 +231,16 @@ export function FormFiles({
               setError(
                 tooLarge ? t(`${tooLarge.name}: maximal 10 MB pro Datei.`, `${tooLarge.name}: at most 10 MB per file.`) : "",
               );
-              onChange(
-                [
-                  ...files,
-                  ...chosen.filter((f) => f.size <= FORM_FILE_BYTES),
-                ].slice(0, FORM_FILES_PER_QUESTION),
-              );
+              const added = chosen.filter((f) => f.size <= FORM_FILE_BYTES).slice(0, FORM_FILES_PER_QUESTION - files.length);
+              setChosen(added.map((f) => f.name).join(", "));
+              onChange([...files, ...added]);
             }}
           />
-        </label>
+        </>
       )}
+      <span className="sr-only" role="status">
+        {chosen && t(`Ausgewählt: ${chosen}`, `Chosen: ${chosen}`)}
+      </span>
       <small className="muted">
         {t("Bis zu", "Up to")}{" "}{FORM_FILES_PER_QUESTION} {t("Dateien, je maximal 10 MB.", "files, at most 10 MB each.")}
       </small>

@@ -63,6 +63,33 @@ function clearPaint() {
   registry()?.delete("find-current");
 }
 
+// The bottom edge of the top bar, published on the shell as --topbar-bottom
+// (#706): banners above the bar (demo, announcements, offline) push it
+// down, and the find bar sits right below it.
+function trackTopbar() {
+  const bar = document.querySelector<HTMLElement>(".app-shell .topbar");
+  const shell = bar?.closest<HTMLElement>(".app-shell");
+  if (!bar || !shell) return () => {};
+  const update = () => {
+    const bottom = bar.getClientRects().length ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+    shell.style.setProperty("--topbar-bottom", `${bottom}px`);
+  };
+  update();
+  const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+  resize?.observe(bar);
+  if (bar.parentElement) resize?.observe(bar.parentElement);
+  // A banner closed or shown moves the bar without resizing it.
+  const changes = new MutationObserver(update);
+  if (bar.parentElement) changes.observe(bar.parentElement, { childList: true });
+  window.addEventListener("resize", update);
+  return () => {
+    resize?.disconnect();
+    changes.disconnect();
+    window.removeEventListener("resize", update);
+    shell.style.removeProperty("--topbar-bottom");
+  };
+}
+
 function scrollTo(range: Range | undefined) {
   const element = range?.startContainer.parentElement;
   if (!element) return;
@@ -122,6 +149,8 @@ export function FindInPage({ open, onClose, focusKey }: { open: boolean; onClose
       window.clearTimeout(timer);
     };
   }, [open, search]);
+
+  useEffect(() => (open ? trackTopbar() : undefined), [open]);
 
   useEffect(() => {
     if (open) paint(ranges, current);

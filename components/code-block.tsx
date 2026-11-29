@@ -30,6 +30,7 @@ import { lineNumbersByDefault, onLineNumbersDefault, useLineNumbersByDefault } f
 import { mountCodePreview } from "@/lib/code-preview";
 import { CodeLanguagePicker } from "./code-language-picker";
 import { CodeBlockMenu } from "./code-block-menu";
+import { showToast } from "./toast";
 
 // Code, preview or both side by side (#92): a switch in the toolbar. Editors
 // store their choice in the block; readers switch for themselves.
@@ -55,6 +56,9 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
   const t = useT();
   const id = useId();
   const [copyStatus, setCopyStatus] = useState("");
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), []);
   // A guess for pasted code in a block without a language: offered, never
   // applied by itself.
   const [suggestion, setSuggestion] = useState<string | null>(null);
@@ -183,20 +187,29 @@ function CodeView({ node, editor, updateAttributes, getPos }: NodeViewProps) {
               {t("Zeilenumbruch", "Line wrap")}
             </button>
           )}
+          {/* Visible feedback (#707): "Copied" on the button for a moment,
+              a failure as an error toast; the status below tells screen
+              readers about the success. */}
           <button
             type="button"
+            className={copied ? "copied" : undefined}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(node.textContent);
                 setCopyStatus(t("Code kopiert", "Code copied"));
+                setCopied(true);
+                window.clearTimeout(copiedTimer.current);
+                copiedTimer.current = window.setTimeout(() => setCopied(false), 2000);
               } catch {
-                setCopyStatus(
-                  t("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.", "Copying failed. Please select the code and copy it."),
-                );
+                setCopyStatus("");
+                showToast({
+                  text: t("Kopieren fehlgeschlagen. Bitte den Code markieren und kopieren.", "Copying failed. Please select the code and copy it."),
+                  tone: "error",
+                });
               }
             }}
           >
-            {t("Kopieren", "Copy")}
+            {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
           </button>
           {editable && (
             <CodeBlockMenu

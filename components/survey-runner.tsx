@@ -1,10 +1,10 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Star } from "@phosphor-icons/react";
 import { useT, useLocale } from "./i18n";
 import { FormFiles } from "./form-questions";
 import { FormText } from "./inline-text";
-import { DraftControls, FormThanks, type Draft } from "./form-flow";
+import { DraftControls, FormThanks, useFocusFirstError, type Draft } from "./form-flow";
 import { logicPages } from "@/lib/form-logic";
 import { isQuestion, questionFields, range, surveyLogic, surveyLogicItems, validateSurvey, type Survey, type SurveyItem, type SurveyQuestion } from "@/lib/survey";
 import type { Field } from "@/lib/types";
@@ -33,6 +33,7 @@ export function SurveyRunner({
   onSubmit,
   after,
   preview = false,
+  titled = false,
   redirect,
   initial = null,
   draft,
@@ -45,6 +46,9 @@ export function SurveyRunner({
   // Shown on the thank-you screen (e.g. the link of a customer portal).
   after?: React.ReactNode;
   preview?: boolean;
+  // The page's own heading (h1) is the survey's title: on the public page,
+  // where the welcome screen otherwise leaves it without one (#716).
+  titled?: boolean;
   // Where the thank-you screen leads (https only, {Question} placeholders).
   redirect?: { url: string; delay: number };
   // Save and continue later.
@@ -60,6 +64,14 @@ export function SurveyRunner({
   const [done, setDone] = useState<Record<string, unknown> | null>(null);
   const [error, setError] = useState("");
   const seed = useMemo(() => Math.random().toString(36), []);
+  const invalid = useFocusFirstError();
+  // After the welcome screen the survey's title heads the questions and
+  // takes the focus (#716), so the move to the first page is announced.
+  const [welcomed, setWelcomed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (welcomed) heading.current?.focus();
+  }, [welcomed]);
   // Pages whose break is hidden or that show nothing are skipped.
   const logic = surveyLogic(survey, values);
   const byId = new Map(survey.items.map((i) => [i.id, i]));
@@ -87,6 +99,7 @@ export function SurveyRunner({
         result.errors[item.field] = t("Bitte eine Datei wählen.", "Please choose a file.");
     const mine = Object.fromEntries(Object.entries(result.errors).filter(([key]) => here.has(key)));
     setErrors(mine);
+    if (Object.keys(mine).length) invalid.failed();
     return !Object.keys(mine).length;
   };
   const next = async () => {
@@ -114,9 +127,15 @@ export function SurveyRunner({
     <div className={`survey survey-accent-${survey.accent}`}>
       {!started ? (
         <div className="survey-welcome">
-          <h2>{survey.welcome.title || texts.title}</h2>
+          {titled ? <h1>{survey.welcome.title || texts.title}</h1> : <h2>{survey.welcome.title || texts.title}</h2>}
           {(survey.welcome.text || texts.description) && <p className="form-description">{survey.welcome.text || <FormText value={texts.description} />}</p>}
-          <button className="button primary survey-primary" onClick={() => setStarted(true)}>
+          <button
+            className="button primary survey-primary"
+            onClick={() => {
+              setStarted(true);
+              setWelcomed(true);
+            }}
+          >
             {survey.welcome.button || t("Los geht's", "Start||survey")} <ArrowRight />
           </button>
         </div>
@@ -126,6 +145,11 @@ export function SurveyRunner({
         </FormThanks>
       ) : (
         <>
+          {survey.welcome.enabled && (
+            <SurveyTitle level={titled ? "h1" : "h2"} ref={heading}>
+              {texts.title}
+            </SurveyTitle>
+          )}
           {survey.progress && pages.length > 1 && (
             <div className="survey-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label={t("Fortschritt", "Progress")}>
               <span style={{ width: `${progress}%` }} />
@@ -133,6 +157,7 @@ export function SurveyRunner({
           )}
           {current?.title && <h2 className="survey-page-title">{current.title}</h2>}
           <form
+            ref={invalid.root}
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
@@ -167,6 +192,18 @@ export function SurveyRunner({
           </form>
         </>
       )}
+    </div>
+  );
+}
+
+// The survey's title above the questions once the welcome screen is done.
+function SurveyTitle({ level, ref, children }: { level: "h1" | "h2"; ref: React.Ref<HTMLHeadingElement>; children: React.ReactNode }) {
+  const Heading = level;
+  return (
+    <div className="form-heading survey-heading">
+      <Heading ref={ref} tabIndex={-1}>
+        {children}
+      </Heading>
     </div>
   );
 }

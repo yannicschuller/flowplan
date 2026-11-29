@@ -105,6 +105,7 @@ import EmojiPicker from "./emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/lib/text-direction";
 import { BlockMenu, usePhone, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
 import { showToast } from "./toast";
+import { layerHost } from "./layer-host";
 import { CAPTION_KINDS, captionText } from "@/lib/block-captions";
 import { editCaption } from "./block-captions-view";
 import { useBlockHandlesAlways } from "@/lib/block-handle-prefs";
@@ -2484,7 +2485,9 @@ export function DocumentBlockControls({
             )}
             {band &&
               typeof document !== "undefined" &&
-              createPortal(<div className="block-select-band" style={band} aria-hidden="true" />, document.body)}
+              // In the layer of the page's dialog (a record, #705): in <body>
+              // it would draw below the dialog and never show.
+              createPortal(<div className="block-select-band" style={band} aria-hidden="true" />, layerHost(surface.current))}
             {drop?.container && (
               <div className="document-block-drop-container" style={drop.container} aria-hidden="true" />
             )}

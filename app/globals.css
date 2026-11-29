@@ -46,6 +46,9 @@
   --code-inline-bg: rgba(135, 131, 120, 0.15);
   --mark-bg: #ffec99;
   --mark-fg: var(--text);
+  /* The current match of find on the page (components/find-in-page.tsx). */
+  --find-current-bg: #f59e0b;
+  --find-current-fg: #1c1917;
   --shadow: 0 12px 40px #1d1a1414;
   --radius: 10px;
   /* The layers that have to stay in order (#683): dialogs, the image and
@@ -7946,6 +7949,8 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --code-inline-bg: rgba(255, 255, 255, 0.055);
   --mark-bg: rgba(230, 190, 20, 0.3);
   --mark-fg: var(--text);
+  --find-current-bg: #e3a008;
+  --find-current-fg: #121117;
   --shadow: 0 12px 50px #0007;
   /* The light theme's alphas hardly show on the dark page: the ring and
      the selection at those of a workspace's dark accent
@@ -26568,10 +26573,16 @@ h3 .block-reactions {
   gap: 12px;
   padding: 12px 0;
 }
+.survey-welcome h1,
 .survey-welcome h2,
 .survey-done h2 {
   margin: 0;
   font: 400 30px/1.15 var(--font-display);
+}
+/* The title once the welcome screen is done (#716): it takes the focus
+   from script only, so no ring. */
+.survey-heading > :focus {
+  outline: none;
 }
 .survey-done-check {
   display: grid;
@@ -40043,8 +40054,10 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .find-bar {
   position: fixed;
   z-index: 60;
-  /* Below the top bar, so sharing and the page menu stay reachable. */
-  top: calc(62px + var(--safe-top, 0px));
+  /* Below the top bar, so sharing and the page menu stay reachable – also
+     when banners push it down (#706): its bottom edge is set from script
+     (components/find-in-page.tsx); never into the safe area. */
+  top: calc(max(var(--topbar-bottom, calc(57px + var(--safe-top, 0px))), var(--safe-top, 0px)) + 5px);
   right: calc(16px + var(--safe-right, 0px));
   display: flex;
   align-items: center;
@@ -40089,13 +40102,15 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
     width: auto;
   }
 }
+/* Matches in the colours of highlighted text, the current one stronger;
+   both themed (#706). */
 ::highlight(find-match) {
-  background-color: #f6d36b80;
-  color: inherit;
+  background-color: var(--mark-bg);
+  color: var(--mark-fg);
 }
 ::highlight(find-current) {
-  background-color: #f59e0b;
-  color: #1c1917;
+  background-color: var(--find-current-bg);
+  color: var(--find-current-fg);
 }
 
 /* Banners to click away once (components/instance-banners.tsx). */
