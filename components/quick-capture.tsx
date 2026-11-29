@@ -37,7 +37,7 @@ export function QuickCapture({
   onClose,
   mutate,
   onSaved,
-  notify,
+  onError,
   screen = false,
 }: {
   workspaceId: string;
@@ -49,7 +49,7 @@ export function QuickCapture({
   onClose: () => void;
   mutate: (b: Record<string, unknown>) => Promise<unknown>;
   onSaved: (pageId: string, rowId: string, offline: boolean) => void;
-  notify: (message: string) => void;
+  onError: (error: unknown) => void;
 }) {
   const t = useT();
   const textLocaleNow = textLocale(useLocale());
@@ -96,7 +96,7 @@ export function QuickCapture({
       if (makeDefault && !result?.offline) await rememberCaptureTarget(workspaceId, database, targets).catch(() => undefined);
       onSaved(database, rowId, !!result?.offline);
     } catch (e) {
-      notify((e as Error).message);
+      onError(e);
     } finally {
       setBusy(false);
     }
