@@ -336,16 +336,16 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     {
       "cells": {
         "title": "Nächste Folie",
-        "mac": "→ / Leertaste / Page Down",
-        "pc": "→ / Leertaste / Page Down",
+        "mac": "→ / ↓ / Leertaste / ↵ / Page Down",
+        "pc": "→ / ↓ / Leertaste / ↵ / Page Down",
         "area": "Präsentation"
       }
     },
     {
       "cells": {
         "title": "Vorherige Folie",
-        "mac": "← / Page Up",
-        "pc": "← / Page Up",
+        "mac": "← / ↑ / ⌫ / Page Up",
+        "pc": "← / ↑ / Backspace / Page Up",
         "area": "Präsentation"
       }
     },
@@ -698,16 +698,16 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     {
       "cells": {
         "title": "Next slide",
-        "mac": "→ / Space / Page Down",
-        "pc": "→ / Space / Page Down",
+        "mac": "→ / ↓ / Space / ↵ / Page Down",
+        "pc": "→ / ↓ / Space / ↵ / Page Down",
         "area": "Presentation"
       }
     },
     {
       "cells": {
         "title": "Previous slide",
-        "mac": "← / Page Up",
-        "pc": "← / Page Up",
+        "mac": "← / ↑ / ⌫ / Page Up",
+        "pc": "← / ↑ / Backspace / Page Up",
         "area": "Presentation"
       }
     },
