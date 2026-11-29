@@ -5,8 +5,10 @@
 // the stated size and checksum. An entry's place in the ZIP is plain data,
 // so a file crosses the worker thread (lib/importers/parse-transfer.ts)
 // without its bytes.
-import { closeSync, fstatSync, openSync, readSync } from "node:fs";
-import { constants as zlibConstants, crc32, inflateRawSync } from "node:zlib";
+import { closeSync, createReadStream, createWriteStream, fstatSync, openSync, readSync, rmSync, writeFileSync } from "node:fs";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { constants as zlibConstants, crc32, createInflateRaw, inflateRawSync } from "node:zlib";
 import { HttpError } from "./auth";
 
 // Where an entry lies: its local header, sizes, method (0 stored,
@@ -75,3 +77,53 @@ export function readZipEntryHead(ref: ZipEntryRef, bytes = 64): Buffer {
 }
 
 export const lazyZipEntry = (zip: ZipEntryRef): LazyZipEntry => ({ size: zip.size, read: () => readZipEntrySync(zip), head: () => readZipEntryHead(zip), zip });
+
+// An entry streamed into a file (an attachment written to the uploads, a
+// part ZIP of a Notion export opened from disk): never more than a block
+// of it in memory, never more than its stated size, and only with the
+// stated size and checksum – a damaged or oversized entry leaves no file.
+export async function extractZipEntry(ref: ZipEntryRef, target: string): Promise<number> {
+  const fd = openSync(ref.path, "r");
+  let start: number;
+  try {
+    start = entryStart(fd, ref);
+  } finally {
+    closeSync(fd);
+  }
+  let size = 0,
+    sum = 0;
+  const check = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      size += chunk.length;
+      if (size > ref.size) return done(new HttpError(413, "Entpacktes Archiv überschreitet das Größenlimit."));
+      sum = crc32(chunk, sum);
+      done(null, chunk);
+    },
+  });
+  const out = createWriteStream(target, { flags: "wx", mode: 0o600 });
+  try {
+    if (!ref.compressedSize) {
+      check.end();
+      await pipeline(check, out);
+    } else {
+      const source = createReadStream(ref.path, { start, end: start + ref.compressedSize - 1, highWaterMark: 1024 * 1024 });
+      if (ref.method === 0) await pipeline(source, check, out);
+      else await pipeline(source, createInflateRaw(), check, out);
+    }
+    if (size !== ref.size || sum >>> 0 !== ref.crc >>> 0) throw damaged();
+    return size;
+  } catch (error) {
+    out.destroy();
+    rmSync(target, { force: true });
+    throw error instanceof HttpError ? error : damaged();
+  }
+}
+// The file of an import (lib/importers/types.ts ImportFile or a ZIP
+// entry) written to `target`: an entry of a ZIP on disk streamed, bytes
+// in memory as they are. Returns its size.
+export async function writeZipData(data: Buffer | LazyZipEntry | { read: () => Buffer; zip?: ZipEntryRef }, target: string): Promise<number> {
+  if (!Buffer.isBuffer(data) && data.zip) return await extractZipEntry(data.zip, target);
+  const bytes = Buffer.isBuffer(data) ? data : data.read();
+  writeFileSync(target, bytes);
+  return bytes.length;
+}
