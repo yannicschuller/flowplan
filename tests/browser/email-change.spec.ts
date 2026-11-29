@@ -206,7 +206,9 @@ test("without e-mail an administrator changes the address in the account's panel
     } finally {
       db.close();
     }
-    // The person stays signed in and sees the new address.
+    // The person stays signed in and sees the new address after a reload (the
+    // page is already on #settings/account, so goto alone would only change the hash).
+    await personPage.reload();
     await openProfile(personPage);
     await expect(personPage.locator(".account-identity-text small")).toHaveText(next);
     expect(errors).toEqual([]);
