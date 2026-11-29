@@ -14,6 +14,8 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Worker } from "node:worker_threads";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { ZipFile } from "yazl";
 import type { Identity } from "../lib/types";
 import { onPostgres, sqliteOnly } from "./helpers/backend";
@@ -132,13 +134,19 @@ test("a Notion export of part ZIPs larger than 100 MB imports from disk with fla
   const path = await zipOnDisk("Notion-Export.zip", (zip) => parts.forEach((p, i) => zip.addFile(p, `Export-${hex(99)}-Part-${i + 1}.zip`, { compress: false })));
   assert.ok(statSync(path).size > ARCHIVE_LIMIT, "larger than the in-memory limit");
   const target = (await bootstrap(owner, wid)).spaces[0].id;
+  // What the import holds, not garbage the collector has yet to take: the
+  // samples collect first (without that the figure swung between 50 and
+  // 100 MB from run to run while the live memory stayed under 10 MB).
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
   const used = () => {
+    gc();
     const m = process.memoryUsage();
     return m.heapUsed + m.arrayBuffers;
   };
   const base = used();
   let peak = 0;
-  const sampler = setInterval(() => (peak = Math.max(peak, used() - base)), 5);
+  const sampler = setInterval(() => (peak = Math.max(peak, used() - base)), 20);
   let result: Awaited<ReturnType<typeof importZip>>;
   try {
     result = await importZip(owner, wid, target, { path });
@@ -151,8 +159,8 @@ test("a Notion export of part ZIPs larger than 100 MB imports from disk with fla
   const stored = await all<{ id: string; size: number }>("SELECT f.id,f.size FROM files f JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=? AND f.name LIKE 'Dokument %.pdf'", wid);
   assert.equal(stored.length, count);
   assert.ok(stored.every((f) => f.size === each && statSync(join(uploadsDir(), f.id)).size === each));
-  // 128 MB of attachments; what the import held at any time stays far below.
-  assert.ok(peak < 96 * 1024 * 1024, `memory grew by ${Math.round(peak / 1024 / 1024)} MB`);
+  // 120 MB of attachments; what the import held at any time stays far below.
+  assert.ok(peak < 32 * 1024 * 1024, `memory grew by ${Math.round(peak / 1024 / 1024)} MB`);
   console.log(`# Notion part ZIPs: ${Math.round(statSync(path).size / 1024 / 1024)} MB imported, memory grew by at most ${Math.round(peak / 1024 / 1024)} MB`);
   assert.deepEqual(leftovers(), [], "the unpacked part ZIPs are removed");
   for (const f of stored) rmSync(join(uploadsDir(), f.id), { force: true });
