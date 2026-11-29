@@ -26,7 +26,9 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
   // Selecting text opens the text menu with reactions and formatting.
   const select = async () => {
     const text = editor.getByText("Wir starten im Oktober");
-    if (info.project.name !== "desktop") return text.dblclick();
+    // On the first word: the paragraph spans the line, and its middle – where
+    // a plain dblclick() lands – lies past the end of the text on a phone.
+    if (info.project.name !== "desktop") return text.dblclick({ position: { x: 12, y: 10 } });
     const box = (await text.boundingBox())!;
     await page.mouse.move(box.x + 4, box.y + box.height / 2);
     await page.mouse.down();
