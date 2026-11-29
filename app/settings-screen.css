@@ -100,6 +100,76 @@
   text-transform: uppercase;
   color: var(--text);
 }
+/* Each heading folds its group (#744): the whole line is the button, the
+   caret points down when open and right when folded. The group of the open
+   section can't be folded: its button is disabled, without the faded look
+   of a disabled button, and its caret is faint. */
+.sv-side-group h3 {
+  margin: 8px 0 2px;
+}
+.sv-side-fold {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  text-transform: inherit;
+}
+.sv-side-fold > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sv-side-fold-caret {
+  flex: none;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.sv-side-fold[aria-expanded="false"] .sv-side-fold-caret {
+  transform: rotate(-90deg);
+}
+.sv-side-fold:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.sv-side-fold:disabled .sv-side-fold-caret {
+  opacity: 0.4;
+}
+.sv-side-fold:disabled:hover {
+  background: none;
+}
+.sv-side-group .sv-side-list[hidden] {
+  display: none;
+}
+/* "Alle aufklappen" / "Alle zuklappen" above the groups, to the right. */
+.sv-side-folds {
+  display: flex;
+  justify-content: flex-end;
+  margin: 4px 0 -4px;
+}
+.sv-side-fold-all {
+  min-height: 28px;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.sv-side-fold-all:hover {
+  color: var(--text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-side-fold-caret {
+    transition: none;
+  }
+}
 .sv-side-scope {
   display: flex;
   align-items: center;
@@ -1260,7 +1330,20 @@
     border-top: 0;
   }
   .sv-side-group h3 {
-    margin: 18px 4px 6px;
+    margin: 12px 0 4px;
+  }
+  /* A finger's size (#744): the heading's button and "Alle aufklappen". */
+  .sv-side-fold {
+    min-height: 44px;
+    padding: 6px 4px;
+  }
+  .sv-side-folds {
+    margin: 8px 0 -6px;
+  }
+  .sv-side-fold-all {
+    min-height: 44px;
+    padding: 6px 4px;
+    font-size: var(--text-md);
   }
   .sv-side-scope {
     margin-top: 22px;

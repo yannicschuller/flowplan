@@ -62,7 +62,10 @@ test("admins see operations metrics and quotas block uploads beyond the limit", 
     // every section of the instance in the sidebar.
     await expect(admin.getByRole("heading", { name: "Instanz auf einen Blick" })).toBeVisible();
     await expect(admin.locator('.sv-start-tile[data-tile="monitoring"]')).toBeVisible();
-    await expect(admin.getByRole("navigation", { name: "Bereiche der Einstellungen" }).getByRole("link", { name: /^Überwachung/ })).toBeVisible();
+    // The instance's groups start folded (#744): "Betrieb" opens.
+    const sidebar = admin.getByRole("navigation", { name: "Bereiche der Einstellungen" });
+    await sidebar.getByRole("button", { name: "Betrieb", exact: true }).click();
+    await expect(sidebar.getByRole("link", { name: /^Überwachung/ })).toBeVisible();
     await admin.goto(`${origin}/#settings/instance/general`);
     // The running version and commit (the test server runs from a checkout).
     const build = admin.getByLabel("Laufende Version");

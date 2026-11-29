@@ -5,9 +5,13 @@
 // Wide screens: a sticky column next to the section, with a search while a
 // section is open (the start page has its own). Phones: the list under the
 // start page, one line of facts per section; a section opens full screen.
+// Each group folds by its heading (#744, lib/settings-nav-groups.ts): the
+// choice is remembered on the device; the group of the open section can't
+// be folded (its toggle is disabled) and search results never fold.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CaretRight, MagnifyingGlass, ShieldCheck, SquaresFour } from "@phosphor-icons/react";
+import { ArrowsInLineVertical, ArrowsOutLineVertical, CaretDown, CaretRight, MagnifyingGlass, ShieldCheck, SquaresFour } from "@phosphor-icons/react";
 import { searchSettings, settingsHash, type GroupMeta, type Text } from "@/lib/settings-sections";
+import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/lib/settings-nav-groups";
 import { useT } from "../i18n";
 import { Sparkline } from "../sparkline";
 import type { TileSummary } from "./shell";
@@ -67,6 +71,25 @@ export function SettingsNav({
     const r = el.getBoundingClientRect();
     if (r.top < box.top || r.bottom > box.bottom) nav.current.scrollTop += r.top - box.top - box.height / 3;
   }, [current?.id, current?.area]);
+  // The folded groups: the defaults on the first paint (server and client
+  // agree), the device's choices read after mount.
+  const [folds, setFolds] = useState<NavGroupState>({});
+  useEffect(() => {
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(NAV_GROUPS_STORAGE_KEY);
+    } catch {}
+    if (stored) setFolds(parseNavGroups(stored));
+  }, []);
+  const change = (next: NavGroupState) => {
+    setFolds(next);
+    try {
+      localStorage.setItem(NAV_GROUPS_STORAGE_KEY, serializeNavGroups(next));
+    } catch {}
+  };
+  const currentKey = current ? navGroupKey({ area: current.area, id: current.group }) : null;
+  const shown = groups.filter((g) => sections.some((s) => s.group === g.id && s.area === g.area));
+  const allOpen = allGroupsOpen(folds, shown, currentKey);
   let instanceHeading = false;
   return (
     <nav ref={nav} className="sv-side" aria-label={t("Bereiche der Einstellungen", "Settings sections")} data-search={searchOn ? "true" : "false"}>
@@ -106,13 +129,23 @@ export function SettingsNav({
               </a>
             </li>
           </ul>
-          {groups.map((g) => {
+          {shown.length > 1 && (
+            <div className="sv-side-folds">
+              <button type="button" className="sv-side-fold-all" onClick={() => change(setAllGroups(folds, shown, !allOpen))}>
+                {allOpen ? <ArrowsInLineVertical size={15} aria-hidden /> : <ArrowsOutLineVertical size={15} aria-hidden />}
+                {allOpen ? t("Alle zuklappen", "Collapse all") : t("Alle aufklappen", "Expand all")}
+              </button>
+            </div>
+          )}
+          {shown.map((g) => {
             const items = sections.filter((s) => s.group === g.id && s.area === g.area);
-            if (!items.length) return null;
+            const key = navGroupKey(g);
+            const open = isGroupOpen(folds, g, currentKey);
+            const locked = key === currentKey;
             const showInstance = g.area === "admin" && !instanceHeading;
             if (showInstance) instanceHeading = true;
             return (
-              <div key={`${g.area}-${g.id}`} className="sv-side-group" data-area={g.area}>
+              <div key={key} className="sv-side-group" data-area={g.area} data-open={open ? "true" : "false"}>
                 {showInstance && (
                   <h2 className="sv-side-scope" id="settings-nav-instance">
                     <ShieldCheck size={14} aria-hidden />
@@ -120,8 +153,21 @@ export function SettingsNav({
                     <span>{t("nur für Admins", "admins only")}</span>
                   </h2>
                 )}
-                <h3 id={`settings-nav-${g.area}-${g.id}`}>{groupName(g)}</h3>
-                <ul className="sv-side-list" aria-labelledby={`settings-nav-${g.area}-${g.id}`}>
+                <h3 id={`settings-nav-${key}`}>
+                  <button
+                    type="button"
+                    className="sv-side-fold"
+                    aria-expanded={open}
+                    aria-controls={`settings-nav-list-${key}`}
+                    disabled={locked}
+                    title={locked ? t("Der geöffnete Bereich bleibt sichtbar.", "The open section stays visible.") : undefined}
+                    onClick={() => change(setGroupOpen(folds, g, !open))}
+                  >
+                    <span>{groupName(g)}</span>
+                    <CaretDown size={14} className="sv-side-fold-caret" aria-hidden />
+                  </button>
+                </h3>
+                <ul id={`settings-nav-list-${key}`} className="sv-side-list" aria-labelledby={`settings-nav-${key}`} hidden={!open}>
                   {items.map((s) => {
                     const summary = summaryOf(s);
                     return (
