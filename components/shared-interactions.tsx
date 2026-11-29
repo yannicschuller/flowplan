@@ -310,9 +310,9 @@ export function SharedInteractions({
           {data.comments.map((c) => (
             <article className="shared-comment" key={c.id}>
               <strong>
-                {c.name} <small>(Gast)</small>
+                {c.name} <small>{t("(Gast)", "(guest)")}</small>
               </strong>
-              {!!c.resolved && <span> · Erledigt</span>}
+              {!!c.resolved && <span>{t(" · Erledigt", " · Resolved")}</span>}
               <p>{c.body}</p>
             </article>
           ))}

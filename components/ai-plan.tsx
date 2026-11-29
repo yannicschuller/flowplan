@@ -34,7 +34,7 @@ import {
 import { useT } from "./i18n";
 import { serverMessage } from "@/lib/server-message";
 import { runAiPlan, undoAiPlan } from "@/lib/ai/client";
-import { dependents, effectiveSelection, type PlanPreview, type PlanReadItem, type PlanStepResult, type PlanTokens, type PlanUndoResult } from "@/lib/ai/plan-shared";
+import { dependents, effectiveSelection, readItemText, type PlanPreview, type PlanReadItem, type PlanStepResult, type PlanTokens, type PlanUndoResult } from "@/lib/ai/plan-shared";
 
 // The plan as the conversation keeps it (session storage of the tab).
 export type PlanState = {
@@ -147,8 +147,7 @@ export function AiPlanCard({
 
   const ok = (plan.results || []).filter((r) => r.ok).length;
   const undoable = (plan.results || []).some((r) => r.ok && r.undo);
-  const readText = (item: PlanReadItem) =>
-    item.kind === "search" ? t(`Suche „${item.title}“`, `Search “${item.title}”`) : item.kind === "list" ? t(`Seiten in „${item.title}“`, `Pages in “${item.title}”`) : `„${item.title}“`;
+  const readText = (item: PlanReadItem) => readItemText(item, t, true);
 
   return (
     <section className="ai-plan" aria-label={t("Plan der KI", "The AI’s plan")} onKeyDown={keys}>

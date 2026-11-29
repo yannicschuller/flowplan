@@ -1241,10 +1241,10 @@ export default function DatabaseChart({
             disabled={!!invalid || !points.length}
             onClick={() =>
               download(
-                `${view.name}-Auswertung.csv`,
+                t(`${view.name}-Auswertung.csv`, `${view.name}-chart.csv`),
                 Papa.unparse(
                   points.map((p) => ({
-                    Gruppe: p.label,
+                    [t("Gruppe", "Group")]: p.label,
                     ...(withSeries
                       ? Object.fromEntries(
                           series.map((x) => [
@@ -1255,7 +1255,7 @@ export default function DatabaseChart({
                       : {}),
                     // With further values the main value is already a column.
                     ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
-                    Einträge: p.rows.length,
+                    [t("Einträge", "Records")]: p.rows.length,
                   })),
                   { escapeFormulae: true },
                 ),

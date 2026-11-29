@@ -107,6 +107,13 @@ export type PlanOutcome =
   | { kind: "plan"; summary: string; steps: PlanPreview[]; read: PlanReadItem[]; tokens: PlanTokens; rounds: number; stopped?: "rounds" | "quota" | "size"; quotaLow?: boolean };
 // What the model read before planning (shown while reading and with the plan).
 export type PlanReadItem = { kind: "search" | "page" | "list" | "database"; title: string };
+// One read item as text, in the interface language (#755): "Search “x”" at the
+// start of a line, "search “x”" inside the progress sentence.
+export function readItemText(item: PlanReadItem, t: (de: string, en: string) => string, start = false) {
+  if (item.kind === "search") return start ? t(`Suche „${item.title}“`, `Search “${item.title}”`) : t(`Suche „${item.title}“`, `search “${item.title}”`);
+  if (item.kind === "list") return start ? t(`Seiten in „${item.title}“`, `Pages in “${item.title}”`) : t(`Seiten in „${item.title}“`, `pages in “${item.title}”`);
+  return t(`„${item.title}“`, `“${item.title}”`);
+}
 export type PlanTokens = { input: number; output: number };
 // The lines of the planning stream (NDJSON): progress, then the outcome or an error.
 export type PlanEvent =

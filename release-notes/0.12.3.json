@@ -663,6 +663,18 @@
       "issues": [
         720
       ]
+    },
+    {
+      "de": "Keine deutschen Reste mehr in der englischen Oberfläche: Gastkommentare auf Freigaben, „Seite verschieben“, gespeicherte Vorlagen, die CSV-Datei eines Diagramms und die Lesezeilen der KI. Beispieldiagramme im Whiteboard-Import und der BibTeX-Platzhalter sind außer auf Deutsch englisch.",
+      "en": "No more German left in the English interface: guest comments on shares, “Move page”, saved templates, a chart’s CSV file and the AI’s reading lines. The sample diagrams of the whiteboard import and the BibTeX placeholder are in English in every language but German.",
+      "issues": [
+        750,
+        755,
+        762,
+        765,
+        768,
+        774
+      ]
     }
   ]
 }

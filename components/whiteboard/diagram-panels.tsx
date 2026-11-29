@@ -8,7 +8,9 @@
 // - pasting and dropping diagram texts, "Als Mermaid kopieren".
 import { useMemo, useRef, useState } from "react";
 import { FlowArrow, PencilSimple, TreeStructure } from "@phosphor-icons/react";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
+import { textLocale } from "@/lib/i18n";
+import { diagramExample } from "@/lib/whiteboard-diagram-examples";
 import { Modal } from "../ui";
 import { Select } from "../select";
 import { showToast } from "../toast";
@@ -113,16 +115,9 @@ export async function copyMermaid(board: BoardApi, t: T) {
   }
 }
 
-const EXAMPLES: Record<string, [DiagramSource, string]> = {
-  flowchart: ["mermaid", "flowchart TD\n  A([Start]) --> B[Antrag prüfen]\n  B --> C{Vollständig?}\n  C -->|Ja| D[Freigeben]\n  C -->|Nein| E[Nachfragen]\n  E --> B\n  D --> F([Ende])"],
-  sequence: ["mermaid", "sequenceDiagram\n  actor K as Kunde\n  participant S as Shop\n  K->>S: Bestellung\n  S-->>K: Bestätigung"],
-  class: ["mermaid", "classDiagram\n  Tier <|-- Hund\n  Tier : +String name\n  Tier : +fressen()\n  Hund : +bellen()"],
-  er: ["mermaid", "erDiagram\n  KUNDE ||--o{ BESTELLUNG : gibt\n  BESTELLUNG ||--|{ POSITION : enthält"],
-  activity: ["plantuml", "@startuml\nstart\n:Antrag lesen;\nif (vollständig?) then (ja)\n  :freigeben;\nelse (nein)\n  :nachfragen;\nendif\nstop\n@enduml"],
-};
-
 function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extract<DiagramPanel, { kind: "import" }>; onClose: () => void }) {
   const t = useT();
+  const language = textLocale(useLocale());
   const [text, setText] = useState(panel.text || "");
   const [source, setSource] = useState<DiagramSource | "">(panel.source || "");
   const [error, setError] = useState(panel.error || "");
@@ -181,7 +176,7 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
             <Select
               value=""
               onChange={(e) => {
-                const example = EXAMPLES[e.target.value];
+                const example = diagramExample(e.target.value, language);
                 if (!example) return;
                 setSource(example[0]);
                 setText(example[1]);

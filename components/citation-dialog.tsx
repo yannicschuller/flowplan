@@ -4,9 +4,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { Modal, api } from "./ui";
-import { useT } from "./i18n";
+import { useLocale, useT } from "./i18n";
+import { textLocale } from "@/lib/i18n";
 import { serverMessage } from "@/lib/server-message";
-import { inlineCitation, normalizeDoi, referenceText, type CslItem } from "@/lib/citations";
+import { bibtexPlaceholder, inlineCitation, normalizeDoi, referenceText, type CslItem } from "@/lib/citations";
 
 export function CitationDialog({
   open,
@@ -25,6 +26,7 @@ export function CitationDialog({
   onError: (message: string) => void;
 }) {
   const t = useT();
+  const locale = useLocale();
   const [items, setItems] = useState<CslItem[]>([]),
     [query, setQuery] = useState(""),
     [locator, setLocator] = useState(""),
@@ -148,7 +150,7 @@ export function CitationDialog({
             <textarea
               rows={6}
               value={bibtex}
-              placeholder={"@article{mueller2021,\n  author = {Müller, Anna},\n  title = {…},\n  year = {2021}\n}"}
+              placeholder={bibtexPlaceholder(textLocale(locale))}
               aria-label={t("BibTeX oder CSL-JSON", "BibTeX or CSL-JSON")}
               onChange={(e) => setBibtex(e.target.value)}
             />
