@@ -2,7 +2,8 @@
 // The editor of a table cell that opens in the cell itself (#711) – every
 // kind but the date, which opens in a popover (components/cell-popover.tsx).
 // It takes the focus when it opens (unless the editor already took it, like
-// the option picker or a link), Escape closes it, and leaving it closes it –
+// the option picker or a link, or its field waits for a tap, like the option
+// search on a touch screen), Escape closes it, and leaving it closes it –
 // with a change the editor saved on its blur first, without one nothing is
 // saved and the cell shows its value again instead of an editor stuck open.
 import { createContext, useContext, useEffect, useRef, type MouseEvent, type ReactNode } from "react";
@@ -35,8 +36,10 @@ export function InlineCellEditor({
   latestClose.current = onClose;
   useEffect(() => {
     const el = box.current;
-    if (el && !el.contains(document.activeElement))
-      (el.querySelector<HTMLElement>(TYPING) ?? el.querySelector<HTMLElement>(CONTROL))?.focus({ preventScroll: true });
+    // A field marked data-no-autofocus (an option search on a touch screen,
+    // #625: the keyboard would cover its list) waits for a tap.
+    const field = el && !el.contains(document.activeElement) ? (el.querySelector<HTMLElement>(TYPING) ?? el.querySelector<HTMLElement>(CONTROL)) : null;
+    if (field && !field.hasAttribute("data-no-autofocus")) field.focus({ preventScroll: true });
     return () => clearTimeout(timer.current);
   }, []);
   const outside = (node: Node | null) => {

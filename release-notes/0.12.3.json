@@ -657,8 +657,8 @@
       ]
     },
     {
-      "de": "Tabellen: Eine geöffnete Zelle hat sofort den Fokus – du kannst gleich tippen –, Escape verwirft die Eingabe, und wer die Zelle ohne Änderung verlässt, schließt sie, statt dass der Editor stehen bleibt.",
-      "en": "Tables: an opened cell has the focus at once, so you can type right away; Escape drops what you typed, and leaving the cell without a change closes it instead of leaving the editor stuck.",
+      "de": "Tabellen: Eine geöffnete Zelle hat sofort den Fokus – du kannst gleich tippen –, Escape verwirft die Eingabe, und wer die Zelle ohne Änderung verlässt, schließt sie. Auf dem Handy öffnet eine Auswahl weiterhin ohne Tastatur.",
+      "en": "Tables: an opened cell has the focus at once, so you can type right away; Escape drops what you typed, and leaving the cell without a change closes it. On a phone, a select still opens without the keyboard.",
       "issues": [
         711
       ]

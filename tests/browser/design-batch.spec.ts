@@ -1,7 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
+import { withTaskFilters } from "./my-tasks-filters";
 
-// Design review (vote feedback): the date range of "Meine Aufgaben" as an
-// option list, "Gruppieren" in one tap, the page menu in sections,
+// Design review (vote feedback): the date range of "Meine Aufgaben" as a
+// list of choices, "Gruppieren" in one tap, the page menu in sections,
 // formatted footnotes and a drawn cover.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -27,30 +28,33 @@ async function signIn(page: Page) {
   return { command, create };
 }
 
-test("my tasks: the date range is a list of choices with the radio at the left", async ({ page }) => {
+// Since #612 the date range sits in "Filter" (a panel, on phones a sheet)
+// as one of its choice groups; the line below it explains the choice.
+test("my tasks: the date range is a choice in Filter, explained below it", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await signIn(page);
   await page.goto("/#tasks");
-  await page.getByRole("button", { name: /^Fälligkeit: / }).click();
-  const panel = page.getByRole("dialog", { name: "Fälligkeit", exact: true });
-  const overdue = panel.getByRole("radio", { name: /^Überfällig/ });
-  await expect(panel.getByRole("radio", { name: /^Beliebig/ })).toBeChecked();
-  // The radio keeps its size at the row's start; the title and its line
-  // sit beside it (a radio at 100 % width was a bar across the row).
-  const row = panel.locator("label").filter({ hasText: /^Überfällig/ });
-  const radio = (await overdue.boundingBox())!;
-  const box = (await row.boundingBox())!;
-  expect(radio.width).toBeLessThan(24);
-  expect(radio.x - box.x).toBeLessThan(16);
-  const text = (await row.locator("span").first().boundingBox())!;
-  expect(text.x).toBeGreaterThan(radio.x + radio.width);
-  await expect(row.locator("small")).toHaveText("Fällig vor heute und noch offen");
-  await row.click();
-  await expect(panel).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Fälligkeit: Überfällig" })).toBeVisible();
-  await page.getByRole("button", { name: "Fälligkeit: Überfällig" }).click();
-  await expect(page.getByRole("dialog", { name: "Fälligkeit", exact: true }).getByRole("radio", { name: /^Überfällig/ })).toBeChecked();
+  await withTaskFilters(page, async (filters) => {
+    const range = filters.getByRole("radiogroup", { name: "Fälligkeit" });
+    await expect(range.getByRole("radio")).toHaveCount(6);
+    await expect(range.getByRole("radio", { name: "Beliebig" })).toBeChecked();
+    await expect(filters.locator("#my-tasks-range-hint")).toHaveText("Mit und ohne Datum");
+    // The six choices wrap inside the panel instead of widening it.
+    const panel = (await filters.boundingBox())!;
+    for (const label of await range.locator("label").all()) {
+      const box = (await label.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(panel.x - 1);
+      expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width + 1);
+    }
+    await range.locator("label", { hasText: "Überfällig" }).click();
+    await expect(range.getByRole("radio", { name: "Überfällig" })).toBeChecked();
+    await expect(filters.locator("#my-tasks-range-hint")).toHaveText("Fällig vor heute und noch offen");
+  });
+  // The choice shows as a chip below the row and is kept.
+  await expect(page.getByRole("group", { name: "Gesetzte Filter" }).getByRole("button")).toHaveText(["Fällig: Überfällig"]);
+  await expect(page.getByRole("button", { name: "Filter, 1 gesetzt" })).toBeVisible();
+  await withTaskFilters(page, (filters) => expect(filters.getByRole("radiogroup", { name: "Fälligkeit" }).getByRole("radio", { name: "Überfällig" })).toBeChecked());
   expect(errors).toEqual([]);
 });
 
