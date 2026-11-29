@@ -343,6 +343,13 @@
   text-align: center;
   overflow-wrap: anywhere;
 }
+/* The answer takes the focus when it is revealed (focus-core.tsx): with
+   the keyboard, the ring shows where it went (#772). */
+.study-side:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
 .study-front .study-text {
   font-size: 26px;
   line-height: 1.35;

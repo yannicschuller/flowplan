@@ -40,6 +40,10 @@
      connected, healthy, a goal reached – 4.5:1 and more on --bg and
      --surface. */
   --ok: #3f6d52;
+  /* "Almost full" (#739): the fill of a usage bar or ring at 80 % and
+     more, between the accent and --danger's "full" – 3:1 and more as a
+     bar on --surface and on its --hover track. Not for text. */
+  --warn: #bf6a17;
   /* A segment or tab raised from its track (segmented controls). */
   --raised: var(--bg);
   /* Inline code (#241): an accent colour on a light grey, as in Notion;
@@ -331,6 +335,13 @@ h3 {
 small {
   font-size: var(--text-sm);
   color: var(--muted);
+}
+/* The class does the same for any element (#748): "muted small" is the
+   app's secondary hint line. Size only – the colour stays with .muted or
+   .error – and a single class, so the compound modifiers (.avatar.small,
+   .empty-state.small …) keep their own sizes. */
+.small {
+  font-size: var(--text-sm);
 }
 svg {
   flex-shrink: 0;
@@ -7098,7 +7109,7 @@ mark[data-color],
   transition: width 0.3s var(--ease-out);
 }
 .usage-meter.high .usage-meter-bar > span {
-  background: #d9822b;
+  background: var(--warn);
 }
 .usage-meter.full .usage-meter-bar > span {
   background: var(--danger);
@@ -7262,6 +7273,12 @@ h2:has(> .row-title-input) .row-title-icon {
   outline: none;
   /* One line that grows with the title, not the 100px of other text areas. */
   min-height: 0;
+}
+/* The field has no border of its own: the ring shows the focus (#772). */
+.row-title-input:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 .row-title-input::placeholder {
   color: var(--muted);
@@ -7752,9 +7769,10 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   height: 40px;
 }
 .error {
-  background: #fceded;
-  border: 1px solid #f4d6d6;
-  color: #bd4e56;
+  /* The danger tokens (#763), so the box follows the dark theme too. */
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger);
   padding: 12px;
   border-radius: 6px;
   font-size: 13px;
@@ -8028,6 +8046,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   --danger-soft: #3a2224;
   --danger-border: #7a3a3c;
   --ok: #a8d8b9;
+  --warn: #e8a35a;
   --raised: #3a3842;
   --avatar-tint-0: #2c3350;
   --avatar-tint-1: #362c48;
@@ -9880,6 +9899,14 @@ body:has(.public-page:not(.public-wide) .public-embed) {
 .field-error {
   font-size: var(--text-sm);
   margin: 7px 0;
+  color: var(--danger);
+}
+/* An error message as a line of text, not a box (#753, #763): forms, the
+   encryption dialogs, the cover picker. */
+.form-error {
+  color: var(--danger);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
 }
 .form-field-design {
   padding: 14px 0;
@@ -10073,7 +10100,9 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   font-weight: 400;
   color: var(--secondary);
 }
-.shared-edit-form {
+/* Editing the shared page and adding a record (#758): the same card. */
+.shared-edit-form,
+.shared-new-record {
   padding: 16px;
   margin-top: 16px;
   background: var(--surface);
@@ -10085,6 +10114,16 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   flex-wrap: wrap;
   gap: 8px;
   margin: 12px 0;
+}
+.shared-new-record > .button {
+  margin-top: 12px;
+}
+/* The live editing state below the editor (#758), as quiet as the
+   permission line. */
+.shared-live-status {
+  margin: 8px 0 0;
+  color: var(--secondary);
+  font-size: 13px;
 }
 .shared-rich-editor {
   border: 1px solid var(--border);
@@ -29843,6 +29882,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   border-radius: 10px;
   background: var(--surface);
 }
+/* The box around the question shows the focus of its borderless field
+   (#772), like the fields' own ring. */
+.ai-writer-ask:has(textarea:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+}
 .ai-writer-ask > svg {
   flex-shrink: 0;
   margin-top: 7px;
@@ -31249,6 +31294,24 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-plan-done {
   color: var(--secondary);
   font-size: 12.5px;
+}
+/* After running AI actions (components/ai-actions.tsx, #754): the summary
+   as a quiet status line like .ai-plan-done, the results below it. */
+.ai-action-results {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-action-results > p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 12.5px;
+}
+.ai-action-results > p strong {
+  color: var(--text);
+}
+.ai-action-results > .ai-action-list {
+  margin: 0;
 }
 .ai-plan-error {
   margin: 0;
@@ -34537,7 +34600,8 @@ html.hide-keyboard-fab-shown .modal {
 }
 .presentation-controls {
   position: absolute;
-  bottom: 18px;
+  /* Clear of the home indicator and gesture bar (#757). */
+  bottom: calc(18px + var(--safe-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -42534,6 +42598,12 @@ html.native-app body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+/* The capture hint under the start buttons (#766): a line of its own, not
+   squeezed between them on a narrow block; .muted colours it. */
+.meeting-capture-hint {
+  flex-basis: 100%;
+  font-size: 13px;
 }
 .meeting-record-actions {
   display: inline-flex;

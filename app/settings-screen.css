@@ -471,7 +471,7 @@
   stroke: var(--chart-2);
 }
 .sv-ring.high .sv-ring-value {
-  stroke: #d9822b;
+  stroke: var(--warn);
 }
 .sv-ring.full .sv-ring-value {
   stroke: var(--danger);

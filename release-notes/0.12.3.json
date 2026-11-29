@@ -254,6 +254,15 @@
       "issues": [
         769
       ]
+    },
+    {
+      "de": "Die Sprachnotiz zählt die Zeit wie die Besprechung (00:07, 1:02:05), der Aufnahmehinweis einer Besprechung steht in einer eigenen Zeile, die Tastenkürzel-Übersicht nennt ↵, ↓, ↑ und die Rücktaste der Präsentation, und KI-Aktionen fassen ihre Ergebnisse in einer ruhigen Statuszeile zusammen.",
+      "en": "The voice note counts time like the meeting (00:07, 1:02:05), a meeting’s recording hint sits on a line of its own, the keyboard shortcut overview lists the presentation’s ↵, ↓, ↑ and Backspace, and AI actions sum up their results in a quiet status line.",
+      "issues": [
+        766,
+        757,
+        754
+      ]
     }
   ],
   "fixes": [
@@ -759,6 +768,19 @@
         759,
         760,
         761
+      ]
+    },
+    {
+      "de": "Darstellung: Hinweiszeilen wieder klein, Fehlermeldungen rot und im Dunkelmodus lesbar, „Neuer Eintrag“ auf Freigaben als Karte, Tastaturfokus in Eintragstiteln, Lernkarten und KI-Schreiber sichtbar, Präsentationsleiste über der Gestenleiste, fast volle Balken in eigenem Farbton.",
+      "en": "Display: hint lines are small again, error messages red and readable in dark mode, “New record” on shared pages is a card, keyboard focus shows in record titles, flashcards and the AI writer, the presentation bar clears the gesture bar, almost full bars have their own colour.",
+      "issues": [
+        748,
+        753,
+        763,
+        758,
+        772,
+        757,
+        739
       ]
     }
   ]

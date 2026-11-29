@@ -127,6 +127,21 @@ export function useAiDatabaseStatus(pageId: string, active: boolean, onRefresh: 
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const previous = useRef<Meta | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The timer that ends the highlight of fresh cells (#754): kept so that
+  // unmounting and restarting the polling clear it.
+  const freshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mounted = useRef(true);
+  const clearFresh = () => {
+    if (freshTimer.current) clearTimeout(freshTimer.current);
+    freshTimer.current = null;
+  };
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearFresh();
+    };
+  }, []);
   const load = async () => {
     try {
       const next = await api<AiDatabaseStatus>(`/api/ai/database/status?page=${pageId}`);
@@ -140,9 +155,13 @@ export function useAiDatabaseStatus(pageId: string, active: boolean, onRefresh: 
         const changed = new Set<string>();
         for (const [rowId, fields] of Object.entries(next.meta))
           for (const [fieldId, m] of Object.entries(fields)) if (m.status === "ok" && (before[rowId]?.[fieldId]?.at || 0) < m.at) changed.add(`${rowId}:${fieldId}`);
-        if (changed.size) {
+        if (changed.size && mounted.current) {
+          clearFresh();
           setFresh(changed);
-          setTimeout(() => setFresh(new Set()), 1400);
+          freshTimer.current = setTimeout(() => {
+            freshTimer.current = null;
+            setFresh(new Set());
+          }, 1400);
         }
       }
       return next;
@@ -161,11 +180,15 @@ export function useAiDatabaseStatus(pageId: string, active: boolean, onRefresh: 
     return () => {
       stopped = true;
       if (timer.current) clearTimeout(timer.current);
+      clearFresh();
+      setFresh(new Set());
     };
   }, [pageId, active]);
   // After queuing: poll until the queue is empty.
   const watch = () => {
     if (timer.current) clearTimeout(timer.current);
+    clearFresh();
+    setFresh(new Set());
     const poll = async () => {
       const next = await load();
       if (next?.pending) timer.current = setTimeout(poll, 2500);
