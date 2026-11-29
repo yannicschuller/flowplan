@@ -45,8 +45,15 @@ test("records open as full pages, can be favourited and restored from the trash"
   await expect(entry).toBeVisible();
   await expect(recordPage).toHaveCount(0);
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
-  if (mobile)
+  if (mobile) {
     await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
+    // On phones Favoriten starts folded until opened by hand (#616); the
+    // shared demo account may carry another spec's choice.
+    const favourites = page.locator(".sidebar .favorites-section > .nav-section-title > .space-toggle");
+    await expect(favourites).toBeVisible();
+    if ((await favourites.getAttribute("aria-expanded")) === "false") await favourites.click();
+    await expect(favourites).toHaveAttribute("aria-expanded", "true");
+  }
   await expect(
     page
       .locator(".sidebar")

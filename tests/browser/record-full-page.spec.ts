@@ -88,7 +88,15 @@ test("a record opens as a page of its own, with its address, history and favouri
   // Favourite: the sidebar lists it with a link to the page.
   await page.locator(".record-page").getByRole("button", { name: "Zu Favoriten" }).click();
   await expect(page.locator(".record-page").getByRole("button", { name: "Aus Favoriten entfernen" })).toBeVisible();
-  if (mobile) await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
+  if (mobile) {
+    await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
+    // On phones Favoriten starts folded until opened by hand (#616); the
+    // shared demo account may carry another spec's choice.
+    const favourites = page.locator(".sidebar .favorites-section > .nav-section-title > .space-toggle");
+    await expect(favourites).toBeVisible();
+    if ((await favourites.getAttribute("aria-expanded")) === "false") await favourites.click();
+    await expect(favourites).toHaveAttribute("aria-expanded", "true");
+  }
   const favourite = page.locator(".sidebar").getByRole("link", { name: `Eintrag U3a ${tag}` });
   await expect(favourite).toHaveAttribute("href", `#page=${db.id}&row=${row.id}&full=1`);
   if (mobile) await page.keyboard.press("Escape");
