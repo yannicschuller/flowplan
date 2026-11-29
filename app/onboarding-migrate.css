@@ -100,10 +100,10 @@
 }
 .onboarding-import-done svg {
   flex: none;
-  color: #3f6d52;
+  color: var(--ok);
 }
 .onboarding-import-error {
-  color: #a43c3f;
+  color: var(--danger);
 }
 .onboarding-guide > p.small {
   margin: 12px 0 0;
@@ -160,7 +160,7 @@
   margin-top: 2px;
 }
 .onboarding-terms tr[data-match="same"] .onboarding-terms-mark {
-  color: #3f6d52;
+  color: var(--ok);
 }
 .onboarding-terms tr[data-match="none"] td strong {
   color: var(--secondary);
@@ -277,13 +277,6 @@
 [data-light="red"] .onboarding-light {
   background: #d2463f;
   box-shadow: 0 0 0 3px #d2463f2e;
-}
-[data-theme="dark"] .onboarding-import-done svg,
-[data-theme="dark"] .onboarding-terms tr[data-match="same"] .onboarding-terms-mark {
-  color: #a8d8b9;
-}
-[data-theme="dark"] .onboarding-import-error {
-  color: #f3b0b0;
 }
 @media (max-width: 640px) {
   .onboarding-sources {

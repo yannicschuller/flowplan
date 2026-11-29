@@ -44,11 +44,8 @@
 .link-rule-problems {
   margin: 0;
   padding-left: 18px;
-  color: #a43c3f;
+  color: var(--danger);
   font-size: 12.5px;
-}
-[data-theme="dark"] .link-rule-problems {
-  color: #f3b0b0;
 }
 .link-rule-help {
   margin: 0;

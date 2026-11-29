@@ -76,7 +76,7 @@
   color: var(--text) !important;
 }
 .setup-restore-done svg {
-  color: #1a7f37;
+  color: var(--ok);
 }
 .setup-restore-tabs {
   display: flex;

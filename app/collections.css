@@ -100,22 +100,13 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+/* Colours and the pressed state: the shared .segmented rule (#736). */
 .collection-view .segmented button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 5px 12px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
-  color: var(--secondary);
   font-size: var(--text-md);
-  font-weight: 600;
-}
-.collection-view .segmented button.selected {
-  background: var(--bg) !important;
-  color: var(--text) !important;
-  box-shadow: 0 1px 3px #1d1a1426;
 }
 .collection-note {
   margin: 8px 0;

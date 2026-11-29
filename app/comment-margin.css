@@ -152,7 +152,14 @@
   --comment-swatch: #f8d664;
   --comment-count: #8a6a00;
 }
+/* Dark: the light yellow's strong shades are nearly opaque and leave the
+   light text at under 3:1 (#702) – derived from the block colour's yellow
+   the way the other colours are, so the active passage keeps 4.5:1. */
 [data-theme="dark"] [data-comment-color="yellow"] {
+  --comment-strong: color-mix(in srgb, var(--block-yellow) 22%, var(--block-yellow-bg));
+  --comment-active: color-mix(in srgb, var(--block-yellow) 34%, var(--block-yellow-bg));
+  --comment-active-line: var(--block-yellow);
+  --comment-swatch: color-mix(in srgb, var(--block-yellow) 45%, var(--block-yellow-bg));
   --comment-count: #f0c030;
 }
 [data-comment-color="gray"] {
@@ -258,7 +265,7 @@
   border-radius: 999px;
   background: var(--bg);
   color: var(--comment-count, var(--secondary));
-  font: 700 11px/16px var(--font-sans, sans-serif);
+  font: 700 11px/16px var(--font-ui);
   font-variant-numeric: tabular-nums;
   text-align: center;
   pointer-events: none;

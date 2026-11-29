@@ -35,6 +35,7 @@ Dekoration, die beim Arbeiten stört.
 | `--danger` | `#b42318` | `#ff8f96` | Fehlertexte, Pflicht-`*`, rote Schrift destruktiver Aktionen, „voll“ bei Speicher und Kontingent |
 | `--danger-solid` | `#b42318` | `#c62f33` | gefüllte destruktive Knöpfe (`.button.danger-solid`), Schrift `--on-danger` (weiß) |
 | `--danger-soft` / `--danger-border` | `#fdecea` / `#e3b3b4` | `#3a2224` / `#7a3a3c` | getönte Warnflächen und ihre Rahmen |
+| `--ok` | `#3f6d52` | `#a8d8b9` | Erfolg und „in Ordnung“ als Schrift oder kleine Marke: gespeichert, verbunden, Ziel erreicht |
 
 Regeln:
 
@@ -47,6 +48,9 @@ Regeln:
   Markenmomenten vorbehalten.
 - Farben für Inhalte (Auswahloptionen, Whiteboard-Notizen, Diagramme) sind
   Nutzerdaten und folgen nicht dem Markenakzent.
+- Jede `var(--x)` in `app/*.css` muss definiert sein – als Token oder als
+  zur Laufzeit gesetzte Eigenschaft in der Liste von
+  `tests/css-tokens.test.ts`; ein Fallback ersetzt die Definition nicht.
 - Keine Farbe fest im Code, wenn ein Token passt. Ausnahmen sind Illustrationen
   mit eigenen Hell/Dunkel-Werten (z. B. `.recent-illustration`).
 

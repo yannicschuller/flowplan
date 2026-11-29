@@ -388,6 +388,44 @@
         698,
         699
       ]
+    },
+    {
+      "de": "Dunkles Design: Der gelbe Kommentar ist hervorgehoben wieder lesbar, Haken, Tabellengriffe und Blockauswahl auf der Akzentfarbe nutzen deren Schriftfarbe statt Weiß, und Links, Erwähnungen und Fokusrahmen in Kommentaren, Formeln und Code-Blöcken folgen dem Akzent.",
+      "en": "Dark theme: a highlighted yellow comment is readable again, ticks, table handles and the block picker on the accent use its ink instead of white, and links, mentions and focus rings in comments, formulas and code blocks follow the accent.",
+      "issues": [
+        702,
+        703,
+        704
+      ]
+    },
+    {
+      "de": "Code-Blöcke, Formeln und Code in Kommentaren nutzen die Monospace-Schrift der App, „Alle Zeilen zeigen“ hat wieder seine Schriftgröße, und die Achsen der Diagramme sind wieder kräftiger als ihr Raster.",
+      "en": "Code blocks, formulas and code in comments use the app’s monospace font, “Show all lines” has its font size back, and chart axes stand out from their grid again.",
+      "issues": [
+        703,
+        707,
+        713
+      ]
+    },
+    {
+      "de": "Fehler- und Erfolgsfarben sind überall dieselben, hell und dunkel – auch im Fokusmodus, beim Wiederherstellen einer Sicherung und im Notizbuch. Speicher-Anteile in der Verwaltung, Kalendertermine und gedrückte Umschalter sind im dunklen Design gut zu lesen.",
+      "en": "Error and success colours are the same everywhere, light and dark – also in focus mode, when restoring a backup and in notebooks. Storage parts in the admin area, calendar events and pressed toggles read well in the dark theme.",
+      "issues": [
+        709,
+        713,
+        714,
+        724,
+        736,
+        739
+      ]
+    },
+    {
+      "de": "Umfragen behalten ihre Farbe, wenn die Maus über dem Knopf ist, Auswahlknöpfe in öffentlichen Formularen sind nicht mehr so breit wie die Zeile, und der Dialog für Zeiträume im Kalender hat seine Knopfleiste rechts.",
+      "en": "Surveys keep their colour when the mouse is over the button, radio buttons in public forms are no longer as wide as the row, and the calendar’s period dialog has its buttons on the right.",
+      "issues": [
+        715,
+        714
+      ]
     }
   ]
 }

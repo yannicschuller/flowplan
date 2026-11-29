@@ -168,11 +168,8 @@
 }
 .print-problem {
   margin: 0;
-  color: #a43c3f;
+  color: var(--danger);
   font-size: 12.5px;
-}
-[data-theme="dark"] .print-problem {
-  color: #f3b0b0;
 }
 @media (max-width: 600px) {
   .print-checks,

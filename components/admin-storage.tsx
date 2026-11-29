@@ -10,7 +10,9 @@ import { api } from "./ui";
 import { SettingGroup, SettingRow } from "./settings-ui";
 import type { StorageOverview } from "@/lib/storage-overview";
 
-const COLORS = ["#3b3fd8", "#7c4dff", "#2f9e6e", "#f0663a", "#d6457a", "#1c9bb3", "#c99a2e", "#8a8691", "#5e5a66", "#b3afbd"];
+// The parts' colours come from the theme (app/globals.css
+// .storage-breakdown [data-part], #713): ten, then they repeat.
+const PART_COLORS = 10;
 export function bytes(value: number) {
   if (value < 1024) return `${value} B`;
   const units = ["KB", "MB", "GB", "TB"];
@@ -81,10 +83,8 @@ function Breakdown({ parts, label }: { parts: { key: string; label: string; byte
           <span
             key={p.key}
             title={`${p.label}: ${bytes(p.bytes)}`}
-            style={{
-              width: `${Math.max(1, (p.bytes / Math.max(1, total)) * 100)}%`,
-              background: COLORS[i % COLORS.length],
-            }}
+            data-part={i % PART_COLORS}
+            style={{ width: `${Math.max(1, (p.bytes / Math.max(1, total)) * 100)}%` }}
           />
         ))}
       </div>
@@ -92,7 +92,7 @@ function Breakdown({ parts, label }: { parts: { key: string; label: string; byte
         {shown.length ? (
           shown.map((p, i) => (
             <li key={p.key}>
-              <i style={{ background: COLORS[i % COLORS.length] }} />
+              <i data-part={i % PART_COLORS} />
               <span>{p.label}</span>
               {p.files !== undefined && (
                 <small>

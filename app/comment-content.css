@@ -110,7 +110,7 @@
 .comment-file-thumb:focus-visible,
 .comment-file-chip:focus-visible,
 .comment-link-card a:focus-visible {
-  outline: 2px solid var(--accent, #6371de);
+  outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
 .comment-file-image img {
