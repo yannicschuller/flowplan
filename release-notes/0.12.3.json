@@ -697,55 +697,6 @@
       ]
     },
     {
-      "de": "Der Hauptknopf wird beim Überfahren dunkler im selben Blau statt in ein anderes Blau zu wechseln, und auf Touchscreens bleibt er nach dem Tippen nicht in der Hover-Farbe stehen.",
-      "en": "Hovering the primary button now darkens the same blue instead of switching to another one, and on touch screens it no longer stays in the hover colour after a tap.",
-      "issues": [
-        692
-      ]
-    },
-    {
-      "de": "Tags von Seiten und Tags in Tabellen haben bei gleichem Farbnamen jetzt genau dieselbe Farbe, hell und dunkel.",
-      "en": "Page tags and table tags with the same colour name now have exactly the same colour, in light and dark mode.",
-      "issues": [
-        700
-      ]
-    },
-    {
-      "de": "Das Auswahlrechteck für Blöcke ist jetzt auch in einem geöffneten Datenbankeintrag zu sehen.",
-      "en": "The rectangle for choosing blocks now also shows inside an open database record.",
-      "issues": [
-        705
-      ]
-    },
-    {
-      "de": "Kopieren zeigt, ob es geklappt hat: Der Knopf eines Codeblocks zeigt kurz „Kopiert“, ein Fehler erscheint als Meldung; „Kopieren“ im Textmenü meldet Erfolg und Fehler.",
-      "en": "Copying shows whether it worked: a code block’s button briefly says “Copied” and a failure shows a message; “Copy” in the text menu reports success and failure.",
-      "issues": [
-        707
-      ]
-    },
-    {
-      "de": "Die Untermenüs des Textmenüs halten auf iPhones mit Notch Abstand zu Notch und Home-Leiste.",
-      "en": "The text menu’s submenus keep clear of the notch and the home indicator on iPhones.",
-      "issues": [
-        708
-      ]
-    },
-    {
-      "de": "Datenbanken: Die Titel-Eigenschaft lässt sich in einer Ansicht nicht mehr ausblenden – über sie öffnest du einen Eintrag. Ansichten, in denen sie schon ausgeblendet war, zeigen sie wieder.",
-      "en": "Databases: the title property can no longer be hidden in a view – it is how you open a record. Views where it was already hidden show it again.",
-      "issues": [
-        710
-      ]
-    },
-    {
-      "de": "Gruppierte Tabellen: Kopfzeilen der Gruppen und „Neue Zeile“ bleiben beim seitlichen Scrollen sichtbar.",
-      "en": "Grouped tables: group headers and “New row” stay visible while the table scrolls sideways.",
-      "issues": [
-        718
-      ]
-    },
-    {
       "de": "Journal: Leere Tage verschwinden wieder von selbst, auch nie geöffnete – nach derselben Regel wie „Leere Tage suchen“, wie auch immer der neue Tag entsteht, auch durch einen Workflow. Ein Tag, dessen einzige Aufgabe weitergezogen ist, gilt als leer; selbst wiederhergestellte Tage bleiben.",
       "en": "Journal: empty days go away by themselves again, also ones never opened – by the same rule as “Find empty days”, however the new day is made, a workflow included. A day whose only task moved on counts as empty; days you restored yourself stay.",
       "issues": [
