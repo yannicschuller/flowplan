@@ -64,6 +64,24 @@ test("records carry their people, status and whether they can be done", async ()
   assert.equal(others.rowIcon, "");
 });
 
+test("records carry their status option's colour (#719)", async () => {
+  const status = (await database(app)).fields.find((f) => f.id === "status")!;
+  const all = await crossRecords(me, wid, { mine: false, open: false, databases: [app] });
+  const login = all.records.find((r) => r.title === "Login")!;
+  assert.ok(status.optionColors?.Open);
+  assert.equal(login.statusColor, status.optionColors?.Open);
+  // An option without a colour of its own: none (its chip keeps the fixed look).
+  await act({
+    action: "database.update",
+    pageId: app,
+    version: (await database(app)).version,
+    fields: (await database(app)).fields.map((f) => (f.id === "status" ? { ...f, optionColors: {} } : f)),
+    views: (await database(app)).views,
+  });
+  const plain = (await crossRecords(me, wid, { mine: false, open: false, databases: [app] })).records.find((r) => r.title === "Login")!;
+  assert.equal(plain.statusColor, null);
+});
+
 test("saved views are personal", async () => {
   await act({ action: "recordView.save", workspaceId: wid, name: "Overdue", filter: { due: "overdue" } });
   assert.deepEqual((await recordViews(me, wid)).map((v) => [v.name, v.filter.due]), [["Overdue", "overdue"]]);

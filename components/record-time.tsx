@@ -4,7 +4,7 @@ import { Play, Stop, Trash, Timer } from "@phosphor-icons/react";
 import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
-import { formatDuration, parseMinutes } from "@/lib/durations";
+import { formatDuration, parseMinutes, timeEntryDay } from "@/lib/durations";
 import type { Field, Row } from "@/lib/types";
 
 type Data = {
@@ -37,7 +37,8 @@ export function RecordTime({
   const [data, setData] = useState<Data | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState(false);
-  const [manual, setManual] = useState({ minutes: "", date: new Date().toISOString().slice(0, 10), note: "" });
+  // An empty date is today, local, at the time of adding (#720).
+  const [manual, setManual] = useState({ minutes: "", date: "", note: "" });
   const load = useCallback(
     () =>
       api<Data>(`/api/time-entries?page=${pageId}&row=${row.id}&field=${encodeURIComponent(field.id)}`)
@@ -108,7 +109,7 @@ export function RecordTime({
             e.preventDefault();
             const value = parseMinutes(manual.minutes);
             if (!value || value < 1 || value > 24 * 60) return onError(t("Bitte Minuten, h:mm oder z. B. 1,5h eingeben.", "Please enter minutes, h:mm or e.g. 1.5h."));
-            void send({ action: "time.add", minutes: value, date: manual.date, note: manual.note }).then(() =>
+            void send({ action: "time.add", minutes: value, date: timeEntryDay(manual.date), note: manual.note }).then(() =>
               setManual({ ...manual, minutes: "", note: "" }),
             );
           }}
@@ -120,7 +121,7 @@ export function RecordTime({
             inputMode="numeric"
             onChange={(e) => setManual({ ...manual, minutes: e.target.value })}
           />
-          <input type="date" aria-label={t("Datum", "Date")} value={manual.date} onChange={(e) => setManual({ ...manual, date: e.target.value })} />
+          <input type="date" aria-label={t("Datum", "Date")} value={timeEntryDay(manual.date)} onChange={(e) => setManual({ ...manual, date: e.target.value })} />
           <input aria-label={t("Notiz", "Note")} placeholder={t("Notiz (optional)", "Note (optional)")} maxLength={300} value={manual.note} onChange={(e) => setManual({ ...manual, note: e.target.value })} />
           <button className="button compact" disabled={busy || !manual.minutes}>
             {t("Nachtragen", "Add")}

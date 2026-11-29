@@ -56,7 +56,7 @@ import {
   recordOpenModes,
   type RecordOpenMode,
 } from "@/lib/record-layout";
-import { visibleViewTabs, viewRecordOpenMode } from "@/lib/view-toolbar";
+import { canHideField, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
 import { DatabaseToolbarChips } from "./database-toolbar";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
@@ -104,6 +104,7 @@ import {
   lazy,
   Suspense,
   type ReactNode,
+  useCallback,
   useMemo,
   useState,
   useLayoutEffect,
@@ -167,6 +168,8 @@ import {
 } from "@/lib/database-groups";
 import { CellInput, FieldLabel } from "./cell-input";
 import { CellPopover } from "./cell-popover";
+import { InlineCellEditor } from "./inline-cell-editor";
+import { useTableScrollWidth } from "./table-scroll-width";
 import { isMultiPerson, personIds, recordsWithSeveralPeople } from "@/lib/person-values";
 import { FieldAccessEditor, FieldLock } from "./field-access-editor";
 import { FieldDefaultEditor } from "./field-default-editor";
@@ -195,6 +198,7 @@ import {
   CaretDown,
   Star,
   Funnel,
+  Rows,
   ArrowsIn,
   ArrowsOut,
   LockSimple,
@@ -482,6 +486,15 @@ function DatabaseViewBody({
   const tagOptions = useTagOptions();
   const keyHints = useKeyboardHints();
   const stickyHead = useStickyTableHead();
+  // Group headers and the footer stay in view while it scrolls sideways (#718).
+  const scrollWidth = useTableScrollWidth();
+  const tableRef = useCallback(
+    (el: HTMLTableElement | null) => {
+      stickyHead(el);
+      scrollWidth(el);
+    },
+    [stickyHead, scrollWidth],
+  );
   // "Mit KI zusammenfassen" for the view's records or one record.
   const aiSummarize = useAiAvailability("summarize", page.id);
   const aiBlockedHint = useAiBlockedHint();
@@ -798,9 +811,9 @@ function DatabaseViewBody({
         (order.includes(b.id) ? order.indexOf(b.id) : 999)
       );
     }),
-    visibleFields = orderedFields.filter(
-      (f) => !view.hiddenFields?.includes(f.id),
-    );
+    // The title stays shown (#710), also in views stored with it hidden.
+    hiddenFields = viewHiddenFields(view, fields),
+    visibleFields = orderedFields.filter((f) => !hiddenFields.includes(f.id));
   const viewRecordMode = viewRecordOpenMode(view, recordLayout);
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
@@ -2272,6 +2285,10 @@ function DatabaseViewBody({
       </button>
     );
   }
+  // The edit of that cell ends – not one opened meanwhile (#711).
+  function closeCell(rowId: string, fieldId: string, groupKey?: string) {
+    setEditingCell((open) => (open && open.rowId === rowId && open.fieldId === fieldId && open.groupKey === groupKey ? null : open));
+  }
   // `keepOpen`: the cell's editor stays (a multi-select's search, #423).
   async function updateCell(row: Row, field: Field, value: unknown, keepOpen = false) {
     if (JSON.stringify(row.cells[field.id]) === JSON.stringify(value)) return;
@@ -3603,8 +3620,9 @@ function DatabaseViewBody({
             ) : editingCell?.rowId === r.id &&
               editingCell?.fieldId === f.id &&
               editingCell?.groupKey === groupKey ? (
-              <span
-                className="inline-cell"
+              <InlineCellEditor
+                // Only this cell's edit ends (another may be open by now).
+                onClose={() => closeCell(r.id, f.id, groupKey)}
                 // The first click of a double-click opens the cell; the
                 // second one lands on the editor that is now under the
                 // pointer (an option of a multi-select) and must not pick it.
@@ -3614,7 +3632,6 @@ function DatabaseViewBody({
                     e.stopPropagation();
                   } else cellOpenedByClick.current = false;
                 }}
-                onClick={(e) => e.stopPropagation()}
               >
                 <CellInput
                   field={f}
@@ -3630,9 +3647,9 @@ function DatabaseViewBody({
                   editing
                   formatted={isFormattedText(f, fields)}
                   optionPicker={optionPicker(f)}
-                  onCancel={() => setEditingCell(null)}
+                  onCancel={() => closeCell(r.id, f.id, groupKey)}
                 />
-              </span>
+              </InlineCellEditor>
             ) : (
               <span
                 className={f.id === fields[0].id ? "title-cell" : wrapCells ? "cell-wrap" : ""}
@@ -4085,7 +4102,7 @@ function DatabaseViewBody({
           }}
         >
           <table
-            ref={stickyHead}
+            ref={tableRef}
             role="grid"
             aria-label={t(`${view.name} – Tabelle`, `${view.name} – table`)}
             className={`data-table configurable-table${wrapCells ? " wrap-cells" : ""}`}
@@ -4318,18 +4335,20 @@ function DatabaseViewBody({
             )}
 
             <tfoot>
-              <tr>
+              <tr className="table-footer-row">
                 <td colSpan={visibleFields.length + (editable ? 2 : 0)}>
-                  {editable && (
-                    <button className="new-record" onClick={() => createRow()}>
-                      <Plus size={15} />
-                      {t("Neue Zeile", "New row")}
-                    </button>
-                  )}
-                  {/* With no records the empty state below says so (#606). */}
-                  {shown.length > 0 && (
-                    <span className="record-count">{shown.length} {t("Einträge", "records")}</span>
-                  )}
+                  <div className="table-footer-bar">
+                    {editable && (
+                      <button className="new-record" onClick={() => createRow()}>
+                        <Plus size={15} />
+                        {t("Neue Zeile", "New row")}
+                      </button>
+                    )}
+                    {/* With no records the empty state below says so (#606). */}
+                    {shown.length > 0 && (
+                      <span className="record-count">{shown.length} {t("Einträge", "records")}</span>
+                    )}
+                  </div>
                 </td>
               </tr>
               <tr className="table-count column-calculations">
@@ -4845,14 +4864,21 @@ function DatabaseViewBody({
         />
       )}
       {shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && (
-        <div className="empty-state">
-          <Funnel size={30} />
+        // The view's one empty state (#717): the timeline and the feed show
+        // no notice of their own. The funnel only while a search or filter
+        // hides records; "Add your first record" is a button.
+        <div className="empty-state database-empty">
+          {query || activeFilterCount ? <Funnel size={30} aria-hidden /> : <Rows size={30} aria-hidden />}
           <h3>{t("Keine Einträge", "No records")}</h3>
-          <p>
-            {query || activeFilterCount
-              ? t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")
-              : t("Füge deinen ersten Eintrag hinzu.", "Add your first record.")}
-          </p>
+          {query || activeFilterCount ? (
+            <p>{t("Passe deine Suche oder Filter an.", "Adjust your search or filters.")}</p>
+          ) : editable ? (
+            <button type="button" className="button primary compact" onClick={() => void createRow()}>
+              {t("Füge deinen ersten Eintrag hinzu", "Add your first record")}
+            </button>
+          ) : (
+            <p>{t("Diese Datenbank hat noch keine Einträge.", "This database has no records yet.")}</p>
+          )}
         </div>
       )}
       </>
@@ -5328,17 +5354,28 @@ function DatabaseViewBody({
                 <label className="checkbox-label">
                   <input
                     type="checkbox"
-                    disabled={!viewEditable}
-                    checked={!view.hiddenFields?.includes(f.id)}
+                    disabled={!viewEditable || !canHideField(fields, f.id)}
+                    checked={!hiddenFields.includes(f.id)}
+                    aria-describedby={canHideField(fields, f.id) ? undefined : `title-shown-${view.id}`}
                     onChange={(e) =>
                       updateView({
                         hiddenFields: e.target.checked
-                          ? (view.hiddenFields || []).filter((x) => x !== f.id)
-                          : [...(view.hiddenFields || []), f.id],
+                          ? hiddenFields.filter((x) => x !== f.id)
+                          : [...hiddenFields, f.id],
                       })
                     }
                   />
-                  {f.name}
+                  {canHideField(fields, f.id) ? (
+                    f.name
+                  ) : (
+                    // The title cannot be hidden (#710), and says why.
+                    <span>
+                      {f.name}
+                      <small className="muted" id={`title-shown-${view.id}`}>
+                        {t("Der Titel bleibt sichtbar – über ihn öffnest du einen Eintrag.", "The title stays visible – it is how you open a record.")}
+                      </small>
+                    </span>
+                  )}
                 </label>
                 <button
                   className="icon-button"

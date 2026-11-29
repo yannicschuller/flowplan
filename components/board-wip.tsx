@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Lock } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import type { View } from "@/lib/types";
 
@@ -54,6 +55,14 @@ export function BoardWipSettings({
     if (changed) onChange(Object.keys(all).length ? all : undefined);
   }).current;
   useEffect(() => () => commit(), [commit]);
+  // What a field shows (#720): its typed text until it is saved, then the
+  // saved limit – a refused value (0, 1000) goes back, and a limit changed
+  // elsewhere shows.
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const save = (key: string) => {
+    commit(key);
+    setTyped(({ [key]: _done, ...rest }) => rest);
+  };
   return (
     <fieldset className="board-wip">
       <legend>{t("WIP-Limits", "WIP limits")}</legend>
@@ -68,14 +77,18 @@ export function BoardWipSettings({
             inputMode="numeric"
             aria-label={t(`Limit für ${c.label}`, `Limit for ${c.label}`)}
             disabled={disabled}
-            defaultValue={wip[c.key]?.max ?? ""}
-            onChange={(e) => drafts.current.set(c.key, e.target.value)}
+            value={typed[c.key] ?? String(wip[c.key]?.max ?? "")}
+            onChange={(e) => {
+              const value = e.target.value;
+              drafts.current.set(c.key, value);
+              setTyped((all) => ({ ...all, [c.key]: value }));
+            }}
             onKeyDown={(e) => {
               if (e.key !== "Enter") return;
               e.preventDefault();
-              commit(c.key);
+              save(c.key);
             }}
-            onBlur={() => commit(c.key)}
+            onBlur={() => save(c.key)}
           />
           <label className="checkbox-label">
             <input
@@ -110,7 +123,12 @@ export function WipCount({ count, limit }: { count: number; limit?: { max: numbe
       }
     >
       {count}/{limit.max}
-      {limit.lock && full ? " 🔒" : ""}
+      {limit.lock && full && (
+        <>
+          {" "}
+          <Lock className="wip-lock" size={11} weight="bold" role="img" aria-label={t("gesperrt", "locked")} />
+        </>
+      )}
     </span>
   );
 }

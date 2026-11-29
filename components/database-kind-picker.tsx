@@ -1,7 +1,7 @@
 "use client";
 // What a new database starts as: tasks, documents, contacts, only a title, or one of
 // the saved database templates. The last choice is remembered per device.
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { Select } from "./select";
@@ -42,6 +42,11 @@ export function DatabaseKindPicker({
   const t = useT();
   const hiddenModules = useHiddenModules();
   const [templates, setTemplates] = useState<Template[]>([]);
+  // The choice as it is when the templates arrive (#720): one picked while
+  // they loaded ("Leer") is not overridden by the remembered template's
+  // fallback.
+  const latestValue = useRef(value);
+  latestValue.current = value;
   useEffect(() => {
     let current = true;
     api<Template[]>(`/api/templates?workspace=${workspaceId}`)
@@ -50,10 +55,11 @@ export function DatabaseKindPicker({
         const databases = list.filter((x) => x.kind === "database");
         setTemplates(databases);
         // A remembered template that is gone falls back to tasks.
-        if (value.startsWith("template:") && !databases.some((x) => `template:${x.id}` === value)) onChange("tasks");
+        const now = latestValue.current;
+        if (now.startsWith("template:") && !databases.some((x) => `template:${x.id}` === now)) onChange("tasks");
       })
       .catch(() => {
-        if (current && value.startsWith("template:")) onChange("tasks");
+        if (current && latestValue.current.startsWith("template:")) onChange("tasks");
       });
     return () => {
       current = false;

@@ -1520,11 +1520,7 @@ export default function DatabaseTimeline({
                   </div>
                 );
               })}
-              {!rows.length && (
-                <p className="timeline-notice">
-                  {t("Keine Einträge für diese Suche oder Filter.", "No records for this search or filter.")}
-                </p>
-              )}
+              {/* No records: the view's one empty state below says so (#717). */}
             </div>
           </div>
         </>

@@ -18,3 +18,12 @@ export function parseMinutes(text: string) {
 }
 // Decimal hours, e.g. 3.25 (reports, CSV).
 export const hours = (seconds: number) => Math.round((seconds / 3600) * 100) / 100;
+
+// The day a time entry added by hand is logged on (#720): the one chosen,
+// else today where the person is – their local day, not the UTC day
+// (toISOString), and today when they add it, not when the record opened.
+export function timeEntryDay(chosen: string, now: Date = new Date()) {
+  if (chosen) return chosen;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}

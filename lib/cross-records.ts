@@ -1,6 +1,7 @@
 // Records from all databases of a workspace in one list: "everything open
 // that is assigned to me, in every project". Filters can be saved as named
 // views per person (shown in "My tasks").
+import { optionColor, type OptionColor } from "./option-colors";
 import { z } from "zod";
 import { all, id, one, run } from "./db";
 import { HttpError } from "./auth";
@@ -61,6 +62,9 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     title: string;
     rowIcon: string;
     status: string;
+    // The status option's own colour (#719), as its chip in the table;
+    // null for an option without one (it keeps its fixed look).
+    statusColor: OptionColor | null;
     due: string | null;
     done: boolean;
     // Whether the database knows "done" (a status or checkbox property).
@@ -123,6 +127,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       const title = titleField ? cellText(r.cells[titleField.id]) : "";
       const key = idField ? ticketId(idField, r.number) : "";
       if (filter.query && !`${title} ${key}`.toLowerCase().includes(filter.query.toLowerCase())) continue;
+      const status = rule && rule.field.type === "select" ? cellText(r.cells[rule.field.id]) : "";
       out.push({
         pageId: page.id,
         database: page.title,
@@ -131,7 +136,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         key,
         title,
         rowIcon: r.icon || "",
-        status: rule && rule.field.type === "select" ? cellText(r.cells[rule.field.id]) : "",
+        status,
+        statusColor: status && rule ? (optionColor(rule.field, status) ?? null) : null,
         due: date,
         done,
         tracked: !!rule,

@@ -38,6 +38,8 @@ import {
   hasNestedFilterGroups,
   propertiesChipLabel,
   sortChipLabel,
+  canHideField,
+  viewHiddenFields,
 } from "@/lib/view-toolbar";
 import type { Field, Filter, FilterGroup, Row, User, View } from "@/lib/types";
 
@@ -601,7 +603,8 @@ function PropertiesChipBody({
   onConfigure: () => void;
 }) {
   const t = useT();
-  const hidden = view.hiddenFields || [];
+  // The title cannot be hidden (#710).
+  const hidden = viewHiddenFields(view, fields);
   const ordered = [...fields].sort((a, b) => {
     const order = view.fieldOrder || fields.map((f) => f.id);
     return (
@@ -617,13 +620,25 @@ function PropertiesChipBody({
             <input
               type="checkbox"
               checked={!hidden.includes(f.id)}
+              disabled={!canHideField(fields, f.id)}
+              aria-describedby={canHideField(fields, f.id) ? undefined : `chip-title-shown-${view.id}`}
               onChange={(e) =>
                 updateView({
                   hiddenFields: e.target.checked ? hidden.filter((x) => x !== f.id) : [...hidden, f.id],
                 })
               }
             />
-            {f.name}
+            {canHideField(fields, f.id) ? (
+              f.name
+            ) : (
+              // The title cannot be hidden (#710), and says why.
+              <span>
+                {f.name}
+                <small className="muted" id={`chip-title-shown-${view.id}`}>
+                  {t("Der Titel bleibt sichtbar – über ihn öffnest du einen Eintrag.", "The title stays visible – it is how you open a record.")}
+                </small>
+              </span>
+            )}
           </label>
         ))}
       </div>

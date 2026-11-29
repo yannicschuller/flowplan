@@ -40,6 +40,7 @@ import {
   calendarWeekStart,
   rangeOnDay,
   daySegments,
+  calendarClock,
   type CalendarConfig,
   type CalendarChange,
   type CalendarDay,
@@ -51,10 +52,10 @@ import {
   Temporal,
   browserZone,
   dateInZone,
-  formatDateValue,
   validZone,
 } from "@/lib/date-values";
 import { scheduleFields, dateDay } from "@/lib/database-timeline";
+import { formatFieldDate } from "@/lib/field-format";
 import type { Field, Row, View } from "@/lib/types";
 import { serverMessage } from "@/lib/server-message";
 
@@ -127,6 +128,8 @@ export default function DatabaseCalendar({
       view.calendar || { mode: "month", timeZone: browserZone() },
     zone = config.timeZone,
     { start, end, invalidEnd } = scheduleFields(fields, view),
+    // Today in the calendar's zone: marked in the month and the week (#714).
+    today = dateInZone(zone),
     canEdit = editable && !!start && !invalidEnd,
     weekends = config.showWeekends !== false,
     // Phones: the month is seven narrow columns and the chosen day's
@@ -495,7 +498,7 @@ export default function DatabaseCalendar({
           }
           title={
             range
-              ? `${formatDateValue(range.start, zone)} – ${formatDateValue(range.end, zone)}`
+              ? `${formatFieldDate(range.start, start, zone)} – ${formatFieldDate(range.end, end ?? start, zone)}`
               : title(row)
           }
           onPointerDown={(e) => {
@@ -522,10 +525,7 @@ export default function DatabaseCalendar({
         >
           {range?.timed && variant !== "mini" && (
             <span className="calendar-event-time">
-              {Temporal.Instant.from(range.start)
-                .toZonedDateTimeISO(zone)
-                .toPlainTime()
-                .toString({ smallestUnit: "minute" })}{" "}
+              {calendarClock(range.start, zone, start?.timeFormat)}{" "}
             </span>
           )}
           {parseRecurrence(row.recurrence) && (
@@ -804,7 +804,8 @@ export default function DatabaseCalendar({
                       }
                     >
                       <button
-                        className={day.date === dateInZone(zone) ? "today" : ""}
+                        className={day.date === today ? "today calendar-today" : ""}
+                        aria-current={day.date === today ? "date" : undefined}
                         aria-pressed={
                           compact ? day.date === shownDay?.date : undefined
                         }
@@ -886,7 +887,10 @@ export default function DatabaseCalendar({
                 >
                   {days.map((day) => (
                     <div key={day.date} className="calendar-hours-column">
-                      <header className="calendar-hours-heading">
+                      <header
+                        className={`calendar-hours-heading${day.date === today ? " calendar-today" : ""}`}
+                        aria-current={day.date === today ? "date" : undefined}
+                      >
                         <strong>
                           {Temporal.PlainDate.from(day.date).toLocaleString(
                             LOCALE_TAG,
@@ -936,9 +940,7 @@ export default function DatabaseCalendar({
                                 day.start + i * 3600000,
                               ),
                               label = at.toZonedDateTimeISO(zone),
-                              text = label
-                                .toPlainTime()
-                                .toString({ smallestUnit: "minute" });
+                              text = calendarClock(at, zone, start?.timeFormat);
                             return (
                               <button
                                 key={i}
@@ -983,7 +985,10 @@ export default function DatabaseCalendar({
                                 zone,
                               )!,
                               name = title(actual),
-                              label = `${name}: ${formatDateValue(segment.range.start, zone)} bis ${formatDateValue(segment.range.end, zone)}`,
+                              label = t(
+                                `${name}: ${formatFieldDate(segment.range.start, start, zone)} bis ${formatFieldDate(segment.range.end, end ?? start, zone)}`,
+                                `${name}: ${formatFieldDate(segment.range.start, start, zone)} to ${formatFieldDate(segment.range.end, end ?? start, zone)}`,
+                              ),
                               gesture = {
                                 ...segment,
                                 row: actual,
@@ -1086,15 +1091,9 @@ export default function DatabaseCalendar({
                                 >
                                   <strong>{name}</strong>
                                   <span>
-                                    {Temporal.Instant.from(segment.range.start)
-                                      .toZonedDateTimeISO(zone)
-                                      .toPlainTime()
-                                      .toString({ smallestUnit: "minute" })}
+                                    {calendarClock(segment.range.start, zone, start?.timeFormat)}
                                     –
-                                    {Temporal.Instant.from(segment.range.end)
-                                      .toZonedDateTimeISO(zone)
-                                      .toPlainTime()
-                                      .toString({ smallestUnit: "minute" })}
+                                    {calendarClock(segment.range.end, zone, (end ?? start)?.timeFormat)}
                                   </span>
                                 </button>
                                 {canEdit && (

@@ -3125,7 +3125,7 @@ class FlowplanClient:
         return self._json("GET", "/api/tasks/all", query=dict(query) if query else None, headers=headers)
 
     def records(self, query: "RecordsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Records across all databases — With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them. (GET /api/records)"""
+        """Records across all databases — With an optional filter (JSON, same shape as a view filter group) and the saved record views. Each record carries `dueField` (the due date property it is read from, null without one) and `version`, as `row.update` takes them, and `statusColor` – the colour of its status option (`optionColors` of the status property), null when the option has none. (GET /api/records)"""
         return self._json("GET", "/api/records", query=dict(query) if query else None, headers=headers)
 
     def export_workspace(self, query: "ExportWorkspaceQuery", headers: Optional[dict[str, str]] = None) -> "WorkspaceExport":
