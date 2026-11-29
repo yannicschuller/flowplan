@@ -57,7 +57,12 @@ export function VoiceRecorder({
   };
   useEffect(() => {
     if (!open) {
-      if (recorder.current?.state === "recording") recorder.current.stop();
+      // Detach the recorder before stopping it: its onstop fires
+      // asynchronously, after this reset, and must not bring back the
+      // recording the user discarded by closing (#759).
+      const rec = recorder.current;
+      recorder.current = null;
+      if (rec?.state === "recording") rec.stop();
       stopAll();
       setState("idle");
       setSeconds(0);
@@ -90,6 +95,7 @@ export function VoiceRecorder({
     const rec = new MediaRecorder(stream.current, { mimeType: type, audioBitsPerSecond: 32_000 });
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
+      if (recorder.current !== rec) return; // cancelled by closing the dialog
       stopAll();
       const base = type.split(";")[0];
       const ext = base.includes("mp4") ? "m4a" : base.includes("ogg") ? "ogg" : "webm";

@@ -663,6 +663,15 @@
       "issues": [
         720
       ]
+    },
+    {
+      "de": "Sprachnotiz: Schließen während der Aufnahme verwirft sie, statt sie beim nächsten Öffnen anzubieten. Marketplace: Vorschaubilder bleiben sichtbar, wenn du weitere hinzufügst oder eines entfernst. Graph: Das Mausrad zoomt nur noch und scrollt nicht mehr die Seite.",
+      "en": "Voice note: closing the dialog while recording discards the recording instead of offering it on the next opening. Marketplace: preview pictures stay visible when you add or remove one. Graph: the mouse wheel only zooms and no longer scrolls the page.",
+      "issues": [
+        759,
+        760,
+        761
+      ]
     }
   ]
 }
