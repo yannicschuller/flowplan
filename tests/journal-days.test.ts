@@ -196,7 +196,7 @@ test("'Leere Tage entfernen' previews conservatively and moves only those days t
   await write(openTask, `<h3>Notizen</h3>${tasks(task("Offen", false, "2026-09-01"))}`);
   const today = await at("2026-10-27");
 
-  const preview = (await emptyJournalDays(await page(journal), "2026-10-27")).map((d) => d.id);
+  const preview = (await emptyJournalDays(owner, await page(journal), "2026-10-27")).map((d) => d.id);
   assert.deepEqual(new Set(preview), new Set([empty, blank, trivially]));
   assert.ok(!preview.includes(today), "today always stays");
   // Viewers may not, and only chosen days that are still empty go.

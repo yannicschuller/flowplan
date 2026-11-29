@@ -85,7 +85,7 @@ import {
   whiteboardData,
 } from "./whiteboard";
 import { journalDate, openJournalDay, rollJournal, rollJournals } from "./journal";
-import { journalDayLink, pageCounts, removeEmptyJournalDays } from "./journal-days";
+import { journalDayLink, journalZone, pageCounts, removeEmptyJournalDays } from "./journal-days";
 import { OFFLINE_JOURNAL_MAX, offlineEntryHasText } from "./journal-offline";
 import { recentVisits, recordPageEdit, setFollowing } from "./page-activity";
 import { commentRecipients, commentTextMentions, mayHear } from "./comment-recipients";
@@ -2399,6 +2399,7 @@ async function runCommand(
           journal,
           z.array(uuid).max(5000).parse(b.dayIds),
           journalDate.parse(b.today),
+          journalZone(b.zone),
         );
         break;
       }
