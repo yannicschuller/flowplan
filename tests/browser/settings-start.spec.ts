@@ -222,7 +222,8 @@ const ids = (page: Page) => page.locator(".sv-glance-panel").evaluateAll((els) =
 // #656: the sidebar's groups stand apart – a line above each group and a
 // heading in the text colour, not the faint muted one; the instance's first
 // group has only the "Instanz" line. Phones show each group as a card
-// without the line. Nothing folds.
+// without the line. Each heading folds its group (#744,
+// settings-nav-folds.spec.ts).
 test("the sidebar's groups: a divider above each, a heading in the text colour", async ({ page }, info) => {
   const phone = info.project.name === "mobile";
   await signIn(page, true);
@@ -250,8 +251,8 @@ test("the sidebar's groups: a divider above each, a heading in the text colour",
   // The instance's first group: its own line, not a second one.
   expect((await style("admin-people")).border).toBe(0);
   await expect(list.getByRole("heading", { name: /^Instanz/ })).toHaveCSS("border-top-style", "solid");
-  // Every group stays open: no disclosure buttons in the headings.
-  await expect(list.locator(".sv-side-group h3 button")).toHaveCount(0);
+  // Every heading is the button that folds its group (#744).
+  await expect(list.locator(".sv-side-group h3 button[aria-expanded]")).toHaveCount(await list.locator(".sv-side-group h3").count());
 });
 
 test("an admin: live panels on top of the tiles, only what is on, each linked", async ({ page }, info) => {

@@ -110,6 +110,8 @@ test("admins see the push relay's state: tile, monitoring and detail page", asyn
   // The settings' sidebar (#532): the section with the relay in its line.
   await page.goto("/#settings/instance");
   const tile = page.locator('.sv-side a[data-area="admin"][data-section="push"]');
+  // The instance's groups start folded (#744): "Dienste" opens.
+  await page.locator(".sv-side").getByRole("button", { name: "Dienste", exact: true }).click();
   await expect(tile).toBeVisible();
   await expect(tile).toContainText("Push-Benachrichtigungen");
   await expect(tile).toContainText("push.flowplan.org");

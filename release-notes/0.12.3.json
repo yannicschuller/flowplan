@@ -158,6 +158,13 @@
       "issues": [
         696
       ]
+    },
+    {
+      "de": "Die Gruppen in der Seitenleiste der Einstellungen klappst du per Klick auf ihre Überschrift zu und wieder auf, alle auf einmal mit „Alle aufklappen“ oder „Alle zuklappen“. Das Gerät merkt sich deine Wahl; die Gruppen der Instanz sind anfangs zugeklappt.",
+      "en": "The groups in the settings sidebar collapse and expand with a click on their heading, all at once with “Expand all” or “Collapse all”. Your device remembers the choice; the instance’s groups start collapsed.",
+      "issues": [
+        744
+      ]
     }
   ],
   "fixes": [

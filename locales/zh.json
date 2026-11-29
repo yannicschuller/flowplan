@@ -13000,6 +13000,7 @@
   "The on-device AI is not available right now.": "设备上的 AI当前不可用。",
   "The on-device AI is reading …": "设备上的 AI正在读取…",
   "The on-device AI is writing …": "设备上的 AI正在写作…",
+  "The open section stays visible.": "已打开的分区始终可见。",
   "The optimisation took too long. Optimise in the browser (“Optimise parameters”) or a smaller part of the deck.": "优化耗时过长。请在浏览器中优化（“优化参数”），或只优化牌组中较小的一部分。",
   "The option “{0}” already exists in “{1}”.": "选项“{0}”已存在于“{1}”中。",
   "The options of a select property": "选择属性的选项",

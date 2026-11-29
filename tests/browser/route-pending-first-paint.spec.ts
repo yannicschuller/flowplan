@@ -97,10 +97,10 @@ test("a reload on the instance's settings never shows the start page", async ({ 
   await signInAdmin(page);
   await watchFirstPaint(page);
   await page.goto("/#settings/instance");
-  await expect(page.locator(".sv-side a[data-area='admin'][data-section='push']")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sv-side a[data-area='admin'][data-section='push']")).toBeAttached({ timeout: 30_000 });
   await expectNoStartPage(page, "settings");
   await page.reload();
-  await expect(page.locator(".sv-side a[data-area='admin'][data-section='push']")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sv-side a[data-area='admin'][data-section='push']")).toBeAttached({ timeout: 30_000 });
   await expectNoStartPage(page, "settings");
 });
 
