@@ -138,7 +138,7 @@ test("the link to the new address changes nothing until its button is pressed", 
     }
     await page.getByRole("button", { name: "Adresse bestätigen" }).click();
     await expect(page.getByRole("heading", { name: "Neue Adresse bestätigt" })).toBeVisible();
-    await expect(page.locator(".login-card")).toContainText(`Du meldest dich ab jetzt mit ${next} an.`);
+    await expect(page.locator(".login-column")).toContainText(`Du meldest dich ab jetzt mit ${next} an.`);
     const after = database();
     try {
       expect(after.prepare("SELECT email FROM users WHERE id=?").get(uid)).toEqual({ email: next });

@@ -55,10 +55,10 @@ test("stored values: each field as stored, the rest from the fallback; classes f
   assert.deepEqual(look.publicAppearanceClasses(look.DEFAULT_PUBLIC_APPEARANCE), []);
   assert.deepEqual(look.publicAppearanceClasses(full), [look.PUBLIC_ICON_INLINE_CLASS, DONE_TASKS_PLAIN_CLASS]);
   assert.equal(
-    publicPageClass({ wide: false, themed: false, externalLinkIcon: true, appearance: full }),
+    publicPageClass({ wide: false, externalLinkIcon: true, appearance: full }),
     `public-page ${look.PUBLIC_ICON_INLINE_CLASS} ${DONE_TASKS_PLAIN_CLASS}`,
   );
-  assert.equal(publicPageClass({ wide: false, themed: false, externalLinkIcon: true, appearance: look.DEFAULT_PUBLIC_APPEARANCE }), "public-page");
+  assert.equal(publicPageClass({ wide: false, externalLinkIcon: true, appearance: look.DEFAULT_PUBLIC_APPEARANCE }), "public-page");
 });
 
 test("a new publication takes the publisher's settings; the dialog changes only the publication", async () => {

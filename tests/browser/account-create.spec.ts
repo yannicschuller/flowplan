@@ -80,7 +80,7 @@ test("an administrator creates an account, hands over the link, and the person s
     own.on("pageerror", (e) => errors.push(e.message));
     await own.goto(link.replace(/^https?:\/\/[^/]+/, origin));
     await expect(own.getByRole("heading", { name: "Willkommen – Passwort festlegen" })).toBeVisible();
-    await expect(own.locator(".login-card")).toContainText(email);
+    await expect(own.locator(".login-column")).toContainText(email);
     await own.locator("input[name=password]").fill("rosas-langes-passwort");
     await own.locator("input[name=repeat]").fill("rosas-langes-passwort");
     await own.getByRole("button", { name: "Passwort festlegen und anmelden" }).click();

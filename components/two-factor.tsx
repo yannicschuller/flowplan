@@ -16,8 +16,7 @@ import {
   browserSupportsWebAuthn,
   startRegistration,
 } from "@simplewebauthn/browser";
-import { BrandMark } from "./brand-mark";
-import { AuthLayout } from "./auth-layout";
+import { AuthScreen, type AuthFrame } from "./auth-screen";
 import { AppProfilesLink } from "./app-profiles-link";
 import { useT } from "./i18n";
 import { SettingRow, StatusBadge } from "./settings-ui";
@@ -452,13 +451,7 @@ export function TwoFactorSettings({
 }
 
 // Signed in, but the instance requires a second factor first.
-export function TwoFactorRequired({
-  name,
-  instanceName,
-}: {
-  name: string;
-  instanceName?: string;
-}) {
+export function TwoFactorRequired({ name, ...frame }: AuthFrame & { name: string }) {
   const t = useT();
   const [passkeys, setPasskeys] = useState(false),
     [busy, setBusy] = useState(false),
@@ -494,54 +487,52 @@ export function TwoFactorRequired({
     }
   };
   return (
-    <AuthLayout instanceName={instanceName} signedOut>
-      <div className="login-brand">
-        <BrandMark size={32} />
-        flowplan
-        {instanceName && <span className="muted"> · {instanceName}</span>}
-      </div>
-      <section className="login-card two-factor-required">
-        <h1>{t("Zweiten Faktor einrichten", "Set up a second factor")}</h1>
+    <AuthScreen
+      {...frame}
+      screen="two-factor"
+      title={t("Zweiten Faktor einrichten", "Set up a second factor")}
+      intro={
         <p>
           {t(
             `Hallo ${name}, auf dieser Instanz meldest du dich mit zwei Faktoren an. Richte eine Authenticator-App ein – oder lege einen Passkey an.`,
             `Hello ${name}, this instance requires two-factor sign-in. Set up an authenticator app – or add a passkey.`,
           )}
         </p>
-        {error && (
-          <div role="alert" className="error">
-            {error}
-          </div>
-        )}
-        <TwoFactorSettings enforced onDone={() => location.reload()} />
-        {passkeys && (
-          <button
-            type="button"
-            className="button wide"
-            disabled={busy}
-            onClick={() => void addPasskey()}
-          >
-            {busy ? <SpinnerGap className="spin" /> : <Fingerprint size={19} />}
-            {t("Stattdessen Passkey anlegen", "Add a passkey instead")}
-          </button>
-        )}
+      }
+      after={<AppProfilesLink />}
+    >
+      {error && (
+        <div role="alert" className="error">
+          {error}
+        </div>
+      )}
+      <TwoFactorSettings enforced onDone={() => location.reload()} />
+      {passkeys && (
         <button
           type="button"
-          className="text-button"
-          onClick={async () => {
-            // As every sign-out on this device (#501, components/sign-out.ts).
-            await import("./sign-out").then((m) => m.clearAccountData()).catch(() => undefined);
-            const done = await fetch("/api/auth/logout", { method: "POST" })
-              .then((r) => r.json() as Promise<{ redirect?: string }>)
-              .catch(() => ({}) as { redirect?: string });
-            // Signed in through a reverse proxy: its portal signs out as well.
-            location.assign(done.redirect || "/");
-          }}
+          className="button wide"
+          disabled={busy}
+          onClick={() => void addPasskey()}
         >
-          <SignOut size={15} /> {t("Abmelden", "Sign out")}
+          {busy ? <SpinnerGap className="spin" /> : <Fingerprint size={19} />}
+          {t("Stattdessen Passkey anlegen", "Add a passkey instead")}
         </button>
-        <AppProfilesLink />
-      </section>
-    </AuthLayout>
+      )}
+      <button
+        type="button"
+        className="text-button"
+        onClick={async () => {
+          // As every sign-out on this device (#501, components/sign-out.ts).
+          await import("./sign-out").then((m) => m.clearAccountData()).catch(() => undefined);
+          const done = await fetch("/api/auth/logout", { method: "POST" })
+            .then((r) => r.json() as Promise<{ redirect?: string }>)
+            .catch(() => ({}) as { redirect?: string });
+          // Signed in through a reverse proxy: its portal signs out as well.
+          location.assign(done.redirect || "/");
+        }}
+      >
+        <SignOut size={15} /> {t("Abmelden", "Sign out")}
+      </button>
+    </AuthScreen>
   );
 }

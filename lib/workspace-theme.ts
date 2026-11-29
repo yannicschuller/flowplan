@@ -404,3 +404,12 @@ export function themeCss(look: WorkspaceLook | null | undefined, fontUrl: (id: s
   return parts.join("\n");
 }
 export const appFontUrl = (id: string) => `/api/workspace-fonts/${id}`;
+
+// A publication's own accent (lib/custom-domains.ts) over the workspace's
+// look: derived the same way, so its buttons and links stay readable in
+// light and dark – never the raw colour (#732). The rest of the look
+// (background, typefaces, the mark's own colour) stays the workspace's.
+export function withPublicationAccent(look: WorkspaceLook | null | undefined, accent: string | null | undefined): WorkspaceLook | null {
+  if (!accent || !/^#[0-9a-f]{6}$/i.test(accent)) return look ?? null;
+  return { theme: { ...(look?.theme ?? {}), accent: accent.toLowerCase() }, fonts: look?.fonts ?? [] };
+}

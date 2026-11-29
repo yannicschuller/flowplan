@@ -4,6 +4,7 @@ import { currentUser } from "@/lib/auth";
 import { demoEnabled } from "@/lib/demo";
 import { serverT } from "@/lib/i18n-server";
 import { DemoStart } from "@/components/demo-start";
+import { authFrame } from "@/lib/auth-frame";
 
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,5 +15,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function DemoPage() {
   if (await currentUser()) redirect("/");
   if (!(await demoEnabled())) redirect("/login");
-  return <DemoStart />;
+  return <DemoStart {...await authFrame()} />;
 }

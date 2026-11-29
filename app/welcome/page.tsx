@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import WelcomePassword from "@/components/welcome-password";
 import { serverT } from "@/lib/i18n-server";
 import { welcomeAccount } from "@/lib/account-create";
-import { instanceSettings } from "@/lib/instance-settings";
+import { authFrame } from "@/lib/auth-frame";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -18,5 +18,5 @@ export default async function WelcomePage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const token = typeof params.token === "string" ? params.token : "";
   const account = await welcomeAccount(token);
-  return <WelcomePassword token={account ? token : ""} account={account} instanceName={(await instanceSettings()).name} />;
+  return <WelcomePassword token={account ? token : ""} account={account} {...await authFrame()} />;
 }
