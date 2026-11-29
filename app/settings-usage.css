@@ -30,11 +30,11 @@
 }
 .usage-bar.high progress::-webkit-progress-value,
 .settings-tile-bar.high progress::-webkit-progress-value {
-  background: #d9822b;
+  background: var(--warn);
 }
 .usage-bar.high progress::-moz-progress-bar,
 .settings-tile-bar.high progress::-moz-progress-bar {
-  background: #d9822b;
+  background: var(--warn);
 }
 .usage-bar.full progress::-webkit-progress-value,
 .settings-tile-bar.full progress::-webkit-progress-value {

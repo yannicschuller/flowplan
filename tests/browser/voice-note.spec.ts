@@ -31,7 +31,7 @@ test("a voice note is recorded and inserted as audio", async ({ page }, info) =>
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Sprachnotiz" });
   await dialog.getByRole("button", { name: "Aufnahme starten" }).click();
-  await expect(dialog.locator(".voice-time")).toHaveText("0:02", { timeout: 5000 });
+  await expect(dialog.locator(".voice-time")).toHaveText("00:02", { timeout: 5000 });
   await dialog.getByRole("button", { name: "Aufnahme beenden" }).click();
   await expect(dialog.getByLabel("Aufnahme anhören")).toBeVisible();
   // Without WHISPER_URL there is no transcription, only the audio.

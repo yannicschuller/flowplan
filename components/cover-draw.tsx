@@ -65,7 +65,7 @@ export default function CoverDraw({
       </div>
       <p className="muted cover-draw-hint">{t("Gezeichnet wird auf weißem Grund; den Ausschnitt wählst du danach wie bei jedem Coverbild.", "You draw on white; choose the crop afterwards as for any cover image.")}</p>
       {error && (
-        <p role="alert" className="math-validation">
+        <p role="alert" className="form-error">
           {error}
         </p>
       )}

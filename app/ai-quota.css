@@ -48,10 +48,10 @@
   background: var(--blue);
 }
 .ai-quota-bar.high progress::-webkit-progress-value {
-  background: #d9822b;
+  background: var(--warn);
 }
 .ai-quota-bar.high progress::-moz-progress-bar {
-  background: #d9822b;
+  background: var(--warn);
 }
 .ai-quota-bar.full progress::-webkit-progress-value {
   background: var(--danger);
