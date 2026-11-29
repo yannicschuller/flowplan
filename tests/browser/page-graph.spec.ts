@@ -95,3 +95,33 @@ test("records have unlinked mentions, a dot in the graph and link texts that fol
   expect(await html()).toContain(`>Kundin ${stamp} GmbH</a>`);
   expect(errors).toEqual([]);
 });
+
+// #761: the wheel zooms the graph and leaves the page where it is.
+test("wheel over the graph zooms it without scrolling the page", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Wheel is a desktop input.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.goto("/#graph");
+  const canvas = page.getByRole("img", { name: /Graph mit/ });
+  await expect(canvas).toBeVisible();
+  // The window and every scrolling ancestor of the canvas stay put.
+  const scrolls = () =>
+    page.evaluate(() => {
+      const out = [window.scrollY];
+      for (let el = document.querySelector(".graph-canvas")?.parentElement; el; el = el.parentElement) out.push(el.scrollTop);
+      return out.join(",");
+    });
+  const transform = () => canvas.locator(":scope > g").first().getAttribute("transform");
+  const before = await transform();
+  const scrolled = await scrolls();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 200));
+  await page.mouse.wheel(0, 300);
+  await expect.poll(transform).not.toBe(before);
+  await page.waitForTimeout(300);
+  expect(await scrolls()).toBe(scrolled);
+  expect(errors).toEqual([]);
+});

@@ -184,7 +184,17 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
     [sending, setSending] = useState<Sending>({ step: "idle" });
   const stop = useRef<() => void>(() => {});
   useEffect(() => () => stop.current(), []);
-  useEffect(() => () => pictures.forEach((p) => URL.revokeObjectURL(p.url)), [pictures]);
+  // Blob URLs of the pictures: a removed one is revoked in removePicture, the
+  // rest only on unmount – never those still shown (#760).
+  const shownPictures = useRef<Picture[]>([]);
+  useEffect(() => {
+    shownPictures.current = pictures;
+  }, [pictures]);
+  useEffect(() => () => shownPictures.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+  function removePicture(picture: Picture) {
+    URL.revokeObjectURL(picture.url);
+    setPictures(pictures.filter((x) => x !== picture));
+  }
   useEffect(() => {
     let live = true;
     const query = new URLSearchParams({ kind: source.kind, workspace: source.workspaceId, ...(source.id ? { id: source.id } : {}) });
@@ -415,7 +425,7 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
                 <figure key={p.url}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={p.url} alt={t(`Vorschaubild ${i + 1}`, `Preview picture ${i + 1}`)} />
-                  <button type="button" className="icon-button" aria-label={t(`Vorschaubild ${i + 1} entfernen`, `Remove preview picture ${i + 1}`)} onClick={() => setPictures(pictures.filter((x) => x !== p))}>
+                  <button type="button" className="icon-button" aria-label={t(`Vorschaubild ${i + 1} entfernen`, `Remove preview picture ${i + 1}`)} onClick={() => removePicture(p)}>
                     <X aria-hidden />
                   </button>
                 </figure>
