@@ -488,10 +488,11 @@
       ]
     },
     {
-      "de": "Das ⋯-Menü einer Benachrichtigung im Posteingang (auf Touch-Geräten) lässt sich jetzt mit der Tastatur bedienen – Pfeiltasten, Pos1/Ende, Escape zurück zu ⋯, Tab schließt – und liegt wie die anderen Menüs über den Zeilen darunter.",
-      "en": "A notification’s ⋯ menu in the inbox (on touch devices) now works with the keyboard – arrow keys, Home/End, Escape back to ⋯, Tab closes it – and sits above the rows below like the other menus.",
+      "de": "Das ⋯-Menü einer Benachrichtigung im Posteingang (auf Touch-Geräten) lässt sich jetzt mit der Tastatur bedienen – Pfeiltasten, Pos1/Ende, Escape zurück zu ⋯, Tab schließt – und liegt wie die anderen Menüs über den Zeilen darunter. Zurück von einem Vorfall führt wieder in den Posteingang.",
+      "en": "A notification’s ⋯ menu in the inbox (on touch devices) now works with the keyboard – arrow keys, Home/End, Escape back to ⋯, Tab closes it – and sits above the rows below like the other menus. Back from an incident returns to the inbox.",
       "issues": [
-        697
+        697,
+        775
       ]
     },
     {

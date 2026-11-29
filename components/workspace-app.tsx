@@ -6632,6 +6632,7 @@ export default function WorkspaceApp({
               onError={notifyError}
               theme={theme}
               setTheme={chooseTheme}
+              describePlace={describeStep}
             />
           )}
         </div>

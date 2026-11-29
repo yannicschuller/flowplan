@@ -8,7 +8,9 @@
 //   1. an open dialog, sheet or menu closes (the topmost one);
 //   2. a part of a page closes: a comment thread, then an open record;
 //   3. a section of the settings (personal or the instance's, #532) goes to
-//      the settings' start page;
+//      the settings' start page – or, opened from another place (a
+//      notification of the inbox, a link on a page, #775), back to that
+//      place, the step before it in the history;
 //   4. a page or a screen goes to the one opened before it (the app's own
 //      list, not the browser history), and finally to the start page.
 //
@@ -64,8 +66,10 @@ export function backThroughHistory(step: BackStep, previousPlace: string | null,
 }
 
 // Where back goes from a fragment (without "#"), given the places visited
-// (the current one last). pop: the current place leaves the list.
-export function parentLocation(fragment: string, stack: readonly string[]): BackStep {
+// (the current one last) and the place of the step before in the history
+// (lib/history-nav.ts, historySteps().back[0]). pop: the current place
+// leaves the list.
+export function parentLocation(fragment: string, stack: readonly string[], before: string | null = null): BackStep {
   const hash = fragment.replace(/^#/, "");
   if (hash.startsWith("page=")) {
     const target = parsePageLocation(hash);
@@ -73,7 +77,11 @@ export function parentLocation(fragment: string, stack: readonly string[]): Back
     if (target?.rowId) return { hash: pageLocationHash({ pageId: target.pageId }).slice(1), pop: false };
   }
   const settings = parseSettingsHash(hash);
-  if (settings?.section) return { hash: settingsHash({ area: "settings" }).slice(1), pop: false };
+  if (settings?.section) {
+    // Opened from elsewhere (#775): back there, as the browser's back does.
+    if (before && !parseSettingsHash(before)) return { hash: before, pop: true };
+    return { hash: settingsHash({ area: "settings" }).slice(1), pop: false };
+  }
   const key = locationKey(hash);
   if (key === "home") return null;
   // The place before this one.
@@ -129,10 +137,13 @@ function backTarget(stack: readonly string[]): BackTarget {
     const sheet = layer.hasAttribute("data-sheet-drag") && Math.abs(layer.getBoundingClientRect().bottom - innerHeight) < 2;
     return { kind: sheet ? "sheet" : "dialog", el: layer };
   }
-  if (!parentLocation(location.hash, stack)) return null;
+  if (!parentLocation(location.hash, stack, placeBefore())) return null;
   const page = document.querySelector<HTMLElement>(".main");
   return page ? { kind: "page", el: page } : null;
 }
+
+// The place of the step before in the history (null: none).
+const placeBefore = () => historySteps().back[0]?.hash ?? null;
 
 type Navigation = {
   back: () => boolean;
@@ -153,7 +164,7 @@ export function installAppBack(): () => void {
   const stack: string[] = [];
   remember(stack, location.hash);
   const routeBack = () => {
-    const step = parentLocation(location.hash, stack);
+    const step = parentLocation(location.hash, stack, placeBefore());
     if (!step) return false;
     if (step.pop) {
       const key = locationKey(location.hash);
@@ -185,7 +196,7 @@ export function installAppBack(): () => void {
     }
     return routeBack();
   };
-  const canGoBack = () => closers.length > 0 || !!topLayer() || parentLocation(location.hash, stack) !== null;
+  const canGoBack = () => closers.length > 0 || !!topLayer() || parentLocation(location.hash, stack, placeBefore()) !== null;
   // Tells the app (once per change) whether back would do something.
   let last: boolean | null = null,
     frame = 0;

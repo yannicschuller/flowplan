@@ -15,6 +15,8 @@ import { useT } from "../i18n";
 import { StatusBadge, type Tone } from "../settings-ui";
 import { Sparkline } from "../sparkline";
 import type { SectionDef } from "./registry";
+import { useHistorySteps } from "../history-buttons";
+import { goToStep } from "@/lib/history-nav";
 
 // What a tile says about its section besides the title. Optional and only
 // on wide tiles: a figure with its label (`value` + `valueLabel`), a trend
@@ -89,6 +91,10 @@ type DetailProps = {
   detailActions?: ReactNode;
   // Wraps the section content (providers that only sections need).
   Wrap?: ComponentType<{ children: ReactNode }>;
+  // How a place of the history reads (components/workspace-app.tsx
+  // describeStep): a section opened from another place (the inbox, a page,
+  // #775) names that place on its back button and goes back to it.
+  describePlace?: (hash: string) => { title: string };
   // Settings levels (#294, lib/settings-level.ts), only for the personal
   // settings: the person's level and how to change it. A section opened
   // above it says so.
@@ -200,7 +206,7 @@ export function Tile({ section, summary, title, anchor, level }: { section: Sect
   );
 }
 
-export function SettingsDetail({ title, groupName, detailActions, section, anchor, Wrap, level }: DetailProps) {
+export function SettingsDetail({ title, groupName, detailActions, section, anchor, Wrap, level, describePlace }: DetailProps) {
   const t = useT();
   const tx = useText();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -232,8 +238,17 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
     let timer = setTimeout(find, 0);
     return () => clearTimeout(timer);
   }, [section.id, anchor, viewLevel]);
+  // The step before, when it is no place of the settings (#775): the place
+  // this section was opened from – the browser's back and the app's swipe
+  // (lib/app-back.ts) go there too.
+  const before = useHistorySteps().back[0];
+  const from = describePlace && before && !parseSettingsHash(before.hash) ? before : null;
+  const backTitle = from ? describePlace!(from.hash).title : title;
   const back = () => {
-    if (openedFromHome && history.length > 1) {
+    if (from) {
+      openedFromHome = false;
+      goToStep(from);
+    } else if (openedFromHome && history.length > 1) {
       openedFromHome = false;
       history.back();
     } else location.hash = settingsHash({ area: "settings" });
@@ -251,7 +266,7 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
       <div className="settings-detail-bar">
         <button type="button" className="settings-back" onClick={back}>
           <ArrowLeft size={18} aria-hidden />
-          <span>{title}</span>
+          <span>{backTitle}</span>
         </button>
       </div>
       <nav className="settings-breadcrumb" aria-label={t("Pfad", "Path")}>
