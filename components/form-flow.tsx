@@ -248,6 +248,18 @@ export function FormFlow({
       onSubmit={async (e) => {
         e.preventDefault();
         setError("");
+        // A field whose draft cannot be read – a time the clock change skips
+        // (components/date-input.tsx) – marks itself with a custom validity
+        // and shows its own message, while `values` still holds its last
+        // valid answer. That stale answer must not go out: with noValidate
+        // the browser no longer stops the submit, so this does.
+        const unreadable = [...e.currentTarget.elements].find(
+          (el): el is HTMLInputElement => el instanceof HTMLInputElement && el.validity.customError,
+        );
+        if (unreadable) {
+          unreadable.focus();
+          return;
+        }
         if (!check()) return;
         if (!last) return go(at + 1);
         setBusy(true);
