@@ -481,6 +481,69 @@ label.hit-check {
     position: absolute;
     inset: -4px -10px -8px;
   }
+  /* The start page's recently visited pills (34 px, 6 px apart): a row of
+     tools of their own – each area 44 px around its pill, below the pills,
+     so it fills the room above the first row and below the last, and the
+     gaps between neighbours. */
+  .visited-list {
+    isolation: isolate;
+  }
+  .visited-list > button {
+    position: relative;
+  }
+  .visited-list > button::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+    z-index: -1;
+  }
+  /* The sidebar's favourites (34 px, 4 px apart) and a space's "Bibliothek
+     öffnen" are drawn over the areas of their section's title row above
+     them – "Bibliothek öffnen" also over those of the next title, 4 px
+     below it in a folded space (still under the sticky filter field). A
+     favourite reaches up to half the gap and 44 px down: below the last
+     one into free room, elsewhere the next one is drawn over it. */
+  .favorites-section .favorite-nav,
+  .favorite-nav.library-nav {
+    position: relative;
+  }
+  .favorite-nav.library-nav {
+    z-index: 1;
+  }
+  .favorites-section .favorite-nav::after {
+    content: "";
+    position: absolute;
+    inset: -2px 0 calc(100% - 42px);
+  }
+  /* The sidebar's collections: each row (38 px, the next drawn 38 px
+     below) is a layer of its own with the name and its menu (30 px). The
+     areas lie below the two and reach up to the row's top, the menu's to
+     the row's right edge, and 44 px down: below the last row into free
+     room, elsewhere the next row is drawn over them. The first shared row
+     reaches up over the "Geteilt" label. */
+  .collection-nav {
+    isolation: isolate;
+  }
+  .collection-nav > :is(.favorite-nav, .collection-nav-menu) {
+    position: relative;
+  }
+  .collection-nav > :is(.favorite-nav, .collection-nav-menu)::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+  }
+  .collection-nav > .favorite-nav::after {
+    inset: -2px 0 calc(100% - 42px);
+  }
+  .collection-nav > .collection-nav-menu::after {
+    inset: -4px -7px calc(100% - 40px);
+  }
+  .collection-nav-heading + .collection-nav > .favorite-nav::after {
+    top: -5px;
+  }
+  .collection-nav-heading + .collection-nav > .collection-nav-menu::after {
+    top: -7px;
+  }
 }
 @media (pointer: coarse) and (max-width: 767.98px) {
   /* The sidebar button at the top left: 44 px to hit, drawn where it was.
@@ -800,20 +863,6 @@ label.hit-check {
     display: grid;
     grid-template-columns: repeat(4, minmax(44px, 1fr));
     gap: 0;
-  }
-}
-
-/* The start page's recently visited pills on touch screens from 768 px
-   (#681): drawn as on a desktop, they reach 44 px to hit – up to half the
-   6 px gap above them, the rest downwards (the next row is drawn over it). */
-@media (pointer: coarse) and (min-width: 768px) {
-  .visited-list button {
-    position: relative;
-  }
-  .visited-list button::after {
-    content: "";
-    position: absolute;
-    inset: -3px min(0px, calc((100% - 44px) / 2)) min(0px, calc(100% - 41px));
   }
 }
 
