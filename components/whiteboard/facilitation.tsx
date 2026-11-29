@@ -33,6 +33,8 @@ export function boardSignal(pageId: string, data: { type?: string } & Record<str
   for (const listener of signalListeners.get(pageId) || []) listener(data);
 }
 const PRIVATE_REMOTE = "remote";
+// How soon own private changes go out (see the private-mode effect).
+const PRIVATE_SOON_MS = 100;
 const to64 = (bytes: Uint8Array) => {
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -219,8 +221,24 @@ export function useFacilitation(o: FacilitationOptions) {
     };
     const route = () => setPrivateRouting(doc, { client: alive ? client : null, own: alive ? own : [], area });
     route();
+    // Own private changes (a note written, moved, coloured) go out shortly
+    // after they happen, not only with the next beat: a reload or a closed
+    // tab right after writing must not depend on the flush in "pagehide"
+    // alone – browsers may drop it (seen in CI on a reload ~300 ms after
+    // the last keystroke). At most one request per PRIVATE_SOON_MS.
+    let soon: ReturnType<typeof setTimeout> | null = null;
+    const ownChanged = () => [...clientClocks(doc, own)].some(([c, clock]) => clock > (acked.get(c) || 0));
+    const sendSoon = () => {
+      if (soon || !alive) return;
+      soon = setTimeout(() => {
+        soon = null;
+        void tick(false);
+      }, PRIVATE_SOON_MS);
+    };
     const onUpdate = (_u: Uint8Array, origin: unknown) => {
-      if (origin !== PRIVATE_REMOTE) dirty = true;
+      if (origin === PRIVATE_REMOTE) return;
+      dirty = true;
+      if (ownChanged()) sendSoon();
     };
     doc.on("update", onUpdate);
     const body = (withUpdate: boolean) => {
@@ -253,6 +271,8 @@ export function useFacilitation(o: FacilitationOptions) {
         if (/vergeben|already taken/i.test(message)) opts.current.onError(message);
       } finally {
         busy = false;
+        // Changes made while this request was on its way follow at once.
+        if (dirty && alive && ownChanged()) sendSoon();
       }
     };
     void tick(true);
@@ -269,6 +289,7 @@ export function useFacilitation(o: FacilitationOptions) {
     return () => {
       alive = false;
       clearInterval(timer);
+      if (soon) clearTimeout(soon);
       window.removeEventListener("pagehide", leave);
       doc.off("update", onUpdate);
       setPrivateRouting(doc, { client: null });
