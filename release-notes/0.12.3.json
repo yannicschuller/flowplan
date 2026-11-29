@@ -166,6 +166,10 @@
     {
       "de": "Markdown- und Notion-ZIPs dürfen jetzt größer als 100 MB sein, bis zur Importgrenze. Flowplan legt die Datei auf der Festplatte ab und liest sie von dort, auch die Teil-ZIPs eines großen Notion-Exports: Texte sofort, Bilder und Anhänge erst beim Speichern, so bleibt der Speicher niedrig.",
       "en": "Markdown and Notion ZIPs may now be larger than 100 MB, up to the import limit. Flowplan saves the upload to disk and reads it from there, also the part ZIPs of a large Notion export: text at once, pictures and attachments only when they are saved, so memory stays low."
+    },
+    {
+      "de": "Überwachung → Server mit mehreren Prozessen: Eine Tabelle zeigt jeden Prozess mit RSS, Heap und nativem Speicher. Der Container zählt einmal, mit Datei-Cache getrennt; „Flowplan belegt …“ sagt, dass es alle Prozesse zusammen sind. Bisher beschrieben die Details nur den einen Prozess, der antwortete.",
+      "en": "Monitoring → Server with several processes: a table shows each process with its RSS, heap and native memory. The container counts once, with its file cache apart, and “Flowplan uses …” says it is all processes together. The details used to describe only the one process that answered."
     }
   ],
   "fixes": [

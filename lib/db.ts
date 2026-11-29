@@ -2285,8 +2285,8 @@ function migrateStudyReminders(d: DatabaseSync) {
 }
 // Server metrics and detailed AI statistics (lib/server-metrics.ts,
 // lib/metrics.ts, Administration → Überwachung → Server and → KI):
-// - metrics_server: one row per minute (and instance in cluster mode,
-//   '' otherwise) with the process's CPU time and memory, the limits of its
+// - metrics_server: one row per minute and instance (each process of a
+//   host is one; '' for a single process) with the process's CPU time and memory, the limits of its
 //   container (cgroup) or host, the parts of the memory (V8 heap, external
 //   buffers), live documents and connections, the volume of the data and
 //   the CPU time per area (JSON, µs). Kept 7 days.
@@ -2306,6 +2306,22 @@ function migrateStudyReminders(d: DatabaseSync) {
 function migrateServerMetrics(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS metrics_server(at INTEGER NOT NULL,instance TEXT NOT NULL DEFAULT '',wall_ms INTEGER NOT NULL,cpu_us INTEGER NOT NULL,cpu_limit INTEGER NOT NULL,cpu_limited INTEGER NOT NULL DEFAULT 0,rss INTEGER NOT NULL,mem_limit INTEGER NOT NULL,mem_limited INTEGER NOT NULL DEFAULT 0,cgroup_mem INTEGER,heap_used INTEGER NOT NULL DEFAULT 0,heap_total INTEGER NOT NULL DEFAULT 0,external_mem INTEGER NOT NULL DEFAULT 0,array_buffers INTEGER NOT NULL DEFAULT 0,documents INTEGER NOT NULL DEFAULT 0,connections INTEGER NOT NULL DEFAULT 0,streams INTEGER NOT NULL DEFAULT 0,elu INTEGER NOT NULL DEFAULT 0,disk_total INTEGER,disk_free INTEGER,database_bytes INTEGER,upload_bytes INTEGER,active INTEGER,areas TEXT NOT NULL DEFAULT '{}',PRIMARY KEY(at,instance));
     CREATE TABLE IF NOT EXISTS metrics_routes(at INTEGER NOT NULL,route TEXT NOT NULL,requests INTEGER NOT NULL DEFAULT 0,errors INTEGER NOT NULL DEFAULT 0,ms_total INTEGER NOT NULL DEFAULT 0,hist TEXT NOT NULL DEFAULT '',PRIMARY KEY(at,route));`);
+  // Per process (several on one host, FLOWPLAN_PROCESSES): the host the
+  // row belongs to (its processes share the container, counted once), the
+  // process number and pid, its uptime, the heaps of its worker threads and
+  // the container's memory split into anonymous memory and file cache.
+  const serverColumns = new Set((d.prepare("PRAGMA table_info(metrics_server)").all() as { name: string }[]).map((c) => c.name));
+  for (const [name, type] of [
+    ["host", "TEXT NOT NULL DEFAULT ''"],
+    ["process_index", "INTEGER NOT NULL DEFAULT 0"],
+    ["pid", "INTEGER"],
+    ["uptime_s", "INTEGER"],
+    ["worker_heap_used", "INTEGER"],
+    ["worker_heap_total", "INTEGER"],
+    ["cgroup_anon", "INTEGER"],
+    ["cgroup_file", "INTEGER"],
+  ])
+    if (!serverColumns.has(name)) d.exec(`ALTER TABLE metrics_server ADD COLUMN ${name} ${type}`);
   for (const table of ["metrics_minute", "metrics_hour"])
     if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "client_errors"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN client_errors INTEGER NOT NULL DEFAULT 0`);
