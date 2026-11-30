@@ -4,6 +4,7 @@
 // finds 🚀 as well); every other interface language the English ones only
 // (#310).
 import messages from "emojibase-data/de/messages.json";
+import { deviceCanRender, drawableEntries } from "./emoji-support";
 type Entry = {
   label: string;
   emoji: string;
@@ -12,6 +13,7 @@ type Entry = {
   group?: number;
   order?: number;
   tone?: number | number[];
+  version?: number;
   skins?: Entry[];
 };
 export type EmojiEntry = {
@@ -22,6 +24,9 @@ export type EmojiEntry = {
   group: number | undefined;
   order: number;
   tones: number[];
+  // The Emoji version (0 for the lone regional indicators): what the
+  // device's font must know to draw it (lib/emoji-support.ts, #786).
+  version: number;
   // The shortcodes (":rocket:" without the colons): GitHub's, for German
   // the German CLDR ones as well (#388).
   shortcodes: string[];
@@ -56,6 +61,7 @@ export function buildEmojiEntries(primary: Entry[], english: Entry[], shortcodeS
           group: entry.group ?? parent.group,
           order: entry.order ?? 99999,
           tones: Array.isArray(entry.tone) ? entry.tone : entry.tone ? [entry.tone] : [],
+          version: entry.version ?? parent.version ?? 0,
           shortcodes,
           ...(entry === parent ? {} : { parent: parent.hexcode }),
           search: normalize([entry.label, parent.label, ...(parent.tags || []), en?.label || "", ...(en?.tags || []), ...shortcodes, entry.emoji].join(" ")),
@@ -66,7 +72,9 @@ export function buildEmojiEntries(primary: Entry[], english: Entry[], shortcodeS
 }
 
 const loaded = new Map<string, Promise<EmojiEntry[]>>();
-// The entries for an interface language, loaded once.
+// The entries for an interface language, loaded once: only those the
+// device can draw (#786) – the picker and the suggestions after ":" offer
+// no emoji that would show as an empty box.
 export function loadEmojiEntries(locale: string): Promise<EmojiEntry[]> {
   const key = locale === "de" ? "de" : "en";
   let entries = loaded.get(key);
@@ -76,12 +84,12 @@ export function loadEmojiEntries(locale: string): Promise<EmojiEntry[]> {
         import("emojibase-data/en/data.json").then((m) => (m.default as unknown) as Entry[]),
         import("emojibase-data/en/shortcodes/github.json").then((m) => (m.default as unknown) as Shortcodes),
       ]);
-      if (key !== "de") return buildEmojiEntries(english, english, [github]);
+      if (key !== "de") return drawableEntries(buildEmojiEntries(english, english, [github]), deviceCanRender());
       const [german, cldr] = await Promise.all([
         import("emojibase-data/de/data.json").then((m) => (m.default as unknown) as Entry[]),
         import("emojibase-data/de/shortcodes/cldr.json").then((m) => (m.default as unknown) as Shortcodes),
       ]);
-      return buildEmojiEntries(german, english, [github, cldr]);
+      return drawableEntries(buildEmojiEntries(german, english, [github, cldr]), deviceCanRender());
     })();
     entries.catch(() => loaded.delete(key));
     loaded.set(key, entries);

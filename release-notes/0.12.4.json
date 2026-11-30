@@ -52,5 +52,20 @@
       ]
     }
   ],
-  "fixes": []
+  "fixes": [
+    {
+      "de": "Die Emoji-Auswahl zeigt nur noch Emojis, die dein Gerät darstellen kann: Auf iPhones mit iOS 18 erschienen die neuesten Emojis als leere Kästchen. Das gilt auch für die Vorschläge nach einem Doppelpunkt. Bereits gewählte Symbole bleiben, wie sie sind.",
+      "en": "The emoji picker now only shows emojis your device can display: on iPhones with iOS 18 the newest emojis appeared as empty boxes. The same goes for the suggestions after a colon. Icons you already chose stay as they are.",
+      "issues": [
+        786
+      ]
+    },
+    {
+      "de": "Das Symbol einer Seite lässt sich jetzt entfernen: Im Fenster „Seiten-Icon“ steht dafür „Symbol entfernen“, wie schon bei Einträgen einer Datenbank. Die Seite zeigt danach wieder ihr gewöhnliches Symbol, bei Dokumenten, Datenbanken, Whiteboards und Notebooks.",
+      "en": "A page's icon can now be removed: the Page icon dialog has Remove icon for it, as records in a database already do. The page then shows its usual icon again, for documents, databases, whiteboards and notebooks.",
+      "issues": [
+        787
+      ]
+    }
+  ]
 }

@@ -1,7 +1,9 @@
 "use client";
 // The page icon dialog ("Seiten-Icon": emoji, image, icon set and size),
 // the same for the main frame (components/workspace-app.tsx) and the split
-// view's right frame (components/split-pane.tsx, #652).
+// view's right frame (components/split-pane.tsx, #652), for every kind of
+// page. "Symbol entfernen" (#787) as in a record's icon dialog
+// (components/database-view.tsx): the page shows its kind's icon again.
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useT } from "./i18n";
@@ -11,6 +13,7 @@ import { Select } from "./select";
 import { Modal } from "./ui";
 import { loadView } from "./view-fallback";
 import type { PageImage } from "@/lib/page-appearance";
+import { hasOwnIcon } from "@/lib/page-link-icons";
 import type { Page } from "@/lib/types";
 
 function LoadingEmojis() {
@@ -58,6 +61,11 @@ export function PageIconPicker({
                 {label}
               </button>
             ))}
+            {hasOwnIcon(page.icon) && (
+              <button className="text-button" onClick={() => void choose("")}>
+                {t("Symbol entfernen", "Remove icon")}
+              </button>
+            )}
           </div>
           <label className="icon-size">
             {t("Größe", "Size")}
