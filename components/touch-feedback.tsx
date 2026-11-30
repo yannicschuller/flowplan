@@ -16,6 +16,7 @@ import {
   NO_PRESS,
   PRESSABLE,
   PRESS_DELAY_MS,
+  PRESS_FLASH_KIND,
   PRESS_FLASH_MS,
   PRESS_RELEASE_MS,
   ROW,
@@ -50,10 +51,12 @@ export function installTouchPress(): () => void {
     outTimers.delete(el);
     el.removeAttribute(PRESSED_OUT);
   };
-  const show = (el: HTMLElement): PressKind => {
-    // One read when it shows, not per move.
-    const box = el.getBoundingClientRect();
-    const kind = pressKind(box, window.innerWidth, { row: el.matches(ROW), inline: getComputedStyle(el).display === "inline" });
+  const show = (el: HTMLElement, flash = false): PressKind => {
+    // One read when it shows, not per move; a quick tap's flash only dims
+    // (lib/touch-press.ts PRESS_FLASH_KIND) and needs none.
+    const kind = flash
+      ? PRESS_FLASH_KIND
+      : pressKind(el.getBoundingClientRect(), window.innerWidth, { row: el.matches(ROW), inline: getComputedStyle(el).display === "inline" });
     clearOut(el);
     el.setAttribute(PRESSING, kind);
     return kind;
@@ -98,9 +101,10 @@ export function installTouchPress(): () => void {
     press = null;
     window.clearTimeout(p.timer);
     if (p.kind) return unpress(p.el, p.kind);
-    // A tap quicker than the delay is shown all the same, briefly.
+    // A tap quicker than the delay is shown all the same, briefly – dimmed,
+    // so the control's box stays where the tap left it.
     if (!p.el.isConnected) return;
-    const kind = show(p.el);
+    const kind = show(p.el, true);
     window.setTimeout(() => {
       if (press?.el !== p.el && p.el.getAttribute(PRESSING) === kind) unpress(p.el, kind);
     }, PRESS_FLASH_MS);

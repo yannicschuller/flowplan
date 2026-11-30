@@ -30,6 +30,12 @@ export const PRESS_DELAY_MS = 60;
 export const PRESS_SLOP_PX = 10;
 /** A tap quicker than the delay still shows it this long. */
 export const PRESS_FLASH_MS = 90;
+/** How that quick tap shows it, compact control or row: it only dims. The
+ *  flash comes after the finger lifted – just when what the tap opened is
+ *  placed against the control's box, or the next tap aims at it – and a
+ *  shrink there would move the box under both (the whiteboard's tool
+ *  options stayed open, #777). Held, a compact control still shrinks. */
+export const PRESS_FLASH_KIND: PressKind = "row";
 /** How long the way back keeps its transition. */
 export const PRESS_RELEASE_MS = 160;
 

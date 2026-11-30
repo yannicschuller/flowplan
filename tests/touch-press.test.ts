@@ -3,7 +3,7 @@
 // and title sideways (#377) – and compact controls shrink around their centre.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PRESS_SLOP_PX, movedBeyondSlop, pressKind } from "../lib/touch-press";
+import { PRESS_FLASH_KIND, PRESS_SLOP_PX, movedBeyondSlop, pressKind } from "../lib/touch-press";
 
 const plain = { row: false, inline: false };
 
@@ -32,4 +32,8 @@ test("the press ends beyond the slop", () => {
   assert.equal(movedBeyondSlop(PRESS_SLOP_PX, 0), false);
   assert.equal(movedBeyondSlop(8, 8), true);
   assert.equal(movedBeyondSlop(0, -11), true);
+});
+
+test("a quick tap's flash only dims, so the pressed box stays put after the lift", () => {
+  assert.equal(PRESS_FLASH_KIND, "row");
 });

@@ -150,6 +150,41 @@ test.describe("touch press feedback", () => {
     await cdp.detach();
   });
 
+  // The flash comes after the lift: a tool's options placed against the
+  // button and the next tap aim at its box, which must not shrink then
+  // (the whiteboard's options stayed open in CI, #777).
+  test("a quick tap flashes a compact control dimmed; its box does not move", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/");
+    const button = ".topbar .mobile-menu";
+    await expect(page.locator(button)).toBeVisible();
+    await page.waitForTimeout(100);
+    const at = await centre(page, button);
+    await page.locator(button).evaluate((el) => {
+      const w = window as unknown as { __seen: string[]; __boxes: string[] };
+      w.__seen = [];
+      w.__boxes = [];
+      new MutationObserver(() => w.__seen.push(el.getAttribute("data-pressing") ?? "-")).observe(el, { attributes: true, attributeFilter: ["data-pressing"] });
+      const start = performance.now();
+      const sample = () => {
+        const r = el.getBoundingClientRect();
+        w.__boxes.push(`${r.left},${r.top},${r.width},${r.height}`);
+        if (performance.now() - start < 600) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await touch(cdp, "touchStart", at);
+    await touch(cdp, "touchEnd");
+    await cdp.detach();
+    const seen = () => page.evaluate(() => (window as unknown as { __seen: string[] }).__seen.slice());
+    await expect.poll(seen).toEqual(["row", "-"]);
+    await page.waitForTimeout(700);
+    const boxes = await page.evaluate(() => (window as unknown as { __boxes: string[] }).__boxes);
+    expect(boxes.length).toBeGreaterThan(5);
+    expect(new Set(boxes).size).toBe(1);
+  });
+
   test("with reduced motion a compact control dims instead of shrinking", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);

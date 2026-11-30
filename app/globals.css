@@ -14422,7 +14422,9 @@ a {
    buttons) shrink around their own centre, so their middle stays put; rows
    (sidebar pages, list rows, menu items, records, settings rows – by class
    or wider than 60 % of the window, lib/touch-press.ts) only dim and never
-   scale: scaled, a wide row moved its icon and title sideways (#377). */
+   scale: scaled, a wide row moved its icon and title sideways (#377). A
+   tap quicker than the delay flashes "row" whatever it pressed: that flash
+   comes after the finger lifted, when the control's box must stay put. */
 @media (hover: none), (pointer: coarse) {
   [data-pressing="compact"]:not([data-drag-lifted]) {
     scale: 0.98;
