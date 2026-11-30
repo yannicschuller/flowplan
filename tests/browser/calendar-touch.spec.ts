@@ -162,13 +162,18 @@ test("weekly repeating entries show occurrences that open the original record", 
   await expect
     .poll(async () => (await read()).rows[0].recurrence)
     .toContain('"weekly"');
-  // The select shows the choice (no "Wiederkehrende Aufgabe" here: the
-  // database has no done rule, #521).
+  // The select shows the choice. Not a count of the page's "Wöchentlich":
+  // once the saved rule is back it stands three times (the record's value
+  // behind the panel, the select, the rule's summary in the panel), so
+  // counting one only passed in the moment before the update arrived.
+  const recurrence = page.getByLabel("Wiederholung", { exact: true });
+  await expect(recurrence).toHaveValue("weekly");
   await expect(
-    page.getByText("Wöchentlich", { exact: true }).filter({ visible: true }),
-  ).toHaveCount(1);
+    page.locator(".fp-select", { has: recurrence }).locator(".fp-select-value"),
+  ).toHaveText("Wöchentlich");
   await page.keyboard.press("Escape");
-  await expect(entry.getByRole("button", { name: /^Wiederholung: .+, ändern$/ })).not.toHaveAccessibleName("Wiederholung: Keine, ändern");
+  await expect(entry.getByRole("button", { name: /^Wiederholung: .+, ändern$/ })).toHaveAccessibleName("Wiederholung: Wöchentlich, ändern");
+  // No "Wiederkehrende Aufgabe" here: the database has no done rule (#521).
   await expect(entry.getByText("Wiederkehrende Aufgabe")).toHaveCount(0);
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   for (const day of ["03", "10", "17", "24"])

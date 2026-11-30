@@ -188,8 +188,15 @@ test("frames panel: order, hidden frame, notes; presenting shows only the frame;
   const minimap = wb.getByRole("slider", { name: /Minikarte/ });
   await expect(minimap).toBeVisible();
   const zoomBefore = await wb.locator("[data-world]").getAttribute("transform");
+  // A click on the map itself: on phones the board is taller than the room
+  // above the tab bar, and where the page stands after the actions sheet
+  // depends on how Playwright scrolled it to reach "Minikarte". With the
+  // page at its top the map reaches under the tab bar and the point below
+  // (a fifth down the map) lies a few pixels above it: a click at those page
+  // coordinates went to the tab bar in CI. The locator click scrolls the map
+  // into view and checks that the map itself gets the click.
   const mini = (await minimap.boundingBox())!;
-  await page.mouse.click(mini.x + mini.width * 0.9, mini.y + mini.height * 0.2);
+  await minimap.click({ position: { x: mini.width * 0.9, y: mini.height * 0.2 } });
   await expect.poll(() => wb.locator("[data-world]").getAttribute("transform")).not.toBe(zoomBefore);
   await shot(page, `minimap-${info.project.name}`);
   // Undo takes the hidden frame back.
