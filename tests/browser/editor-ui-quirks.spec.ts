@@ -248,6 +248,28 @@ test("the shared page's editor: icon toolbar and the “/” menu behind “+”
     await toolbar.getByRole("button", { name: "Fett", exact: true }).click();
     await expect(shared.locator("strong")).toHaveText("Oben");
 
+    // Indent and outdent appear in list items (#785): "Unten" nests under
+    // "Oben" and comes back.
+    const indent = toolbar.getByRole("button", { name: "Einrücken", exact: true });
+    const outdent = toolbar.getByRole("button", { name: "Ausrücken", exact: true });
+    await expect(indent).toHaveCount(0);
+    await shared.getByText("Oben").click();
+    await toolbar.getByRole("button", { name: "Aufzählung", exact: true }).click();
+    await shared.getByText("Unten").click();
+    await toolbar.getByRole("button", { name: "Aufzählung", exact: true }).click();
+    await expect(shared.locator("ul > li")).toHaveCount(2);
+    await expect(indent).toBeEnabled();
+    await indent.click();
+    await expect(shared.locator("li li")).toHaveText("Unten");
+    await outdent.click();
+    await expect(shared.locator("li li")).toHaveCount(0);
+    await outdent.click();
+    await expect(shared.locator("li", { hasText: "Unten" })).toHaveCount(0);
+    await shared.getByText("Oben").click();
+    await toolbar.getByRole("button", { name: "Aufzählung", exact: true }).click();
+    await expect(shared.locator("li")).toHaveCount(0);
+    await expect(indent).toHaveCount(0);
+
     if (info.project.name === "desktop") {
       // The handle's "+" adds a block with the "/" menu open.
       await shared.getByText("Unten").hover();

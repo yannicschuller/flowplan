@@ -45,7 +45,7 @@ import {
 import { blockStyleShort } from "@/lib/toolbar-format";
 import { toolbarGroupLabel, toolbarItemLabels, toolbarPresetLabel } from "@/lib/toolbar-layout-labels";
 import { saveToolbarLayout, setToolbarLayoutLocal, toolbarLayout, useToolbarLayoutState } from "@/lib/toolbar-layout-client";
-import { ALIGN_PREVIEW_ICON, IMAGE_TOOL_ICONS, TOOLBAR_BLOCK_ICONS, TOOLBAR_BUTTON_ICONS } from "../../toolbar-icons";
+import { ALIGN_PREVIEW_ICON, IMAGE_TOOL_ICONS, LIST_PREVIEW_ICON, TOOLBAR_BLOCK_ICONS, TOOLBAR_BUTTON_ICONS } from "../../toolbar-icons";
 import { ToolbarGroupMenu } from "../../format-menus";
 import { safeCollisionPadding } from "../../safe-area";
 import { useT } from "../../i18n";
@@ -243,7 +243,7 @@ export function ToolbarLayoutCustomizer({
       const Icon = TOOLBAR_BLOCK_ICONS[item];
       return <Icon />;
     }
-    if (item === "heading" || item === "align" || item === "mediaWidth" || item === "imageTools") return null;
+    if (item === "heading" || item === "list" || item === "align" || item === "mediaWidth" || item === "imageTools") return null;
     return TOOLBAR_BUTTON_ICONS[item]();
   };
   const inert = (key: string, title: string, children: ReactNode, className = "") => (
@@ -255,6 +255,7 @@ export function ToolbarLayoutCustomizer({
     const caret = <CaretDown className="toolbar-menu-caret" weight="bold" aria-hidden />;
     if (item === "heading")
       return inert(item, labels[item], <><span className="toolbar-menu-text">{blockStyleShort("paragraph")}</span>{caret}</>, "toolbar-menu-button toolbar-heading-menu");
+    if (item === "list") return inert(item, labels[item], <>{LIST_PREVIEW_ICON()}{caret}</>, "toolbar-menu-button toolbar-list-menu");
     if (item === "align") return inert(item, labels[item], <>{ALIGN_PREVIEW_ICON()}{caret}</>, "toolbar-menu-button toolbar-align-menu");
     if (item === "mediaWidth") return inert(item, labels[item], <span className="toolbar-layout-preview-width">100 %</span>, "toolbar-menu-button");
     if (item === "imageTools") return IMAGE_TOOL_ICONS.map((icon, i) => inert(`${item}-${i}`, labels[item], icon()));

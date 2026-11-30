@@ -28,6 +28,7 @@ import {
   Info,
   Link as LinkIcon,
   ListBullets,
+  ListDashes,
   ListNumbers,
   Microphone,
   Minus,
@@ -62,9 +63,9 @@ import {
 } from "@phosphor-icons/react";
 import type { ToolbarBlock, ToolbarButton } from "@/lib/toolbar-layout";
 
-// Buttons with a single icon; the text style, alignment, colour, media
-// width and image tools render as they do in the toolbar.
-export const TOOLBAR_BUTTON_ICONS: Record<Exclude<ToolbarButton, "heading" | "align" | "mediaWidth" | "imageTools">, () => ReactNode> = {
+// Buttons with a single icon; the text style, list, alignment, colour,
+// media width and image tools render as they do in the toolbar.
+export const TOOLBAR_BUTTON_ICONS: Record<Exclude<ToolbarButton, "heading" | "list" | "align" | "mediaWidth" | "imageTools">, () => ReactNode> = {
   undo: () => <ArrowUUpLeft />,
   redo: () => <ArrowUUpRight />,
   bold: () => <TextB />,
@@ -97,6 +98,7 @@ export const TOOLBAR_BUTTON_ICONS: Record<Exclude<ToolbarButton, "heading" | "al
 };
 export const IMAGE_TOOL_ICONS = [() => <PencilSimpleLine />, () => <CopySimple />];
 export const ALIGN_PREVIEW_ICON = () => <TextAlignLeft />;
+export const LIST_PREVIEW_ICON = () => <ListDashes />;
 
 export const TOOLBAR_BLOCK_ICONS: Record<ToolbarBlock, ComponentType<{ size?: number }>> = {
   "block:ai": Sparkle,

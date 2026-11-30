@@ -6,7 +6,7 @@
 // hear "menu" and the checked entry. Used by the app's toolbar
 // (components/editor.tsx) and the one of shared pages
 // (components/shared-editor.tsx).
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { turnIntoText } from "@/lib/block-turn";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
@@ -14,6 +14,10 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   CaretDown,
   Check,
+  CheckSquare,
+  ListBullets,
+  ListDashes,
+  ListNumbers,
   TextAlignCenter,
   TextAlignJustify,
   TextAlignLeft,
@@ -27,16 +31,21 @@ import {
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { wasTap } from "@/lib/touch-press";
 import {
   ALIGNMENTS,
   ALIGN_SHORTCUTS,
   BLOCK_STYLES,
+  LIST_KINDS,
+  LIST_SHORTCUTS,
   alignmentAt,
   blockStyleAt,
   blockStyleShort,
   blockStyleShortcut,
+  listKindAt,
   type Alignment,
   type BlockStyle,
+  type ListKind,
 } from "@/lib/toolbar-format";
 
 const ALIGN_ICONS: Record<Alignment, ReactNode> = {
@@ -52,6 +61,53 @@ const STYLE_ICONS: Record<string, ReactNode> = {
   3: <TextHThree />,
   4: <TextHFour />,
 };
+
+// A menu of the toolbar that a finger opens with a tap only (#784). Radix
+// opens its menus on pointerdown – for a mouse what a menu should do, for a
+// finger it meant that a swipe through the toolbar that scrolls on a phone,
+// started on the colour, alignment or text style button, opened that menu
+// instead of scrolling. A touch or pen press now leaves the menu closed
+// (its pointerdown default prevented, which Radix respects), and the click
+// that follows a tap opens it – unless the finger moved or the bar scrolled
+// under it (lib/touch-press.ts `wasTap`); a swipe that scrolls gets no
+// click at all. A mouse (pointerdown) and the keys (Enter, Space, ↓) open it
+// as before; `onOpen` runs however it opens.
+export function ToolbarDropdown({ trigger, onOpen, children }: { trigger: ReactElement; onOpen?: () => void; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const press = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const change = (next: boolean) => {
+    if (next) onOpen?.();
+    setOpen(next);
+  };
+  return (
+    <Dropdown.Root open={open} onOpenChange={change}>
+      <Dropdown.Trigger
+        asChild
+        onPointerDown={(event: ReactPointerEvent<HTMLElement>) => {
+          press.current = null;
+          if (event.pointerType === "mouse" || event.button !== 0) return;
+          event.preventDefault();
+          const box = event.currentTarget.getBoundingClientRect();
+          press.current = { x: event.clientX, y: event.clientY, left: box.left, top: box.top };
+        }}
+        onPointerCancel={() => {
+          press.current = null;
+        }}
+        onClick={(event: ReactMouseEvent<HTMLElement>) => {
+          const p = press.current;
+          press.current = null;
+          // A mouse or the keys: Radix has opened it already.
+          if (!p || open) return;
+          const box = event.currentTarget.getBoundingClientRect();
+          if (wasTap({ dx: event.clientX - p.x, dy: event.clientY - p.y }, { dx: box.left - p.left, dy: box.top - p.top })) change(true);
+        }}
+      >
+        {trigger}
+      </Dropdown.Trigger>
+      {children}
+    </Dropdown.Root>
+  );
+}
 
 // One menu of the toolbar: a button with the current value and a caret,
 // radio entries with icon, name and shortcut.
@@ -85,20 +141,20 @@ function FormatMenu<V extends string>({
   // (WCAG 2.5.3, label in name), so voice control finds it by what it shows.
   const accessible = visibleText && !name.includes(visibleText) ? `${visibleText} – ${name}` : name;
   return (
-    <Dropdown.Root
-      onOpenChange={(open) => {
-        if (open && editor) {
+    <ToolbarDropdown
+      onOpen={() => {
+        if (editor) {
           const { from, to } = editor.state.selection;
           selection.current = { from, to };
         }
       }}
-    >
-      <Dropdown.Trigger asChild>
+      trigger={
         <button type="button" className={`toolbar-menu-button ${className}`} title={name} aria-label={accessible} disabled={!editor?.isEditable}>
           {trigger}
           <CaretDown className="toolbar-menu-caret" weight="bold" aria-hidden />
         </button>
-      </Dropdown.Trigger>
+      }
+    >
       <Dropdown.Portal>
         <Dropdown.Content
           collisionPadding={safeCollisionPadding()}
@@ -136,7 +192,7 @@ function FormatMenu<V extends string>({
           </Dropdown.RadioGroup>
         </Dropdown.Content>
       </Dropdown.Portal>
-    </Dropdown.Root>
+    </ToolbarDropdown>
   );
 }
 
@@ -218,6 +274,55 @@ export function HeadingMenu({ editor }: { editor: Editor | null }) {
   );
 }
 
+const LIST_ICONS: Record<ListKind, ReactNode> = {
+  bulletList: <ListBullets />,
+  orderedList: <ListNumbers />,
+  taskList: <CheckSquare />,
+};
+
+// The lists (#785): one button for bulleted, numbered and task lists, its
+// icon the list at the caret (else a plain list). Choosing the list the
+// caret is in turns it back into text, another kind turns the list into
+// that one – as the keys and "Turn into" do.
+export function ListMenu({ editor }: { editor: Editor | null }) {
+  const t = useT();
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: e }) =>
+      e
+        ? {
+            current: listKindAt(e.state),
+            can: `${e.can().toggleBulletList() ? "b" : ""}${e.can().toggleOrderedList() ? "o" : ""}${e.can().toggleTaskList() ? "t" : ""}`,
+          }
+        : { current: null, can: "" },
+    equalityFn: (a, b) => a?.current === b?.current && a?.can === b?.can,
+  });
+  const current = state?.current ?? null;
+  const names: Record<ListKind, string> = {
+    bulletList: t("Aufzählung", "Bulleted list"),
+    orderedList: t("Nummerierte Liste", "Numbered list"),
+    taskList: t("Aufgabenliste", "Task list"),
+  };
+  const can: Record<ListKind, string> = { bulletList: "b", orderedList: "o", taskList: "t" };
+  return (
+    <FormatMenu<ListKind>
+      editor={editor}
+      label={t("Liste", "List")}
+      current={current}
+      className="toolbar-list-menu"
+      trigger={current ? LIST_ICONS[current] : <ListDashes />}
+      entries={LIST_KINDS.map((value) => ({ value, label: names[value], icon: LIST_ICONS[value], shortcut: LIST_SHORTCUTS[value], disabled: !state?.can.includes(can[value]) }))}
+      onChoose={(value, selection) => {
+        if (!editor) return;
+        const chain = chainAt(editor, selection);
+        if (value === "bulletList") chain.toggleBulletList().run();
+        else if (value === "orderedList") chain.toggleOrderedList().run();
+        else chain.toggleTaskList().run();
+      }}
+    />
+  );
+}
+
 // A group of the toolbar (#292, lib/toolbar-layout.ts): several buttons as
 // one, showing the icon of the active one (else the first) with a caret,
 // its menu the buttons with their names – toggles as checkbox entries.
@@ -238,20 +343,20 @@ export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { 
     entry.run();
   };
   return (
-    <Dropdown.Root
-      onOpenChange={(open) => {
-        if (open && editor) {
+    <ToolbarDropdown
+      onOpen={() => {
+        if (editor) {
           const { from, to } = editor.state.selection;
           selection.current = { from, to };
         }
       }}
-    >
-      <Dropdown.Trigger asChild>
+      trigger={
         <button type="button" className={`toolbar-menu-button toolbar-group-menu${shown?.active ? " active" : ""}`} title={name} aria-label={name} disabled={!preview && !editor?.isEditable}>
           {shown?.icon}
           <CaretDown className="toolbar-menu-caret" weight="bold" aria-hidden />
         </button>
-      </Dropdown.Trigger>
+      }
+    >
       <Dropdown.Portal>
         <Dropdown.Content
           collisionPadding={safeCollisionPadding()}
@@ -285,6 +390,6 @@ export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { 
           )}
         </Dropdown.Content>
       </Dropdown.Portal>
-    </Dropdown.Root>
+    </ToolbarDropdown>
   );
 }

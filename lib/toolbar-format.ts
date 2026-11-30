@@ -48,3 +48,38 @@ export function blockStyleAt(state: EditorState): BlockStyle | null {
 // characters, so the button is as wide as the toolbar's others (#293); the
 // full name is its tooltip and accessible name.
 export const blockStyleShort = (style: BlockStyle | null) => (style === null || style === "paragraph" ? "Aa" : `H${style}`);
+
+// The list menu (#785): one button for the bulleted, numbered and task
+// lists, showing the kind of list at the caret. The keys of the editor's
+// lists (lib/keymap.ts).
+export const LIST_KINDS = ["bulletList", "orderedList", "taskList"] as const;
+export type ListKind = (typeof LIST_KINDS)[number];
+export const LIST_SHORTCUTS: Record<ListKind, string> = {
+  bulletList: "Mod+Shift+8",
+  orderedList: "Mod+Shift+7",
+  taskList: "Mod+Shift+9",
+};
+const LIST_ITEMS = ["listItem", "taskItem"] as const;
+export type ListItemType = (typeof LIST_ITEMS)[number];
+
+// The innermost list around the caret, or null outside lists.
+export function listKindAt(state: EditorState): ListKind | null {
+  const { $from } = state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const name = $from.node(d).type.name;
+    if ((LIST_KINDS as readonly string[]).includes(name)) return name as ListKind;
+  }
+  return null;
+}
+
+// The innermost list or task item around the caret, or null: where the
+// toolbar shows indent and outdent (#785), and what they nest.
+export function listItemAt(state: EditorState): ListItemType | null {
+  const { $from } = state.selection;
+  for (let d = $from.depth; d > 0; d--) {
+    const name = $from.node(d).type.name;
+    if ((LIST_ITEMS as readonly string[]).includes(name)) return name as ListItemType;
+  }
+  return null;
+}
+export const inListItem = (state: EditorState) => listItemAt(state) !== null;

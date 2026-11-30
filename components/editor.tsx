@@ -154,7 +154,7 @@ import { Extension } from "@tiptap/core";
 import type { Editor as TiptapEditor, JSONContent } from "@tiptap/core";
 import { SlashMenu, type SlashItem } from "./slash-menu";
 import { EmojiSuggest, useEmojiSuggest } from "./emoji-suggest";
-import { AlignMenu, HeadingMenu, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
+import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
 import { Fragment, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -231,6 +231,7 @@ import {
 } from "@phosphor-icons/react";
 import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
+import { inListItem } from "@/lib/toolbar-format";
 import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
@@ -2953,12 +2954,16 @@ export default function DocumentEditor({
     selector: ({ editor: current }) => (current?.isActive("codeBlock") ? "block" : current?.isActive("code") ? "on" : "off"),
   });
   // Whether the toolbar's indent and outdent apply at the selection (only
-  // worked out while the toolbar shows them).
+  // worked out while the toolbar shows them: in a list or task item, #785).
   const shiftShown = !layout.hidden.includes("indent") || !layout.hidden.includes("outdent");
+  const listItemHere = useEditorState({
+    editor,
+    selector: ({ editor: current }) => shiftShown && !!current && inListItem(current.state),
+  });
   const shiftable = useEditorState({
     editor,
     selector: ({ editor: current }) => {
-      if (!shiftShown || !current?.isEditable) return "";
+      if (!shiftShown || !current?.isEditable || !inListItem(current.state)) return "";
       return `${canShiftText(current.state, false) ? "i" : ""}${canShiftText(current.state, true) ? "o" : ""}`;
     },
   });
@@ -3329,21 +3334,22 @@ export default function DocumentEditor({
                     <ChatCircle />
                   </button>
                 ),
+                // A finger opens it with a tap, a swipe scrolls the bar (#784).
                 color: () => (
-                  <Dropdown.Root
-                    onOpenChange={(open) => {
+                  <ToolbarDropdown
+                    onOpen={() => {
                       // The menu takes focus; colours apply to the remembered text.
-                      if (open && editor) {
+                      if (editor) {
                         const { from, to } = editor.state.selection;
                         colorSelection.current = { from, to };
                       }
                     }}
-                  >
-                    <Dropdown.Trigger asChild>
+                    trigger={
                       <button title={t("Farbe", "Colour")} aria-label={t("Text- und Hintergrundfarbe", "Text and background colour")}>
                         <Palette />
                       </button>
-                    </Dropdown.Trigger>
+                    }
+                  >
                     <Dropdown.Portal>
                       <Dropdown.Content collisionPadding={safeCollisionPadding()}
                         className="dropdown color-menu"
@@ -3392,7 +3398,7 @@ export default function DocumentEditor({
                         </Dropdown.Item>
                       </Dropdown.Content>
                     </Dropdown.Portal>
-                  </Dropdown.Root>
+                  </ToolbarDropdown>
                 ),
                 mediaWidth: () => (
                   <Select
@@ -3483,6 +3489,8 @@ export default function DocumentEditor({
                 ),
                 // Text, H1–H4 and the alignment as small menus (#278).
                 heading: () => <HeadingMenu editor={editor} />,
+                // The lists as one small menu (#785).
+                list: () => <ListMenu editor={editor} />,
                 bulletList: () => (
                   <button
                     title={t("Aufzählung", "Bulleted list")}
@@ -3581,9 +3589,13 @@ export default function DocumentEditor({
                     ? !!editor && selectedMediaWidth !== null
                     : item === "taskDue"
                       ? !!editor?.isActive("taskItem")
-                      : item === "cloze"
-                        ? !hiddenModules.includes("flashcards")
-                        : true;
+                      : item === "indent" || item === "outdent"
+                        ? // In a list or task item only (#785): there they
+                          // nest it; Tab and the block menu indent text.
+                          !!listItemHere
+                        : item === "cloze"
+                          ? !hiddenModules.includes("flashcards")
+                          : true;
               // A group: one button opening a menu of its buttons.
               const chain = () => editor?.chain().focus();
               const grouped: Record<GroupableButton, Omit<ToolbarGroupEntry, "key">> = {

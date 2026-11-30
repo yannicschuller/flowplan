@@ -23,7 +23,8 @@ test("the default lists every button once, in groups", () => {
   assert.deepEqual([...items(layout.order)].sort(), [...L.TOOLBAR_BUTTONS].sort());
   assert.deepEqual(items(layout.order), [...L.TOOLBAR_BUTTONS], "the default order is the item order");
   assert.equal(layout.order.filter((e) => e === "|").length, 2);
-  assert.deepEqual(layout.hidden, ["bulletList", "orderedList", "indent", "outdent", "cloze"], "the lists new in #292, indent / outdent (#302) and the cloze (flashcards) start hidden: the toolbar stays as it was");
+  assert.deepEqual(layout.hidden, ["bulletList", "orderedList", "taskList", "cloze"], "the lists new in #292 and the cloze (flashcards) start hidden; the task list moved into the list menu (#785)");
+  assert.deepEqual(layout.order.slice(layout.order.indexOf("heading"), layout.order.indexOf("heading") + 4), ["heading", "list", "indent", "outdent"], "indent and outdent right after the list menu (#785)");
   assert.ok(L.isDefaultToolbarLayout(L.toolbarLayoutOf(null)));
   for (const bad of [undefined, "", "{", "[]", 3, true, {}, { order: "bold" }, { hidden: ["bold"] }])
     assert.ok(L.isDefaultToolbarLayout(L.toolbarLayoutOf(bad)), JSON.stringify(bad));
@@ -42,7 +43,7 @@ test("a stored layout is read leniently: unknown and duplicate buttons dropped, 
   assert.notEqual(layout.order[layout.order.length - 1], "|");
   assert.ok(!layout.order.some((e, i) => e === "|" && layout.order[i + 1] === "|"), "never two dividers in a row");
   assert.deepEqual([...items(layout.order)].sort(), [...L.TOOLBAR_BUTTONS].sort(), "every known button is in the order");
-  assert.deepEqual(layout.hidden, ["italic", "cloze", "bulletList", "orderedList", "indent", "outdent"], "missing buttons the default hides start hidden");
+  assert.deepEqual(layout.hidden, ["italic", "cloze", "bulletList", "orderedList", "taskList"], "missing buttons the default hides start hidden");
 });
 
 test("buttons missing from a stored layout (added in a later version) appear at their default place, shown", () => {
@@ -93,20 +94,50 @@ test("inline code (#465): right after strikethrough, shown, also in a layout sto
   assert.ok(L.toolbarLayoutSchema.safeParse({ order: [["strike", "code"], "bold"], hidden: [] }).success);
 });
 
-test("indent and outdent (#302): a layout stored before them stays valid and renders as before", () => {
-  const before = { order: L.DEFAULT_TOOLBAR_ORDER.filter((e) => e !== "indent" && e !== "outdent"), hidden: ["italic"] };
+// A layout as stored before the list menu (#785): indent and outdent
+// (#302) after "block down", hidden by the default of then.
+const before785 = () => {
+  const order: import("../lib/toolbar-layout").ToolbarEntry[] = L.DEFAULT_TOOLBAR_ORDER.filter((e) => e !== "list" && e !== "indent" && e !== "outdent");
+  order.splice(order.indexOf("blockDown") + 1, 0, "indent", "outdent");
+  return order;
+};
+
+test("indent and outdent (#302): a layout stored before them stays valid, they come in after the list menu (#785)", () => {
+  const before = { order: L.DEFAULT_TOOLBAR_ORDER.filter((e) => e !== "list" && e !== "indent" && e !== "outdent"), hidden: ["italic"] };
   assert.ok(L.toolbarLayoutSchema.safeParse(before).success, "still a valid layout to save");
   const layout = L.toolbarLayoutOf(before);
   const at = (e: string) => layout.order.indexOf(e as never);
-  assert.equal(at("indent"), at("blockDown") + 1, "at their default place");
+  assert.equal(at("list"), at("heading") + 1, "the list menu at its default place");
+  assert.equal(at("indent"), at("list") + 1, "at their default place");
   assert.equal(at("outdent"), at("indent") + 1);
-  assert.deepEqual(layout.hidden, ["italic", "indent", "outdent"], "hidden: nothing new shows without a choice");
-  assert.deepEqual(L.toolbarEntries(layout), L.toolbarEntries(before as never), "the toolbar looks as before");
-  // Shown on request, and they can share a group.
-  const shown = L.setToolbarItemShown(L.setToolbarItemShown(layout, "indent", true), "outdent", true);
-  assert.ok(L.toolbarEntries(shown).includes("indent") && L.toolbarEntries(shown).includes("outdent"));
-  assert.ok(L.canGroupWithNext(shown, at("indent")));
+  assert.deepEqual(layout.hidden, ["italic", "taskList"]);
+  // They can share a group.
+  assert.ok(L.canGroupWithNext(layout, at("indent")));
   assert.ok(L.toolbarLayoutSchema.safeParse({ order: [["indent", "outdent"], "bold"], hidden: [] }).success);
+});
+
+test("the list menu (#785): shown, the task list button moves into it, indent and outdent shown – also in a layout stored before it", () => {
+  const layout = L.defaultToolbarLayout();
+  assert.ok(!layout.hidden.includes("list") && L.toolbarEntries(layout).includes("list"));
+  assert.ok(!L.isGroupableItem("list"), "a menu of its own");
+  assert.ok(!L.toolbarEntries(layout).includes("taskList"), "the task list is in the menu");
+  assert.ok(L.toolbarEntries(layout).includes("indent") && L.toolbarEntries(layout).includes("outdent"));
+  // Stored before it, with the old default's hidden buttons: the menu comes
+  // in after the text style, the task list button of its own goes, indent
+  // and outdent show where the person had them.
+  const old = { order: before785(), hidden: ["italic", "bulletList", "orderedList", "indent", "outdent", "cloze"] };
+  assert.ok(L.toolbarLayoutSchema.safeParse(old).success);
+  const read = L.toolbarLayoutOf(old);
+  assert.equal(read.order[read.order.indexOf("heading") + 1], "list");
+  assert.equal(read.order[read.order.indexOf("blockDown") + 1], "indent", "the person's order stays");
+  assert.deepEqual(read.hidden, ["italic", "cloze", "bulletList", "orderedList", "taskList"]);
+  // Once: a layout with the menu keeps what the person chose.
+  const chosen = L.toolbarLayoutOf({ order: L.DEFAULT_TOOLBAR_ORDER, hidden: ["indent", "outdent"] });
+  assert.deepEqual(chosen.hidden, ["indent", "outdent"]);
+  assert.ok(L.toolbarEntries(chosen).includes("taskList"), "the task list shown on request");
+  // A task list in a group stays there, shown.
+  const grouped = L.toolbarLayoutOf({ order: [["bulletList", "orderedList", "taskList"], "bold"], hidden: [] });
+  assert.ok(!grouped.hidden.includes("taskList"));
 });
 
 test("what the toolbar renders: hidden and inapplicable buttons left out, dividers only between buttons", () => {
@@ -154,7 +185,7 @@ test("groups: read leniently, rendered as one entry, a button once across groups
   // A missing button follows the group holding its default predecessor.
   const at = L.entryIndexOf(layout.order, "subscript");
   assert.equal(at, L.entryIndexOf(layout.order, "superscript") + 1);
-  assert.deepEqual(layout.hidden, ["cloze", "indent", "outdent"], "lists the person placed are shown (the cloze, indent and outdent, left out, keep their default)");
+  assert.deepEqual(layout.hidden, ["cloze"], "lists the person placed are shown (the cloze, left out, keeps its default; indent and outdent show since #785)");
   // Rendering: hidden members leave the group; one left is a button.
   const shown = (hidden: import("../lib/toolbar-layout").ToolbarItem[]) =>
     L.toolbarEntries({ order: [["bulletList", "orderedList", "taskList"], "|", "bold"], hidden });
@@ -188,7 +219,8 @@ test("group edits: with the next, out of the group, within it, ungroup, presets"
   let preset = L.applyGroupPreset(L.defaultToolbarLayout(), "lists");
   assert.ok(L.hasGroupPreset(preset, "lists"));
   assert.ok(!preset.hidden.includes("bulletList") && !preset.hidden.includes("orderedList"));
-  assert.equal(preset.order[preset.order.indexOf("heading") + 1].toString(), "bulletList,orderedList,taskList");
+  assert.equal(preset.order[preset.order.indexOf("outdent") + 1].toString(), "bulletList,orderedList,taskList");
+  assert.ok(!preset.hidden.includes("taskList"));
   preset = L.applyGroupPreset(preset, "scripts");
   assert.ok(L.hasGroupPreset(preset, "scripts"));
   assert.equal(preset.order[preset.order.indexOf("underline") + 1].toString(), "strike,superscript,subscript", "where strikethrough was");
@@ -242,7 +274,7 @@ test("each person saves a layout; it comes with the bootstrap, is validated, and
   const mine = { order: ["bold", "|", "italic", "undo"], hidden: ["undo"] };
   const saved = (await command(anna, { action: "profile.toolbarLayout", toolbarLayout: mine })) as { toolbarLayout: { order: string[]; hidden: string[] } };
   assert.deepEqual(saved.toolbarLayout.order.slice(0, 3), ["bold", "|", "italic"]);
-  assert.deepEqual(saved.toolbarLayout.hidden, ["undo", "cloze", "bulletList", "orderedList", "indent", "outdent"], "left out, the lists keep their default: hidden");
+  assert.deepEqual(saved.toolbarLayout.hidden, ["undo", "cloze", "bulletList", "orderedList", "taskList"], "left out, the lists keep their default: hidden");
   assert.equal(items(saved.toolbarLayout.order).length, L.TOOLBAR_BUTTONS.length, "the rest at their default places");
   assert.deepEqual((await bootstrap(anna, wid)).toolbarLayout, saved.toolbarLayout);
   assert.ok(L.isDefaultToolbarLayout((await bootstrap(ben, wid)).toolbarLayout!), "only for that person");
