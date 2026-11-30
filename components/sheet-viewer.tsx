@@ -1,5 +1,5 @@
 "use client";
-// The spreadsheet viewer (#402) for uploaded .csv and .xlsx files.
+// The spreadsheet viewer (#402) for uploaded .csv, .xlsx and .numbers files.
 // openSheet() opens it from anywhere; the host is mounted once in the root
 // layout like the HTML and 3D viewers' (html-viewer.tsx, model-viewer.tsx)
 // and loads the dialog (sheet-viewer-dialog.tsx) only when a file is

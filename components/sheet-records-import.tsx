@@ -1,8 +1,8 @@
 "use client";
-// An Excel workbook (.xlsx) as records of this database (#779), loaded with
-// the first one chosen (components/database-view.tsx). The server reads the
-// workbook (POST /api/pages/<id>/import-sheet, lib/sheet-database.ts) – it
-// keeps nothing; a workbook with several sheets asks which one (the first
+// An Excel workbook (.xlsx) or Numbers file as records of this database
+// (#779), loaded with the first one chosen (components/database-view.tsx).
+// The server reads the workbook (POST /api/pages/<id>/import-sheet,
+// lib/sheet-database.ts) – it keeps nothing; a workbook with several sheets asks which one (the first
 // by default). The rows then go the CSV's way: the first row names the
 // columns, which are matched to properties by name – or by the person in
 // the mapping step (components/import-mapping.tsx; lib/sheet-records.ts,
@@ -12,7 +12,7 @@
 // shell's chunks: +2 KB on every page): "Datei hochladen …" in "Neue Seite"
 // with the kind "Datenbank" (SheetDatabaseUpload, loaded through
 // components/database-view.tsx by components/workspace-app.tsx). Each chosen
-// .csv or .xlsx becomes a new database where the dialog would have made the
+// .csv, .xlsx or .numbers becomes a new database where the dialog would have made the
 // page (POST /api/import/sheet-database, lib/sheet-database.ts – the server
 // reads the file and keeps nothing), one after the other; a workbook with
 // several sheets asks which one (SheetPicker). The other files go the file
@@ -148,7 +148,7 @@ export default function SheetRecordsImport({
   }, [pageId, file]);
   return (
     <SheetPicker
-      title={t("Excel importieren", "Import Excel")}
+      title={/\.numbers$/i.test(file.name) ? t("Numbers importieren", "Import Numbers") : t("Excel importieren", "Import Excel")}
       sheets={first?.sheets ?? null}
       action={t("Importieren", "Import")}
       hint={t(

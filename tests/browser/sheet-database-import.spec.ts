@@ -71,7 +71,7 @@ test("Neue Seite, kind Datenbank, Datei hochladen: a workbook becomes a database
   const hint = dialog.locator(".np-upload span");
   await expect(hint).toHaveText("Jede Datei wird eine eigene Seite.");
   await dialog.getByRole("radio", { name: "Datenbank", exact: true }).click();
-  await expect(hint).toHaveText("CSV oder Excel wird eine Datenbank, andere Dateien eine eigene Seite.");
+  await expect(hint).toHaveText("CSV, Excel oder Numbers wird eine Datenbank, andere Dateien eine eigene Seite.");
   await page.screenshot({ path: `test-results/sheet-database-new-page-${info.project.name}.png` });
   const chooser = page.waitForEvent("filechooser");
   await dialog.getByRole("button", { name: "Datei hochladen …" }).click();
@@ -169,7 +169,7 @@ test("import with headers the database does not have: the mapping step, new prop
   });
   await page.goto(`/#page=${database}`);
   await dismissWelcome(page);
-  await expect(page.getByRole("button", { name: "CSV, Excel oder Markdown importieren" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "CSV, Excel, Numbers oder Markdown importieren" })).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({ name: "ausgaben.xlsx", mimeType: XLSX, buffer: book });
   const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
   await expect(mapping).toBeVisible({ timeout: 20_000 });

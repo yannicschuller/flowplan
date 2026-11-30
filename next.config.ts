@@ -131,6 +131,9 @@ const config: NextConfig = {
     "@simplewebauthn/server",
     "isomorphic-git",
     "emojibase-data",
+    // SheetJS (1 MB, only lib/sheet-numbers.ts, loaded on demand): once from
+    // node_modules instead of a copy in each route's chunks.
+    "xlsx",
   ],
   // The PDF text worker loads pdf.js and its worker module at runtime (not
   // their minified twins or the scripting sandbox; an include here is kept

@@ -105,7 +105,7 @@ export function NewPageDialog({
   onNotebookPdf: (file: File | null) => void;
   // "Datei hochladen …" (#569): every file a page of its own in the chosen
   // space (below the page the dialog was opened for) – with the kind
-  // "Datenbank" a .csv or .xlsx a database (#779); none: not offered.
+  // "Datenbank" a .csv, .xlsx or .numbers a database (#779); none: not offered.
   onUploadFiles?: () => void;
   spaceId: string;
   onSpace: (spaceId: string) => void;
@@ -312,7 +312,7 @@ export function NewPageDialog({
             </button>
             <span>
               {database
-                ? t("CSV oder Excel wird eine Datenbank, andere Dateien eine eigene Seite.", "A CSV or Excel file becomes a database, other files a page of their own.")
+                ? t("CSV, Excel oder Numbers wird eine Datenbank, andere Dateien eine eigene Seite.", "A CSV, Excel or Numbers file becomes a database, other files a page of their own.")
                 : t("Jede Datei wird eine eigene Seite.", "Each file becomes a page of its own.")}
             </span>
           </p>

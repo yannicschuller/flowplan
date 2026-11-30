@@ -1990,7 +1990,7 @@ export function DocumentBlockControls({
         ],
       };
     }
-    // A spreadsheet card (.csv, .xlsx) as an embedded table (#790); not an
+    // A spreadsheet card (.csv, .xlsx, .numbers) as an embedded table (#790); not an
     // .xls, which Flowplan cannot read (its card says "download only").
     let offlineNote: string | undefined;
     if (only?.node.type.name === "media" && only.node.attrs.kind === "sheet" && onSheetToTable && editor.isEditable && isPreviewableSheet(String(only.node.attrs.title || ""))) {

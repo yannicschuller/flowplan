@@ -1181,7 +1181,7 @@ export const Media = Node.create({
         title: (el as HTMLElement).getAttribute("data-title") || "",
       }),
     },
-    // A spreadsheet (#402: .csv, .xlsx – an .xls only for download) as a
+    // A spreadsheet (#402: .csv, .xlsx, .numbers – an .xls only for download) as a
     // card that opens the read-only table viewer
     // (components/sheet-viewer.tsx); the address in the inner link as above.
     {

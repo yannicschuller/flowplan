@@ -3035,7 +3035,7 @@ export default function WorkspaceApp({
     if (files.length && filePagesAllowed(sid, parentId)) filePages.upload(files, { spaceId: sid, parentId });
   };
   // The file picker, from a click.
-  // `databases`: a .csv or .xlsx becomes a database ("Neue Seite", #779).
+  // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).
   const pickFilePages = (sid: string, parentId: string | null, databases = false) => {
     if (filePagesAllowed(sid, parentId)) filePages.pick({ spaceId: sid, parentId, databases });
   };

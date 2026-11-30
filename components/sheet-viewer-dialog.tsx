@@ -174,7 +174,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
       <header className="viewer3d-bar">
         {kind === "csv" ? <FileCsv size={20} aria-hidden /> : <FileXls size={20} aria-hidden />}
         <strong title={name}>{name}</strong>
-        <span className="viewer3d-format">{kind === "csv" ? "CSV" : "XLSX"}</span>
+        <span className="viewer3d-format">{kind === "csv" ? "CSV" : kind === "numbers" ? "Numbers" : "XLSX"}</span>
         <span className="viewer3d-actions">
           {data?.asDatabase && (
             <button

@@ -3,15 +3,16 @@
 // and AI actions work per record. The file itself stays as it is.
 //
 // - "As database" in the spreadsheet viewer (components/sheet-viewer-dialog.tsx,
-//   POST /api/files/<id>/sheet): the shown sheet of an uploaded .csv or
-//   .xlsx becomes a new database next to the page the file is in – beside
+//   POST /api/files/<id>/sheet): the shown sheet of an uploaded .csv,
+//   .xlsx or .numbers becomes a new database next to the page the file is in – beside
 //   it in the page tree (a journal day's file: at the top of its space).
 //   The properties are typed by their values (lib/sheet-records.ts
 //   sheetDatabase). Offered only to whoever may create a page there
 //   (`asDatabase` in the preview's answer); never on published pages,
 //   whose preview is a route of its own.
-// - The database import of an .xlsx (POST /api/pages/<id>/import-sheet):
-//   the server reads the workbook (lib/sheet-xlsx.ts, the preview's limits),
+// - The database import of an .xlsx or .numbers (POST
+//   /api/pages/<id>/import-sheet): the server reads the workbook
+//   (lib/sheet-xlsx.ts, lib/sheet-numbers.ts, the preview's limits),
 //   the browser maps the rows like a CSV's (lib/sheet-records.ts
 //   sheetRecords, lib/database-csv.ts csvImporter) – after the mapping
 //   step that may add properties (lib/import-mapping.ts) – and imports them
@@ -22,7 +23,7 @@
 //   top of its space), and the browser embeds it at the card through the
 //   editor (a linkedDatabase block in the card's place or below it).
 // - "Datei hochladen …" in "Neue Seite" with the kind "Datenbank"
-//   (POST /api/import/sheet-database): a .csv or .xlsx becomes a new
+//   (POST /api/import/sheet-database): a .csv, .xlsx or .numbers becomes a new
 //   database where the dialog would have made the page; nothing is kept.
 import { command } from "./api";
 import { HttpError } from "./auth";
@@ -144,7 +145,7 @@ async function createSheetDatabase(
   if (!preview.rows.some((row) => row.some((cell) => cell.trim())))
     throw new HttpError(400, ct("Dieses Blatt ist leer.", "This sheet is empty."));
   const converted = sheetDatabase(preview.rows, header, (n) => ct(`Spalte ${n}`, `Column ${n}`));
-  const base = fileName.replace(/\.(csv|xlsx)$/i, "").trim() || ct("Tabelle", "Table");
+  const base = fileName.replace(/\.(csv|xlsx|numbers)$/i, "").trim() || ct("Tabelle", "Table");
   const sheetName = preview.sheets.length > 1 ? preview.sheets[preview.sheet] : "";
   const title = (sheetName ? `${base} – ${sheetName}` : base).slice(0, 200);
   const view: View = { id: id(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] };
@@ -162,7 +163,7 @@ async function createSheetDatabase(
   }, user);
 }
 
-// A .csv or .xlsx chosen in "Neue Seite" with the kind "Datenbank" ("Datei
+// A .csv, .xlsx or .numbers chosen in "Neue Seite" with the kind "Datenbank" ("Datei
 // hochladen …", #779): a new database of it where the dialog would have
 // made the page – in the space, below the page it was opened for – with
 // the checks of the file pages (lib/file-pages.ts filePagePlace) and of
@@ -177,8 +178,8 @@ export async function uploadedSheetToDatabase(
   if (user.apiScope) throw new HttpError(403, "Hier nicht verfügbar.");
   const place = await filePagePlace(user, { spaceId: input.spaceId, parentId: input.parentId || null }, "database");
   const kind = sheetKindOf(upload.name);
-  if (kind !== "csv" && kind !== "xlsx")
-    throw new HttpError(415, ct("Nur CSV-Dateien und Excel-Arbeitsmappen (.xlsx).", "CSV files and Excel workbooks (.xlsx) only."));
+  if (kind !== "csv" && kind !== "xlsx" && kind !== "numbers")
+    throw new HttpError(415, ct("Nur CSV-Dateien, Excel-Arbeitsmappen (.xlsx) und Numbers-Dateien.", "CSV files, Excel workbooks (.xlsx) and Numbers files only."));
   const limit = sheetPreviewLimit();
   if (upload.size > limit) {
     const mb = Math.round((limit / 1024 / 1024) * 10) / 10;
@@ -197,7 +198,7 @@ export async function uploadedSheetToDatabase(
   return { ...created, spaceId: place.spaceId, parentId: place.parentId };
 }
 
-// An .xlsx chosen for a database's import: one sheet's cells (the first
+// An .xlsx or .numbers chosen for a database's import: one sheet's cells (the first
 // unless `sheet` names another) and the names of all, for the browser to
 // map like a CSV. Nothing is kept.
 export async function importSheetCells(user: Identity, pageId: string, upload: { name: string; size: number; bytes: () => Promise<Buffer> }, sheet: unknown): Promise<SheetPreview> {
@@ -206,8 +207,9 @@ export async function importSheetCells(user: Identity, pageId: string, upload: {
   if (page.kind !== "database") throw new HttpError(400, "Nur in eine Datenbank.");
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   await requirePlaintext(page);
-  if (sheetKindOf(upload.name) !== "xlsx")
-    throw new HttpError(415, ct("Nur Excel-Arbeitsmappen (.xlsx).", "Excel workbooks (.xlsx) only."));
+  const kind = sheetKindOf(upload.name);
+  if (kind !== "xlsx" && kind !== "numbers")
+    throw new HttpError(415, ct("Nur Excel-Arbeitsmappen (.xlsx) und Numbers-Dateien.", "Excel workbooks (.xlsx) and Numbers files only."));
   const limit = sheetPreviewLimit();
   if (upload.size > limit) {
     const mb = Math.round((limit / 1024 / 1024) * 10) / 10;

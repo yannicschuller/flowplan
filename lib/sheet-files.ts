@@ -1,5 +1,5 @@
-// Spreadsheet files (#402): an uploaded .csv or .xlsx file opens in a
-// read-only table viewer (components/sheet-viewer.tsx); an old binary Excel
+// Spreadsheet files (#402): an uploaded .csv, .xlsx or Apple Numbers
+// (.numbers, #790) file opens in a read-only table viewer (components/sheet-viewer.tsx); an old binary Excel
 // file (.xls) only gets a note and its download. Shared by the browser and
 // the server (lib/sheet-preview.ts); nothing here reads a file.
 
@@ -11,19 +11,19 @@ export const SHEET_PREVIEW_LIMIT = 20 * 1024 * 1024;
 export const SHEET_MAX_ROWS = 5000;
 export const SHEET_MAX_COLUMNS = 200;
 
-export type SheetKind = "csv" | "xlsx" | "xls";
+export type SheetKind = "csv" | "xlsx" | "xls" | "numbers";
 
 // By the name only, as for HTML files: browsers send differing types for
 // spreadsheets, and the preview reads the content itself.
 export function sheetKindOf(name: string): SheetKind | null {
-  const ext = /\.(csv|xlsx|xls)$/i.exec(name.trim())?.[1]?.toLowerCase();
+  const ext = /\.(csv|xlsx|xls|numbers)$/i.exec(name.trim())?.[1]?.toLowerCase();
   return (ext as SheetKind | undefined) ?? null;
 }
 export const isSheetName = (name: string) => sheetKindOf(name) !== null;
 // The files the viewer shows (an .xls is only downloaded).
 export const isPreviewableSheet = (name: string) => {
   const kind = sheetKindOf(name);
-  return kind === "csv" || kind === "xlsx";
+  return kind === "csv" || kind === "xlsx" || kind === "numbers";
 };
 
 // The preview's address next to a file's own (/api/files/<id> and the
@@ -32,7 +32,7 @@ export const sheetPreviewUrl = (src: string, sheet = 0) => `${src}/sheet${sheet 
 
 // What GET …/sheet answers.
 export type SheetPreview = {
-  kind: "csv" | "xlsx";
+  kind: "csv" | "xlsx" | "numbers";
   // The names of the workbook's sheets (a CSV has one, named after nothing).
   sheets: string[];
   // The sheet shown, counted from 0.

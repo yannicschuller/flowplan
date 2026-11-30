@@ -1,8 +1,8 @@
 "use client";
-// "In Tabelle umwandeln" (#790): a spreadsheet card (.csv, .xlsx) in a
-// document becomes an embedded table. The dialog asks for the sheet (only
-// when the workbook has several – components/sheet-records-import.tsx
-// SheetPicker), whether the first row names the columns, and whether the
+// "In Tabelle umwandeln" (#790): a spreadsheet card (.csv, .xlsx,
+// .numbers) in a document becomes an embedded table. The dialog asks for
+// the sheet (only when the workbook has several –
+// components/sheet-records-import.tsx SheetPicker), whether the first row names the columns, and whether the
 // file stays ("Datei behalten": the table goes right below the card) or
 // the table takes its place ("Datei ersetzen"). The server makes the sheet
 // a database below this document, typed as "Als Datenbank" does
