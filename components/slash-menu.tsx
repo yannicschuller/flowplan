@@ -43,7 +43,8 @@ export function popoverArea(menu?: Element | null): Area {
   const full = visibleArea(viewport, { safeTop: safe.top });
   let toolbarTop: number | null = null;
   for (const bar of document.querySelectorAll<HTMLElement>(".editor-toolbar, .mobile-tab-bar")) {
-    if (menu?.contains(bar) || getComputedStyle(bar).position !== "fixed") continue;
+    // A hidden tab bar slides away (data-hidden) and is not in the way.
+    if (menu?.contains(bar) || bar.hasAttribute("data-hidden") || getComputedStyle(bar).position !== "fixed") continue;
     const rect = bar.getBoundingClientRect();
     // Only a bar along the bottom edge (not one at the top of the screen).
     if (!rect.height || rect.top <= (full.top + full.bottom) / 2 || rect.top >= full.bottom) continue;

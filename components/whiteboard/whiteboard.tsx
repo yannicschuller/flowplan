@@ -324,7 +324,7 @@ function fitActionsMenu(menu: HTMLDivElement | null) {
   if (!menu) return;
   const board = menu.closest(".whiteboard")?.getBoundingClientRect();
   const bar = document.querySelector(".mobile-tab-bar");
-  const barTop = bar && getComputedStyle(bar).display !== "none" && !menu.closest(".wb-fullscreen") ? bar.getBoundingClientRect().top : innerHeight;
+  const barTop = bar && getComputedStyle(bar).display !== "none" && !bar.hasAttribute("data-hidden") && !menu.closest(".wb-fullscreen") ? bar.getBoundingClientRect().top : innerHeight;
   const bottom = Math.min(board?.bottom ?? innerHeight, barTop, innerHeight) - 8;
   menu.style.maxHeight = `${Math.max(160, bottom - menu.getBoundingClientRect().top)}px`;
 }

@@ -1,0 +1,18 @@
+{
+  "improvements": [
+    {
+      "de": "Auf iPhone und iPad antwortet jetzt jeder Tipp sofort: Knöpfe geben unter dem Finger leicht nach, Zeilen wie Seiten in der Seitenleiste, Menüeinträge und Einträge werden kurz blasser – ohne zur Seite zu rutschen. In der App tickt das Abhaken von Aufgaben leicht.",
+      "en": "On iPhone and iPad every tap now answers at once: buttons give a little under the finger, and rows such as sidebar pages, menu items and records dim briefly – without moving sideways. In the app, ticking off a task gives a light tap.",
+      "issues": [
+        777
+      ]
+    },
+    {
+      "de": "Flüssiger auf dem Handy: Blätter folgen beim Herunterziehen ruckelfrei, die Leiste unten gleitet beim Tippen weg, statt zu verschwinden, ohne View Transitions blendet eine neue Seite kurz ein, und in Safari springt der Inhalt nicht mit der Symbolleiste. In der App tickt Schließen per Wischen.",
+      "en": "Smoother on phones: sheets follow the finger without stutter when dragged down, the bottom bar slides away while typing instead of vanishing, a new page fades in where view transitions are missing, and in Safari content no longer jumps with the toolbar. Swipe-to-close ticks in the app.",
+      "issues": [
+        777
+      ]
+    }
+  ]
+}

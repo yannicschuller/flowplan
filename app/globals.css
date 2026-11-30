@@ -472,7 +472,9 @@ kbd,
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width, 246px) minmax(0, 1fr);
-  height: 100dvh;
+  /* Safari on iPhone and iPad: the visual viewport's height, set from
+     script while no keyboard is open (lib/shell-viewport.ts, #777). */
+  height: var(--shell-height, 100dvh);
   overflow: hidden;
   /* Not even scrollable by script or focus: something sticking out below
      (a hidden label, a popover) must not shift the whole app up when the
@@ -4881,12 +4883,30 @@ tr:hover .row-open,
   font-weight: 500;
 }
 .modal-overlay {
+  --modal-overlay-tint: #17243845;
   position: fixed;
   inset: 0;
-  background: #17243845;
+  background: var(--modal-overlay-tint);
   backdrop-filter: blur(3px);
   z-index: var(--z-modal-overlay);
   animation: fade-in 0.12s ease;
+}
+/* A sheet dragged down (components/sheet-gesture.ts): the tint moves to a
+   layer of its own without a filter, which fades with the drag; the blurred
+   layer keeps its opacity, so the blur is not composited again on every
+   move (#777). */
+.modal-overlay[data-sheet-scrim] {
+  background: transparent;
+}
+.modal-overlay[data-sheet-scrim]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--modal-overlay-tint);
+  opacity: var(--sheet-scrim, 1);
+  transition: var(--sheet-scrim-transition, none);
+  will-change: opacity;
+  pointer-events: none;
 }
 /* Centred by insets and auto margins, not a transform: a transformed dialog
    (or one held by an animation's fill on scale/translate) becomes the
@@ -8274,7 +8294,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     display: block;
   }
   .main {
-    height: 100dvh;
+    height: var(--shell-height, 100dvh);
   }
   /* The formatting tools dock at the bottom as one scrolling row instead of
      sticking over the first lines of text – a document's and the content of
@@ -14362,6 +14382,48 @@ a {
     scale: 0.98;
   }
 }
+/* Under a finger the press answers through data-pressing instead (#777,
+   components/touch-feedback.tsx), set after a short delay and gone on a
+   scroll. Compact controls (icon buttons, chips, toolbar and tab bar
+   buttons) shrink around their own centre, so their middle stays put; rows
+   (sidebar pages, list rows, menu items, records, settings rows – by class
+   or wider than 60 % of the window, lib/touch-press.ts) only dim and never
+   scale: scaled, a wide row moved its icon and title sideways (#377). */
+@media (hover: none), (pointer: coarse) {
+  [data-pressing="compact"]:not([data-drag-lifted]) {
+    scale: 0.98;
+    transform-origin: center;
+    transition:
+      scale 0.1s var(--ease-out),
+      opacity 0.15s ease;
+  }
+  [data-pressing="row"] {
+    opacity: 0.75;
+    transition: opacity 0.15s ease;
+  }
+  /* The way back is eased as well. */
+  [data-pressed-out="compact"] {
+    transition:
+      scale 0.15s var(--ease-out),
+      opacity 0.15s ease;
+  }
+  [data-pressed-out="row"] {
+    transition: opacity 0.15s ease;
+  }
+  /* "Animationen: Reduziert" or "Aus": nothing scales, compact controls dim
+     like rows. */
+  :is([data-motion="reduced"], [data-motion="off"]) [data-pressing="compact"]:not([data-drag-lifted]) {
+    scale: none;
+    opacity: 0.75;
+  }
+}
+/* The system's "reduce motion": the same. */
+@media (hover: none) and (prefers-reduced-motion: reduce), (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  [data-pressing="compact"]:not([data-drag-lifted]) {
+    scale: none;
+    opacity: 0.75;
+  }
+}
 input,
 textarea {
   transition:
@@ -14756,6 +14818,17 @@ html[data-view-transition="page"] .split-primary > .main-scroll {
 }
 ::view-transition-new(fp-main) {
   animation: fade-in var(--motion-fast) var(--ease-standard) both;
+}
+/* Without the View Transitions API (iOS before 18) the new view fades in
+   briefly instead of a hard cut (#777, lib/view-transition.ts FADE_MS);
+   nothing with "reduce motion" or "Animationen: Aus". */
+html[data-view-fade="page"] .split-primary > .main-scroll {
+  animation: fade-in 120ms var(--ease-standard) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-view-fade] .split-primary > .main-scroll {
+    animation: none;
+  }
 }
 @keyframes fade-out {
   to {
@@ -33894,16 +33967,35 @@ tr:hover .row-open-mark,
     display: flex;
     align-items: stretch;
     justify-content: space-around;
-    height: var(--tab-bar-space);
+    /* Its own height, not --tab-bar-space: that is 0 while it is hidden,
+       and the bar keeps its size while it slides away. */
+    height: calc(56px + var(--safe-bottom));
     padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
     background: var(--sidebar);
     border-top: 1px solid var(--border);
     /* A swipe on the bar moves nothing (taps still count); iOS web views do
        not always honour this, guardChromeTouches stops the swipe there. */
     touch-action: none;
+    transition:
+      transform 0.15s var(--ease-out),
+      visibility 0s;
   }
-  .mobile-tab-bar[hidden] {
-    display: none;
+  /* With the keyboard open or in focus mode it slides down out of view, as
+     the drawer slides (#777), instead of vanishing in one frame; once out,
+     it is invisible (inert and aria-hidden as well, components/mobile-tab-bar.tsx).
+     The content takes the room at once (--tab-bar-space is 0). */
+  .mobile-tab-bar[data-hidden] {
+    transform: translateY(100%);
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 0.15s var(--ease-out),
+      visibility 0s linear 0.15s;
+  }
+  /* "Animationen: Reduziert": nothing slides (the system's "reduce motion"
+     and "Aus" end every transition at once anyway). */
+  [data-motion="reduced"] .mobile-tab-bar {
+    transition: none;
   }
   .mobile-tab {
     flex: 1 1 0;
@@ -33999,7 +34091,7 @@ tr:hover .row-open-mark,
      swiping from the left edge opens the sidebar too
      (components/drawer-swipe.ts). */
   .main {
-    height: calc(100dvh - var(--tab-bar-space));
+    height: calc(var(--shell-height, 100dvh) - var(--tab-bar-space));
   }
   .sidebar {
     bottom: var(--tab-bar-space);

@@ -60,6 +60,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import { ROUTE_PENDING_SCRIPT } from "@/lib/route-pending";
 import { UUID_POLYFILL_SCRIPT } from "@/lib/uuid-polyfill";
 import { NativeAppZoomLock } from "@/components/native-app-zoom-lock";
+import { TouchFeedback } from "@/components/touch-feedback";
 import { APP_BARS_SCRIPT } from "@/lib/app-safe-areas";
 import { runningBuild } from "@/lib/offline-assets-server";
 import { BUILD_META, selfHealScript } from "@/lib/stale-copy";
@@ -153,6 +154,8 @@ export default async function RootLayout({
       <body>
         <LocaleProvider locale={locale}>
           <NativeAppZoomLock />
+          {/* Press feedback under a finger and ticks in the app (#777). */}
+          <TouchFeedback />
           {children}
           <PdfViewerHost />
           <ModelViewerHost />

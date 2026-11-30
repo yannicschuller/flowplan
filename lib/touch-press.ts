@@ -1,0 +1,52 @@
+// Touch press feedback (#777): what a finger presses answers at once, the
+// way native apps do – without the sideways shift of #377. The pure parts
+// (which element, which kind of feedback, when it ends) live here and are
+// unit-tested in tests/touch-press.test.ts; components/touch-feedback.tsx
+// listens and sets the attribute, app/globals.css draws it.
+//
+// Two kinds (the maintainer's decision, after AppFlowy and Anytype):
+// - "compact": icon buttons, chips, toolbar and tab bar buttons shrink to
+//   98 % around their own centre – a small box, its middle stays put;
+// - "row": full-width rows (sidebar pages, list rows, menu items, records,
+//   settings rows) only dim, they never scale: a row scaled around its
+//   middle moves its icon and title sideways (#377).
+
+/** What a finger can press. */
+export const PRESSABLE =
+  'button, .dropdown-item, a[href], [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="tab"]';
+
+/** Rows by their class or role: always dimmed, whatever their width. */
+export const ROW =
+  '.dropdown-item, [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], .page-nav-title, .page-nav, .home-page-row, .recent-card, .record-card, .notification-item, .notification-row, .setting-row, .settings-row, .main-nav > button:not(.main-nav-toggle), .page-menu-quick-item, tr';
+
+/** Where nothing gets press feedback: text fields (editable content is
+ *  left out by isContentEditable, which also knows the islands of a node
+ *  view that are not editable) and what opts out. */
+export const NO_PRESS = 'input, textarea, select, [data-no-press]';
+
+/** Wait this long before showing it: the start of a scroll does not flash. */
+export const PRESS_DELAY_MS = 60;
+/** A finger that moved this far scrolls (or drags); the press ends. */
+export const PRESS_SLOP_PX = 10;
+/** A tap quicker than the delay still shows it this long. */
+export const PRESS_FLASH_MS = 90;
+/** How long the way back keeps its transition. */
+export const PRESS_RELEASE_MS = 160;
+
+export type PressKind = "compact" | "row";
+
+/** The kind of feedback for a pressed element of this size. A row: by its
+ *  class or role, wider than 60 % of the window, an inline link (a box
+ *  that cannot scale), or long and flat like a list row (wider than 160 px
+ *  and at least five times as wide as tall – the sidebar rows on an iPad). */
+export function pressKind(box: { width: number; height: number }, viewportWidth: number, element: { row: boolean; inline: boolean }): PressKind {
+  if (element.row || element.inline) return "row";
+  if (viewportWidth > 0 && box.width > viewportWidth * 0.6) return "row";
+  if (box.width > 160 && box.width >= box.height * 5) return "row";
+  return "compact";
+}
+
+/** Whether a finger moved beyond the slop since it came down. */
+export function movedBeyondSlop(dx: number, dy: number, slop = PRESS_SLOP_PX) {
+  return dx * dx + dy * dy > slop * slop;
+}

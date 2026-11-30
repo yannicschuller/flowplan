@@ -42,6 +42,29 @@ export function viewTransitionsEnabled() {
   return !!start() && motionLevel() !== "off" && document.visibilityState === "visible";
 }
 
+/** How long the fallback's fade-in of the new view lasts (app/globals.css,
+ *  html[data-view-fade]). */
+export const FADE_MS = 120;
+
+/** Whether the fallback fade may run: the motion settings allow a short
+ *  fade (as for a transition) and the tab is visible. */
+function fadeFallbackEnabled() {
+  return typeof document !== "undefined" && motionLevel() !== "off" && document.visibilityState === "visible";
+}
+
+let fadeTimer: ReturnType<typeof setTimeout> | undefined;
+// Browsers without the View Transitions API: the main pane fades in once
+// the update is applied – data-view-fade on <html> starts a short CSS
+// animation, taken off again after it.
+function fadeIn(kind: ViewKind) {
+  const root = document.documentElement;
+  clearTimeout(fadeTimer);
+  root.dataset.viewFade = kind;
+  fadeTimer = setTimeout(() => {
+    delete root.dataset.viewFade;
+  }, FADE_MS + 40);
+}
+
 /** Runs `fn` with changes applied at once (e.g. what the app shows when it
  *  starts: there is no view before it to come from). */
 export function withoutViewTransition<T>(fn: () => T): T {
@@ -108,6 +131,10 @@ export function transitionView(update: () => void, { kind }: { kind: ViewKind })
   if (!begin || rapid || state.off || !viewTransitionsEnabled()) {
     state.active?.skipTransition();
     update();
+    // Without the API (iOS before 18) the new view fades in briefly
+    // instead of a hard cut (#777) – under the same conditions a
+    // transition would have run.
+    if (!begin && !rapid && !state.off && fadeFallbackEnabled()) fadeIn(kind);
     return { flush: () => {}, transition: null };
   }
   const job = { run: update, done: false };

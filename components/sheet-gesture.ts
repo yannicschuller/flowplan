@@ -2,6 +2,7 @@
 // The gesture of a sheet dragged down to close it (components/sheet-drag.ts
 // loads it when a sheet opens; lib/sheet-drag.ts has the arithmetic).
 import { prefersReducedMotion } from "@/lib/motion";
+import { nativeHaptic } from "@/lib/native-app";
 import { backdropOpacity, dragOffset, releaseVelocity, settleDuration, shouldDismiss, type Sample } from "@/lib/sheet-drag";
 import { SHEET_HANDLE, type SheetDragOptions } from "./sheet-drag";
 
@@ -81,15 +82,32 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
     sheet.style.setProperty("--sheet-pin-bottom", `${bottom}px`);
     sheet.setAttribute("data-sheet-moved", "");
   };
-  const apply = (y: number, transition = "") => {
+  // The backdrop is blurred (.modal-overlay, backdrop-filter): WebKit
+  // composites the whole-screen blur again whenever that layer's opacity
+  // changes, every frame of a drag that follows the finger (#777). So the
+  // drag fades only an unfiltered scrim inside it – the tint, its own layer
+  // (data-sheet-scrim, --sheet-scrim) – while the blurred layer keeps its
+  // opacity; only a sheet that leaves fades it, once, with the leave.
+  const apply = (y: number, transition = "", leaving = false) => {
     if (y) pin();
     sheet.style.transition = transition;
     sheet.style.transform = y ? `translate3d(0, ${y}px, 0)` : "";
     const backdrop = options().backdrop?.();
     if (backdrop) {
-      backdrop.style.transition = transition.replace(/transform/g, "opacity");
       const opacity = backdropOpacity(y, sheet.offsetHeight);
-      backdrop.style.opacity = opacity < 1 ? String(opacity) : "";
+      const fade = transition.replace(/transform/g, "opacity");
+      backdrop.setAttribute("data-sheet-scrim", "");
+      if (fade) backdrop.style.setProperty("--sheet-scrim-transition", fade);
+      else backdrop.style.removeProperty("--sheet-scrim-transition");
+      backdrop.style.setProperty("--sheet-scrim", String(opacity));
+      if (leaving) {
+        backdrop.style.transition = fade;
+        backdrop.style.opacity = "0";
+      } else if (backdrop.style.opacity) {
+        // A dialog that stayed (busy, unsaved changes) comes back up.
+        backdrop.style.transition = fade;
+        backdrop.style.opacity = "";
+      }
     }
   };
   const clear = () => {
@@ -105,6 +123,9 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
     if (backdrop) {
       backdrop.style.transition = "";
       backdrop.style.opacity = "";
+      backdrop.removeAttribute("data-sheet-scrim");
+      backdrop.style.removeProperty("--sheet-scrim");
+      backdrop.style.removeProperty("--sheet-scrim-transition");
     }
   };
   // Runs `done` when the transition ends (or would have).
@@ -148,12 +169,14 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
           } else {
             state = "idle";
             clear();
+            // Swiped away: a light tick in the app (#777).
+            nativeHaptic("light");
           }
         }),
       );
     };
     if (!ms) return close();
-    apply(distance, `transform ${ms}ms ${LEAVE}`);
+    apply(distance, `transform ${ms}ms ${LEAVE}`, true);
     after(ms, close);
   };
 

@@ -8,6 +8,8 @@ import { useEffect, useState } from "react";
 import { useT } from "./i18n";
 import { coveredBelow } from "@/lib/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/lib/soft-keyboard";
+import { isMobileApp } from "@/lib/app-zoom";
+import { nextShellHeight, shellViewportApplies } from "@/lib/shell-viewport";
 
 const TEXT_INPUT = /^(text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/;
 // Whether a text field has the focus (the on-screen keyboard is up for it).
@@ -78,6 +80,17 @@ function watchKeyboard() {
   let cover = -1;
   let visibleEnd = -1;
   let visibleTop = -1;
+  // Safari on iPhone and iPad: the shell's height from the visual viewport
+  // instead of 100dvh (lib/shell-viewport.ts, #777).
+  const followShell =
+    !!vv &&
+    shellViewportApplies({
+      userAgent: navigator.userAgent,
+      maxTouchPoints: navigator.maxTouchPoints || 0,
+      app: isMobileApp(window as unknown as { FlowplanApp?: unknown }, navigator.userAgent),
+      standalone: window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true,
+    });
+  let shell: number | null = null;
   const measure = () => {
     // A rotation or a resized window starts over; only a touch screen has
     // an on-screen keyboard (lib/soft-keyboard.ts, #682).
@@ -133,6 +146,16 @@ function watchKeyboard() {
         root.classList.remove("keyboard-docked");
       }
     }
+    if (followShell) {
+      const next = nextShellHeight(shell, { height: vv!.height, scale: vv!.scale, keyboardOpen: open });
+      if (next === "remove") {
+        shell = null;
+        root.style.removeProperty("--shell-height");
+      } else if (next !== "keep") {
+        shell = next.set;
+        root.style.setProperty("--shell-height", `${next.set}px`);
+      }
+    }
     if (open !== keyboardOpen) {
       keyboardOpen = open;
       for (const listener of keyboardListeners) listener(open);
@@ -175,6 +198,7 @@ function watchKeyboard() {
     root.style.removeProperty("--keyboard-visible-top");
     root.style.removeProperty("--keyboard-visible-end");
     root.style.removeProperty("--keyboard-cover");
+    root.style.removeProperty("--shell-height");
     root.classList.remove("keyboard-docked");
     keyboardOpen = false;
   };
@@ -315,7 +339,12 @@ export function MobileTabBar({
       className="mobile-tab-bar"
       ref={guardChromeTouches}
       aria-label={t("Schnellnavigation", "Quick navigation")}
-      hidden={hidden}
+      // Hidden, it slides down out of view (app/globals.css, #777) instead
+      // of vanishing in one frame; meanwhile and after, nothing in it takes
+      // a tap, the focus or the screen reader's attention.
+      data-hidden={hidden ? "" : undefined}
+      inert={hidden}
+      aria-hidden={hidden || undefined}
     >
       <button
         type="button"
