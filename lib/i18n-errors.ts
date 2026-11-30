@@ -1788,6 +1788,7 @@ const patterns: [RegExp, string][] = [
   [/^„(.+)“ passt nicht in die Eigenschaft „(.+)“\.$/, "“$1” does not fit the property “$2”."],
   [/^Die Eigenschaft „(.+)“ wird berechnet und lässt sich nicht setzen\.$/, "The property “$1” is computed and cannot be set."],
   [/^Die Eigenschaft (.+) gibt es nicht mehr\.$/, "The property $1 no longer exists."],
+  [/^Die Eigenschaft „(.+)“ gibt es schon\.$/, "The property “$1” already exists."],
   [/^Keine Schreibrechte für „(.+)“\.$/, "No write access to “$1”."],
   [/^Kein Wert für \{\{(.+)\}\} \(Pflicht\)\.$/, "No value for {{$1}} (required)."],
   [/^Kein Wert für (.+)\.$/, "No value for $1."],
