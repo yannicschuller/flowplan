@@ -8,7 +8,7 @@
 // while the keyboard is docked, the editor's pane is scrolled here instead
 // (lib/keyboard-caret.ts has the arithmetic).
 import type { EditorView } from "@tiptap/pm/view";
-import { caretScroll, visibleBand } from "@/lib/keyboard-caret";
+import { caretLine, caretScroll, visibleBand } from "@/lib/keyboard-caret";
 import { onKeyboardMove, remeasureKeyboard, scrollPane } from "./mobile-tab-bar";
 import { TABLET_UP_MEDIA } from "@/lib/phone-media";
 
@@ -58,7 +58,19 @@ export function keepCaretAboveKeyboard(view: EditorView) {
   // Only on iPads and tablets (min-width 768px); on phones the bar scrolls
   // away with the page and covers nothing.
   const coverBottom = pane.matches(".app-shell.keyboard-open .main-scroll") && window.matchMedia(TABLET_UP_MEDIA).matches ? box.top + moved : null;
-  const delta = caretScroll(caret, visibleBand({ top: box.top, bottom: box.bottom }, vv, toolbarTop, coverBottom));
+  // Measured on something not laid out (#789): the caret's block instead;
+  // nothing to go by, ProseMirror's own scrolling.
+  let block: DOMRect | null = null;
+  if (!(caret.bottom > caret.top)) {
+    try {
+      const $head = view.state.doc.resolve(head);
+      const dom = $head.depth ? view.nodeDOM($head.before()) : null;
+      block = dom instanceof Element ? dom.getBoundingClientRect() : null;
+    } catch {}
+  }
+  const line = caretLine(caret, block);
+  if (!line) return false;
+  const delta = caretScroll(line, visibleBand({ top: box.top, bottom: box.bottom }, vv, toolbarTop, coverBottom));
   if (delta) pane.scrollTop += delta;
   return true;
 }

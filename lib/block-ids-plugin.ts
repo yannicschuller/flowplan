@@ -174,6 +174,13 @@ function linkButton(view: EditorView, getPos: () => number | undefined, copy: (p
   return button;
 }
 
+// On touch screens the link symbol is hidden (app/globals.css: the block
+// menu and the outline copy the link), so it is left out there altogether:
+// a hidden widget right after the heading's text is where ProseMirror
+// measured the caret at the end of the heading – a rectangle of zeros, and
+// every keystroke in a new heading scrolled the page towards it (#789).
+const linkHidden = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+
 export const HeadingLinks = Extension.create<HeadingLinkOptions>({
   name: "headingLinks",
   addOptions() {
@@ -186,7 +193,7 @@ export const HeadingLinks = Extension.create<HeadingLinkOptions>({
         key: new PluginKey("headingLinks"),
         props: {
           decorations(state) {
-            if (!options.enabled()) return null;
+            if (!options.enabled() || linkHidden()) return null;
             const decorations: Decoration[] = [];
             state.doc.descendants((node, pos) => {
               if (node.type.name !== "heading") return node.isBlock && !node.isAtom;
