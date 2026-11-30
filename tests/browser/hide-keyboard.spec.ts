@@ -153,6 +153,8 @@ test("iOS: the toolbar sits above a keyboard that only shrinks the visual viewpo
   await keyboard(page, 0);
   await expect(page.locator(".app-shell")).not.toHaveClass(/keyboard-open/);
   await expect(page.locator(".mobile-tab-bar")).toBeVisible();
+  // It slides back in (#777): measured where it comes to rest.
+  await expect.poll(() => page.locator(".mobile-tab-bar").evaluate((el) => getComputedStyle(el).transform)).toBe("none");
   const bar = (await page.locator(".mobile-tab-bar").boundingBox())!;
   await expect.poll(async () => Math.round((await toolbar.boundingBox())!.y + (await toolbar.boundingBox())!.height)).toBe(Math.round(bar.y));
   await expect(editor).toHaveText("Hello World");

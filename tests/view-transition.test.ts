@@ -51,7 +51,7 @@ class FakeElement {
 }
 Object.assign(globalThis, { HTMLElement: FakeElement, SVGElement: class {} });
 
-const { transitionView, withoutViewTransition, holdViewTransitions, RAPID_MS, viewTransitionRunning } = await import("../lib/view-transition");
+const { transitionView, withoutViewTransition, holdViewTransitions, RAPID_MS, FADE_MS, viewTransitionRunning } = await import("../lib/view-transition");
 const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // Each test starts after the rapid window of the previous one.
 beforeEach(async () => {
@@ -174,4 +174,28 @@ test("while the phone's drawer holds them, changes come without a transition", a
   transitionView(() => value++, { kind: "page" });
   assert.equal(transitions.length, 2, "transitions are back once the drawer has slid out");
   assert.equal(value, 3);
+});
+
+test("without the API the new view fades in briefly (#777), not with reduced motion or in a quick row", async () => {
+  doc.startViewTransition = undefined;
+  const root = doc.documentElement.dataset;
+  let value = 0;
+  transitionView(() => value++, { kind: "page" });
+  assert.equal(value, 1, "applied at once");
+  assert.equal(root.viewFade, "page");
+  await later(FADE_MS + 60);
+  assert.equal(root.viewFade, undefined, "taken off after the fade");
+  // Changes right after it: no fade, as no transition would run.
+  transitionView(() => value++, { kind: "page" });
+  transitionView(() => value++, { kind: "page" });
+  assert.equal(root.viewFade, undefined);
+  await later(RAPID_MS + 20);
+  reduced = true;
+  transitionView(() => value++, { kind: "page" });
+  assert.equal(root.viewFade, undefined, "nothing with reduced motion");
+  await later(RAPID_MS + 20);
+  reduced = false;
+  withoutViewTransition(() => transitionView(() => value++, { kind: "page" }));
+  assert.equal(root.viewFade, undefined, "nothing for what the app opens with");
+  assert.equal(value, 5);
 });

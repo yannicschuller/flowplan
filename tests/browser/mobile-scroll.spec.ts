@@ -113,6 +113,8 @@ test("a swipe on the tab bar or the top bar moves nothing; one on the content sc
     document.querySelector(".main-scroll")!.scrollTop = 0;
   });
   await expect(bar).toBeVisible();
+  // It slides back in once the keyboard is gone (#777): wait until it rests.
+  await expect.poll(() => bar.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
   expect(await page.locator(".main-scroll").evaluate((el) => getComputedStyle(el).overscrollBehaviorY)).toBe("contain");
   expect(await page.locator(".main-scroll").evaluate((el) => el.scrollHeight > el.clientHeight + 300)).toBe(true);
 
