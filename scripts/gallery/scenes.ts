@@ -137,6 +137,31 @@ async function englishAnkiFixture() {
     media: { "cell.png": fixture.media!["zelle.png"], "cell.mp3": fixture.media!["zelle.mp3"], "unused.png": fixture.media!["unbenutzt.png"] },
   };
 }
+// A small Excel workbook (.xlsx) with these sheets, built in memory like the
+// spec's (tests/browser/sheet-database.spec.ts): numbers as numbers, the
+// rest as inline strings.
+async function excelWorkbook(sheets: Record<string, string[][]>) {
+  const { zip } = await import("../../tests/helpers/office-fixtures");
+  const ns = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"`;
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const xml = (body: string) => `<?xml version="1.0" encoding="UTF-8"?>${body}`;
+  const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const cell = (ref: string, value: string) =>
+    /^-?\d+(\.\d+)?$/.test(value) ? `<c r="${ref}"><v>${value}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${esc(value)}</t></is></c>`;
+  const names = Object.keys(sheets);
+  const entries: Record<string, string> = {
+    "_rels/.rels": xml(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`),
+    "xl/workbook.xml": xml(`<workbook ${ns}><sheets>${names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`),
+    "xl/_rels/workbook.xml.rels": xml(
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`,
+    ),
+  };
+  Object.values(sheets).forEach((rows, i) => {
+    const data = rows.map((cells, r) => `<row r="${r + 1}">${cells.map((v, c) => cell(`${String.fromCharCode(65 + c)}${r + 1}`, v)).join("")}</row>`).join("");
+    entries[`xl/worksheets/sheet${i + 1}.xml`] = xml(`<worksheet ${ns}><sheetData>${data}</sheetData></worksheet>`);
+  });
+  return zip(entries);
+}
 const docPath = (c: SceneContext) => `#page=${c.ids.documentId}`;
 const dbPath = (c: SceneContext) => `#page=${c.ids.databaseId}`;
 const recordPath = (c: SceneContext) => `#page=${c.ids.databaseId}&row=${c.ids.rowId}`;
@@ -940,6 +965,27 @@ const databaseScenes: Scene[] = [
       await button(page, "Export").click();
       await menu(page).getByRole("menuitem", { name: "Print QR labels …", exact: true }).click();
       await waitDialog(page, "Print QR labels");
+    },
+  },
+  // An .xlsx with several sheets into a database (#779): which sheet? Only
+  // the picker – nothing is imported.
+  {
+    id: "database-import-excel",
+    group: "Databases",
+    title: "Import Excel: choose a sheet",
+    covers: ["components/sheet-records-import.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Budget 2026.xlsx",
+        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        buffer: await excelWorkbook({
+          Expenses: [["Name", "Amount"], ["Rent", "950"], ["Power", "52.5"]],
+          Income: [["Name", "Amount"], ["Salary", "3200"]],
+          Notes: [["Checked in November"]],
+        }),
+      });
+      await dialog(page, "Import Excel").getByRole("group", { name: "Which sheet?" }).waitFor({ timeout: 15_000 });
     },
   },
   {

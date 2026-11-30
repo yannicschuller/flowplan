@@ -156,9 +156,13 @@ test("weekly repeating entries show occurrences that open the original record", 
   await expect(entry.getByRole("button", { name: "Wiederholung: Keine, ändern" })).toHaveCount(0);
   await entry.getByRole("button", { name: /^Datum: .+, ändern$/ }).click();
   await page.getByRole("button", { name: "Wiederholung", exact: true }).click();
-  await page
-    .getByLabel("Wiederholung", { exact: true })
-    .selectOption("weekly");
+  // The rule's select, in its panel: a popover inside the record on
+  // desktop, a sheet of its own (not inside "Eintrag") on phones. Not the
+  // page's "Wiederholung": once the saved rule reaches the calendar, each
+  // occurrence's ↻ is labelled so as well.
+  const panel = page.getByRole("dialog", { name: "Wiederholung ändern", exact: true });
+  const recurrence = panel.getByLabel("Wiederholung", { exact: true });
+  await recurrence.selectOption("weekly");
   await expect
     .poll(async () => (await read()).rows[0].recurrence)
     .toContain('"weekly"');
@@ -166,10 +170,11 @@ test("weekly repeating entries show occurrences that open the original record", 
   // once the saved rule is back it stands three times (the record's value
   // behind the panel, the select, the rule's summary in the panel), so
   // counting one only passed in the moment before the update arrived.
-  const recurrence = page.getByLabel("Wiederholung", { exact: true });
   await expect(recurrence).toHaveValue("weekly");
   await expect(
-    page.locator(".fp-select", { has: recurrence }).locator(".fp-select-value"),
+    panel
+      .locator(".fp-select", { has: page.getByLabel("Wiederholung", { exact: true }) })
+      .locator(".fp-select-value"),
   ).toHaveText("Wöchentlich");
   await page.keyboard.press("Escape");
   await expect(entry.getByRole("button", { name: /^Wiederholung: .+, ändern$/ })).toHaveAccessibleName("Wiederholung: Wöchentlich, ändern");

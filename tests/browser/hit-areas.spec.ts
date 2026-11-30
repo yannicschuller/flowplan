@@ -163,7 +163,8 @@ async function smallTargets(page: Page, scope = "body", dense = false): Promise<
   );
 }
 
-async function setup(page: Page) {
+// `title`: the database's (the drawn sizes' comparison passes one for both runs).
+async function setup(page: Page, title = `Tabelle ${Date.now()}`) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async (data: Record<string, unknown>) => {
@@ -175,7 +176,7 @@ async function setup(page: Page) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   // The welcome page has headings, a link and a task list.
   const doc = (boot.pages as { id: string; kind: string; title: string }[]).find((p) => p.kind === "document" && /Willkommen|Welcome/.test(p.title))!;
-  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title: `Tabelle ${Date.now()}` });
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title });
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot schreiben" } });
   return { doc, db, row };
 }
@@ -314,11 +315,15 @@ test("on a touch screen of desktop width the controls keep their drawn sizes", a
   test.skip(info.project.name !== "mobile", "The test sets its own viewports.");
   test.setTimeout(180_000);
   const sizes: Record<string, string>[] = [];
+  // One database title for both: its digits are drawn at their own widths
+  // (proportional figures), and the record's name in the breadcrumb gets
+  // what the database's leaves – two timestamps made it 1–2 px apart.
+  const title = `Tabelle ${Date.now()}`;
   for (const touch of [false, true]) {
     const context = await touchContext(browser, 810, 1080, touch);
     const page = await context.newPage();
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(touch);
-    const { doc, db, row } = await setup(page);
+    const { doc, db, row } = await setup(page, title);
     const all: Record<string, string> = {};
     await page.goto(`/#page=${doc.id}`);
     await expect(page.locator(".ProseMirror li[data-checked]").first()).toBeVisible({ timeout: 30_000 });
