@@ -84,11 +84,11 @@ const notPreviewable = (name: string) =>
       : ct("Keine Tabellendatei.", "Not a spreadsheet file."),
   );
 
-export async function sheetPreviewResponse(req: Request, file: { id: string; name: string; mime: string }) {
+// One sheet of a stored file, within the preview's size limit.
+export async function readStoredSheet(file: { id: string; name: string }, sheet = 0) {
   const kind = sheetKindOf(file.name);
   // Refused before the file is read.
   if (kind !== "csv" && kind !== "xlsx") throw notPreviewable(file.name);
-  const sheet = Number(new URL(req.url).searchParams.get("sheet") || 0);
   let handle;
   try {
     handle = await open((await localUpload(file.id)) ?? uploadPath(file.id), "r");
@@ -107,11 +107,24 @@ export async function sheetPreviewResponse(req: Request, file: { id: string; nam
   } finally {
     await handle.close();
   }
-  const preview = await readSheet(bytes, file.name, Number.isInteger(sheet) && sheet >= 0 ? sheet : 0);
-  return Response.json(preview, {
-    headers: {
-      "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "private, no-store",
+  return await readSheet(bytes, file.name, Number.isInteger(sheet) && sheet >= 0 ? sheet : 0);
+}
+
+// `extra`: what the caller adds to the answer (the signed-in route: whether
+// the person may make a database of the sheet, lib/sheet-database.ts).
+export async function sheetPreviewResponse(
+  req: Request,
+  file: { id: string; name: string; mime: string },
+  extra?: () => Promise<Partial<SheetPreview>>,
+) {
+  const preview = await readStoredSheet(file, Number(new URL(req.url).searchParams.get("sheet") || 0));
+  return Response.json(
+    { ...preview, ...(extra ? await extra() : {}) },
+    {
+      headers: {
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+      },
     },
-  });
+  );
 }

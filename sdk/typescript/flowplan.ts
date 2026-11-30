@@ -4716,6 +4716,14 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/pages/${encodeURIComponent(pageId)}/linked/${encodeURIComponent(databaseId)}`, {}, options);
   }
 
+  /** Read an Excel workbook for a database's import — An `.xlsx` file (up to 20 MB) for the database the person may change: the names of its visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as text, as the spreadsheet preview gives them. Nothing is kept; the records are then imported with `rows.import`, the first row naming the properties. (POST /api/pages/{pageId}/import-sheet) */
+  async importSheetCells(pageId: string, form: {
+    file: Blob;
+    sheet?: string;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/pages/${encodeURIComponent(pageId)}/import-sheet`, { form }, options);
+  }
+
   /** Markdown files as records of a database — One or more `.md` files or a ZIP (100 MB together); frontmatter becomes properties. `dryRun=1` only reports what would change. (POST /api/pages/{pageId}/import-markdown) */
   async importMarkdownRecords(pageId: string, form: {
     file: Blob[];
@@ -5049,6 +5057,8 @@ export class FlowplanClient {
     };
     delimiter?: string;
     encoding?: string;
+    /** Whether this person may make a database of the sheet next to the file's page (POST) */
+    asDatabase?: boolean;
   }> {
     return this.json<{
     kind: "csv" | "xlsx";
@@ -5063,7 +5073,29 @@ export class FlowplanClient {
     };
     delimiter?: string;
     encoding?: string;
+    /** Whether this person may make a database of the sheet next to the file's page (POST) */
+    asDatabase?: boolean;
   }>("GET", `/api/files/${encodeURIComponent(fileId)}/sheet`, { query }, options);
+  }
+
+  /** A sheet of a spreadsheet file as a new database — In the browser (API tokens are refused). The sheet `sheet` (from 0) of a `.csv` or `.xlsx` file, read like the preview (the first 5,000 rows and 200 columns), becomes a database beside the page the file is in (a journal day's file: at the top of its space), with the rights of creating a page there. The first row names the properties unless `header` is false; the first column is the title, the others are typed by their values (number, date, checkbox, URL, else text). The file stays unchanged. (POST /api/files/{fileId}/sheet) */
+  async sheetToDatabase(fileId: string, body: {
+    sheet?: number;
+    header?: boolean;
+  }, options?: RequestOptions): Promise<{
+    id: string;
+    title: string;
+    rows: number;
+    fields: number;
+    truncated: boolean;
+  }> {
+    return this.json<{
+    id: string;
+    title: string;
+    rows: number;
+    fields: number;
+    truncated: boolean;
+  }>("POST", `/api/files/${encodeURIComponent(fileId)}/sheet`, { json: body }, options);
   }
 
   /** Content of a presentation or text document — The same access as the download. Only files named `.pptx`, `.odp`, `.docx` or `.odt`, up to 20 MB (larger: 413; `.ppt`, `.doc` and other files: 415; an unreadable file: 422). Not the layout: a presentation's visible slides in their order, each with its title, its paragraphs with list levels, tables (cell text), pictures and speaker notes; a text document's headings, paragraphs, bulleted and numbered list items with their levels, tables and pictures, in order. At most 500 slides, 10,000 blocks, 500,000 characters and 500 pictures, tables up to 500 rows × 50 columns; `truncated` says more was left out. Pictures are listed only as PNG, JPEG, GIF or WebP. (GET /api/files/{fileId}/office) */

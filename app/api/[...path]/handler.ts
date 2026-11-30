@@ -1628,7 +1628,7 @@ async function handlePOST(
     const zipImport = path.length === 2 && path[0] === "import" && path[1] === "zip";
     const maxBody = rawImport || zipImport || (path.length === 1 && path[0] === "upload")
       ? Number.MAX_SAFE_INTEGER
-      : path[0] === "import" || path[1] === "import" || path[2] === "import-markdown" || (path[0] === "marketplace" && path[1] === "check")
+      : path[0] === "import" || path[1] === "import" || path[2] === "import-markdown" || path[2] === "import-sheet" || (path[0] === "marketplace" && path[1] === "check")
         ? ARCHIVE_LIMIT + 1_000_000
         : path[0] === "capture" && path[1] === "save"
           ? 100 * 1024 * 1024 + 1_000_000
@@ -2008,6 +2008,19 @@ async function handlePOST(
           updateExisting: data.get("updateExisting") === "1",
         });
       return NextResponse.json(data.get("dryRun") === "1" ? (await records()) : await trackJob(user, "import", files[0].name, records));
+    }
+    // An Excel workbook for a database's import (#779, lib/sheet-database.ts):
+    // the cells of one sheet (`sheet`, the first by default) and the names
+    // of all; the browser imports them like a CSV. Nothing is kept.
+    if (path.length === 3 && path[0] === "pages" && path[2] === "import-sheet") {
+      const data = await readFormData(req);
+      const file = data.get("file");
+      if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
+      const { importSheetCells } = await import("@/lib/sheet-database");
+      return NextResponse.json(
+        await importSheetCells(user, z.uuid().parse(path[1]), { name: file.name, size: file.size, bytes: async () => Buffer.from(await file.arrayBuffer()) }, data.get("sheet")),
+        { headers: { "Cache-Control": "no-store" } },
+      );
     }
     // AFFiNE, Confluence, Evernote, Google Docs, GoodNotes (PDF), Microsoft
     // Word and Obsidian (lib/importers):

@@ -9,10 +9,18 @@
 // margin) are rendered, so long sheets scroll smoothly. Column widths and
 // the spacers' heights are set from script as CSS custom properties (no
 // style attributes, proxy.ts).
+//
+// "As database" (#779): the shown sheet becomes a new database next to the
+// file's page (POST …/sheet, lib/sheet-database.ts), which then opens; the
+// file stays as it is. Offered only when the preview says the person may
+// create a page there – never on published pages (their preview route
+// does not say so).
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, Database, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { useViewerDialog } from "./use-viewer-dialog";
+import { showToast } from "./toast";
+import { api } from "./ui";
 import { localeTag } from "@/lib/i18n";
 import { columnName, filterRows, sheetKindOf, sheetPreviewUrl, sortRows, type SheetPreview } from "@/lib/sheet-files";
 import "@/app/viewer3d.css";
@@ -49,6 +57,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   const scroller = useRef<HTMLDivElement>(null);
   const table = useRef<HTMLTableElement>(null);
   const [sheets, setSheets] = useState<string[]>([]);
+  const [making, setMaking] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -129,6 +138,25 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   const number = (n: number) => n.toLocaleString(locale);
   const cycleSort = (column: number) =>
     setSort((s) => (!s || s.column !== column ? { column, descending: false } : !s.descending ? { column, descending: true } : null));
+  // The shown sheet as a new database, then opened (#779).
+  async function asDatabase() {
+    setMaking(true);
+    try {
+      const created = await api<{ id: string; title: string; rows: number; truncated: boolean }>(`${src}/sheet`, { sheet, header });
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
+      onClose();
+      window.location.hash = `page=${created.id}`;
+      showToast({
+        text: t(`Datenbank „${created.title}“ angelegt.`, `Database “${created.title}” created.`),
+        detail: created.truncated
+          ? t("Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.", "At most the first 5,000 rows and 200 columns of the sheet were taken over.")
+          : t("Die Datei bleibt unverändert.", "The file stays unchanged."),
+      });
+    } catch (e) {
+      showToast({ text: (e as Error).message, tone: "error" });
+      setMaking(false);
+    }
+  }
   const download = (
     <a className="icon-button" href={src} download={name} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
       <DownloadSimple size={18} />
@@ -148,6 +176,19 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
         <strong title={name}>{name}</strong>
         <span className="viewer3d-format">{kind === "csv" ? "CSV" : "XLSX"}</span>
         <span className="viewer3d-actions">
+          {data?.asDatabase && (
+            <button
+              type="button"
+              className="viewer3d-tool is-labelled sheet-viewer-database"
+              disabled={making}
+              aria-label={t("Als Datenbank", "As database")}
+              title={t("Dieses Blatt als neue Datenbank neben der Seite anlegen – die Datei bleibt unverändert", "Create a new database from this sheet next to the page – the file stays unchanged")}
+              onClick={() => void asDatabase()}
+            >
+              <Database size={18} aria-hidden />
+              <span>{making ? t("Wird angelegt …", "Creating …") : t("Als Datenbank", "As database")}</span>
+            </button>
+          )}
           {download}
           <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={onClose}>
             <X size={18} />

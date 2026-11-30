@@ -36,6 +36,13 @@
       "issues": [
         778
       ]
+    },
+    {
+      "de": "Excel-Tabellen werden zu Datenbanken: In der Tabellenvorschau legt „Als Datenbank“ aus dem gezeigten Blatt eine neue Datenbank neben der Seite an, und der Import einer Datenbank nimmt jetzt auch .xlsx-Dateien, bei mehreren Blättern mit Auswahl. Die Datei selbst bleibt unverändert.",
+      "en": "Excel sheets become databases: in the spreadsheet preview, As database makes a new database next to the page from the shown sheet, and a database's import now takes .xlsx files too, letting you pick the sheet when there are several. The file itself stays unchanged.",
+      "issues": [
+        779
+      ]
     }
   ],
   "fixes": []

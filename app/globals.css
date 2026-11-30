@@ -28250,6 +28250,23 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   font-size: 12px;
 }
 
+/* Excel import into a database (#779): which sheet. */
+.sheet-import-sheets {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.sheet-import-sheets legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+.sheet-import p {
+  margin: 0 0 12px;
+}
+
 /* Moving a page into a database: what ends. */
 .page-to-record p {
   margin: 0 0 12px;

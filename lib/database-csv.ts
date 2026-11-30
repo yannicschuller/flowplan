@@ -229,8 +229,12 @@ export function csvImporter(fields: Field[], allFields: Field[], ctx: CsvContext
             return [f.id, numberValue(text, f)];
           case "checkbox":
             return [f.id, text.trim() ? (parseCheckbox(text) ?? { "1": true, "0": false }[text.trim()] ?? text) : false];
-          case "date":
-            return [f.id, !text.trim() ? "" : validDateValue(text.trim()) ? text.trim() : parseDate(text) || text];
+          case "date": {
+            // "2026-11-20 14:30" (a spreadsheet's date with a time, #779)
+            // keeps its time.
+            const value = text.trim().replace(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}(?::\d{2})?)$/, "$1T$2");
+            return [f.id, !value ? "" : validDateValue(value) ? value : parseDate(text) || text];
+          }
           case "select":
             return [
               f.id,

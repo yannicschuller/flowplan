@@ -48,6 +48,9 @@ export type SheetPreview = {
   // CSV only: what the file was read with.
   delimiter?: string;
   encoding?: string;
+  // Signed in only (never on published pages): whether the person may make
+  // a database of the sheet (#779, lib/sheet-database.ts).
+  asDatabase?: boolean;
 };
 
 // Column letters as a spreadsheet names them: A … Z, AA … ZZ, AAA …

@@ -2577,6 +2577,11 @@ SnapshotChangesQuery = TypedDict("SnapshotChangesQuery", {
     "against": str,  # Compare with this version instead of the current content
 }, total=False)
 
+ImportSheetCellsForm = TypedDict("ImportSheetCellsForm", {
+    "file": Required[FormFile],
+    "sheet": str,
+}, total=False)
+
 ImportMarkdownRecordsForm = TypedDict("ImportMarkdownRecordsForm", {
     "file": Required[list[FormFile]],
     "dryRun": Literal["0", "1"],
@@ -3288,6 +3293,10 @@ class FlowplanClient:
         """A database embedded in a page (linked view) (GET /api/pages/{pageId}/linked/{databaseId})"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/linked/" + _p(database_id), headers=headers)
 
+    def import_sheet_cells(self, page_id: str, form: "ImportSheetCellsForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Read an Excel workbook for a database's import — An `.xlsx` file (up to 20 MB) for the database the person may change: the names of its visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as text, as the spreadsheet preview gives them. Nothing is kept; the records are then imported with `rows.import`, the first row naming the properties. (POST /api/pages/{pageId}/import-sheet)"""
+        return self._json("POST", "/api/pages/" + _p(page_id) + "/import-sheet", form=dict(form), headers=headers)
+
     def import_markdown_records(self, page_id: str, form: "ImportMarkdownRecordsForm", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """Markdown files as records of a database — One or more `.md` files or a ZIP (100 MB together); frontmatter becomes properties. `dryRun=1` only reports what would change. (POST /api/pages/{pageId}/import-markdown)"""
         return self._json("POST", "/api/pages/" + _p(page_id) + "/import-markdown", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
@@ -3443,6 +3452,10 @@ class FlowplanClient:
     def sheet_preview(self, file_id: str, query: Optional["SheetPreviewQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Cells of a spreadsheet file — The same access as the download. Only files named `.csv` or `.xlsx`, up to 20 MB (larger: 413; `.xls` and other files: 415; an unreadable file: 422). The names of the workbook's visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as the text the spreadsheet shows: numbers as stored, numbers with a date format as ISO dates, booleans as TRUE/FALSE, formulas as their saved value; `truncated` says more was left out. A CSV's delimiter is guessed; its encoding is UTF-8 (with or without byte order mark), UTF-16 with one, else Windows-1252. (GET /api/files/{fileId}/sheet)"""
         return self._json("GET", "/api/files/" + _p(file_id) + "/sheet", query=dict(query) if query else None, headers=headers)
+
+    def sheet_to_database(self, file_id: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """A sheet of a spreadsheet file as a new database — In the browser (API tokens are refused). The sheet `sheet` (from 0) of a `.csv` or `.xlsx` file, read like the preview (the first 5,000 rows and 200 columns), becomes a database beside the page the file is in (a journal day's file: at the top of its space), with the rights of creating a page there. The first row names the properties unless `header` is false; the first column is the title, the others are typed by their values (number, date, checkbox, URL, else text). The file stays unchanged. (POST /api/files/{fileId}/sheet)"""
+        return self._json("POST", "/api/files/" + _p(file_id) + "/sheet", json_body=body, headers=headers)
 
     def office_preview(self, file_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Content of a presentation or text document — The same access as the download. Only files named `.pptx`, `.odp`, `.docx` or `.odt`, up to 20 MB (larger: 413; `.ppt`, `.doc` and other files: 415; an unreadable file: 422). Not the layout: a presentation's visible slides in their order, each with its title, its paragraphs with list levels, tables (cell text), pictures and speaker notes; a text document's headings, paragraphs, bulleted and numbered list items with their levels, tables and pictures, in order. At most 500 slides, 10,000 blocks, 500,000 characters and 500 pictures, tables up to 500 rows × 50 columns; `truncated` says more was left out. Pictures are listed only as PNG, JPEG, GIF or WebP. (GET /api/files/{fileId}/office)"""

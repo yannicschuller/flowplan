@@ -339,7 +339,10 @@ test("published pages: the preview has the checks of the published file", async 
   const call = async (fileId: string) => await GET(new Request(`http://localhost/api/share/${token}/files/${fileId}/sheet`), { params: Promise.resolve({ token, fileId }) });
   const shown = await call(fid);
   assert.equal(shown.status, 200);
-  assert.deepEqual((await shown.json()).rows, [["Name", "Wert"], ["A", "1"]]);
+  const published = await shown.json();
+  assert.deepEqual(published.rows, [["Name", "Wert"], ["A", "1"]]);
+  // "As database" (#779) is never offered on a published page.
+  assert.equal(published.asDatabase, undefined);
   assert.equal((await call(unused)).status, 404);
 });
 

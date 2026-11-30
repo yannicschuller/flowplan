@@ -94,6 +94,8 @@ import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@
 import { useRecordDock } from "./record-dock";
 // The docked side panel (#392) loads with its first record.
 const SidePanel = lazy(() => import("./side-panel"));
+// The Excel import (#779) loads with the first workbook chosen.
+const SheetRecordsImport = lazy(() => import("./sheet-records-import"));
 import { CoverFrame } from "./cover-frame";
 import { primePlaceholder } from "./image-placeholder";
 import { ScrollFade } from "./scroll-fade";
@@ -811,7 +813,8 @@ function DatabaseViewBody({
   // id) and records as full pages across the whole width (issue #25).
   const [readRows, setReadRows] = useState<string[]>([]),
     [recordWide, setRecordWide] = useState(false),
-    [markdownFiles, setMarkdownFiles] = useState<File[] | null>(null);
+    [markdownFiles, setMarkdownFiles] = useState<File[] | null>(null),
+    [sheetFile, setSheetFile] = useState<File | null>(null);
   useEffect(() => {
     setReadRows(readModeIds());
     try {
@@ -1473,6 +1476,34 @@ function DatabaseViewBody({
     untitled: t("Ohne Titel", "Untitled"),
     unavailable: t("Nicht verfügbar", "Not available"),
   });
+  // The import of a CSV's rows by column name – also an Excel sheet's
+  // (#779, lib/sheet-records.ts): properties with a column in the file;
+  // names become ids again; rows.import checks and adds missing options.
+  async function importCsvRows(result: { rows: Record<string, string>[]; columns: string[] }) {
+    const columns = new Set(result.columns);
+    const imported = result.rows.map(
+      csvImporter(
+        fields.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name)),
+        fields,
+        csvContext(),
+      ),
+    );
+    const done = (await act({ action: "rows.import", rows: imported, timeZone: browserZone() })) as
+      | { newOptions?: { name: string; options: string[] }[] }
+      | null;
+    // Values that were not options yet were added as options: say where.
+    const added = done?.newOptions || [];
+    if (added.length)
+      showToast({
+        text: added
+          .map((f) =>
+            f.options.length === 1
+              ? t(`Neue Option „${f.options[0]}“ in „${f.name}“ angelegt.`, `New option “${f.options[0]}” added to “${f.name}”.`)
+              : t(`${f.options.length} neue Optionen in „${f.name}“ angelegt.`, `${f.options.length} new options added to “${f.name}”.`),
+          )
+          .join(" "),
+      });
+  }
   const copiedMessage = (count: number) =>
     count === 1 ? t("1 Eintrag kopiert", "1 record copied") : t(`${count} Einträge kopiert`, `${count} records copied`);
   async function copySelection() {
@@ -4035,8 +4066,8 @@ function DatabaseViewBody({
           {editable && (
             <>
               <button
-                title={t("CSV oder Markdown importieren", "Import CSV or Markdown")}
-                aria-label={t("CSV oder Markdown importieren", "Import CSV or Markdown")}
+                title={t("CSV, Excel oder Markdown importieren", "Import CSV, Excel or Markdown")}
+                aria-label={t("CSV, Excel oder Markdown importieren", "Import CSV, Excel or Markdown")}
                 onClick={() => importRef.current?.click()}
               >
                 <UploadSimple size={17} />
@@ -4978,7 +5009,7 @@ function DatabaseViewBody({
       </>)}
       <input
         type="file"
-        accept=".csv,.md,.markdown,.zip"
+        accept=".csv,.xlsx,.md,.markdown,.zip"
         multiple
         hidden
         ref={importRef}
@@ -4986,6 +5017,13 @@ function DatabaseViewBody({
           const picked = [...(e.target.files || [])];
           const f = picked[0];
           if (!f) return;
+          // An Excel workbook (#779): read on the server, a sheet chosen,
+          // then imported like a CSV (importCsvRows).
+          if (/\.xlsx$/i.test(f.name)) {
+            setSheetFile(f);
+            e.target.value = "";
+            return;
+          }
           // Markdown files (or a ZIP of them) become records with their frontmatter.
           if (!/\.csv$/i.test(f.name)) {
             setMarkdownFiles(picked);
@@ -4997,33 +5035,30 @@ function DatabaseViewBody({
             onError(t("CSV konnte nicht gelesen werden.", "The CSV could not be read."));
             return;
           }
-          // Properties with a column in the file; names become ids again.
-          const columns = new Set(result.columns);
-          const imported = result.rows.map(
-            csvImporter(
-              fields.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name)),
-              fields,
-              csvContext(),
-            ),
-          );
-          const done = (await act({ action: "rows.import", rows: imported, timeZone: browserZone() })) as
-            | { newOptions?: { name: string; options: string[] }[] }
-            | null;
+          await importCsvRows(result);
           e.target.value = "";
-          // Values that were not options yet were added as options: say where.
-          const added = done?.newOptions || [];
-          if (added.length)
-            showToast({
-              text: added
-                .map((f) =>
-                  f.options.length === 1
-                    ? t(`Neue Option „${f.options[0]}“ in „${f.name}“ angelegt.`, `New option “${f.options[0]}” added to “${f.name}”.`)
-                    : t(`${f.options.length} neue Optionen in „${f.name}“ angelegt.`, `${f.options.length} new options added to “${f.name}”.`),
-                )
-                .join(" "),
-            });
         }}
       />
+      {sheetFile && (
+        <Suspense fallback={null}>
+          <SheetRecordsImport
+            pageId={page.id}
+            file={sheetFile}
+            onClose={() => setSheetFile(null)}
+            onError={onError}
+            onRows={async (sheet) => {
+              await importCsvRows(sheet);
+              if (sheet.truncated)
+                showToast({
+                  text: t(
+                    "Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.",
+                    "At most the first 5,000 rows and 200 columns of the sheet were taken over.",
+                  ),
+                });
+            }}
+          />
+        </Suspense>
+      )}
       {markdownFiles && (
         <MarkdownRecordsImport
           pageId={page.id}
