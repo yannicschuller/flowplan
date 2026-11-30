@@ -1,17 +1,49 @@
 // The three.js scene of the 3D viewer (#384): the model, a light that moves
 // with the camera, orbit/pan/zoom (OrbitControls: mouse, touch with one
 // finger to turn and two to pinch and pan, arrow keys to pan), the
-// standard views and the measuring tool. Drawn only when something changes.
-// The arithmetic is in lib/model-geometry.ts.
+// standard views (the view cube's directions, #791, turning there unless
+// motion is reduced), the measuring tool and the dimension lines of the
+// bounding box (#791). Drawn only when something changes; after each
+// picture onFrame() lets the dialog move the view cube and the labels of
+// the dimension lines. The arithmetic is in lib/model-geometry.ts.
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { boxCenter, boxRadius, boxSize, fitDistance, measureDistance, screenScale, viewDirection, zoomDistance, type StandardView, type Up, type Vec3 } from "@/lib/model-geometry";
+import { DURATION, tween } from "@/lib/motion";
+import {
+  VIEW_KEYS,
+  boxCenter,
+  boxRadius,
+  boxSize,
+  cubeDirection,
+  cubeMatrix,
+  cubeViewName,
+  dimensionLines,
+  dimensionSide,
+  fitDistance,
+  measureDistance,
+  orbitDirection,
+  screenScale,
+  zoomDistance,
+  type CubeKey,
+  type DimensionAxis,
+  type DimensionSide,
+  type StandardView,
+  type Up,
+  type Vec3,
+} from "@/lib/model-geometry";
 
 export type Measurement = { id: number; a: Vec3; b: Vec3; distance: number };
+// A view's name: a standard view, an edge or corner of the view cube
+// ("front-right", "back-left-top"), or "custom" once turned by hand.
+export type ViewName = StandardView | (string & {});
+// Where a dimension line's label goes, in CSS pixels of the stage; hidden
+// when the line is seen end-on.
+export type DimensionLabel = { axis: DimensionAxis; value: number; x: number; y: number; hidden: boolean };
 type Shown = { data: Measurement; group: THREE.Group; label: THREE.Sprite; aspect: number };
 
 const FOV = 35;
 const ACCENT = 0xf2620f;
+const DIMENSION = 0x2f7de1;
 const LABEL_PX = 26;
 const vec = (v: THREE.Vector3): Vec3 => [v.x, v.y, v.z];
 
@@ -21,12 +53,18 @@ export class ModelScene {
   readonly scene = new THREE.Scene();
   readonly controls: OrbitControls;
   readonly size: Vec3;
-  view: StandardView | "custom" = "iso";
+  view: ViewName = "iso";
+  private min: Vec3;
+  private max: Vec3;
   private center: Vec3;
   private radius: number;
   private fitted = 1;
   private frame = 0;
+  private width = 1;
   private height = 1;
+  private stopTurn: (() => void) | null = null;
+  private turning: { name: ViewName; direction: THREE.Vector3 } | null = null;
+  private dimensions: { group: THREE.Group; labels: { axis: DimensionAxis; value: number; at: THREE.Vector3; from: THREE.Vector3; to: THREE.Vector3; lines: THREE.Object3D }[]; side: DimensionSide } | null = null;
   private measuring = false;
   private pending: { point: Vec3; marker: THREE.Mesh } | null = null;
   private shown: Shown[] = [];
@@ -42,8 +80,9 @@ export class ModelScene {
     private readonly events: {
       onMeasurements: (list: Measurement[]) => void;
       onPending: (pending: boolean) => void;
-      onView: (view: StandardView | "custom") => void;
+      onView: (view: ViewName) => void;
       label: (distance: number) => string;
+      onFrame?: () => void;
     },
   ) {
     // The drawing buffer is kept so the picture can be read back (tests).
@@ -62,6 +101,8 @@ export class ModelScene {
     const box = new THREE.Box3().setFromObject(model);
     const min = vec(box.min),
       max = vec(box.max);
+    this.min = min;
+    this.max = max;
     this.size = boxSize(min, max);
     this.center = boxCenter(min, max);
     this.radius = boxRadius(min, max) || 1;
@@ -73,13 +114,16 @@ export class ModelScene {
     this.controls.zoomToCursor = true;
     this.controls.listenToKeyEvents(canvas);
     this.controls.addEventListener("change", () => this.requestRender());
-    // Turned by hand: no standard view any more.
-    this.controls.addEventListener("start", () => this.setViewName("custom"));
+    // Turned by hand: no standard view any more (and a turn to one stops).
+    this.controls.addEventListener("start", () => {
+      this.stopTurning();
+      this.setViewName("custom");
+    });
     canvas.addEventListener("pointerdown", this.pointerDown);
     canvas.addEventListener("pointerup", this.pointerUp);
   }
 
-  private setViewName(view: StandardView | "custom") {
+  private setViewName(view: ViewName) {
     if (this.view === view) return;
     this.view = view;
     this.canvas.dataset.view = view;
@@ -90,7 +134,9 @@ export class ModelScene {
     if (this.frame) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
+      this.updateDimensions();
       this.renderer.render(this.scene, this.camera);
+      this.events.onFrame?.();
     });
   }
 
@@ -100,37 +146,95 @@ export class ModelScene {
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
+    this.width = width;
     this.height = height;
     for (const shown of this.shown) this.scaleLabel(shown);
     this.fitted = fitDistance(this.radius, FOV, this.camera.aspect);
     this.controls.minDistance = this.fitted / 100;
     this.controls.maxDistance = this.fitted * 20;
     // A standard view stays fitted when the stage changes its size (the
-    // bar below appears, the phone turns); one turned by hand stays as it is.
-    if (this.view !== "custom") this.setView(this.view);
+    // bar below appears, the phone turns); one turned by hand stays as it
+    // is. A turn under way ends at the new distance (it reads `fitted`).
+    if (this.view !== "custom" && !this.turning) this.showDirection(this.keyOf(this.view), false);
     this.requestRender();
   }
 
-  // A standard view of the whole model.
-  setView(view: StandardView) {
-    const { from, up } = viewDirection(view, this.up);
+  // A standard view of the whole model; turning there unless `animate` is
+  // false or motion is reduced (lib/motion.ts).
+  setView(view: StandardView, animate = true) {
+    this.showDirection(VIEW_KEYS[view], animate);
+  }
+  // A face, edge or corner of the view cube (#791).
+  showDirection(key: CubeKey, animate = true) {
+    const { from, up } = cubeDirection(key, this.up);
     const direction = new THREE.Vector3(...from);
     // Looking straight along the up axis: a hair off it, so the screen's
     // up is the view's (OrbitControls keeps the model's up axis).
-    if (Math.abs(direction.dot(this.camera.up)) > 0.999) direction.addScaledVector(new THREE.Vector3(...up), -0.001).normalize();
-    this.place(direction, this.fitted);
-    this.setViewName(view);
+    const along = direction.dot(this.camera.up);
+    if (Math.abs(along) > 0.999) direction.addScaledVector(new THREE.Vector3(...up), -0.001 * Math.sign(along)).normalize();
+    const name = cubeViewName(key);
+    this.stopTurning();
+    if (!animate) {
+      this.place(direction, this.fitted);
+      this.setViewName(name);
+      return;
+    }
+    const start = this.camera.position.clone().sub(this.controls.target);
+    const startTarget = this.controls.target.clone();
+    const startDistance = start.length();
+    const startDirection = start.normalize();
+    const center = new THREE.Vector3(...this.center);
+    this.turning = { name, direction };
+    // The view's name once it is there (tests and the menu wait for it).
+    this.stopTurn = tween(DURATION.camera, (progress) => {
+      if (progress >= 1) {
+        this.turning = null;
+        this.stopTurn = null;
+        this.place(direction, this.fitted);
+        this.setViewName(name);
+        return;
+      }
+      const now = new THREE.Vector3(...orbitDirection(vec(startDirection), vec(direction), progress, this.up));
+      const distance = startDistance + (this.fitted - startDistance) * progress;
+      this.controls.target.lerpVectors(startTarget, center, progress);
+      this.camera.position.copy(this.controls.target).addScaledVector(now, distance);
+      this.camera.lookAt(this.controls.target);
+      this.controls.update();
+      this.requestRender();
+    });
+  }
+  private stopTurning() {
+    this.stopTurn?.();
+    this.stopTurn = null;
+    this.turning = null;
+  }
+  // The cube key of a view's name (the inverse of cubeViewName).
+  private keyOf(view: ViewName): CubeKey {
+    if (view in VIEW_KEYS) return VIEW_KEYS[view as StandardView];
+    const parts = view.split("-");
+    const has = (a: string, b: string) => (parts.includes(a) ? 1 : parts.includes(b) ? -1 : 0);
+    return [has("right", "left"), has("front", "back"), has("top", "bottom")];
   }
   // The isometric view, the whole model, measurements kept.
-  home() {
-    this.setView("iso");
+  home(animate = true) {
+    this.setView("iso", animate);
   }
   // The whole model from where the camera looks now.
   fit() {
+    this.stopTurning();
     const direction = this.camera.position.clone().sub(this.controls.target).normalize();
     this.place(direction.lengthSq() ? direction : new THREE.Vector3(1, -1, 1).normalize(), this.fitted);
   }
+  // The view cube's transform (lib/model-geometry.ts cubeMatrix) for the
+  // camera as it is now.
+  cubeTransform() {
+    const m = new THREE.Matrix4().makeRotationFromQuaternion(this.camera.quaternion).transpose().elements;
+    // elements are column-major: row i is elements[i], [i + 4], [i + 8].
+    const rows = [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
+    return `matrix3d(${cubeMatrix(rows, this.up).join(",")})`;
+  }
   zoom(direction: 1 | -1) {
+    this.stopTurning();
     this.setViewName("custom");
     const offset = this.camera.position.clone().sub(this.controls.target);
     offset.setLength(zoomDistance(offset.length(), direction, this.fitted));
@@ -154,6 +258,82 @@ export class ModelScene {
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) (material as THREE.MeshStandardMaterial).wireframe = on;
     });
     this.requestRender();
+  }
+
+  /* ---------- Dimension lines (#791) ---------- */
+
+  // The bounding box's width, depth and height as dimension lines outside
+  // the box, drawn over the model; the dialog shows their values as labels
+  // where dimensionLabels() says.
+  setDimensions(on: boolean, color?: string) {
+    this.dropDimensions();
+    if (on) {
+      let tone = new THREE.Color(DIMENSION);
+      try {
+        if (color) tone = new THREE.Color(color);
+      } catch {}
+      this.dimensionTone = tone;
+      this.buildDimensions(this.cameraSide());
+    }
+    this.requestRender();
+  }
+  private dimensionTone = new THREE.Color(DIMENSION);
+  // Which side of the model the camera is on (for the dimension lines).
+  private cameraSide(): DimensionSide {
+    const direction = this.camera.position.clone().sub(this.controls.target);
+    return dimensionSide(vec(direction), this.up);
+  }
+  private buildDimensions(side: DimensionSide) {
+    const group = new THREE.Group();
+    const material = new THREE.LineBasicMaterial({ color: this.dimensionTone, depthTest: false, transparent: true });
+    const labels = dimensionLines(this.min, this.max, this.up, side).map((line) => {
+      const points = line.segments.flatMap(([a, b]) => [new THREE.Vector3(...a), new THREE.Vector3(...b)]);
+      const segments = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points), material);
+      segments.renderOrder = 9;
+      group.add(segments);
+      return { axis: line.axis, value: line.value, at: new THREE.Vector3(...line.label), from: new THREE.Vector3(...line.from), to: new THREE.Vector3(...line.to), lines: segments };
+    });
+    this.dimensions = { group, labels, side };
+    this.overlay.add(group);
+  }
+  private dropDimensions() {
+    if (!this.dimensions) return;
+    this.overlay.remove(this.dimensions.group);
+    dispose(this.dimensions.group);
+    this.dimensions = null;
+  }
+  // Before each picture: the lines on the edges the camera sees, and a
+  // line seen end-on hidden with its label.
+  private updateDimensions() {
+    if (!this.dimensions) return;
+    const side = this.cameraSide();
+    const now = this.dimensions.side;
+    if (side.right !== now.right || side.front !== now.front || side.frontish !== now.frontish) {
+      this.dropDimensions();
+      this.buildDimensions(side);
+    }
+    this.camera.updateMatrixWorld();
+    const shown = this.dimensionLabels();
+    this.dimensions!.labels.forEach((line, i) => (line.lines.visible = !shown[i].hidden));
+  }
+  // Where the labels of the dimension lines go on the stage now.
+  dimensionLabels(): DimensionLabel[] {
+    if (!this.dimensions) return [];
+    const screen = (v: THREE.Vector3) => {
+      const p = v.clone().project(this.camera);
+      return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height, behind: p.z > 1 };
+    };
+    return this.dimensions.labels.map(({ axis, value, at, from, to }) => {
+      const p = screen(at),
+        a = screen(from),
+        b = screen(to);
+      // Seen (nearly) end-on – the height from straight above – or too short
+      // on the screen: no label.
+      const along = to.clone().sub(from).normalize();
+      const ray = at.clone().sub(this.camera.position).normalize();
+      const hidden = p.behind || Math.abs(along.dot(ray)) > 0.94 || Math.hypot(a.x - b.x, a.y - b.y) < 28;
+      return { axis, value, x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, hidden };
+    });
   }
 
   /* ---------- Measuring ---------- */
@@ -255,6 +435,7 @@ export class ModelScene {
   }
 
   dispose() {
+    this.stopTurning();
     cancelAnimationFrame(this.frame);
     this.canvas.removeEventListener("pointerdown", this.pointerDown);
     this.canvas.removeEventListener("pointerup", this.pointerUp);

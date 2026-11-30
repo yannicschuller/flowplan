@@ -89,14 +89,21 @@ test("3D files in a document open the 3D viewer: views, measuring, STEP", async 
   const iso = await picture(canvas);
   expect(iso.covered).toBeLessThan(0.9);
 
-  // Standard views: each one changes the picture.
-  const top = viewer.getByRole("button", { name: "Draufsicht (Blick entlang Z)" });
-  await top.click();
+  // Standard views (the View menu, #791): each one changes the picture.
+  const chooseView = async (name: string) => {
+    await viewer.getByRole("button", { name: "Ansicht", exact: true }).click();
+    await viewer.getByRole("menuitemradio", { name, exact: true }).click();
+  };
+  await chooseView("Oben");
   await expect(canvas).toHaveAttribute("data-view", "top");
-  await expect(top).toHaveAttribute("aria-pressed", "true");
+  await viewer.getByRole("button", { name: "Ansicht", exact: true }).click();
+  await expect(viewer.getByRole("menuitemradio", { name: "Oben" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(viewer.getByRole("menu")).toHaveCount(0);
+  await expect(viewer).toBeVisible();
   await expect.poll(async () => (await picture(canvas)).print).not.toBe(iso.print);
   const topPicture = await picture(canvas);
-  await viewer.getByRole("button", { name: "Seitenansicht von rechts (Blick entlang X)" }).click();
+  await chooseView("Rechts");
   await expect(canvas).toHaveAttribute("data-view", "right");
   await viewer.getByRole("button", { name: "Vergrößern" }).click();
   await expect.poll(async () => (await picture(canvas)).covered).toBeGreaterThan(topPicture.covered);
@@ -107,7 +114,7 @@ test("3D files in a document open the 3D viewer: views, measuring, STEP", async 
   await expect.poll(async () => Math.abs((await picture(canvas)).covered - iso.covered)).toBeLessThan(0.03);
 
   // Measuring on the front face (y = −10): two points across it.
-  await viewer.getByRole("button", { name: "Vorderansicht (Blick entlang Y)" }).click();
+  await chooseView("Vorne");
   await expect(canvas).toHaveAttribute("data-view", "front");
   const measure = viewer.getByRole("button", { name: "Messen" });
   await measure.click();

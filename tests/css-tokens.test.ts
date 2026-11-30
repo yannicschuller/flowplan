@@ -25,6 +25,7 @@ const RUNTIME: [string, string[], string][] = [
   ["lib/collaboration-cursors.ts", ["--cursor-color"], "a collaborator's colour"],
   ["lib/columns-view.ts", ["--handle-left"], "the column resize handle"],
   ["components/ai-ask.tsx", ["--ask-field-height", "--ask-vv-height", "--ask-vv-top"], "the ask panel over the on-screen keyboard"],
+  ["components/viewer3d/dialog.tsx", ["--viewcube-transform", "--viewer3d-menu-x", "--dimension-x", "--dimension-y"], "the 3D viewer's view cube, View menu and dimension labels (#791)"],
   ["components/sidebar-resize.tsx", ["--ask-width", "--sidebar-width"], "dragged widths"],
   ["components/workspace-app.tsx", ["--overlay-width", "--side-dock-width", "--split"], "the workspace's panes"],
   ["components/side-panel.tsx", ["--side-panel-inline-width", "--side-panel-width"], "the side panel's width"],
