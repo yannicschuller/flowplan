@@ -424,7 +424,11 @@ function drawStrike(text: Element) {
       lines[lines.length - 1] = new DOMRect(left, last.top, right - left, last.height);
     } else lines.push(DOMRect.fromRect(r));
   }
-  const color = getComputedStyle(text).color;
+  // The colour the done text ends in (globals.css: --muted), not its colour
+  // now: the text only starts fading to grey, so a line in its current
+  // colour was drawn white and then turned grey at once when the real
+  // strike-through took over.
+  const color = getComputedStyle(text).getPropertyValue("--muted").trim() || getComputedStyle(text).color;
   lines.slice(0, 6).forEach((r, i) => {
     const line = document.createElement("div");
     line.className = "strike-draw";
