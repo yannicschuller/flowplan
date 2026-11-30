@@ -21,13 +21,16 @@ import {
   TextHOne,
   TextHThree,
   TextHTwo,
+  TextIndent,
   TextItalic,
+  TextOutdent,
   TextStrikethrough,
   TextUnderline,
 } from "@phosphor-icons/react";
 import { TextSelection } from "@tiptap/pm/state";
 import { SlashMenu, type SlashItem } from "./slash-menu";
 import { AlignMenu, HeadingMenu } from "./format-menus";
+import { listItemAt } from "@/lib/toolbar-format";
 import { slashSections } from "@/lib/slash-commands";
 import { typedMenu } from "@/lib/mention-trigger";
 import { blockForInsert, emptyBlockNear } from "@/lib/document-blocks";
@@ -277,6 +280,18 @@ export default function SharedEditor({
       selector: ({ editor: e }) => (e ? ACTIVE.filter((name) => e.isActive(name)).join(" ") : ""),
     }) ?? "";
   const on = (name: string) => active.split(" ").includes(name);
+  // Indent and outdent while the caret is in a list or task item (#785), as
+  // the app's toolbar: the item nested into the one before, or lifted out.
+  const nesting =
+    useEditorState({
+      editor,
+      selector: ({ editor: e }) => {
+        const item = e ? listItemAt(e.state) : null;
+        if (!e || !item) return "";
+        return `${item}:${e.can().sinkListItem(item) ? "i" : ""}${e.can().liftListItem(item) ? "o" : ""}`;
+      },
+    }) ?? "";
+  const [nestItem, nestable = ""] = nesting.split(":");
   // The blocks a guest can add: those of the toolbar and the plain blocks
   // of the app's "/" menu (no pages, databases or AI here).
   const commands: SlashItem[] = [
@@ -345,14 +360,14 @@ export default function SharedEditor({
         .run();
   };
   // A toolbar button: an icon with its name as tooltip and accessible name.
-  const tool = (label: string, icon: React.ReactNode, run: () => void, active = false) => (
+  const tool = (label: string, icon: React.ReactNode, run: () => void, active = false, off = false) => (
     <button
       type="button"
       title={label}
       aria-label={label}
       aria-pressed={active || undefined}
       className={active ? "active" : undefined}
-      disabled={disabled}
+      disabled={disabled || off}
       onClick={run}
     >
       {icon}
@@ -384,6 +399,8 @@ export default function SharedEditor({
         {tool(t("Aufzählung", "Bulleted list"), <ListBullets />, () => chain()?.toggleBulletList().run(), on("bulletList"))}
         {tool(t("Nummerierte Liste", "Numbered list"), <ListNumbers />, () => chain()?.toggleOrderedList().run(), on("orderedList"))}
         {tool(t("Aufgabenliste", "Task list"), <CheckSquare />, () => chain()?.toggleTaskList().run(), on("taskList"))}
+        {nestItem && tool(t("Einrücken", "Indent"), <TextIndent />, () => chain()?.sinkListItem(nestItem).run(), false, !nestable.includes("i"))}
+        {nestItem && tool(t("Ausrücken", "Outdent"), <TextOutdent />, () => chain()?.liftListItem(nestItem).run(), false, !nestable.includes("o"))}
         <AlignMenu editor={editor} />
         <span className="toolbar-separator" />
         {tool(t("Inline-Formel", "Inline formula"), <FunctionIcon />, () => setMath({ type: "mathInline", expression: "" }))}

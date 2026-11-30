@@ -56,3 +56,11 @@ export function pressKind(box: { width: number; height: number }, viewportWidth:
 export function movedBeyondSlop(dx: number, dy: number, slop = PRESS_SLOP_PX) {
   return dx * dx + dy * dy > slop * slop;
 }
+
+/** Whether a finger's press on a menu button of a toolbar that scrolls
+ *  sideways was a tap (#784): the finger stayed within the slop and the
+ *  button stayed where it was (the bar did not scroll under it). Only a
+ *  tap opens the menu; a swipe that starts on the button scrolls. */
+export function wasTap(finger: { dx: number; dy: number }, button: { dx: number; dy: number }, slop = PRESS_SLOP_PX) {
+  return !movedBeyondSlop(finger.dx, finger.dy, slop) && !movedBeyondSlop(button.dx, button.dy, slop / 2);
+}

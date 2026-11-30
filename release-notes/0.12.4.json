@@ -50,6 +50,13 @@
       "issues": [
         779
       ]
+    },
+    {
+      "de": "Listen in der Formatierungsleiste: Ein Knopf „Liste“ öffnet Aufzählung, nummerierte Liste und Aufgabenliste und zeigt, in welcher Liste du gerade bist. In einer Liste erscheinen daneben Einrücken und Ausrücken – auf dem Handy ohne Tab-Taste.",
+      "en": "Lists in the formatting toolbar: one List button offers bulleted, numbered and task lists and shows which list you are in. Inside a list, Indent and Outdent appear next to it – on phones without a Tab key.",
+      "issues": [
+        785
+      ]
     }
   ],
   "fixes": [
@@ -65,6 +72,13 @@
       "en": "A page's icon can now be removed: the Page icon dialog has Remove icon for it, as records in a database already do. The page then shows its usual icon again, for documents, databases, whiteboards and notebooks.",
       "issues": [
         787
+      ]
+    },
+    {
+      "de": "Auf dem Handy lässt sich die Formatierungsleiste wieder wischen, auch wenn der Finger auf Farbe, Ausrichtung oder Textstil landet: Deren Menü öffnet sich erst beim Tippen, nicht schon beim Berühren.",
+      "en": "On phones the formatting toolbar scrolls again when your finger starts on Colour, Alignment or Text style: their menu now opens on a tap, not as soon as you touch the button.",
+      "issues": [
+        784
       ]
     }
   ]

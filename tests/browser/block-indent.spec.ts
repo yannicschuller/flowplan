@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // Indent and outdent without a keyboard (#302): "Einrücken" / "Ausrücken"
-// in the block handle menu and as buttons of the formatting toolbar (hidden
-// until added), for several chosen blocks at once in one undo step – what
+// in the block handle menu and as buttons of the formatting toolbar (in
+// list items, #785), for several chosen blocks at once in one undo step – what
 // Tab / Shift+Tab do in the text.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 async function setup(page: Page, html: string) {
@@ -94,24 +94,19 @@ test("the handle menu outdents and indents a nested list item (#302)", async ({ 
   expect(errors).toEqual([]);
 });
 
-test("toolbar buttons once added: indent and outdent at the caret, disabled where nothing moves (#302)", async ({ page }, info) => {
+test("toolbar buttons in list items: indent and outdent at the caret, disabled where nothing moves (#302, #785)", async ({ page }, info) => {
   const mobile = info.project.name === "mobile";
   const press = tapOrClick(mobile);
   const L = await import("../../lib/toolbar-layout");
-  // Not in the default toolbar.
+  // In the default toolbar since #785, while the caret is in a list item.
   const { editor, command } = await setup(page, HTML);
-  await press(editor.getByText("Zwei", { exact: true }));
+  await press(editor.getByText("Ende", { exact: true }));
   const bar = page.getByRole("toolbar", { name: "Textformatierung" });
   await expect(bar.getByRole("button", { name: "Rückgängig" })).toBeVisible();
-  await expect(bar.getByRole("button", { name: "Einrücken" })).toHaveCount(0);
-
-  // Added (as "Formatierungsleiste anpassen" saves it).
-  await command({ action: "profile.toolbarLayout", toolbarLayout: { order: L.DEFAULT_TOOLBAR_ORDER, hidden: ["bulletList", "orderedList"] } });
-  await page.reload();
-  await expect(editor.getByText("Ende")).toBeVisible({ timeout: 30_000 });
-  await press(editor.getByText("Zwei", { exact: true }));
   const indent = bar.getByRole("button", { name: "Einrücken", exact: true });
   const outdent = bar.getByRole("button", { name: "Ausrücken", exact: true });
+  await expect(indent).toHaveCount(0);
+  await press(editor.getByText("Zwei", { exact: true }));
   await expect(outdent).toBeEnabled();
   await expect(indent).toBeDisabled();
   await press(outdent);
@@ -119,13 +114,18 @@ test("toolbar buttons once added: indent and outdent at the caret, disabled wher
   await expect(indent).toBeEnabled();
   await press(indent);
   await expect.poll(() => depth(page, "Zwei")).toBe(2);
-
-  // A paragraph takes a visual indent; nothing to outdent before.
+  // A paragraph: no buttons (Tab and the block menu indent text).
   await press(editor.getByText("Ende", { exact: true }));
-  await expect(outdent).toBeDisabled();
-  await press(indent);
-  await expect(editor.locator(':scope > p[data-indent="1"]')).toHaveText("Ende");
-  await expect(outdent).toBeEnabled();
+  await expect(indent).toHaveCount(0);
+  await expect(outdent).toHaveCount(0);
+
+  // Hidden (as "Formatierungsleiste anpassen" saves it): gone in lists too.
+  await command({ action: "profile.toolbarLayout", toolbarLayout: { order: L.DEFAULT_TOOLBAR_ORDER, hidden: ["bulletList", "orderedList", "taskList", "indent", "outdent"] } });
+  await page.reload();
+  await expect(editor.getByText("Ende")).toBeVisible({ timeout: 30_000 });
+  await press(editor.getByText("Zwei", { exact: true }));
+  await expect(bar.getByRole("button", { name: "Rückgängig" })).toBeVisible();
+  await expect(indent).toHaveCount(0);
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.toolbarLayout", toolbarLayout: null } });
 });
 

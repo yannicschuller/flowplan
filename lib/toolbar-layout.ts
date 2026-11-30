@@ -44,6 +44,9 @@ export const TOOLBAR_BUTTONS = [
   "authors",
   "link",
   "heading",
+  "list",
+  "indent",
+  "outdent",
   "bulletList",
   "orderedList",
   "taskList",
@@ -51,8 +54,6 @@ export const TOOLBAR_BUTTONS = [
   "align",
   "blockUp",
   "blockDown",
-  "indent",
-  "outdent",
   "outline",
   "inlineMath",
   "addBlock",
@@ -116,8 +117,8 @@ export const TOOLBAR_DIVIDER = "|";
 export type ToolbarDivider = typeof TOOLBAR_DIVIDER;
 
 // Buttons that can share a group's menu: plain actions and toggles, and
-// every block. Menus of their own (colour, text style, alignment, media
-// width), the image tools (two buttons), the due date (it opens a picker at
+// every block. Menus of their own (colour, text style, lists, alignment,
+// media width), the image tools (two buttons), the due date (it opens a picker at
 // itself) and the table of contents (it toggles a panel anchored to its
 // button) stay buttons of their own.
 export const GROUPABLE_BUTTONS = [
@@ -183,6 +184,9 @@ export const DEFAULT_TOOLBAR_ORDER: ToolbarEntry[] = [
   "link",
   "|",
   "heading",
+  "list",
+  "indent",
+  "outdent",
   "bulletList",
   "orderedList",
   "taskList",
@@ -190,8 +194,6 @@ export const DEFAULT_TOOLBAR_ORDER: ToolbarEntry[] = [
   "align",
   "blockUp",
   "blockDown",
-  "indent",
-  "outdent",
   "outline",
   "inlineMath",
   "addBlock",
@@ -213,7 +215,18 @@ export const DEFAULT_TOOLBAR_ORDER: ToolbarEntry[] = [
 // stored layout without it gets it right after strikethrough (or the group
 // holding it), shown – as spoiler and suggest did. Not to be confused with
 // "block:code", the code block of the "/" menu.
-export const DEFAULT_HIDDEN: ToolbarItem[] = ["bulletList", "orderedList", "indent", "outdent", "cloze"];
+//
+// The list menu (#785, "Liste": bulleted, numbered and task list in one
+// button, components/format-menus.tsx) came after that and is shown; the
+// task list button of its own moved into it and is hidden by default.
+// Indent and outdent are shown since then, right after it – but only
+// while the caret is in a list or task item (components/editor.tsx
+// `applies`), where they nest it; Tab and the block menu indent text.
+// A layout stored before the list menu gets it at its place, shown, and is
+// moved along once (parsedToolbarLayout): a task list button of its own
+// is hidden (its menu has it) and indent and outdent, hidden by the old
+// default, are shown.
+export const DEFAULT_HIDDEN: ToolbarItem[] = ["bulletList", "orderedList", "taskList", "cloze"];
 export function defaultToolbarLayout(): ToolbarLayout {
   return { order: [...DEFAULT_TOOLBAR_ORDER], hidden: [...DEFAULT_HIDDEN] };
 }
@@ -315,6 +328,12 @@ export function parsedToolbarLayout(value: unknown): ToolbarLayout | null {
     if (isToolbarBlock(entry) && hidden.has(entry)) order.splice(i, 1);
   }
   for (const item of hidden) if (isToolbarBlock(item) && entryIndexOf(order, item) < 0) hidden.delete(item);
+  // Stored before the list menu (#785): moved along with it, once.
+  if (!seen.has("list")) {
+    if (order.includes("taskList")) hidden.add("taskList");
+    hidden.delete("indent");
+    hidden.delete("outdent");
+  }
   TOOLBAR_BUTTONS.forEach((item, index) => {
     if (seen.has(item)) return;
     let at = 0;
