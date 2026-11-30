@@ -22996,6 +22996,9 @@ h3 .block-reactions {
 }
 .text-menu-actions {
   display: flex;
+  /* A row too narrow for every action continues below – whole buttons,
+     never a label broken over two lines. */
+  flex-wrap: wrap;
   gap: 2px;
   padding-top: 4px;
   border-top: 1px solid var(--border);
@@ -23008,6 +23011,7 @@ h3 .block-reactions {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   padding: 5px 9px;
   border-radius: 7px;
   font-size: 13px;

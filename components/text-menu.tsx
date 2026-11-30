@@ -1027,6 +1027,9 @@ export function TextMenu({
             type="button"
             role="menuitem"
             aria-disabled={cards === "blocked" || undefined}
+            // Short on the button ("Lernkarten"), the full action for screen
+            // readers – the name still contains the visible label.
+            aria-label={t("Lernkarten erstellen", "Create flashcards")}
             title={cards === "blocked" ? aiHint : t("Lernkarten aus der Auswahl mit KI erstellen", "Create flashcards from the selection with AI")}
             onClick={() => {
               if (cards === "blocked") return;
@@ -1035,7 +1038,7 @@ export function TextMenu({
               onCards(text);
             }}
           >
-            <Cards size={15} /> {t("Lernkarten erstellen", "Create flashcards")}
+            <Cards size={15} /> {t("Lernkarten", "Flashcards")}
           </button>
         )}
       </div>
