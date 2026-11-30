@@ -39,6 +39,8 @@ async function readSheet(pageId: string, file: File, sheet: number) {
 const records = (preview: SheetPreview): SheetImport => ({ ...sheetRecords(preview.rows), truncated: preview.truncated });
 
 // Which sheet of a workbook? The first one chosen; `onChoose` gets its index.
+// A single sheet (a CSV) asks nothing; `children` are further choices below
+// (components/sheet-to-table.tsx, #790).
 export function SheetPicker({
   title,
   sheets,
@@ -46,6 +48,7 @@ export function SheetPicker({
   action,
   onChoose,
   onClose,
+  children,
 }: {
   title: string;
   // The names of the sheets; null while the workbook is read.
@@ -55,6 +58,7 @@ export function SheetPicker({
   action: string;
   onChoose: (sheet: number) => Promise<void>;
   onClose: () => void;
+  children?: ReactNode;
 }) {
   const t = useT();
   const [chosen, setChosen] = useState(0);
@@ -78,15 +82,18 @@ export function SheetPicker({
             }
           }}
         >
-          <fieldset className="sheet-import-sheets">
-            <legend>{t("Welches Tabellenblatt?", "Which sheet?")}</legend>
-            {sheets.map((name, i) => (
-              <label key={i} className="checkbox-label">
-                <input type="radio" name="sheet" value={i} checked={chosen === i} onChange={() => setChosen(i)} />
-                {name || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`)}
-              </label>
-            ))}
-          </fieldset>
+          {sheets.length > 1 && (
+            <fieldset className="sheet-import-sheets">
+              <legend>{t("Welches Tabellenblatt?", "Which sheet?")}</legend>
+              {sheets.map((name, i) => (
+                <label key={i} className="checkbox-label">
+                  <input type="radio" name="sheet" value={i} checked={chosen === i} onChange={() => setChosen(i)} />
+                  {name || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`)}
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {children}
           <p className="muted small">{hint}</p>
           <div className="modal-actions">
             <button type="button" className="button" onClick={onClose}>

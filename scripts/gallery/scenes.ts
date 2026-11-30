@@ -1782,6 +1782,43 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // "Convert to table" on a spreadsheet card (#790): which sheet, the
+    // header row, keep or replace the file. Nothing is made.
+    id: "sheet-to-table",
+    group: "Dialogs",
+    title: "Spreadsheet card: convert to table",
+    covers: ["components/sheet-to-table.tsx"],
+    steps: async (page, ctx) => {
+      const upload = await ctx.api.post("/api/upload", {
+        headers: { origin: ctx.origin },
+        multipart: {
+          pageId: ctx.ids.documentId,
+          file: {
+            name: "Budget 2026.xlsx",
+            mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            buffer: await excelWorkbook({
+              Expenses: [["Item", "Amount"], ["Rent", "950"], ["Power", "52.5"]],
+              Income: [["Item", "Amount"], ["Salary", "3200"]],
+            }),
+          },
+        },
+      });
+      if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
+      const { url } = await upload.json();
+      await editorWith(page, ctx, `<p>Budget</p><div data-sheet-file="true" data-title="Budget 2026.xlsx"><a href="${url}">Budget 2026.xlsx</a></div><p>End</p>`);
+      const handle = page.getByRole("button", { name: "Block actions: Media · Budget 2026.xlsx", exact: true });
+      if (ctx.phone) {
+        // Phones show the handle of the block with the caret: up onto the card.
+        await editor(page).getByText("End", { exact: true }).click();
+        await page.keyboard.press("Home");
+        await page.keyboard.press("ArrowUp");
+      } else await editor(page).locator(".sheet-block").hover();
+      await handle.click();
+      await page.getByRole("menuitem", { name: "Convert to table", exact: true }).click();
+      await dialog(page, "Convert “Budget 2026.xlsx” to table").getByRole("group", { name: "Which sheet?" }).waitFor({ timeout: 15_000 });
+    },
+  },
+  {
     id: "new-workspace",
     group: "Dialogs",
     title: "New workspace",

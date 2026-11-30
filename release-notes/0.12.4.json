@@ -64,6 +64,13 @@
       "issues": [
         785
       ]
+    },
+    {
+      "de": "Excel- und CSV-Dateien im Dokument werden zur Tabelle: Im Blockmenü der Dateikarte macht „In Tabelle umwandeln“ aus einem Blatt eine eingebettete Tabelle, als Unterseite des Dokuments. Die Datei bleibt darüber stehen oder wird ersetzt – gelöscht wird sie nie.",
+      "en": "Excel and CSV files in a document become tables: in the file card's block menu, Convert to table turns a sheet into an embedded table, kept as a sub-page of the document. The file stays above it or is replaced – it is never deleted.",
+      "issues": [
+        790
+      ]
     }
   ],
   "fixes": [

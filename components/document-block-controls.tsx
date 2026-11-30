@@ -38,6 +38,7 @@ import {
   Sparkle,
   Subtitles,
   SubtitlesSlash,
+  Table,
   ListNumbers,
   Quotes,
   TextHFour,
@@ -101,7 +102,8 @@ import {
   calloutIcon,
   calloutLabels,
 } from "@/lib/callout-types";
-import { Modal } from "./ui";
+import { Modal, deviceOffline, offlineNotice } from "./ui";
+import { isPreviewableSheet } from "@/lib/sheet-files";
 import EmojiPicker from "./emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/lib/text-direction";
 import { BlockMenu, usePhone, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
@@ -288,6 +290,7 @@ export function DocumentBlockControls({
   onCopyLink,
   onTurnIntoPage,
   onAskAi,
+  onSheetToTable,
   comments = false,
 }: {
   editor: Editor | null;
@@ -302,6 +305,8 @@ export function DocumentBlockControls({
   onAskAi?: (from: number, to: number) => void;
   // "Kommentieren" (#238): the editor has inline comments.
   comments?: boolean;
+  // "In Tabelle umwandeln" (#790) for the spreadsheet card at this position.
+  onSheetToTable?: (pos: number) => void;
 }) {
   const t = useT();
   const phone = usePhone();
@@ -1985,6 +1990,20 @@ export function DocumentBlockControls({
         ],
       };
     }
+    // A spreadsheet card (.csv, .xlsx) as an embedded table (#790); not an
+    // .xls, which Flowplan cannot read (its card says "download only").
+    let offlineNote: string | undefined;
+    if (only?.node.type.name === "media" && only.node.attrs.kind === "sheet" && onSheetToTable && editor.isEditable && isPreviewableSheet(String(only.node.attrs.title || ""))) {
+      const offline = deviceOffline();
+      if (offline) offlineNote = offlineNotice();
+      items.push({
+        icon: <Table />,
+        label: t("In Tabelle umwandeln", "Convert to table"),
+        keywords: "convert table database tabelle datenbank umwandeln excel csv",
+        disabled: offline,
+        run: () => onSheetToTable(only.pos),
+      });
+    }
     if (only?.node.type.name === "media") {
       items.push({ icon: <ArrowsOutLineHorizontal />, label: t("Breite", "Width"), view: "width" });
       views.width = {
@@ -2156,7 +2175,7 @@ export function DocumentBlockControls({
       items,
       note: !copyAllowed
         ? t("Verknüpfte Datenbanken lassen sich nur im Arbeitsbereich duplizieren.", "Linked databases can only be duplicated in the workspace.")
-        : undefined,
+        : offlineNote,
     };
     return views;
   }

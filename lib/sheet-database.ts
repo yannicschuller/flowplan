@@ -16,6 +16,11 @@
 //   sheetRecords, lib/database-csv.ts csvImporter) – after the mapping
 //   step that may add properties (lib/import-mapping.ts) – and imports them
 //   with rows.import, which checks the rights to the records as for a CSV.
+// - "In Tabelle umwandeln" on a spreadsheet card in a document (#790,
+//   components/sheet-to-table.tsx): the same request with `parentId`, the
+//   document – the database becomes its sub-page (a journal day's: at the
+//   top of its space), and the browser embeds it at the card through the
+//   editor (a linkedDatabase block in the card's place or below it).
 // - "Datei hochladen …" in "Neue Seite" with the kind "Datenbank"
 //   (POST /api/import/sheet-database): a .csv or .xlsx becomes a new
 //   database where the dialog would have made the page; nothing is kept.
@@ -27,25 +32,31 @@ import { requirePlaintext } from "./e2ee-server";
 import { forEachAsync } from "./each-async";
 import { readableFile, type StoredFile } from "./file-access";
 import { filePagePlace } from "./file-pages";
-import { kindModule, requireModule } from "./instance-modules";
+import { kindModule, pageModule, requireModule } from "./instance-modules";
 import { requireUnlocked } from "./journal-extras";
 import { requireMember, requirePage, spaceRole } from "./permissions";
 import { requireRecordParent } from "./record-pages";
 import { sheetKindOf, type SheetPreview } from "./sheet-files";
 import { readSheet, readStoredSheet, sheetPreviewLimit } from "./sheet-preview";
 import { sheetDatabase } from "./sheet-records";
-import type { Identity, Space, View } from "./types";
+import type { Identity, Page, Space, View } from "./types";
 
-// Where the database of a file's sheet goes, if this person may create a
-// page there: the checks of page.create (lib/api.ts), which runs them again.
-async function databasePlace(user: Identity, file: StoredFile) {
-  const page = await requirePage(user, file.page_id);
+// Whether this person may create a database in the page's space (the
+// checks of page.create, lib/api.ts, which runs them again).
+async function requireDatabaseRights(user: Identity, page: Page) {
   await requireMember(user, page.workspace_id, "editor");
   const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=?", page.space_id, page.workspace_id);
   if (!space || !["editor", "owner"].includes((await spaceRole(user, space)) || "")) throw new HttpError(403, "Kein Zugriff auf Bereich.");
   // The sheet would be read into a space whose content the server must not see.
   await requirePlaintext(page);
   await requireModule(kindModule("database"));
+}
+
+// Where the database of a file's sheet goes, if this person may create a
+// page there: beside the file's page.
+async function databasePlace(user: Identity, file: StoredFile) {
+  const page = await requirePage(user, file.page_id);
+  await requireDatabaseRights(user, page);
   const parentId = page.journal_date ? null : page.parent_id;
   const parentRowId = parentId ? page.parent_row_id || null : null;
   if (parentId) {
@@ -54,6 +65,23 @@ async function databasePlace(user: Identity, file: StoredFile) {
     if (parentRowId) await requireRecordParent(user, parent, parentRowId);
   }
   return { page, parentId, parentRowId };
+}
+
+// "In Tabelle umwandeln" (#790): below the document the card is in, which
+// the browser then writes to (the embed) – so the checks of writing to it
+// (as lib/api.ts write() for table.toDatabase) and of creating a page in
+// its space. A journal day's database goes to the top of its space, as the
+// table's does. The file's own page must be readable (readableFile) and in
+// plaintext too: its cells end up in the database.
+async function documentPlace(user: Identity, file: StoredFile, documentId: string) {
+  const page = await requirePage(user, documentId, true);
+  await requireUnlocked(user, page);
+  if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
+  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
+  await requireModule(pageModule(page));
+  await requireDatabaseRights(user, page);
+  if (file.page_id !== page.id) await requirePlaintext(await requirePage(user, file.page_id));
+  return { page, parentId: page.journal_date ? null : page.id, parentRowId: null };
 }
 
 // Whether "As database" is offered for this file.
@@ -68,17 +96,25 @@ export async function canMakeDatabase(user: Identity, file: StoredFile) {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bodySchema = (input: unknown) => {
-  const b = (input && typeof input === "object" ? input : {}) as { sheet?: unknown; header?: unknown };
+  const b = (input && typeof input === "object" ? input : {}) as { sheet?: unknown; header?: unknown; parentId?: unknown };
   const sheet = Number(b.sheet ?? 0);
-  return { sheet: Number.isInteger(sheet) && sheet >= 0 ? sheet : 0, header: b.header !== false };
+  if (b.parentId !== undefined && b.parentId !== null && (typeof b.parentId !== "string" || !UUID.test(b.parentId)))
+    throw new HttpError(400, "Ungültige Eingabe.");
+  return {
+    sheet: Number.isInteger(sheet) && sheet >= 0 ? sheet : 0,
+    header: b.header !== false,
+    parentId: typeof b.parentId === "string" ? b.parentId.toLowerCase() : null,
+  };
 };
 
-// The shown sheet as a new database: { id, title, rows, fields }.
+// The shown sheet as a new database: { id, title, rows, fields, truncated,
+// view } – beside the file's page, or below the document `parentId` (#790).
 export async function sheetToDatabase(user: Identity, fileId: string, input: unknown) {
-  const { sheet, header } = bodySchema(input);
+  const { sheet, header, parentId } = bodySchema(input);
   const file = await readableFile(user, fileId);
-  const place = await databasePlace(user, file);
+  const place = parentId ? await documentPlace(user, file, parentId) : await databasePlace(user, file);
   // Read before the transaction: unpacking a workbook takes a moment.
   const preview = await readStoredSheet(file, sheet);
   return await createSheetDatabase(
@@ -122,7 +158,7 @@ async function createSheetDatabase(
     await forEachAsync(converted.rows, async (cells, i) =>
       await run("INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)", id(), created, JSON.stringify(cells), now + i, user.id, user.id),
     );
-    return { id: created, title, rows: converted.rows.length, fields: converted.fields.length, truncated: preview.truncated };
+    return { id: created, title, rows: converted.rows.length, fields: converted.fields.length, truncated: preview.truncated, view };
   }, user);
 }
 
