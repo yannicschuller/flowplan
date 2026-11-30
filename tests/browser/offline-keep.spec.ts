@@ -74,7 +74,10 @@ test("offline settings: budget, persistent storage, storage per space and keepin
   await page.getByRole("menuitemcheckbox", { name: /Offline behalten/ }).click();
   await expect.poll(cached, { timeout: 120_000 }).not.toContain(rowKey);
   expect((await marker()).keep).toEqual([]);
-  expect((await marker()).released || []).toEqual([]);
+  // The refresh drops the record first and writes the marker – without the
+  // handled release – only at its end (after the files and the storage per
+  // space), so the record can be gone while that run is still going.
+  await expect.poll(async () => (await marker()).released || [], { timeout: 60_000 }).toEqual([]);
 
   await page.goto("/#settings/devices");
   await page.getByRole("button", { name: "Offline-Kopien entfernen" }).click();
