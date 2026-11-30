@@ -28,6 +28,11 @@ async function setup(page: Page, title: string) {
   return { id: created.id as string, command, upload, read };
 }
 const box = async (page: Page, selector: string, index: number) => (await page.locator(selector).nth(index).boundingBox())!;
+// Whether a PDF card's preview is drawn at its size. A canvas is 300 px wide
+// before anything is drawn on it, so its width alone says nothing; the
+// drawing sets the page's aspect ratio (components/pdf-viewer.tsx
+// renderPage), and with it the card's final height.
+const drawn = (canvas: HTMLCanvasElement) => canvas.style.aspectRatio !== "" && canvas.getBoundingClientRect().height > 0;
 
 test("columns from the slash menu with a PDF in each: resized, kept after a reload, stacked on phones", async ({ page }, info) => {
   test.setTimeout(120_000);
@@ -65,7 +70,7 @@ test("columns from the slash menu with a PDF in each: resized, kept after a relo
   await expect(columns.locator(".editor-column").nth(0)).toContainText("Angebot");
   await expect(columns.locator(".editor-column").nth(1)).toContainText("Rechnung");
   const cards = ".editor-columns .pdf-block";
-  for (const i of [0, 1]) await expect.poll(() => page.locator(cards).nth(i).locator("canvas").evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(100);
+  for (const i of [0, 1]) await expect.poll(() => page.locator(cards).nth(i).locator("canvas").evaluate(drawn), { timeout: 15_000 }).toBe(true);
   // Every column keeps a line to write in below its PDF.
   for (const i of [0, 1]) await expect(columns.locator(".editor-column").nth(i).locator(":scope > p").last()).toBeVisible();
   const handle = columns.locator(".editor-columns-resize");
@@ -149,13 +154,21 @@ test("a PDF dropped at the edge of another PDF goes beside it", async ({ page },
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   const cards = editor.locator(".pdf-block");
   await expect(cards).toHaveCount(2, { timeout: 20_000 });
-  for (const i of [0, 1]) await expect.poll(() => cards.nth(i).locator("canvas").evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(100);
+  for (const i of [0, 1]) await expect.poll(() => cards.nth(i).locator("canvas").evaluate(drawn), { timeout: 15_000 }).toBe(true);
   // One below the other at first.
   const [a, b] = [(await cards.nth(0).boundingBox())!, (await cards.nth(1).boundingBox())!];
   expect(b.y).toBeGreaterThan(a.y + a.height - 1);
   await cards.nth(1).hover();
   const handle = page.getByRole("button", { name: "Blockaktionen: Medium · Rechnung.pdf", exact: true });
   await expect(handle).toBeVisible();
+  // The handles follow the drawn previews a frame later: the press must
+  // land on the handle where it is, beside the second card's top.
+  await expect
+    .poll(async () => {
+      const [h, card] = [(await handle.boundingBox())!, (await cards.nth(1).boundingBox())!];
+      return Math.abs(h.y - card.y) < 16;
+    })
+    .toBe(true);
   const from = (await handle.boundingBox())!;
   // The first PDF's block is as wide as the text: its right edge.
   const target = (await editor.locator(".pdf-block").first().boundingBox())!;
