@@ -44245,26 +44245,3 @@ td > span > .required-missing:only-child {
 .media-library .media-upload {
   margin-top: 12px;
 }
-
-/* "#debug-taps" (lib/tap-debug.ts): what a tap really hit, for a few
-   seconds at the top, above everything, never in the way of a tap. */
-.tap-debug {
-  position: fixed;
-  top: calc(8px + env(safe-area-inset-top, 0px));
-  left: 8px;
-  right: 8px;
-  z-index: 2147483647;
-  display: none;
-  max-height: 45vh;
-  overflow: hidden;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgb(0 0 0 / 0.85);
-  color: #fff;
-  font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  white-space: pre-wrap;
-  pointer-events: none;
-}
-.tap-debug.visible {
-  display: block;
-}

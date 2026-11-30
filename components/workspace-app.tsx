@@ -570,33 +570,6 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (e2eBuild) (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders = ((window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? 0) + 1;
   });
-  // "#debug-taps" in the address: show what each tap really hits (lib/tap-
-  // debug.ts) – for taps that go nowhere on one device only. Loaded only
-  // when asked for.
-  useEffect(() => {
-    let stop: (() => void) | null = null;
-    let cancelled = false;
-    const check = () => {
-      const wanted = /debug-taps/.test(location.hash) || (() => { try { return sessionStorage.getItem("flowplan:debug-taps") === "1"; } catch { return false; } })();
-      if (!wanted && !stop) return;
-      void import("@/lib/tap-debug").then(({ tapDebugWanted, startTapDebug }) => {
-        if (cancelled) return;
-        const on = tapDebugWanted();
-        if (on && !stop) stop = startTapDebug();
-        else if (!on && stop) {
-          stop();
-          stop = null;
-        }
-      });
-    };
-    check();
-    window.addEventListener("hashchange", check);
-    return () => {
-      cancelled = true;
-      window.removeEventListener("hashchange", check);
-      stop?.();
-    };
-  }, []);
   // The open page's save state: a store of its own, shown by
   // SaveStatusBadge only (components/save-status-badge.tsx).
   const saveStatus = useSaveStatusStore("Gespeichert");
