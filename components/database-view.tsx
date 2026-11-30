@@ -4076,8 +4076,8 @@ function DatabaseViewBody({
           {editable && (
             <>
               <button
-                title={t("CSV, Excel oder Markdown importieren", "Import CSV, Excel or Markdown")}
-                aria-label={t("CSV, Excel oder Markdown importieren", "Import CSV, Excel or Markdown")}
+                title={t("CSV, Excel, Numbers oder Markdown importieren", "Import CSV, Excel, Numbers or Markdown")}
+                aria-label={t("CSV, Excel, Numbers oder Markdown importieren", "Import CSV, Excel, Numbers or Markdown")}
                 onClick={() => importRef.current?.click()}
               >
                 <UploadSimple size={17} />
@@ -5019,7 +5019,7 @@ function DatabaseViewBody({
       </>)}
       <input
         type="file"
-        accept=".csv,.xlsx,.md,.markdown,.zip"
+        accept=".csv,.xlsx,.numbers,.md,.markdown,.zip"
         multiple
         hidden
         ref={importRef}
@@ -5027,9 +5027,9 @@ function DatabaseViewBody({
           const picked = [...(e.target.files || [])];
           const f = picked[0];
           if (!f) return;
-          // An Excel workbook (#779): read on the server, a sheet chosen,
-          // then imported like a CSV (importCsvRows).
-          if (/\.xlsx$/i.test(f.name)) {
+          // An Excel workbook (#779) or Numbers file: read on the server, a
+          // sheet chosen, then imported like a CSV (importCsvRows).
+          if (/\.(xlsx|numbers)$/i.test(f.name)) {
             setSheetFile(f);
             e.target.value = "";
             return;

@@ -1,13 +1,13 @@
 // Spreadsheet cells as database records (#779): the rows of one sheet of an
-// .xlsx (or .csv) file as the spreadsheet preview reads them
-// (lib/sheet-preview.ts, lib/sheet-xlsx.ts – at most 5,000 rows and 200
-// columns, dates as ISO, formulas' cached values) in the shapes the two ways
-// in take. Client-safe and pure.
+// .xlsx or .numbers (or .csv) file as the spreadsheet preview reads them
+// (lib/sheet-preview.ts, lib/sheet-xlsx.ts, lib/sheet-numbers.ts – at most
+// 5,000 rows and 200 columns, dates as ISO, formulas' cached values) in the
+// shapes the two ways in take. Client-safe and pure.
 //
-// - sheetRecords: the database import ("Import CSV, Excel or Markdown",
-//   components/database-view.tsx) – rows by column name, exactly what
-//   parseCsvFile (lib/database-csv.ts) gives, for the same csvImporter and
-//   rows.import that a CSV goes through.
+// - sheetRecords: the database import ("Import CSV, Excel, Numbers or
+//   Markdown", components/database-view.tsx) – rows by column name,
+//   exactly what parseCsvFile (lib/database-csv.ts) gives, for the same
+//   csvImporter and rows.import that a CSV goes through.
 // - sheetDatabase: "As database" in the spreadsheet viewer
 //   (lib/sheet-database.ts) – a new database with the properties typed by
 //   their values, as "Convert to database" makes one from a document's

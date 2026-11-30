@@ -48,6 +48,13 @@ async function extract(file: { id: string; name: string; mime: string }) {
       status: "ok",
     };
   }
+  // Apple Numbers (#790): the cells of every sheet, read like the
+  // spreadsheet preview (lib/sheet-numbers.ts, with its caps).
+  if (/\.numbers$/i.test(file.name.trim())) {
+    if (size > MAX_PDF_BYTES) return { text: "", status: "too-large" };
+    const { numbersText } = await import("./sheet-numbers");
+    return { text: await withTimeout(numbersText(readFileSync(path), MAX_PDF_TEXT)), status: "ok" };
+  }
   if (IMAGE_TYPES.includes(file.mime)) {
     if (!ocrEnabled()) return { text: "", status: "skipped" };
     if (size > MAX_IMAGE_BYTES) return { text: "", status: "too-large" };
@@ -73,14 +80,15 @@ async function extract(file: { id: string; name: string; mime: string }) {
     status: pages.length ? "ocr" : "ok",
   };
 }
-// Extracts text of PDFs, Office files and images without a stored result;
+// Extracts text of PDFs, Office and Numbers files and images without a stored result;
 // failures are stored too, so a broken file is not retried on every run.
 export async function extractPendingFileTexts(limit = 5) {
   const pending = await all<{ id: string; name: string; mime: string }>(
     `SELECT f.id,f.name,f.mime FROM files f LEFT JOIN file_texts t ON t.file_id=f.id
      WHERE t.file_id IS NULL AND f.deleted_at IS NULL AND (f.mime IN (${["application/pdf", ...IMAGE_TYPES, ...officeMimes].map(() => "?").join(",")})
        OR lower(f.name) LIKE '%.docx' OR lower(f.name) LIKE '%.xlsx' OR lower(f.name) LIKE '%.pptx'
-       OR lower(f.name) LIKE '%.odt' OR lower(f.name) LIKE '%.ods' OR lower(f.name) LIKE '%.odp')
+       OR lower(f.name) LIKE '%.odt' OR lower(f.name) LIKE '%.ods' OR lower(f.name) LIKE '%.odp'
+       OR lower(f.name) LIKE '%.numbers')
      LIMIT ?`,
     "application/pdf",
     ...IMAGE_TYPES,

@@ -2009,7 +2009,8 @@ async function handlePOST(
         });
       return NextResponse.json(data.get("dryRun") === "1" ? (await records()) : await trackJob(user, "import", files[0].name, records));
     }
-    // An Excel workbook for a database's import (#779, lib/sheet-database.ts):
+    // An Excel workbook or Numbers file for a database's import (#779,
+    // lib/sheet-database.ts):
     // the cells of one sheet (`sheet`, the first by default) and the names
     // of all; the browser imports them like a CSV. Nothing is kept.
     if (path.length === 3 && path[0] === "pages" && path[2] === "import-sheet") {
@@ -2022,7 +2023,7 @@ async function handlePOST(
         { headers: { "Cache-Control": "no-store" } },
       );
     }
-    // A .csv or .xlsx as a new database ("Neue Seite", kind "Datenbank",
+    // A .csv, .xlsx or .numbers as a new database ("Neue Seite", kind "Datenbank",
     // "Datei hochladen …"; #779, lib/sheet-database.ts): in the space,
     // below `parentId`; a workbook with several sheets and no `sheet`
     // answers with their names. Nothing of the file is kept.

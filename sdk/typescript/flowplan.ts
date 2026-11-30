@@ -4722,7 +4722,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/pages/${encodeURIComponent(pageId)}/linked/${encodeURIComponent(databaseId)}`, {}, options);
   }
 
-  /** Make a new database from a CSV file or Excel workbook — A `.csv` or `.xlsx` file (up to 20 MB) as a new database in space `spaceId`, below page `parentId` if given – as "Upload file…" in the new page dialog does with the kind Database. The first row names the properties, the first column is the title, the other columns are typed by their values (number, date, checkbox, URL, else text); at most 5,000 rows and 200 columns are read. A workbook with several sheets and no `sheet` (from 0) answers with the names of its visible sheets (`sheets`) and makes nothing. Needs the right to create pages there; not in encrypted spaces and not with an API token. Nothing of the file is kept. (POST /api/import/sheet-database) */
+  /** Make a new database from a CSV file, Excel workbook or Numbers file — A `.csv`, `.xlsx` or `.numbers` (Apple Numbers) file (up to 20 MB) as a new database in space `spaceId`, below page `parentId` if given – as "Upload file…" in the new page dialog does with the kind Database. The first row names the properties, the first column is the title, the other columns are typed by their values (number, date, checkbox, URL, else text); at most 5,000 rows and 200 columns are read. A workbook with several sheets and no `sheet` (from 0) answers with the names of its visible sheets (`sheets`) and makes nothing. Needs the right to create pages there; not in encrypted spaces and not with an API token. Nothing of the file is kept. (POST /api/import/sheet-database) */
   async importSheetDatabase(form: {
     file: Blob;
     spaceId: string;
@@ -4732,7 +4732,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/import/sheet-database`, { form }, options);
   }
 
-  /** Read an Excel workbook for a database's import — An `.xlsx` file (up to 20 MB) for the database the person may change: the names of its visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as text, as the spreadsheet preview gives them. Nothing is kept; the records are then imported with `rows.import`, the first row naming the properties. (POST /api/pages/{pageId}/import-sheet) */
+  /** Read an Excel workbook or Numbers file for a database's import — An `.xlsx` or `.numbers` (Apple Numbers) file (up to 20 MB) for the database the person may change: the names of its visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as text, as the spreadsheet preview gives them. Nothing is kept; the records are then imported with `rows.import`, the first row naming the properties. (POST /api/pages/{pageId}/import-sheet) */
   async importSheetCells(pageId: string, form: {
     file: Blob;
     sheet?: string;
@@ -5059,9 +5059,9 @@ export class FlowplanClient {
     return this.request("GET", `/api/files/${encodeURIComponent(fileId)}/html`, {}, options);
   }
 
-  /** Cells of a spreadsheet file — The same access as the download. Only files named `.csv` or `.xlsx`, up to 20 MB (larger: 413; `.xls` and other files: 415; an unreadable file: 422). The names of the workbook's visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as the text the spreadsheet shows: numbers as stored, numbers with a date format as ISO dates, booleans as TRUE/FALSE, formulas as their saved value; `truncated` says more was left out. A CSV's delimiter is guessed; its encoding is UTF-8 (with or without byte order mark), UTF-16 with one, else Windows-1252. (GET /api/files/{fileId}/sheet) */
+  /** Cells of a spreadsheet file — The same access as the download. Only files named `.csv`, `.xlsx` or `.numbers` (Apple Numbers), up to 20 MB (larger: 413; `.xls` and other files: 415; an unreadable file: 422). The names of the workbook's visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as the text the spreadsheet shows: numbers as stored, numbers with a date format as ISO dates, booleans as TRUE/FALSE, formulas as their saved value (in a Numbers file each table is a sheet of its own, dates are ISO dates); `truncated` says more was left out. A CSV's delimiter is guessed; its encoding is UTF-8 (with or without byte order mark), UTF-16 with one, else Windows-1252. (GET /api/files/{fileId}/sheet) */
   async sheetPreview(fileId: string, query?: { sheet?: number }, options?: RequestOptions): Promise<{
-    kind: "csv" | "xlsx";
+    kind: "csv" | "xlsx" | "numbers";
     sheets: string[];
     sheet: number;
     rows: string[][];
@@ -5077,7 +5077,7 @@ export class FlowplanClient {
     asDatabase?: boolean;
   }> {
     return this.json<{
-    kind: "csv" | "xlsx";
+    kind: "csv" | "xlsx" | "numbers";
     sheets: string[];
     sheet: number;
     rows: string[][];
@@ -5094,7 +5094,7 @@ export class FlowplanClient {
   }>("GET", `/api/files/${encodeURIComponent(fileId)}/sheet`, { query }, options);
   }
 
-  /** A sheet of a spreadsheet file as a new database — In the browser (API tokens are refused). The sheet `sheet` (from 0) of a `.csv` or `.xlsx` file, read like the preview (the first 5,000 rows and 200 columns), becomes a database beside the page the file is in (a journal day's file: at the top of its space), with the rights of creating a page there. With `parentId` ("Convert to table" on the file's card) it becomes a sub-page of that document instead (a journal day's: at the top of its space), with the rights of changing the document and of creating a page in its space; the browser then embeds it in the document. The first row names the properties unless `header` is false; the first column is the title, the others are typed by their values (number, date, checkbox, URL, else text). The file stays unchanged. (POST /api/files/{fileId}/sheet) */
+  /** A sheet of a spreadsheet file as a new database — In the browser (API tokens are refused). The sheet `sheet` (from 0) of a `.csv`, `.xlsx` or `.numbers` file, read like the preview (the first 5,000 rows and 200 columns), becomes a database beside the page the file is in (a journal day's file: at the top of its space), with the rights of creating a page there. With `parentId` ("Convert to table" on the file's card) it becomes a sub-page of that document instead (a journal day's: at the top of its space), with the rights of changing the document and of creating a page in its space; the browser then embeds it in the document. The first row names the properties unless `header` is false; the first column is the title, the others are typed by their values (number, date, checkbox, URL, else text). The file stays unchanged. (POST /api/files/{fileId}/sheet) */
   async sheetToDatabase(fileId: string, body: {
     sheet?: number;
     header?: boolean;

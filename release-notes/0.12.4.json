@@ -41,6 +41,13 @@
       "issues": [
         788
       ]
+    },
+    {
+      "de": "Apple-Numbers-Dateien (.numbers) gehen jetzt überall, wo Excel geht: die Vorschau im Dokument, „Als Datenbank“, „In Tabelle umwandeln“, der Import in eine Datenbank und „Neue Seite“ mit „Datenbank“ und „Datei hochladen …“. Auch die Suche findet ihren Inhalt.",
+      "en": "Apple Numbers files (.numbers) now work wherever Excel does: the preview in a document, As database, Convert to table, the import into a database and Upload file… in New page with Database. Search finds their content too.",
+      "issues": [
+        790
+      ]
     }
   ],
   "features": [

@@ -1,4 +1,4 @@
-// The spreadsheet preview of an uploaded .csv/.xlsx file (#402,
+// The spreadsheet preview of an uploaded .csv/.xlsx/.numbers file (#402,
 // lib/sheet-preview.ts): its sheets and the cells of one as JSON for the
 // read-only viewer. The same checks as its download (GET /api/files/<id>,
 // lib/file-access.ts).

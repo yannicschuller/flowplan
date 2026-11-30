@@ -1,8 +1,8 @@
 "use client";
 // A spreadsheet in a document (#402): the card of the 3D and HTML files
-// (components/pdf-node.tsx) with a table icon. A .csv or .xlsx opens the
-// read-only viewer (components/sheet-viewer.tsx); an old .xls is only
-// downloaded, which the card says.
+// (components/pdf-node.tsx) with a table icon. A .csv, .xlsx or .numbers
+// (#790) opens the read-only viewer (components/sheet-viewer.tsx); an old
+// .xls is only downloaded, which the card says.
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 import { FileCsv, FileXls } from "@phosphor-icons/react";
 import { sheetKindOf } from "@/lib/sheet-files";

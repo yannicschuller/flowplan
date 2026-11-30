@@ -52,7 +52,7 @@ export function useFilePageUploads({
   onCreated: (page: CreatedFilePage) => void;
   onOpen: (pageId: string) => void;
   // Picked for a database ("Neue Seite", kind "Datenbank", #779): the
-  // .csv and .xlsx files, which become databases instead of pages.
+  // .csv, .xlsx and .numbers files, which become databases instead of pages.
   onSheets?: (files: File[], place: FilePagePlace) => void;
 }) {
   const t = useT();
@@ -130,7 +130,7 @@ export function useFilePageUploads({
           const place = target.current;
           if (place && files.length) {
             const { databases, ...where } = place;
-            const tables = databases && sheets.current ? files.filter((f) => /\.(csv|xlsx)$/i.test(f.name.trim())) : [];
+            const tables = databases && sheets.current ? files.filter((f) => /\.(csv|xlsx|numbers)$/i.test(f.name.trim())) : [];
             if (tables.length) sheets.current!(tables, where);
             upload(files.filter((f) => !tables.includes(f)), where);
           }

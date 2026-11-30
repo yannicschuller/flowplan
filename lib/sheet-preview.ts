@@ -1,5 +1,5 @@
-// The spreadsheet preview (#402): the cells of an uploaded .csv or .xlsx
-// file as JSON for the read-only viewer (components/sheet-viewer-dialog.tsx)
+// The spreadsheet preview (#402): the cells of an uploaded .csv, .xlsx or
+// .numbers (#790, lib/sheet-numbers.ts) file as JSON for the read-only viewer (components/sheet-viewer-dialog.tsx)
 // – the sheets' names and, of one sheet, the first SHEET_MAX_ROWS rows and
 // SHEET_MAX_COLUMNS columns as the text a spreadsheet shows. Nothing of the
 // file is served as it is, nothing calculated. An old binary Excel file
@@ -13,6 +13,8 @@ import { ct } from "./content-locale";
 import { localUpload, uploadPath } from "./storage";
 import { SHEET_MAX_COLUMNS, SHEET_MAX_ROWS, SHEET_PREVIEW_LIMIT, sheetKindOf, type SheetPreview } from "./sheet-files";
 import { readXlsx } from "./sheet-xlsx";
+// SheetJS only when a Numbers file is read.
+const readNumbers = async (bytes: Buffer, sheet: number) => (await import("./sheet-numbers")).readNumbers(bytes, sheet);
 
 // The largest file the preview reads: FLOWPLAN_SHEET_PREVIEW_MB, default
 // 20 MB, at most 100 MB – the whole file is read into memory.
@@ -74,6 +76,7 @@ export async function readSheet(bytes: Buffer, name: string, sheet = 0): Promise
     return { kind, sheets: [""], sheet: 0, ...csvRows(text, limits), limits, encoding };
   }
   if (kind === "xlsx") return { kind, ...(await readXlsx(bytes, sheet)), limits };
+  if (kind === "numbers") return { kind, ...(await readNumbers(bytes, sheet)), limits };
   throw notPreviewable(name);
 }
 const notPreviewable = (name: string) =>
@@ -88,7 +91,7 @@ const notPreviewable = (name: string) =>
 export async function readStoredSheet(file: { id: string; name: string }, sheet = 0) {
   const kind = sheetKindOf(file.name);
   // Refused before the file is read.
-  if (kind !== "csv" && kind !== "xlsx") throw notPreviewable(file.name);
+  if (kind !== "csv" && kind !== "xlsx" && kind !== "numbers") throw notPreviewable(file.name);
   let handle;
   try {
     handle = await open((await localUpload(file.id)) ?? uploadPath(file.id), "r");
