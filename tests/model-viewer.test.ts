@@ -20,7 +20,29 @@ import {
   modelUnit,
   modelUploadMime,
 } from "../lib/model-formats";
-import { boxCenter, boxRadius, boxSize, fitDistance, formatBox, formatLength, measureDistance, roundLength, screenScale, viewDirection, zoomDistance, type Vec3 } from "../lib/model-geometry";
+import {
+  FACE_VIEWS,
+  VIEW_KEYS,
+  boxCenter,
+  boxRadius,
+  boxSize,
+  cubeDirection,
+  cubeMatrix,
+  cubeViewName,
+  dimensionLines,
+  dimensionSide,
+  fitDistance,
+  formatBox,
+  formatLength,
+  measureDistance,
+  orbitDirection,
+  roundLength,
+  screenScale,
+  viewDirection,
+  zoomDistance,
+  type CubeKey,
+  type Vec3,
+} from "../lib/model-geometry";
 import { uploadMime } from "../lib/upload-safety";
 import { stepBox, stlCube } from "./helpers/model-fixtures";
 
@@ -156,6 +178,195 @@ test("standard views: front, top, side and isometric for Z-up and Y-up models", 
       const d = viewDirection(view, up);
       assert.equal(d.from[0] * d.up[0] + d.from[1] * d.up[1] + d.from[2] * d.up[2], 0, `${view} ${up}`);
     }
+});
+
+// The view cube (#791).
+const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const near = (a: number[], b: number[], eps = 1e-6) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < eps);
+
+test("view cube: the six faces, back, left and bottom included, per up axis", () => {
+  // Z-up (STL, 3MF, STEP, IGES): front at −Y, top +Z.
+  assert.deepEqual(viewDirection("back", "z"), { from: [0, 1, 0], up: [0, 0, 1] });
+  assert.deepEqual(viewDirection("left", "z"), { from: [-1, 0, 0], up: [0, 0, 1] });
+  // From below the front is at the top of the screen (tilting the front view up).
+  assert.deepEqual(viewDirection("bottom", "z"), { from: [0, 0, -1], up: [0, -1, 0] });
+  // Y-up (glTF, OBJ): front at +Z, top +Y.
+  assert.deepEqual(viewDirection("back", "y"), { from: [0, 0, -1], up: [0, 1, 0] });
+  assert.deepEqual(viewDirection("left", "y"), { from: [-1, 0, 0], up: [0, 1, 0] });
+  assert.deepEqual(viewDirection("right", "y"), { from: [1, 0, 0], up: [0, 1, 0] });
+  assert.deepEqual(viewDirection("bottom", "y"), { from: [0, -1, 0], up: [0, 0, 1] });
+  // Opposite faces look from opposite sides; up on the screen is
+  // perpendicular to the direction for every face.
+  for (const up of ["y", "z"] as const) {
+    for (const [a, b] of [["front", "back"], ["left", "right"], ["top", "bottom"]] as const)
+      assert.ok(near(viewDirection(a, up).from, viewDirection(b, up).from.map((v) => -v)), `${a}/${b} ${up}`);
+    for (const view of FACE_VIEWS) {
+      const d = viewDirection(view, up);
+      assert.equal(dot3(d.from, d.up), 0, `${view} ${up}`);
+    }
+  }
+});
+
+test("view cube: edges and corners look from between their faces", () => {
+  const s = 1 / Math.sqrt(3),
+    h = Math.SQRT1_2;
+  // The corner front-right-top is the isometric view.
+  assert.equal(cubeViewName([1, 1, 1]), "iso");
+  assert.equal(cubeViewName([0, 0, 1]), "top");
+  assert.equal(cubeViewName([1, 1, 0]), "front-right");
+  assert.equal(cubeViewName([-1, -1, -1]), "back-left-bottom");
+  assert.equal(cubeViewName([0, -1, 1]), "back-top");
+  // Z-up: the corner back-left-bottom from (−1, +1, −1), up is +Z.
+  const corner = cubeDirection([-1, -1, -1], "z");
+  assert.ok(near(corner.from, [-s, s, -s]));
+  assert.deepEqual(corner.up, [0, 0, 1]);
+  // Y-up: the edge front-top from (0, +1, +1).
+  assert.ok(near(cubeDirection([0, 1, 1], "y").from, [0, h, h]));
+  assert.ok(near(cubeDirection([1, 0, -1], "y").from, [h, -h, 0]));
+  // All 26 directions are unit vectors and distinct.
+  for (const up of ["y", "z"] as const) {
+    const seen = new Set<string>();
+    for (const r of [-1, 0, 1])
+      for (const f of [-1, 0, 1])
+        for (const u of [-1, 0, 1]) {
+          if (!r && !f && !u) continue;
+          const { from } = cubeDirection([r, f, u], up);
+          assert.ok(Math.abs(Math.hypot(...from) - 1) < 1e-9);
+          seen.add(from.map((v) => v.toFixed(4)).join());
+          seen.add(cubeViewName([r, f, u]));
+        }
+    assert.equal(seen.size, 52);
+  }
+});
+
+test("view cube: the cube shows the face the camera looks at, upright", () => {
+  // The camera's rotation (world → view rows: right, up, towards the
+  // viewer) for a cube direction, as three.js's lookAt builds it.
+  const rotation = (key: CubeKey, up: "y" | "z") => {
+    const d = cubeDirection(key, up);
+    const z = d.from;
+    const x = cross3(d.up, z);
+    const lx = Math.hypot(...x);
+    const xn = x.map((v) => v / lx) as Vec3;
+    const y = cross3(z, xn);
+    return [...xn, ...y, ...z];
+  };
+  // The front view of a Z-up model shows the cube as it is.
+  assert.deepEqual(cubeMatrix(rotation([0, 1, 0], "z"), "z"), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  assert.deepEqual(cubeMatrix(rotation([0, 1, 0], "y"), "y"), [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+  // For every direction: the cube's matching point (x right, y down, z
+  // front in the cube's CSS axes) faces the viewer (CSS +z).
+  const apply = (m: number[], v: Vec3): Vec3 => [0, 1, 2].map((i) => m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2]) as Vec3;
+  for (const up of ["y", "z"] as const)
+    for (const view of [...FACE_VIEWS, "iso"] as const) {
+      const key = VIEW_KEYS[view];
+      const m = cubeMatrix(rotation(key, up), up);
+      const local: Vec3 = [key[0], -key[2], key[1]];
+      const seen = apply(m, local);
+      const length = Math.hypot(...local);
+      assert.ok(near(seen, [0, 0, length], 1e-4), `${view} ${up}: ${seen}`);
+      // Top: the back edge at the top of the screen (CSS −y).
+      if (view === "top") assert.ok(near(apply(m, [0, 0, -1]), [0, -1, 0], 1e-4), `top ${up}`);
+      if (view === "bottom") assert.ok(near(apply(m, [0, 0, 1]), [0, -1, 0], 1e-4), `bottom ${up}`);
+    }
+});
+
+test("view cube: turning to a view goes round the model, not through it", () => {
+  for (const up of ["y", "z"] as const) {
+    const front = viewDirection("front", up).from;
+    const back = viewDirection("back", up).from;
+    const topUp = viewDirection("top", up).from;
+    // Ends where it starts and where it is going.
+    assert.ok(near(orbitDirection(front, back, 0, up), front));
+    assert.ok(near(orbitDirection(front, back, 1, up), back));
+    // Front to back: halfway it looks from a side, level (not from the top).
+    const half = orbitDirection(front, back, 0.5, up);
+    assert.ok(Math.abs(dot3(half, topUp)) < 1e-9);
+    assert.ok(Math.abs(Math.abs(dot3(half, viewDirection("right", up).from)) - 1) < 1e-9);
+    // Every step is a unit vector.
+    for (const t of [0.1, 0.33, 0.8]) assert.ok(Math.abs(Math.hypot(...orbitDirection(front, viewDirection("iso", up).from, t, up)) - 1) < 1e-9);
+    // Top to bottom passes the side it was turned to, never the centre.
+    const fromTop = orbitDirection(topUp, viewDirection("bottom", up).from, 0.5, up);
+    assert.ok(Math.abs(Math.hypot(...fromTop) - 1) < 1e-9);
+    assert.ok(Math.abs(dot3(fromTop, topUp)) < 1e-9);
+  }
+});
+
+test("dimension lines: width, depth and height outside the box, with arrows, per up axis", () => {
+  // Z-up: 30 wide (X), 20 deep (Y), 10 high (Z); the front at −Y.
+  const z = dimensionLines([-10, 0, 5], [20, 20, 15], "z");
+  assert.deepEqual(
+    z.map((l) => [l.axis, l.value]),
+    [
+      ["width", 30],
+      ["depth", 20],
+      ["height", 10],
+    ],
+  );
+  const gap = 30 * 0.12;
+  const [width, depth, height] = z;
+  // Width: along the bottom front edge, moved out to the front (−Y).
+  assert.ok(near(width.from, [-10, -gap, 5]));
+  assert.ok(near(width.to, [20, -gap, 5]));
+  assert.ok(near(width.label, [5, -gap, 5]));
+  // Depth: along the bottom right edge, moved out to the right (+X).
+  assert.ok(near(depth.from, [20 + gap, 0, 5]));
+  assert.ok(near(depth.to, [20 + gap, 20, 5]));
+  // Height: up the front left edge, moved out to the left (−X).
+  assert.ok(near(height.from, [-10 - gap, 0, 5]));
+  assert.ok(near(height.to, [-10 - gap, 0, 15]));
+  for (const line of z) {
+    // Two extension lines, the line and four arrow strokes.
+    assert.equal(line.segments.length, 7);
+    // The line is as long as the edge.
+    assert.ok(Math.abs(Math.hypot(...line.to.map((v, i) => v - line.from[i])) - line.value) < 1e-9);
+    // Each extension line starts on the box.
+    for (const [a] of line.segments.slice(0, 2)) assert.ok(a[0] >= -10 - 1e-9 && a[0] <= 20 + 1e-9 && a[1] >= -1e-9 && a[1] <= 20 + 1e-9 && a[2] >= 5 - 1e-9 && a[2] <= 15 + 1e-9);
+    // The arrowheads start at the ends of the line and point inwards from there.
+    const [, , , a1, , b1] = line.segments;
+    assert.ok(near(a1[0], line.from) && near(b1[0], line.to));
+  }
+  // Y-up: height along Y, depth along Z with the front at +Z.
+  const y = dimensionLines([0, 0, 0], [4, 6, 2], "y");
+  assert.deepEqual(
+    y.map((l) => [l.axis, l.value]),
+    [
+      ["width", 4],
+      ["depth", 2],
+      ["height", 6],
+    ],
+  );
+  const g = 6 * 0.12;
+  assert.ok(near(y[0].from, [0, 0, 2 + g]));
+  assert.ok(near(y[0].to, [4, 0, 2 + g]));
+  assert.ok(near(y[2].from, [-g, 0, 2]));
+  assert.ok(near(y[2].to, [-g, 6, 2]));
+  // The lines move to the edges the camera sees. From the left (Z-up):
+  // the depth on the left, the height at the back of the left side, moved
+  // out to the back.
+  const left = dimensionSide(viewDirection("left", "z").from, "z");
+  assert.deepEqual(left, { right: -1, front: 1, frontish: false });
+  const fromLeft = dimensionLines([-10, 0, 5], [20, 20, 15], "z", left);
+  assert.ok(near(fromLeft[1].from, [-10 - gap, 0, 5]));
+  assert.ok(near(fromLeft[2].from, [-10, 20 + gap, 5]));
+  assert.ok(near(fromLeft[2].to, [-10, 20 + gap, 15]));
+  // From the back right: the width along the back edge, moved out to the back.
+  const back = dimensionSide(cubeDirection([1, -1, 1], "z").from, "z");
+  assert.deepEqual(back, { right: 1, front: -1, frontish: true });
+  assert.ok(near(dimensionLines([-10, 0, 5], [20, 20, 15], "z", back)[0].from, [-10, 20 + gap, 5]));
+  // The isometric view keeps the lines in front and on the right.
+  assert.deepEqual(dimensionSide(viewDirection("iso", "y").from, "y"), { right: 1, front: 1, frontish: true });
+  // A flat model has no height line.
+  assert.deepEqual(
+    dimensionLines([0, 0, 0], [10, 10, 0], "z").map((l) => l.axis),
+    ["width", "depth"],
+  );
+  // The labels read as the bar below does: the same rounding and locale.
+  const size = boxSize([0, 0, 0], [12.345, 20, 0.5]);
+  const labels = dimensionLines([0, 0, 0], [12.345, 20, 0.5], "z").map((l) => formatLength(l.value, "mm", "de"));
+  assert.deepEqual(labels, ["12,3 mm", "20 mm", "0,5 mm"]);
+  assert.equal(formatBox(size, "mm", "de"), "12,3 × 20 × 0,5 mm");
 });
 
 test("fitting: the whole model in the view, also on a narrow phone screen", () => {

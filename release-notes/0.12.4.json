@@ -71,6 +71,13 @@
       "issues": [
         790
       ]
+    },
+    {
+      "de": "Der 3D-Viewer hat einen Ansichtswürfel: Ein Klick auf Fläche, Kante oder Ecke dreht das Modell dorthin, auch nach hinten, links und unten; per Tastatur über „Ansicht“ oder 1–6. „Maße“ zeichnet Breite, Tiefe und Höhe als Maßlinien mit Werten ans Modell.",
+      "en": "The 3D viewer has a view cube: click a face, edge or corner to turn the model there, back, left and bottom included; from the keyboard via View or 1–6. Dimensions draws width, depth and height as dimension lines with their values on the model.",
+      "issues": [
+        791
+      ]
     }
   ],
   "fixes": [
