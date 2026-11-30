@@ -6,6 +6,15 @@
       "issues": [
         777
       ]
+    },
+    {
+      "de": "Seiten in der Seitenleiste ziehen fühlt sich flüssiger an: Nur die Zeilen unter dem Finger werden neu gezeichnet, die Markierung für davor, hinein und dahinter gleitet weich von Zeile zu Zeile, und in der App tickt das Handy bei jedem neuen Ziel und bestätigt das Ablegen.",
+      "en": "Dragging pages in the sidebar feels smoother: only the rows under the finger are redrawn, the before, into and after hint glides softly from row to row, and in the app the phone ticks on each new target and confirms the drop.",
+      "issues": [
+        777
+      ]
     }
-  ]
+  ],
+  "features": [],
+  "fixes": []
 }
