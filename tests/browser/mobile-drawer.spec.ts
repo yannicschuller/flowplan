@@ -198,7 +198,8 @@ for (const inApp of [true, false]) {
 // The closed drawer is out of reach, not only out of view: WebKit could keep
 // taking taps on the screen-wide drawer after it slid out (a view transition
 // had captured the page meanwhile) – the sidebar and back buttons at the top
-// left stopped reacting. Closed, it is hidden; the top left is the buttons'.
+// left stopped reacting. Closed, it takes no pointer; the top left is the
+// buttons'.
 test("the closed drawer takes no taps: the buttons at the top left react", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
   const { create } = await setUp(page, true);
@@ -218,11 +219,10 @@ test("the closed drawer takes no taps: the buttons at the top left react", async
   // Open the drawer with the button, go to the other page through it.
   await menu.tap();
   await expectDrawer(page, true);
-  await expect(drawer(page)).toHaveCSS("visibility", "visible");
+  await expect(drawer(page)).toHaveCSS("pointer-events", "auto");
   await drawer(page).getByText(second.title).first().tap();
   await expect(page).toHaveURL(new RegExp(`#page=${second.id}`));
   await expectDrawer(page, false);
-  await expect(drawer(page)).toHaveCSS("visibility", "hidden");
   await expect(drawer(page)).toHaveCSS("pointer-events", "none");
   expect(await reaches(menu)).toBe(true);
   expect(await reaches(back)).toBe(true);
@@ -232,5 +232,5 @@ test("the closed drawer takes no taps: the buttons at the top left react", async
   await expect(page).toHaveURL(new RegExp(`#page=${first.id}`));
   await menu.tap();
   await expectDrawer(page, true);
-  await expect(drawer(page)).toHaveCSS("visibility", "visible");
+  await expect(drawer(page)).toHaveCSS("pointer-events", "auto");
 });

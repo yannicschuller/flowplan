@@ -96,8 +96,8 @@
       ]
     },
     {
-      "de": "Auf dem iPhone reagierten die Knöpfe Seitenleiste und Zurück oben links manchmal nicht mehr: die zugeklappte Seitenleiste nahm unsichtbar die Berührungen. Zugeklappt nimmt sie jetzt keine mehr an.",
-      "en": "On iPhones the sidebar and back buttons at the top left sometimes stopped reacting: the closed sidebar still took the taps while out of sight. Closed, it now takes none."
+      "de": "Auf dem iPhone reagierten die Knöpfe Seitenleiste und Zurück oben links manchmal nicht mehr: die zugeklappte Seitenleiste nahm unsichtbar die Berührungen an. Zugeklappt lässt sie sie jetzt durch.",
+      "en": "On iPhones the sidebar and back buttons at the top left sometimes stopped reacting: the closed sidebar still took the taps while out of sight. Closed, it now lets them through."
     },
     {
       "de": "Beim Schreiben einer neuen Überschrift auf iPhone, iPad und anderen Touchscreens springt die Seite nicht mehr mit jedem Buchstaben weg: Die Überschrift bleibt beim Tippen im Blick, über der Tastatur, wie schon bei normalem Text.",

@@ -8265,18 +8265,16 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     touch-action: pan-y;
     z-index: 42;
     transform: translate3d(-100%, 0, 0);
-    /* Closed, it is hidden as well once it has slid out – not only moved
-       out of view. WebKit (iOS, Safari and the app) can lose track of the
-       slide when a page change's view transition captures the page
-       meanwhile (lib/view-transition.ts): the screen-wide drawer then took
-       taps while out of sight – the sidebar and back buttons at the top
-       left stopped reacting. Hidden, it takes none. A swipe makes it
-       visible while it follows the finger (components/drawer-swipe.ts). */
-    visibility: hidden;
+    /* Closed, it takes no taps – it is not only moved out of view. WebKit
+       (iOS, Safari and the app) can lose track of the slide when a page
+       change's view transition captures the page meanwhile
+       (lib/view-transition.ts): the screen-wide drawer then took taps
+       while out of sight – the sidebar and back buttons at the top left
+       stopped reacting. It stays visible to scripts and focus (the search
+       field in it is focused from elsewhere), only the pointer goes
+       through. */
     pointer-events: none;
-    transition:
-      transform 0.18s ease,
-      visibility 0s linear 0.18s;
+    transition: transform 0.18s ease;
     /* Its own layer for good: WebKit (iOS, the app's web view) otherwise
        drops the layer when the slide ends and stops painting the open
        drawer – the page stays dimmed with nothing beside it. */
@@ -8292,9 +8290,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   }
   .nav-open .sidebar {
     transform: translate3d(0, 0, 0);
-    visibility: visible;
     pointer-events: auto;
-    transition: transform 0.18s ease;
   }
   .mobile-scrim,
   .mobile-scrim:hover {
