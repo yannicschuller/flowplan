@@ -929,7 +929,6 @@ export function InlineComments({
         title={t("Emoji-Reaktion", "Emoji reaction")}
       >
         <EmojiPicker
-          allowSymbols={false}
           onSelect={async (emoji) => {
             if (
               await act("thread.react", {

@@ -2590,7 +2590,6 @@ export function DocumentBlockControls({
           onClose={() => setSymbolFor(null)}
         >
           <EmojiPicker
-            allowSymbols={false}
             selected={calloutIcon(editor.state.doc.nodeAt(symbolFor)?.attrs.icon) || undefined}
             onSelect={async (emoji) => setSymbol(emoji)}
           />

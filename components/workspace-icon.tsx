@@ -2,8 +2,6 @@
 import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { useRef, useState } from "react";
-import dynamic from "next/dynamic";
-import { loadView } from "@/components/view-fallback";
 import { ImageSquare, Smiley, Trash } from "@phosphor-icons/react";
 import { Modal, PageIcon } from "./ui";
 import {
@@ -11,11 +9,11 @@ import {
   workspaceImage,
   workspaceLetterIcon,
 } from "@/lib/workspace-icon";
-
-const EmojiPicker = dynamic(() => loadView(() => import("./emoji-picker")), {
-  ssr: false,
-  loading: () => <p className="muted">{tr("Emojis werden geladen …", "Loading emojis …")}</p>,
-});
+import dynamic from "next/dynamic";
+import { loadView } from "./view-fallback";
+// Loads when the dialog opens (#788): neither the shell nor the database
+// view carries the icon tabs.
+const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 
 export function WorkspaceIcon({
   name,
@@ -167,8 +165,8 @@ export function WorkspaceIconPicker({
         onClose={() => setEmoji(false)}
         title={t("Symbol für den Arbeitsbereich", "Icon for the workspace")}
       >
-        <EmojiPicker
-          selected={icon || undefined}
+        <IconChoice
+          current={workspaceImage(icon) || workspaceLetterIcon(icon) ? "" : icon!}
           onSelect={async (value) => {
             await apply(value);
             setEmoji(false);

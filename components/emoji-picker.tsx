@@ -3,16 +3,15 @@ import { useLocale, useT } from "./i18n";
 import { Select } from "./select";
 import { useEffect, useMemo, useState } from "react";
 import { emojiGroups, loadEmojiEntries, searchEmojis, type EmojiEntry } from "@/lib/emoji-data";
-import { PageIcon } from "./ui";
 import { rememberEmojiTone } from "@/lib/emoji-trigger";
+// Emojis only: symbols come from the icon library's own tab
+// (components/icon-choice.tsx, #788).
 export default function EmojiPicker({
   selected,
   onSelect,
-  allowSymbols = true,
 }: {
   selected?: string;
   onSelect: (icon: string) => Promise<void>;
-  allowSymbols?: boolean;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -148,35 +147,6 @@ export default function EmojiPicker({
         >
           {t("Weitere Emojis anzeigen", "Show more emojis")}
         </button>
-      )}
-      {allowSymbols && (
-        <details>
-          <summary>{t("Symbole statt Emojis", "Icons instead of emojis")}</summary>
-          <div className="icon-grid">
-            {[
-              "file",
-              "book",
-              "rocket",
-              "hand",
-              "folder",
-              "flag",
-              "idea",
-              "notes",
-              "stack",
-              "table",
-            ].map((icon) => (
-              <button
-                key={icon}
-                type="button"
-                aria-label={t(`Symbol ${icon}`, `Icon ${icon}`)}
-                disabled={busy}
-                onClick={() => select(icon)}
-              >
-                <PageIcon name={icon} size={24} />
-              </button>
-            ))}
-          </div>
-        </details>
       )}
     </div>
   );

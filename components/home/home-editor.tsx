@@ -1180,7 +1180,6 @@ function AppearanceDialog({ value, pages, onChange, onClose }: { value: HomeAppe
         {picker && (
           <EmojiPicker
             selected={value.icon}
-            allowSymbols={false}
             onSelect={async (icon) => {
               if ([...icon].length <= 8 && !icon.startsWith("icon:")) set({ icon });
               setPicker(false);
