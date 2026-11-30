@@ -285,6 +285,7 @@ import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
 import { JournalView, localDay, localZone, type JournalDay } from "./journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
 import { RecordTreeItem } from "./record-tree-item";
+import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
 import {
   allDaysKey,
   DEFAULT_SIDEBAR_MODE,
@@ -828,11 +829,11 @@ export default function WorkspaceApp({
   // "Mit KI zusammenfassen" in the page menu: on the server, or in the apps
   // on Apple devices on the device – there also in encrypted spaces.
   const summaryRoute = useAiRoute("summarize", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
-  const [treeDrop, setTreeDrop] = useState<{
-    id: string;
-    // "records": records from a database dropped onto another database.
-    placement: "before" | "after" | "inside" | "records";
-  } | null>(null);
+  // The drop target of a page or record dragged over the tree: in a store
+  // the rows read themselves, so a new target re-renders two rows, not the
+  // workspace (#777, components/page-tree-row.tsx).
+  const [treeDrops] = useState(treeDropStore);
+  const setTreeDrop = treeDrops.set;
   // Profile pictures for every Avatar below, from the current member list.
   setAvatarDirectory([...boot.members, boot.user]);
   // The sidebar hidden on wide screens. It starts as the person left it on
@@ -964,6 +965,8 @@ export default function WorkspaceApp({
   const sidePlace = tabs.side ? placeOf(tabOf(tabs.side)) : null;
   // The drag of a tree entry ended (its dragend), even before pageDrag was set.
   const pageDragEnded = useRef(true);
+  // The page whose row the browser drags: no drop target for itself.
+  const treeDragSource = useRef<string | null>(null);
   // The tree entry's dragend does not arrive when the entry is re-rendered or
   // removed during the drag (moved in the tree, list refreshed): any end of
   // a drag on the page – or the pointer moving again without a button,
@@ -972,6 +975,7 @@ export default function WorkspaceApp({
     if (!pageDrag) return;
     const end = () => {
       pageDragEnded.current = true;
+      treeDragSource.current = null;
       setPageDrag(false);
       setSplitDropOver(false);
     };
@@ -3460,16 +3464,27 @@ export default function WorkspaceApp({
     if (was?.row === row && was?.mark === mark) return;
     if (was) was.row.classList.remove(was.mark);
     treeMark.current = row && mark ? { row, mark } : null;
-    if (row && mark) row.classList.add(mark);
+    if (row && mark) {
+      row.classList.add(mark);
+      // One tick per new target (#777).
+      treeHaptic("light");
+    }
+  }
+  // Moves a page dropped onto a row of the tree (by the handle or the
+  // browser's drag); "success" in the app once it has moved (#777).
+  function moveInTree(source: string, targetId: string, placement: "before" | "after" | "inside") {
+    void movingChecked([source], { pageId: targetId }, async (meta) => {
+      markTreeMove();
+      const result = await act({ action: "page.move", pageId: source, targetId, placement, ...(meta ? { meta } : {}) });
+      if (result) treeHaptic("success");
+      return result;
+    });
   }
   // Moves a page dropped by the handle onto a row of the tree.
   treeHandleDropRef.current = (source, x, y) => {
     const target = touchTarget(x, y);
     if (!target || target.id === source) return;
-    void movingChecked([source], { pageId: target.id }, (meta) => {
-      markTreeMove();
-      return act({ action: "page.move", pageId: source, targetId: target.id, placement: target.placement, ...(meta ? { meta } : {}) });
-    });
+    moveInTree(source, target.id, target.placement);
   };
   // A page lifted by its handle (touch after the hold, pen and mouse once
   // they move) follows the finger as a light copy while its row fades in
@@ -3591,6 +3606,129 @@ export default function WorkspaceApp({
         press.current = null;
       }
     },
+  });
+  // What a page's row in the tree does (components/page-tree-row.tsx): one
+  // stable object, so the memoized rows skip the workspace's renders.
+  const treeRowActions = useStableActions<PageTreeRowActions>({
+    focus: (id) => setTreeFocus(id),
+    key: (e, p, children, closed, parentTree, root) => treeKey(e, p, children, closed, parentTree, root),
+    menu: (page, x, y) => setPageMenu({ page, x, y }),
+    press: (p) => pressMenu(p),
+    pointerDownCapture: (e) => {
+      rowPressedByTouch.current = e.pointerType === "touch";
+    },
+    dragStart: (e, p) => {
+      // On phones a held row opens its menu and pages move by the handle
+      // alone: the browser's own drag of the row (iOS lifts it after a long
+      // press) would mark rows it never unmarks (#618).
+      if ((e.target as HTMLElement).closest(".nav-drag") || (phone && rowPressedByTouch.current)) {
+        e.preventDefault();
+        return;
+      }
+      e.dataTransfer.setData("application/x-flowplan-page", p.id);
+      treeDragSource.current = p.id;
+      // Dropped into a document: a link to the page.
+      const href = `/${pageLocationHash({ pageId: p.id })}`;
+      const title = (p.title || t("Ohne Titel", "Untitled")).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      e.dataTransfer.setData("text/html", `<a href="${href}">${title}</a>`);
+      e.dataTransfer.setData("text/uri-list", `${location.origin}${href}`);
+      e.dataTransfer.effectAllowed = "copyMove";
+      // After the drag has begun: changing the page during dragstart can
+      // cancel it – and not when a short drag has already ended by then.
+      pageDragEnded.current = false;
+      setTimeout(() => {
+        if (!pageDragEnded.current) setPageDrag(true);
+      });
+    },
+    dragEnd: () => {
+      pageDragEnded.current = true;
+      treeDragSource.current = null;
+      setTreeDrop(null);
+      setPageDrag(false);
+    },
+    dragOver: (e, p) => {
+      // Files from the computer (#569): pages below this one.
+      if (carriesFiles(e.dataTransfer.types)) {
+        if (!canCreate) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = "copy";
+        if (fileDrop !== `p:${p.id}`) setFileDrop(`p:${p.id}`);
+        return;
+      }
+      if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+      // Over its own row a page has nowhere to go.
+      if (treeDragSource.current === p.id) {
+        setTreeDrop(null);
+        return;
+      }
+      e.preventDefault();
+      const rect = e.currentTarget.getBoundingClientRect(),
+        ratio = (e.clientY - rect.top) / rect.height,
+        placement = ratio < 0.25 ? "before" : ratio > 0.75 ? "after" : "inside";
+      // dragover comes many times a second: the store changes (and two rows
+      // render) only when the target or the placement changes (#637, #777).
+      if (setTreeDrop({ id: p.id, placement })) treeHaptic("light");
+    },
+    dragLeave: (e, p) => {
+      // Chromium often leaves relatedTarget empty when the pointer only
+      // passes onto a button of the row: still over the row, it stays marked.
+      const box = e.currentTarget.getBoundingClientRect(),
+        over = e.clientX > box.left && e.clientX < box.right && e.clientY > box.top && e.clientY < box.bottom;
+      if (!over && !e.currentTarget.contains(e.relatedTarget as Node)) {
+        // Only this row's mark: the next row may hold it already.
+        setTreeDrop((current) => (current?.id === p.id ? null : current));
+        setFileDrop((d) => (d === `p:${p.id}` ? null : d));
+      }
+    },
+    drop: (e, p) => {
+      if (carriesFiles(e.dataTransfer.types)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setFileDrop(null);
+        uploadFilePages([...e.dataTransfer.files], p.space_id, p.id);
+        return;
+      }
+      // A space dropped onto one of its pages: its section handles it.
+      if (e.dataTransfer.types.includes("application/x-flowplan-space")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const source = e.dataTransfer.getData("application/x-flowplan-page");
+      if (source && source !== p.id) {
+        const placement = treeDrops.get()?.placement;
+        moveInTree(source, p.id, placement === "before" || placement === "after" ? placement : "inside");
+      }
+      setTreeDrop(null);
+    },
+    fold: (id, fold) => foldPage(id, fold),
+    select: (id) => toggleSelected(id, false),
+    open: (e, p) => {
+      // Ctrl/⌘-click opens the page in a new tab, with Shift in the other
+      // frame (#279) – unless pages are being selected (Shift-click starts a
+      // selection; on phones Ctrl/⌘-click).
+      if ((e.metaKey || e.ctrlKey) && tabs.on && !selecting && !selectedPages.length) {
+        e.preventDefault();
+        tabs.openPlace(`page=${p.id}`, openModeOf(e));
+        return;
+      }
+      if (selecting || e.metaKey || e.ctrlKey || e.shiftKey) {
+        e.preventDefault();
+        toggleSelected(p.id, e.shiftKey);
+        return;
+      }
+      // In the frame worked in (the right one shows it there).
+      if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
+      void openPage(p.id);
+    },
+    auxOpen: (e, p) => {
+      if (e.button !== 1 || !tabs.on) return;
+      e.preventDefault();
+      tabs.openPlace(`page=${p.id}`, openModeOf(e));
+    },
+    handleDown: (e, id) => startTreeHandleDrag(e, id),
+    // A journal's "+" offline opens today's entry (#333); other pages get a
+    // sub-page made on the device (#370).
+    add: (p) => (p.kind === "journal" && deviceOffline() ? void openJournalToday(p.id) : addPage("document", p.id, p.space_id)),
   });
   // Pages whose title matches the filter, plus all their parent pages.
   const filterMatches = (() => {
@@ -3920,223 +4058,25 @@ export default function WorkspaceApp({
         const active = screen === "page" && pageId === p.id && !recordActive;
         return (
           <div key={p.id}>
-            <div
-              className={`page-nav ${active ? "selected" : ""} ${selectedPages.includes(p.id) ? "multi-selected" : ""} ${treeDrop?.id === p.id ? `drop-${treeDrop.placement}` : ""} ${fileDrop === `p:${p.id}` ? "file-drop" : ""}`}
-              data-page-id={p.id}
-              data-tree-id={p.id}
-              data-prefetch-page={p.offline ? undefined : p.id}
-              role="treeitem"
-              aria-level={level + 1}
-              aria-selected={active}
-              aria-expanded={children ? !closed : undefined}
-              aria-owns={children && !closed ? `tree-group-${p.id}` : undefined}
-              tabIndex={stop === p.id ? 0 : -1}
-              onFocus={() => setTreeFocus(p.id)}
-              onKeyDown={(e) => treeKey(e, p, children, closed, place.parentTree, place.root)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setPageMenu({ page: p, x: e.clientX, y: e.clientY });
-              }}
-              {...pressMenu(p)}
-              onPointerDownCapture={(e) => {
-                rowPressedByTouch.current = e.pointerType === "touch";
-              }}
+            <PageTreeRow
+              page={p}
+              level={level}
+              active={active}
+              multiSelected={selectedPages.includes(p.id)}
+              selectMode={selecting || selectedPages.length > 0}
+              selecting={selecting}
+              fileDrop={fileDrop === `p:${p.id}`}
+              tabStop={stop === p.id}
+              hasChildren={children}
+              closed={closed}
+              root={!!place.root}
+              today={!!place.today}
+              parentTree={place.parentTree}
+              canCreate={canCreate}
               draggable={canCreate && !coarsePointer}
-              onDragStart={(e) => {
-                // On phones a held row opens its menu and pages move by the
-                // handle alone: the browser's own drag of the row (iOS lifts
-                // it after a long press) would mark rows it never unmarks
-                // (#618).
-                if ((e.target as HTMLElement).closest(".nav-drag") || (phone && rowPressedByTouch.current)) {
-                  e.preventDefault();
-                  return;
-                }
-                e.dataTransfer.setData("application/x-flowplan-page", p.id);
-                // Dropped into a document: a link to the page.
-                const href = `/${pageLocationHash({ pageId: p.id })}`;
-                const title = (p.title || t("Ohne Titel", "Untitled")).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-                e.dataTransfer.setData("text/html", `<a href="${href}">${title}</a>`);
-                e.dataTransfer.setData("text/uri-list", `${location.origin}${href}`);
-                e.dataTransfer.effectAllowed = "copyMove";
-                // After the drag has begun: changing the page during
-                // dragstart can cancel it – and not when a short drag has
-                // already ended by then.
-                pageDragEnded.current = false;
-                setTimeout(() => {
-                  if (!pageDragEnded.current) setPageDrag(true);
-                });
-              }}
-              onDragEnd={() => {
-                pageDragEnded.current = true;
-                setTreeDrop(null);
-                setPageDrag(false);
-              }}
-              // A record dragged from a database onto another database
-              // (see recordDropRef).
-              data-record-drop-page={p.kind === "database" ? p.id : undefined}
-              onDragOver={(e) => {
-                // Files from the computer (#569): pages below this one.
-                if (carriesFiles(e.dataTransfer.types)) {
-                  if (!canCreate) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  e.dataTransfer.dropEffect = "copy";
-                  if (fileDrop !== `p:${p.id}`) setFileDrop(`p:${p.id}`);
-                  return;
-                }
-                if (
-                  !canCreate ||
-                  !e.dataTransfer.types.includes("application/x-flowplan-page")
-                )
-                  return;
-                e.preventDefault();
-                const rect = e.currentTarget.getBoundingClientRect(),
-                  ratio = (e.clientY - rect.top) / rect.height,
-                  placement = ratio < 0.25 ? "before" : ratio > 0.75 ? "after" : "inside";
-                // dragover comes many times a second: a render only when
-                // the target or the placement changes (#637).
-                setTreeDrop((current) =>
-                  current?.id === p.id && current.placement === placement ? current : { id: p.id, placement },
-                );
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-                  setTreeDrop(null);
-                  setFileDrop((d) => (d === `p:${p.id}` ? null : d));
-                }
-              }}
-              onDrop={(e) => {
-                if (carriesFiles(e.dataTransfer.types)) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setFileDrop(null);
-                  uploadFilePages([...e.dataTransfer.files], p.space_id, p.id);
-                  return;
-                }
-                // A space dropped onto one of its pages: its section handles it.
-                if (e.dataTransfer.types.includes("application/x-flowplan-space")) return;
-                e.preventDefault();
-                e.stopPropagation();
-                const source = e.dataTransfer.getData(
-                  "application/x-flowplan-page",
-                );
-                if (source && source !== p.id) {
-                  const placement = treeDrop?.placement || "inside";
-                  void movingChecked([source], { pageId: p.id }, (meta) => {
-                    markTreeMove();
-                    return act({
-                      action: "page.move",
-                      pageId: source,
-                      targetId: p.id,
-                      placement,
-                      ...(meta ? { meta } : {}),
-                    });
-                  });
-                }
-                setTreeDrop(null);
-              }}
-              style={{ paddingLeft: 12 + level * 14 }}
-            >
-              {children && !place.root ? (
-                <button
-                  className="tree-toggle"
-                  tabIndex={-1}
-                  aria-label={
-                    closed ? t("Unterseiten öffnen", "Expand sub-pages") : t("Unterseiten schließen", "Collapse sub-pages")
-                  }
-                  onClick={() => foldPage(p.id, !closed)}
-                >
-                  <CaretRight
-                    size={12}
-                    className="nav-caret"
-                    style={{ transform: closed ? undefined : "rotate(90deg)" }}
-                  />
-                </button>
-              ) : (
-                // Keeps the indent of pages without sub-pages.
-                <span className="tree-toggle" aria-hidden="true" />
-              )}
-              {selecting && (
-                <input
-                  type="checkbox"
-                  className="page-select"
-                  aria-label={t(`${p.title} auswählen`, `Select ${p.title}`)}
-                  checked={selectedPages.includes(p.id)}
-                  onChange={() => toggleSelected(p.id, false)}
-                />
-              )}
-              <button
-                className="page-nav-title"
-                tabIndex={-1}
-                aria-pressed={
-                  selecting || selectedPages.length
-                    ? selectedPages.includes(p.id)
-                    : undefined
-                }
-                data-open-place=""
-                onClick={(e) => {
-                  // Ctrl/⌘-click opens the page in a new tab, with Shift in
-                  // the other frame (#279) – unless pages are being selected
-                  // (Shift-click starts a selection; on phones Ctrl/⌘-click).
-                  if ((e.metaKey || e.ctrlKey) && tabs.on && !selecting && !selectedPages.length) {
-                    e.preventDefault();
-                    tabs.openPlace(`page=${p.id}`, openModeOf(e));
-                    return;
-                  }
-                  if (selecting || e.metaKey || e.ctrlKey || e.shiftKey) {
-                    e.preventDefault();
-                    toggleSelected(p.id, e.shiftKey);
-                    return;
-                  }
-                  // In the frame worked in (the right one shows it there).
-                  if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
-                  void openPage(p.id);
-                }}
-                onAuxClick={(e) => {
-                  if (e.button !== 1 || !tabs.on) return;
-                  e.preventDefault();
-                  tabs.openPlace(`page=${p.id}`, openModeOf(e));
-                }}
-              >
-                <PageIcon name={shownPageIcon(p.icon, p.kind)} size={17} emojiSize={SIDEBAR_EMOJI} />
-                <span className="page-nav-label">{p.title}</span>
-                {place.today && <span className="nav-badge">{t("Heute", "Today")}</span>}
-                {p.locked === 1 && <Lock size={12} />}
-                {p.offline && <OfflineMark state={p.offline} />}
-              </button>
-              {canCreate && (
-                <button
-                  className="nav-drag"
-                  tabIndex={-1}
-                  // Dragging a page sideways is not the swipe that closes
-                  // the sidebar (components/drawer-swipe.ts).
-                  data-no-edge-swipe=""
-                  aria-label={t(`${p.title} ziehen`, `Drag ${p.title}`)}
-                  onPointerDown={(e) => {
-                    // No native drag of the row: the handle drives the
-                    // gesture. By touch only once held: a swipe over the
-                    // handles scrolls the tree and moves nothing (#166).
-                    e.preventDefault();
-                    startTreeHandleDrag(e, p.id);
-                  }}
-                >
-                  <DotsSixVertical size={14} />
-                </button>
-              )}
-              {canCreate && (
-                <button
-                  className="nav-add"
-                  tabIndex={-1}
-                  title={t("Unterseite hinzufügen", "Add sub-page")}
-                  aria-label={t(`Unterseite in ${p.title} hinzufügen`, `Add sub-page in ${p.title}`)}
-                  // A journal's "+" offline opens today's entry (#333);
-                  // other pages get a sub-page made on the device (#370).
-                  onClick={() => (p.kind === "journal" && deviceOffline() ? void openJournalToday(p.id) : addPage("document", p.id, p.space_id))}
-                >
-                  <Plus size={14} />
-                </button>
-              )}
-            </div>
+              drops={treeDrops}
+              actions={treeRowActions}
+            />
             {/* Sub-pages unfold and fold instead of popping in and out. */}
             <Collapse open={children && !closed} className="nav-children">
               {children && !closed ? (
