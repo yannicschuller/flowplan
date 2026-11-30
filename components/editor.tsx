@@ -20,6 +20,8 @@ import dynamic from "next/dynamic";
 // Only after "Annotate image": its own chunk, out of the document page's first load.
 const ImageAnnotator = dynamic(() => import("./image-annotator").then((m) => m.ImageAnnotator), { ssr: false });
 const OcclusionEditor = dynamic(() => import("./study/occlusion-editor").then((m) => m.OcclusionEditor), { ssr: false });
+// "In Tabelle umwandeln" of a spreadsheet card (#790): its dialog and the embed.
+const SheetToTable = dynamic(() => import("./sheet-to-table"), { ssr: false });
 import { FunctionPlotView } from "./function-plot-view";
 import { FlowDiagramView, openNextFlowDiagram } from "./flow-diagram-view";
 import { MetricView } from "./metric-view";
@@ -803,6 +805,8 @@ export default function DocumentEditor({
       setConvertingTable(false);
     }
   }
+  // The spreadsheet card being converted to a table (#790).
+  const [sheetToTable, setSheetToTable] = useState<{ pos: number; card: PMNode } | null>(null);
   const linkedContext = useRef<LinkedEditorContext>(null!);
   linkedContext.current = {
     pageId,
@@ -3840,6 +3844,14 @@ export default function DocumentEditor({
               editor={editor}
               onCopyLink={(pos) => void copyBlockLink.current(pos)}
               onTurnIntoPage={editable && canCreatePages && !rowId ? (positions) => turnIntoPage.current(positions) : undefined}
+              onSheetToTable={
+                editable && canCreatePages && !rowId && !draft
+                  ? (pos) => {
+                      const card = editor?.state.doc.nodeAt(pos);
+                      if (card) setSheetToTable({ pos, card });
+                    }
+                  : undefined
+              }
               onAskAi={
                 aiWrite !== "hidden"
                   ? (from, to) => {
@@ -3856,6 +3868,9 @@ export default function DocumentEditor({
           )}
         </div>
         <TaskStatusMenu editor={editor} target={statusMenu} onClose={() => setStatusMenu(null)} />
+        {sheetToTable && editor && (
+          <SheetToTable editor={editor} pageId={pageId} pos={sheetToTable.pos} card={sheetToTable.card} sync={sync} onClose={() => setSheetToTable(null)} />
+        )}
       </div>
       {!embedded && (
       <InlineComments

@@ -28260,6 +28260,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .sheet-import p {
   margin: 0 0 12px;
 }
+/* "In Tabelle umwandeln" (#790): the header row switch above the file's choice. */
+.sheet-to-table-header {
+  margin: 0 0 12px;
+}
 /* The import's mapping step (#779): each column of the file, and where it goes. */
 .import-mapping > p {
   margin: 0 0 12px;

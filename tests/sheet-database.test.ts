@@ -266,3 +266,79 @@ test("As database: the preview's limits – 5,000 rows, then cut and said so", a
   assert.equal(made.rows, 4999);
   assert.equal(made.title, "lang");
 });
+
+test("Convert to table (#790): below the document the card is in, with its view for the embed", async () => {
+  const host = await create("Bericht", "document", folder);
+  const fid = await file("auftraege.xlsx", BOOK, host);
+  const before = readFileSync(join(uploads, fid));
+  const made = await sheetToDatabase(owner, fid, { sheet: 0, parentId: host });
+  assert.equal(made.title, "auftraege – Aufträge");
+  assert.equal(made.rows, 3);
+  // The table view the browser embeds.
+  assert.equal(made.view.type, "table");
+  const stored = (await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", made.id))!;
+  assert.deepEqual((JSON.parse(stored.views) as { id: string }[]).map((v) => v.id), [made.view.id]);
+  // Typed as "As database".
+  assert.deepEqual((JSON.parse(stored.fields) as Field[]).map((f) => f.type), ["text", "number", "date", "date", "checkbox", "text", "url"]);
+  // A sub-page of the document, not beside it.
+  const page = (await one<{ kind: string; parent_id: string | null; space_id: string }>("SELECT kind,parent_id,space_id FROM pages WHERE id=?", made.id))!;
+  assert.deepEqual(page, { kind: "database", parent_id: host, space_id: team });
+  // The document's content is the browser's to change (the embed goes in
+  // through the editor): the server wrote nothing into it.
+  assert.equal((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", host))?.html ?? "", "");
+  // Another sheet, without the header row: numbered columns, every row a record.
+  const plain = await sheetToDatabase(owner, fid, { sheet: 1, header: false, parentId: host });
+  assert.equal(plain.title, "auftraege – Kunden");
+  assert.equal(plain.rows, 2);
+  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", plain.id))!.fields) as Field[];
+  assert.deepEqual(fields.map((f) => f.name), ["Spalte 1", "Spalte 2"]);
+  // An empty sheet makes nothing.
+  await refused(sheetToDatabase(owner, fid, { sheet: 2, parentId: host }), 400);
+  // A CSV: one sheet, named after the file.
+  const csv = await file("Städte.csv", "Stadt;Einwohner\nKöln;1084831\n", host);
+  const cities = await sheetToDatabase(owner, csv, { parentId: host });
+  assert.equal(cities.title, "Städte");
+  // A card copied from another page: the database goes below the document
+  // it is converted in.
+  const elsewhere = await file("anderswo.csv", "A;B\n1;2\n", folder);
+  const copied = await sheetToDatabase(owner, elsewhere, { parentId: host });
+  assert.equal((await one<{ parent_id: string }>("SELECT parent_id FROM pages WHERE id=?", copied.id))!.parent_id, host);
+  // The file itself is as it was.
+  assert.deepEqual(readFileSync(join(uploads, fid)), before);
+});
+
+test("Convert to table (#790): only who may change the document and create pages there; documents only; not locked; limits; a journal day's at the top", async () => {
+  const host = await create("Notizen", "document", folder);
+  const fid = await file("liste.csv", "Name;Wert\nA;1\n", host);
+  // A viewer reads the file and the document, but changes neither.
+  await refused(sheetToDatabase(viewer, fid, { parentId: host }), 403);
+  await refused(sheetToDatabase(stranger, fid, { parentId: host }), 403);
+  // Not a document, not a page id at all, no such page.
+  const database = await create("Datenbank", "database", folder);
+  await refused(sheetToDatabase(owner, fid, { parentId: database }), 400);
+  await refused(sheetToDatabase(owner, fid, { parentId: "nicht-eine-id" }), 400);
+  await refused(sheetToDatabase(owner, fid, { parentId: 42 }), 400);
+  await assert.rejects(sheetToDatabase(owner, fid, { parentId: id() }), (e: unknown) => e instanceof HttpError && [403, 404].includes(e.status));
+  // A locked document takes no embed.
+  await run("UPDATE pages SET locked=1 WHERE id=?", host);
+  await refused(sheetToDatabase(owner, fid, { parentId: host }), 409);
+  await run("UPDATE pages SET locked=0 WHERE id=?", host);
+  // The preview's limits as for "As database".
+  const previous = process.env.FLOWPLAN_SHEET_PREVIEW_MB;
+  process.env.FLOWPLAN_SHEET_PREVIEW_MB = "0.000001";
+  try {
+    await refused(sheetToDatabase(owner, fid, { parentId: host }), 413);
+  } finally {
+    if (previous === undefined) delete process.env.FLOWPLAN_SHEET_PREVIEW_MB;
+    else process.env.FLOWPLAN_SHEET_PREVIEW_MB = previous;
+  }
+  const before = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages WHERE parent_id=?", host))!.n);
+  assert.equal(before, 0, "nothing made by the refused requests");
+  // A journal day's table: at the top of its space, as the table's
+  // "In Datenbank umwandeln" does.
+  const day = await create("2026-11-30");
+  await run("UPDATE pages SET journal_date=? WHERE id=?", "2026-11-30", day);
+  const dayFile = await file("tag.csv", "A;B\n1;2\n", day);
+  const made = await sheetToDatabase(owner, dayFile, { parentId: day });
+  assert.equal((await one<{ parent_id: string | null }>("SELECT parent_id FROM pages WHERE id=?", made.id))!.parent_id, null);
+});

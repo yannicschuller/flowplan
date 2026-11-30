@@ -5094,16 +5094,20 @@ export class FlowplanClient {
   }>("GET", `/api/files/${encodeURIComponent(fileId)}/sheet`, { query }, options);
   }
 
-  /** A sheet of a spreadsheet file as a new database — In the browser (API tokens are refused). The sheet `sheet` (from 0) of a `.csv` or `.xlsx` file, read like the preview (the first 5,000 rows and 200 columns), becomes a database beside the page the file is in (a journal day's file: at the top of its space), with the rights of creating a page there. The first row names the properties unless `header` is false; the first column is the title, the others are typed by their values (number, date, checkbox, URL, else text). The file stays unchanged. (POST /api/files/{fileId}/sheet) */
+  /** A sheet of a spreadsheet file as a new database — In the browser (API tokens are refused). The sheet `sheet` (from 0) of a `.csv` or `.xlsx` file, read like the preview (the first 5,000 rows and 200 columns), becomes a database beside the page the file is in (a journal day's file: at the top of its space), with the rights of creating a page there. With `parentId` ("Convert to table" on the file's card) it becomes a sub-page of that document instead (a journal day's: at the top of its space), with the rights of changing the document and of creating a page in its space; the browser then embeds it in the document. The first row names the properties unless `header` is false; the first column is the title, the others are typed by their values (number, date, checkbox, URL, else text). The file stays unchanged. (POST /api/files/{fileId}/sheet) */
   async sheetToDatabase(fileId: string, body: {
     sheet?: number;
     header?: boolean;
+    /** The document to put the database below ("Convert to table") */
+    parentId?: string;
   }, options?: RequestOptions): Promise<{
     id: string;
     title: string;
     rows: number;
     fields: number;
     truncated: boolean;
+    /** The database's table view, for an embed */
+    view: Record<string, unknown>;
   }> {
     return this.json<{
     id: string;
@@ -5111,6 +5115,8 @@ export class FlowplanClient {
     rows: number;
     fields: number;
     truncated: boolean;
+    /** The database's table view, for an embed */
+    view: Record<string, unknown>;
   }>("POST", `/api/files/${encodeURIComponent(fileId)}/sheet`, { json: body }, options);
   }
 
