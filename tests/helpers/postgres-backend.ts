@@ -38,12 +38,29 @@ export async function preparePostgres(url: string) {
       const client = new pg.Client({ connectionString: url });
       try {
         await client.connect();
-        while (created.length) await client.query(`DROP SCHEMA IF EXISTS ${created.shift()} CASCADE`);
+        while (created.length) await dropSchema(client, created.shift()!);
       } finally {
         await client.end().catch(() => {});
       }
     });
   return schema;
+}
+
+// A connection of the test's own pool can still be finishing a query when
+// the process ends; DROP SCHEMA … CASCADE takes its tables' locks one by one
+// and can then deadlock with it (40P01, seen on CI with admin-summary). The
+// drop is the victim Postgres picks, so it is tried again once the other
+// side has gone on; anything else fails as before.
+async function dropSchema(client: pg.Client, schema: string) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      return;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "40P01" || attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
+    }
+  }
 }
 
 if (process.argv.includes("--drop-all")) {
