@@ -106,10 +106,12 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // rule (#547) in the shared chunks: measured document 1340.5, database 999.9,
 // workflow 1089.9, home 849.7, settings 885.8, settings section 973.7,
 // instance 885.8, monitoring 920.8, push 894.3 KB; each budget about 4 KB above.
+// 2026-11-30: the meeting block's six new summary languages and the language
+// choice (#778): measured document 1345.4 KB; document raised to 1349.
 const PAGES = [
   { path: "/login", jsKb: 258 },
   { path: "/register", jsKb: 258 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1345 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1349 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
