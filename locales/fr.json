@@ -13192,6 +13192,8 @@
   "The private key cannot be read (format or passphrase).": "La clé privée ne peut pas être lue (format ou phrase secrète).",
   "The process ended without a signal to Flowplan and without an error: e.g. SIGKILL after a failed healthcheck, by the host or kill -9, or an OOM kill that left no trace.": "Le processus s’est terminé sans signal envoyé à Flowplan et sans erreur : par exemple SIGKILL après un healthcheck en échec, par l’hôte ou kill -9, ou un arrêt OOM sans trace.",
   "The properties refer to each other in a circle.": "Les propriétés se référencent mutuellement en boucle.",
+  "The property “{0}” already exists.": "",
+  "The property “{0}” already exists.": "La propriété « {0} » existe déjà.",
   "The property “{0}” is computed and cannot be set.": "La propriété « {0} » est calculée et ne peut pas être définie.",
   "The property {0} no longer exists.": "La propriété {0} n’existe plus.",
   "The property cannot be edited.": "La propriété ne peut pas être modifiée.",
