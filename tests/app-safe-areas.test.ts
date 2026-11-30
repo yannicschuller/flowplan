@@ -63,7 +63,8 @@ test("on phones the tab bar keeps the bottom inset once: no second one at the en
   const css = readFileSync("app/globals.css", "utf8");
   // The tab bar takes the inset…
   assert.match(css, /--tab-bar-space: calc\(56px \+ var\(--safe-bottom\)\);/);
-  assert.match(css, /\.main \{\s*height: calc\(100dvh - var\(--tab-bar-space\)\);/);
+  // The shell's height: Safari's visual viewport where it is set (#777), else 100dvh.
+  assert.match(css, /\.main \{\s*height: calc\(var\(--shell-height, 100dvh\) - var\(--tab-bar-space\)\);/);
   // …so the space below a scrolled page drops it while the bar is there
   // (with the keyboard or in focus mode the bar is gone and it counts).
   assert.match(css, /\.app-shell:not\(\.keyboard-open, \.focus-mode\) \.main-scroll::after \{\s*height: 0;\s*\}/);
