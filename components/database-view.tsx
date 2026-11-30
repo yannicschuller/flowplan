@@ -256,7 +256,6 @@ import {
   UNIT_MAX,
   unitFormat,
 } from "@/lib/field-format";
-import { IconImagePicker } from "./icon-image-picker";
 import { DraftInput } from "./draft-input";
 import dynamic from "next/dynamic";
 import { PageCommentField } from "./page-comment-field";
@@ -267,7 +266,6 @@ import { showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { colorLabel } from "./color-label";
 import { OptionColorList } from "./option-color-list";
 import { FieldTypeIcon } from "./field-type-icon";
-const EmojiPicker = dynamic(() => loadView(() => import("./emoji-picker")), { ssr: false });
 // The views besides table, board, gallery and list load when a database
 // shows one; their placeholder has the view's shape.
 const DatabaseSprints = dynamic(() => loadView(() => import("./database-sprints").then((m) => ({ default: m.DatabaseSprints }))), {
@@ -311,6 +309,9 @@ import { recordPart } from "@/lib/record-context-client";
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
+// Loads when the dialog opens (#788): neither the shell nor the database
+// view carries the icon tabs.
+const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 export type DatabaseData = {
   images?: PageImage[];
   relationPairs?: RelationPair[];
@@ -842,7 +843,6 @@ function DatabaseViewBody({
   const allWide = useFullWidthPages();
   const recordFullWidth = recordWide || allWide;
   const [rowIconPicker, setRowIconPicker] = useState(false),
-    [rowIconTab, setRowIconTab] = useState<"emoji" | "image">("emoji"),
     [rowCoverPicker, setRowCoverPicker] = useState(false);
   const [dropHint, setDropHint] = useState<DropHint | null>(null);
   // Whether a record is dragged by its handle right now: the FLIP census
@@ -7371,79 +7371,37 @@ function DatabaseViewBody({
           title={t("Symbol des Eintrags", "Record icon")}
           onClose={() => setRowIconPicker(false)}
         >
-          <div
-            className="icon-tabs"
-            role="tablist"
-            aria-label={t("Art des Symbols", "Kind of icon")}
-          >
-            {(
-              [
-                ["emoji", t("Emoji", "Emoji")],
-                ["image", t("Bild", "Image")],
-              ] as const
-            ).map(([tab, label]) => (
-              <button
-                key={tab}
-                role="tab"
-                aria-selected={rowIconTab === tab}
-                className={`chip${rowIconTab === tab ? " active" : ""}`}
-                onClick={() => setRowIconTab(tab)}
-              >
-                {label}
-              </button>
-            ))}
-            {selected.icon && (
-              <button
-                className="text-button"
-                onClick={async () => {
-                  if (
-                    await act({
-                      action: "row.appearance",
-                      rowId: selected.id,
-                      version: selected.version,
-                      icon: "",
-                    })
-                  )
-                    setRowIconPicker(false);
-                }}
-              >
-                {t("Symbol entfernen", "Remove icon")}
-              </button>
-            )}
-          </div>
-          {rowIconTab === "emoji" ? (
-            <EmojiPicker
-              selected={selected.icon}
-              onSelect={async (icon) => {
-                if (
-                  await act({
-                    action: "row.appearance",
-                    rowId: selected.id,
-                    version: selected.version,
-                    icon,
-                  })
-                )
-                  setRowIconPicker(false);
-              }}
-            />
-          ) : (
-            <IconImagePicker
-              pageId={page.id}
-              current={selected.icon || ""}
-              images={data.images || []}
-              onSelect={async (icon) => {
-                if (
-                  await act({
-                    action: "row.appearance",
-                    rowId: selected.id,
-                    version: selected.version,
-                    icon,
-                  })
-                )
-                  setRowIconPicker(false);
-              }}
-            />
-          )}
+          {/* The page icon dialog's tabs Emoji · Symbole · Bild (#788). */}
+          <IconChoice
+            current={selected.icon || ""}
+            image={{ pageId: page.id, images: data.images || [] }}
+            onSelect={async (icon) => {
+              if (
+                await act({
+                  action: "row.appearance",
+                  rowId: selected.id,
+                  version: selected.version,
+                  icon,
+                })
+              )
+                setRowIconPicker(false);
+            }}
+            onRemove={
+              selected.icon
+                ? async () => {
+                    if (
+                      await act({
+                        action: "row.appearance",
+                        rowId: selected.id,
+                        version: selected.version,
+                        icon: "",
+                      })
+                    )
+                      setRowIconPicker(false);
+                  }
+                : undefined
+            }
+          />
         </Modal>
       )}
       {selected && rowCoverPicker && (

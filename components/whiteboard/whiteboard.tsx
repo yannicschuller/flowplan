@@ -5242,7 +5242,6 @@ export default function Whiteboard({
             setSelection(new Set([id]));
             setEmojiOpen(false);
           }}
-          allowSymbols={false}
         />
       </Modal>
       {imagesOpen && (

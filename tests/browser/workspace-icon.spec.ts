@@ -42,6 +42,17 @@ test("workspaces get an emoji or an image as their symbol", async ({
   await expect(
     page.locator(".workspace-switch .workspace-letter"),
   ).toContainText("🚀");
+  // Symbols come from the icon library (#788), not from the emoji tab.
+  await page.getByRole("button", { name: "Emoji oder Symbol" }).click();
+  await expect(picker.getByText("Symbole statt Emojis")).toHaveCount(0);
+  await expect(picker.getByRole("tab")).toHaveText(["Emoji", "Symbole"]);
+  await picker.getByRole("tab", { name: "Symbole", exact: true }).click();
+  await picker.getByRole("radio", { name: "Farbe Grün" }).click();
+  await picker.getByRole("option", { name: "Symbol Rocket" }).click();
+  await expect.poll(icon).toBe("icon:Rocket:#448361");
+  await expect(
+    page.locator('.workspace-switch .workspace-letter svg[fill="#448361"]'),
+  ).toBeVisible();
   await page.getByLabel("Bild für den Arbeitsbereich").setInputFiles({
     name: "logo.png",
     mimeType: "image/png",

@@ -34,6 +34,13 @@
       "issues": [
         779
       ]
+    },
+    {
+      "de": "Symbole gibt es jetzt an einer Stelle: Seiten und Datenbankeinträge haben im Symbol-Dialog dieselben Reiter Emoji, Symbole und Bild, auch Einträge also die Symbolbibliothek in zehn Farben. Die Symbole unter den Emojis entfallen; bereits gewählte bleiben, wie sie sind.",
+      "en": "Icons now live in one place: pages and database records share the tabs Emoji, Icons and Image in their icon dialog, so records get the icon library in ten colours too. The icons below the emojis are gone; ones you already chose stay as they are.",
+      "issues": [
+        788
+      ]
     }
   ],
   "features": [

@@ -10085,12 +10085,6 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   background: var(--blue-light);
   border-color: var(--blue);
 }
-.emoji-picker details {
-  margin-top: 20px;
-}
-.emoji-picker summary {
-  cursor: pointer;
-}
 
 /* Whiteboards and notebooks edited through an edit link (#280,
    components/shared-canvas.tsx): the editor gets the room of the window. */
@@ -13137,7 +13131,7 @@ details[data-heading] > summary {
 .space-appearance .field-error {
   margin: 8px 0 0;
 }
-.space-appearance .emoji-picker {
+.space-appearance .icon-choice {
   margin-top: 16px;
 }
 

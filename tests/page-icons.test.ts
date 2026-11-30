@@ -65,3 +65,39 @@ test("library icons are validated and icon sizes survive copies", async () => {
     icon_size: "large",
   });
 });
+
+// Records take the same icons as pages (#788): the icon library's symbols in
+// one of its ten colours, the legacy names stored before, emojis.
+test("record icons accept library symbols and keep legacy names", async () => {
+  const db = (
+    (await command(owner, {
+      action: "page.create",
+      workspaceId: wid,
+      spaceId: (await bootstrap(owner, wid)).spaces[0].id,
+      title: "Einträge",
+      kind: "database",
+    })) as { id: string }
+  ).id;
+  const row = ((await command(owner, { action: "row.create", pageId: db, cells: {} })) as { id: string }).id;
+  const stored = async () => (await one<{ icon: string; version: number }>("SELECT icon,version FROM rows WHERE id=?", row))!;
+  const setIcon = async (icon: string) =>
+    await command(owner, {
+      action: "row.appearance",
+      pageId: db,
+      rowId: row,
+      version: (await stored()).version,
+      icon,
+    });
+  await setIcon("icon:Target:#d44c47");
+  assert.equal((await stored()).icon, "icon:Target:#d44c47");
+  for (const bad of ["icon:Unknown:#d44c47", "icon:Target:#123456", "icon:Target:red", "icon:Target:#D44C47", "icon:Target"])
+    await assert.rejects(async () => await setIcon(bad), Error, bad);
+  assert.equal((await stored()).icon, "icon:Target:#d44c47");
+  // Legacy names from the emoji picker's former symbol section still save.
+  await setIcon("rocket");
+  assert.equal((await stored()).icon, "rocket");
+  await setIcon("🚀");
+  assert.equal((await stored()).icon, "🚀");
+  await setIcon("");
+  assert.equal((await stored()).icon, "");
+});

@@ -1,17 +1,16 @@
 "use client";
-import { tr } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import dynamic from "next/dynamic";
-import { loadView } from "@/components/view-fallback";
 import { useRef, useState } from "react";
 import { ImageSquare, Trash } from "@phosphor-icons/react";
 import { DEFAULT_SPACE_ICON, spaceColors, spaceImage } from "@/lib/space-appearance";
 import { PageIcon } from "./ui";
 import { squareImage } from "./workspace-icon";
-const EmojiPicker = dynamic(() => loadView(() => import("./emoji-picker")), {
-  loading: () => <p>{tr("Emojis werden geladen …", "Loading emojis …")}</p>,
-});
+import dynamic from "next/dynamic";
+import { loadView } from "./view-fallback";
+// Loads when the dialog opens (#788): neither the shell nor the database
+// view carries the icon tabs.
+const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
 export function SpaceIcon({
   icon,
   color = "none",
@@ -134,8 +133,8 @@ export function SpaceAppearance({
         </p>
       )}
       {open && (
-        <EmojiPicker
-          selected={spaceImage(icon) ? undefined : icon}
+        <IconChoice
+          current={spaceImage(icon) ? "" : icon}
           onSelect={async (value) => {
             setError("");
             onChange(value, color);
