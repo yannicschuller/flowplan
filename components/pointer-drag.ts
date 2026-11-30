@@ -16,6 +16,13 @@
 // the window scroll near their edges, and Escape puts everything back. The
 // caller hit-tests the element under the pointer and shows its own drop
 // hints; the arithmetic is in lib/pointer-drag.ts.
+//
+// The pointer is sampled on every event, but the work that measures the
+// layout – the hit test, the caller's onMove (which marks its drop target)
+// and the copy's transform – runs at most once per animation frame (#777):
+// on a phone the events come faster than frames, and every hit test forces
+// the layout the previous move's hint dirtied. The release flushes a frame
+// still waiting, so the caller has seen the last position before onDrop.
 import { useCallback, useEffect, useRef } from "react";
 import { nativeApp } from "@/lib/native-app";
 import {
@@ -65,9 +72,9 @@ export type PointerDragOptions = {
   /** Marked with data-drag-source while dragged (faded by CSS). */
   source?: HTMLElement | null;
   /**
-   * onMove at most once per animation frame, with the latest point: for
-   * callers whose hit test measures the layout (the sidebar's pages, #637).
-   * The preview still follows every move; the drop gets the release point.
+   * Kept for older callers: every drag now hears of moves (and moves its
+   * preview) at most once per animation frame, with the latest point
+   * (#637, #777). The drop gets the release point.
    */
   perFrame?: boolean;
   /**
@@ -289,6 +296,42 @@ function makePreview(el: HTMLElement, x: number, y: number) {
 }
 
 /**
+ * Work coalesced to one run per animation frame (#777): `request` asks for
+ * a run in the next frame (more requests before it change nothing), `flush`
+ * runs a requested one at once (the release, so the last position counts),
+ * `cancel` drops it. `schedule`/`unschedule` default to the window's
+ * animation frames; tests pass their own.
+ */
+export function frameBatch(
+  run: () => void,
+  schedule: (callback: () => void) => number = (callback) => requestAnimationFrame(callback),
+  unschedule: (id: number) => void = (id) => cancelAnimationFrame(id),
+) {
+  let id = 0;
+  const fire = () => {
+    id = 0;
+    run();
+  };
+  return {
+    request() {
+      if (!id) id = schedule(fire);
+    },
+    flush() {
+      if (!id) return;
+      unschedule(id);
+      fire();
+    },
+    cancel() {
+      if (id) unschedule(id);
+      id = 0;
+    },
+    get pending() {
+      return id !== 0;
+    },
+  };
+}
+
+/**
  * Starts watching a press (call from onPointerDown). Returns a function that
  * stops it quietly (unmount), or null when the press is not one to drag.
  */
@@ -315,7 +358,6 @@ export function startPointerDrag(
   };
   let preview: Awaited<ReturnType<typeof makePreview>> | null = null;
   let frame = 0;
-  let moveFrame = 0;
   const reach = options.scrollReach ?? SCROLL_EDGE;
   let boxes: Awaited<ReturnType<typeof scrollers>> = { x: [], y: [] };
   let timer = 0;
@@ -330,7 +372,7 @@ export function startPointerDrag(
     state = "done";
     window.clearTimeout(timer);
     cancelAnimationFrame(frame);
-    cancelAnimationFrame(moveFrame);
+    moves.cancel();
     window.removeEventListener("pointermove", move, true);
     window.removeEventListener("pointerup", up, true);
     window.removeEventListener("pointercancel", cancelled, true);
@@ -347,14 +389,23 @@ export function startPointerDrag(
     preview?.remove();
     preview = null;
   };
-  // The caller hears of a move at once, or once per frame (perFrame).
+  // Once per frame: the copy goes where the pointer is and the caller hears
+  // of it – unless nothing changed since the last frame (the same point and
+  // no scrolling under it).
+  let shown = { x: x0, y: y0, altKey: event.altKey };
+  let scrolledSince = false;
   const report = () => {
-    moveFrame = 0;
-    if (state === "active") options.onMove?.(hit());
+    if (state !== "active") return;
+    if (!scrolledSince && point.x === shown.x && point.y === shown.y && point.altKey === shown.altKey) return;
+    scrolledSince = false;
+    shown = { x: point.x, y: point.y, altKey: point.altKey };
+    preview?.place(point.x, point.y);
+    options.onMove?.(hit());
   };
-  const moved = () => {
-    if (!options.perFrame) options.onMove?.(hit());
-    else if (!moveFrame) moveFrame = requestAnimationFrame(report);
+  const moves = frameBatch(report);
+  const moved = (scrolling = false) => {
+    if (scrolling) scrolledSince = true;
+    moves.request();
   };
   const stop = () => {
     const was = state;
@@ -395,7 +446,7 @@ export function startPointerDrag(
       el[key] = before + step;
       if (el[key] !== before) scrolledNow = true;
     }
-    if (scrolledNow) moved();
+    if (scrolledNow) moved(true);
     frame = requestAnimationFrame(autoScroll);
   };
   const activate = () => {
@@ -411,6 +462,7 @@ export function startPointerDrag(
     if (touch && mode === "hold") lowered = liftFeedback(handle);
     boxes = scrollers(options.preview || options.source || handle);
     frame = requestAnimationFrame(autoScroll);
+    shown = { x: point.x, y: point.y, altKey: point.altKey };
     options.onMove?.(hit());
   };
   const move = (ev: PointerEvent) => {
@@ -430,13 +482,15 @@ export function startPointerDrag(
     }
     if (ev.cancelable) ev.preventDefault();
     if (!roamed) roamed = pastThreshold(point.x - x0, point.y - y0, TOUCH_SLOP * 2);
-    preview?.place(point.x, point.y);
     moved();
   };
   const up = (ev: PointerEvent) => {
     if (ev.pointerId !== pointerId) return;
     if (state !== "active") return stop();
     point = { ...point, x: ev.clientX, y: ev.clientY, altKey: ev.altKey };
+    // A frame still waiting runs now: the caller's hint follows the last
+    // position before the drop is committed.
+    moves.flush();
     hit();
     stop();
     swallowClick();
@@ -477,7 +531,7 @@ export function startPointerDrag(
   };
   const blur = () => cancel();
   const scrolled = () => {
-    if (state === "active") moved();
+    if (state === "active") moved(true);
   };
 
   window.addEventListener("pointermove", move, { capture: true, passive: false });

@@ -125,6 +125,7 @@ import {
   typedRecently,
 } from "@/lib/motion";
 import { defaultFeed } from "@/lib/database-feed";
+import { dropCommitted, dropTicker, keepSame } from "@/lib/drag-feedback";
 import { useFilterClock } from "./use-filter-clock";
 import DatabaseFilterEditor from "./database-filter-editor";
 import {
@@ -381,6 +382,56 @@ type RowDrop = {
   // A group's header or cell: after its last record.
   zone?: string;
 };
+// The record a dragged one would land before or after, marked by a line.
+type DropHint = { id: string; groupKey?: string; placement: "before" | "after" };
+// The boxes of the records in the view during one drag (#777), measured
+// once when it starts instead of all of them on every move. When the page
+// or a box around the view scrolls (also near its edges, every frame) they
+// all move alike: shifted by how far the view's own box moved, one read. A
+// box inside the view that scrolls (a wide table sideways) has them
+// measured again when next needed.
+type Box = { left: number; top: number; right: number; bottom: number };
+type RowBoxes = ReturnType<typeof rowBoxes>;
+function rowBoxes(root: HTMLElement) {
+  let rects: Map<HTMLElement, Box> | null = null;
+  let origin = { left: 0, top: 0 };
+  let moved = false;
+  const measure = () => {
+    const next = new Map<HTMLElement, Box>();
+    for (const el of root.querySelectorAll<HTMLElement>("[data-row-id]")) {
+      const r = el.getBoundingClientRect();
+      next.set(el, { left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+    const o = root.getBoundingClientRect();
+    origin = { left: o.left, top: o.top };
+    moved = false;
+    return (rects = next);
+  };
+  const current = (known: Map<HTMLElement, Box>) => {
+    if (!moved) return known;
+    moved = false;
+    const o = root.getBoundingClientRect(),
+      dx = o.left - origin.left,
+      dy = o.top - origin.top;
+    origin = { left: o.left, top: o.top };
+    if (!dx && !dy) return known;
+    const next = new Map<HTMLElement, Box>();
+    for (const [el, r] of known) next.set(el, { left: r.left + dx, top: r.top + dy, right: r.right + dx, bottom: r.bottom + dy });
+    return (rects = next);
+  };
+  return {
+    measure,
+    /** All records' boxes. */
+    all: () => (rects ? current(rects) : measure()),
+    /** One record's box (read from the layout while the boxes are out of date). */
+    of: (el: HTMLElement): Box => (rects && current(rects).get(el)) || el.getBoundingClientRect(),
+    /** Something scrolled (a scroll event's target). */
+    scrolled(target: EventTarget | null) {
+      if (target === document || (target instanceof Node && target !== root && target.contains(root))) moved = true;
+      else rects = null;
+    },
+  };
+}
 // A record lifted with the keyboard (Space on its handle).
 type KeyLift = {
   rowId: string;
@@ -783,11 +834,10 @@ function DatabaseViewBody({
   const [rowIconPicker, setRowIconPicker] = useState(false),
     [rowIconTab, setRowIconTab] = useState<"emoji" | "image">("emoji"),
     [rowCoverPicker, setRowCoverPicker] = useState(false);
-  const [dropHint, setDropHint] = useState<{
-    id: string;
-    groupKey?: string;
-    placement: "before" | "after";
-  } | null>(null);
+  const [dropHint, setDropHint] = useState<DropHint | null>(null);
+  // Whether a record is dragged by its handle right now: the FLIP census
+  // below waits until it is dropped (#777).
+  const rowDragging = useRef(false);
   // Moved records glide to their new place (see the FLIP effect below).
   const boardRef = useRef<HTMLDivElement | null>(null),
     cardPositions = useRef(new Map<string, { x: number; y: number }>()),
@@ -1836,10 +1886,12 @@ function DatabaseViewBody({
   }
   // What is under the pointer while a record is dragged: another record
   // (before or after it, by the half), a group's header or cell (after its
-  // last record), a database in the sidebar, or nothing.
+  // last record), a database in the sidebar, or nothing. `boxes` holds the
+  // records' boxes for one drag (#777) – not all of them read on every move.
   function rowDropAt(
     point: DragPoint,
     row: Row,
+    boxes?: RowBoxes,
   ): RowDrop | { page: string } | null {
     const el = point.target;
     if (!el) return null;
@@ -1853,7 +1905,7 @@ function DatabaseViewBody({
         : {
             targetId: item.dataset.rowId,
             groupKey: item.dataset.rowGroup,
-            placement: placementIn(item.getBoundingClientRect(), point.x, point.y),
+            placement: placementIn(boxes ? boxes.of(item) : item.getBoundingClientRect(), point.x, point.y),
           };
     const item = el.closest<HTMLElement>("[data-row-id]");
     if (item && root.contains(item)) return at(item);
@@ -1869,13 +1921,9 @@ function DatabaseViewBody({
       };
     }
     // In the gap between two cards or rows: the nearest one.
-    const items = [...root.querySelectorAll<HTMLElement>("[data-row-id]")];
-    const near = nearestIndex(
-      items.map((i) => i.getBoundingClientRect()),
-      point.x,
-      point.y,
-      24,
-    );
+    const measured = (boxes || rowBoxes(root)).all();
+    const items = [...measured.keys()];
+    const near = nearestIndex([...measured.values()], point.x, point.y, 24);
     return near >= 0 ? at(items[near]) : null;
   }
   busyNow.current = { order: orderBusy, schema: schemaBusy };
@@ -1905,7 +1953,12 @@ function DatabaseViewBody({
     const item = e.currentTarget.closest<HTMLElement>("[data-row-id]");
     if (!item) return;
     let over: string | null = null;
+    const boxes = boardRef.current ? rowBoxes(boardRef.current) : undefined;
+    const rescroll = (event: Event) => boxes?.scrolled(event.target);
+    const tick = dropTicker();
     const clear = () => {
+      rowDragging.current = false;
+      window.removeEventListener("scroll", rescroll, true);
       setDropHint(null);
       setZoneHint(null);
       if (over) recordOver((over = null));
@@ -1918,29 +1971,39 @@ function DatabaseViewBody({
       onStart: () => {
         if (busyNow.current.order) return false;
         setKeyLift(null);
+        rowDragging.current = true;
+        boxes?.measure();
+        window.addEventListener("scroll", rescroll, { capture: true, passive: true });
       },
+      // At most once per frame (components/pointer-drag.ts); the view
+      // renders only when the target changed (#777).
       onMove: (point) => {
-        const drop = rowDropAt(point, row);
+        const drop = rowDropAt(point, row, boxes);
         const page = drop && "page" in drop ? drop.page : null;
         if (page !== over) recordOver((over = page));
         if (!drop || "page" in drop) {
+          tick(page && `page:${page}`);
           setDropHint(null);
           setZoneHint(null);
           return;
         }
-        setZoneHint(drop.zone ?? null);
-        setDropHint(
+        const hint =
           drop.targetId && drop.placement !== "end"
             ? { id: drop.targetId, groupKey: drop.groupKey, placement: drop.placement }
-            : null,
-        );
+            : null;
+        tick(hint || drop.zone ? `${drop.targetId}|${drop.groupKey}|${drop.placement}|${drop.zone ?? ""}` : null);
+        setZoneHint(drop.zone ?? null);
+        setDropHint(keepSame<DropHint>(hint));
       },
       onDrop: (point) => {
-        const drop = rowDropAt(point, row);
+        const drop = rowDropAt(point, row, boxes);
         clear();
         if (!drop) return;
-        if ("page" in drop) return dropOnPage(row, drop.page, point.altKey);
-        void commitRowDrop(row, groupKey, drop);
+        if ("page" in drop) {
+          dropCommitted();
+          return dropOnPage(row, drop.page, point.altKey);
+        }
+        if (commitRowDrop(row, groupKey, drop)) dropCommitted();
       },
       onCancel: clear,
     });
@@ -1970,7 +2033,10 @@ function DatabaseViewBody({
     const root = boardRef.current;
     if (!root) return;
     // Mid-drag nothing moves by layout; the drag places the cards itself.
-    if (cardDrag.current) return;
+    // A record dragged by its handle only marks its target (no layout), so
+    // the census of all records waits for the drop (#777): the positions
+    // from before the drag are the ones moved records glide from.
+    if (cardDrag.current || (rowDragging.current && pointerHeld())) return;
     // The committed move of a dropped card: cards glide on from where the
     // drag left them on screen.
     let seeds: Map<string, { left: number; top: number }> | undefined;
@@ -2037,7 +2103,25 @@ function DatabaseViewBody({
     // fade in; not a whole page of them.
     if (fresh.length <= 20) for (const el of fresh) appear(el);
     cardPositions.current = next;
-  });
+    // Only after a render that can move records (#777) – not for a drop
+    // hint, a menu or a dialog. A changed width is noticed inside.
+  }, [
+    data,
+    view,
+    shown,
+    rowLimit,
+    groupLimits,
+    readerCollapsed,
+    treeCollapsed,
+    editingCell,
+    creatingRows,
+    showEmpty,
+    resize,
+    rowId,
+    recordFullWidth,
+    keyLift,
+    selection.size > 0,
+  ]);
   const latestRows = useRef(data.rows);
   latestRows.current = data.rows;
   // A card on a plain board: the board opens a gap where it would land
@@ -2056,6 +2140,7 @@ function DatabaseViewBody({
       y0 = e.clientY;
     let drag: BoardCardDrag | null = null;
     let over: string | null = null;
+    const tick = dropTicker();
     startDrag(e, {
       touch: "hold",
       source: null,
@@ -2069,7 +2154,12 @@ function DatabaseViewBody({
           groupKey,
           x: x0,
           y: y0,
-          onHint: setDropHint,
+          // Once per target change (board-card-drag.ts), with a tick in
+          // the app (#777).
+          onHint: (hint) => {
+            tick(hint && `${hint.id}|${hint.groupKey}|${hint.placement}`);
+            setDropHint(keepSame<DropHint>(hint));
+          },
         });
         if (!drag) return false;
         cardDrag.current = drag;
@@ -2095,6 +2185,7 @@ function DatabaseViewBody({
         const target = pageAt(point);
         if (target) {
           drag.cancel();
+          dropCommitted();
           return dropOnPage(row, target, point.altKey);
         }
         const drop = drag.drop();
@@ -2104,6 +2195,7 @@ function DatabaseViewBody({
           onError(t("Diese Gruppierung kann nicht bearbeitet werden.", "This grouping cannot be edited."));
           return drag.cancel();
         }
+        dropCommitted();
         const landed = drag;
         cardLanding.current = { drag: landed, rows: latestRows.current };
         void submitMove({

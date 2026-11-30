@@ -1,0 +1,11 @@
+{
+  "improvements": [
+    {
+      "de": "Ziehen auf dem Handy läuft flüssiger: Zeilen, Karten, Blöcke im Dokument und Widgets der Startseite folgen dem Finger ohne Ruckeln, auch in langen Tabellen. Am Rand scrollt die Startseite weiter, solange der Finger dort ruht. In der App tickt das Handy bei jedem neuen Ziel und beim Ablegen.",
+      "en": "Dragging on phones is smoother: rows, cards, blocks in a document and home page widgets follow the finger without stutter, also in long tables. At the edge the home page keeps scrolling while the finger rests there. In the app the phone ticks at each new target and on the drop.",
+      "issues": [
+        777
+      ]
+    }
+  ]
+}

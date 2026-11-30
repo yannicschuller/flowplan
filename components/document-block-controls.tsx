@@ -58,7 +58,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { flushSync } from "react-dom";
-import { touchHold } from "./pointer-drag";
+import { frameBatch, touchHold } from "./pointer-drag";
+import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/lib/drag-feedback";
 import { blockToMath, blockToToggle, blocksToColumns, colorable, setBlockColors, toggleToBlock, turnIntoText, type TitleBlock } from "@/lib/block-turn";
 import { blocksToTabs, tabsToBlocks } from "@/lib/tabs-commands";
 import { BLOCK_COLOR_NAMES, blockColor, blockColorLabels, type BlockColorName } from "@/lib/block-colors";
@@ -246,7 +247,36 @@ type Drag = {
   copy?: boolean;
   clientX: number;
   clientY: number;
+  // The pointer's position is looked up at most once per frame (#777).
+  frame?: ReturnType<typeof frameBatch>;
+  // Whether the blocks fit at a boundary (a whole ProseMirror transaction
+  // each, up to a dozen boundaries per lookup): answered once per drag and
+  // document (#777). Keys: "move:<target>", "column:<pos>:<side>".
+  fits?: ReturnType<typeof dragMemo<boolean>>;
+  // A tick in the app for each new drop target (lib/drag-feedback.ts).
+  tick?: (key: string | null) => void;
 };
+// Two drop lines in the same place: the view keeps the one it shows.
+type DropLine = {
+  top: number;
+  left: number;
+  width: number;
+  height?: number;
+  container?: { top: number; left: number; width: number; height: number } | null;
+};
+function sameDropLine(a: DropLine | null, b: DropLine | null) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    sameHint({ ...a, container: undefined }, { ...b, container: undefined }) &&
+    sameHint(a.container ?? null, b.container ?? null)
+  );
+}
+// Whether the dragged blocks fit at a place, asked once per drag and
+// document (a drag started without the memo asks every time).
+function cachedFit(drag: Drag, doc: unknown, key: string, test: () => boolean) {
+  return drag.fits ? drag.fits(doc, key, test) : test();
+}
 // A whole list has no handle of its own: its items carry one each (like
 // Notion); choosing all its items in the selection mode chooses the list.
 const listContainers = ["bulletList", "orderedList", "taskList"];
@@ -286,6 +316,8 @@ export function DocumentBlockControls({
   const holding = useRef<(() => void) | null>(null);
   useEffect(() => () => holding.current?.(), []);
   const geometry = useRef<Positioned[]>([]);
+  // The latest render's locate, for the drag's frame (#777).
+  const locateNow = useRef<(clientX: number, clientY: number) => void>(() => {});
   const [blocks, setBlocks] = useState<Positioned[]>([]),
     [, setTick] = useState(0),
     [error, setError] = useState("");
@@ -317,14 +349,10 @@ export function DocumentBlockControls({
     };
   }, [editor]);
   type Box = { top: number; left: number; width: number; height: number };
-  const [drop, setDrop] = useState<{
-    top: number;
-    left: number;
-    width: number;
-    height?: number;
-    // The block that receives the drop, tinted (#255).
-    container?: Box | null;
-  } | null>(null);
+  // The drop line; `container` is the block that receives the drop, tinted
+  // (#255). Set during a drag only when it changed (#777).
+  const [drop, setDropLine] = useState<DropLine | null>(null);
+  const setDrop = (next: DropLine | null) => setDropLine((previous) => (sameDropLine(previous, next) ? previous : next));
   useEffect(() => {
     if (!editor || !surface.current) return;
     let frame = 0;
@@ -495,7 +523,7 @@ export function DocumentBlockControls({
   function perform(action: "duplicate" | "delete" | "move" | "copy", target?: number) {
     if (!editor?.isEditable) {
       setError(t("Das Dokument kann nicht bearbeitet werden.", "The document cannot be edited."));
-      return;
+      return false;
     }
     try {
       const range = blockRange(editor.state.doc, selected.current);
@@ -514,14 +542,16 @@ export function DocumentBlockControls({
       applyBlockChange(editor, tr);
       setError("");
       focusEditor();
+      return true;
     } catch (e) {
       setError(serverMessage((e as Error).message));
+      return false;
     }
   }
   function placeBeside(target: number, side: "left" | "right") {
     if (!editor?.isEditable) {
       setError(t("Das Dokument kann nicht bearbeitet werden.", "The document cannot be edited."));
-      return;
+      return false;
     }
     try {
       applyBlockChange(
@@ -530,8 +560,10 @@ export function DocumentBlockControls({
       );
       setError("");
       focusEditor();
+      return true;
     } catch (e) {
       setError(serverMessage((e as Error).message));
+      return false;
     }
   }
   function shift(direction: -1 | 1) {
@@ -611,6 +643,7 @@ export function DocumentBlockControls({
     if (!target) {
       drag.target = undefined;
       drag.column = undefined;
+      drag.tick?.(null);
       setDrop(null);
       return;
     }
@@ -624,20 +657,28 @@ export function DocumentBlockControls({
         : under[0] && fromLeft >= 0 && fromLeft < 24
           ? "left"
           : null;
-    if (side) {
-      try {
-        columnBlocks(editor.state, drag.positions, target.pos, side);
-        drag.column = { pos: target.pos, side };
-        drag.target = undefined;
-        setDrop({
-          top: target.top,
-          left:
-            side === "right" ? target.left + target.width - 3 : target.left - 1,
-          width: 4,
-          height: target.height,
-        });
-        return;
-      } catch {}
+    const besideFits =
+      !!side &&
+      cachedFit(drag, editor.state.doc, `column:${target.pos}:${side}`, () => {
+        try {
+          columnBlocks(editor.state, drag.positions, target.pos, side);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+    if (side && besideFits) {
+      drag.column = { pos: target.pos, side };
+      drag.target = undefined;
+      drag.tick?.(`column:${target.pos}:${side}`);
+      setDrop({
+        top: target.top,
+        left:
+          side === "right" ? target.left + target.width - 3 : target.left - 1,
+        width: 4,
+        height: target.height,
+      });
+      return;
     }
     drag.column = undefined;
     const after = y > target.top + target.height / 2;
@@ -677,14 +718,17 @@ export function DocumentBlockControls({
       // its list, a toggle …), plus "inside" the innermost one when it takes
       // children (a list item, an open toggle). Further right goes deeper,
       // further left out to the parent's level; the line is indented to it.
-      const fits = (target: number) => {
-        try {
-          changeBlocks(editor.state, drag.positions, "move", target);
-          return true;
-        } catch {
-          return false;
-        }
-      };
+      // A real transaction over the whole document: asked once per
+      // boundary and drag, not on every move (#777).
+      const fits = (target: number) =>
+        cachedFit(drag, editor.state.doc, `move:${target}`, () => {
+          try {
+            changeBlocks(editor.state, drag.positions, "move", target);
+            return true;
+          } catch {
+            return false;
+          }
+        });
       const doc = editor.state.doc;
       const endsAt = (pos: number) => {
         for (let p = pos; p < gap; ) {
@@ -721,12 +765,15 @@ export function DocumentBlockControls({
       const placed = place(candidate);
       if (!placed) continue;
       drag.target = placed.target;
+      drag.tick?.(`move:${placed.target}`);
       setDrop({ top: placed.top, left: placed.left, width: placed.width, container: containerBox(placed.target) });
       return;
     }
     drag.target = undefined;
+    drag.tick?.(null);
     setDrop(null);
   }
+  locateNow.current = locate;
   function pointerDown(
     event: ReactPointerEvent<HTMLButtonElement>,
     block: Positioned,
@@ -753,7 +800,13 @@ export function DocumentBlockControls({
       held: event.pointerType !== "touch",
       // A folded heading takes its hidden section along.
       positions: foldedBlockPositions(editor.state, [...selected.current]),
+      tick: dropTicker(),
+      fits: dragMemo<boolean>(),
     };
+    const started = dragging.current;
+    started.frame = frameBatch(() => {
+      if (dragging.current === started && started.active) locateNow.current(started.clientX, started.clientY);
+    });
     setPointerActive(true);
     event.currentTarget.setPointerCapture(event.pointerId);
     const pointer = event.pointerId;
@@ -782,7 +835,9 @@ export function DocumentBlockControls({
       drag.active = true;
     if (drag.active) {
       event.preventDefault();
-      locate(event.clientX, event.clientY);
+      // Once per frame with the latest position; the release flushes it.
+      if (drag.frame) drag.frame.request();
+      else locate(event.clientX, event.clientY);
     }
   }
   useEffect(() => {
@@ -2426,6 +2481,9 @@ export function DocumentBlockControls({
                 onPointerUp={(event) => {
                   const drag = dragging.current;
                   if (!drag || drag.pointer !== event.pointerId) return;
+                  // A lookup still waiting for its frame runs first: the
+                  // drop goes where the line was last shown.
+                  drag.frame?.flush();
                   const active = drag.active,
                     target = drag.target,
                     column = drag.column;
@@ -2435,8 +2493,11 @@ export function DocumentBlockControls({
                   event.currentTarget.releasePointerCapture(event.pointerId);
                   document.documentElement.classList.remove("dragging-blocks-copy");
                   if (active) {
-                    if (column) placeBeside(column.pos, column.side);
-                    else if (target !== undefined) perform(event.altKey || drag.copy ? "copy" : "move", target);
+                    if (column) {
+                      if (placeBeside(column.pos, column.side)) dropCommitted();
+                    } else if (target !== undefined) {
+                      if (perform(event.altKey || drag.copy ? "copy" : "move", target)) dropCommitted();
+                    }
                     else
                       setError(
                         t("An dieser Position kann der Block nicht abgelegt werden.", "The block cannot be dropped at this position."),

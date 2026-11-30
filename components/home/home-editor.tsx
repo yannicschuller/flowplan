@@ -51,7 +51,9 @@ import {
 } from "@/lib/home-layout-schema";
 import { groupNames, widgetIcon, widgetMeta, widgetName, type WidgetGroup } from "./meta";
 import { WidgetBody, WidgetFrame } from "./widgets";
-import { touchHold } from "../pointer-drag";
+import { frameBatch, touchHold } from "../pointer-drag";
+import { autoScrollStep, pastThreshold, TOUCH_SLOP, towards } from "@/lib/pointer-drag";
+import { dropCommitted, dropTicker } from "@/lib/drag-feedback";
 import { useMasonry } from "../use-masonry";
 import { GRADIENTS, headerStyle } from "./look";
 
@@ -99,7 +101,15 @@ export default function HomeEditor({
   const owner = workspace.role === "owner" && !workspace.guest;
   const widgets = draft.widgets;
   const update = (change: (layout: HomeLayout) => HomeLayout) => setDraft((d) => (d ? change(d) : d));
-  const setWidgets = (change: (list: HomeWidget[]) => HomeWidget[]) => update((d) => ({ ...d, widgets: change(d.widgets) }));
+  // An unchanged list keeps the draft as it is (no render).
+  const setWidgets = (change: (list: HomeWidget[]) => HomeWidget[]) =>
+    update((d) => {
+      const next = change(d.widgets);
+      return next === d.widgets ? d : { ...d, widgets: next };
+    });
+  // The order as last set, for the drag between renders.
+  const widgetsNow = useRef(widgets);
+  widgetsNow.current = widgets;
   const say = (text: string) => setAnnounce((prior) => (prior === text ? `${text} ` : text));
 
   // ---- Order ----
@@ -122,8 +132,75 @@ export default function HomeEditor({
     say(t(`${widgetName(widget, t)}: Position ${to + 1} von ${widgets.length}`, `${widgetName(widget, t)}: position ${to + 1} of ${widgets.length}`));
   };
   // Dragging by the handle (mouse, pen, touch): the widget takes the place
-  // of the one under the pointer; near the edges the page scrolls.
-  const drag = useRef<{ id: string; pointer: number; scroller: HTMLElement | null } | null>(null);
+  // of the one under the pointer; near the edges the page scrolls. The
+  // pointer is sampled on every move, but looked up at most once per frame,
+  // and the order changes (and renders) only when the widget's place does
+  // (#777). The page scrolls in a frame loop while the finger rests near an
+  // edge, as fast as it is near it – not by the rate of the moves.
+  type WidgetDrag = {
+    id: string;
+    pointer: number;
+    scroller: HTMLElement | null;
+    x: number;
+    y: number;
+    x0: number;
+    y0: number;
+    roamed: boolean;
+    from: number;
+    at: number;
+    lookup: ReturnType<typeof frameBatch>;
+    loop: number;
+    tick: (key: string | null) => void;
+  };
+  const drag = useRef<WidgetDrag | null>(null);
+  const endDrag = () => {
+    const current = drag.current;
+    if (!current) return null;
+    cancelAnimationFrame(current.loop);
+    current.lookup.cancel();
+    drag.current = null;
+    return current;
+  };
+  useEffect(() => () => void endDrag(), []);
+  // Where the dragged widget goes with the pointer where it is now.
+  const place = (current: WidgetDrag) => {
+    if (drag.current !== current) return;
+    const over = document
+      .elementsFromPoint(current.x, current.y)
+      .map((el) => el.closest<HTMLElement>("[data-widget-id]"))
+      .find((el) => el && el.dataset.widgetId !== current.id && grid.current?.contains(el));
+    if (!over) return;
+    const rect = over.getBoundingClientRect();
+    const before = current.y < rect.top + rect.height * 0.25 || (current.y <= rect.bottom - rect.height * 0.25 && current.x < rect.left + rect.width / 2);
+    const list = widgetsNow.current;
+    const from = list.findIndex((w) => w.id === current.id);
+    if (from < 0 || !list.some((w) => w.id === over.dataset.widgetId)) return;
+    const next = [...list];
+    const [item] = next.splice(from, 1);
+    const at = next.findIndex((w) => w.id === over.dataset.widgetId) + (before ? 0 : 1);
+    if (at === from) return;
+    next.splice(at, 0, item);
+    current.at = at;
+    current.tick(String(at));
+    widgetsNow.current = next;
+    setWidgets(() => next);
+  };
+  const edgeScroll = (current: WidgetDrag) => {
+    if (drag.current !== current) return;
+    const scroller = current.scroller;
+    if (scroller && current.roamed) {
+      const box = scroller.getBoundingClientRect();
+      const step = autoScrollStep(box, current.x, current.y, 56).y;
+      // Only towards where the finger went: a widget lifted near the top
+      // does not scroll up while it moves sideways.
+      if (step && towards(step, current.y - current.y0)) {
+        const before = scroller.scrollTop;
+        scroller.scrollTop = before + step;
+        if (scroller.scrollTop !== before) current.lookup.request();
+      }
+    }
+    current.loop = requestAnimationFrame(() => edgeScroll(current));
+  };
   const grid = useRef<HTMLDivElement>(null);
   // The same masonry as the start page (#218): what you arrange is what you get.
   const masonry = useMasonry();
@@ -145,14 +222,36 @@ export default function HomeEditor({
     if (e.button !== 0) return;
     e.preventDefault();
     const handle = e.currentTarget,
-      pointer = e.pointerId;
+      pointer = e.pointerId,
+      x0 = e.clientX,
+      y0 = e.clientY;
     holding.current?.();
     holding.current = touchHold(
       e,
       () => {
         if (!handle.isConnected) return;
         handle.setPointerCapture?.(pointer);
-        drag.current = { id: widget.id, pointer, scroller: handle.closest(".main-scroll") };
+        endDrag();
+        const from = widgetsNow.current.findIndex((w) => w.id === widget.id);
+        const tick = dropTicker();
+        tick(String(from));
+        const current: WidgetDrag = {
+          id: widget.id,
+          pointer,
+          scroller: handle.closest(".main-scroll"),
+          x: x0,
+          y: y0,
+          x0,
+          y0,
+          roamed: false,
+          from,
+          at: from,
+          lookup: frameBatch(() => place(current)),
+          loop: 0,
+          tick,
+        };
+        drag.current = current;
+        current.loop = requestAnimationFrame(() => edgeScroll(current));
         setDragging(widget.id);
       },
       { lift: handle.closest<HTMLElement>("[data-widget-id]") },
@@ -161,38 +260,27 @@ export default function HomeEditor({
   const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const current = drag.current;
     if (!current || e.pointerId !== current.pointer) return;
-    const scroller = current.scroller;
-    if (scroller) {
-      const box = scroller.getBoundingClientRect();
-      if (e.clientY < box.top + 56) scroller.scrollBy(0, -14);
-      else if (e.clientY > box.bottom - 56) scroller.scrollBy(0, 14);
-    }
-    const over = document
-      .elementsFromPoint(e.clientX, e.clientY)
-      .map((el) => el.closest<HTMLElement>("[data-widget-id]"))
-      .find((el) => el && el.dataset.widgetId !== current.id && grid.current?.contains(el));
-    if (!over) return;
-    const rect = over.getBoundingClientRect();
-    const before = e.clientY < rect.top + rect.height * 0.25 || (e.clientY <= rect.bottom - rect.height * 0.25 && e.clientX < rect.left + rect.width / 2);
-    setWidgets((list) => {
-      const from = list.findIndex((w) => w.id === current.id);
-      const target = list.findIndex((w) => w.id === over.dataset.widgetId);
-      if (from < 0 || target < 0) return list;
-      const next = [...list];
-      const [item] = next.splice(from, 1);
-      const at = next.findIndex((w) => w.id === over.dataset.widgetId) + (before ? 0 : 1);
-      next.splice(at, 0, item);
-      return next.map((w) => w.id).join() === list.map((w) => w.id).join() ? list : next;
-    });
+    current.x = e.clientX;
+    current.y = e.clientY;
+    if (!current.roamed) current.roamed = pastThreshold(current.x - current.x0, current.y - current.y0, TOUCH_SLOP * 2);
+    current.lookup.request();
   };
   const onPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     const current = drag.current;
     if (!current || e.pointerId !== current.pointer) return;
-    drag.current = null;
+    // The last position counts.
+    if (e.type === "pointerup") {
+      current.x = e.clientX;
+      current.y = e.clientY;
+      current.lookup.flush();
+    }
+    endDrag();
     setDragging(null);
-    const index = widgets.findIndex((w) => w.id === current.id);
-    const widget = widgets[index];
-    if (widget) say(t(`${widgetName(widget, t)}: Position ${index + 1} von ${widgets.length}`, `${widgetName(widget, t)}: position ${index + 1} of ${widgets.length}`));
+    const list = widgetsNow.current;
+    const index = list.findIndex((w) => w.id === current.id);
+    const widget = list[index];
+    if (e.type === "pointerup" && index !== current.from) dropCommitted();
+    if (widget) say(t(`${widgetName(widget, t)}: Position ${index + 1} von ${list.length}`, `${widgetName(widget, t)}: position ${index + 1} of ${list.length}`));
   };
   const onHandleKey = (e: React.KeyboardEvent<HTMLButtonElement>, widget: HomeWidget) => {
     const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
