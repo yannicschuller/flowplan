@@ -29,6 +29,14 @@
       ]
     }
   ],
-  "features": [],
+  "features": [
+    {
+      "de": "Besprechungen werden jetzt auch auf Spanisch, Italienisch, Niederländisch, Tschechisch, Türkisch und Japanisch zusammengefasst. Unter Einstellungen → Besprechungen wählst du die Sprachen deines Arbeitsbereichs: Bei einer wird immer in ihr zusammengefasst, bei mehreren nur unter ihnen erkannt.",
+      "en": "Meetings are now also summarised in Spanish, Italian, Dutch, Czech, Turkish and Japanese. In Settings → Meetings you choose your workspace's languages: with one, summaries are always in that language; with several, only those are detected.",
+      "issues": [
+        778
+      ]
+    }
+  ],
   "fixes": []
 }

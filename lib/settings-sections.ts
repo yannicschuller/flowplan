@@ -577,6 +577,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       en: "meeting minutes recording transcript summary audio retention delete consent gdpr",
     },
     entries: [
+      { title: { de: "Sprachen der Besprechungen", en: "Meeting languages" }, keywords: { de: "sprache zusammenfassung erkennung spanisch", en: "language summary detection spanish" }, anchor: "languages" },
       { title: { de: "Einwilligung erforderlich", en: "Consent required" }, anchor: "consent" },
       { title: { de: "Audio aufbewahren", en: "Keep audio" }, anchor: "audio" },
     ],

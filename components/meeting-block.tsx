@@ -56,7 +56,7 @@ import { confirmDanger } from "./confirm-dialog";
 import { serverMessage } from "@/lib/server-message";
 import { useEditorEditable } from "./editor-editable";
 import { Meeting, MeetingCite, MeetingTranscript } from "@/lib/meeting-schema";
-import { BROWSER_CAPTURE_HINT, MEETING_LANGUAGES, MEETING_PRESETS, MEETING_PRESET_LABELS, citeAria, citeLabel, meetingSegmentIndex, type CitedSegment, type MeetingLanguage, type MeetingPreset, type MeetingTrack } from "@/lib/meeting-core";
+import { BROWSER_CAPTURE_HINT, MEETING_LANGUAGES, MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, citeAria, citeLabel, meetingSegmentIndex, type CitedSegment, type MeetingLanguage, type MeetingPreset, type MeetingTrack } from "@/lib/meeting-core";
 import { MeetingRecorder, activeRecorder, getJson, postJson, systemAudioSupport, uploadMeetingFiles, type RecorderState } from "@/lib/meeting-recorder";
 import {
   calmState,
@@ -118,7 +118,7 @@ type Status = {
   transcription: boolean;
   [key: string]: unknown;
 };
-type Settings = { consentRequired: boolean; consentText: string; defaultConsentText: string; transcription: boolean; [key: string]: unknown };
+type Settings = { consentRequired: boolean; consentText: string; defaultConsentText: string; transcription: boolean; languages?: MeetingLanguage[]; [key: string]: unknown };
 type Attendee = { id?: string; name: string };
 type Tab = "summary" | "agenda" | "transcript";
 type DayEvent = {
@@ -147,8 +147,6 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const BUSY = new Set(["transcribing", "summarizing"]);
-// The languages by their own names (the same in every interface language).
-const LANGUAGE_NAMES: Record<MeetingLanguage, string> = { de: "Deutsch", en: "English", fr: "Français", pl: "Polski", pt: "Português", zh: "中文", ru: "Русский" };
 // The separators of a menu level without empty groups.
 const tidy = (items: (BlockMenuItem | false | null | undefined)[]): BlockMenuItem[] => {
   const out: BlockMenuItem[] = [];
@@ -231,6 +229,10 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
   const system = useMemo(() => systemAudioSupport(), []);
   const unlocked = useTranscriptUnlocked(meetingId);
   const language = (MEETING_LANGUAGES as readonly string[]).includes(String(node.attrs.language)) ? (node.attrs.language as MeetingLanguage) : null;
+  // The language menu offers the workspace's meeting languages (#778; all
+  // when it has none), and the block's own one.
+  const workspaceLanguages = settings?.languages;
+  const offeredLanguages = workspaceLanguages?.length ? MEETING_LANGUAGES.filter((l) => workspaceLanguages.includes(l) || l === language) : MEETING_LANGUAGES;
   const spoken = language || textLocale(locale);
   const position = () => (typeof getPos === "function" ? getPos() : undefined);
 
@@ -676,7 +678,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         canEdit && recorded && !transcriptEmpty && { icon: <ArrowClockwise />, label: t("Zusammenfassung neu erstellen", "Re-generate summary"), run: () => void regenerate(), disabled: busy || live },
         canEdit && transcription && canRetranscribe(status) && { icon: <ArrowsClockwise />, label: t("Erneut transkribieren", "Transcribe again"), run: () => void retranscribe(), disabled: busy || live },
         "separator",
-        canEdit && { icon: <Globe />, label: t("Sprache", "Language"), value: language ? LANGUAGE_NAMES[language] : t("Automatisch", "Automatic"), view: "language" },
+        canEdit && { icon: <Globe />, label: t("Sprache", "Language"), value: language ? MEETING_LANGUAGE_NAMES[language] : t("Automatisch", "Automatic"), view: "language" },
         canEdit && { icon: <NotePencil />, label: t("Anweisungen", "Instructions"), value: presetLabel(instructions), view: "instructions" },
         canEdit && { icon: <ShieldCheck />, label: t("Einwilligung", "Consent"), value: settings?.consentRequired ? t("Erforderlich", "Required||consent") : t("Optional", "Optional||consent"), view: "consent" },
         canEdit && transcription && { icon: <UploadSimple />, label: t("Aufnahme hochladen …", "Upload recording …"), view: "upload", disabled: busy || live || upload !== null },
@@ -712,7 +714,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       title: t("Sprache", "Language"),
       items: [
         { icon: <Globe />, label: t("Automatisch (Sprache der Oberfläche)", "Automatic (interface language)"), checked: !language, run: () => updateAttributes({ language: "" }) },
-        ...MEETING_LANGUAGES.map((l) => ({ icon: <span className="meeting-menu-code">{l.toUpperCase()}</span>, label: LANGUAGE_NAMES[l], checked: language === l, run: () => updateAttributes({ language: l }) })),
+        ...offeredLanguages.map((l) => ({ icon: <span className="meeting-menu-code">{l.toUpperCase()}</span>, label: MEETING_LANGUAGE_NAMES[l], checked: language === l, run: () => updateAttributes({ language: l }) })),
       ],
       note: t("Für Transkription und Zusammenfassung.", "For the transcription and the summary."),
     },

@@ -67,6 +67,7 @@ const docHtml = async (pageId: string) => (await one<{ html: string }>("SELECT h
 // system sound the call only. ----
 const whisperCalls: string[] = [];
 const whisperPrompts: string[] = [];
+const whisperLanguages: string[] = [];
 // Switches of single tests: the call track fails (`failOthers` times), the
 // "mixed" track has extra segments, live windows fail.
 const fakeWhisper = { failOthers: 0, mixedExtra: [] as { start: number; end: number; text: string }[], failLive: false };
@@ -101,6 +102,7 @@ const whisper = createServer((req, res) => {
     const name = /filename="([^"]+)"/.exec(body)?.[1] || "";
     whisperCalls.push(name);
     whisperPrompts.push(/name="prompt"\r\n\r\n([^\r]*)\r\n/.exec(body)?.[1] ?? "");
+    whisperLanguages.push(/name="language"\r\n\r\n([^\r]*)\r\n/.exec(body)?.[1] ?? "");
     res.setHeader("Content-Type", "application/json");
     if (name.includes("-live.")) {
       if (fakeWhisper.failLive) {
@@ -723,6 +725,71 @@ test("the workspace glossary goes to the speech recognition; owners change it", 
     assert.deepEqual(whisperPrompts.slice(before), ["Flowplan, OKR, Ada Lovelace"]);
   } finally {
     await meetings.saveMeetingSettings(ada, wid, { glossary: "" });
+  }
+});
+
+test("the workspace's meeting languages: validated, and they choose the summary's language and the recogniser's hint (#778)", async () => {
+  const fixed = process.env.WHISPER_LANGUAGE;
+  delete process.env.WHISPER_LANGUAGE;
+  try {
+    // Validation: only MEETING_LANGUAGES, in their order, once each; owners only.
+    assert.deepEqual((await meetings.readMeetingSettings(ben, wid)).languages, []);
+    await assert.rejects(() => meetings.saveMeetingSettings(ada, wid, { languages: ["es", "xx"] }));
+    await assert.rejects(() => meetings.saveMeetingSettings(ada, wid, { languages: "es" }));
+    await assert.rejects(() => meetings.saveMeetingSettings(ben, wid, { languages: ["es"] }), /Berechtigung/);
+    assert.deepEqual((await meetings.saveMeetingSettings(ada, wid, { languages: ["fr", "es", "en", "es"] })).languages, ["en", "fr", "es"]);
+    // A stored code that is no longer offered is dropped, the rest stays.
+    await run("UPDATE workspaces SET meeting_settings=? WHERE id=?", JSON.stringify({ retention: "delete", glossary: "Flowplan", languages: ["es", "xx"] }), wid);
+    assert.deepEqual(await meetings.meetingSettings(wid).then((s) => [s.languages, s.glossary]), [["es"], "Flowplan"]);
+    await meetings.saveMeetingSettings(ada, wid, { glossary: "" });
+
+    // Several: detected among them – the German transcript is none of
+    // them, the block's German neither, so the first of them.
+    await meetings.saveMeetingSettings(ada, wid, { languages: ["fr", "en"] });
+    let { pageId, meetingId } = await pageWithMeeting("Sprachen");
+    let chats = mock.chats.length;
+    let calls = whisperLanguages.length;
+    await record(ada, pageId, meetingId, ["me", "others"]);
+    assert.match(mock.chats[chats].system, /Write in English\./);
+    assert.deepEqual(whisperLanguages.slice(calls), ["de", "de"], "several languages give the recogniser no hint");
+    assert.match(await docHtml(pageId), /Action items/);
+
+    // One: always that one, whatever the transcript says, and the recogniser is told it.
+    await meetings.saveMeetingSettings(ada, wid, { languages: ["es"] });
+    ({ pageId, meetingId } = await pageWithMeeting("Español"));
+    chats = mock.chats.length;
+    calls = whisperLanguages.length;
+    await record(ada, pageId, meetingId, ["me", "others"]);
+    assert.match(mock.chats[chats].system, /Write in Spanish\./);
+    assert.deepEqual(whisperLanguages.slice(calls), ["es", "es"]);
+    const html = await docHtml(pageId);
+    assert.match(html, /Acciones/);
+    assert.doesNotMatch(html, /Ações|Aufgaben/);
+    chats = mock.chats.length;
+    await meetings.regenerateSummary(ada, meetingId, { language: "de" });
+    assert.match(mock.chats[chats].system, /Write in Spanish\./);
+
+    // The instance's WHISPER_LANGUAGE goes first for the recogniser.
+    process.env.WHISPER_LANGUAGE = "pt";
+    assert.equal((await meetings.readMeetingSettings(ada, wid)).transcriptionLanguageFixed, true);
+    ({ pageId, meetingId } = await pageWithMeeting("Fest"));
+    calls = whisperLanguages.length;
+    chats = mock.chats.length;
+    await record(ada, pageId, meetingId, ["mixed"], { durationMs: 70_000 });
+    assert.deepEqual(whisperLanguages.slice(calls), ["pt"]);
+    assert.match(mock.chats[chats].system, /Write in Spanish\./);
+    delete process.env.WHISPER_LANGUAGE;
+
+    // None: today's behaviour – the transcript's language among all.
+    await meetings.saveMeetingSettings(ada, wid, { languages: [] });
+    ({ pageId, meetingId } = await pageWithMeeting("Alle"));
+    chats = mock.chats.length;
+    await record(ada, pageId, meetingId, ["me", "others"]);
+    assert.match(mock.chats[chats].system, /Write in German\./);
+  } finally {
+    await meetings.saveMeetingSettings(ada, wid, { languages: [] });
+    if (fixed === undefined) delete process.env.WHISPER_LANGUAGE;
+    else process.env.WHISPER_LANGUAGE = fixed;
   }
 });
 

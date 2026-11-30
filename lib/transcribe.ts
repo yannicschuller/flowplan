@@ -5,7 +5,9 @@
 //
 // WHISPER_URL points at an OpenAI-compatible server
 // (POST /v1/audio/transcriptions); WHISPER_MODEL, WHISPER_LANGUAGE and
-// WHISPER_API_KEY are optional.
+// WHISPER_API_KEY are optional. The language sent is WHISPER_LANGUAGE when
+// set, else a workspace's only meeting language (meetings), else "de"
+// (transcribeLanguage).
 //
 // The answer is asked for as "verbose_json" (WHISPER_RESPONSE_FORMAT to
 // change it): text plus segments with start and end times. Speakers are only
@@ -211,7 +213,16 @@ function post(url: URL, fields: [string, string][], audio: Blob, name: string, t
   });
 }
 
-export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options: { prompt?: string } = {}): Promise<Transcript> {
+// The language the service is told: WHISPER_LANGUAGE of the instance goes
+// first (the admin's choice is never overridden), then the caller's hint
+// (a workspace with exactly one meeting language, #778 – a two-letter
+// Whisper code), else German as before.
+export function transcribeLanguage(hint?: string) {
+  const fixed = process.env.WHISPER_LANGUAGE?.trim();
+  if (fixed) return fixed;
+  return hint && /^[a-z]{2}$/.test(hint) ? hint : "de";
+}
+export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options: { prompt?: string; language?: string } = {}): Promise<Transcript> {
   const base = process.env.WHISPER_URL?.trim().replace(/\/$/, "");
   if (!base) throw new HttpError(501, "Transkription ist auf diesem Server nicht eingerichtet.");
   if (audio.size > transcribeMaxBytes()) throw new HttpError(413, "Die Aufnahme ist zu lang.");
@@ -228,7 +239,7 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
   const request = (format: string) => {
     const fields: [string, string][] = [
       ["model", process.env.WHISPER_MODEL?.trim() || "Systran/faster-whisper-small"],
-      ["language", process.env.WHISPER_LANGUAGE?.trim() || "de"],
+      ["language", transcribeLanguage(options.language)],
       ["response_format", format],
     ];
     if (format !== "json" && format !== "text") fields.push(["timestamp_granularities[]", "segment"]);

@@ -2,15 +2,16 @@
 // Settings → Arbeitsbereich → Besprechungen (#199, lib/meetings.ts): the
 // default instructions of new meeting blocks, what happens to the audio
 // after the transcript, whether recording needs everyone's consent and the
-// glossary the speech recognition gets (names, acronyms).
+// glossary the speech recognition gets (names, acronyms) and the languages
+// the meetings are held in (#778).
 // Members read, owners change.
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Info } from "@phosphor-icons/react";
-import { useT } from "../../i18n";
+import { useLocale, useT } from "../../i18n";
 import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
 import { Select } from "../../select";
 import { useUserSettings } from "../user-context";
-import { MEETING_PRESETS, MEETING_PRESET_LABELS } from "@/lib/meeting-core";
+import { MEETING_LANGUAGES, MEETING_LANGUAGE_NAMES, MEETING_PRESETS, MEETING_PRESET_LABELS, type MeetingLanguage } from "@/lib/meeting-core";
 import { getJson, postJson } from "@/lib/meeting-recorder";
 
 type Settings = {
@@ -21,8 +22,10 @@ type Settings = {
   consentRequired: boolean;
   consentText: string;
   glossary: string;
+  languages: MeetingLanguage[];
   defaultConsentText: string;
   transcription: boolean;
+  transcriptionLanguageFixed?: boolean;
 };
 
 export default function MeetingsSection() {
@@ -30,6 +33,18 @@ export default function MeetingsSection() {
   const { boot, owner, onError } = useUserSettings();
   const [settings, setSettings] = useState<Settings | null>(null);
   const workspaceId = boot.workspace.id;
+  const locale = useLocale();
+  // A language's name in the interface language, next to its own name.
+  const languageName = useMemo(() => {
+    let names: Intl.DisplayNames | null = null;
+    try {
+      names = new Intl.DisplayNames([locale], { type: "language" });
+    } catch {}
+    return (code: MeetingLanguage) => {
+      const name = names?.of(code === "zh" ? "zh-Hans" : code) || "";
+      return name && name !== code ? name.charAt(0).toLocaleUpperCase(locale) + name.slice(1) : "";
+    };
+  }, [locale]);
   useEffect(() => {
     void getJson<Settings>(`/api/meetings/settings?workspaceId=${workspaceId}`)
       .then(setSettings)
@@ -92,6 +107,51 @@ export default function MeetingsSection() {
             />
           </SettingRow>
         )}
+      </SettingGroup>
+      <SettingGroup
+        id="languages"
+        title={t("Sprachen der Besprechungen", "Meeting languages")}
+        description={t(
+          "In welchen Sprachen eure Besprechungen stattfinden. Keine Auswahl: Die Sprache wird unter allen erkannt. Eine: Zusammenfassungen sind immer in dieser Sprache. Mehrere: Die Sprache wird nur unter diesen erkannt.",
+          "The languages your meetings are held in. None selected: the language is detected among all of them. One: summaries are always in that language. Several: the language is detected among those only.",
+        )}
+      >
+        <SettingRow
+          label={t("Sprachen", "Languages")}
+          wide
+          description={
+            settings.languages.length === 1 && settings.transcription
+              ? settings.transcriptionLanguageFixed
+                ? t(
+                    "Die Spracherkennung nutzt die Sprache, die der Server festlegt (WHISPER_LANGUAGE); die Auswahl gilt für die Zusammenfassung.",
+                    "The speech recognition uses the language the server sets (WHISPER_LANGUAGE); the choice applies to the summary.",
+                  )
+                : t("Die Spracherkennung bekommt diese Sprache ebenfalls vorgegeben.", "The speech recognition is told this language as well.")
+              : undefined
+          }
+        >
+          <ul className="meeting-languages" aria-label={t("Sprachen der Besprechungen", "Meeting languages")}>
+            {MEETING_LANGUAGES.map((code) => {
+              const local = languageName(code);
+              return (
+                <li key={code}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={settings.languages.includes(code)}
+                      disabled={!owner}
+                      onChange={(e) =>
+                        void save({ languages: MEETING_LANGUAGES.filter((l) => (l === code ? e.target.checked : settings.languages.includes(l))) })
+                      }
+                    />
+                    <span lang={code}>{MEETING_LANGUAGE_NAMES[code]}</span>
+                    {local && local !== MEETING_LANGUAGE_NAMES[code] && <span className="meeting-languages-code">{local}</span>}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </SettingRow>
       </SettingGroup>
       <SettingGroup
         id="glossary"

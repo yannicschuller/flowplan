@@ -32,8 +32,30 @@ import type { AiRunInput } from "./ai/run";
 import { fence } from "./ai/prompts";
 
 export type MeetingTrack = "me" | "others" | "mixed";
-export type MeetingLanguage = "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru";
-export const MEETING_LANGUAGES: readonly MeetingLanguage[] = ["de", "en", "fr", "pl", "pt", "zh", "ru"];
+// The languages a meeting is summarised in (#778): the labels below, the
+// language names of the prompt, the detection (detectMeetingLanguage), the
+// block's language menu, the workspace setting and every API enum come
+// from this one list. All of them are valid Whisper language codes too.
+export const MEETING_LANGUAGES = ["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "it", "nl", "cs", "tr", "ja"] as const;
+export type MeetingLanguage = (typeof MEETING_LANGUAGES)[number];
+export const meetingLanguageSchema = z.enum(MEETING_LANGUAGES);
+export const isMeetingLanguage = (value: unknown): value is MeetingLanguage => typeof value === "string" && (MEETING_LANGUAGES as readonly string[]).includes(value);
+// The languages by their own names (the same in every interface language).
+export const MEETING_LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
+  de: "Deutsch",
+  en: "English",
+  fr: "Français",
+  pl: "Polski",
+  pt: "Português",
+  zh: "中文",
+  ru: "Русский",
+  es: "Español",
+  it: "Italiano",
+  nl: "Nederlands",
+  cs: "Čeština",
+  tr: "Türkçe",
+  ja: "日本語",
+};
 // A passage of the transcript as stored in the document (meetingSegment).
 export type MeetingSegment = {
   sid: string;
@@ -196,8 +218,157 @@ export const MEETING_TEXT: Record<
     owner: "Ответственный",
     title: "Новая встреча",
   },
+  es: {
+    actions: "Acciones",
+    decisions: "Decisiones",
+    questions: "Preguntas abiertas",
+    summary: "Resumen",
+    open: "Puntos pendientes",
+    others: "Otros",
+    speaker: "Hablante",
+    tooShort: "Para un resumen se necesita al menos un minuto de grabación.",
+    noSpeech: "No se ha reconocido voz en la grabación.",
+    owner: "Responsable",
+    title: "Nueva reunión",
+  },
+  it: {
+    actions: "Azioni",
+    decisions: "Decisioni",
+    questions: "Domande aperte",
+    summary: "Riepilogo",
+    open: "Punti aperti",
+    others: "Altri",
+    speaker: "Interlocutore",
+    tooShort: "Per un riepilogo serve almeno un minuto di registrazione.",
+    noSpeech: "Nella registrazione non è stato riconosciuto alcun parlato.",
+    owner: "Responsabile",
+    title: "Nuova riunione",
+  },
+  nl: {
+    actions: "Actiepunten",
+    decisions: "Besluiten",
+    questions: "Open vragen",
+    summary: "Samenvatting",
+    open: "Openstaande punten",
+    others: "Anderen",
+    speaker: "Spreker",
+    tooShort: "Voor een samenvatting is minstens één minuut opname nodig.",
+    noSpeech: "Er is geen spraak herkend in de opname.",
+    owner: "Verantwoordelijke",
+    title: "Nieuwe vergadering",
+  },
+  cs: {
+    actions: "Úkoly",
+    decisions: "Rozhodnutí",
+    questions: "Otevřené otázky",
+    summary: "Shrnutí",
+    open: "Otevřené body",
+    others: "Ostatní",
+    speaker: "Mluvčí",
+    tooShort: "Pro shrnutí je potřeba alespoň minuta záznamu.",
+    noSpeech: "V záznamu nebyla rozpoznána žádná řeč.",
+    owner: "Odpovědná osoba",
+    title: "Nová schůzka",
+  },
+  tr: {
+    actions: "Eylemler",
+    decisions: "Kararlar",
+    questions: "Açık sorular",
+    summary: "Özet",
+    open: "Açık konular",
+    others: "Diğerleri",
+    speaker: "Konuşmacı",
+    tooShort: "Özet için en az bir dakikalık kayıt gerekir.",
+    noSpeech: "Kayıtta konuşma algılanmadı.",
+    owner: "Sorumlu",
+    title: "Yeni toplantı",
+  },
+  ja: {
+    actions: "アクションアイテム",
+    decisions: "決定事項",
+    questions: "未解決の質問",
+    summary: "要約",
+    open: "未解決の事項",
+    others: "その他",
+    speaker: "話者",
+    tooShort: "要約には少なくとも1分間の録音が必要です。",
+    noSpeech: "録音から音声を認識できませんでした。",
+    owner: "担当者",
+    title: "新しい会議",
+  },
 };
-export const meetingLanguage = (value: unknown): MeetingLanguage => (MEETING_LANGUAGES.includes(value as MeetingLanguage) ? (value as MeetingLanguage) : "de");
+export const meetingLanguage = (value: unknown): MeetingLanguage => (isMeetingLanguage(value) ? value : "de");
+
+// ---- Which language a meeting is in (#778) ----
+
+// Frequent words of each language that are rare as words in the others
+// (shared ones like "de", "la", "que", "to", "na" are left out, so that
+// close languages – es/pt/it, cs/pl, nl/de/en – do not fold into each
+// other), and letters only that language uses.
+const LATIN_LANGUAGES = ["de", "en", "fr", "pl", "pt", "es", "it", "nl", "cs", "tr"] as const;
+type LatinLanguage = (typeof LATIN_LANGUAGES)[number];
+const stopwords = (words: string) => new Set(words.split(" "));
+const MEETING_STOPWORDS: Record<LatinLanguage, Set<string>> = {
+  de: stopwords("der die das und ist nicht ein eine einen mit für auf ich wir sie zu den dem von im sich auch wird werden sind bei oder aber noch nach über wenn dass kann man haben uns gibt"),
+  en: stopwords("the and are not with for you it this that be can or but at from have has were if what which our your there they just about would should"),
+  fr: stopwords("le les et est pas des avec pour sur je nous vous elle ce cette qui dans au aux sont être ou mais comme plus c'est j'ai ça très alors donc"),
+  pl: stopwords("oraz jest nie w się dla jako przez lub czy że być są mamy można trzeba który która które tego więc jestem jesteśmy bardzo tylko już też będzie będziemy jeszcze żeby wszystko"),
+  pt: stopwords("os uma dos das em nos nas com não é são foi foram estão mais também já muito isso isto essa esse aqui onde quando você vocês nós então acho tem temos ele ela eles pelo pela ao mas"),
+  es: stopwords("el los las del al y es son está están lo su sus muy pero más también ya hay esto eso aquí cuando nosotros vamos tenemos sí pues entonces creo bueno qué cómo hacer tiene estamos ese esa yo ahora hemos mucho muchas gracias puede podemos"),
+  it: stopwords("il gli di della dei delle è sono non che per nel nella ma anche più questo questa quello quella ci ho abbiamo hanno siamo fare perché allora molto bene cosa già poi io noi voi alla alle dello sul sulla ancora essere c'è dobbiamo"),
+  nl: stopwords("het een niet van op met voor dat wat ik jij ook maar nog wel naar bij om moet hebben heeft wordt worden zal zijn deze goed dus geen kunnen moeten gaan gaat alleen misschien dan kan"),
+  cs: stopwords("jsou že v jsem jsme jste není nejsou být bude budeme máme mám také už ještě protože když tady který která které nebo aby jen tedy takže tohle toto všechno ano bych jsi"),
+  tr: stopwords("bir ve bu için ile çok daha ama gibi olarak var yok ben biz sen siz şu ki olan oldu değil evet tamam şimdi sonra kadar bunu şey bence olur yani nasıl neden"),
+};
+// Matched against the lower-case text.
+const MEETING_LETTERS: Partial<Record<LatinLanguage, RegExp>> = {
+  de: /[äß]/g,
+  fr: /[êœîûë]/g,
+  pl: /[ąćęłńśźż]/g,
+  pt: /[ãõ]/g,
+  es: /[ñ¿¡]/g,
+  cs: /[ěřůťď]/g,
+  tr: /[ğış]/g,
+};
+// The language of a transcript among `among` (all meeting languages when
+// empty), or null when it is not clear (too short, mixed, or a language
+// that is not among them). Japanese and Chinese by their script (kana
+// only in Japanese), Russian by Cyrillic (not Ukrainian), the others by
+// their frequent words and letters.
+export function detectMeetingLanguage(text: string, among: readonly MeetingLanguage[] = []): MeetingLanguage | null {
+  const candidates = new Set<MeetingLanguage>(among.length ? among : MEETING_LANGUAGES);
+  const letters = (text.match(/\p{L}/gu) || []).length;
+  if (!letters) return null;
+  const kana = (text.match(/[぀-ヿ]/g) || []).length;
+  const han = (text.match(/[㐀-鿿]/g) || []).length;
+  if (kana >= 5 && (kana + han) / letters > 0.2) return candidates.has("ja") ? "ja" : null;
+  if (han >= 10 && han / letters > 0.2) return candidates.has("zh") ? "zh" : null;
+  const cyrillic = (text.match(/[Ѐ-ӿ]/g) || []).length;
+  if (cyrillic >= 10 && cyrillic / letters > 0.5) return candidates.has("ru") && !/[іїєґ]/i.test(text) ? "ru" : null;
+  const latin = LATIN_LANGUAGES.filter((l) => candidates.has(l));
+  if (!latin.length) return null;
+  const lower = text.toLowerCase();
+  const words = lower.replace(/[’`]/g, "'").match(/[\p{L}']+/gu) || [];
+  if (words.length < 3) return null;
+  const score = new Map<LatinLanguage, number>(latin.map((l) => [l, 0]));
+  for (const word of words.slice(0, 600)) for (const l of latin) if (MEETING_STOPWORDS[l].has(word)) score.set(l, score.get(l)! + 1);
+  for (const l of latin) {
+    const pattern = MEETING_LETTERS[l];
+    if (pattern) score.set(l, score.get(l)! + Math.min(3, (lower.match(pattern) || []).length));
+  }
+  const [best, second] = [...score].sort((a, b) => b[1] - a[1]);
+  if (best[1] < 2 || (second && best[1] < second[1] * 1.5 + 1)) return null;
+  return best[0];
+}
+// The language a meeting is summarised in, with the workspace's meeting
+// languages (`allowed`, empty = all): exactly one is always that one; else
+// the transcript's language among them, else `fallback` (the block's or
+// the interface's language) when it is one of them, else the first.
+export function pickMeetingLanguage(text: string, options: { fallback: MeetingLanguage; allowed?: readonly MeetingLanguage[] }): MeetingLanguage {
+  const allowed = options.allowed?.length ? options.allowed : MEETING_LANGUAGES;
+  if (allowed.length === 1) return allowed[0];
+  return detectMeetingLanguage(text, allowed) || (allowed.includes(options.fallback) ? options.fallback : allowed[0]);
+}
 
 // ---- Citation chips ----
 
@@ -514,7 +685,21 @@ export function promptTranscript(segments: MeetingSegment[]) {
   return segments.map((s, i) => `S${i + 1} [${formatTimestamp(s.start)}]${s.speaker ? ` ${s.speaker}:` : ""} ${s.text}`).join("\n");
 }
 
-const LANGUAGE_NAMES: Record<MeetingLanguage, string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese (simplified)", ru: "Russian" };
+const LANGUAGE_NAMES: Record<MeetingLanguage, string> = {
+  de: "German",
+  en: "English",
+  fr: "French",
+  pl: "Polish",
+  pt: "Portuguese",
+  zh: "Chinese (simplified)",
+  ru: "Russian",
+  es: "Spanish",
+  it: "Italian",
+  nl: "Dutch",
+  cs: "Czech",
+  tr: "Turkish",
+  ja: "Japanese",
+};
 export function meetingPrompt(input: {
   segments: MeetingSegment[];
   // The participants' notes (the block's notes part), as they are now.

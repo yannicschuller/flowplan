@@ -75,7 +75,7 @@ import { aiJson } from "./ai/json";
 import { aiStreamResponse } from "./ai/run";
 import { resolveAi } from "./ai/resolve";
 import { AI_REASON_TEXT } from "./ai/features";
-import { fence, guessLanguage } from "./ai/prompts";
+import { fence } from "./ai/prompts";
 import { command, database } from "./api";
 import { readableDatabase } from "./field-access";
 import { writableFields } from "./ai/actions";
@@ -86,6 +86,7 @@ import { htmlToMarkdown } from "./markdown";
 import { meetingHtml } from "./meeting-schema";
 import {
   MEETING_CHUNK_SECONDS,
+  MEETING_LANGUAGES,
   MEETING_MAX_SECONDS,
   MEETING_TEXT,
   MIN_SUMMARY_SECONDS,
@@ -93,10 +94,13 @@ import {
   isMeetingPreset,
   markHallucinations,
   mergeLiveWindow,
+  isMeetingLanguage,
   meetingLanguage,
+  meetingLanguageSchema,
   meetingPrompt,
   meetingSummarySchema,
   overlapSeconds,
+  pickMeetingLanguage,
   presetPrompt,
   removeEchoes,
   segmentHash,
@@ -133,8 +137,26 @@ export const meetingSettingsSchema = z.object({
   // Names, acronyms and terms of the workspace, one per line or separated
   // by commas: the speech recognition's vocabulary (whisperPrompt).
   glossary: z.string().max(2000).default(""),
+  // The languages the workspace's meetings are held in (#778): empty = the
+  // transcript's language among all MEETING_LANGUAGES, one = always that
+  // one (and the speech recognition's language hint, unless the instance
+  // sets WHISPER_LANGUAGE), several = detected among those only. Kept in
+  // the order of MEETING_LANGUAGES, without duplicates.
+  languages: z
+    .array(meetingLanguageSchema)
+    .max(MEETING_LANGUAGES.length * 2)
+    .default([])
+    .transform((list) => MEETING_LANGUAGES.filter((l) => list.includes(l))),
 });
 export type MeetingSettings = z.infer<typeof meetingSettingsSchema>;
+// What the speech recognition gets from the workspace: the glossary and,
+// with exactly one meeting language, that language (WHISPER_LANGUAGE of
+// the instance goes first, lib/transcribe.ts).
+export type WhisperHints = { prompt: string; language?: MeetingLanguage };
+export const whisperHints = (settings: Pick<MeetingSettings, "glossary" | "languages">): WhisperHints => ({
+  prompt: whisperPrompt(settings.glossary),
+  ...(settings.languages.length === 1 ? { language: settings.languages[0] } : {}),
+});
 
 export async function meetingSettings(workspaceId: string): Promise<MeetingSettings> {
   const row = await one<{ meeting_settings: string | null }>("SELECT meeting_settings FROM workspaces WHERE id=?", workspaceId);
@@ -142,6 +164,9 @@ export async function meetingSettings(workspaceId: string): Promise<MeetingSetti
   try {
     stored = JSON.parse(row?.meeting_settings || "{}");
   } catch {}
+  // A language no longer offered does not throw away the other settings.
+  if (stored && typeof stored === "object" && Array.isArray((stored as { languages?: unknown }).languages))
+    stored = { ...stored, languages: (stored as { languages: unknown[] }).languages.filter(isMeetingLanguage) };
   const parsed = meetingSettingsSchema.safeParse(stored);
   return parsed.success ? parsed.data : meetingSettingsSchema.parse({});
 }
@@ -149,14 +174,21 @@ export async function meetingSettings(workspaceId: string): Promise<MeetingSetti
 export async function readMeetingSettings(user: Identity, workspaceId: string) {
   await requireMember(user, workspaceId);
   const settings = await meetingSettings(workspaceId);
-  return { ...settings, defaultConsentText: ct(DEFAULT_CONSENT_TEXT[0], DEFAULT_CONSENT_TEXT[1]), transcription: transcriptionEnabled() };
+  return {
+    ...settings,
+    defaultConsentText: ct(DEFAULT_CONSENT_TEXT[0], DEFAULT_CONSENT_TEXT[1]),
+    transcription: transcriptionEnabled(),
+    // The instance fixes the speech recognition's language (WHISPER_LANGUAGE):
+    // a single meeting language then only applies to the summary.
+    transcriptionLanguageFixed: !!process.env.WHISPER_LANGUAGE?.trim(),
+  };
 }
 export async function saveMeetingSettings(user: Identity, workspaceId: string, input: unknown) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   await requireMember(user, workspaceId, "owner");
   const next = meetingSettingsSchema.parse({ ...(await meetingSettings(workspaceId)), ...((input && typeof input === "object" ? input : {}) as object) });
   await run("UPDATE workspaces SET meeting_settings=? WHERE id=?", JSON.stringify(next), workspaceId);
-  await audit(user.id, "workspace.meetings", workspaceId, JSON.stringify({ retention: next.retention, days: next.retentionDays, consent: next.consentRequired }));
+  await audit(user.id, "workspace.meetings", workspaceId, JSON.stringify({ retention: next.retention, days: next.retentionDays, consent: next.consentRequired, languages: next.languages }));
   return await readMeetingSettings(user, workspaceId);
 }
 
@@ -534,7 +566,7 @@ export async function storeMeetingChunk(user: Identity, meetingId: string, input
     noRoom: "Der Speicherplatz reicht für diese Aufnahme nicht aus.",
   });
   await staged().put(`${trackDir(row.id, session.n, track)}/${input.index}`, bytes);
-  if (session.live && session.mime === "audio/webm" && liveEnabled()) scheduleLive(row.id, session.n, track, whisperPrompt((await meetingSettings(row.workspace_id)).glossary));
+  if (session.live && session.mime === "audio/webm" && liveEnabled()) scheduleLive(row.id, session.n, track, whisperHints(await meetingSettings(row.workspace_id)));
   return { ok: true, received: (await stagedParts(row.id, session.n, track)).length };
 }
 // Which pieces arrived (to resume after a lost connection).
@@ -551,7 +583,7 @@ const finishInput = z.object({
   parts: z.partialRecord(trackSchema, z.number().int().min(1).max(MAX_PARTS)),
   durationMs: z.number().min(0).max(MEETING_MAX_SECONDS * 1000 + 60_000),
   // The block's language for speaker names and the summary.
-  language: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru"]).optional(),
+  language: meetingLanguageSchema.optional(),
 });
 // The session is complete: transcription and summary run in the background.
 export async function finishMeetingSession(user: Identity, meetingId: string, input: unknown) {
@@ -722,7 +754,7 @@ const liveJobs = () => (liveRuntime.flowplanMeetingLive ??= new Map());
 
 // One live job per track at a time; pieces that arrive meanwhile make it
 // run once more.
-function scheduleLive(meetingId: string, n: number, track: MeetingTrack, prompt: string) {
+function scheduleLive(meetingId: string, n: number, track: MeetingTrack, hints: WhisperHints) {
   const key = `${meetingId}:${n}:${track}`;
   const current = liveJobs().get(key);
   if (current) {
@@ -733,7 +765,7 @@ function scheduleLive(meetingId: string, n: number, track: MeetingTrack, prompt:
   entry.job = (async () => {
     do {
       entry.again = false;
-      await liveStep(meetingId, n, track, false, prompt).catch((error) => console.error("Besprechung: Live-Transkription fehlgeschlagen", (error as Error)?.message));
+      await liveStep(meetingId, n, track, false, hints).catch((error) => console.error("Besprechung: Live-Transkription fehlgeschlagen", (error as Error)?.message));
     } while (entry.again);
   })().finally(() => liveJobs().delete(key));
   liveJobs().set(key, entry);
@@ -746,7 +778,7 @@ export async function meetingLiveJob(meetingId: string) {
 // Transcribes the window from a little before `until` to the last piece
 // that arrived in order; `final` also takes the window's last segment.
 // Throws only when `final` (the caller then transcribes the whole track).
-async function liveStep(meetingId: string, n: number, track: MeetingTrack, final: boolean, prompt: string): Promise<LiveState> {
+async function liveStep(meetingId: string, n: number, track: MeetingTrack, final: boolean, hints: WhisperHints): Promise<LiveState> {
   const file = liveFile(meetingId, n, track);
   const state = parse<LiveState | null>(await readStaged(file).catch(() => ""), null) ?? {
     header: 0,
@@ -803,7 +835,7 @@ async function liveStep(meetingId: string, n: number, track: MeetingTrack, final
   for (let i = start.chunk; i <= last; i++) pieces.push(i === 0 ? first : await piece(i));
   const offset = start.time * state.tick;
   try {
-    const heard = await transcribe(webmWindow(first.subarray(0, state.header), pieces, start.offset, start.chunk === 0), `besprechung-${n}-${track}-live.webm`, { prompt });
+    const heard = await transcribe(webmWindow(first.subarray(0, state.header), pieces, start.offset, start.chunk === 0), `besprechung-${n}-${track}-live.webm`, hints);
     const window = (heard.segments.length ? heard.segments : heard.text ? [{ start: 0, end: heard.duration ?? 0, text: heard.text }] : []).map((s) => ({
       ...s,
       start: s.start + offset,
@@ -835,20 +867,20 @@ async function liveStep(meetingId: string, n: number, track: MeetingTrack, final
 type TrackResult = { segments: TranscriptSegment[]; duration?: number };
 // One track's transcript: kept from an earlier attempt, from the live
 // windows (their last one now), or the whole track.
-async function trackTranscript(row: MeetingRow, session: MeetingSession, track: MeetingTrack, prompt: string): Promise<TrackResult> {
+async function trackTranscript(row: MeetingRow, session: MeetingSession, track: MeetingTrack, hints: WhisperHints): Promise<TrackResult> {
   const cached = parse<TrackResult | null>(await readStaged(transcriptFile(row.id, session.n, track)).catch(() => ""), null);
   if (cached && Array.isArray(cached.segments)) return cached;
   let result: TrackResult | null = null;
   if (session.live && !session.source && session.mime === "audio/webm" && liveEnabled()) {
     await meetingLiveJob(row.id);
     try {
-      result = { segments: (await liveStep(row.id, session.n, track, true, prompt)).segments };
+      result = { segments: (await liveStep(row.id, session.n, track, true, hints)).segments };
     } catch (error) {
       console.error("Besprechung: Live-Transkription unvollständig, die ganze Spur wird transkribiert", (error as Error)?.message);
     }
   }
   if (!result) {
-    const transcript = await transcribe(await trackAudio(row, session, track), `besprechung-${session.n}-${track}.${extension(session.mime)}`, { prompt });
+    const transcript = await transcribe(await trackAudio(row, session, track), `besprechung-${session.n}-${track}.${extension(session.mime)}`, hints);
     result = {
       // A service without segments: the text as one passage.
       segments: transcript.segments.length
@@ -944,7 +976,7 @@ async function processMeeting(actor: Identity, meetingId: string, language: Meet
   let row = await meetingRow(meetingId);
   if (!row) return;
   const settings = await meetingSettings(row.workspace_id);
-  const prompt = whisperPrompt(settings.glossary);
+  const hints = whisperHints(settings);
   for (const session of sessionsOf(row).filter((s) => s.state === "uploaded")) {
     let segments: MeetingSegment[];
     // Uploaded files come without a length: the transcript's counts.
@@ -956,18 +988,19 @@ async function processMeeting(actor: Identity, meetingId: string, language: Meet
         const results: Partial<Record<MeetingTrack, TranscriptSegment[]>> = {};
         // One track after the other; a finished one is kept when the next fails.
         for (const track of session.tracks) {
-          const transcript = await trackTranscript(row, session, track, prompt);
+          const transcript = await trackTranscript(row, session, track, hints);
           heardSeconds = Math.max(heardSeconds, transcript.duration ?? 0, ...transcript.segments.map((s) => s.end));
           results[track] = transcript.segments;
         }
-        // The language of the speaker names: the transcript's own when clear.
+        // The language of the speaker names: the transcript's own when clear
+        // (among the workspace's meeting languages).
         const spoken = Object.values(results)
           .flat()
           .filter((s) => !s!.hallucination)
           .map((s) => s!.text)
           .join(" ")
           .slice(0, 5000);
-        language = (guessLanguage(spoken) as MeetingLanguage | null) || language;
+        language = pickMeetingLanguage(spoken, { fallback: language, allowed: settings.languages });
         segments = sessionSegments(session, results, language).segments;
       }
       const keepEdited = session.source === "kept" && session.keepEdited !== false;
@@ -1087,7 +1120,9 @@ async function writeSummary(actor: Identity, row: MeetingRow, options: { languag
   const sessions = sessionsOf(row);
   const textOnly = sessions.length > 0 && sessions.every((s) => s.kind === "text");
   const spoken = segments.map((s) => s.text).join(" ");
-  const language = (guessLanguage(spoken.slice(0, 5000)) as MeetingLanguage | null) || options.language;
+  // The transcript's language among the workspace's meeting languages
+  // (#778), else the block's or the interface's.
+  const language = pickMeetingLanguage(spoken.slice(0, 5000), { fallback: options.language, allowed: (await meetingSettings(row.workspace_id)).languages });
   const labels = MEETING_TEXT[language];
   const say = async (text: string) => {
     await editPart(actor, row, "meetingSummary", () => [rewriteSchema().nodeFromJSON({ type: "paragraph", content: [{ type: "text", text }] })]);
@@ -1216,7 +1251,7 @@ export async function confirmMeetingAssignees(user: Identity, meetingId: string,
 const regenerateInput = z.object({
   instructions: z.enum(["auto", "status", "oneonone", "workshop", "customer", "custom"]).optional(),
   prompt: z.string().max(4000).optional(),
-  language: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru"]).optional(),
+  language: meetingLanguageSchema.optional(),
 });
 // The summary again (other instructions), without transcribing again.
 export async function regenerateSummary(user: Identity, meetingId: string, input: unknown) {
@@ -1244,7 +1279,7 @@ export async function regenerateSummary(user: Identity, meetingId: string, input
 const retranscribeInput = z.object({
   force: z.boolean().optional(),
   dryRun: z.boolean().optional(),
-  language: z.enum(["de", "en", "fr", "pl", "pt", "zh", "ru"]).optional(),
+  language: meetingLanguageSchema.optional(),
 });
 export async function retranscribeMeeting(user: Identity, meetingId: string, input: unknown) {
   await requireMeetingCaller(user);
@@ -1540,7 +1575,7 @@ export async function createMeetingFromUpload(user: Identity, input: MeetingUplo
     parts,
     // Unknown length (no player on the server): the transcript's end counts.
     durationMs,
-    language: input.language && ["de", "en", "fr", "pl", "pt", "zh", "ru"].includes(input.language) ? input.language : undefined,
+    language: isMeetingLanguage(input.language) ? input.language : undefined,
   });
   return { id: meetingId, pageId, rowId, status: "transcribing", statusUrl: `/api/meetings/${meetingId}` };
 }

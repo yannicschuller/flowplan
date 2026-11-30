@@ -4931,7 +4931,7 @@ export class FlowplanClient {
     others?: Blob;
     transcript?: string;
     consent?: boolean;
-    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru";
+    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja";
   }, options?: RequestOptions): Promise<{
     id: string;
     pageId?: string;
@@ -4957,6 +4957,7 @@ export class FlowplanClient {
   async regenerateMeetingSummary(meetingId: string, body: {
     instructions?: "auto" | "status" | "oneonone" | "workshop" | "customer" | "custom";
     prompt?: string;
+    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja";
   }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("POST", `/api/meetings/${encodeURIComponent(meetingId)}/summarize`, { json: body }, options);
   }
@@ -4967,7 +4968,7 @@ export class FlowplanClient {
     force?: boolean;
     /** Only count the corrected passages */
     dryRun?: boolean;
-    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru";
+    language?: "de" | "en" | "fr" | "pl" | "pt" | "zh" | "ru" | "es" | "it" | "nl" | "cs" | "tr" | "ja";
   }, options?: RequestOptions): Promise<{
     edited?: number;
     keepsEdited?: boolean;
