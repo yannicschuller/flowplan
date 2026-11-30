@@ -2022,6 +2022,24 @@ async function handlePOST(
         { headers: { "Cache-Control": "no-store" } },
       );
     }
+    // A .csv or .xlsx as a new database ("Neue Seite", kind "Datenbank",
+    // "Datei hochladen …"; #779, lib/sheet-database.ts): in the space,
+    // below `parentId`; a workbook with several sheets and no `sheet`
+    // answers with their names. Nothing of the file is kept.
+    if (path.length === 2 && path[0] === "import" && path[1] === "sheet-database") {
+      const data = await readFormData(req);
+      const file = data.get("file");
+      if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
+      const { uploadedSheetToDatabase } = await import("@/lib/sheet-database");
+      return NextResponse.json(
+        await uploadedSheetToDatabase(
+          user,
+          { name: file.name, size: file.size, bytes: async () => Buffer.from(await file.arrayBuffer()) },
+          { spaceId: data.get("spaceId"), parentId: data.get("parentId"), sheet: data.get("sheet") },
+        ),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     // AFFiNE, Confluence, Evernote, Google Docs, GoodNotes (PDF), Microsoft
     // Word and Obsidian (lib/importers):
     // dryRun=1 answers with a preview (counts and warnings) only. The file

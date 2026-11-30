@@ -101,6 +101,31 @@ export function addImportedOptions(fields: Field[], rows: Record<string, unknown
   return { fields: next, added: fields.filter((f) => added.has(f.id)).map((f) => ({ id: f.id, name: f.name, options: added.get(f.id)! })) };
 }
 
+// New properties of an import (rows.import `newFields`, #779): the columns
+// of a CSV or Excel sheet that no property took, as the mapping step
+// (lib/import-mapping.ts) proposes them – a new id, a name no property has
+// (letter case and spaces aside), and a type the import can fill. The
+// caller checks that the person may change the database's properties.
+const NEW_FIELD_TYPES = ["text", "number", "date", "checkbox", "url"] as const;
+const newFieldsSchema = z
+  .array(z.object({ id: z.uuid(), name: z.string().trim().min(1).max(200), type: z.enum(NEW_FIELD_TYPES) }).strict())
+  .max(80);
+const foldField = (name: string) => name.replace(/\s+/g, " ").trim().toLocaleLowerCase();
+export function importNewFields(fields: Field[], input: unknown): Field[] {
+  if (input === undefined || input === null) return [];
+  const added = newFieldsSchema.parse(input);
+  const ids = new Set(fields.map((f) => f.id));
+  const names = new Set(fields.map((f) => foldField(f.name)));
+  for (const f of added) {
+    if (ids.has(f.id)) throw new HttpError(400, "Doppelte Eigenschaft oder Ansicht.");
+    if (names.has(foldField(f.name))) throw new HttpError(400, `Die Eigenschaft „${f.name}“ gibt es schon.`);
+    ids.add(f.id);
+    names.add(foldField(f.name));
+  }
+  if (fields.length + added.length > 80) throw new HttpError(400, "Zu viele Eigenschaften.");
+  return added.map((f) => ({ id: f.id, name: f.name.replace(/\s+/g, " "), type: f.type }));
+}
+
 // Imported records (rows.import): numbers, checkboxes and dates must fit
 // their property as in validateCellPatch; empty values may be null. Options
 // missing from a select property are added first (addImportedOptions).

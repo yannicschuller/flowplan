@@ -3364,13 +3364,18 @@ export type CommandPageTasksToDatabaseUndoResult = {
   removed: number;
 };
 
-/** Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). */
+/** Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400). */
 export type CommandRowsImport = {
   action: "rows.import";
   pageId: string;
   rows: Record<string, unknown>[];
   documents?: (string | null)[];
   timeZone?: string;
+  newFields?: ({
+    id: string;
+    name: string;
+    type: "text" | "number" | "date" | "checkbox" | "url";
+  })[];
 };
 
 export type CommandRowsImportResult = {
@@ -3380,6 +3385,7 @@ export type CommandRowsImportResult = {
     name: string;
     options: string[];
   }[];
+  newFields?: string[];
 };
 
 /** Comment on a page or record. Plain text in `body` ("@Full Name" mentions a member), or a formatted comment in `content` – the format of text comments (`doc` with paragraphs, lists, quotes, code, links, `mention` nodes `{ userId, label }` and `pageMention` nodes `{ pageId, rowId? }` for a page or record the author may read). `content.attrs.attachments` lists up to 10 files the author uploaded to the page (`POST /api/upload` with `purpose=comment`), each `{ src: "/api/files/<id>" }`; name, type and size are taken from the file. `content.attrs.previews` holds up to 2 link cards (`{ url, title, site, description, image }`, e.g. from `GET /api/embed`) for links of the comment. With `content`, `body` is derived from it (and may be empty when there are attachments). Mentioning a page notifies nobody. */
@@ -4714,6 +4720,16 @@ export class FlowplanClient {
   /** A database embedded in a page (linked view) (GET /api/pages/{pageId}/linked/{databaseId}) */
   async linkedDatabase(pageId: string, databaseId: string, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/pages/${encodeURIComponent(pageId)}/linked/${encodeURIComponent(databaseId)}`, {}, options);
+  }
+
+  /** Make a new database from a CSV file or Excel workbook — A `.csv` or `.xlsx` file (up to 20 MB) as a new database in space `spaceId`, below page `parentId` if given – as "Upload file…" in the new page dialog does with the kind Database. The first row names the properties, the first column is the title, the other columns are typed by their values (number, date, checkbox, URL, else text); at most 5,000 rows and 200 columns are read. A workbook with several sheets and no `sheet` (from 0) answers with the names of its visible sheets (`sheets`) and makes nothing. Needs the right to create pages there; not in encrypted spaces and not with an API token. Nothing of the file is kept. (POST /api/import/sheet-database) */
+  async importSheetDatabase(form: {
+    file: Blob;
+    spaceId: string;
+    parentId?: string;
+    sheet?: string;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/import/sheet-database`, { form }, options);
   }
 
   /** Read an Excel workbook for a database's import — An `.xlsx` file (up to 20 MB) for the database the person may change: the names of its visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as text, as the spreadsheet preview gives them. Nothing is kept; the records are then imported with `rows.import`, the first row naming the properties. (POST /api/pages/{pageId}/import-sheet) */

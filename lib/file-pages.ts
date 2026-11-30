@@ -40,8 +40,9 @@ const writes = (role: string | null) => role === "editor" || role === "owner";
 // Where the pages go, checked before the file is read: a space the person
 // may make pages in (not an encrypted one – their files and titles are
 // encrypted in the browser), and a page of it they may edit and that is
-// not behind a journal PIN. page.create checks all of it again.
-export async function filePagePlace(user: Identity, raw: unknown): Promise<FilePagePlace> {
+// not behind a journal PIN. page.create checks all of it again. `kind`:
+// the page made there (a spreadsheet as a database, lib/sheet-database.ts).
+export async function filePagePlace(user: Identity, raw: unknown, kind: "document" | "database" = "document"): Promise<FilePagePlace> {
   const { spaceId, parentId } = filePagePlaceSchema.parse(raw);
   const space = await one<SpaceRow>("SELECT * FROM spaces WHERE id=? AND deleted_at IS NULL", spaceId);
   if (!space) throw new HttpError(404, ct("Bereich nicht gefunden.", "Space not found."));
@@ -49,7 +50,7 @@ export async function filePagePlace(user: Identity, raw: unknown): Promise<FileP
   if (!writes(await spaceRole(user, space))) throw new HttpError(403, ct("Du darfst in diesem Bereich keine Seiten anlegen.", "You may not create pages in this space."));
   if (space.encrypted || space.encrypt_titles)
     throw new HttpError(409, ct("In verschlüsselten Bereichen geht das Hochladen als Seite nicht.", "Uploading as pages is not available in encrypted spaces."));
-  await requireModule(kindModule("document"));
+  await requireModule(kindModule(kind));
   if (parentId) {
     const parent = await requirePage(user, parentId, true);
     await requireUnlocked(user, parent);

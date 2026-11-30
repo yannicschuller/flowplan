@@ -104,7 +104,8 @@ export function NewPageDialog({
   onAiProposal: (proposal: DatabaseProposal | null) => void;
   onNotebookPdf: (file: File | null) => void;
   // "Datei hochladen …" (#569): every file a page of its own in the chosen
-  // space (below the page the dialog was opened for); none: not offered.
+  // space (below the page the dialog was opened for) – with the kind
+  // "Datenbank" a .csv or .xlsx a database (#779); none: not offered.
   onUploadFiles?: () => void;
   spaceId: string;
   onSpace: (spaceId: string) => void;
@@ -309,7 +310,11 @@ export function NewPageDialog({
               <UploadSimple size={15} aria-hidden="true" />
               {t("Datei hochladen …", "Upload file…")}
             </button>
-            <span>{t("Jede Datei wird eine eigene Seite.", "Each file becomes a page of its own.")}</span>
+            <span>
+              {database
+                ? t("CSV oder Excel wird eine Datenbank, andere Dateien eine eigene Seite.", "A CSV or Excel file becomes a database, other files a page of their own.")
+                : t("Jede Datei wird eine eigene Seite.", "Each file becomes a page of its own.")}
+            </span>
           </p>
         )}
         <label className="np-row np-space">

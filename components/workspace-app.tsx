@@ -313,7 +313,7 @@ import {
 import { OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "./page-chrome";
 import { NewPageDialog } from "./new-page-dialog";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
-import { carriesFiles } from "@/lib/file-page-uploads";
+import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
 import {
   FollowButton,
   ReadersButton,
@@ -407,6 +407,10 @@ const LibraryHome = dynamic(() => loadView(() => import("./library-home")), { ss
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (lib/ai/flashcards.ts): loaded when opened.
 const StudyAiCards = dynamic(() => import("./study/ai-cards"), { ssr: false });
+// Spreadsheets as new databases from "Neue Seite" (#779): through the
+// database view (the database opens next) and the Excel import's chunk –
+// a lazy chunk of its own regrouped the shell's chunks (+2 KB everywhere).
+const SheetDatabaseUpload = dynamic(() => loadDatabaseView().then((m) => m.loadSheetDatabaseUpload()), { ssr: false });
 // "Lernen: <Stapel>" of the command palette: a session started from there.
 const StudyFocus = dynamic(() => import("./study/focus").then((m) => m.StudyFocus), { ssr: false });
 // Notebooks bring the ink engine: loaded with the first notebook.
@@ -2979,14 +2983,17 @@ export default function WorkspaceApp({
   // server with the file (page.create, as from "Neue Seite"), so they need
   // the connection; encrypted spaces encrypt files and titles in the
   // browser and keep the upload into a page.
+  const filePagesCreated = (page: CreatedFilePage) => {
+    if (page.parentId) foldPage(page.parentId, false);
+    else foldSpace(page.spaceId, false);
+    window.dispatchEvent(new Event("flowplan:pages-changed"));
+  };
   const filePages = useFilePageUploads({
-    onCreated: (page) => {
-      if (page.parentId) foldPage(page.parentId, false);
-      else foldSpace(page.spaceId, false);
-      window.dispatchEvent(new Event("flowplan:pages-changed"));
-    },
+    onCreated: filePagesCreated,
     onOpen: (id) => void openPage(id),
+    onSheets: (files, place) => setSheetDatabases({ files, place }),
   });
+  const [sheetDatabases, setSheetDatabases] = useState<{ files: File[]; place: FilePagePlace } | null>(null);
   // Where files from the computer are being dragged: "s:<space>" or "p:<page>".
   const [fileDrop, setFileDrop] = useState<string | null>(null);
   const [fileUploadDialog, setFileUploadDialog] = useState(false);
@@ -3028,8 +3035,9 @@ export default function WorkspaceApp({
     if (files.length && filePagesAllowed(sid, parentId)) filePages.upload(files, { spaceId: sid, parentId });
   };
   // The file picker, from a click.
-  const pickFilePages = (sid: string, parentId: string | null) => {
-    if (filePagesAllowed(sid, parentId)) filePages.pick({ spaceId: sid, parentId });
+  // `databases`: a .csv or .xlsx becomes a database ("Neue Seite", #779).
+  const pickFilePages = (sid: string, parentId: string | null, databases = false) => {
+    if (filePagesAllowed(sid, parentId)) filePages.pick({ spaceId: sid, parentId, databases });
   };
   // A book, chapter or page from a library's own small dialog (#329,
   // components/library-view.tsx): a document with the given name; the
@@ -6915,7 +6923,7 @@ export default function WorkspaceApp({
           canCreate && !parentRow
             ? () => {
                 setCreate(false);
-                pickFilePages(spaceId, parent);
+                pickFilePages(spaceId, parent, newKind === "database" && !starterTemplate && !savedTemplate);
               }
             : undefined
         }
@@ -7914,6 +7922,17 @@ export default function WorkspaceApp({
       />
       <Toaster />
       {filePages.panel}
+      {sheetDatabases && (
+        <SheetDatabaseUpload
+          {...sheetDatabases}
+          onCreated={(page) => {
+            filePagesCreated(page);
+            void openPage(page.id);
+          }}
+          onDone={() => setSheetDatabases(null)}
+          onError={notifyError}
+        />
+      )}
       <FilePageUploadDialog
         open={fileUploadDialog}
         onClose={() => setFileUploadDialog(false)}

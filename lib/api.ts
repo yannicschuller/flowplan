@@ -259,6 +259,7 @@ import {
   validateCellPatch,
   validateImportedCells,
   addImportedOptions,
+  importNewFields,
   assertNoNewTimes,
   assertEditableTitle,
 } from "./database-operations";
@@ -3198,6 +3199,19 @@ async function runCommand(
           .array(z.record(z.string(), z.unknown()))
           .max(5000)
           .parse(b.rows);
+        // Columns no property took become properties first (#779,
+        // lib/import-mapping.ts) – with the right database.update needs to
+        // add one: writing the database page (above); an embedding never
+        // changes its source's properties (lib/linked-databases.ts).
+        const newFields = importNewFields((await database(pid())).fields, b.newFields);
+        if (newFields.length) {
+          await autoDatabaseSnapshot(user, await write());
+          await run(
+            "UPDATE databases SET fields=?,version=version+1 WHERE page_id=?",
+            JSON.stringify([...(await database(pid())).fields, ...newFields]),
+            pid(),
+          );
+        }
         await assertFieldsWritable(
           user,
           await write(),
@@ -3225,7 +3239,7 @@ async function runCommand(
           .max(imported.length)
           .optional()
           .parse(b.documents);
-        result = { imported: imported.length, newOptions: options.added };
+        result = { imported: imported.length, newOptions: options.added, ...(newFields.length ? { newFields: newFields.map((f) => f.id) } : {}) };
         await forEachAsync(imported, async (cells, i) => {
           const rid = id();
           const html = documents?.[i] ? cleanHtml(documents[i]) : "";

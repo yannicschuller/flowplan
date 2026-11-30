@@ -988,6 +988,23 @@ const databaseScenes: Scene[] = [
       await dialog(page, "Import Excel").getByRole("group", { name: "Which sheet?" }).waitFor({ timeout: 15_000 });
     },
   },
+  // A CSV whose columns the database does not have (#779): where each
+  // column goes – a property, a new one, or nowhere. Nothing is imported.
+  {
+    id: "database-import-mapping",
+    group: "Databases",
+    title: "Import: match the columns",
+    covers: ["components/import-mapping.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({
+        name: "Expenses.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("Item,Amount,Paid on,Done,Receipt\nRent,950,2026-11-02,yes,https://example.org/rent\nPower,52.5,2026-11-05,no,\n"),
+      });
+      await dialog(page, "Match the columns").getByRole("button", { name: "Import" }).waitFor({ timeout: 15_000 });
+    },
+  },
   {
     id: "database-view-settings",
     group: "Databases",
@@ -1738,6 +1755,30 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "New page");
       await dialog(page, "New page").getByRole("radio", { name: /^Database/ }).click();
       await page.locator(".np-kind").waitFor();
+    },
+  },
+  {
+    // "Upload file…" with the kind Database (#779): a workbook with several
+    // sheets asks which one becomes the database. Nothing is made.
+    id: "new-page-sheet-database",
+    group: "Dialogs",
+    title: "New page: a workbook as a database",
+    path: "#new",
+    covers: ["components/sheet-records-import.tsx"],
+    steps: async (page) => {
+      await waitDialog(page, "New page");
+      await dialog(page, "New page").getByRole("radio", { name: /^Database/ }).click();
+      const chooser = page.waitForEvent("filechooser");
+      await button(dialog(page, "New page"), "Upload file…").click();
+      await (await chooser).setFiles({
+        name: "Budget 2026.xlsx",
+        mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        buffer: await excelWorkbook({
+          Expenses: [["Item", "Amount"], ["Rent", "950"], ["Power", "52.5"]],
+          Income: [["Item", "Amount"], ["Salary", "3200"]],
+        }),
+      });
+      await dialog(page, "“Budget 2026.xlsx” as a database").getByRole("group", { name: "Which sheet?" }).waitFor({ timeout: 15_000 });
     },
   },
   {

@@ -722,3 +722,20 @@ test("record documents host linked views with their own configuration", async ()
   await command({ action: "row.create", cells: { title: "D", status: "Done" } });
   assert.equal((await rows(source)).length, 4);
 });
+
+test("an import in an embedding fills the source's properties but never adds any (#779)", async () => {
+  const { host, source, a } = await fixture();
+  const before = (await database(source)).fields.length;
+  const extra = id();
+  await assert.rejects(
+    linked(host, a, {
+      action: "rows.import",
+      rows: [{ title: "Neu", [extra]: "x" }],
+      newFields: [{ id: extra, name: "Extra", type: "text" }],
+    }),
+    /Quelldatenbank/,
+  );
+  assert.equal((await database(source)).fields.length, before);
+  await linked(host, a, { action: "rows.import", rows: [{ title: "Importiert" }] });
+  assert.ok((await rows(source)).some((r) => r.cells.title === "Importiert"));
+});

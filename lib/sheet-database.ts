@@ -13,8 +13,12 @@
 // - The database import of an .xlsx (POST /api/pages/<id>/import-sheet):
 //   the server reads the workbook (lib/sheet-xlsx.ts, the preview's limits),
 //   the browser maps the rows like a CSV's (lib/sheet-records.ts
-//   sheetRecords, lib/database-csv.ts csvImporter) and imports them with
-//   rows.import, which checks the rights to the records as for a CSV.
+//   sheetRecords, lib/database-csv.ts csvImporter) – after the mapping
+//   step that may add properties (lib/import-mapping.ts) – and imports them
+//   with rows.import, which checks the rights to the records as for a CSV.
+// - "Datei hochladen …" in "Neue Seite" with the kind "Datenbank"
+//   (POST /api/import/sheet-database): a .csv or .xlsx becomes a new
+//   database where the dialog would have made the page; nothing is kept.
 import { command } from "./api";
 import { HttpError } from "./auth";
 import { ct } from "./content-locale";
@@ -22,6 +26,7 @@ import { id, one, run, transaction } from "./db";
 import { requirePlaintext } from "./e2ee-server";
 import { forEachAsync } from "./each-async";
 import { readableFile, type StoredFile } from "./file-access";
+import { filePagePlace } from "./file-pages";
 import { kindModule, requireModule } from "./instance-modules";
 import { requireUnlocked } from "./journal-extras";
 import { requireMember, requirePage, spaceRole } from "./permissions";
@@ -76,30 +81,41 @@ export async function sheetToDatabase(user: Identity, fileId: string, input: unk
   const place = await databasePlace(user, file);
   // Read before the transaction: unpacking a workbook takes a moment.
   const preview = await readStoredSheet(file, sheet);
+  return await createSheetDatabase(
+    user,
+    {
+      workspaceId: place.page.workspace_id,
+      spaceId: place.page.space_id,
+      ...(place.parentId ? { parentId: place.parentId } : {}),
+      ...(place.parentRowId ? { parentRowId: place.parentRowId } : {}),
+    },
+    file.name,
+    preview,
+    header,
+  );
+}
+
+// A sheet as a new database in `place` (page.create's own checks): the
+// first row names the properties, typed by their values; the title is the
+// file's name, with the sheet's when the workbook has several.
+async function createSheetDatabase(
+  user: Identity,
+  place: { workspaceId: string; spaceId: string; parentId?: string; parentRowId?: string },
+  fileName: string,
+  preview: SheetPreview,
+  header = true,
+) {
   if (!preview.rows.some((row) => row.some((cell) => cell.trim())))
     throw new HttpError(400, ct("Dieses Blatt ist leer.", "This sheet is empty."));
   const converted = sheetDatabase(preview.rows, header, (n) => ct(`Spalte ${n}`, `Column ${n}`));
-  const base = file.name.replace(/\.(csv|xlsx)$/i, "").trim() || ct("Tabelle", "Table");
+  const base = fileName.replace(/\.(csv|xlsx)$/i, "").trim() || ct("Tabelle", "Table");
   const sheetName = preview.sheets.length > 1 ? preview.sheets[preview.sheet] : "";
   const title = (sheetName ? `${base} – ${sheetName}` : base).slice(0, 200);
   const view: View = { id: id(), name: ct("Tabelle", "Table"), type: "table", filters: [], sorts: [] };
   return await transaction(async () => {
     // Created like any page (rights in the space, modules, the page tree).
     const created = (
-      (await command(
-        user,
-        {
-          action: "page.create",
-          workspaceId: place.page.workspace_id,
-          spaceId: place.page.space_id,
-          ...(place.parentId ? { parentId: place.parentId } : {}),
-          ...(place.parentRowId ? { parentRowId: place.parentRowId } : {}),
-          title,
-          kind: "database",
-          databaseKind: "empty",
-        },
-        true,
-      )) as { id: string }
+      (await command(user, { action: "page.create", ...place, title, kind: "database", databaseKind: "empty" }, true)) as { id: string }
     ).id;
     await run("UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?", JSON.stringify(converted.fields), JSON.stringify([view]), created);
     const now = Date.now();
@@ -108,6 +124,41 @@ export async function sheetToDatabase(user: Identity, fileId: string, input: unk
     );
     return { id: created, title, rows: converted.rows.length, fields: converted.fields.length, truncated: preview.truncated };
   }, user);
+}
+
+// A .csv or .xlsx chosen in "Neue Seite" with the kind "Datenbank" ("Datei
+// hochladen …", #779): a new database of it where the dialog would have
+// made the page – in the space, below the page it was opened for – with
+// the checks of the file pages (lib/file-pages.ts filePagePlace) and of
+// page.create. The file is read in memory, within the preview's limits,
+// and not kept. A workbook with several sheets and no `sheet` chosen
+// answers with the sheets' names only ({ sheets }), nothing made yet.
+export async function uploadedSheetToDatabase(
+  user: Identity,
+  upload: { name: string; size: number; bytes: () => Promise<Buffer> },
+  input: { spaceId: unknown; parentId: unknown; sheet: unknown },
+) {
+  if (user.apiScope) throw new HttpError(403, "Hier nicht verfügbar.");
+  const place = await filePagePlace(user, { spaceId: input.spaceId, parentId: input.parentId || null }, "database");
+  const kind = sheetKindOf(upload.name);
+  if (kind !== "csv" && kind !== "xlsx")
+    throw new HttpError(415, ct("Nur CSV-Dateien und Excel-Arbeitsmappen (.xlsx).", "CSV files and Excel workbooks (.xlsx) only."));
+  const limit = sheetPreviewLimit();
+  if (upload.size > limit) {
+    const mb = Math.round((limit / 1024 / 1024) * 10) / 10;
+    throw new HttpError(413, ct(`Die Datei ist zu groß (höchstens ${mb} MB).`, `The file is too large (at most ${mb} MB).`));
+  }
+  const chosen = input.sheet === null || input.sheet === undefined || input.sheet === "" ? null : Number(input.sheet);
+  const sheet = chosen !== null && Number.isInteger(chosen) && chosen >= 0 ? chosen : 0;
+  const preview = await readSheet(await upload.bytes(), upload.name, sheet);
+  if (chosen === null && preview.sheets.length > 1) return { sheets: preview.sheets };
+  const created = await createSheetDatabase(
+    user,
+    { workspaceId: place.workspaceId, spaceId: place.spaceId, ...(place.parentId ? { parentId: place.parentId } : {}) },
+    upload.name,
+    preview,
+  );
+  return { ...created, spaceId: place.spaceId, parentId: place.parentId };
 }
 
 // An .xlsx chosen for a database's import: one sheet's cells (the first

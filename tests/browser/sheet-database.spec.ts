@@ -85,6 +85,13 @@ test("an .xlsx into a database: the sheet asked for, its rows as records", async
   await page.screenshot({ path: `test-results/sheet-database-picker-${info.project.name}.png` });
   await picker.getByRole("button", { name: "Importieren" }).click();
   await expect(picker).toBeHidden();
+  // "Unbekannt" has no property: the mapping step (#779) proposes a new
+  // checkbox ("x" reads as ticked) – skipped here.
+  const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
+  await expect(mapping.getByLabel("Ziel der Spalte „Unbekannt“")).toHaveValue("new:checkbox", { timeout: 15_000 });
+  await mapping.getByLabel("Ziel der Spalte „Unbekannt“").selectOption("skip");
+  await mapping.getByRole("button", { name: "Importieren" }).click();
+  await expect(mapping).toBeHidden();
   const rows = async () =>
     ((await (await page.request.get(`/api/pages/${database}`)).json()).rows as { cells: Record<string, unknown> }[])
       .map((r) => [r.cells[title.id], r.cells.betrag, r.cells.datum])

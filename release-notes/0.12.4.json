@@ -27,6 +27,13 @@
       "issues": [
         777
       ]
+    },
+    {
+      "de": "Beim Import von CSV oder Excel in eine Datenbank wählst du jetzt für jede Spalte die Eigenschaft – Spalten ohne passende werden neue Eigenschaften. In „Neue Seite“ wird mit „Datenbank“ und „Datei hochladen …“ aus einer CSV- oder Excel-Datei direkt eine Datenbank.",
+      "en": "Importing a CSV or Excel file into a database now lets you choose the property for each column – columns without one become new properties. In New page, Database with Upload file… turns a CSV or Excel file straight into a database.",
+      "issues": [
+        779
+      ]
     }
   ],
   "features": [

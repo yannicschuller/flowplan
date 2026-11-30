@@ -44,7 +44,17 @@ function Bar({ share, label, text }: { share: number; label: string; text: strin
   );
 }
 
-export function useFilePageUploads({ onCreated, onOpen }: { onCreated: (page: CreatedFilePage) => void; onOpen: (pageId: string) => void }) {
+export function useFilePageUploads({
+  onCreated,
+  onOpen,
+  onSheets,
+}: {
+  onCreated: (page: CreatedFilePage) => void;
+  onOpen: (pageId: string) => void;
+  // Picked for a database ("Neue Seite", kind "Datenbank", #779): the
+  // .csv and .xlsx files, which become databases instead of pages.
+  onSheets?: (files: File[], place: FilePagePlace) => void;
+}) {
   const t = useT();
   const [items, setItems] = useState<FilePageUpload[]>([]);
   const created = useRef(onCreated);
@@ -86,7 +96,9 @@ export function useFilePageUploads({ onCreated, onOpen }: { onCreated: (page: Cr
   }, [busy]);
 
   const input = useRef<HTMLInputElement>(null);
-  const target = useRef<FilePagePlace | null>(null);
+  const target = useRef<(FilePagePlace & { databases?: boolean }) | null>(null);
+  const sheets = useRef(onSheets);
+  sheets.current = onSheets;
   const upload = useCallback(
     (files: File[], place: FilePagePlace) => {
       if (files.length) uploader.add(files, place);
@@ -94,7 +106,8 @@ export function useFilePageUploads({ onCreated, onOpen }: { onCreated: (page: Cr
     [uploader],
   );
   // Opens the system's file picker (several files); call it from a click.
-  const pick = useCallback((place: FilePagePlace) => {
+  // `databases`: spreadsheets become databases (onSheets).
+  const pick = useCallback((place: FilePagePlace & { databases?: boolean }) => {
     target.current = place;
     if (input.current) input.current.value = "";
     input.current?.click();
@@ -114,7 +127,13 @@ export function useFilePageUploads({ onCreated, onOpen }: { onCreated: (page: Cr
         data-testid="file-page-input"
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
-          if (target.current && files.length) upload(files, target.current);
+          const place = target.current;
+          if (place && files.length) {
+            const { databases, ...where } = place;
+            const tables = databases && sheets.current ? files.filter((f) => /\.(csv|xlsx)$/i.test(f.name.trim())) : [];
+            if (tables.length) sheets.current!(tables, where);
+            upload(files.filter((f) => !tables.includes(f)), where);
+          }
           e.target.value = "";
         }}
       />

@@ -22,11 +22,25 @@ import { tableToDatabase, type TableCell, type TableDatabase } from "./table-dat
 
 const cellOf = (value: string | undefined) => csvImportText(value ?? "");
 
+// A sheet whose table does not start in its first row or column (a blank
+// row or column above or left of it, a table placed at B3): the empty rows
+// above and the empty columns left of it go, so its first row of text names
+// the columns. Before, the empty first row was taken as the header – no
+// column had a name and every record came in empty.
+export function trimSheet(rows: readonly (readonly string[])[]): string[][] {
+  const filled = (cell: string | undefined) => !!cell?.trim();
+  const top = rows.findIndex((row) => row.some(filled));
+  if (top < 0) return [];
+  const body = rows.slice(top);
+  const left = Math.min(...body.map((row) => (row.some(filled) ? row.findIndex(filled) : Infinity)));
+  return body.map((row) => Array.from(row.slice(left), (cell) => cell ?? ""));
+}
+
 // Rows by column name. Column names are trimmed; a name used twice keeps
 // its first column; a column without a name is left out (a CSV import
 // matches properties by name).
 export function sheetRecords(rows: readonly (readonly string[])[]) {
-  const [head = [], ...body] = rows;
+  const [head = [], ...body] = trimSheet(rows);
   const columns: { name: string; index: number }[] = [];
   const seen = new Set<string>();
   head.forEach((cell, index) => {
@@ -57,7 +71,7 @@ export const sheetDateValue = (text: string) => {
 // the first column is the title, the others are typed by their values –
 // number, date, checkbox, URL, else text. Dates keep their time.
 export function sheetDatabase(rows: readonly (readonly string[])[], header = true, label?: (n: number) => string): TableDatabase {
-  const table: TableCell[][] = rows.map((row) => Array.from(row, (cell) => ({ text: cellOf(cell) })));
+  const table: TableCell[][] = trimSheet(rows).map((row) => Array.from(row, (cell) => ({ text: cellOf(cell) })));
   if (!header) table.unshift([]);
   const converted = tableToDatabase(table, label);
   const records = table.slice(1).filter((row) => row.some((c) => c?.text.trim()));

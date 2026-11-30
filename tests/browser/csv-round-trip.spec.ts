@@ -56,6 +56,8 @@ test("CSV export and import round-trip formula-like text and tags with commas", 
       schicht: r.cells.schicht ?? [],
     }));
   await expect.poll(async () => (await rows()).length).toBe(6);
+  // Every column has its property: no mapping step was asked (#779).
+  await expect(page.getByRole("dialog", { name: "Spalten zuordnen" })).toHaveCount(0);
   const sorted = (list: Record<string, unknown>[]) => list.map((r) => JSON.stringify(r)).sort();
   expect(sorted(await rows())).toEqual(sorted([...values, ...values]));
   // No tags split off the one with a comma.

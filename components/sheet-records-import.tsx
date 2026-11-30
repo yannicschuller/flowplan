@@ -4,10 +4,22 @@
 // workbook (POST /api/pages/<id>/import-sheet, lib/sheet-database.ts) – it
 // keeps nothing; a workbook with several sheets asks which one (the first
 // by default). The rows then go the CSV's way: the first row names the
-// columns, which are matched to properties by name (lib/sheet-records.ts,
+// columns, which are matched to properties by name – or by the person in
+// the mapping step (components/import-mapping.tsx; lib/sheet-records.ts,
 // lib/database-csv.ts).
-import { useEffect, useState } from "react";
+//
+// Also here, in the same chunk (a lazy chunk of its own regrouped the
+// shell's chunks: +2 KB on every page): "Datei hochladen …" in "Neue Seite"
+// with the kind "Datenbank" (SheetDatabaseUpload, loaded through
+// components/database-view.tsx by components/workspace-app.tsx). Each chosen
+// .csv or .xlsx becomes a new database where the dialog would have made the
+// page (POST /api/import/sheet-database, lib/sheet-database.ts – the server
+// reads the file and keeps nothing), one after the other; a workbook with
+// several sheets asks which one (SheetPicker). The other files go the file
+// pages' way (components/file-page-uploads.tsx).
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { serverMessage } from "@/lib/server-message";
+import type { CreatedFilePage, FilePagePlace } from "@/lib/file-page-uploads";
 import type { SheetPreview } from "@/lib/sheet-files";
 import { sheetRecords } from "@/lib/sheet-records";
 import { useT } from "./i18n";
@@ -26,6 +38,70 @@ async function readSheet(pageId: string, file: File, sheet: number) {
 }
 const records = (preview: SheetPreview): SheetImport => ({ ...sheetRecords(preview.rows), truncated: preview.truncated });
 
+// Which sheet of a workbook? The first one chosen; `onChoose` gets its index.
+export function SheetPicker({
+  title,
+  sheets,
+  hint,
+  action,
+  onChoose,
+  onClose,
+}: {
+  title: string;
+  // The names of the sheets; null while the workbook is read.
+  sheets: string[] | null;
+  hint: ReactNode;
+  // The button's label.
+  action: string;
+  onChoose: (sheet: number) => Promise<void>;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [chosen, setChosen] = useState(0);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal open onClose={onClose} title={title}>
+      {!sheets ? (
+        <p className="muted" role="status">
+          {t("Arbeitsmappe wird gelesen …", "Reading the workbook …")}
+        </p>
+      ) : (
+        <form
+          className="sheet-import"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            try {
+              await onChoose(chosen);
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <fieldset className="sheet-import-sheets">
+            <legend>{t("Welches Tabellenblatt?", "Which sheet?")}</legend>
+            {sheets.map((name, i) => (
+              <label key={i} className="checkbox-label">
+                <input type="radio" name="sheet" value={i} checked={chosen === i} onChange={() => setChosen(i)} />
+                {name || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`)}
+              </label>
+            ))}
+          </fieldset>
+          <p className="muted small">{hint}</p>
+          <div className="modal-actions">
+            <button type="button" className="button" onClick={onClose}>
+              {t("Abbrechen", "Cancel")}
+            </button>
+            <button className="button primary" disabled={busy}>
+              {busy ? t("Einen Moment …", "One moment …") : action}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
 export default function SheetRecordsImport({
   pageId,
   file,
@@ -42,8 +118,6 @@ export default function SheetRecordsImport({
 }) {
   const t = useT();
   const [first, setFirst] = useState<SheetPreview | null>(null);
-  const [chosen, setChosen] = useState(0);
-  const [busy, setBusy] = useState(false);
   useEffect(() => {
     let current = true;
     readSheet(pageId, file, 0)
@@ -66,51 +140,117 @@ export default function SheetRecordsImport({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageId, file]);
   return (
-    <Modal open onClose={onClose} title={t("Excel importieren", "Import Excel")}>
-      {!first ? (
-        <p className="muted" role="status">
-          {t("Arbeitsmappe wird gelesen …", "Reading the workbook …")}
-        </p>
-      ) : (
-        <form
-          className="sheet-import"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            try {
-              await onRows(records(chosen === first.sheet ? first : await readSheet(pageId, file, chosen)));
-              onClose();
-            } catch (error) {
-              onError((error as Error).message);
-              setBusy(false);
-            }
-          }}
-        >
-          <fieldset className="sheet-import-sheets">
-            <legend>{t("Welches Tabellenblatt?", "Which sheet?")}</legend>
-            {first.sheets.map((name, i) => (
-              <label key={i} className="checkbox-label">
-                <input type="radio" name="sheet" value={i} checked={chosen === i} onChange={() => setChosen(i)} />
-                {name || t(`Blatt ${i + 1}`, `Sheet ${i + 1}`)}
-              </label>
-            ))}
-          </fieldset>
-          <p className="muted small">
-            {t(
-              "Die erste Zeile nennt die Spalten; Spalten mit dem Namen einer Eigenschaft werden übernommen. Die Datei selbst bleibt unverändert.",
-              "The first row names the columns; columns named like a property are taken over. The file itself stays unchanged.",
-            )}
-          </p>
-          <div className="modal-actions">
-            <button type="button" className="button" onClick={onClose}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button className="button primary" disabled={busy}>
-              {busy ? t("Wird importiert …", "Importing …") : t("Importieren", "Import")}
-            </button>
-          </div>
-        </form>
+    <SheetPicker
+      title={t("Excel importieren", "Import Excel")}
+      sheets={first?.sheets ?? null}
+      action={t("Importieren", "Import")}
+      hint={t(
+        "Die erste Zeile nennt die Spalten. Passen nicht alle zu Eigenschaften, wählst du danach, wohin sie kommen. Die Datei selbst bleibt unverändert.",
+        "The first row names the columns. If they don't all match a property, you choose next where they go. The file itself stays unchanged.",
       )}
-    </Modal>
+      onClose={onClose}
+      onChoose={async (chosen) => {
+        try {
+          await onRows(records(chosen === first!.sheet ? first! : await readSheet(pageId, file, chosen)));
+          onClose();
+        } catch (error) {
+          onError((error as Error).message);
+        }
+      }}
+    />
+  );
+}
+
+/* ---------- A spreadsheet as a new database ("Neue Seite") ---------- */
+
+type Answer = { id?: string; title?: string; sheets?: string[] };
+
+async function sendSheet(file: File, place: FilePagePlace, sheet?: number): Promise<Answer> {
+  const body = new FormData();
+  body.set("spaceId", place.spaceId);
+  if (place.parentId) body.set("parentId", place.parentId);
+  if (sheet !== undefined) body.set("sheet", String(sheet));
+  body.set("file", file);
+  const response = await fetch("/api/import/sheet-database", { method: "POST", body });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(serverMessage(result.error) || "Upload failed.");
+  return result as Answer;
+}
+
+export function SheetDatabaseUpload({
+  files,
+  place,
+  onCreated,
+  onDone,
+  onError,
+}: {
+  files: File[];
+  place: FilePagePlace;
+  // A database was made (the caller shows and opens it).
+  onCreated: (page: CreatedFilePage) => void;
+  // Every file is through (made, refused or cancelled).
+  onDone: () => void;
+  onError: (message: string) => void;
+}) {
+  const t = useT();
+  const [index, setIndex] = useState(0);
+  // The sheets of the current workbook, once the server asks which one.
+  const [sheets, setSheets] = useState<string[] | null>(null);
+  const file = files[index];
+  const latest = useRef({ onCreated, onDone, onError });
+  latest.current = { onCreated, onDone, onError };
+  const next = () => {
+    setSheets(null);
+    setIndex((i) => i + 1);
+  };
+  const created = (answer: Answer) => {
+    if (answer.id) latest.current.onCreated({ id: answer.id, title: answer.title || file.name, spaceId: place.spaceId, parentId: place.parentId });
+  };
+  useEffect(() => {
+    if (!file) {
+      latest.current.onDone();
+      return;
+    }
+    let current = true;
+    sendSheet(file, place)
+      .then((answer) => {
+        if (!current) return;
+        if (answer.sheets) setSheets(answer.sheets);
+        else {
+          created(answer);
+          next();
+        }
+      })
+      .catch((e) => {
+        if (!current) return;
+        latest.current.onError((e as Error).message);
+        next();
+      });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
+  if (!file) return null;
+  return (
+    <SheetPicker
+      key={index}
+      title={t(`„${file.name}“ als Datenbank`, `“${file.name}” as a database`)}
+      sheets={sheets}
+      action={t("Datenbank anlegen", "Create database")}
+      hint={t(
+        "Das gewählte Blatt wird eine neue Datenbank: Die erste Zeile nennt die Eigenschaften. Die Datei selbst wird nicht gespeichert.",
+        "The chosen sheet becomes a new database: the first row names the properties. The file itself is not stored.",
+      )}
+      onClose={next}
+      onChoose={async (sheet) => {
+        try {
+          created(await sendSheet(file, place, sheet));
+        } catch (e) {
+          onError((e as Error).message);
+        }
+        next();
+      }}
+    />
   );
 }

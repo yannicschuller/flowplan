@@ -28266,6 +28266,44 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .sheet-import p {
   margin: 0 0 12px;
 }
+/* The import's mapping step (#779): each column of the file, and where it goes. */
+.import-mapping > p {
+  margin: 0 0 12px;
+}
+.import-mapping-list {
+  display: grid;
+  gap: 8px;
+  max-height: min(50vh, 420px);
+  margin: 0 0 12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.import-mapping-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.import-mapping-column {
+  display: grid;
+  min-width: 0;
+}
+.import-mapping-column strong,
+.import-mapping-column small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.import-mapping-row[data-target="skip"] .import-mapping-column {
+  opacity: 0.6;
+}
+@media (max-width: 480px) {
+  .import-mapping-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+}
 
 /* Moving a page into a database: what ends. */
 .page-to-record p {

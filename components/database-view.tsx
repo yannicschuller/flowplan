@@ -96,6 +96,12 @@ import { useRecordDock } from "./record-dock";
 const SidePanel = lazy(() => import("./side-panel"));
 // The Excel import (#779) loads with the first workbook chosen.
 const SheetRecordsImport = lazy(() => import("./sheet-records-import"));
+// Which column goes where (#779): loads with the first CSV or sheet.
+const ImportMapping = lazy(() => import("./import-mapping"));
+// "Datei hochladen …" in "Neue Seite" with the kind "Datenbank" (#779):
+// the workspace loads it through this chunk (components/workspace-app.tsx),
+// from the Excel import's.
+export const loadSheetDatabaseUpload = () => import("./sheet-records-import").then((m) => ({ default: m.SheetDatabaseUpload }));
 import { CoverFrame } from "./cover-frame";
 import { primePlaceholder } from "./image-placeholder";
 import { ScrollFade } from "./scroll-fade";
@@ -814,7 +820,8 @@ function DatabaseViewBody({
   const [readRows, setReadRows] = useState<string[]>([]),
     [recordWide, setRecordWide] = useState(false),
     [markdownFiles, setMarkdownFiles] = useState<File[] | null>(null),
-    [sheetFile, setSheetFile] = useState<File | null>(null);
+    [sheetFile, setSheetFile] = useState<File | null>(null),
+    [importing, setImporting] = useState<{ rows: Record<string, string>[]; columns: string[]; truncated?: boolean } | null>(null);
   useEffect(() => {
     setReadRows(readModeIds());
     try {
@@ -1478,17 +1485,20 @@ function DatabaseViewBody({
   });
   // The import of a CSV's rows by column name – also an Excel sheet's
   // (#779, lib/sheet-records.ts): properties with a column in the file;
-  // names become ids again; rows.import checks and adds missing options.
-  async function importCsvRows(result: { rows: Record<string, string>[]; columns: string[] }) {
+  // names become ids again; rows.import checks and adds missing options –
+  // and first the new properties the mapping step asked for
+  // (components/import-mapping.tsx).
+  async function importCsvRows(result: { rows: Record<string, string>[]; columns: string[]; newFields: Field[] }) {
     const columns = new Set(result.columns);
+    const all = [...fields, ...result.newFields];
     const imported = result.rows.map(
       csvImporter(
-        fields.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name)),
-        fields,
+        all.filter((f) => !computedTypes.includes(f.type) && columns.has(f.name)),
+        all,
         csvContext(),
       ),
     );
-    const done = (await act({ action: "rows.import", rows: imported, timeZone: browserZone() })) as
+    const done = (await act({ action: "rows.import", rows: imported, timeZone: browserZone(), ...(result.newFields.length ? { newFields: result.newFields } : {}) })) as
       | { newOptions?: { name: string; options: string[] }[] }
       | null;
     // Values that were not options yet were added as options: say where.
@@ -5035,7 +5045,7 @@ function DatabaseViewBody({
             onError(t("CSV konnte nicht gelesen werden.", "The CSV could not be read."));
             return;
           }
-          await importCsvRows(result);
+          setImporting(result);
           e.target.value = "";
         }}
       />
@@ -5046,9 +5056,21 @@ function DatabaseViewBody({
             file={sheetFile}
             onClose={() => setSheetFile(null)}
             onError={onError}
-            onRows={async (sheet) => {
-              await importCsvRows(sheet);
-              if (sheet.truncated)
+            onRows={async (sheet) => setImporting(sheet)}
+          />
+        </Suspense>
+      )}
+      {importing && (
+        <Suspense fallback={null}>
+          <ImportMapping
+            data={importing}
+            fields={fields}
+            canCreate={editable && allowFieldChanges}
+            onClose={() => setImporting(null)}
+            onError={onError}
+            onImport={async (mapped) => {
+              await importCsvRows(mapped);
+              if (importing.truncated)
                 showToast({
                   text: t(
                     "Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.",
