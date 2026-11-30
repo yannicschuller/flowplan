@@ -87,6 +87,10 @@
       "issues": [
         784
       ]
+    },
+    {
+      "de": "Auf dem iPhone reagierten die Knöpfe Seitenleiste und Zurück oben links manchmal nicht mehr: die zugeklappte Seitenleiste nahm unsichtbar die Berührungen. Zugeklappt nimmt sie jetzt keine mehr an.",
+      "en": "On iPhones the sidebar and back buttons at the top left sometimes stopped reacting: the closed sidebar still took the taps while out of sight. Closed, it now takes none."
     }
   ]
 }
