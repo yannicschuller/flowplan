@@ -42,3 +42,14 @@ export function caretScroll(caret: Band, band: Band, margin = 16) {
   if (caret.bottom > band.bottom - gap) return Math.round(caret.bottom - (band.bottom - gap));
   return 0;
 }
+
+// The caret's line, or null when ProseMirror measured it on something not
+// laid out: at the end of a heading on a touch screen that was its hidden
+// link symbol (display: none, #789) – a rectangle of zeros, which "scrolled
+// into view" moved the pane on every keystroke. `block` (the caret's block)
+// stands in for it then.
+export function caretLine(caret: Band, block?: Band | null): Band | null {
+  if (caret.bottom > caret.top) return { top: caret.top, bottom: caret.bottom };
+  if (block && block.bottom > block.top) return { top: block.top, bottom: block.bottom };
+  return null;
+}

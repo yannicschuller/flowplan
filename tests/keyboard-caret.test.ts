@@ -3,7 +3,7 @@
 // caret above the keyboard and the docked toolbar.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { caretScroll, coveredBelow, visibleBand } from "../lib/keyboard-caret";
+import { caretLine, caretScroll, coveredBelow, visibleBand } from "../lib/keyboard-caret";
 
 // Measured on an iPhone with iOS 26 for #120: the layout 714 high, the
 // visual viewport 384 high at 186 (innerHeight reported 528).
@@ -44,4 +44,20 @@ test("the caret scrolls into the band with a margin, and only when it has to", (
   // A band barely taller than the line: the line at its top.
   assert.equal(caretScroll({ top: 400, bottom: 430 }, { top: 100, bottom: 120 }), 300);
   assert.equal(caretScroll({ top: 400, bottom: 420 }, { top: 100, bottom: 130 }, 16), 295);
+});
+
+test("#789: a caret measured on something not laid out says nothing", () => {
+  // What ProseMirror measured at the end of a heading on a touch screen:
+  // the heading's hidden link symbol (display: none) – all zeros. Scrolled
+  // "into view", the pane jumped by the band's top on every keystroke.
+  const hidden = { top: 0, bottom: 0, left: 0, right: 0 };
+  assert.equal(caretLine(hidden), null);
+  assert.ok(caretScroll(hidden, { top: 186, bottom: 522 }) < 0);
+  // A real caret: a line, zero wide.
+  const real = { top: 300, bottom: 320, left: 40, right: 40 };
+  assert.deepEqual(caretLine(real), { top: 300, bottom: 320 });
+  // Its block instead: the line where it is, kept still.
+  assert.deepEqual(caretLine(hidden, { top: 300, bottom: 336 }), { top: 300, bottom: 336 });
+  assert.equal(caretScroll(caretLine(hidden, { top: 300, bottom: 336 })!, { top: 186, bottom: 522 }), 0);
+  assert.equal(caretLine(hidden, { top: 0, bottom: 0 }), null);
 });

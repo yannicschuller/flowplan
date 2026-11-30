@@ -87,6 +87,13 @@
       "issues": [
         784
       ]
+    },
+    {
+      "de": "Beim Schreiben einer neuen Überschrift auf iPhone, iPad und anderen Touchscreens springt die Seite nicht mehr mit jedem Buchstaben weg: Die Überschrift bleibt beim Tippen im Blick, über der Tastatur, wie schon bei normalem Text.",
+      "en": "Typing a new heading on iPhone, iPad and other touch screens no longer makes the page jump away with every letter: the heading stays in view above the keyboard while you type, as normal text already did.",
+      "issues": [
+        789
+      ]
     }
   ]
 }

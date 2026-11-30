@@ -41395,7 +41395,9 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   color: var(--text);
   background: var(--surface);
 }
-/* Touch: the block menu and the outline copy the link. */
+/* Touch: the block menu and the outline copy the link. The editor leaves
+   the symbol out there (lib/block-ids-plugin.ts, #789); this covers a
+   pointer that changes while the page is open. */
 @media (pointer: coarse) {
   .heading-link {
     display: none;
