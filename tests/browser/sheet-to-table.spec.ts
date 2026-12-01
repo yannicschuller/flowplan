@@ -171,3 +171,45 @@ test("Convert to table: keep the file (table below the card), then replace it (t
   await expect(editor.locator(".sheet-block")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// #796: a right click on the card opens the same block menu as its handle
+// (with "In Tabelle umwandeln"), not the editor's text menu; text beside it
+// keeps the text menu.
+test("a right click on a spreadsheet card opens its block menu", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "right click");
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { origin, boot, command } = await signIn(page);
+  const doc = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Karte ${Date.now()}`, kind: "document" })).id;
+  const upload = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId: doc, file: { name: "liste.csv", mimeType: "text/csv", buffer: Buffer.from("Name;Wert\nA;1\n") } } });
+  expect(upload.ok(), await upload.text()).toBe(true);
+  const { url } = await upload.json();
+  const { htmlState } = await import("../../lib/document-server");
+  const generation = (await (await page.request.get(`/api/pages/${doc}`)).json()).generation;
+  await command({
+    action: "document.sync",
+    pageId: doc,
+    generation,
+    update: Buffer.from(htmlState(`<p>Zahlen:</p><div data-sheet-file="true" data-title="liste.csv"><a href="${url}">liste.csv</a></div><p>Ende</p>`)).toString("base64"),
+  });
+  await page.goto(`/#page=${doc}`);
+  await dismissWelcome(page);
+  const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const card = editor.getByRole("button", { name: "Vorschau von „liste.csv“ öffnen" });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await card.click({ button: "right" });
+  const item = page.getByRole("menuitem", { name: "In Tabelle umwandeln", exact: true });
+  await expect(item).toBeVisible();
+  await expect(page.locator(".text-menu.context")).toHaveCount(0);
+  await page.screenshot({ path: `test-results/796-sheet-card-menu-${info.project.name}.png` });
+  await page.keyboard.press("Escape");
+  await expect(item).toBeHidden();
+  // The viewer did not open; the text keeps its own menu.
+  await expect(page.locator(".sheet-viewer")).toHaveCount(0);
+  await editor.locator("p", { hasText: "Ende" }).click({ button: "right" });
+  await expect(page.locator(".text-menu.context")).toBeVisible();
+  expect(errors).toEqual([]);
+  await page.goto("/#home");
+  await command({ action: "page.delete", pageId: doc });
+});

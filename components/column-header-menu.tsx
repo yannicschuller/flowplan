@@ -1,0 +1,111 @@
+"use client";
+// The menu of a table column's header (#796): right click, a long press on
+// touch screens or Shift+F10 / the context menu key on the header. Loaded
+// only when first opened (or a resize handle is double-clicked), so the
+// database page stays as small as it was. Which entries it has decides
+// lib/column-fit.ts headerMenuOptions; the actions are the view's own
+// (components/database-view.tsx).
+import { useEffect } from "react";
+import { ArrowsOutLineHorizontal, EyeSlash, PencilSimple, SortAscending, SortDescending, Table } from "@phosphor-icons/react";
+import { ContextMenu, type ContextMenuItem } from "./context-menu";
+import { useT } from "./i18n";
+import { fitColumnWidth, headerMenuOptions } from "@/lib/column-fit";
+
+export default function ColumnHeaderMenu({
+  x,
+  y,
+  name,
+  fieldChanges,
+  viewEditable,
+  canHide,
+  onEdit,
+  onSort,
+  onHide,
+  onFit,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  name: string;
+  fieldChanges: boolean;
+  viewEditable: boolean;
+  canHide: boolean;
+  onEdit: () => void;
+  onSort: (direction: "asc" | "desc") => void;
+  onHide: () => void;
+  onFit: (all: boolean) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  // Back to the header (or wherever the focus was) when the menu closes
+  // without moving it, e.g. with Escape.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    return () => {
+      requestAnimationFrame(() => {
+        if (before?.isConnected && (!document.activeElement || document.activeElement === document.body)) before.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+  const can = headerMenuOptions({ fieldChanges, viewEditable, canHide });
+  const items: ContextMenuItem[] = [];
+  if (can.edit) items.push({ icon: <PencilSimple />, label: t("Eigenschaft bearbeiten", "Edit property"), run: onEdit });
+  if (can.sort) {
+    if (items.length) items.push("separator");
+    items.push(
+      { icon: <SortAscending />, label: t("Aufsteigend sortieren", "Sort ascending"), run: () => onSort("asc") },
+      { icon: <SortDescending />, label: t("Absteigend sortieren", "Sort descending"), run: () => onSort("desc") },
+    );
+  }
+  if (can.hide) items.push("separator", { icon: <EyeSlash />, label: t("Spalte ausblenden", "Hide column"), run: onHide });
+  if (can.fit)
+    items.push(
+      "separator",
+      { icon: <ArrowsOutLineHorizontal />, label: t("Breite an Inhalt anpassen", "Fit width to content"), run: () => onFit(false) },
+      { icon: <Table />, label: t("Alle Spalten anpassen", "Fit all columns"), run: () => onFit(true) },
+    );
+  if (!items.length) return null;
+  return <ContextMenu x={x} y={y} label={t(`Spalte „${name}“`, `Column “${name}”`)} items={items} onClose={onClose} />;
+}
+
+// The width a column's content needs: its header and the cells of the rows
+// now in the page (each table of a grouped view), one line each – wrapped
+// cells (view.wrapCells) are measured unwrapped while the class is on.
+export function measureColumn(root: HTMLElement, fieldId: string, title: boolean): number | null {
+  const heads = [...root.querySelectorAll<HTMLTableCellElement>(`table th[data-field-id="${CSS.escape(fieldId)}"]`)];
+  if (!heads.length) return null;
+  let widest = 0;
+  for (const th of heads) {
+    const table = th.closest("table"),
+      row = th.parentElement as HTMLTableRowElement | null;
+    if (!table || !row) continue;
+    table.classList.add("column-fitting");
+    try {
+      widest = Math.max(widest, extent(th));
+      for (const body of table.tBodies)
+        for (const tr of body.rows) if (tr.cells.length === row.cells.length) widest = Math.max(widest, extent(tr.cells[th.cellIndex]));
+    } finally {
+      table.classList.remove("column-fitting");
+    }
+  }
+  return fitColumnWidth(widest, title);
+}
+
+// From the cell's left edge to the right end of its text and icons (the
+// title's "open" mark aside: it sits at the far right and only on hover).
+function extent(cell: HTMLElement) {
+  const left = cell.getBoundingClientRect().left;
+  let right = left;
+  const range = document.createRange();
+  const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (!node.nodeValue?.trim()) continue;
+      range.selectNodeContents(node);
+      right = Math.max(right, range.getBoundingClientRect().right);
+    } else if ((node as Element).matches("svg:not(.row-open-mark), img, input")) {
+      right = Math.max(right, (node as Element).getBoundingClientRect().right);
+    }
+  }
+  return right - left;
+}

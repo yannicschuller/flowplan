@@ -56,6 +56,7 @@ import {
   recordOpenModes,
   type RecordOpenMode,
 } from "@/lib/record-layout";
+import { sortByColumn } from "@/lib/column-fit";
 import { canHideField, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
 import { DatabaseToolbarChips } from "./database-toolbar";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -94,6 +95,8 @@ import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@
 import { useRecordDock } from "./record-dock";
 // The docked side panel (#392) loads with its first record.
 const SidePanel = lazy(() => import("./side-panel"));
+// A column header's menu (#796) loads when first opened.
+const ColumnHeaderMenu = lazy(() => import("./column-header-menu"));
 // The Excel import (#779) loads with the first workbook chosen.
 const SheetRecordsImport = lazy(() => import("./sheet-records-import"));
 // Which column goes where (#779): loads with the first CSV or sheet.
@@ -710,6 +713,8 @@ function DatabaseViewBody({
   const [recordMenu, setRecordMenu] = useState<{ x: number; y: number; rowIds: string[] } | null>(null);
   // View tabs: right-click menu, renaming in place, reordering by dragging.
   const [viewMenu, setViewMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  // A table column's header menu (#796).
+  const [headerMenu, setHeaderMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   // The menu of an option's chip (right-click): its colour (#242).
   const [optionMenu, setOptionMenu] = useState<{ x: number; y: number; field: string; option: string } | null>(null);
   const [renamingView, setRenamingView] = useState<string | null>(null);
@@ -942,6 +947,19 @@ function DatabaseViewBody({
       : view.columnWidths?.[field.id] ||
           // A date column as wide as its format needs (#523).
           defaultColumnWidth(field, field.id === fields[0].id);
+  }
+  // "Fit width to content" (#796): measured in the rows on screen, saved
+  // like a drag.
+  async function fitColumns(ids: string[]) {
+    const { measureColumn } = await import("./column-header-menu");
+    const root = boardRef.current;
+    if (!root) return;
+    const widths = { ...view.columnWidths };
+    for (const id of ids) {
+      const width = measureColumn(root, id, id === fields[0].id);
+      if (width) widths[id] = width;
+    }
+    await updateView({ columnWidths: widths });
   }
   async function moveColumn(source: string, target: string) {
     const order = orderedFields.map((f) => f.id).filter((id) => id !== source);
@@ -3318,6 +3336,7 @@ function DatabaseViewBody({
       const target = point.target?.closest<HTMLElement>("th[data-field-id]")?.dataset.fieldId;
       return target && target !== id ? target : null;
     };
+    const { clientX: x, clientY: y, pointerType } = e;
     startDrag(e, {
       preview: header,
       source: header,
@@ -3326,6 +3345,8 @@ function DatabaseViewBody({
         const target = dropAt(point);
         setFieldDrop(null);
         if (target) void moveColumn(id, target);
+        // A finger held on the header and let go where it was: its menu (#796).
+        else if (pointerType === "touch" && Math.hypot(point.x - x, point.y - y) < 12) setHeaderMenu({ x, y, id });
       },
       onCancel: () => setFieldDrop(null),
     });
@@ -4300,9 +4321,20 @@ function DatabaseViewBody({
                     style={stickyCell(f, index).style}
                     data-field-drop={fieldDrop === f.id ? "" : undefined}
                     onPointerDown={(e) => beginFieldDrag(e, f.id)}
+                    // Its menu (#796); a finger held on it lifts the column
+                    // instead (beginFieldDrag, the menu when let go there).
+                    onContextMenu={(e) => {
+                      if (e.defaultPrevented || (!allowFieldChanges && !viewEditable)) return;
+                      e.preventDefault();
+                      const box = e.currentTarget.getBoundingClientRect();
+                      setHeaderMenu(e.clientX || e.clientY ? { x: e.clientX, y: e.clientY, id: f.id } : { x: box.left + 12, y: box.bottom, id: f.id });
+                    }}
                   >
                     <button
-                      disabled={!allowFieldChanges}
+                      // Without the menu either, nothing to do here; else it
+                      // stays reachable for Shift+F10 (#796).
+                      disabled={!allowFieldChanges && !viewEditable}
+                      aria-disabled={!allowFieldChanges || undefined}
                       className={
                         !allowFieldChanges ? "source-property-label" : undefined
                       }
@@ -4311,7 +4343,13 @@ function DatabaseViewBody({
                           ? t("Eigenschaften in der Quelldatenbank bearbeiten", "Edit properties in the source database")
                           : undefined
                       }
-                      onClick={() => openFieldSettings(f)}
+                      onClick={() => allowFieldChanges && openFieldSettings(f)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+                        e.preventDefault();
+                        const box = e.currentTarget.getBoundingClientRect();
+                        setHeaderMenu({ x: box.left, y: box.bottom, id: f.id });
+                      }}
                     >
                       <span className="property-type">
                         <FieldTypeIcon field={f} />
@@ -4368,7 +4406,8 @@ function DatabaseViewBody({
                             });
                         }}
                         onPointerUp={(e) => {
-                          if (resize?.id === f.id) {
+                          if (resize?.id === f.id && e.clientX === resize.startX) setResize(null);
+                          else if (resize?.id === f.id) {
                             void updateView({
                               columnWidths: {
                                 ...view.columnWidths,
@@ -4389,6 +4428,8 @@ function DatabaseViewBody({
                           }
                         }}
                         onPointerCancel={() => setResize(null)}
+                        // Double-click: as wide as the content (#796).
+                        onDoubleClick={() => void fitColumns([f.id])}
                         onKeyDown={(e) => {
                           if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
                             e.preventDefault();
@@ -7475,6 +7516,28 @@ function DatabaseViewBody({
                 { icon: <SlidersHorizontal />, label: t("Optionen bearbeiten …", "Edit options …"), run: () => openFieldSettings(f) },
               ]}
             />
+          );
+        })()}
+      {headerMenu &&
+        (() => {
+          const f = fields.find((x) => x.id === headerMenu.id);
+          if (!f) return null;
+          return (
+            <Suspense fallback={null}>
+              <ColumnHeaderMenu
+                x={headerMenu.x}
+                y={headerMenu.y}
+                name={f.name}
+                fieldChanges={allowFieldChanges}
+                viewEditable={viewEditable}
+                canHide={canHideField(fields, f.id)}
+                onEdit={() => openFieldSettings(f)}
+                onSort={(direction) => void updateView({ sorts: sortByColumn(view.sorts, f.id, direction) })}
+                onHide={() => void updateView({ hiddenFields: [...hiddenFields, f.id] })}
+                onFit={(all) => void fitColumns(all ? visibleFields.map((x) => x.id) : [f.id])}
+                onClose={() => setHeaderMenu(null)}
+              />
+            </Suspense>
           );
         })()}
       {recordMenu && (

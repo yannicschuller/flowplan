@@ -266,7 +266,8 @@ export function TextMenu({
       }
     };
     const onContext = (event: MouseEvent) => {
-      if (event.shiftKey || !inEditor(event)) return;
+      // A file card's right click opens its block's menu (#796).
+      if (event.shiftKey || event.defaultPrevented || !inEditor(event)) return;
       // Images, videos and embedded files keep the browser's own menu
       // (copy image, save image …).
       if ((event.target as HTMLElement | null)?.closest?.("img, video, audio, canvas, iframe, object, embed")) return;

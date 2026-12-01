@@ -3,6 +3,7 @@ import { isGuest, memberRole, pageRole, requireMember } from "./permissions";
 import { lockedPageIds } from "./journal-extras";
 import { hiddenFileIds } from "./row-files";
 import { usedFileIds } from "./file-usage";
+import { isPreviewableSheet } from "./sheet-files";
 import type { Identity, Page } from "./types";
 
 // "model": 3D and CAD files (#384, lib/model-formats.ts), stored as model/*.
@@ -23,6 +24,10 @@ export type MediaItem = {
   unused: boolean;
   // This person may move it to the trash (lib/file-trash.ts).
   canDelete: boolean;
+  // A .csv, .xlsx or .numbers this person may make a database of, as in
+  // its viewer (#796, lib/sheet-database.ts canMakeDatabase); only on
+  // spreadsheets.
+  asDatabase?: boolean;
 };
 export const MEDIA_PAGE = 60;
 const kindOf = (mime: string): MediaItem["kind"] =>
@@ -146,6 +151,19 @@ export async function mediaLibrary(
   const items: MediaItem[] = shown
     .slice(offset, offset + MEDIA_PAGE)
     .map(({ page: _page, ...item }) => item);
+  // Loaded here only: lib/sheet-database.ts reaches lib/api.ts, which needs
+  // this file.
+  const sheets = items.filter((i) => isPreviewableSheet(i.name));
+  if (sheets.length) {
+    const { canMakeDatabase } = await import("./sheet-database");
+    // The answer depends on the file's page only.
+    const byPage = new Map<string, boolean>();
+    for (const item of sheets) {
+      if (!byPage.has(item.pageId))
+        byPage.set(item.pageId, await canMakeDatabase(user, { id: item.id, page_id: item.pageId, name: item.name, mime: item.mime }));
+      item.asDatabase = byPage.get(item.pageId);
+    }
+  }
   return {
     items,
     total: shown.length,

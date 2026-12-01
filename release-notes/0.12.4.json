@@ -111,6 +111,13 @@
       "issues": [
         796
       ]
+    },
+    {
+      "de": "Rechtsklick oder langes Drücken auf eine Spaltenüberschrift: Eigenschaft bearbeiten, sortieren, ausblenden, Breite an den Inhalt anpassen (auch per Doppelklick auf den Spaltenrand). Tabellendateien im Dokument und Dateien in den Medien haben ein Menü mit „In Tabelle umwandeln“ bzw. „Als Datenbank“.",
+      "en": "Right-click or long-press a table column's header to edit the property, sort, hide the column or fit its width to the content (also by double-clicking its edge). Spreadsheet files in documents and files in Media get a menu too, with Convert to table and As database.",
+      "issues": [
+        796
+      ]
     }
   ],
   "fixes": [

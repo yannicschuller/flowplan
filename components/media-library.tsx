@@ -9,16 +9,21 @@ import { isHtmlName } from "@/lib/html-files";
 import { isPreviewableSheet, isSheetName, sheetKindOf } from "@/lib/sheet-files";
 import { isOfficeName, isPresentationKind, isPreviewableOffice, officeKindOf } from "@/lib/office-files";
 import { Modal } from "./ui";
-import { useEffect, useRef, useState } from "react";
+import { ContextMenu, type ContextMenuItem } from "./context-menu";
+import { sheetAsDatabase } from "./sheet-as-database";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent } from "react";
 import {
+  ArrowSquareOut,
   Blueprint,
   Cube,
+  Database,
   File as FileIcon,
   FileAudio,
   FileCsv,
   FileDoc,
   FileHtml,
   FilePpt,
+  FileText,
   FileVideo,
   FileXls,
   Images,
@@ -81,6 +86,81 @@ export function MediaLibrary({
     [notice, setNotice] = useState(""),
     [reload, setReload] = useState(0);
   const requested = useRef(0);
+  // A file's menu (#796): right click, a long press on touch screens or
+  // Shift+F10 / the context menu key.
+  const [menu, setMenu] = useState<{ x: number; y: number; item: MediaItem; element: HTMLElement } | null>(null);
+  const press = useRef<{ x: number; y: number; timer: number; opened: boolean } | null>(null);
+  const menuHandlers = (item: MediaItem) => ({
+    onContextMenu: (e: MouseEvent<HTMLElement>) => {
+      if (e.shiftKey || (e.target as HTMLElement).closest("input")) return;
+      e.preventDefault();
+      // A long press already opened it (Android sends contextmenu too).
+      if (!press.current?.opened) setMenu({ x: e.clientX, y: e.clientY, item, element: e.currentTarget });
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+      e.preventDefault();
+      const box = (e.target as HTMLElement).getBoundingClientRect();
+      setMenu({ x: box.left + 8, y: box.bottom, item, element: e.currentTarget });
+    },
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (press.current) clearTimeout(press.current.timer);
+      press.current = null;
+      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest("input")) return;
+      const { clientX: x, clientY: y } = e,
+        element = e.currentTarget;
+      const held: { x: number; y: number; timer: number; opened: boolean } = (press.current = {
+        x,
+        y,
+        opened: false,
+        timer: window.setTimeout(() => {
+          held.opened = true;
+          navigator.vibrate?.(10);
+          setMenu({ x, y, item, element });
+        }, 500),
+      });
+    },
+    onPointerMove: (e: PointerEvent<HTMLElement>) => {
+      const held = press.current;
+      if (held && !held.opened && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 10) {
+        clearTimeout(held.timer);
+        press.current = null;
+      }
+    },
+    onPointerUp: () => {
+      if (press.current && !press.current.opened) {
+        clearTimeout(press.current.timer);
+        press.current = null;
+      }
+    },
+    onPointerCancel: () => {
+      if (press.current) clearTimeout(press.current.timer);
+      press.current = null;
+    },
+    // The tap that ends a long press does not also open the file (or, as
+    // a mousedown, close the menu again).
+    onTouchEnd: (e: TouchEvent<HTMLElement>) => {
+      if (press.current?.opened && e.cancelable) e.preventDefault();
+    },
+    onClickCapture: (e: MouseEvent<HTMLElement>) => {
+      // Not "Öffnen" in the menu, which clicks the file.
+      if (press.current?.opened && e.isTrusted) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      press.current = null;
+    },
+  });
+  function menuItems(item: MediaItem, element: HTMLElement): ContextMenuItem[] {
+    const items: ContextMenuItem[] = [
+      { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".media-thumb")?.click() },
+      { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
+    ];
+    if (item.kind === "pdf") items.push({ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(item.url, item.name) });
+    if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
+    if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
+    return items;
+  }
   async function load(offset: number, signal?: AbortSignal) {
     const request = ++requested.current;
     setLoading(true);
@@ -272,7 +352,7 @@ export function MediaLibrary({
       )}
       <ul className="media-grid" aria-label={t("Dateien", "Files")}>
         {items.map((item) => (
-          <li key={item.id} className={`media-item${selected.has(item.id) ? " is-selected" : ""}`}>
+          <li key={item.id} className={`media-item${selected.has(item.id) ? " is-selected" : ""}`} data-own-menu="" {...menuHandlers(item)}>
             <a
               className="media-thumb"
               href={item.url}
@@ -383,6 +463,9 @@ export function MediaLibrary({
         >
           {t("Weitere laden", "Load more")}
         </button>
+      )}
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} label={menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />
       )}
       <Modal
         open={confirmUnused}

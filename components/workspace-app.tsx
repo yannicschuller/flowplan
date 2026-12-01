@@ -96,7 +96,6 @@ import { VersionChanges } from "./version-changes";
 import { LinkPreview } from "./link-preview";
 import { Inbox } from "./inbox";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, startPointerDrag, type RecordDropDetail, type RecordOverDetail } from "./pointer-drag";
-import { MediaLibrary } from "./media-library";
 import {
   checkOfflineOwner,
   offlineMarker,
@@ -401,6 +400,9 @@ const CollectionEditor = dynamic(() => loadView(() => import("./collection-edito
 // The page's QR code (#448): loaded when opened.
 const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
+// The media library (#164): loaded when opened (#796: with its menus, not
+// with every page).
+const MediaLibrary = dynamic(() => loadView(() => import("./media-library").then((m) => ({ default: m.MediaLibrary }))), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // A space as a library (#329): loaded when a library opens.
 const LibraryView = dynamic(() => loadView(() => import("./library-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // The workspace's library with all shelves and its search (#library).

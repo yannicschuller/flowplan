@@ -6051,6 +6051,8 @@ td:hover .link-cell-edit,
   background: var(--surface);
   color: var(--secondary);
   overflow: hidden;
+  /* A long press opens the file's menu (#796), not the system's. */
+  -webkit-touch-callout: none;
 }
 .media-thumb img {
   width: 100%;
@@ -9870,6 +9872,13 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   touch-action: none;
   border-right: 2px solid transparent;
 }
+/* While a column's content is measured (#796, components/column-header-menu.tsx):
+   one line per cell, so the widest line counts. */
+.column-fitting :is(th, td),
+.column-fitting :is(th, td) * {
+  white-space: nowrap !important;
+  flex-wrap: nowrap !important;
+}
 .column-resizer:hover,
 .column-resizer:focus {
   border-color: var(--blue);
@@ -11516,7 +11525,7 @@ tr.order-drop-after > td {
 .document-editor .linked-database .data-table td {
   min-width: 0;
 }
-.linked-database .source-property-label:disabled {
+.linked-database .source-property-label:is(:disabled, [aria-disabled="true"]) {
   opacity: 1;
   color: var(--secondary);
   cursor: default;

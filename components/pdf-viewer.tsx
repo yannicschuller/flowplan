@@ -178,7 +178,8 @@ function decorate(root: ParentNode) {
 // of the search ([data-pdf-src]).
 function pdfAt(target: EventTarget | null): { src: string; title: string; element: HTMLElement } | null {
   const el = (target as Element | null)?.closest?.<HTMLElement>(".pdf-block[data-pdf], [data-pdf-src], a[href]");
-  if (!el) return null;
+  // A file of the media library has a menu of its own with this entry (#796).
+  if (!el || el.closest("[data-own-menu]")) return null;
   if (el.matches(".pdf-block")) return fileLink.test(el.dataset.pdf || "") ? { src: el.dataset.pdf!, title: el.dataset.title || "PDF", element: el } : null;
   if (el.dataset.pdfSrc) return fileLink.test(el.dataset.pdfSrc) ? { src: el.dataset.pdfSrc, title: el.dataset.pdf || "PDF", element: el } : null;
   const href = el.getAttribute("href") || "";

@@ -89,6 +89,11 @@ test("the media overview lists readable files with type and name filters", async
   assert.equal(photo.kind, "image");
   assert.equal(photo.pageTitle, "Galerie");
   assert.match(photo.url, /^\/api\/files\/[0-9a-f-]{36}$/);
+  // "Als Datenbank" in the file's menu (#796): only on spreadsheets, only
+  // for whoever may create a database next to its page – not a viewer.
+  assert.equal(photo.asDatabase, undefined);
+  assert.equal(result.items.find((i) => i.name === "Daten.csv")!.asDatabase, false);
+  assert.equal((await mediaLibrary(owner, wid)).items.find((i) => i.name === "Daten.csv")!.asDatabase, true);
   await assert.rejects(
     async () => await mediaLibrary(stranger, wid),
     /Mitglied|Zugriff|Berechtigung/i,
