@@ -29,6 +29,14 @@ export function moduleTexts(t: T): Record<FeatureModule, { label: string; descri
     },
     forms: { label: t("Formulare", "Forms"), description: t("Die Ansicht „Formular“ mit Umfragen.", "The view “Form” with surveys.") },
     meetings: { label: t("Besprechungen", "Meetings"), description: t("Der Block „Besprechung“ und „Besprechungsnotiz anlegen“ im Journal.", "The “Meeting” block and “Create meeting note” in the journal.") },
+    // Unlike the others also what exists (#794): the comments stay stored.
+    comments: {
+      label: t("Kommentare", "Comments"),
+      description: t(
+        "Seiten-, Text- und Eintragskommentare, „Kommentieren“ in den Menüs, Kommentare auf Whiteboards und Benachrichtigungen über Kommentare. Vorhandene Kommentare bleiben gespeichert und erscheinen wieder, wenn du sie einschaltest.",
+        "Page, text and record comments, “Comment” in the menus, comments on whiteboards and notifications about comments. Existing comments stay stored and come back when you switch them on.",
+      ),
+    },
   };
 }
 

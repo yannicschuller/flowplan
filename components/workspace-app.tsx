@@ -765,6 +765,10 @@ export default function WorkspaceApp({
   useEffect(() => setFeatureModulesFromServer(boot.modules), [boot.modules]);
   const { effective: hiddenModules, off: offModules } = useFeatureModules();
   const featureShown = (module: FeatureModule | undefined) => moduleShownIn(hiddenModules, module);
+  // Comments hidden (#794): no button, panel, shortcut or command for them.
+  const commentsShown = featureShown("comments");
+  const commentsShownRef = useRef(commentsShown);
+  commentsShownRef.current = commentsShown;
   // The symbols this person hid from the sidebar's bottom row (#589,
   // lib/sidebar-tools-pref.ts): from the first bootstrap before anything
   // renders, later ones in the effect.
@@ -2509,7 +2513,7 @@ export default function WorkspaceApp({
         if (screenRef.current === "page" && dataRef.current) setFocusMode((v) => !v);
         break;
       case "comments":
-        if (screenRef.current === "page" && dataRef.current) setComments((v) => !v);
+        if (screenRef.current === "page" && dataRef.current && commentsShownRef.current) setComments((v) => !v);
         break;
       case "ask":
         // Closed: opens. Open: focus moves into it, or – from inside – it closes.
@@ -4379,7 +4383,7 @@ export default function WorkspaceApp({
               icon: Bell,
               run: () => void act({ action: "page.follow", pageId: openPageData.page.id, follow: !openPageData.following }),
             },
-            { label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: () => setComments(true) },
+            ...(commentsShown ? [{ label: t("Kommentare öffnen", "Open comments"), keywords: "comments diskussion", icon: ChatCircle, run: () => setComments(true) }] : []),
             { label: t("Seite exportieren", "Export page"), keywords: "markdown html zip download export", icon: DownloadSimple, run: () => setPageExport(true) },
             { label: t("Drucken oder als PDF sichern", "Print or save as PDF"), keywords: "pdf print drucken", icon: Printer, run: () => printOpenPage() },
             { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
@@ -5508,7 +5512,7 @@ export default function WorkspaceApp({
               )}
               {/* On phones only with open comments (and their count);
                   otherwise in the ⋯ menu. */}
-              {!data.encrypted && (
+              {!data.encrypted && commentsShown && (
                 <button
                   title={t("Kommentare", "Comments")}
                   aria-label={openComments ? t(`Kommentare (${openComments})`, `Comments (${openComments})`) : t("Kommentare", "Comments")}
@@ -5611,7 +5615,7 @@ export default function WorkspaceApp({
                             </PageMenu.Item>
                           )}
                         </PageMenu.Group>
-                        {!data.encrypted && !openComments && !comments && (
+                        {!data.encrypted && commentsShown && !openComments && !comments && (
                           <PageMenu.Item className="dropdown-item" onSelect={() => setComments(true)}>
                             <ChatCircle />
                             {t("Kommentare", "Comments")}
@@ -6045,7 +6049,7 @@ export default function WorkspaceApp({
           ) : (
             screen === "page" &&
             data && (
-              <div className={`page-layout ${comments && !recordFull ? "with-comments" : ""}`}>
+              <div className={`page-layout ${comments && commentsShown && !recordFull ? "with-comments" : ""}`}>
                 <article
                   data-revalidating={revalidating ? "true" : undefined}
                   className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom, extra: `${recordFull ? "record-full-page" : ""} ${data.journalDay ? "journal-day-page" : ""}`.trim() })}
@@ -6404,7 +6408,7 @@ export default function WorkspaceApp({
                 {aiSummary?.pageId === data.page.id && !comments && (
                   <AiSummaryPanel target={aiSummary} onClose={() => setAiSummary(null)} />
                 )}
-                {comments && !recordFull && (
+                {comments && commentsShown && !recordFull && (
                   <aside className="comments-panel">
                     <header>
                       <h3>{t("Kommentare", "Comments")}</h3>

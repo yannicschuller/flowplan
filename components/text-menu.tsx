@@ -152,10 +152,13 @@ export function TextMenu({
   cards = "hidden",
   onCards,
   tools,
+  comments = true,
 }: {
   editor: Editor | null;
   userId: string;
   editable: boolean;
+  // "Kommentieren": off while comments are hidden (#794).
+  comments?: boolean;
   onLink: () => void;
   // The writing assistant: hidden without the feature, disabled (with the
   // hint) on pages the AI may not read.
@@ -988,13 +991,15 @@ export function TextMenu({
             <CalendarBlank size={15} /> {task.node.attrs.due ? t("Fälligkeit ändern", "Change due date") : t("Fälligkeit", "Due date")}
           </button>
         )}
-        <button
-          type="button"
-          role="menuitem"
-          onClick={run(() => editor.view.dom.dispatchEvent(new CustomEvent("comment-create")))}
-        >
-          <ChatCircle size={15} /> {t("Kommentieren", "Comment")}
-        </button>
+        {comments && (
+          <button
+            type="button"
+            role="menuitem"
+            onClick={run(() => editor.view.dom.dispatchEvent(new CustomEvent("comment-create")))}
+          >
+            <ChatCircle size={15} /> {t("Kommentieren", "Comment")}
+          </button>
+        )}
         {editable && editor.can().openFootnote() && (
           <button
             type="button"

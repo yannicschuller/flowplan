@@ -18,6 +18,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import type { FeatureModule } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
 import type { WorkspacePlace } from "@/lib/workspace-navigation";
 import type { Page, Space } from "@/lib/types";
 import type { RecentVisit, SearchKind, SearchResult, SearchSort } from "@/lib/search-index";
@@ -309,6 +310,7 @@ function PaletteBody({
   const t = useT();
   const locale = useLocale();
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const commentsHidden = useHiddenModules().includes("comments");
   // A search is on its way: placeholders instead of "Nothing found".
   const [searching, setSearching] = useState(false);
   // The highlighted row (aria-activedescendant).
@@ -350,8 +352,9 @@ function PaletteBody({
         { signal: controller.signal },
       )
         .then((r) => (r.ok ? r.json() : []))
-        .then((results) => {
-          setSearchResults(results);
+        .then((results: SearchResult[]) => {
+          // Comments hidden (#794): no hits in them.
+          setSearchResults(commentsHidden ? results.filter((r) => r.kind !== "comment") : results);
           setSearching(false);
         })
         .catch(() => {
@@ -362,7 +365,7 @@ function PaletteBody({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query, workspaceId, kind, space, noDays, sort]);
+  }, [query, workspaceId, kind, space, noDays, sort, commentsHidden]);
   // Commands ("> …" or matching words).
   const commandQuery = normalizeCommand(query.replace(/^>\s*/, ""));
   const commandsOnly = query.startsWith(">");
@@ -552,7 +555,7 @@ function PaletteBody({
               ["comment", t("Kommentare", "Comments")],
               ["file", t("Dateien", "Files")],
             ] as const
-          ).map(([value, label]) => (
+          ).filter(([value]) => !commentsHidden || value !== "comment").map(([value, label]) => (
             <button
               key={value}
               role="radio"

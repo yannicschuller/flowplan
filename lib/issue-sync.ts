@@ -49,6 +49,7 @@ import type { Field, Identity, Page, User } from "./types";
 import { mapAsync } from "./each-async";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
+import { moduleOff } from "./instance-modules";
 
 export type IssueProvider = "github" | "gitlab" | "forgejo";
 export const ISSUE_PROVIDERS = ["github", "gitlab", "forgejo"] as const;
@@ -1203,7 +1204,8 @@ async function conflict(ctx: Context, rowId: string, issue: RemoteIssue, remoteW
 }
 
 async function pullComments(ctx: Context, rowId: string, issue: RemoteIssue) {
-  if (!ctx.config.comments.pull || !issue.comments) return;
+  // Comments switched off for the instance (#794): none are brought in.
+  if (!ctx.config.comments.pull || !issue.comments || (await moduleOff("comments"))) return;
   const comments = await ctx.api.comments(issue.number);
   let added = 0;
   for (const c of comments) {

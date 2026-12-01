@@ -30,6 +30,7 @@ import { z } from "zod";
 import { orderRecordFields, parseRecordLayout } from "./record-layout";
 import { all, audit, id, lockFor, one, run } from "./db";
 import { HttpError } from "./auth";
+import { requireModule } from "./instance-modules";
 import { pageRole, requirePage } from "./permissions";
 import { assertRowAccess, rowRoleResolver } from "./row-access";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "./journal-extras";
@@ -406,6 +407,8 @@ export async function recordShareCommand(user: Identity, action: string, raw: un
     case "record.share.create": {
       const protection = protectionChanges({ password: b.password, expiresAt: b.expiresAt });
       const role = z.enum(["viewer", "commenter", "editor"]).parse(b.role);
+      // "Lesen und kommentieren" only while comments are on (#794).
+      if (role === "commenter") await requireModule("comments");
       const name = z.string().trim().min(1).max(100).parse(b.name);
       const includeChildren = z.boolean().default(false).parse(b.includeChildren);
       if (includeChildren) await requireSubPagesShareable(user, page, row.id);

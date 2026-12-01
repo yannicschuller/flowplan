@@ -85,6 +85,13 @@
       "issues": [
         791
       ]
+    },
+    {
+      "de": "Kommentare lassen sich ausschalten: für die ganze Instanz in der Administration oder für dich allein unter Einstellungen → Funktionen. Dann fehlen Kommentarleiste, Knöpfe und Kommentare in Einträgen. Vorhandene Kommentare bleiben gespeichert und kommen beim Einschalten zurück.",
+      "en": "Comments can be switched off: administrators turn them off for the whole instance, and anyone can hide them for themselves under Settings → Features. Then the comment bar, the buttons and record comments are gone. Existing comments stay stored and come back when switched on again.",
+      "issues": [
+        794
+      ]
     }
   ],
   "fixes": [

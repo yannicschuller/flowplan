@@ -8,7 +8,7 @@ import type { HomeWidgetKind } from "./home-layout-schema";
 // sidebar places, home widgets, view types. What exists stays as it was:
 // pages of a hidden kind (one's own or someone else's) still show in the
 // tree, in search and behind links, and open and work as always. Nothing
-// changes on the server's side (permissions, API).
+// changes on the server's side (permissions, API) – comments aside (below).
 //
 //   users.modules  the hidden features as a JSON array, NULL: none of their
 //                  own – the instance's default (modulesDefault,
@@ -31,6 +31,7 @@ export const FEATURE_MODULES = [
   "views",
   "forms",
   "meetings",
+  "comments",
 ] as const;
 export type FeatureModule = (typeof FEATURE_MODULES)[number];
 
@@ -111,6 +112,15 @@ export const QUICK_ACTION_MODULE: Partial<Record<string, FeatureModule>> = {
   journal: "journal",
   whiteboard: "whiteboards",
 };
+
+// Comments (#794) are the one feature whose hiding takes away what exists
+// as well: hidden – by the person or for the instance – no comment bar,
+// panel, record section, margin or highlight shows, nor any way to comment
+// (selection and block menus, toolbar, shortcut, whiteboard pins, "Lesen
+// und kommentieren" for share links). The comments stay stored and show
+// again once comments are on. Who hides them gets no notifications about
+// comments (lib/comment-recipients.ts); off for the instance, the server
+// takes no new ones (lib/instance-modules.ts).
 
 // Whether an entry point belonging to `module` (none: always) shows.
 export const moduleShownIn = (hidden: readonly FeatureModule[], module: FeatureModule | undefined) => !module || !hidden.includes(module);

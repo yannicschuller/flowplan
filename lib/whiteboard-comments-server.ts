@@ -10,7 +10,7 @@ import { requirePage, isGuest } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { commentMentions, type CommentNode } from "./comment-content";
 import { attachmentNote, mentionReader, trashDroppedAttachments } from "./comment-extras";
-import { mayHear } from "./comment-recipients";
+import { mayHearComment } from "./comment-recipients";
 import { mentionWebhook } from "./webhooks";
 import { parseTargetKey } from "./link-targets";
 import { boardMessageContent } from "./whiteboard-comments";
@@ -91,7 +91,7 @@ export async function notifyBoardMentions(user: Identity, pageId: string, itemId
   const content = boardMessageContent(message);
   let count = 0;
   for (const recipient of commentMentions(content)) {
-    if (recipient === user.id || !(await mayHear(recipient, page, null))) continue;
+    if (recipient === user.id || !(await mayHearComment(recipient, page, null))) continue;
     // Told before (this message, before an edit, or a replayed call).
     const fresh = await run(
       "INSERT INTO whiteboard_mention_notices(page_id,message_id,user_id,notified_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",

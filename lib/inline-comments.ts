@@ -1,6 +1,6 @@
 import { commentEvent } from "./workflows/hooks";
 import { hiddenRowIds } from "./row-access";
-import { commentRecipients, mayHear } from "./comment-recipients";
+import { commentRecipients, mayHearComment } from "./comment-recipients";
 import { mentionWebhook } from "./webhooks";
 import {
   richCommentSchema,
@@ -296,7 +296,7 @@ async function notify(
         )).map((m) => m.author_id);
   const encrypted = await isEncryptedPage(page);
   for (const uid of new Set([...recipients, ...mentions]))
-    if (uid !== user.id && await mayHear(uid, page, rowId)) {
+    if (uid !== user.id && await mayHearComment(uid, page, rowId)) {
       if (mentions.includes(uid)) await mentionWebhook(page.workspace_id, page.id, rowId, uid, user.name, user.id);
       await run(
         `INSERT INTO notifications(id,user_id,body,page_id,row_id,thread_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,?,?,?,${NOTIFICATION_FIELD_VALUES})`,

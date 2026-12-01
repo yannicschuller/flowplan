@@ -88,7 +88,7 @@ import { journalDate, openJournalDay, rollJournal, rollJournals } from "./journa
 import { journalDayLink, journalZone, pageCounts, removeEmptyJournalDays } from "./journal-days";
 import { OFFLINE_JOURNAL_MAX, offlineEntryHasText } from "./journal-offline";
 import { recentVisits, recordPageEdit, setFollowing } from "./page-activity";
-import { commentRecipients, commentTextMentions, mayHear } from "./comment-recipients";
+import { commentRecipients, commentTextMentions, mayHearComment } from "./comment-recipients";
 import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
 import { saveSidebarState, sidebarState } from "./sidebar-state";
@@ -3651,13 +3651,14 @@ async function runCommand(
             commentId,
           );
           // Only people the edit mentions anew, and only who may read the
-          // page and the record (lib/comment-recipients.ts mayHear).
+          // page and the record and do not hide comments
+          // (lib/comment-recipients.ts mayHearComment).
           const guest = await isGuest(user, p.workspace_id);
           const mentionsOf = async (content: typeof stored, text: string) =>
             content ? (guest ? [] : commentMentions(content)) : await commentTextMentions(user, p, text);
           const before = new Set(await mentionsOf(stored, comment.body));
           for (const recipient of new Set(await mentionsOf(formatted?.content ?? null, body)))
-            if (recipient !== user.id && !before.has(recipient) && await mayHear(recipient, p, comment.row_id)) {
+            if (recipient !== user.id && !before.has(recipient) && await mayHearComment(recipient, p, comment.row_id)) {
               await run(
                 `INSERT INTO notifications(id,user_id,body,page_id,row_id,kind,${NOTIFICATION_FIELDS}) VALUES(?,?,?,?,?,?,${NOTIFICATION_FIELD_VALUES})`,
                 id(),
