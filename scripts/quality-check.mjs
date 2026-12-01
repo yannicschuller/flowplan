@@ -108,6 +108,8 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // instance 885.8, monitoring 920.8, push 894.3 KB; each budget about 4 KB above.
 // 2026-11-30: the meeting block's six new summary languages and the language
 // choice (#778): measured document 1345.4 KB; document raised to 1349.
+// 2026-12-01: reporting content on public pages and the comments module
+// (#794): measured database 1004.3, workflow 1094.3 KB; both raised by 3 KB.
 const PAGES = [
   { path: "/login", jsKb: 258 },
   { path: "/register", jsKb: 258 },
@@ -137,7 +139,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1004 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1007 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -147,7 +149,7 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1094, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1097, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
