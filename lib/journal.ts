@@ -251,7 +251,18 @@ async function sweepEmptyDays(user: Identity, journal: Page, today: string, made
     shiftDay(today, -TIDY_DAYS),
     Date.now() - TIDY_DAYS * 86400e3,
   );
-  for (const day of days) if (!spare.includes(day.id)) await tidyDay(user, day, today, zone);
+  let trashed = 0;
+  for (const day of days) if (!spare.includes(day.id) && (await tidyDay(user, day, today, zone))) trashed++;
+  return trashed;
+}
+// The daily run (lib/journal-tidy.ts, #547): the same sweep without a new
+// day being made – for journals nobody opens. `today`: the first day left
+// alone, with every day after it; the caller makes sure it is not later
+// than the day before today in the journal's time zone (see there).
+export async function tidyJournalDays(user: Identity, journal: Page, today: string) {
+  if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
+  journalDate.parse(today);
+  return await sweepEmptyDays(user, journal, today, "", []);
 }
 // The audit entry that marks a day the journal moved to the trash by itself
 // (detail: its deleted_at). Only such a day comes back when its date is

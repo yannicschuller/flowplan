@@ -71,7 +71,7 @@ Once per host (process 1 only):
 | What | Where | How |
 |---|---|---|
 | Migrations, data steps, staged restore at start | lib/db.ts open, `startOpening` | process 1 first, the others after `ready`; a respawned process never applies a staged restore (`restoreAtThisStart`) |
-| Date/task/study/meeting reminders, automations, page reviews, emergency access, inactivity message, retention, inactive accounts, LDAP and contacts sync, calendar sync, issue sync, inbound IMAP, AI worker, file text, search indexing, digests, Telegram links, ops sweeps, scheduled backup, workflow schedules | their `start…Worker` | timers started in process 1 only, and `leaderDuty` is false elsewhere |
+| Date/task/study/meeting reminders, automations, page reviews, emergency access, inactivity message, retention, inactive accounts, journal tidying, LDAP and contacts sync, calendar sync, issue sync, inbound IMAP, AI worker, file text, search indexing, digests, Telegram links, ops sweeps, scheduled backup, workflow schedules | their `start…Worker` | timers started in process 1 only, and `leaderDuty` is false elsewhere |
 | Push/mail/webhook/chat queues (timers) | lib/push.ts, mail.ts, webhooks.ts, messengers.ts | timers in process 1; on-demand dispatch anywhere (atomic claims) |
 | Workflow queue and lease sweep | lib/workflows/queue.ts | process 1; others publish `workflow:wake` |
 | Litestream health and memory | lib/litestream-health.ts | process 1 |
