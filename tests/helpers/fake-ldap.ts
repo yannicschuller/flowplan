@@ -41,7 +41,7 @@ function evaluate(f: LdapFilter, attrs: Record<string, (string | Buffer)[]>): bo
         return !f.final || s.slice(at).endsWith(f.final.toString().toLowerCase());
       });
     default:
-      return values(f.attr).some((v) =>
+      return values(f.attr || "").some((v) =>
         Buffer.isBuffer(v) ? v.equals(f.value) : v.toLowerCase() === f.value.toString().toLowerCase(),
       );
   }

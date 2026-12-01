@@ -504,6 +504,25 @@ export function smtpTlsHint(message: string) {
     return ct(" – trägt der SMTP-Server ein eigenes oder selbst signiertes Zertifikat, gib dessen CA in SMTP_TLS_CA an.", " – if the SMTP server uses a private or self-signed certificate, give its CA in SMTP_TLS_CA.");
   return "";
 }
+// What to do when the server refuses the login (#793). "504 5.7.4
+// Unrecognized authentication type" and Microsoft 365's "5.7.139 …
+// SmtpClientAuthentication is disabled" refuse the login method; "535" (e.g.
+// "5.7.3 Authentication unsuccessful", "5.7.8") the user name or password.
+export function smtpAuthHint(message: string) {
+  if (/\b5\.7\.4\b|\b5\.7\.139\b|Unrecognized authentication type|SmtpClientAuthentication/i.test(message))
+    return ct(
+      " – der Server lehnt die Anmeldeart ab: nutze Port 587 mit STARTTLS (SMTP_PORT=587, SMTP_SECURE leer oder false), schalte bei Microsoft 365 SMTP AUTH für das Postfach frei oder lass SMTP_USER für ein Relay ohne Anmeldung leer.",
+      " – the server rejects the login method: use port 587 with STARTTLS (SMTP_PORT=587, SMTP_SECURE empty or false), enable SMTP AUTH for the mailbox (Microsoft 365) or leave SMTP_USER empty for a relay without login.",
+    );
+  if (/\b535\b|\b5\.7\.3\b|\b5\.7\.8\b|Invalid login|\bEAUTH\b/.test(message))
+    return ct(
+      " – der Server lehnt Benutzername oder Passwort ab: prüfe SMTP_USER und SMTP_PASSWORD (bei Microsoft 365 muss SMTP AUTH für das Postfach freigeschaltet sein; mit Zwei-Faktor-Anmeldung braucht es ein App-Passwort).",
+      " – the server rejects the user name or password: check SMTP_USER and SMTP_PASSWORD (with Microsoft 365, SMTP AUTH has to be enabled for the mailbox; with two-factor sign-in an app password is needed).",
+    );
+  return "";
+}
+// The advice for a failed SMTP connection: certificate or login.
+export const smtpHint = (message: string) => smtpTlsHint(message) || smtpAuthHint(message);
 
 // Admin test: sent right away (not queued) so the answer shows the result.
 export async function sendTestMail(to: string) {
@@ -520,6 +539,7 @@ export async function sendTestMail(to: string) {
     });
   } catch (error) {
     const message = (error as Error).message;
-    throw new HttpError(502, `Senden fehlgeschlagen: ${message}${smtpTlsHint(message)}`, { service: "smtp", host: config.host });
+    const hint = smtpHint(message);
+    throw new HttpError(502, ct(`Senden fehlgeschlagen: ${message}${hint}`, `Sending failed: ${message}${hint}`), { service: "smtp", host: config.host });
   }
 }

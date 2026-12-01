@@ -11,7 +11,10 @@
 //                          anonymous search without it)
 //   LDAP_BASE_DN           where people are searched
 //   LDAP_USER_FILTER       default (|(uid={user})(mail={user})); {user} is
-//                          replaced by the escaped sign-in name
+//                          replaced by the escaped sign-in name; extensible
+//                          matches such as AD's nested groups
+//                          (memberOf:1.2.840.113556.1.4.1941:=…) work. Checked
+//                          at start and by Test connection (#793)
 //   LDAP_GROUP_ATTRIBUTE   default memberOf
 //   LDAP_TLS_CA            PEM file or PEM text of the CA to trust
 //   LDAP_TLS_SERVERNAME    the name in the certificate when LDAP_URL names
@@ -25,6 +28,7 @@ import { connect as netConnect, type Socket } from "node:net";
 import { connect as tlsConnect, type TLSSocket } from "node:tls";
 import { readFileSync } from "node:fs";
 import { certificateProblem, hostnameProblem, tlsIdentity, tlsServername, tlsVerifyOff } from "./tls-trust";
+import { ct } from "./content-locale";
 
 // ---- BER ----
 
@@ -149,9 +153,35 @@ export type LdapFilter =
   | { type: "not"; filter: LdapFilter }
   | { type: "equal" | "approx" | "ge" | "le"; attr: string; value: Buffer }
   | { type: "present"; attr: string }
-  | { type: "substrings"; attr: string; initial?: Buffer; any: Buffer[]; final?: Buffer };
+  | { type: "substrings"; attr: string; initial?: Buffer; any: Buffer[]; final?: Buffer }
+  // Extensible match (RFC 4515 "attr[:dn][:rule]:=value" or "[:dn]:rule:=value"),
+  // e.g. Active Directory's nested groups (#793):
+  // (memberOf:1.2.840.113556.1.4.1941:=cn=Staff,ou=groups,dc=example,dc=org).
+  | { type: "extensible"; attr?: string; rule?: string; dnAttributes: boolean; value: Buffer };
 
 const ATTRIBUTE = /^(?:[A-Za-z][A-Za-z0-9-]*|\d+(?:\.\d+)*)(?:;[A-Za-z0-9-]+)*$/;
+// A matching rule: a name or a numeric OID.
+const MATCHING_RULE = /^(?:[A-Za-z][A-Za-z0-9-]*|\d+(?:\.\d+)+)$/;
+// An extensible match from the part before ":=" and the value.
+function extensibleItem(left: string, raw: string): LdapFilter {
+  const parts = left.split(":");
+  const attr = parts.shift()!;
+  if (attr && !ATTRIBUTE.test(attr)) throw new LdapError("Invalid attribute in extensible LDAP filter");
+  let dnAttributes = false;
+  if (parts[0]?.toLowerCase() === "dn") {
+    dnAttributes = true;
+    parts.shift();
+  }
+  const rule = parts.shift();
+  if (parts.length) throw new LdapError("Invalid extensible LDAP filter");
+  // "dn" twice ("attr:dn:dn:=") is a typo rather than a rule called dn.
+  if (rule !== undefined && (!MATCHING_RULE.test(rule) || rule.toLowerCase() === "dn")) throw new LdapError("Invalid matching rule in LDAP filter");
+  // Without an attribute the rule is required ("(:dn:2.4.6.8.10:=x)").
+  if (!attr && !rule) throw new LdapError("Extensible LDAP filter needs an attribute or a matching rule");
+  const values = unescapeParts(raw);
+  if (values.length > 1) throw new LdapError("No wildcard in an extensible LDAP filter");
+  return { type: "extensible", ...(attr ? { attr } : {}), ...(rule ? { rule } : {}), dnAttributes, value: values[0] };
+}
 // "\2a" escapes become bytes; "*" outside an escape splits substrings.
 function unescapeParts(raw: string) {
   const parts: Buffer[] = [];
@@ -198,9 +228,11 @@ export function parseLdapFilter(input: string): LdapFilter {
       const item = text.slice(pos, end);
       pos = end;
       const m = /^([^=~<>]+)(=|~=|>=|<=)([\s\S]*)$/.exec(item);
-      if (!m || !ATTRIBUTE.test(m[1])) throw new LdapError("Invalid LDAP filter item");
+      const extensible = !!m && m[2] === "=" && m[1].endsWith(":");
+      if (!m || !(extensible || ATTRIBUTE.test(m[1]))) throw new LdapError("Invalid LDAP filter item");
       const [, attr, op, raw] = m;
-      if (op === "=" && raw === "*") result = { type: "present", attr };
+      if (extensible) result = extensibleItem(attr.slice(0, -1), raw);
+      else if (op === "=" && raw === "*") result = { type: "present", attr };
       else {
         const parts = unescapeParts(raw);
         if (op !== "=" && parts.length > 1) throw new LdapError("Wildcard only with =");
@@ -254,6 +286,16 @@ export function encodeFilter(f: LdapFilter): Buffer {
           ...(f.final ? [ber.str(f.final, 0x82)] : []),
         ),
       );
+    // MatchingRuleAssertion: matchingRule [1], type [2], matchValue [3],
+    // dnAttributes [4] (left out when FALSE, its default).
+    case "extensible":
+      return ber.seq(
+        0xa9,
+        ...(f.rule ? [ber.str(f.rule, 0x81)] : []),
+        ...(f.attr ? [ber.str(f.attr, 0x82)] : []),
+        ber.str(f.value, 0x83),
+        ...(f.dnAttributes ? [ber.bool(true, 0x84)] : []),
+      );
   }
 }
 // The other way round (for servers and tests).
@@ -285,27 +327,69 @@ export function decodeFilter(t: Tlv): LdapFilter {
       }
       return f;
     }
+    case 0xa9: {
+      const f: Extract<LdapFilter, { type: "extensible" }> = { type: "extensible", dnAttributes: false, value: Buffer.alloc(0) };
+      for (const s of items()) {
+        if (s.tag === 0x81) f.rule = s.value.toString("utf8");
+        else if (s.tag === 0x82) f.attr = s.value.toString("utf8");
+        else if (s.tag === 0x83) f.value = Buffer.from(s.value);
+        else if (s.tag === 0x84) f.dnAttributes = s.value[0] !== 0;
+      }
+      return f;
+    }
     default:
       throw new LdapError("Unsupported LDAP filter");
   }
 }
-// The filter of the sign-in: {user} replaced by the escaped name.
+// The filter of the sign-in: {user} replaced by the escaped name. A
+// template that does not parse is a configuration error (problem "filter"),
+// never a wrong password or an unreachable server (#793).
 export function userFilter(template: string, user: string) {
-  return parseLdapFilter(template.split("{user}").join(escapeFilterValue(user)));
+  try {
+    return parseLdapFilter(template.split("{user}").join(escapeFilterValue(user)));
+  } catch (e) {
+    throw new LdapError(`LDAP_USER_FILTER is invalid: ${e instanceof Error ? e.message : "LDAP filter error"}`, undefined, "filter");
+  }
+}
+// What is wrong with an LDAP_USER_FILTER, or null: it has to parse with a
+// sign-in name in place of {user}, and it has to contain {user} (without it
+// every sign-in would find the same entries).
+export function userFilterProblem(template: string): string | null {
+  try {
+    userFilter(template, "probe");
+  } catch (e) {
+    return e instanceof Error ? e.message : "LDAP_USER_FILTER is invalid";
+  }
+  return template.includes("{user}") ? null : "LDAP_USER_FILTER is invalid: it does not contain {user}";
+}
+// Logs a broken LDAP_USER_FILTER once per value: at start and at the first
+// sign-in with it.
+let checkedFilter: string | null = null;
+export function checkUserFilter(config: LdapConfig | null = ldapConfig()) {
+  if (!config || checkedFilter === config.userFilter) return;
+  checkedFilter = config.userFilter;
+  const problem = userFilterProblem(config.userFilter);
+  if (problem) console.error(`${problem} – nobody can sign in with LDAP until it is fixed`);
 }
 
 // ---- Protocol ----
 
+// A configuration error that nobody signing in can fix (#793): the sign-in
+// filter does not parse, or the search account (LDAP_BIND_DN /
+// LDAP_BIND_PASSWORD) is refused.
+export type LdapProblem = "filter" | "searchAccount";
 export class LdapError extends Error {
   constructor(
     message: string,
     public code?: number,
+    public problem?: LdapProblem,
   ) {
     super(message);
   }
-  // Wrong name or password (invalidCredentials).
+  // Wrong name or password of the person signing in (invalidCredentials) –
+  // not a refused search account.
   get invalidCredentials() {
-    return this.code === 49;
+    return this.code === 49 && !this.problem;
   }
 }
 
@@ -376,6 +460,10 @@ const RESULT_NAMES: Record<number, string> = {
   2: "protocolError",
   3: "timeLimitExceeded",
   4: "sizeLimitExceeded",
+  7: "authMethodNotSupported",
+  8: "strongerAuthRequired",
+  11: "adminLimitExceeded",
+  13: "confidentialityRequired",
   32: "noSuchObject",
   34: "invalidDNSyntax",
   48: "inappropriateAuthentication",
@@ -608,8 +696,22 @@ export async function withConnection<T>(config: LdapConfig, fn: (conn: LdapConne
     conn.close();
   }
 }
+// The search account. Refused with invalidCredentials (an empty
+// LDAP_BIND_PASSWORD too) it is a configuration error, not a wrong password
+// of the person signing in (#793).
 export async function serviceBind(conn: LdapConnection, config: LdapConfig) {
-  if (config.bindDn) await conn.bind(config.bindDn, config.bindPassword);
+  if (!config.bindDn) return;
+  try {
+    await conn.bind(config.bindDn, config.bindPassword);
+  } catch (e) {
+    if (e instanceof LdapError && e.code === 49)
+      throw new LdapError(
+        `LDAP search account rejected (LDAP_BIND_DN/LDAP_BIND_PASSWORD): ${config.bindPassword ? "invalidCredentials" : "LDAP_BIND_PASSWORD is empty"}`,
+        49,
+        "searchAccount",
+      );
+    throw e;
+  }
 }
 
 // Signs in: finds the person with the search account, then binds as them
@@ -620,16 +722,19 @@ export async function ldapAuthenticate(user: string, password: string, config = 
   // eslint-disable-next-line no-control-regex
   if (!user || user.length > 256 || /[\u0000-\u001f]/.test(user)) throw new LdapError("Invalid user name", 49);
   if (!password) throw new LdapError("Empty password", 49);
+  // Before connecting: a broken filter needs no server to fail.
+  const filter = userFilter(config.userFilter, user);
   return withConnection(config, async (conn) => {
     await serviceBind(conn, config);
     const found = await conn.search({
       base: config.baseDn,
       scope: 2,
-      filter: userFilter(config.userFilter, user),
+      filter,
       attributes: userAttributes(config),
       sizeLimit: 2,
     });
-    if (found.length !== 1) throw new LdapError("Unknown or ambiguous user", 49);
+    if (found.length > 1) throw new LdapError("Ambiguous user: LDAP_USER_FILTER matches more than one entry", 49);
+    if (found.length !== 1) throw new LdapError("Unknown user", 49);
     await conn.bind(found[0].dn, password);
     return found[0];
   });
@@ -662,19 +767,83 @@ export async function ldapReadEntries(dns: string[], config = ldapConfig()) {
     return result;
   });
 }
-// Test connection from the administration: connect, bind, read the base.
-export async function ldapTest(config = ldapConfig()) {
+const USER_PLACEHOLDER = "{user}";
+// What an administrator should do about an error of the connection test
+// (#793), in the language of the request. Errors without a known cause keep
+// their technical text (certificate errors carry caHint already).
+export function ldapTestMessage(e: unknown, config: Pick<LdapConfig, "bindDn" | "bindPassword" | "baseDn">): string {
+  const message = e instanceof Error ? e.message : "LDAP error";
+  if (!(e instanceof LdapError)) return message;
+  if (e.problem === "filter") {
+    const detail = message.replace(/^LDAP_USER_FILTER is invalid: /, "");
+    return detail === "it does not contain {user}"
+      ? ct(`LDAP_USER_FILTER ist ungültig: Der Platzhalter ${USER_PLACEHOLDER} für den Anmeldenamen fehlt.`, `LDAP_USER_FILTER is invalid: the placeholder ${USER_PLACEHOLDER} for the sign-in name is missing.`)
+      : ct(`LDAP_USER_FILTER ist ungültig: ${detail}`, `LDAP_USER_FILTER is invalid: ${detail}`);
+  }
+  if (e.problem === "searchAccount")
+    return config.bindPassword
+      ? ct(
+          "Der Verzeichnisdienst lehnt das Suchkonto ab (invalidCredentials) – prüfe LDAP_BIND_DN und LDAP_BIND_PASSWORD.",
+          "The directory refuses the search account (invalidCredentials) – check LDAP_BIND_DN and LDAP_BIND_PASSWORD.",
+        )
+      : ct("LDAP_BIND_DN ist gesetzt, LDAP_BIND_PASSWORD aber leer.", "LDAP_BIND_DN is set but LDAP_BIND_PASSWORD is empty.");
+  if (e.code === 7 || e.code === 8 || e.code === 13)
+    return ct(
+      `Der Verzeichnisdienst verlangt eine verschlüsselte Verbindung (${RESULT_NAMES[e.code]}) – nutze ldaps:// in LDAP_URL oder LDAP_STARTTLS=true.`,
+      `The directory requires an encrypted connection (${RESULT_NAMES[e.code]}) – use ldaps:// in LDAP_URL or LDAP_STARTTLS=true.`,
+    );
+  if (e.code === 50 || (e.code === 1 && !config.bindDn))
+    return config.bindDn
+      ? ct(
+          "Das Suchkonto darf den Basis-DN nicht lesen (insufficientAccessRights) – gib ihm Leserechte oder prüfe LDAP_BASE_DN.",
+          "The search account may not read the base DN (insufficientAccessRights) – give it read access or check LDAP_BASE_DN.",
+        )
+      : ct(
+          "Der Verzeichnisdienst erlaubt keine anonyme Suche – trage ein Suchkonto in LDAP_BIND_DN und LDAP_BIND_PASSWORD ein.",
+          "The directory does not allow anonymous searches – set a search account in LDAP_BIND_DN and LDAP_BIND_PASSWORD.",
+        );
+  if (e.code === 4 || e.code === 11)
+    return ct(
+      `Der Verzeichnisdienst begrenzt die Zahl der Treffer (${RESULT_NAMES[e.code]}) – grenze den Basis-DN ein oder erhöhe die Grenze für das Suchkonto.`,
+      `The directory limits the number of results (${RESULT_NAMES[e.code]}) – narrow the base DN or raise the limit for the search account.`,
+    );
+  if (message === "LDAP_BASE_DN not found")
+    return ct(
+      `Der Basis-DN „${config.baseDn}“ wurde nicht gefunden (noSuchObject) – prüfe die Schreibweise und ob das Suchkonto ihn lesen darf.`,
+      `The base DN “${config.baseDn}” was not found (noSuchObject) – check its spelling and that the search account may read it.`,
+    );
+  if (message === "LDAP server did not answer in time")
+    return ct(
+      "Der LDAP-Server hat nicht rechtzeitig geantwortet – prüfe Host und Port in LDAP_URL und ob eine Firewall die Verbindung blockiert.",
+      "The LDAP server did not answer in time – check host and port in LDAP_URL and whether a firewall blocks the connection.",
+    );
+  if (/\bECONNREFUSED\b/.test(message))
+    return ct(
+      "Unter Host und Port aus LDAP_URL antwortet kein LDAP-Server (Verbindung abgelehnt) – prüfe den Port (389 für ldap://, 636 für ldaps://).",
+      "No LDAP server answers at the host and port in LDAP_URL (connection refused) – check the port (389 for ldap://, 636 for ldaps://).",
+    );
+  if (/\b(ENOTFOUND|EAI_AGAIN)\b/.test(message))
+    return ct("Der Hostname aus LDAP_URL lässt sich nicht auflösen (DNS).", "The host name in LDAP_URL cannot be resolved (DNS).");
+  return message;
+}
+
+// Test connection from the administration: connect, bind, read the base,
+// and check LDAP_USER_FILTER (not for the contacts base, which has its own).
+export async function ldapTest(config = ldapConfig(), options: { userFilter?: boolean } = {}) {
   const started = Date.now();
   if (!config) return { ok: false, ms: 0, error: "LDAP is not configured" };
+  const filterProblem = options.userFilter === false ? null : userFilterProblem(config.userFilter);
+  const filterMessage = filterProblem && ldapTestMessage(new LdapError(filterProblem, undefined, "filter"), config);
   try {
     await withConnection(config, async (conn) => {
       await serviceBind(conn, config);
       const base = await conn.search({ base: config.baseDn, scope: 0, filter: { type: "present", attr: "objectClass" }, attributes: ["1.1"] });
       if (!base.length) throw new LdapError("LDAP_BASE_DN not found");
     });
-    return { ok: true, ms: Date.now() - started, error: "" };
+    return { ok: !filterMessage, ms: Date.now() - started, error: filterMessage || "" };
   } catch (e) {
-    return { ok: false, ms: Date.now() - started, error: e instanceof Error ? e.message : "LDAP error" };
+    const error = ldapTestMessage(e, config);
+    return { ok: false, ms: Date.now() - started, error: filterMessage ? `${error} · ${filterMessage}` : error };
   }
 }
 

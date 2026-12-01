@@ -20,6 +20,7 @@ type Person = { password?: string; attrs: Record<string, string[]> };
 const BASE = "dc=example,dc=org";
 const directory = new Map<string, Person>();
 const SERVICE = "cn=flowplan,ou=services,dc=example,dc=org";
+const NEEDS_TLS = "cn=needs-tls,ou=services,dc=example,dc=org";
 function person(uid: string, extra: Record<string, string[]> = {}, password = "secret-pw") {
   directory.set(`uid=${uid},ou=people,${BASE}`, {
     password,
@@ -46,6 +47,8 @@ const show = (f: LdapFilter): string => {
       return `(${f.attr}=*)`;
     case "substrings":
       return `(${f.attr}=${[f.initial, ...f.any, f.final].map((b) => (b ? escapeFilterValue(b.toString()) : "")).join("*")})`;
+    case "extensible":
+      return `(${f.attr || ""}${f.dnAttributes ? ":dn" : ""}${f.rule ? `:${f.rule}` : ""}:=${escapeFilterValue(f.value.toString())})`;
     default:
       return `(${f.attr}=${escapeFilterValue(f.value.toString())})`;
   }
@@ -74,8 +77,9 @@ function evaluate(f: LdapFilter, attrs: Record<string, string[]>): boolean {
         }
         return !f.final || s.slice(at).endsWith(f.final.toString().toLowerCase());
       });
+    // Equality; also for extensible matches (memberOf lists the nested groups here).
     default:
-      return values(f.attr).some((v) => v.toLowerCase() === f.value.toString().toLowerCase());
+      return values(f.attr || "").some((v) => v.toLowerCase() === f.value.toString().toLowerCase());
   }
 }
 const result = (tag: number, code: number) => ber.seq(tag, ber.enumerated(code), ber.str(""), ber.str(""));
@@ -98,7 +102,8 @@ function serve(socket: Socket) {
         const entry = [...directory.entries()].find(([k]) => k.toLowerCase() === dn.toLowerCase())?.[1];
         const ok = !!entry?.password && entry.password === password;
         bound = ok ? dn : "";
-        send(messageId, result(0x61, ok ? 0 : 49));
+        // A bind as NEEDS_TLS answers like Active Directory without LDAPS: strongerAuthRequired.
+        send(messageId, result(0x61, dn === NEEDS_TLS ? 8 : ok ? 0 : 49));
       } else if (op.tag === 0x63) {
         const [base, scope, , , , , filterTlv, attrList] = children(op.value);
         const filter = decodeFilter(filterTlv);
@@ -229,6 +234,180 @@ test("filter injection finds nobody", async () => {
   assert.equal(received.filters.at(-1), `(|(uid=${escapeFilterValue(attack)})(mail=${escapeFilterValue(attack)}))`);
   // A bare wildcard is a literal star, not "anyone".
   await assert.rejects(ldap.ldapAuthenticate("*", "secret-pw"), (e: InstanceType<typeof ldap.LdapError>) => e.invalidCredentials);
+});
+
+// ---- Extensible matches and configuration errors (#793) ----
+
+const AD_IN_CHAIN = "1.2.840.113556.1.4.1941";
+const isLdapError = (e: unknown): e is InstanceType<typeof ldap.LdapError> => e instanceof ldap.LdapError;
+
+test("extensible matches (RFC 4515): Active Directory's in-chain rule, :dn:, rule only – parsed, encoded, decoded", () => {
+  const group = "CN=Flowplan,OU=Groups,DC=example,DC=com";
+  const nested = parseLdapFilter(`(memberOf:${AD_IN_CHAIN}:=${group})`);
+  assert.deepEqual(nested, { type: "extensible", attr: "memberOf", rule: AD_IN_CHAIN, dnAttributes: false, value: Buffer.from(group) });
+  // MatchingRuleAssertion [9]: matchingRule [1], type [2], matchValue [3]; dnAttributes [4] only when TRUE.
+  const part = (tag: number, s: string) => Buffer.concat([Buffer.from([tag, Buffer.byteLength(s)]), Buffer.from(s)]);
+  const body = Buffer.concat([part(0x81, AD_IN_CHAIN), part(0x82, "memberOf"), part(0x83, group)]);
+  assert.deepEqual(encodeFilter(nested), Buffer.concat([Buffer.from([0xa9, body.length]), body]));
+  const dn = encodeFilter(parseLdapFilter("(o:dn:=Ace Industry)"));
+  const dnBody = Buffer.concat([part(0x82, "o"), part(0x83, "Ace Industry"), Buffer.from([0x84, 0x01, 0xff])]);
+  assert.deepEqual(dn, Buffer.concat([Buffer.from([0xa9, dnBody.length]), dnBody]));
+  // The examples of RFC 4515 section 4, inside and/or/not too.
+  for (const f of [
+    "(cn:caseExactMatch:=Fred Flintstone)",
+    "(cn:=Betty Rubble)",
+    "(sn:dn:2.4.6.8.10:=Barney Rubble)",
+    "(o:dn:=Ace Industry)",
+    "(:1.2.3:=Wilma Flintstone)",
+    "(:DN:2.4.6.8.10:=Dino)",
+    `(&(objectClass=user)(!(userAccountControl:1.2.840.113556.1.4.803:=2))(memberOf:${AD_IN_CHAIN}:=${group}))`,
+  ]) {
+    const parsed = parseLdapFilter(f);
+    assert.deepEqual(decodeFilter(readTlv(encodeFilter(parsed))!), parsed, f);
+  }
+  assert.deepEqual(parseLdapFilter("(:DN:2.4.6.8.10:=Dino)"), { type: "extensible", rule: "2.4.6.8.10", dnAttributes: true, value: Buffer.from("Dino") });
+  // Escapes as in every other item.
+  const escaped = parseLdapFilter(`(memberOf:${AD_IN_CHAIN}:=CN=Team\\2C Blue \\28EU\\29,DC=x)`);
+  assert.equal(escaped.type === "extensible" && escaped.value.toString(), "CN=Team, Blue (EU),DC=x");
+  for (const bad of [
+    "(memberOf:1.2.3)",
+    "(memberOf::=x)",
+    "(:dn:=x)",
+    "(:=x)",
+    "(memberOf:dn:dn:=x)",
+    "(memberOf:1.2..3:=x)",
+    "(memberOf:1.:=x)",
+    "(memberOf:1.2:3.4:=x)",
+    "(memberOf:1.2.3:=a*b)",
+    "(memberOf:1.2.3:=*)",
+    "(memberOf:1.2.3:~=x)",
+    "(member Of:1.2.3:=x)",
+    "(memberOf:1.2.3:=x\\zz)",
+    "(memberOf:1.2.3:=x",
+  ])
+    assert.throws(() => parseLdapFilter(bad), isLdapError, bad);
+});
+
+test("LDAP_USER_FILTER: checked with {user}, a sign-in name never changes an extensible filter", () => {
+  const template = `(&(objectClass=user)(sAMAccountName={user})(memberOf:${AD_IN_CHAIN}:=CN=Flowplan,OU=Groups,DC=example,DC=com))`;
+  assert.equal(ldap.userFilterProblem(template), null);
+  assert.equal(ldap.userFilterProblem("(|(uid={user})(mail={user}))"), null);
+  const attack = "*)(uid=*))(|(uid=*";
+  const f = userFilter(template, attack);
+  assert.ok(f.type === "and" && f.filters.length === 3 && f.filters[1].type === "equal" && f.filters[1].value.toString() === attack);
+  assert.match(ldap.userFilterProblem("(&(uid={user})(memberOf:1.2.3))")!, /^LDAP_USER_FILTER is invalid: Invalid LDAP filter item$/);
+  assert.match(ldap.userFilterProblem("(uid=alice)")!, /does not contain \{user\}/);
+  assert.throws(() => userFilter("(uid={user}", "x"), (e: unknown) => isLdapError(e) && e.problem === "filter" && !e.invalidCredentials);
+});
+
+test("an extensible filter restricts sign-in to a (nested) group", async () => {
+  process.env.LDAP_USER_FILTER = `(&(uid={user})(memberOf:${AD_IN_CHAIN}:=cn=staff,ou=groups,${BASE}))`;
+  try {
+    assert.equal((await ldap.ldapAuthenticate("alice", "secret-pw")).dn, `uid=alice,ou=people,${BASE}`);
+    assert.equal(received.filters.at(-1), `(&(uid=alice)(memberOf:${AD_IN_CHAIN}:=cn=staff,ou=groups,${BASE}))`);
+    // Bob is not in the group: unknown, i.e. a wrong password for him.
+    await assert.rejects(ldap.ldapAuthenticate("bob", "secret-pw"), (e: unknown) => isLdapError(e) && e.invalidCredentials);
+  } finally {
+    delete process.env.LDAP_USER_FILTER;
+  }
+});
+
+test("a broken LDAP_USER_FILTER: logged, a configuration message at sign-in, reported by Test connection", async (t) => {
+  const { withContentLocale } = await import("../lib/content-locale");
+  const log = t.mock.method(console, "error", () => {});
+  process.env.LDAP_USER_FILTER = `(&(uid={user})(memberOf:1.2.3))`;
+  try {
+    const binds = received.binds.length;
+    await assert.rejects(ldapPasswordLogin("alice", "secret-pw", "203.0.113.40", "de"), (e: { status?: number; message: string }) => {
+      assert.equal(e.status, 500);
+      assert.match(e.message, /^Die Anmeldung über das Verzeichnis \(LDAP\) ist falsch eingerichtet/);
+      return true;
+    });
+    await assert.rejects(ldapPasswordLogin("alice", "secret-pw", "203.0.113.40", "en"), /Sign-in through the directory \(LDAP\) is set up incorrectly/);
+    // Not "unreachable", not a wrong password – and nothing was sent to the server.
+    assert.equal(received.binds.length, binds);
+    const lines = log.mock.calls.map((c) => c.arguments.join(" "));
+    assert.equal(lines.filter((l) => /^LDAP_USER_FILTER is invalid: Invalid LDAP filter item – nobody can sign in/.test(l)).length, 1, "logged once");
+    assert.ok(lines.some((l) => /configuration error – LDAP_USER_FILTER is invalid/.test(l)));
+    // The connection itself works; the test still fails because of the filter.
+    const de = await ldap.ldapTest();
+    assert.equal(de.ok, false);
+    assert.equal(de.error, "LDAP_USER_FILTER ist ungültig: Invalid LDAP filter item");
+    const en = await withContentLocale("en", () => ldap.ldapTest());
+    assert.equal(en.error, "LDAP_USER_FILTER is invalid: Invalid LDAP filter item");
+    // Without {user}.
+    process.env.LDAP_USER_FILTER = "(objectClass=person)";
+    assert.match((await withContentLocale("en", () => ldap.ldapTest())).error, /placeholder \{user\} for the sign-in name is missing/);
+    // The contacts base has a filter of its own: not checked there.
+    assert.equal((await ldap.ldapTest(ldap.ldapConfig()!, { userFilter: false })).ok, true);
+    // Connection and filter both broken: both reported.
+    const both = await withContentLocale("en", () => ldap.ldapTest({ ...ldap.ldapConfig()!, baseDn: "dc=nowhere" }));
+    assert.match(both.error, /not found \(noSuchObject\) .* · LDAP_USER_FILTER is invalid/);
+  } finally {
+    delete process.env.LDAP_USER_FILTER;
+  }
+});
+
+test("a refused search account is a configuration error, not a wrong password", async (t) => {
+  const { withContentLocale } = await import("../lib/content-locale");
+  const log = t.mock.method(console, "error", () => {});
+  process.env.LDAP_BIND_PASSWORD = "not-the-service-pw";
+  try {
+    await assert.rejects(ldap.ldapAuthenticate("alice", "secret-pw"), (e: unknown) => {
+      assert.ok(isLdapError(e) && e.problem === "searchAccount" && e.code === 49 && !e.invalidCredentials);
+      assert.equal(e.message, "LDAP search account rejected (LDAP_BIND_DN/LDAP_BIND_PASSWORD): invalidCredentials");
+      return true;
+    });
+    await assert.rejects(ldapPasswordLogin("alice", "secret-pw", "203.0.113.41", "de"), (e: { status?: number; message: string }) => {
+      assert.equal(e.status, 500);
+      assert.doesNotMatch(e.message, /stimmt nicht|nicht erreichbar/);
+      assert.match(e.message, /falsch eingerichtet/);
+      return true;
+    });
+    assert.ok(log.mock.calls.some((c) => /LDAP search account rejected \(LDAP_BIND_DN\/LDAP_BIND_PASSWORD\)/.test(c.arguments.join(" "))));
+    const test = await withContentLocale("en", () => ldap.ldapTest());
+    assert.equal(test.error, "The directory refuses the search account (invalidCredentials) – check LDAP_BIND_DN and LDAP_BIND_PASSWORD.");
+    assert.match((await ldap.ldapTest()).error, /lehnt das Suchkonto ab/);
+    process.env.LDAP_BIND_PASSWORD = "";
+    assert.equal((await withContentLocale("en", () => ldap.ldapTest())).error, "LDAP_BIND_DN is set but LDAP_BIND_PASSWORD is empty.");
+  } finally {
+    process.env.LDAP_BIND_PASSWORD = "service-pw";
+  }
+  // The person's own wrong password stays a wrong password.
+  await assert.rejects(ldapPasswordLogin("alice", "wrong", "203.0.113.42", "de"), /stimmt nicht/);
+});
+
+test("Test connection names the cause: TLS required, anonymous search, base DN, refused, timeout", async () => {
+  const { withContentLocale } = await import("../lib/content-locale");
+  const config = ldap.ldapConfig()!;
+  const en = (c: Parameters<typeof ldap.ldapTest>[0]) => withContentLocale("en", () => ldap.ldapTest(c));
+  assert.match((await en({ ...config, bindDn: NEEDS_TLS, bindPassword: "x" })).error, /requires an encrypted connection \(strongerAuthRequired\) – use ldaps:\/\/ in LDAP_URL or LDAP_STARTTLS=true/);
+  // The fake directory refuses searches without a bind (insufficientAccessRights).
+  assert.match((await en({ ...config, bindDn: "" })).error, /does not allow anonymous searches – set a search account in LDAP_BIND_DN/);
+  assert.equal((await en({ ...config, baseDn: "dc=nowhere" })).error, "The base DN “dc=nowhere” was not found (noSuchObject) – check its spelling and that the search account may read it.");
+  assert.match((await en({ ...config, url: "ldap://127.0.0.1:1", timeoutMs: 1000 })).error, /^No LDAP server answers at the host and port in LDAP_URL \(connection refused\)/);
+  // A server that accepts the connection and never answers.
+  const silent = createServer((socket) => socket.on("error", () => {}));
+  await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+  try {
+    const url = `ldap://127.0.0.1:${(silent.address() as { port: number }).port}`;
+    assert.match((await en({ ...config, url, timeoutMs: 1000 })).error, /^The LDAP server did not answer in time – check host and port in LDAP_URL/);
+  } finally {
+    silent.close();
+  }
+  // The mapping on its own (codes the fake directory does not produce).
+  const message = (e: unknown, c: Partial<typeof config> = {}) => withContentLocale("en", () => ldap.ldapTestMessage(e, { ...config, ...c }));
+  assert.match(message(new ldap.LdapError("LDAP bind failed: confidentialityRequired", 13)), /encrypted connection \(confidentialityRequired\)/);
+  assert.match(message(new ldap.LdapError("LDAP search failed: insufficientAccessRights", 50)), /search account may not read the base DN/);
+  assert.match(message(new ldap.LdapError("LDAP search failed: operationsError", 1), { bindDn: "" }), /anonymous searches/);
+  assert.match(message(new ldap.LdapError("LDAP search failed: sizeLimitExceeded", 4)), /limits the number of results \(sizeLimitExceeded\)/);
+  assert.match(message(new ldap.LdapError("LDAP connection failed: getaddrinfo ENOTFOUND ldap.invalid")), /cannot be resolved \(DNS\)/);
+  // Certificate errors keep their message with the hint where the CA goes.
+  const cert = "LDAP connection failed: unable to verify the first certificate – set LDAP_TLS_CA to the CA certificate of the LDAP server";
+  assert.equal(message(new ldap.LdapError(cert)), cert);
+  assert.equal(message(new Error("something else")), "something else");
+  // German outside a request.
+  assert.match(ldap.ldapTestMessage(new ldap.LdapError("LDAP server did not answer in time"), config), /^Der LDAP-Server hat nicht rechtzeitig geantwortet/);
 });
 
 test("unreachable server and connection test", async () => {

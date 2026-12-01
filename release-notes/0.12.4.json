@@ -119,6 +119,13 @@
       "issues": [
         789
       ]
+    },
+    {
+      "de": "LDAP-Anmeldung: Filter mit verschachtelten AD-Gruppen (memberOf:1.2.840.113556.1.4.1941:=…) gehen jetzt. Ein ungültiger Filter oder ein abgelehntes Suchkonto heißt nicht mehr „nicht erreichbar“ oder „Passwort falsch“; Verbindung testen nennt die Ursache. Die Test-E-Mail erklärt SMTP-Anmeldefehler.",
+      "en": "LDAP sign-in: filters with nested Active Directory groups (memberOf:1.2.840.113556.1.4.1941:=…) now work. An invalid filter or a rejected search account no longer shows as unreachable or a wrong password; Test connection names the cause. The test e-mail explains SMTP login errors.",
+      "issues": [
+        793
+      ]
     }
   ]
 }

@@ -451,6 +451,7 @@ const exact: Record<string, string> = {
   "Administrator-Gruppe erforderlich.": "Administrator group required.",
   "Für dieses Konto ist keine Löschung vorgemerkt.": "No deletion is pending for this account.",
   "Der Verzeichnisdienst (LDAP) ist gerade nicht erreichbar.": "The directory service (LDAP) cannot be reached right now.",
+  "Die Anmeldung über das Verzeichnis (LDAP) ist falsch eingerichtet – wende dich an die Administration.": "Sign-in through the directory (LDAP) is set up incorrectly – please contact your administrator.",
   // Merging accounts (lib/account-merge.ts, #101).
   "Bitte zwei verschiedene Konten wählen.": "Please choose two different accounts.",
   "Das eigene Konto kann nur das Zielkonto sein.": "Your own account can only be the target account.",

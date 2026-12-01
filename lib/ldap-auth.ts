@@ -29,6 +29,7 @@ import { setUserDisabled } from "./account-deletion";
 import { translate, type Locale } from "./i18n";
 import {
   LdapError,
+  checkUserFilter,
   entryLocked,
   entryProfile,
   groupNames,
@@ -152,10 +153,27 @@ export async function ldapPasswordLogin(identifier: string, password: string, ad
   try {
     await slowDown(keys);
     if (!name || !password) throw (await wrong());
+    checkUserFilter(config);
     try {
       entry = await ldapAuthenticate(name, password, config);
     } catch (e) {
-      if (e instanceof LdapError && e.invalidCredentials) throw (await wrong());
+      if (e instanceof LdapError && e.invalidCredentials) {
+        // The name stays out of the log; the filter is what to look at.
+        if (e.message.startsWith("Ambiguous user")) console.warn("LDAP sign-in refused: LDAP_USER_FILTER matches more than one entry for the name given");
+        throw (await wrong());
+      }
+      // A wrong filter or a refused search account (#793): nothing the person
+      // can fix, and the directory is reachable – the administration has to.
+      if (e instanceof LdapError && e.problem) {
+        console.error("LDAP sign-in failed: configuration error –", e.message);
+        throw new HttpError(
+          500,
+          t(
+            "Die Anmeldung über das Verzeichnis (LDAP) ist falsch eingerichtet – wende dich an die Administration.",
+            "Sign-in through the directory (LDAP) is set up incorrectly – please contact your administrator.",
+          ),
+        );
+      }
       console.error("LDAP sign-in failed", e instanceof Error ? e.message : e);
       throw new HttpError(503, t("Der Verzeichnisdienst (LDAP) ist gerade nicht erreichbar.", "The directory service (LDAP) cannot be reached right now."), { service: "ldap" });
     }
@@ -275,6 +293,8 @@ export type LdapStatus = Awaited<ReturnType<typeof ldapStatus>>;
 const runtime = globalThis as unknown as { flowplanLdapTimer?: ReturnType<typeof setInterval> };
 export function startLdapSyncWorker() {
   if (runtime.flowplanLdapTimer || !ldapConfigured()) return;
+  // A broken LDAP_USER_FILTER shows in the log at start (#793).
+  checkUserFilter();
   // Cluster mode: the leader only (lib/cluster/leader.ts).
   const tick = () =>
     void leaderDuty("ldap-accounts", async () => {
