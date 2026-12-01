@@ -9,6 +9,7 @@ import { ldapStatus, syncLdapAccounts, testLdapConnection } from "@/lib/ldap-aut
 import { contactsLdapConfig, contactsLdapStatus, saveContactsLdapSettings } from "@/lib/contacts-ldap";
 import { ldapTest } from "@/lib/ldap";
 import { proxyAuthStatus } from "@/lib/proxy-auth";
+import { withRequestLocale } from "@/lib/content-locale";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -25,16 +26,17 @@ async function admin() {
 }
 const overview = async () => ({ scim: await scimOverview(), ldap: await ldapStatus(), contacts: await contactsLdapStatus(), proxy: await proxyAuthStatus() });
 
-export async function GET() {
+// The reader's language for the connection test's advice (#793).
+export const GET = withRequestLocale(async () => {
   try {
     await admin();
     return Response.json(await overview(), { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     return failure(e);
   }
-}
+});
 
-export async function POST(req: Request) {
+export const POST = withRequestLocale(async (req: Request) => {
   try {
     await checkOrigin(req);
     const user = await admin();
@@ -56,7 +58,7 @@ export async function POST(req: Request) {
         return Response.json(await overview());
       case "contacts.ldap.test": {
         const config = await contactsLdapConfig();
-        return Response.json({ test: config ? { ...(await ldapTest(config)), at: Date.now() } : { ok: false, ms: 0, error: "LDAP is not configured", at: Date.now() }, ...(await overview()) });
+        return Response.json({ test: config ? { ...(await ldapTest(config, { userFilter: false })), at: Date.now() } : { ok: false, ms: 0, error: "LDAP is not configured", at: Date.now() }, ...(await overview()) });
       }
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
@@ -64,4 +66,4 @@ export async function POST(req: Request) {
   } catch (e) {
     return failure(e);
   }
-}
+});
