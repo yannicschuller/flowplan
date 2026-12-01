@@ -128,6 +128,7 @@ import { RemoteSelection } from "@/lib/remote-selection";
 import {
   commentMarkedNodeView,
   inlineCommentExtension,
+  setCommentHighlights,
 } from "@/lib/inline-comment-plugin";
 import { InlineComments } from "./inline-comments";
 import { EditableCodeBlock } from "./code-block";
@@ -568,6 +569,9 @@ export default function DocumentEditor({
   const aiActions = useAiAvailability("actions", pageId);
   const aiWorkspace = useAi().workspaceId;
   const hiddenModules = useHiddenModules();
+  // Comments hidden (#794, by the person or for the instance): no comment
+  // bar, margin or highlights and no way to comment.
+  const commentsShown = !hiddenModules.includes("comments");
   const [transcriptActions, setTranscriptActions] = useState<AiActionsRequest | null>(null);
   const aiBlockedHint = useAiBlockedHint();
   const aiWriteRef = useRef(aiWrite);
@@ -1338,6 +1342,10 @@ export default function DocumentEditor({
     },
     [doc],
   );
+  // Comments hidden meanwhile (#794): the passages lose their highlights.
+  useEffect(() => {
+    if (!commentsShown && editor) setCommentHighlights(editor, [], null);
+  }, [commentsShown, editor]);
   // Leaving the page (#604): Tiptap's <EditorContent> resets the view's
   // node views as it unmounts, while the editor is still alive (it is
   // destroyed a tick later) – ProseMirror then draws the whole old document
@@ -3599,7 +3607,9 @@ export default function DocumentEditor({
                           !!listItemHere
                         : item === "cloze"
                           ? !hiddenModules.includes("flashcards")
-                          : true;
+                          : item === "comment"
+                            ? commentsShown
+                            : true;
               // A group: one button opening a menu of its buttons.
               const chain = () => editor?.chain().focus();
               const grouped: Record<GroupableButton, Omit<ToolbarGroupEntry, "key">> = {
@@ -3828,6 +3838,7 @@ export default function DocumentEditor({
               onOcclusion={(pos) => editOcclusion(pos)}
               occlusionOffered={(pos) => !!rowId || !!editor.state.doc.nodeAt(pos)?.attrs.occlusion}
               onCopyLink={(pos) => void copyBlockLink.current(pos)}
+              comments={commentsShown}
             />
           )}
           {/* The handles, menus and "+" bars of tables (#240). */}
@@ -3861,7 +3872,7 @@ export default function DocumentEditor({
                     }
                   : undefined
               }
-              comments
+              comments={commentsShown}
             >
               <EditorContent editor={editor} />
             </DocumentBlockControls>
@@ -3872,7 +3883,7 @@ export default function DocumentEditor({
           <SheetToTable editor={editor} pageId={pageId} pos={sheetToTable.pos} card={sheetToTable.card} sync={sync} onClose={() => setSheetToTable(null)} />
         )}
       </div>
-      {!embedded && (
+      {!embedded && commentsShown && (
       <InlineComments
         editor={editor}
         pageId={pageId}
@@ -3953,6 +3964,7 @@ export default function DocumentEditor({
           aiHint={aiBlockedHint}
           onAi={() => openAi.current()}
           cards={aiCards}
+          comments={commentsShown}
           onCards={(text) => window.dispatchEvent(new CustomEvent("flowplan:flashcards-ai", { detail: { pageId, rowId: rowId || null, text } }))}
           tools={{
             inlineMath: openInlineMath,

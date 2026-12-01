@@ -77,9 +77,12 @@ export function ImageTools({
   onCopyLink,
   onOcclusion,
   occlusionOffered,
+  comments = true,
 }: {
   editor: Editor;
   editable: boolean;
+  // "Kommentieren": off while comments are hidden (#794).
+  comments?: boolean;
   onReplace: (pos: number, file: File) => void;
   onAnnotate: (pos: number) => void;
   onCopyImage: (pos: number) => void;
@@ -227,6 +230,7 @@ export function ImageTools({
           style={{ right: origin.right - box.right + 8, top: box.top - origin.top + 8 }}
         >
           {editable &&
+            comments &&
             button(t("Kommentieren", "Comment"), <ChatCircle size={16} />, () => {
               select(shown.pos);
               editor.view.dom.dispatchEvent(new CustomEvent("comment-create"));

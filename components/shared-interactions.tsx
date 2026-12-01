@@ -26,6 +26,8 @@ type Content = {
   files?: CellFile[];
   cells: Record<string, unknown>;
   comments: SharedComment[];
+  // Comments switched off for the instance (#794): none shown or taken.
+  commentsOff?: boolean;
 };
 export function SharedInteractions({
   token,
@@ -142,7 +144,9 @@ export function SharedInteractions({
           ? t("Mit diesem Link kannst du die Seite lesen.", "With this link you can read this page.")
           : data.role === "commenter"
             ? t("Mit diesem Link kannst du die Seite lesen und kommentieren.", "With this link you can read and comment on this page.")
-            : t("Mit diesem Link kannst du die Seite lesen, kommentieren und bearbeiten.", "With this link you can read, comment on and edit this page.")}
+            : data.commentsOff
+              ? t("Mit diesem Link kannst du die Seite lesen und bearbeiten.", "With this link you can read and edit this page.")
+              : t("Mit diesem Link kannst du die Seite lesen, kommentieren und bearbeiten.", "With this link you can read, comment on and edit this page.")}
         {data.locked && t(" Die Seite ist gesperrt.", " The page is locked.")}
       </p>
       {data.role === "editor" && !data.locked && !editing && (
@@ -301,7 +305,7 @@ export function SharedInteractions({
           </button>
         </form>
       )}
-      {guestComments && (
+      {guestComments && !data.commentsOff && (
         <>
           <h2>{t("Kommentare zur Freigabe", "Comments on this share")}</h2>
           {data.comments.length === 0 && (
@@ -318,7 +322,7 @@ export function SharedInteractions({
           ))}
         </>
       )}
-      {data.role !== "viewer" && !data.locked && (
+      {data.role !== "viewer" && !data.locked && !data.commentsOff && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();

@@ -9,6 +9,7 @@ import { HttpError } from "./auth";
 import { command } from "./api";
 import { openSecret } from "./ai/secrets";
 import { quietly } from "./webhooks";
+import { moduleOff } from "./instance-modules";
 import { claimOnce } from "./replay-guard";
 import type { Identity } from "./types";
 
@@ -82,6 +83,8 @@ export async function receiveSlackEvent(hookId: string, headers: Headers, body: 
   };
   const text = slackToPlain(event.text).slice(0, 4990);
   if (!text) return { ok: true, ignored: "empty" };
+  // Comments switched off for the instance (#794): Slack is not told off.
+  if (await moduleOff("comments")) return { ok: true, ignored: "comments off" };
   // As a comment of the webhook's owner (rights checked as for them); the
   // Slack webhook itself gets no echo of its own thread.
   await quietly(hook.id, async () =>

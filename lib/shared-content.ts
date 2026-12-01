@@ -14,6 +14,7 @@ import * as Y from "yjs";
 import { all, one, run, id, transaction, audit, nowText } from "./db";
 import { noteDangerousHtml } from "./security-events";
 import { HttpError } from "./auth";
+import { moduleOff, moduleOffError } from "./instance-modules";
 import { publicPage, publicFile, publishedHtml } from "./publication";
 import { cleanHtml, cleanHtmlAsync, htmlState, stateHtml } from "./document-server";
 import { ensureRowDocument } from "./row-documents";
@@ -196,7 +197,15 @@ export function recordWritableFields(scope: RecordScope) {
     (f): f is Field => !!f && (writablePublicField(f) || (f.type === "files" && !writeRestricted(f))),
   );
 }
+// Comments switched off for the instance (#794, lib/instance-modules.ts):
+// a link "Lesen und kommentieren" reads only, guest comments stay stored
+// but out of sight, and `commentsOff` tells editors' links to offer none.
 export async function sharedContent(token: string, pageId?: string, rowId?: string) {
+  const content = await sharedContentOf(token, pageId, rowId);
+  if (!(await moduleOff("comments"))) return content;
+  return { ...content, role: content.role === "commenter" ? ("viewer" as const) : content.role, comments: [] as SharedComment[], commentsOff: true };
+}
+async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   const s = await source(token, pageId, rowId);
   if (s.record) return await sharedRecordContent(token, s, s.record);
   const fields = guestFields(s.fields, s.pages);
@@ -554,6 +563,7 @@ export async function mutateSharedContent(token: string, input: unknown) {
     if (s.page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
     if (b.action !== "comment" && s.row?.access === "readonly")
       throw new HttpError(403, "Dieser Eintrag ist schreibgeschützt.");
+    if (b.action === "comment" && (await moduleOff("comments"))) throw moduleOffError("comments");
     if (b.action === "live") return await liveSync(token, s, b);
     await limitShareRequests(token);
     if (b.action === "create") {

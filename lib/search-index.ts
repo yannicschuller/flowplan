@@ -24,6 +24,7 @@ import { evaluateQuery } from "./collections";
 import { isShortTerm } from "./ai/chunks";
 import { inArea, shiftArea } from "./server-metrics";
 import { leaderDuty } from "./cluster/leader";
+import { moduleOff } from "./instance-modules";
 
 // Full-text index over page titles, document text, record cells and record
 // documents. Triggers (see db.ts) only mark changed pages/rows as dirty; the
@@ -438,8 +439,10 @@ export async function searchWorkspace(
           : page.kind === "journal" || page.kind === "dashboard" || page.kind === "notebook" || page.kind === "workflow"
             ? ("document" as const)
             : page.kind;
+  // Comments switched off for the instance (#794): no hits in them.
+  const commentsOff = await moduleOff("comments");
   const matchesKind = (page: Page, key: string) =>
-    kind === "all" || hitKind(page, key) === kind;
+    (!commentsOff || hitKind(page, key) !== "comment") && (kind === "all" || hitKind(page, key) === kind);
   // Comments on records open the record.
   const recordOf = async (key: string) =>
     key.startsWith("c:")

@@ -1,6 +1,7 @@
 "use client";
 import { enterFullscreen, leaveFullscreen } from "@/lib/fullscreen";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
+import { useHiddenModules } from "@/lib/feature-modules-client";
 import { diagramDock, dockToKeep, type RightDock } from "@/lib/whiteboard-dock";
 import { serverMessage } from "@/lib/server-message";
 import { useStatusLabel, useT } from "../i18n";
@@ -423,6 +424,8 @@ export default function Whiteboard({
     [itemsMap],
   );
   const [fullscreen, setFullscreen] = useState(false);
+  // Comments hidden (#794): no pins, no comment tool and no "show comments".
+  const commentsShown = !useHiddenModules().includes("comments");
   const [cellEdit, setCellEdit] = useState<{
       id: string;
       r: number;
@@ -2741,7 +2744,7 @@ export default function Whiteboard({
       k: "laser",
     };
     const next = keys[shortcutLetter(e)];
-    if (next && (editable || next === "select" || next === "hand" || next === "laser"))
+    if (next && (next !== "comment" || commentsShown) && (editable || next === "select" || next === "hand" || next === "laser"))
       chooseTool(next);
   }
   async function upload(original: File): Promise<{ url: string; placeholder?: PlaceholderInfo }> {
@@ -3578,7 +3581,7 @@ export default function Whiteboard({
           ["eraser", t("Radierer", "Eraser"), <Eraser key="x" size={18} />, "X"],
           ["frame", t("Rahmen", "Frame"), <FrameCorners key="f" size={18} />, "F"],
           ["table", t("Tabelle", "Table"), <Table key="g" size={18} />, "G"],
-          ["comment", t("Kommentar", "Comment||noun"), <ChatCircle key="c" size={18} />, "C"],
+          ...(commentsShown ? [["comment", t("Kommentar", "Comment||noun"), <ChatCircle key="c" size={18} />, "C"]] : []),
           ["stamp", t("Stempel", "Stamp"), <Seal key="e" size={18} />, "E"],
         ] as ToolDef[])
       : []),
@@ -3592,7 +3595,7 @@ export default function Whiteboard({
   const drawKeys: Tool[] = ["pen", "eraser", "laser"];
   const isDraw = (key: Tool) => editable && drawKeys.includes(key);
   const railKeys: (Tool | "draw")[] = editable
-    ? ["select", "hand", "sticky", "text", "shape", "connector", "draw", "frame", "table", "comment"]
+    ? ["select", "hand", "sticky", "text", "shape", "connector", "draw", "frame", "table", ...(commentsShown ? (["comment"] as const) : [])]
     : ["select", "hand", "laser"];
   const dockKeys: (Tool | "draw")[] = editable
     ? ["select", "hand", "sticky", "text", "shape", "draw"]
@@ -3879,15 +3882,19 @@ export default function Whiteboard({
       pressed: fullscreen,
       run: () => void toggleFullscreen(),
     },
-    {
-      key: "comments",
-      label: showComments ? t("Kommentare ausblenden", "Hide comments") : t("Kommentare anzeigen", "Show comments"),
-      title: showComments ? t("Kommentare ausblenden", "Hide comments") : t("Kommentare anzeigen", "Show comments"),
-      icon: <ChatCircle size={16} weight={showComments ? "fill" : "regular"} />,
-      pressed: showComments,
-      keepOpen: true,
-      run: () => setShowComments((v) => !v),
-    },
+    ...(commentsShown
+      ? [
+          {
+            key: "comments",
+            label: showComments ? t("Kommentare ausblenden", "Hide comments") : t("Kommentare anzeigen", "Show comments"),
+            title: showComments ? t("Kommentare ausblenden", "Hide comments") : t("Kommentare anzeigen", "Show comments"),
+            icon: <ChatCircle size={16} weight={showComments ? "fill" : "regular"} />,
+            pressed: showComments,
+            keepOpen: true,
+            run: () => setShowComments((v) => !v),
+          },
+        ]
+      : []),
     ...extras.viewActions,
   ];
   // Importing lives in the "+" panel (Einfügen) with everything else that
@@ -4203,7 +4210,7 @@ export default function Whiteboard({
           transform={`scale(${view.zoom}) translate(${-view.x} ${-view.y})`}
         >
           {[...frames, ...others]
-            .filter((item) => showComments || item.type !== "comment")
+            .filter((item) => (showComments && commentsShown) || item.type !== "comment")
             .map((item) => (
               <g
                 key={item.id}
@@ -4498,6 +4505,7 @@ export default function Whiteboard({
           );
         })()}
       {commentOpen &&
+        commentsShown &&
         (() => {
           const item = byId.get(commentOpen);
           if (!item) return null;
@@ -4529,7 +4537,7 @@ export default function Whiteboard({
             />
           );
         })()}
-      <BoardCommentHover svg={svg} byId={byId} pageId={pageId} guest={!!guest} openId={commentOpen} onOpen={setCommentOpen} />
+      {commentsShown && <BoardCommentHover svg={svg} byId={byId} pageId={pageId} guest={!!guest} openId={commentOpen} onOpen={setCommentOpen} />}
       {(meta.voting?.active ||
         items.some((i) => i.votes && Object.keys(i.votes).length)) &&
         items

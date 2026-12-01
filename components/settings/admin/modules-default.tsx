@@ -54,10 +54,16 @@ export function InstanceModulesOff() {
     if (
       !on &&
       !confirm(
-        t(
-          `„${texts[module].label}“ für die ganze Instanz ausschalten? Niemand kann es dann nutzen oder Neues anlegen, Hintergrundarbeit dafür pausiert und öffentliche Links dazu sind nicht erreichbar. Vorhandenes bleibt unverändert erhalten und lässt sich nur lesen, exportieren und löschen.`,
-          `Switch “${texts[module].label}” off for the whole instance? Nobody can use it or create anything new, background work for it pauses and public links to it are not available. What exists is kept unchanged and can only be read, exported and deleted.`,
-        ),
+        // Comments (#794) go out of sight as well, they are not read-only.
+        module === "comments"
+          ? t(
+              "Kommentare für die ganze Instanz ausschalten? Niemand sieht oder schreibt dann Kommentare, und Links „Lesen und kommentieren“ erlauben nur noch das Lesen. Die Kommentare bleiben gespeichert und erscheinen wieder, wenn du sie einschaltest.",
+              "Switch comments off for the whole instance? Nobody sees or writes comments then, and “Read and comment” links only allow reading. The comments stay stored and come back when you switch them on.",
+            )
+          : t(
+              `„${texts[module].label}“ für die ganze Instanz ausschalten? Niemand kann es dann nutzen oder Neues anlegen, Hintergrundarbeit dafür pausiert und öffentliche Links dazu sind nicht erreichbar. Vorhandenes bleibt unverändert erhalten und lässt sich nur lesen, exportieren und löschen.`,
+              `Switch “${texts[module].label}” off for the whole instance? Nobody can use it or create anything new, background work for it pauses and public links to it are not available. What exists is kept unchanged and can only be read, exported and deleted.`,
+            ),
       )
     )
       return;

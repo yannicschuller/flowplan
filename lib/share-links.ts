@@ -4,6 +4,7 @@ import { all, one, run, id, lockFor } from "./db";
 import { requirePage } from "./permissions";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "./journal-extras";
 import { HttpError } from "./auth";
+import { requireModule } from "./instance-modules";
 import { protectionChanges } from "./share-access";
 import type { Identity, Page } from "./types";
 import { dropLiveProjections } from "./shared-live";
@@ -61,6 +62,8 @@ export async function manageShareLink(
   if (await inPinJournal(root)) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
   const protection = protectionChanges({ password: input.password, expiresAt: input.expiresAt });
   const role = z.enum(["viewer", "commenter", "editor"]).parse(input.role);
+  // "Lesen und kommentieren" only while comments are on (#794).
+  if (role === "commenter") await requireModule("comments");
   const name = z.string().trim().min(1).max(100).parse(input.name);
   const includeChildren = z.boolean().parse(input.includeChildren ?? false);
   // Links of one page are created one after the other (count, then insert).

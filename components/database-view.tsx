@@ -563,6 +563,8 @@ function DatabaseViewBody({
   // View types of switched-off features are not offered (#378); views that
   // exist keep showing.
   const hiddenModules = useHiddenModules();
+  // Comments hidden (#794): no record section, feed counts or feed field.
+  const commentsShown = !hiddenModules.includes("comments");
   const [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null);
   const [aiSummaryUsed, setAiSummaryUsed] = useState(false);
   useEffect(() => {
@@ -4822,6 +4824,7 @@ function DatabaseViewBody({
           view={view}
           members={members}
           comments={data.comments}
+          commentsShown={commentsShown}
           display={(row, field) => display(row, field, "block")}
           onOpen={setRowId}
           orderHandle={(r) => (editable ? orderHandle(r) : null)}
@@ -5264,7 +5267,7 @@ function DatabaseViewBody({
                   ["showDate", t("Erstellungsdatum anzeigen", "Show creation date")],
                   ["showComments", t("Kommentaranzahl anzeigen", "Show comment count")],
                 ] as const
-              ).map(([key, label]) => (
+              ).filter(([key]) => commentsShown || key !== "showComments").map(([key, label]) => (
                 <label key={key} className="checkbox-label">
                   <input
                     type="checkbox"
@@ -7272,7 +7275,7 @@ function DatabaseViewBody({
                     />
                   </>
                 )}
-                <div className="settings-section">
+                {commentsShown && <div className="settings-section">
                   <h3>{t("Kommentare", "Comments")}</h3>
                   {data.comments
                     .filter((c) => c.row_id === selected.id)
@@ -7288,7 +7291,7 @@ function DatabaseViewBody({
                     act={act}
                     submitLabel={t("Senden", "Send")}
                   />
-                </div>
+                </div>}
               </div>
             </div>
             {selectedEditable && (

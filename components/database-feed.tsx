@@ -202,6 +202,7 @@ export default function DatabaseFeed({
   view,
   members,
   comments,
+  commentsShown = true,
   display,
   onOpen,
   orderHandle,
@@ -210,6 +211,8 @@ export default function DatabaseFeed({
   editor,
   onComment,
 }: {
+  // Comments hidden (#794): no count and no comment field.
+  commentsShown?: boolean;
   editor?: (row: Row) => {
     property: (field: Field) => ReactNode;
     document: ReactNode;
@@ -257,7 +260,7 @@ export default function DatabaseFeed({
           rowEvents={rowEvents(row)}
           titleField={fields[0]}
           properties={properties}
-          view={view}
+          view={commentsShown ? view : { ...view, feed: { ...(view.feed || defaultFeed), showComments: false } }}
           members={members}
           comments={counts.get(row.id) || 0}
           display={display}

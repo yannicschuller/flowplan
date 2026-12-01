@@ -276,6 +276,7 @@ const MODULE_ICONS: Record<FeatureModule, Icon> = {
   views: CalendarDots,
   forms: ClipboardText,
   meetings: UsersFour,
+  comments: ChatCircleDots,
 };
 
 // The instance's features as tiles that switch on and off, and what

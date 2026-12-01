@@ -69,7 +69,12 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       throw new HttpError(400, "Ungültige Eingabe.");
     }
     const body = postSchema.parse(raw);
-    if ("notify" in body) return NextResponse.json({ notified: await notifyBoardMentions(user, pageId, body.notify.item, body.notify.message) }, noStore);
+    // Comments switched off for the instance (#794): nobody is told of a
+    // message; files of deleted ones still go to the trash.
+    if ("notify" in body) {
+      await requireModule("comments");
+      return NextResponse.json({ notified: await notifyBoardMentions(user, pageId, body.notify.item, body.notify.message) }, noStore);
+    }
     return NextResponse.json({ trashed: await trashBoardCommentFiles(user, pageId, body.trash) }, noStore);
   } catch (e) {
     return error(e);

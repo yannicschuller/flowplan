@@ -11,6 +11,7 @@ import type { ShareLink } from "@/lib/share-links";
 import { ExpiryEditor, PasswordEditor, ProtectionChips, fromLocalInput } from "./link-protection";
 import { safeCollisionPadding } from "./safe-area";
 import { Hint } from "./share-hint";
+import { useFeatureModules } from "@/lib/feature-modules-client";
 
 const linkUrl = (token: string) => `${location.origin}/share/${token}`;
 
@@ -43,9 +44,13 @@ export function ShareLinks({
     [editing, setEditing] = useState<string | null>(null),
     [copied, setCopied] = useState<string | null>(null),
     [message, setMessage] = useState("");
+  // Comments hidden (#794): no new "Lesen und kommentieren"; switched off
+  // for the instance, such links only read (lib/shared-content.ts).
+  const { effective, off } = useFeatureModules();
+  const commentsOff = off.includes("comments");
   const labels = {
     viewer: t("Lesen", "Read"),
-    commenter: t("Kommentieren", "Comment"),
+    commenter: commentsOff ? t("Lesen", "Read") : t("Kommentieren", "Comment"),
     editor: t("Bearbeiten", "Edit"),
   };
   const reset = () => {
@@ -236,8 +241,8 @@ export function ShareLinks({
               {t("Berechtigung", "Permission")}
               <Select aria-label={t("Linkberechtigung", "Link permission")} value={role} onChange={(e) => setRole(e.target.value)}>
                 <option value="viewer">{t("Lesen", "Read")}</option>
-                <option value="commenter">{t("Lesen und kommentieren", "Read and comment")}</option>
-                <option value="editor">{t("Lesen, kommentieren und bearbeiten", "Read, comment and edit")}</option>
+                {!effective.includes("comments") && <option value="commenter">{t("Lesen und kommentieren", "Read and comment")}</option>}
+                <option value="editor">{commentsOff ? t("Lesen und bearbeiten", "Read and edit") : t("Lesen, kommentieren und bearbeiten", "Read, comment and edit")}</option>
               </Select>
             </label>
           </div>

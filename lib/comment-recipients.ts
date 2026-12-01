@@ -9,13 +9,14 @@
 //     text comments) – the conversation's participants.
 // Mentions are added by the caller (text comments: the mention nodes;
 // page and record comments: "@Name" in the text, commentTextMentions). The
-// author, disabled accounts and anyone who may not read the page or the
-// record are left out.
+// author, disabled accounts, anyone who may not read the page or the
+// record and whoever hides comments (#794, mayHearComment) are left out.
 import { all, one } from "./db";
 import { isGuest, pageRole } from "./permissions";
 import { hiddenRowIds } from "./row-access";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
+import { hidesModule } from "./user-feature-modules";
 
 async function asRecipient(userId: string): Promise<Identity | null> {
   const user = await one<Identity>("SELECT * FROM users WHERE id=? AND disabled=0", userId);
@@ -28,6 +29,12 @@ async function asRecipient(userId: string): Promise<Identity | null> {
 export async function mayHear(userId: string, page: Page, rowId: string | null) {
   const recipient = await asRecipient(userId);
   return !!recipient && !!(await pageRole(recipient, page)) && (!rowId || !(await hiddenRowIds(recipient, page)).has(rowId));
+}
+
+// The same for news of a comment (a new one, a reply, a mention in one):
+// who hides comments (#794, Settings → Funktionen) hears nothing of them.
+export async function mayHearComment(userId: string, page: Page, rowId: string | null) {
+  return !(await hidesModule(userId, "comments")) && (await mayHear(userId, page, rowId));
 }
 
 async function recordPeople(page: Page, rowId: string) {
@@ -60,7 +67,7 @@ export async function commentRecipients(author: Identity, page: Page, rowId: str
     ...mentions,
   ]);
   candidates.delete(author.id);
-  return await filterAsync([...candidates], async (uid) => await mayHear(uid, page, rowId));
+  return await filterAsync([...candidates], async (uid) => await mayHearComment(uid, page, rowId));
 }
 
 // People named with "@Name" in the plain text of a page or record comment:

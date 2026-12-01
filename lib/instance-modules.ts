@@ -38,6 +38,7 @@ export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
   views: "Diese Ansichtsart ist auf dieser Instanz ausgeschaltet.",
   forms: "Formulare sind auf dieser Instanz ausgeschaltet.",
   meetings: "Besprechungen sind auf dieser Instanz ausgeschaltet.",
+  comments: "Kommentare sind auf dieser Instanz ausgeschaltet.",
 };
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
 
@@ -71,6 +72,20 @@ const COMMANDS: Record<string, FeatureModule> = {
   "form.submit": "forms",
   "survey.save": "forms",
   "meeting.note": "meetings",
+  // Comments (#794): nothing new, no change of what exists – writing,
+  // answering, editing, reacting, colouring and resolving. Deleting a
+  // comment or message and a passage's new anchor after a block moved
+  // (thread.reanchor) stay, as deleting a page of a switched-off kind does.
+  "comment.create": "comments",
+  "comment.edit": "comments",
+  "comment.react": "comments",
+  "comment.resolve": "comments",
+  "thread.create": "comments",
+  "thread.reply": "comments",
+  "thread.edit": "comments",
+  "thread.react": "comments",
+  "thread.color": "comments",
+  "thread.resolve": "comments",
 };
 export function commandModule(action: string): FeatureModule | undefined {
   return COMMANDS[action] ?? COMMAND_PREFIXES.find(([prefix]) => action.startsWith(prefix))?.[1];

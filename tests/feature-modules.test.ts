@@ -38,7 +38,8 @@ test("every entry point names a known feature; table, list, documents and databa
   assert.equal(VIEW_MODULE.list, undefined);
   // Every feature has an entry point somewhere (else its switch does nothing).
   const used = new Set([...Object.values(PAGE_KIND_MODULE), ...Object.values(SLASH_MODULE), ...Object.values(VIEW_MODULE), ...Object.values(HOME_WIDGET_MODULE)]);
-  for (const module of FEATURE_MODULES) assert.ok(used.has(module), module);
+  // Comments (#794) are hidden where they show (tests/comments-module.test.ts).
+  for (const module of FEATURE_MODULES) if (module !== "comments") assert.ok(used.has(module), module);
   // The "/" menu ids exist in the editor.
   const editor = readFileSync("components/editor.tsx", "utf8");
   for (const id of Object.keys(SLASH_MODULE)) assert.ok(editor.includes(`id: "${id}"`), `slash entry ${id}`);
