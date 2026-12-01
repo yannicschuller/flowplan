@@ -2,6 +2,109 @@
 
 All releases of Flowplan, newest first. Written by the release workflow: the curated notes of release-notes/ where a release has them, and its commits.
 
+## v0.12.4 – 2026-12-01
+
+### New
+
+- Meetings are now also summarised in Spanish, Italian, Dutch, Czech, Turkish and Japanese. In Settings → Meetings you choose your workspace's languages: with one, summaries are always in that language; with several, only those are detected ([#778](https://github.com/yannicschuller/flowplan/issues/778)).
+- Excel sheets become databases: in the spreadsheet preview, As database makes a new database next to the page from the shown sheet, and a database's import now takes .xlsx files too, letting you pick the sheet when there are several. The file itself stays unchanged ([#779](https://github.com/yannicschuller/flowplan/issues/779)).
+- Lists in the formatting toolbar: one List button offers bulleted, numbered and task lists and shows which list you are in. Inside a list, Indent and Outdent appear next to it – on phones without a Tab key ([#785](https://github.com/yannicschuller/flowplan/issues/785)).
+- Excel and CSV files in a document become tables: in the file card's block menu, Convert to table turns a sheet into an embedded table, kept as a sub-page of the document. The file stays above it or is replaced – it is never deleted ([#790](https://github.com/yannicschuller/flowplan/issues/790)).
+- The 3D viewer has a view cube: click a face, edge or corner to turn the model there, back, left and bottom included; from the keyboard via View or 1–6. Dimensions draws width, depth and height as dimension lines with their values on the model ([#791](https://github.com/yannicschuller/flowplan/issues/791)).
+- Admins see in Settings when a new Flowplan version is out: with release notes, a command to copy and a badge for security updates. Later hides that version. The server asks GitHub once a day without any details of the instance; it can be switched off.
+- Report content: visitors without an account can report content under published and shared pages and public forms. Admins decide under Settings → Instance → Reports – end the publication, suspend the account or dismiss; everyone involved gets a statement automatically.
+- Comments can be switched off: administrators turn them off for the whole instance, and anyone can hide them for themselves under Settings → Features. Then the comment bar, the buttons and record comments are gone. Existing comments stay stored and come back when switched on again ([#794](https://github.com/yannicschuller/flowplan/issues/794)).
+- Dormant accounts: after a long time without signing in, just sign in and confirm the link we e-mail you – the account is active again. The e-mails before a deletion have a Keep account link; accounts locked by admins stay locked.
+- Your own colours: under Appearance & language, choose your own accent colour and background – they replace every workspace's look just for you, readable in light and dark ([#796](https://github.com/yannicschuller/flowplan/issues/796)).
+- Right-click or long-press a table column's header to edit the property, sort, hide the column or fit its width to the content (also by double-clicking its edge). Spreadsheet files in documents and files in Media get a menu too, with Convert to table and As database ([#796](https://github.com/yannicschuller/flowplan/issues/796)).
+
+### Improved
+
+- Dragging on phones is smoother: rows, cards, blocks in a document and home page widgets follow the finger without stutter, also in long tables. At the edge the home page keeps scrolling while the finger rests there. In the app the phone ticks at each new target and on the drop ([#777](https://github.com/yannicschuller/flowplan/issues/777)).
+- Dragging pages in the sidebar feels smoother: only the rows under the finger are redrawn, the before, into and after hint glides softly from row to row, and in the app the phone ticks on each new target and confirms the drop ([#777](https://github.com/yannicschuller/flowplan/issues/777)).
+- On iPhone and iPad every tap now answers at once: buttons give a little under the finger, and rows such as sidebar pages, menu items and records dim briefly – without moving sideways. In the app, ticking off a task gives a light tap ([#777](https://github.com/yannicschuller/flowplan/issues/777)).
+- Smoother on phones: sheets follow the finger without stutter when dragged down, the bottom bar slides away while typing instead of vanishing, a new page fades in where view transitions are missing, and in Safari content no longer jumps with the toolbar. Swipe-to-close ticks in the app ([#777](https://github.com/yannicschuller/flowplan/issues/777)).
+- Importing a CSV or Excel file into a database now lets you choose the property for each column – columns without one become new properties. In New page, Database with Upload file… turns a CSV or Excel file straight into a database ([#779](https://github.com/yannicschuller/flowplan/issues/779)).
+- Icons now live in one place: pages and database records share the tabs Emoji, Icons and Image in their icon dialog, so records get the icon library in ten colours too. The icons below the emojis are gone; ones you already chose stay as they are ([#788](https://github.com/yannicschuller/flowplan/issues/788)).
+- Apple Numbers files (.numbers) now work wherever Excel does: the preview in a document, As database, Convert to table, the import into a database and Upload file… in New page with Database. Search finds their content too ([#790](https://github.com/yannicschuller/flowplan/issues/790)).
+
+### Bug fixes
+
+- The emoji picker now only shows emojis your device can display: on iPhones with iOS 18 the newest emojis appeared as empty boxes. The same goes for the suggestions after a colon. Icons you already chose stay as they are ([#786](https://github.com/yannicschuller/flowplan/issues/786)).
+- A page's icon can now be removed: the Page icon dialog has Remove icon for it, as records in a database already do. The page then shows its usual icon again, for documents, databases, whiteboards and notebooks ([#787](https://github.com/yannicschuller/flowplan/issues/787)).
+- On phones the formatting toolbar scrolls again when your finger starts on Colour, Alignment or Text style: their menu now opens on a tap, not as soon as you touch the button ([#784](https://github.com/yannicschuller/flowplan/issues/784)).
+- On iPhones the sidebar and back buttons at the top left sometimes stopped reacting: the closed sidebar still took the taps while out of sight. Closed, it now lets them through.
+- Typing a new heading on iPhone, iPad and other touch screens no longer makes the page jump away with every letter: the heading stays in view above the keyboard while you type, as normal text already did ([#789](https://github.com/yannicschuller/flowplan/issues/789)).
+- LDAP sign-in: filters with nested Active Directory groups (memberOf:1.2.840.113556.1.4.1941:=…) now work. An invalid filter or a rejected search account no longer shows as unreachable or a wrong password; Test connection names the cause. The test e-mail explains SMTP login errors ([#793](https://github.com/yannicschuller/flowplan/issues/793)).
+
+<details>
+<summary>All commits</summary>
+
+- Help docs: regenerate for #796 ([6c8424d](https://github.com/yannicschuller/flowplan/commit/6c8424db25f4046bf06a17c42a3426d28d81a4bf))
+- Column header menu in tables, right-click menus on file cards and media (#796) ([02f5ef7](https://github.com/yannicschuller/flowplan/commit/02f5ef7a5c3c26c2288cb802c19afd114a555247))
+- Help docs: regenerate for the personal look (#796) ([bfcf5fd](https://github.com/yannicschuller/flowplan/commit/bfcf5fdc99e5f32c06c648f313a6d59d24098158))
+- Personal look: own accent colour and background in every workspace (#796) ([3e84e7a](https://github.com/yannicschuller/flowplan/commit/3e84e7a654726fe7fca5341ea8639b63c4597343))
+- Browser specs: fix the five failures of the full run on 7c16354d ([7da9dda](https://github.com/yannicschuller/flowplan/commit/7da9ddae7a3f93046b407d689bd44ee56863058b))
+- Help docs: regenerate for dormant accounts ([7c16354](https://github.com/yannicschuller/flowplan/commit/7c16354dba7adbbdc120fd0f6cd301f1662704cd))
+- Dormant accounts: tell them apart from locked ones, reactivate by sign-in and e-mail link ([255cf0c](https://github.com/yannicschuller/flowplan/commit/255cf0cf5b037de854f8ad745b03dfe4e806acb7))
+- Quality: raise the database and workflow JS budgets by 3 KB ([c709d73](https://github.com/yannicschuller/flowplan/commit/c709d73d4f29c64179ce5ed88843a4644e0bf893))
+- Help docs: regenerate for #794 ([bc327b9](https://github.com/yannicschuller/flowplan/commit/bc327b966ebe6100b25ac88ccffdc2a5c4fd4006))
+- Comments as a feature module: switch them off for the instance or hide them (#794) ([607fe67](https://github.com/yannicschuller/flowplan/commit/607fe675d7c751a17ff1426695cbee59daa349d7))
+- Help docs: regenerate for report content and the hosted page ([6a90a71](https://github.com/yannicschuller/flowplan/commit/6a90a71f5a5d669737380fa1102366b4c6f726ad))
+- Tests: keep the AI quota and time report tests independent of the current month ([13a6ecc](https://github.com/yannicschuller/flowplan/commit/13a6eccf3e571931ecb9249c120941e9af3eee6a))
+- Report content on public pages: notice and action (DSA Art. 16/17) ([3dc9a21](https://github.com/yannicschuller/flowplan/commit/3dc9a218b09a483c1766ec4e51f464c1c3440eba))
+- Help docs: regenerate for #793 ([4e0dc9d](https://github.com/yannicschuller/flowplan/commit/4e0dc9d006bdabf33ce8d771c40f0aa4bc229c13))
+- Help docs: regenerate for the docs gaps from the assistant's questions ([9cb1452](https://github.com/yannicschuller/flowplan/commit/9cb14520f3f7d44f3f1b9d97379d8dbbcf0cd54a))
+- LDAP: nested AD groups in the sign-in filter, clear configuration errors (#793) ([977fc3a](https://github.com/yannicschuller/flowplan/commit/977fc3a9815ae85d19f291b13191f8a385ad3a69))
+- README: the update check is turned off with FLOWPLAN_UPDATE_CHECK=off ([f9ead2f](https://github.com/yannicschuller/flowplan/commit/f9ead2f4f734675d283b6de016be80c1c26a062c))
+- Help docs: regenerate for the update notice ([1a08066](https://github.com/yannicschuller/flowplan/commit/1a08066f9f591cd459a0949289ebcf7c7375915d))
+- Locales: the search keywords of "Check for new versions" in every language ([51c7002](https://github.com/yannicschuller/flowplan/commit/51c700251e777685537470373b0a60aa708b8ff1))
+- Administration: hint on a new Flowplan release (stage 1) ([c82004c](https://github.com/yannicschuller/flowplan/commit/c82004c1bb7174deff616fd3f0077eb5795f7efa))
+- Help docs: regenerate after the 0.12.4 docs audit and the updates page ([85474d7](https://github.com/yannicschuller/flowplan/commit/85474d791e7ceec7a7a88c9cdce48327f7e7f998))
+- Ticking off a task: the drawn line is grey from the start ([0fed593](https://github.com/yannicschuller/flowplan/commit/0fed59384f54bb93c57cc5b6b632302d51042888))
+- Selection menu: "Lernkarten" on one line ([5693a66](https://github.com/yannicschuller/flowplan/commit/5693a6600ea8e8921fb8d94c443012809735a203))
+- Help docs: regenerate for Apple Numbers (#790) ([8baf63f](https://github.com/yannicschuller/flowplan/commit/8baf63f4d39a1584311d2f1300f2201698bad747))
+- Spreadsheets: Apple Numbers files wherever .xlsx works (#790) ([28482c4](https://github.com/yannicschuller/flowplan/commit/28482c4ee979060eff761c7e99de1e02707fdf10))
+- Help docs: regenerate for #791 ([cdb6ff1](https://github.com/yannicschuller/flowplan/commit/cdb6ff12dc0fc3aa25f3a41e6ba4081ded3a55c4))
+- Phones: the closed drawer lets taps through instead of being hidden ([c60b947](https://github.com/yannicschuller/flowplan/commit/c60b94739e18db096580c1f87d605b896cb2a419))
+- 3D viewer: view cube and dimension lines (#791) ([3537006](https://github.com/yannicschuller/flowplan/commit/35370064692f9c6450c4d72003c8eed262d55f9f))
+- Help docs: regenerate for #790 ([ee7e107](https://github.com/yannicschuller/flowplan/commit/ee7e107551249dd29882c753ec11a19b85eaad36))
+- Phones: the closed sidebar drawer takes no taps ([68aa026](https://github.com/yannicschuller/flowplan/commit/68aa02608845077535081b4ae0877008db8d99dc))
+- Editor: typing a new heading on a phone no longer scrolls the page away (#789) ([1576924](https://github.com/yannicschuller/flowplan/commit/15769249ed35e6c7a200154cad2717ceb36a39b2))
+- Spreadsheet cards: "Convert to table" – an embedded table from a .csv or .xlsx (#790) ([3f064e6](https://github.com/yannicschuller/flowplan/commit/3f064e620b699ca93b892ca8fbbfa54df48e2a29))
+- Revert the #debug-taps diagnostic ([8351932](https://github.com/yannicschuller/flowplan/commit/8351932d0d04d0ebf14af367aa210c7b10293d3b))
+- Diagnostics: #debug-taps shows what a tap really hits ([077b2f7](https://github.com/yannicschuller/flowplan/commit/077b2f79ae30f4f590c65e8719353b958b2479ae))
+- Help docs: regenerate for #788 ([324bb5d](https://github.com/yannicschuller/flowplan/commit/324bb5d90679e01e8ccf0f510d16a2b5d1d4cdd1))
+- Icons: one way to choose a symbol – Emoji · Symbole · Bild for pages and records (#788) ([b1b9e39](https://github.com/yannicschuller/flowplan/commit/b1b9e39065ff4264d458f299a4275db582eb62f9))
+- Help docs: regenerate for #784 and #785 ([97985dd](https://github.com/yannicschuller/flowplan/commit/97985dd8896a59ec7fc4b83495c32d6f5720654d))
+- Toolbar: menus open on a tap, not a swipe (#784); a list menu with indent and outdent (#785) ([05d660a](https://github.com/yannicschuller/flowplan/commit/05d660a3db3e6bd4c19de734e4bd9e4e9d69bf9f))
+- Help docs: regenerate for #787 ([2a04298](https://github.com/yannicschuller/flowplan/commit/2a042985b0d9a9be9dfcb5bb73fa72f20b69c870))
+- Emoji picker: only emojis the device can draw; page icon dialog: "Symbol entfernen" (#786, #787) ([4ea48c8](https://github.com/yannicschuller/flowplan/commit/4ea48c8fda558b88ddbddc36aa4e18ff1816fa61))
+- Locales: the duplicate property message in every language (#779) ([d408755](https://github.com/yannicschuller/flowplan/commit/d4087552cb8723476a77cd3bd352dfcff7aa6d52))
+- Spreadsheet import: an English version of the duplicate property message, formal French in the mapping texts (#779) ([08266f7](https://github.com/yannicschuller/flowplan/commit/08266f789fd0d6c3ec7f08291d2bbf9b7a3371bf))
+- Help docs: regenerate for the #779 follow-up ([5c4479a](https://github.com/yannicschuller/flowplan/commit/5c4479aa77960ca8be8b977e3deabc0fd0eb3c5f))
+- Spreadsheets as databases: from New page, and a column mapping for the import (#779) ([1314075](https://github.com/yannicschuller/flowplan/commit/131407536e446e2c65d4b5a731fe631dcebfdaec))
+- Help docs: regenerate for #780 and #781 ([71b595d](https://github.com/yannicschuller/flowplan/commit/71b595d33a9fe54e34b65fd80f8e4792cd16c62e))
+- Tests: retry a test schema's drop when Postgres picks it as a deadlock victim ([93b1e5d](https://github.com/yannicschuller/flowplan/commit/93b1e5dab06541a2afc0051791d09aeb49c1b098))
+- Add the Flowplan docs MCP server for Claude Code ([2d72ed1](https://github.com/yannicschuller/flowplan/commit/2d72ed1e274a174669e2c304515c377b867054f5))
+- Columns spec: wait for the PDF previews to be drawn before dragging ([104cdde](https://github.com/yannicschuller/flowplan/commit/104cddef4e8b8abf50a452189a0740ec982b611d))
+- Gallery scene for the Excel sheet picker; robust recurrence and drawn-size specs ([02b21b7](https://github.com/yannicschuller/flowplan/commit/02b21b7ee1c35a6f13498a06543f3664d95c375c))
+- Browser specs: wait for the offline refresh to settle a released space ([7cf8d03](https://github.com/yannicschuller/flowplan/commit/7cf8d03a532bcd46a012c6d09accc0604559fd11))
+- Help docs: regenerate for #779 ([e962fce](https://github.com/yannicschuller/flowplan/commit/e962fce829e0da49741f6042ee099872241eefba))
+- Spreadsheets as databases: Excel import and "As database" in the viewer (#779) ([c1eb66a](https://github.com/yannicschuller/flowplan/commit/c1eb66a55023893ec49553edc6771cb2266b2cc2))
+- Browser specs: robust recurrence and minimap checks ([2787d70](https://github.com/yannicschuller/flowplan/commit/2787d7047f4dc4baba0d1a82404cfea8da424253))
+- Quality budgets: document page +4 KB for the meeting languages (#778) ([3ea55ab](https://github.com/yannicschuller/flowplan/commit/3ea55abe68f079af7f05b03177b12b23d7549b75))
+- Help docs: regenerate for #778 ([1f063e4](https://github.com/yannicschuller/flowplan/commit/1f063e45d06928046cd5f0f3795cc76bf6e19d3a))
+- Meetings: leave WHISPER_LANGUAGE unset in .env.example so a workspace's meeting language applies (#778) ([06d477e](https://github.com/yannicschuller/flowplan/commit/06d477e7b93aae16d4ac1ef4d37f73a01cee58bc))
+- Meeting summaries in es, it, nl, cs, tr, ja and per-workspace meeting languages (#778) ([51d3054](https://github.com/yannicschuller/flowplan/commit/51d30540805b3565c946c1795a1b4fbee0beb8d0))
+- A quick tap's press flash only dims, so the tapped box stays put (#777) ([cd0121a](https://github.com/yannicschuller/flowplan/commit/cd0121ad8ce40ba304c284f93f3a536604236f73))
+- Test: the phone shell height may come from Safari's visual viewport (#777) ([69c4071](https://github.com/yannicschuller/flowplan/commit/69c4071489807113268d98671b641080443be749))
+- Touch press feedback, cheaper sheet drag and smoother mobile shell (#777, part C) ([b63b715](https://github.com/yannicschuller/flowplan/commit/b63b715fec07fced7f4fe33120fed34ae94fbab2))
+- Sidebar tree drag: memoized rows, gliding drop hints, haptics (#777) ([888369a](https://github.com/yannicschuller/flowplan/commit/888369a244327f9939916354b0e74cc69e4c9f2b))
+- Drags do their per-move work once per frame (#777, part A) ([9647f3f](https://github.com/yannicschuller/flowplan/commit/9647f3f72cb01749b15d1ea2637b46910276f005))
+
+</details>
+
 ## v0.12.3 – 2026-11-29
 
 ### New
