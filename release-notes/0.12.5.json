@@ -7,5 +7,21 @@
         785
       ]
     }
+  ],
+  "fixes": [
+    {
+      "de": "Leere Journaltage verschwinden jetzt auch, wenn niemand das Journal öffnet: Einmal am Tag legt der Server die leeren Tage der letzten Woche in den Papierkorb – nach denselben Regeln wie beim Öffnen. Heute und gestern bleiben, ebenso Tage, die jemand wiederhergestellt hat.",
+      "en": "Empty journal days now go away even when nobody opens the journal: once a day the server moves the empty days of the last week to the trash – by the same rules as when opening it. Today and yesterday stay, and so do days someone restored.",
+      "issues": [
+        547
+      ]
+    },
+    {
+      "de": "Formatierungsleiste: Der Pfeil am Textstil-Knopf sitzt wieder mittig rechts wie bei Liste und Ausrichtung, und die Farbe zeigt als Menü ebenfalls einen Pfeil.",
+      "en": "Formatting toolbar: the text style button's caret sits centred on the right again like the list's and alignment's, and the colour button shows a caret as the menu it is.",
+      "issues": [
+        798
+      ]
+    }
   ]
 }

@@ -283,8 +283,8 @@ async function completedThatDay(user: Identity, day: Page, settings: JournalSett
   return list.items.length > 0;
 }
 // The one rule for an empty day (#547), for the automatic tidying
-// (lib/journal.ts sweepEmptyDays, when a later day begins) and "Leere Tage
-// suchen" alike, so that a day the search lists is also one the journal
+// (lib/journal.ts sweepEmptyDays, when a later day begins, and once a day,
+// lib/journal-tidy.ts) and "Leere Tage suchen" alike, so that a day the search lists is also one the journal
 // tidies away by itself. A day before `today`, as it is now: nothing beyond
 // the template (the one it was created from or today's) and carried tasks,
 // no open task that is not the template's own (it would get lost), no

@@ -128,6 +128,9 @@ export async function register() {
     startLitestreamWorker();
     const { startInactiveWorker } = await import("./lib/inactive-accounts");
     startInactiveWorker();
+    // Empty journal days of the last week, once a day (#547, lib/journal-tidy.ts).
+    const { startJournalTidyWorker } = await import("./lib/journal-tidy");
+    startJournalTidyWorker();
     // Accounts with an unconfirmed address marked for deletion (#436), hourly.
     const { startUnconfirmedWorker } = await import("./lib/unconfirmed-deletion");
     startUnconfirmedWorker();

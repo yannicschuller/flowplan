@@ -5,7 +5,8 @@
 // erledigten Aufgaben behalten" on (#547, off by default: then it goes as
 // well – most journals here switch it on); a really empty day goes to the
 // trash, never away for good, and comes back when its date is opened again.
-// A day a person moved to the trash stays there.
+// A day a person moved to the trash stays there. The daily run
+// (lib/journal-tidy.ts) tidies journals nobody opens by the same rule.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -19,6 +20,7 @@ const { command, bootstrap, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { htmlState } = await import("../lib/document-server");
 const { rollJournal, openJournalDay, ensureJournalDay } = await import("../lib/journal");
+const { tidyEmptyJournalDays, journalTidyRound, tidyCutoff } = await import("../lib/journal-tidy");
 
 async function account(name: string): Promise<Identity> {
   const uid = id();
@@ -185,4 +187,88 @@ test("the day in the person's time zone; without one, in any time zone; nothing 
   await act({ action: "journal.settings", pageId: off.jid, options: { completed: false } });
   await roll(off.jid, "2026-10-02", "UTC");
   assert.ok((await pageOf(off.day)).deleted_at, "the journal does not show the list");
+});
+
+// ---- The daily run (#547, lib/journal-tidy.ts) ----
+
+// Days made by a workflow ("An Journaltag anhängen") and never opened: the
+// newest first, then the older ones before it (made from the template
+// only) – no new day after them, so nothing has judged them yet.
+async function madeByWorkflow(name: string, ...dates: string[]) {
+  const jid = (await act({ action: "page.create", spaceId: space, title: `Journal ${name}`, kind: "journal" })).id as string;
+  const ids: Record<string, string> = {};
+  for (const date of [...dates].reverse()) ids[date] = (await ensureJournalDay(lena, await pageOf(jid), date, dates.at(-1)!)).dayId;
+  return { jid, ids };
+}
+const trashed = async (pid: string) => !!(await pageOf(pid)).deleted_at;
+
+test("the daily run: the cutoff is the day before the date that has begun everywhere (UTC−12)", () => {
+  // 11:59 UTC: the 13th has begun everywhere, the 14th not yet in UTC−12.
+  assert.equal(tidyCutoff(Date.parse("2026-11-14T11:59:00Z")), "2026-11-12");
+  assert.equal(tidyCutoff(Date.parse("2026-11-14T12:00:00Z")), "2026-11-13");
+});
+
+test("the daily run trashes empty days nobody opened, like the journal's own tidying", async () => {
+  const { jid, ids } = await madeByWorkflow("never opened", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06");
+  // Nothing judged them: all of them are still there.
+  assert.deepEqual(await datesOf(jid), ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"]);
+  // 13:00 UTC on the 6th: the 6th has begun everywhere, the 5th may be
+  // yesterday somewhere (a workflow may still append to it), the 6th today.
+  const result = await tidyEmptyJournalDays(Date.parse("2026-11-06T13:00:00Z"));
+  assert.ok(result.trashed >= 3);
+  assert.deepEqual(await datesOf(jid), ["2026-11-02 (trash)", "2026-11-03 (trash)", "2026-11-04 (trash)", "2026-11-05", "2026-11-06"]);
+  // Into the trash with the journal's own audit entry, by its creator –
+  // so opening the date brings the day back.
+  const entry = await one<{ actor_id: string; detail: string }>("SELECT actor_id,detail FROM audit WHERE action='journal.dayTrashed' AND resource_id=?", ids["2026-11-03"]);
+  assert.equal(entry?.actor_id, lena.id);
+  assert.equal(entry?.detail, (await pageOf(ids["2026-11-03"])).deleted_at);
+  const back = await openJournalDay(lena, await pageOf(jid), "2026-11-03", new Date().toISOString().slice(0, 10));
+  assert.deepEqual([back.dayId, back.changed], [ids["2026-11-03"], true]);
+  assert.equal(await trashed(ids["2026-11-03"]), false);
+});
+
+test("the daily run keeps days with content, restored ones, ones with tasks done and the newest days", async () => {
+  const { jid, ids } = await madeByWorkflow("kept", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13");
+  await setHtml(ids["2026-11-09"], "<p>Etwas Eigenes</p>");
+  // Trashed once by the run, then taken back out of the trash by a person.
+  await tidyEmptyJournalDays(Date.parse("2026-11-12T13:00:00Z"));
+  assert.deepEqual(await datesOf(jid), ["2026-11-09", "2026-11-10 (trash)", "2026-11-11", "2026-11-12", "2026-11-13"]);
+  await act({ action: "page.restore", pageId: ids["2026-11-10"] });
+  // "Tage mit erledigten Aufgaben behalten": the 11th had a task done.
+  const withTicks = await madeByWorkflow("kept completed", "2026-11-11", "2026-11-12");
+  await act({ action: "journal.settings", pageId: withTicks.jid, options: { keepCompleted: true } });
+  await tickedElsewhere("2026-11-11T12:00:00Z");
+  await tidyEmptyJournalDays(Date.parse("2026-11-15T13:00:00Z"));
+  assert.deepEqual(await datesOf(jid), ["2026-11-09", "2026-11-10", "2026-11-11 (trash)", "2026-11-12 (trash)", "2026-11-13 (trash)"]);
+  assert.equal(await trashed(withTicks.ids["2026-11-11"]), false, "tasks done that day keep it");
+});
+
+test("the daily run at the time zone boundary: the day before the date begun everywhere stays", async () => {
+  const { jid } = await madeByWorkflow("boundary", "2026-11-17", "2026-11-18", "2026-11-19");
+  // 11:59 UTC on the 20th: the 19th still today in UTC−12, the 18th yesterday.
+  await tidyEmptyJournalDays(Date.parse("2026-11-20T11:59:00Z"));
+  assert.deepEqual(await datesOf(jid), ["2026-11-17 (trash)", "2026-11-18", "2026-11-19"]);
+  // 12:00 UTC: the 20th has begun everywhere, the 18th is before yesterday.
+  await tidyEmptyJournalDays(Date.parse("2026-11-20T12:00:00Z"));
+  assert.deepEqual(await datesOf(jid), ["2026-11-17 (trash)", "2026-11-18 (trash)", "2026-11-19"]);
+});
+
+test("the daily run once a day, idempotent, and nothing while the instance is read-only", async () => {
+  const { jid, ids } = await madeByWorkflow("once", "2026-11-23", "2026-11-24", "2026-11-25");
+  const frozen = JSON.stringify({ readOnlyAt: Date.now() });
+  await run("INSERT INTO instance_settings(key,value) VALUES('instanceMove',?)", frozen);
+  assert.equal(await journalTidyRound(Date.parse("2026-11-26T13:00:00Z")), null);
+  assert.deepEqual(await datesOf(jid), ["2026-11-23", "2026-11-24", "2026-11-25"]);
+  await run("DELETE FROM instance_settings WHERE key='instanceMove'");
+  // Writing again: the day's run follows (it was not claimed while frozen).
+  const first = await journalTidyRound(Date.parse("2026-11-26T13:00:00Z"));
+  assert.ok(first && first.trashed >= 2);
+  assert.deepEqual(await datesOf(jid), ["2026-11-23 (trash)", "2026-11-24 (trash)", "2026-11-25"]);
+  const at = (await pageOf(ids["2026-11-23"])).deleted_at;
+  // The same day again: not due; run anyway: nothing changes.
+  assert.equal(await journalTidyRound(Date.parse("2026-11-26T20:00:00Z")), null);
+  const again = await tidyEmptyJournalDays(Date.parse("2026-11-26T20:00:00Z"));
+  assert.equal(again.trashed, 0);
+  assert.equal((await pageOf(ids["2026-11-23"])).deleted_at, at);
+  assert.equal((await all("SELECT 1 FROM audit WHERE action='journal.dayTrashed' AND resource_id=?", ids["2026-11-23"])).length, 1);
 });
