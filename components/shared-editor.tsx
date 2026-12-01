@@ -30,7 +30,7 @@ import {
 import { TextSelection } from "@tiptap/pm/state";
 import { SlashMenu, type SlashItem } from "./slash-menu";
 import { AlignMenu, HeadingMenu } from "./format-menus";
-import { listItemAt } from "@/lib/toolbar-format";
+import { canShiftText, pressTab } from "@/lib/block-indent";
 import { slashSections } from "@/lib/slash-commands";
 import { typedMenu } from "@/lib/mention-trigger";
 import { blockForInsert, emptyBlockNear } from "@/lib/document-blocks";
@@ -280,18 +280,20 @@ export default function SharedEditor({
       selector: ({ editor: e }) => (e ? ACTIVE.filter((name) => e.isActive(name)).join(" ") : ""),
     }) ?? "";
   const on = (name: string) => active.split(" ").includes(name);
-  // Indent and outdent while the caret is in a list or task item (#785), as
-  // the app's toolbar: the item nested into the one before, or lifted out.
-  const nesting =
+  // Indent and outdent, always shown (#785), as the app's toolbar: what Tab /
+  // ⇧Tab do at the selection (lib/block-indent.ts) – a list item nests into
+  // the one before or lifts out, other text takes a block indent; greyed out
+  // where the keys would move nothing.
+  const shiftable =
     useEditorState({
       editor,
-      selector: ({ editor: e }) => {
-        const item = e ? listItemAt(e.state) : null;
-        if (!e || !item) return "";
-        return `${item}:${e.can().sinkListItem(item) ? "i" : ""}${e.can().liftListItem(item) ? "o" : ""}`;
-      },
+      selector: ({ editor: e }) => (e?.isEditable ? `${canShiftText(e.state, false) ? "i" : ""}${canShiftText(e.state, true) ? "o" : ""}` : ""),
     }) ?? "";
-  const [nestItem, nestable = ""] = nesting.split(":");
+  const shiftText = (out: boolean) => {
+    if (!editor?.isEditable) return;
+    editor.commands.focus();
+    pressTab(editor.view, out);
+  };
   // The blocks a guest can add: those of the toolbar and the plain blocks
   // of the app's "/" menu (no pages, databases or AI here).
   const commands: SlashItem[] = [
@@ -399,8 +401,8 @@ export default function SharedEditor({
         {tool(t("Aufzählung", "Bulleted list"), <ListBullets />, () => chain()?.toggleBulletList().run(), on("bulletList"))}
         {tool(t("Nummerierte Liste", "Numbered list"), <ListNumbers />, () => chain()?.toggleOrderedList().run(), on("orderedList"))}
         {tool(t("Aufgabenliste", "Task list"), <CheckSquare />, () => chain()?.toggleTaskList().run(), on("taskList"))}
-        {nestItem && tool(t("Einrücken", "Indent"), <TextIndent />, () => chain()?.sinkListItem(nestItem).run(), false, !nestable.includes("i"))}
-        {nestItem && tool(t("Ausrücken", "Outdent"), <TextOutdent />, () => chain()?.liftListItem(nestItem).run(), false, !nestable.includes("o"))}
+        {tool(t("Einrücken", "Indent"), <TextIndent />, () => shiftText(false), false, !shiftable.includes("i"))}
+        {tool(t("Ausrücken", "Outdent"), <TextOutdent />, () => shiftText(true), false, !shiftable.includes("o"))}
         <AlignMenu editor={editor} />
         <span className="toolbar-separator" />
         {tool(t("Inline-Formel", "Inline formula"), <FunctionIcon />, () => setMath({ type: "mathInline", expression: "" }))}

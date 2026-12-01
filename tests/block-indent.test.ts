@@ -99,6 +99,19 @@ test("several items at once: a selection over them sinks them together", () => {
   editor.destroy();
 });
 
+test("several paragraphs at once: the toolbar's indent takes them all, as Tab does (#785)", () => {
+  const editor = editorWith("<p>first</p><h2>second</h2><p>third</p>");
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at(editor.state.doc, "first"), at(editor.state.doc, "second"))));
+  assert.ok(canShiftText(editor.state, false));
+  assert.ok(!canShiftText(editor.state, true), "nothing indented yet: outdent greyed out");
+  pressTab(editor.view, false);
+  const indents: string[] = [];
+  editor.state.doc.forEach((node) => indents.push(`${node.textContent}:${Number(node.attrs.indent) || 0}`));
+  assert.deepEqual(indents, ["first:1", "second:1", "third:0"]);
+  assert.ok(canShiftText(editor.state, true));
+  editor.destroy();
+});
+
 test("chosen blocks: the check covers their text, as Tab on chosen blocks does", () => {
   const editor = editorWith("<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><pre><code>x</code></pre><p>p</p>");
   const blocks = documentBlocks(editor.state.doc);

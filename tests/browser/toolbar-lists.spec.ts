@@ -4,7 +4,9 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 // toolbar is the only way to them (no Tab key, no text menu). One "Liste"
 // button with a menu of the three lists (the task list button of its own
 // moved into it), its icon the list at the caret; "Einrücken" and
-// "Ausrücken" right after it, only while the caret is in a list item.
+// "Ausrücken" right after it, always (what Tab / Shift+Tab do at the caret:
+// a list item nests, text takes a block indent), disabled where nothing
+// would move – the toolbar keeps its layout in and out of lists.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function openDocument(page: Page, html: string) {
@@ -26,7 +28,7 @@ async function openDocument(page: Page, html: string) {
   return { command, doc, editor };
 }
 
-test("one list button with a menu, indent and outdent in list items (#785)", async ({ page }, info) => {
+test("one list button with a menu, indent and outdent next to it (#785)", async ({ page }, info) => {
   test.setTimeout(120_000);
   const touch = info.project.name === "mobile";
   const press = (target: Locator) => (touch ? target.tap() : target.click());
@@ -41,10 +43,14 @@ test("one list button with a menu, indent and outdent in list items (#785)", asy
     await expect(list).toHaveAttribute("aria-label", "Liste");
     await expect(list).toHaveAttribute("aria-haspopup", "menu");
     // The task list is in the menu, not a button of its own; indent and
-    // outdent only in a list.
+    // outdent in text too (a block indent), right after the list button.
     await expect(bar.getByRole("button", { name: "Aufgabenliste", exact: true })).toHaveCount(0);
-    await expect(indent).toHaveCount(0);
-    await expect(outdent).toHaveCount(0);
+    await expect(indent).toBeEnabled();
+    await expect(outdent).toBeDisabled();
+    const names = () => bar.evaluate((el) => [...el.children].map((c) => c.getAttribute("aria-label") || c.getAttribute("title") || ""));
+    const atList = (all: string[]) => all.slice(all.findIndex((n) => n.startsWith("Liste")), all.findIndex((n) => n.startsWith("Liste")) + 3);
+    expect(atList(await names())).toEqual(["Liste", "Einrücken", "Ausrücken"]);
+    const outside = (await names()).length;
 
     // The menu: the three lists, with their keys on a desktop.
     const menu = page.getByRole("menu", { name: "Liste" });
@@ -61,7 +67,7 @@ test("one list button with a menu, indent and outdent in list items (#785)", asy
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
 
-    // A bulleted list: the button shows it, indent and outdent appear.
+    // A bulleted list: the button shows it, nothing else moves.
     await choose("Aufzählung");
     await expect(editor.locator("ul:not([data-type]) > li", { hasText: "Eins" })).toHaveCount(1);
     await expect(list).toHaveAttribute("aria-label", "Liste: Aufzählung");
@@ -70,13 +76,14 @@ test("one list button with a menu, indent and outdent in list items (#785)", asy
     // The first item has nothing to nest into.
     await expect(indent).toBeDisabled();
     await expect(outdent).toBeEnabled();
-    // Right after the list button.
-    const names = await bar.evaluate((el) => [...el.children].map((c) => c.getAttribute("aria-label") || c.getAttribute("title") || ""));
-    expect(names.slice(names.indexOf("Liste: Aufzählung"), names.indexOf("Liste: Aufzählung") + 3)).toEqual(["Liste: Aufzählung", "Einrücken", "Ausrücken"]);
+    // Right after the list button, as outside the list.
+    expect(atList(await names())).toEqual(["Liste: Aufzählung", "Einrücken", "Ausrücken"]);
+    expect((await names()).length).toBe(outside);
 
     // "Zwei" into the list too, then nested under "Eins" and back.
     await press(editor.locator("p", { hasText: "Zwei" }));
-    await expect(indent).toHaveCount(0);
+    await expect(indent).toBeEnabled();
+    await expect(outdent).toBeDisabled();
     await choose("Aufzählung");
     await expect(editor.locator("ul:not([data-type]) > li")).toHaveCount(2);
     await expect(indent).toBeEnabled();
@@ -104,12 +111,16 @@ test("one list button with a menu, indent and outdent in list items (#785)", asy
     await expect(editor.locator("li", { hasText: "Zwei" })).toHaveCount(0);
     await expect(editor.locator('ul[data-type="taskList"] > li', { hasText: "Eins" })).toHaveCount(1);
     await expect(list).toHaveAttribute("aria-label", "Liste");
-    await expect(indent).toHaveCount(0);
+    await expect(indent).toBeVisible();
 
-    // Out of the list: the buttons go.
+    // Out of the list: the buttons stay, indenting the paragraph.
     await press(editor.locator("p", { hasText: "Danach" }));
-    await expect(indent).toHaveCount(0);
-    await expect(outdent).toHaveCount(0);
+    await expect(outdent).toBeDisabled();
+    await press(indent);
+    await expect(editor.locator("p", { hasText: "Danach" })).toHaveAttribute("data-indent", "1");
+    await press(outdent);
+    await expect(editor.locator("p", { hasText: "Danach" })).not.toHaveAttribute("data-indent", /./);
+    expect((await names()).length).toBe(outside);
 
     if (!touch) {
       // The keys open the menu; arrows and Enter choose.

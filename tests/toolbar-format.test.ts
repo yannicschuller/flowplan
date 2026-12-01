@@ -13,7 +13,7 @@ for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "El
   if (!(key in g)) g[key] = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
 }
 const { documentExtensions } = await import("../lib/document-schema");
-const { alignmentAt, blockStyleAt, blockStyleShort, blockStyleShortcut, inListItem, listItemAt, listKindAt, ALIGNMENTS, ALIGN_SHORTCUTS, BLOCK_STYLES, LIST_KINDS, LIST_SHORTCUTS } = await import("../lib/toolbar-format");
+const { alignmentAt, blockStyleAt, blockStyleShort, blockStyleShortcut, listKindAt, ALIGNMENTS, ALIGN_SHORTCUTS, BLOCK_STYLES, LIST_KINDS, LIST_SHORTCUTS } = await import("../lib/toolbar-format");
 const schema = getSchema(documentExtensions);
 
 function state(html: string, text: string) {
@@ -75,17 +75,6 @@ test("the list at the caret (#785): the innermost one, null outside lists", () =
   assert.equal(listKindAt(state('<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Aufgabe</p></li></ul>', "Aufgabe")), "taskList");
   assert.equal(listKindAt(state("<ul><li><p>Außen</p><ol><li><p>Innen</p></li></ol></li></ul>", "Innen")), "orderedList");
   assert.equal(listKindAt(state("<ul><li><p>Außen</p><ol><li><p>Innen</p></li></ol></li></ul>", "Außen")), "bulletList");
-});
-
-test("indent and outdent show in list and task items only (#785)", () => {
-  assert.equal(inListItem(state("<p>Text</p>", "Text")), false);
-  assert.equal(inListItem(state("<h2>Titel</h2>", "Titel")), false);
-  assert.equal(inListItem(state("<ul><li><p>Punkt</p></li></ul>", "Punkt")), true);
-  assert.equal(inListItem(state("<ol><li><p>Erstens</p></li></ol>", "Erstens")), true);
-  assert.equal(inListItem(state('<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Aufgabe</p></li></ul>', "Aufgabe")), true);
-  assert.equal(listItemAt(state('<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Aufgabe</p></li></ul>', "Aufgabe")), "taskItem");
-  assert.equal(listItemAt(state("<ol><li><p>Erstens</p></li></ol>", "Erstens")), "listItem");
-  assert.equal(listItemAt(state("<p>Text</p>", "Text")), null);
 });
 
 test("the list kinds with the editor's keys", () => {

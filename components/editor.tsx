@@ -234,7 +234,6 @@ import {
 } from "@phosphor-icons/react";
 import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
-import { inListItem } from "@/lib/toolbar-format";
 import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
@@ -2965,17 +2964,15 @@ export default function DocumentEditor({
     editor,
     selector: ({ editor: current }) => (current?.isActive("codeBlock") ? "block" : current?.isActive("code") ? "on" : "off"),
   });
-  // Whether the toolbar's indent and outdent apply at the selection (only
-  // worked out while the toolbar shows them: in a list or task item, #785).
+  // Whether the toolbar's indent and outdent would move anything at the
+  // selection (only worked out while the toolbar shows them). They are
+  // always shown (#785): in a list they nest the item, elsewhere they indent
+  // the block, as Tab / ⇧Tab – greyed out where the keys would do nothing.
   const shiftShown = !layout.hidden.includes("indent") || !layout.hidden.includes("outdent");
-  const listItemHere = useEditorState({
-    editor,
-    selector: ({ editor: current }) => shiftShown && !!current && inListItem(current.state),
-  });
   const shiftable = useEditorState({
     editor,
     selector: ({ editor: current }) => {
-      if (!shiftShown || !current?.isEditable || !inListItem(current.state)) return "";
+      if (!shiftShown || !current?.isEditable) return "";
       return `${canShiftText(current.state, false) ? "i" : ""}${canShiftText(current.state, true) ? "o" : ""}`;
     },
   });
@@ -3602,15 +3599,11 @@ export default function DocumentEditor({
                     ? !!editor && selectedMediaWidth !== null
                     : item === "taskDue"
                       ? !!editor?.isActive("taskItem")
-                      : item === "indent" || item === "outdent"
-                        ? // In a list or task item only (#785): there they
-                          // nest it; Tab and the block menu indent text.
-                          !!listItemHere
-                        : item === "cloze"
-                          ? !hiddenModules.includes("flashcards")
-                          : item === "comment"
-                            ? commentsShown
-                            : true;
+                      : item === "cloze"
+                        ? !hiddenModules.includes("flashcards")
+                        : item === "comment"
+                          ? commentsShown
+                          : true;
               // A group: one button opening a menu of its buttons.
               const chain = () => editor?.chain().focus();
               const grouped: Record<GroupableButton, Omit<ToolbarGroupEntry, "key">> = {

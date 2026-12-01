@@ -219,10 +219,10 @@ export const DEFAULT_TOOLBAR_ORDER: ToolbarEntry[] = [
 // The list menu (#785, "Liste": bulleted, numbered and task list in one
 // button, components/format-menus.tsx) came after that and is shown; the
 // task list button of its own moved into it and is hidden by default.
-// Indent and outdent are shown since then, right after it – but only
-// while the caret is in a list or task item (components/editor.tsx
-// `applies`), where they nest it; Tab and the block menu indent text.
-// A layout stored before the list menu gets it at its place, shown, and is
+// Indent and outdent are shown since then, right after it, always (#785
+// follow-up): what Tab / ⇧Tab do at the caret – in a list they nest the
+// item, elsewhere they indent the block – greyed out where nothing would
+// move, so the toolbar keeps its layout. A layout stored before the list menu gets it at its place, shown, and is
 // moved along once (parsedToolbarLayout): a task list button of its own
 // is hidden (its menu has it) and indent and outdent, hidden by the old
 // default, are shown.

@@ -59,8 +59,6 @@ export const LIST_SHORTCUTS: Record<ListKind, string> = {
   orderedList: "Mod+Shift+7",
   taskList: "Mod+Shift+9",
 };
-const LIST_ITEMS = ["listItem", "taskItem"] as const;
-export type ListItemType = (typeof LIST_ITEMS)[number];
 
 // The innermost list around the caret, or null outside lists.
 export function listKindAt(state: EditorState): ListKind | null {
@@ -71,15 +69,3 @@ export function listKindAt(state: EditorState): ListKind | null {
   }
   return null;
 }
-
-// The innermost list or task item around the caret, or null: where the
-// toolbar shows indent and outdent (#785), and what they nest.
-export function listItemAt(state: EditorState): ListItemType | null {
-  const { $from } = state.selection;
-  for (let d = $from.depth; d > 0; d--) {
-    const name = $from.node(d).type.name;
-    if ((LIST_ITEMS as readonly string[]).includes(name)) return name as ListItemType;
-  }
-  return null;
-}
-export const inListItem = (state: EditorState) => listItemAt(state) !== null;

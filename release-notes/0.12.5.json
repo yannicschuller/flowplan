@@ -1,0 +1,11 @@
+{
+  "improvements": [
+    {
+      "de": "Einrücken und Ausrücken stehen jetzt immer neben „Liste“ in der Formatierungsleiste und tun, was Tab und Umschalt+Tab dort tun: in Listen verschachteln, sonst den Absatz einrücken. Wo sich nichts bewegt, sind sie ausgegraut – die Leiste springt nicht mehr.",
+      "en": "Indent and Outdent now always sit next to “List” in the formatting toolbar and do what Tab and Shift+Tab do there: nest in lists, indent the paragraph elsewhere. Where nothing would move they are greyed out – the toolbar no longer jumps.",
+      "issues": [
+        785
+      ]
+    }
+  ]
+}
