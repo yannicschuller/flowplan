@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 143;
+export const SCHEMA_VERSION = 144;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1724,6 +1724,9 @@ function migrate(d: DatabaseSync) {
   // Schema 143 – reports of content on public pages ("Inhalt melden",
   // lib/content-reports.ts).
   migrateContentReports(d);
+  // Schema 144 – why an account is disabled: dormant after a time without
+  // sign-in, or locked by an administrator (lib/dormant-accounts.ts).
+  migrateDisabledReason(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1744,6 +1747,18 @@ function migrate(d: DatabaseSync) {
 function migrateErrorDigest(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS error_digest_state(signature TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,last_digest_at INTEGER,reported_at INTEGER,issue_url TEXT,muted_until INTEGER);
     CREATE INDEX IF NOT EXISTS error_digest_state_last ON error_digest_state(last_seen);`);
+}
+// Schema 144 – users.disabled_reason (lib/dormant-accounts.ts): 'inactive'
+// for an account the inactivity check disabled (it rests and its owner can
+// wake it up with a sign-in and an e-mail link), 'admin' for one an
+// administrator, SCIM, the directory or a report locked (only an
+// administrator enables it). NULL with disabled=1 counts as locked: the
+// data step "disabled-reason-144" (lib/data-steps.ts) marks the accounts
+// disabled before as 'admin', so nothing locked on purpose is reopened. An
+// older version would ignore the reason, hence the number.
+function migrateDisabledReason(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "disabled_reason"))
+    d.exec("ALTER TABLE users ADD COLUMN disabled_reason TEXT");
 }
 // Schema 143 – content_reports (lib/content-reports.ts): what visitors
 // reported about a published or shared page, a shared record or a public

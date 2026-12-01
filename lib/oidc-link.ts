@@ -4,7 +4,8 @@
 // decisions are here.
 //
 // 1. An account provisioned over SCIM is claimed (lib/scim.ts).
-// 2. A known identity: its account (disabled ones are refused).
+// 2. A known identity: its account (locked ones are refused, dormant ones
+//    wake up – lib/dormant-accounts.ts).
 // 3. An unknown identity whose address the provider verified
 //    (email_verified === true) and which matches exactly one account that
 //    can prove itself (lib/identities.ts linkCandidate): nothing is created
@@ -23,6 +24,7 @@ import { isLocalAccount, passkeyLogin, passwordLogin } from "./local-auth";
 import { ldapPasswordLogin } from "./ldap-auth";
 import { afterPasskey, afterPassword, completeSignIn } from "./two-factor";
 import { translate, type Locale } from "./i18n";
+import { wakeByProvider } from "./dormant-accounts";
 
 export type OidcProfile = {
   issuer: string;
@@ -48,7 +50,9 @@ export async function knownAccount(p: OidcProfile, locale: Locale) {
   if (!userId) return null;
   const user = await one<{ disabled: number }>("SELECT disabled FROM users WHERE id=?", userId);
   if (!user) return null;
-  if (user.disabled) throw disabledError(locale);
+  // The provider vouches for the person: a dormant account is active again
+  // (lib/dormant-accounts.ts); a locked one stays locked.
+  if (user.disabled && !(await wakeByProvider(userId, "sso"))) throw disabledError(locale);
   // SSO accounts take name and address from the provider; an account with
   // e-mail and password keeps its own (it was linked, #101). The address is
   // written together with whether the provider vouches for it, so no request
@@ -220,7 +224,8 @@ export async function completePendingLink(row: PendingRow, provenUserId: string,
     throw new HttpError(403, translate(locale)("Das gehört zu einem anderen Konto.", "That belongs to another account."));
   }
   const user = await one<{ disabled: number }>("SELECT disabled FROM users WHERE id=?", row.user_id);
-  if (!user || user.disabled) throw disabledError(locale);
+  // Proven and vouched for by the provider: a dormant account wakes up.
+  if (!user || (user.disabled && !(await wakeByProvider(row.user_id, "sso")))) throw disabledError(locale);
   await transaction(async () => {
     await attachIdentity(row.user_id, row.issuer, row.subject, row.email, locale);
     await run("DELETE FROM oidc_pending_links WHERE id=? OR (issuer=? AND subject=?)", row.id, row.issuer, row.subject);

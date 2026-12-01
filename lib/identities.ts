@@ -24,6 +24,7 @@ import { HttpError } from "./auth";
 import { securityEvent } from "./security-events";
 import { translate, type Locale } from "./i18n";
 import { proxyAuthConfig } from "./proxy-auth-config";
+import { lockedOut } from "./dormant-accounts";
 
 export type IdentityRow = { id: string; user_id: string; provider: string; issuer: string; subject: string; email: string; created_at: number; last_used_at: number | null };
 export const subjectKey = (issuer: string, subject: string) => `${issuer}|${subject}`;
@@ -192,12 +193,13 @@ export async function removePassword(userId: string, locale: Locale) {
 
 // The one account a first SSO sign-in may be connected to: its address is
 // the verified one, and it can prove itself (password, LDAP or passkey).
-// Several matches, a disabled account or none: no offer.
+// Several matches, a locked account or none: no offer (a dormant one is
+// offered – proven, it wakes up, lib/dormant-accounts.ts).
 export async function linkCandidate(email: string) {
   const address = email.trim();
   if (!address) return null;
-  const rows = await all<{ id: string; disabled: number }>(
-    `SELECT DISTINCT u.id,u.disabled FROM users u
+  const rows = await all<{ id: string; disabled: number; disabled_reason: string | null }>(
+    `SELECT DISTINCT u.id,u.disabled,u.disabled_reason FROM users u
        LEFT JOIN local_accounts a ON a.user_id=u.id
        WHERE u.demo_until IS NULL AND u.subject NOT LIKE 'deleted:%' AND u.subject<>'local-development'
          AND ((a.user_id IS NOT NULL AND lower(a.email)=lower(?) AND (a.password_hash<>'' OR EXISTS(SELECT 1 FROM passkeys p WHERE p.user_id=u.id)))
@@ -205,5 +207,5 @@ export async function linkCandidate(email: string) {
     address,
     address,
   );
-  return rows.length === 1 && !rows[0].disabled ? rows[0].id : null;
+  return rows.length === 1 && !lockedOut(rows[0]) ? rows[0].id : null;
 }

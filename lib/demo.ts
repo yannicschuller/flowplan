@@ -157,7 +157,7 @@ export async function endDemo(userId: string) {
       await run("DELETE FROM users WHERE id=?", userId);
     } catch {
       // Still referenced somewhere: lock it for good instead.
-      await run("UPDATE users SET disabled=1,demo_until=NULL,name='Demo (beendet)' WHERE id=?", userId);
+      await run("UPDATE users SET disabled=1,disabled_reason='admin',demo_until=NULL,name='Demo (beendet)' WHERE id=?", userId);
     }
   });
   return true;

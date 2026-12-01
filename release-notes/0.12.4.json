@@ -93,6 +93,10 @@
     {
       "de": "Inhalt melden: Unter veröffentlichten und geteilten Seiten und öffentlichen Formularen können Besucher ohne Konto Inhalte melden. Admins entscheiden unter Einstellungen → Instanz → Meldungen – Veröffentlichung beenden, Konto sperren oder abweisen; Betroffene bekommen automatisch eine Begründung.",
       "en": "Report content: visitors without an account can report content under published and shared pages and public forms. Admins decide under Settings → Instance → Reports – end the publication, suspend the account or dismiss; everyone involved gets a statement automatically."
+    },
+    {
+      "de": "Ruhende Konten: Wer sich lange nicht angemeldet hat, meldet sich einfach an und bestätigt den Link aus der E-Mail – das Konto ist wieder aktiv. Die E-Mails vor dem Löschen haben einen Link „Konto behalten“; von Admins gesperrte Konten bleiben gesperrt.",
+      "en": "Dormant accounts: after a long time without signing in, just sign in and confirm the link we e-mail you – the account is active again. The e-mails before a deletion have a Keep account link; accounts locked by admins stay locked."
     }
   ],
   "fixes": [

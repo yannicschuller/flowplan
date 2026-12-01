@@ -77,14 +77,16 @@ const FIRST_DIR: Record<SortKey, Sort["dir"]> = { name: "asc", status: "asc", wo
 // accounts automatically after its own number of days).
 const INACTIVE_DAYS = 30;
 const DAY = 86_400_000;
-type State = { key: "active" | "inactive" | "disabled"; days: number };
+// dormant: disabled by the inactivity check, its owner can wake it up
+// (lib/dormant-accounts.ts); otherwise a disabled account is locked.
+type State = { key: "active" | "inactive" | "disabled"; days: number; dormant?: boolean };
 
 const createdAt = (u: User) => Date.parse(u.created_at.includes("T") ? u.created_at : `${u.created_at.replace(" ", "T")}Z`);
 // The state of one account, as a badge.
 function stateOf(u: User, now: number): State {
   const last = u.last_login_at ?? createdAt(u);
   const days = Number.isFinite(last) ? Math.floor((now - last) / DAY) : 0;
-  if (u.disabled) return { key: "disabled", days };
+  if (u.disabled) return { key: "disabled", days, dormant: u.disabled_reason === "inactive" };
   return { key: days >= INACTIVE_DAYS ? "inactive" : "active", days };
 }
 const dateText = (ms: number) => (Number.isFinite(ms) ? new Date(ms).toLocaleDateString(LOCALE_TAG, { day: "2-digit", month: "2-digit", year: "numeric" }) : "–");
@@ -99,6 +101,10 @@ const sizeText = (bytes: number) =>
         : mbText(bytes);
 const limitText = (mb: number) => (mb ? sizeText(mb * 1024 * 1024) : "∞");
 
+// A notification's link to one account (lib/dormant-accounts.ts):
+// #settings/instance/users/user/<id>.
+const linkedUser = () => (typeof location === "undefined" ? null : (/\/users\/user\/([\w-]+)$/.exec(location.hash)?.[1] ?? null));
+
 export default function UsersSection() {
   const t = useT();
   const { data, mutate, load, act, onError } = useAdminData();
@@ -108,7 +114,7 @@ export default function UsersSection() {
     [page, setPage] = useState(1),
     [perPage, setPerPage] = useState(25),
     [selected, setSelected] = useState<Set<string>>(new Set()),
-    [open, setOpen] = useState<string | null>(null),
+    [open, setOpen] = useState<string | null>(linkedUser),
     [bulk, setBulk] = useState(false),
     [creating, setCreating] = useState(false),
     // "Zur Löschung vormerken …" (#436): the accounts the dialog is for.
@@ -116,6 +122,13 @@ export default function UsersSection() {
   const now = useMemo(() => Date.now(), [data]);
   const live = useLiveActivity();
   const scroll = useEdgeShadows();
+  // Opened from a notification's link to one account: the search finds it.
+  const loaded = !!data;
+  useEffect(() => {
+    const u = loaded && open === linkedUser() ? data?.users.find((x) => x.id === open) : null;
+    if (u) setQuery(u.email || u.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
   if (!data) return <AdminLoading />;
   // The live times (every 30 s) over the ones the page was loaded with.
   const activityOf = (u: User): Activity => live.users.get(u.id) ?? { openAt: u.last_open_at ?? null, activeAt: u.last_active_at ?? null };
@@ -843,10 +856,10 @@ function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => 
 
 function StateBadge({ state }: { state: State }) {
   const t = useT();
-  const tone: Tone = state.key === "disabled" ? "error" : state.key === "inactive" ? "off" : "ok";
+  const tone: Tone = state.dormant ? "warn" : state.key === "disabled" ? "error" : state.key === "inactive" ? "off" : "ok";
   return (
     <StatusBadge tone={tone}>
-      {state.key === "disabled" ? t("Deaktiviert", "Disabled") : state.key === "inactive" ? t(`Inaktiv · ${state.days} T.`, `Inactive · ${state.days} d`) : t("Aktiv", "Active")}
+      {state.dormant ? t("Ruht (inaktiv)", "Dormant (inactive)") : state.key === "disabled" ? t("Gesperrt", "Locked") : state.key === "inactive" ? t(`Inaktiv · ${state.days} T.`, `Inactive · ${state.days} d`) : t("Aktiv", "Active")}
     </StatusBadge>
   );
 }

@@ -23,6 +23,9 @@ export const securityKinds = {
   "account.token_revoked": { severity: "info", de: "API-Token widerrufen", en: "API token revoked" },
   "account.messenger_added": { severity: "info", de: "Chat-App verbunden", en: "Chat app connected" },
   "account.messenger_removed": { severity: "info", de: "Chat-App getrennt", en: "Chat app disconnected" },
+  // A dormant account woken up (lib/dormant-accounts.ts): by the e-mail
+  // link after a sign-in, the "Konto behalten" link or the identity provider.
+  "account.reactivated": { severity: "info", de: "Ruhendes Konto reaktiviert", en: "Dormant account reactivated" },
   "account.deleted": { severity: "warn", de: "Konto gelöscht", en: "Account deleted" },
   // Sign-in identities (lib/identities.ts, #101).
   "account.sso_linked": { severity: "warn", de: "SSO-Konto verbunden", en: "SSO identity connected" },

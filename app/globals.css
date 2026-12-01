@@ -23772,6 +23772,11 @@ h3 .block-reactions {
   font-size: 13px;
   text-align: left;
 }
+/* A dormant account without e-mail (lib/dormant-accounts.ts): "Reaktivierung beantragen". */
+.login-notice .login-request {
+  display: flex;
+  margin-top: 8px;
+}
 /* Plain http (components/plain-http-note.tsx): one quiet note, no alarm. */
 .login-card .login-http-note {
   display: flex;

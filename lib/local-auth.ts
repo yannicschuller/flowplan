@@ -29,6 +29,7 @@ import { loopbackHost, plainHttpInstance } from "./instance-https";
 import { mailConfig, queueLinkMail } from "./mail";
 import type { User } from "./types";
 import { allow } from "./action-limits";
+import { lockedOut } from "./dormant-accounts";
 import { addressKey } from "./client-address";
 import { recordOpsEvent } from "./ops-events";
 import { blockedAddress, securityEvent } from "./security-events";
@@ -90,8 +91,8 @@ const accountOf = async (userId: string) => await one<Account>("SELECT * FROM lo
 // The address ignoring case (SQLite: COLLATE NOCASE as the column's
 // unique key; Postgres: lower() on both sides, a unique index on lower(email)).
 const accountByEmail = (email: string) =>
-  db.one<Account & { disabled: number }>(
-    `SELECT a.*,u.disabled FROM local_accounts a JOIN users u ON u.id=a.user_id WHERE ${db.dialect.ieq("a.email")}`,
+  db.one<Account & { disabled: number; disabled_reason: string | null }>(
+    `SELECT a.*,u.disabled,u.disabled_reason FROM local_accounts a JOIN users u ON u.id=a.user_id WHERE ${db.dialect.ieq("a.email")}`,
     email.trim(),
   );
 
@@ -492,7 +493,9 @@ export async function passwordLogin(input: unknown, address: string, locale: Loc
   } finally {
     await attempt.end();
   }
-  if (account.disabled) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  // A dormant account goes on: the sign-in then sends its reactivation link
+  // instead of a session (lib/dormant-accounts.ts). A locked one stops here.
+  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
   if (awaitsConfirmation(account)) {
     const user = await db.one<User>("SELECT * FROM users WHERE id=?", account.user_id);
     if (user && !(await recentlySent(account.user_id))) await sendVerification(user, locale);
@@ -663,7 +666,7 @@ export async function requestPasswordReset(input: unknown, locale: Locale, addre
   const account = await accountByEmail(email);
   // One link per address every few minutes: more would flood the inbox and
   // keep replacing the link. The answer stays the same either way.
-  if (account && !account.disabled && allow(`reset:${email.toLowerCase()}`, 1, 5 * 60_000)) {
+  if (account && !lockedOut(account) && allow(`reset:${email.toLowerCase()}`, 1, 5 * 60_000)) {
     const url = `${appUrl().replace(/\/$/, "")}/reset?token=${await issueToken(account.user_id, "reset")}`;
     await queueLinkMail({
       to: account.email,
@@ -921,8 +924,8 @@ export async function passkeyLogin(token: string | undefined, input: unknown, ad
   } finally {
     await attempt.end();
   }
-  const account = await one<{ disabled: number }>("SELECT disabled FROM users WHERE id=?", passkey.user_id);
-  if (!account || account.disabled) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  const account = await one<{ disabled: number; disabled_reason: string | null }>("SELECT disabled,disabled_reason FROM users WHERE id=?", passkey.user_id);
+  if (lockedOut(account)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
   return { userId: passkey.user_id, groups: await localGroups(passkey.user_id) };
 }
 

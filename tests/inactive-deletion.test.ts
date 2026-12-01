@@ -101,13 +101,14 @@ test("inactive accounts get two e-mails, then go – unless they come back", asy
   );
 });
 
-test("a blocked account is told to ask the admins; enabling it keeps it", async () => {
+test("a locked account is told to ask the admins; enabling it keeps it", async () => {
   const blocked = await account("Ida", 200);
-  await run("UPDATE users SET disabled=1 WHERE id=?", blocked);
+  await run("UPDATE users SET disabled=1,disabled_reason='admin' WHERE id=?", blocked);
   await deleteInactiveAccounts(T);
   const mail = (await mails()).at(-1)!;
   assert.equal(mail.recipient, "ida@example.test");
-  assert.match(mail.text, /wegen Inaktivität gesperrt/);
+  assert.match(mail.text, /Dein Konto ist gesperrt\. Wenn du es behalten möchtest, wende dich/);
+  assert.doesNotMatch(mail.text, /reactivate\?token=/, "no keep link for a locked account");
   await setUserDisabled(blocked, false);
   assert.equal(
     (await one<{ due: number | null }>(
