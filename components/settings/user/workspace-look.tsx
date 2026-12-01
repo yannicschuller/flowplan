@@ -2,10 +2,11 @@
 // Settings → Arbeitsbereich → Erscheinungsbild (#196): the workspace's
 // accent colour, the logo's colour (#591), background tint and typefaces, with a preview in light and
 // dark, and the faces its owners uploaded. Owners change it; everyone sees
-// it (each person may choose Flowplan's own look in Darstellung & Sprache).
+// it (each person may choose Flowplan's own look or their own colours in
+// Darstellung & Sprache, #796; the pickers are shared: ./look-pickers.tsx).
 // No custom CSS: lib/workspace-theme.ts says why.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ArrowCounterClockwise, Check, Info, Palette, TextAa, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, Check, Palette, TextAa, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
@@ -14,17 +15,14 @@ import { ColorPicker } from "../../ink/color-picker";
 import { api } from "../../ui";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import {
-  BACKGROUND_PRESETS,
   DEFAULT_LOGO,
   appFontUrl,
   backgroundPreset,
-  derivePalette,
   fontFaceRule,
   logoColorOf,
   logoColors,
   normalizeTheme,
   themeVariables,
-  type BackgroundId,
   type Mode,
   type ThemeFont,
   type WorkspaceLook,
@@ -34,9 +32,8 @@ import { BUNDLED_FONTS, CUSTOM_PREFIX, DEFAULT_FONTS, FONT_SLOTS, SYSTEM_FONT, b
 import { useUserSettings } from "../user-context";
 import { PublishButton } from "../../marketplace";
 import { BrandMark } from "../../brand-mark";
+import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
 
-// A few accents to start from; any other colour through the picker.
-const SWATCHES = ["#3b3fd8", "#2563eb", "#0e7490", "#0f766e", "#15803d", "#a16207", "#c2410c", "#be123c", "#be185d", "#7c3aed", "#475569"];
 // Flowplan's own colours (app/globals.css), for the preview of the default.
 const DEFAULT_COLOURS: Record<Mode, { text: string; muted: string; blue: string; blueLight: string; onAccent: string }> = {
   light: { text: "#1d1c22", muted: "#6f6b78", blue: "#3b3fd8", blueLight: "#ecebfc", onAccent: "#ffffff" },
@@ -52,7 +49,6 @@ export default function WorkspaceLookSection() {
   const [look, setLook] = useState<WorkspaceLook>(boot.look ?? { theme: null, fonts: [] });
   const [draft, setDraft] = useState<WorkspaceTheme>(boot.look?.theme ?? {});
   const [busy, setBusy] = useState(false);
-  const [customOpen, setCustomOpen] = useState(false);
   // The app's callbacks may change identity on every render.
   const errorRef = useRef(onError);
   errorRef.current = onError;
@@ -85,10 +81,6 @@ export default function WorkspaceLookSection() {
   };
   const setFont = (slot: FontSlot, value: string) => setDraft((d) => ({ ...d, fonts: { ...d.fonts, [slot]: value || undefined } }));
   const accent = draft.accent ?? null;
-  const palettes = useMemo(
-    () => (accent ? { light: derivePalette(accent, "light", draft.background), dark: derivePalette(accent, "dark", draft.background) } : null),
-    [accent, draft.background],
-  );
   // The faces the choices are shown in: downloaded only when shown.
   const faces = useMemo(
     () =>
@@ -113,10 +105,13 @@ export default function WorkspaceLookSection() {
         description={
           owner
             ? t(
-                "Gilt für alle in diesem Arbeitsbereich, für seine veröffentlichten Seiten und Formulare. Hell oder dunkel wählt jede Person selbst, und jede kann für sich Flowplans eigene Darstellung wählen.",
-                "Applies to everyone in this workspace and to its published pages and forms. Light or dark stays each person's choice, and anyone can choose Flowplan's own look for themselves.",
+                "Gilt für alle in diesem Arbeitsbereich, für seine veröffentlichten Seiten und Formulare. Hell oder dunkel wählt jede Person selbst, und jede kann für sich Flowplans eigene Darstellung oder eigene Farben wählen.",
+                "Applies to everyone in this workspace and to its published pages and forms. Light or dark stays each person's choice, and anyone can choose Flowplan's own look or their own colours for themselves.",
               )
-            : t("Nur Eigentümer ändern das Erscheinungsbild. Für dich selbst kannst du unter Darstellung & Sprache Flowplans eigene Darstellung wählen.", "Only owners change the appearance. For yourself, you can choose Flowplan's own look under Appearance & language.")
+            : t(
+                "Nur Eigentümer ändern das Erscheinungsbild. Für dich selbst kannst du unter Darstellung & Sprache Flowplans eigene Darstellung oder eigene Farben wählen.",
+                "Only owners change the appearance. For yourself, you can choose Flowplan's own look or your own colours under Appearance & language.",
+              )
         }
         actions={
           owner && (
@@ -131,98 +126,11 @@ export default function WorkspaceLookSection() {
           <LookPreview theme={draft} fonts={look.fonts} mode="dark" label={t("Dunkel", "Dark")} />
         </div>
         <SettingRow label={t("Akzentfarbe", "Accent colour")} description={t("Für Links, Schaltflächen, Auswahl und Markierungen.", "For links, buttons, selections and highlights.")} wide>
-          <div className="look-accent">
-            <div className="look-swatches" role="radiogroup" aria-label={t("Akzentfarbe", "Accent colour")}>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!accent}
-                className={`look-swatch look-swatch-default${!accent ? " active" : ""}`}
-                disabled={!owner}
-                title={t("Standard", "Default")}
-                onClick={() => setDraft((d) => ({ ...d, accent: null }))}
-              >
-                <span className="sr-only">{t("Standard", "Default")}</span>
-              </button>
-              {SWATCHES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="radio"
-                  aria-checked={accent === c}
-                  aria-label={c}
-                  title={c}
-                  className={`look-swatch${accent === c ? " active" : ""}`}
-                  style={{ "--swatch": c } as CSSProperties}
-                  disabled={!owner}
-                  onClick={() => setDraft((d) => ({ ...d, accent: c }))}
-                >
-                  {accent === c && <Check size={14} weight="bold" aria-hidden />}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`button compact look-custom${accent && !SWATCHES.includes(accent) ? " active" : ""}`}
-                aria-expanded={customOpen}
-                disabled={!owner}
-                onClick={() => setCustomOpen((v) => !v)}
-              >
-                <Palette aria-hidden />
-                {accent && !SWATCHES.includes(accent) ? <code>{accent}</code> : t("Eigene Farbe", "Own colour")}
-              </button>
-            </div>
-            {customOpen && owner && (
-              <div className="look-picker">
-                <ColorPicker value={accent ?? "#3b3fd8"} onChange={(c) => setDraft((d) => ({ ...d, accent: c }))} />
-              </div>
-            )}
-            {palettes && (palettes.light.adjusted || palettes.dark.adjusted) && (
-              <p className="look-adjusted" role="status">
-                <Info size={16} aria-hidden />
-                <span>
-                  {t(
-                    "Für die Lesbarkeit angepasst, damit Text auf der Farbe und die Farbe als Text mindestens 4,5 : 1 Kontrast haben. Flowplan verwendet:",
-                    "Adjusted for readability, so that text on the colour and the colour as text have a contrast of at least 4.5 : 1. Flowplan uses:",
-                  )}
-                  {(["light", "dark"] as const)
-                    .filter((mode) => palettes[mode].adjusted)
-                    .map((mode) => (
-                      <span key={mode} className="look-adjusted-value">
-                        {mode === "light" ? t("Hell", "Light") : t("Dunkel", "Dark")}{" "}
-                        <span className="look-chip-swatch" style={{ "--swatch": palettes[mode].blue } as CSSProperties} /> <code>{palettes[mode].blue}</code>
-                      </span>
-                    ))}
-                </span>
-              </p>
-            )}
-          </div>
+          <AccentPicker value={accent} background={draft.background} disabled={!owner} withDefault onChange={(c) => setDraft((d) => ({ ...d, accent: c }))} />
         </SettingRow>
         <LogoColorRow draft={draft} owner={owner} onChange={(logoColor) => setDraft((d) => ({ ...d, logoColor }))} />
         <SettingRow label={t("Hintergrund", "Background")} description={t("Ein Farbton für Seiten, Seitenleiste und Linien – jeweils mit dunkler Fassung.", "A tint for pages, sidebar and lines – each with a dark counterpart.")} wide>
-          <div className="look-backgrounds" role="radiogroup" aria-label={t("Hintergrund", "Background")}>
-            {BACKGROUND_PRESETS.map((p) => {
-              const active = (draft.background ?? "standard") === p.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  className={`look-background${active ? " active" : ""}`}
-                  disabled={!owner}
-                  onClick={() => setDraft((d) => ({ ...d, background: p.id as BackgroundId }))}
-                >
-                  <span className="look-background-sample" aria-hidden>
-                    <span style={{ background: p.light.sidebar }} />
-                    <span style={{ background: p.light.bg, borderColor: p.light.border }} />
-                    <span style={{ background: p.dark.sidebar }} />
-                    <span style={{ background: p.dark.bg, borderColor: p.dark.border }} />
-                  </span>
-                  {backgroundName(p.id, t)}
-                </button>
-              );
-            })}
-          </div>
+          <BackgroundPicker value={draft.background} disabled={!owner} onChange={(background) => setDraft((d) => ({ ...d, background }))} />
         </SettingRow>
       </SettingGroup>
       <SettingGroup id="look-fonts" title={t("Schriften", "Typefaces")} description={t("Alle Schriften liegen auf diesem Server – der Browser lädt nur die gewählten, und keine kommt von einem fremden Dienst.", "All typefaces are on this server – the browser loads only the chosen ones, and none comes from an outside service.")}>
@@ -336,9 +244,6 @@ function LogoColorRow({ draft, owner, onChange }: { draft: WorkspaceTheme; owner
 }
 
 type Say = (de: string, en: string) => string;
-function backgroundName(id: string, t: Say) {
-  return id === "neutral" ? t("Neutral", "Neutral") : id === "cool" ? t("Kühl", "Cool") : id === "sepia" ? t("Sepia", "Sepia") : t("Standard (warm)", "Standard (warm)");
-}
 function slotLabel(slot: FontSlot, t: Say) {
   return slot === "ui" ? t("Schrift der Oberfläche", "Interface font") : slot === "display" ? t("Schrift für Überschriften", "Heading font") : t("Schrift für Code", "Code font");
 }

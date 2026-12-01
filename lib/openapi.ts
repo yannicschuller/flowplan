@@ -6,7 +6,7 @@
 // /api/openapi.json, readable at /api/docs; tests/openapi.test.ts keeps the
 // routes, the command actions and the SDKs in step with it.
 import { WORKSPACE_PLACES } from "./workspace-navigation";
-import { workspaceThemeSchema } from "./workspace-theme";
+import { LOOK_CHOICES, personalLookSchema, workspaceThemeSchema } from "./workspace-theme";
 import { autoLinkRulesSchema } from "./auto-link";
 import { textMenuPrefSchema } from "./text-menu-pref";
 import { printOptionsSchema, printPresetSchema, printPresetsSchema } from "./print-options";
@@ -95,7 +95,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.font", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder",
@@ -413,6 +413,14 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, in every workspace and on all devices; light or dark stays a choice per device.",
     input: z.object({ action: z.literal("profile.plainLook"), plain: z.boolean() }),
     result: z.object({ plainLook: z.boolean() }),
+  },
+  {
+    action: "profile.personalLook",
+    summary: "Use your own accent colour and background in every workspace",
+    description:
+      "For the caller, in every workspace and on all devices (#796): `look` is an accent colour (`#rrggbb`) and optionally a background tint (`standard`, `neutral`, `cool`, `sepia`); it replaces the workspace's look (accent, background, typefaces, logo colour) for the caller only and makes the bootstrap's `lookChoice` `own`. The accent is fitted for WCAG AA contrast in light and dark like a workspace's; the personal font (`profile.font`) stays. `profile.plainLook` switches to the workspace's or Flowplan's own look and keeps the colours; null forgets them (and goes back to the workspace's look if they were in use). The bootstrap returns them as `personalLook`.",
+    input: z.object({ action: z.literal("profile.personalLook"), look: personalLookSchema.nullable() }),
+    result: z.object({ lookChoice: z.enum(LOOK_CHOICES), plainLook: z.boolean(), personalLook: personalLookSchema.nullable() }),
   },
   {
     action: "profile.font",

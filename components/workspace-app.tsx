@@ -340,6 +340,7 @@ import { queueDrawioOpen, setDrawioEditor } from "@/lib/drawio-prefs";
 import { PersonalFontStyle } from "./personal-font-style";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { WorkspaceFavicon } from "./workspace-favicon";
+import { shownLook as lookShown } from "@/lib/workspace-theme";
 import { setAutoLinkRules } from "@/lib/auto-link-active";
 import { setTextMenuPrefLocal } from "@/lib/text-menu-pref-client";
 import { setPageIconPrefLocal } from "@/lib/page-icon-pref-client";
@@ -2111,8 +2112,12 @@ export default function WorkspaceApp({
     setLibraryPlace(null);
     go("library");
   }
-  // The browser's bars in the background of the workspace's look (#691).
-  const shownLook = boot.plainLook ? null : boot.look;
+  // The browser's bars in the background of the workspace's look (#691),
+  // or Flowplan's, or the person's own (#796).
+  const shownLook = useMemo(
+    () => lookShown({ look: boot.look, plainLook: boot.plainLook, lookChoice: boot.lookChoice, personalLook: boot.personalLook }),
+    [boot.look, boot.plainLook, boot.lookChoice, boot.personalLook],
+  );
   useEffect(() => syncThemeColor(), [shownLook]);
   useEffect(() => {
     installTaskFeedback();
@@ -4607,9 +4612,9 @@ export default function WorkspaceApp({
       aria-busy={switching}
     >
       {!signedOut && <ActivityPing userId={boot.user.id} workspaceId={boot.workspace.id} />}
-      {/* The workspace's look (#196), unless this person chose Flowplan's own. */}
-      <WorkspaceThemeStyle look={boot.plainLook ? null : boot.look} />
-      <WorkspaceFavicon theme={boot.plainLook ? null : boot.look?.theme} />
+      {/* The workspace's look (#196), unless this person chose Flowplan's own or their own colours (#796). */}
+      <WorkspaceThemeStyle look={shownLook} />
+      <WorkspaceFavicon theme={shownLook?.theme} />
       {/* This person's typeface (#512), over the look's interface font. */}
       <PersonalFontStyle font={boot.uiFont} />
       {focusMode && screen === "page" && data && (

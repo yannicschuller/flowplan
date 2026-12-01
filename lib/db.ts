@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 144;
+export const SCHEMA_VERSION = 145;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1727,6 +1727,9 @@ function migrate(d: DatabaseSync) {
   // Schema 144 – why an account is disabled: dormant after a time without
   // sign-in, or locked by an administrator (lib/dormant-accounts.ts).
   migrateDisabledReason(d);
+  // Schema 145 – a person's own accent and background (#796,
+  // lib/workspace-theme.ts shownLook).
+  migratePersonalLook(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1747,6 +1750,15 @@ function migrate(d: DatabaseSync) {
 function migrateErrorDigest(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS error_digest_state(signature TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,last_digest_at INTEGER,reported_at INTEGER,issue_url TEXT,muted_until INTEGER);
     CREATE INDEX IF NOT EXISTS error_digest_state_last ON error_digest_state(last_seen);`);
+}
+// Schema 145 – users.personal_look (#796, lib/workspace-theme.ts): this
+// person's own accent and background tint as JSON { accent, background }
+// (NULL: none), shown in every workspace while users.plain_look is 2 (0:
+// the workspace's look, 1: Flowplan's own). An older version would read 2
+// as Flowplan's own look and never show the colours, hence the number.
+function migratePersonalLook(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "personal_look"))
+    d.exec("ALTER TABLE users ADD COLUMN personal_look TEXT");
 }
 // Schema 144 – users.disabled_reason (lib/dormant-accounts.ts): 'inactive'
 // for an account the inactivity check disabled (it rests and its owner can

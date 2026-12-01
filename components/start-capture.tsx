@@ -17,6 +17,7 @@ import { useT } from "./i18n";
 import { isQueueable, useOfflineQueue } from "./offline-queue";
 import { QuickCapture } from "./quick-capture";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
+import { shownLook } from "@/lib/workspace-theme";
 import { PersonalFontStyle } from "./personal-font-style";
 import { api, friendlyError, isTransient } from "./ui";
 
@@ -111,7 +112,7 @@ function StartCapture({ initial, onApp }: { initial: WorkspaceProps["initial"]; 
       {/* The workspace's look and this person's typeface, as in the
           workspace (components/workspace-app.tsx), which is not mounted
           while the capture start screen shows (#626). */}
-      <WorkspaceThemeStyle look={initial.plainLook ? null : initial.look} />
+      <WorkspaceThemeStyle look={shownLook(initial)} />
       <PersonalFontStyle font={initial.uiFont} />
       <main className="start-capture" aria-labelledby="start-capture-title">
         <header className="start-capture-head">

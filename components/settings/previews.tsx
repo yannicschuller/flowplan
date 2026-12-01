@@ -140,7 +140,13 @@ export function AppearancePreview() {
         <li>{pageIcon === "inline" ? t("Symbol neben dem Titel", "Icon next to the title") : t("Symbol über dem Titel", "Icon above the title")}</li>
         <li>{fullWidth ? t("Volle Breite", "Full width") : t("Normale Breite", "Normal width")}</li>
         <li>{strike ? t("Erledigtes durchgestrichen", "Done struck through") : t("Erledigtes nicht durchgestrichen", "Done not struck through")}</li>
-        <li>{boot.plainLook ? t("Flowplans Akzent", "Flowplan's accent") : t("Akzent des Arbeitsbereichs", "Workspace accent")}</li>
+        <li>
+          {boot.lookChoice === "own"
+            ? t("Eigener Akzent", "Own accent")
+            : boot.plainLook
+              ? t("Flowplans Akzent", "Flowplan's accent")
+              : t("Akzent des Arbeitsbereichs", "Workspace accent")}
+        </li>
       </ul>
     </section>
   );

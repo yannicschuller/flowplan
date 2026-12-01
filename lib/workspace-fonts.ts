@@ -1,6 +1,7 @@
 // A workspace's look on the server (#196, lib/workspace-theme.ts): reading
 // and saving it (owners), the faces its owners upload, and each person's
-// choice of Flowplan's own look (users.plain_look).
+// choice of Flowplan's own look or their own colours (users.plain_look,
+// users.personal_look, #796).
 //
 //   workspaces.theme   JSON (accent, background, fonts) or NULL
 //   workspace_fonts(id, workspace_id, name, mime, format, variable, data, created_by, created_at)
@@ -18,7 +19,7 @@ import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage } from "./user-limits";
 import { sanitizeFileName } from "./upload-safety";
 import { CUSTOM_PREFIX, FONT_SLOTS } from "./theme-fonts";
-import { normalizeTheme, parseTheme, themeCustomFonts, workspaceThemeSchema, type ThemeFont, type WorkspaceLook, type WorkspaceTheme } from "./workspace-theme";
+import { lookChoiceOf, lookChoiceValue, normalizeTheme, parsePersonalLook, parseTheme, personalLookSchema, themeCustomFonts, workspaceThemeSchema, type ThemeFont, type WorkspaceLook, type WorkspaceTheme } from "./workspace-theme";
 import type { Identity } from "./types";
 
 export const FONT_LIMITS = { bytes: 5 * 1024 * 1024, perWorkspace: 20, nameLength: 60 };
@@ -126,14 +127,32 @@ export async function saveWorkspaceTheme(user: Identity, workspaceId: string, in
   return await workspaceLook(workspaceId, true);
 }
 
-// Flowplan's own look for this person in every workspace.
-export async function plainLook(userId: string) {
-  return !!Number((await one<{ plain_look: number | null }>("SELECT plain_look FROM users WHERE id=?", userId))?.plain_look);
+// Whose look this person sees in every workspace (#796, lib/workspace-theme.ts
+// shownLook): users.plain_look 0 the workspace's, 1 Flowplan's own, 2 their
+// own colours (users.personal_look, kept while another choice is active).
+export async function userLook(userId: string) {
+  const row = await one<{ plain_look: number | null; personal_look: string | null }>("SELECT plain_look,personal_look FROM users WHERE id=?", userId);
+  const personalLook = parsePersonalLook(row?.personal_look);
+  let lookChoice = lookChoiceOf(row?.plain_look);
+  // Own colours chosen but unreadable: Flowplan's own look, not the workspace's.
+  if (lookChoice === "own" && !personalLook) lookChoice = "flowplan";
+  return { lookChoice, plainLook: lookChoice === "flowplan", personalLook };
 }
 export async function setPlainLook(user: Identity, input: unknown) {
   const plain = z.boolean().parse(input);
-  await run("UPDATE users SET plain_look=? WHERE id=?", plain ? 1 : 0, user.id);
+  await run("UPDATE users SET plain_look=? WHERE id=?", lookChoiceValue(plain ? "flowplan" : "workspace"), user.id);
   return { plainLook: plain };
+}
+// The person's own accent and tint, chosen at once; null forgets them (and
+// goes back to the workspace's look if they were in use).
+export async function setPersonalLook(user: Identity, input: unknown) {
+  if (input === null) {
+    await run("UPDATE users SET personal_look=NULL,plain_look=CASE WHEN plain_look=2 THEN 0 ELSE plain_look END WHERE id=?", user.id);
+    return await userLook(user.id);
+  }
+  const look = parsePersonalLook(personalLookSchema.parse(input))!;
+  await run("UPDATE users SET personal_look=?,plain_look=? WHERE id=?", JSON.stringify(look), lookChoiceValue("own"), user.id);
+  return { lookChoice: "own" as const, plainLook: false, personalLook: look };
 }
 
 // ---- Uploaded faces ----

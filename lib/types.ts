@@ -351,9 +351,13 @@ export type Bootstrap = {
   workspace: Workspace;
   // The workspace's look (#196, lib/workspace-theme.ts): accent, background
   // tint, typefaces and the uploaded faces it uses; plainLook: this person
-  // chose Flowplan's own look instead.
+  // chose Flowplan's own look instead. lookChoice (#796): whose look this
+  // person sees (shownLook in lib/workspace-theme.ts); personalLook: their
+  // own accent and tint (kept while another choice is active).
   look?: import("./workspace-theme").WorkspaceLook;
   plainLook?: boolean;
+  lookChoice?: import("./workspace-theme").LookChoice;
+  personalLook?: import("./workspace-theme").PersonalLook | null;
   // "Schriftart" (#512, lib/personal-font.ts): this person's typeface
   // for the interface and text, null: the default.
   uiFont?: import("./personal-font").PersonalFont;

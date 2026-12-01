@@ -4,17 +4,19 @@
 // (lib/workspace-theme.ts derivePalette: contrast-checked, WCAG AA). A
 // workspace without its own accent, a person who chose Flowplan's own look
 // (users.plain_look) or no workspace at all: Flowplan's accent
-// (app/globals.css --blue / --on-accent). The app uses it when a widget's
+// (app/globals.css --blue / --on-accent). A person with their own accent
+// (#796, users.personal_look): theirs, in every workspace. The app uses it when a widget's
 // colour setting is "accent" (the default); older apps ignore it.
 import { all, one } from "./db";
-import { derivePalette, parseTheme } from "./workspace-theme";
+import { derivePalette, lookChoiceOf, parsePersonalLook, parseTheme, type PersonalLook } from "./workspace-theme";
 import type { Identity } from "./types";
 
 export type WidgetTheme = { workspaceId: string | null; accent: string; accentDark: string; onAccent: string; onAccentDark: string };
 export const FLOWPLAN_THEME = { accent: "#3b3fd8", accentDark: "#959bff", onAccent: "#ffffff", onAccentDark: "#121117" } as const;
 
-export function themeOf(workspaceId: string | null, raw: unknown, plain: boolean): WidgetTheme {
-  const theme = plain ? null : parseTheme(raw);
+// `plain`: Flowplan's own look; a personal look (#796) replaces the workspace's.
+export function themeOf(workspaceId: string | null, raw: unknown, plain: boolean, own: PersonalLook | null = null): WidgetTheme {
+  const theme = own ?? (plain ? null : parseTheme(raw));
   if (!theme?.accent) return { workspaceId, ...FLOWPLAN_THEME };
   const light = derivePalette(theme.accent, "light", theme.background ?? "standard"),
     dark = derivePalette(theme.accent, "dark", theme.background ?? "standard");
@@ -39,7 +41,10 @@ function configPage(config: unknown): string | null {
 // One per data request: the person's look, their workspaces and the
 // workspace they used last (workspace_activity), read once.
 export async function widgetThemes(user: Identity) {
-  const plain = !!Number((await one<{ plain_look: number | null }>("SELECT plain_look FROM users WHERE id=?", user.id))?.plain_look);
+  const person = await one<{ plain_look: number | null; personal_look: string | null }>("SELECT plain_look,personal_look FROM users WHERE id=?", user.id);
+  const choice = lookChoiceOf(person?.plain_look);
+  const own = choice === "own" ? parsePersonalLook(person?.personal_look) : null;
+  const plain = choice !== "workspace";
   const workspaces = new Map(
     (await all<{ id: string; theme: string | null }>(
       "SELECT w.id,w.theme FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at,w.id",
@@ -60,6 +65,6 @@ export async function widgetThemes(user: Identity) {
     }
     // Only a workspace of the person's (no colours of others' pages).
     if (!workspaceId || !workspaces.has(workspaceId)) workspaceId = fallback;
-    return themeOf(workspaceId, workspaceId ? workspaces.get(workspaceId) : null, plain);
+    return themeOf(workspaceId, workspaceId ? workspaces.get(workspaceId) : null, plain, own);
   };
 }

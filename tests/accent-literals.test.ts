@@ -71,6 +71,7 @@ const CODE_ALLOWED: Record<string, string> = {
   "lib/workspace-theme.ts": "the palette and the mark",
   "components/brand-mark.tsx": "the mark's default colours (CSS variables override them)",
   "components/settings/user/workspace-look.tsx": "Flowplan's own accent as a choice and in the preview",
+  "components/settings/user/look-pickers.tsx": "Flowplan's own accent as a choice (workspace and personal look)",
   "components/publication-domain.tsx": "a custom domain's own accent setting",
   "components/text-menu.tsx": "default colours of new function plots (content)",
   "components/editor.tsx": "default colour of a new function plot (content)",

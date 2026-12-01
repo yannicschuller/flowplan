@@ -6,7 +6,8 @@
 // both, in OKLCH, and its lightness moved until text on the accent and the
 // accent as text on the page backgrounds reach WCAG AA (4.5:1). The mark
 // (logo, browser tab icon) follows the accent unless the look gives it a
-// colour of its own (`logoColor`, #591).
+// colour of its own (`logoColor`, #591). Each person may instead see their
+// own accent and tint in every workspace (#796, shownLook below).
 // No custom CSS: CSS can read out content (attribute selectors with
 // background URLs) and would break with every update of the app.
 // Pure: no React, no DOM, no database (the server part is
@@ -284,6 +285,42 @@ export function parseTheme(raw: unknown): WorkspaceTheme | null {
     return null;
   }
 }
+// ---- A person's own look (#796) ----
+
+// Settings → Darstellung & Sprache → "Darstellung in Arbeitsbereichen":
+// whose look one person sees, in every workspace and on all devices – the
+// workspace's (its owners' choice), Flowplan's own, or their own accent and
+// background tint. Kept in users.plain_look (0, 1, 2; an older version reads
+// 2 as Flowplan's own look) and users.personal_look (the colours, kept while
+// another choice is active). An own look is derived exactly like a
+// workspace's (palette, contrast, the mark follows the accent); it has no
+// typefaces – the personal font (lib/personal-font.ts) stays as it is.
+export type LookChoice = "workspace" | "flowplan" | "own";
+export const LOOK_CHOICES = ["workspace", "flowplan", "own"] as const satisfies readonly LookChoice[];
+export const lookChoiceOf = (plainLook: unknown): LookChoice => (Number(plainLook) === 2 ? "own" : Number(plainLook) ? "flowplan" : "workspace");
+export const lookChoiceValue = (choice: LookChoice) => LOOK_CHOICES.indexOf(choice);
+export const personalLookSchema = z.object({ accent: hex, background: z.enum(BACKGROUND_IDS).optional() }).strict();
+export type PersonalLook = z.infer<typeof personalLookSchema>;
+// Without a default background; null for anything that does not parse.
+export function parsePersonalLook(raw: unknown): PersonalLook | null {
+  if (raw === null || raw === undefined || raw === "") return null;
+  try {
+    const parsed = personalLookSchema.safeParse(typeof raw === "string" ? JSON.parse(raw) : raw);
+    if (!parsed.success) return null;
+    return { accent: parsed.data.accent, ...(parsed.data.background && parsed.data.background !== "standard" ? { background: parsed.data.background } : {}) };
+  } catch {
+    return null;
+  }
+}
+// The look a person sees: their own (if chosen) over the workspace's over
+// Flowplan's (null). `lookChoice` absent (an older bootstrap): from plainLook.
+export function shownLook(boot: { look?: WorkspaceLook | null; plainLook?: boolean; lookChoice?: LookChoice; personalLook?: PersonalLook | null }): WorkspaceLook | null {
+  const choice = boot.lookChoice ?? (boot.plainLook ? "flowplan" : "workspace");
+  if (choice === "flowplan") return null;
+  if (choice === "own") return boot.personalLook ? { theme: normalizeTheme({ accent: boot.personalLook.accent, background: boot.personalLook.background }), fonts: [] } : null;
+  return boot.look ?? null;
+}
+
 // The uploaded faces a look refers to.
 export const themeCustomFonts = (theme: WorkspaceTheme | null) =>
   [...new Set(FONT_SLOTS.map((s) => customFontId(theme?.fonts?.[s])).filter((id): id is string => !!id))];

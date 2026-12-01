@@ -24,7 +24,7 @@ import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdate
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
 import { adminResetFeatureModules, applyModulesToAll, setUserFeatureModules, userFeatureModules } from "./user-feature-modules";
 import { addedOffViews, kindModule, moduleOff, moduleOffError, modulesOff, pageModule, refuseOffCommand, requireModule } from "./instance-modules";
-import { deleteWorkspaceFont, importLook, plainLook, renameWorkspaceFont, saveWorkspaceTheme, setPlainLook, workspaceLook } from "./workspace-fonts";
+import { deleteWorkspaceFont, importLook, renameWorkspaceFont, saveWorkspaceTheme, setPersonalLook, setPlainLook, userLook, workspaceLook } from "./workspace-fonts";
 import { importLinkRules, saveWorkspaceLinkRules, workspaceLinkRules } from "./auto-link-rules";
 import { importNavigation, saveWorkspaceNavigation, workspaceNavigation } from "./workspace-navigation-server";
 import { spacesAsShown } from "./workspace-navigation";
@@ -447,9 +447,10 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     workspaces,
     workspace,
     // The workspace's look (#196, lib/workspace-theme.ts) and whether this
-    // person chose Flowplan's own look instead.
+    // person chose Flowplan's own look or their own colours instead (#796:
+    // lookChoice, plainLook, personalLook).
     look: await workspaceLook(workspace.id),
-    plainLook: await plainLook(user.id),
+    ...(await userLook(user.id)),
     // "Schriftart" (#512, lib/personal-font.ts): this person's typeface,
     // over the workspace's interface font.
     uiFont: await userFont(user.id),
@@ -1196,6 +1197,10 @@ async function runCommand(
       // Flowplan's own look instead of the workspaces' (#196).
       case "profile.plainLook":
         result = await setPlainLook(user, b.plain);
+        break;
+      // This person's own accent and background in every workspace (#796).
+      case "profile.personalLook":
+        result = await setPersonalLook(user, b.look);
         break;
       // The typeface this person reads Flowplan in (#512, lib/personal-font.ts).
       case "profile.font":

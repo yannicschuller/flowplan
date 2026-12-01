@@ -104,6 +104,13 @@
     {
       "de": "Ruhende Konten: Wer sich lange nicht angemeldet hat, meldet sich einfach an und bestätigt den Link aus der E-Mail – das Konto ist wieder aktiv. Die E-Mails vor dem Löschen haben einen Link „Konto behalten“; von Admins gesperrte Konten bleiben gesperrt.",
       "en": "Dormant accounts: after a long time without signing in, just sign in and confirm the link we e-mail you – the account is active again. The e-mails before a deletion have a Keep account link; accounts locked by admins stay locked."
+    },
+    {
+      "de": "Eigene Farben: Unter Darstellung & Sprache wählst du deine eigene Akzentfarbe und deinen Hintergrund – sie ersetzen die Darstellung jedes Arbeitsbereichs nur für dich, gut lesbar in hell und dunkel.",
+      "en": "Your own colours: under Appearance & language, choose your own accent colour and background – they replace every workspace's look just for you, readable in light and dark.",
+      "issues": [
+        796
+      ]
     }
   ],
   "fixes": [

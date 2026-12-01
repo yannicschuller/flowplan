@@ -1,7 +1,7 @@
 "use client";
 // Settings → Darstellung & Sprache: language (profile, all devices),
-// light or dark (this device), the workspace's look or Flowplan's own (#196,
-// profile, all devices), the page icon above or next to the title (#214,
+// light or dark (this device), the workspace's look, Flowplan's own (#196) or
+// the person's own accent and background (#796; profile, all devices), the page icon above or next to the title (#214,
 // profile, all devices), the arrow after links to the web (#217, profile,
 // all devices), the related pages and backlinks below pages
 // and records (this device), what "> " creates in the editor (#230,
@@ -19,6 +19,7 @@
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
 import { CircleHalf, Gift, Keyboard, Moon, Sun } from "@phosphor-icons/react";
+import { useEffect, useRef, useState } from "react";
 import { LANGUAGES, LOCALES, isLocale } from "@/lib/i18n";
 import { clearLocale, setLocale, useT } from "../../i18n";
 import { Select } from "../../select";
@@ -57,6 +58,8 @@ import { openWhatsNew, setUpdateNotesLevelLocal, updateNotesLevel, useUpdateNote
 import { PERSONAL_FONTS, personalFontOf } from "@/lib/personal-font";
 import { DEFAULT_FONTS, SYSTEM_FONT, bundledFont, bundledFontFaces, customFontId, fontStack } from "@/lib/theme-fonts";
 import type { Bootstrap } from "@/lib/types";
+import type { LookChoice, PersonalLook } from "@/lib/workspace-theme";
+import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
 
 export default function AppearanceSection() {
   const t = useT();
@@ -333,21 +336,7 @@ export default function AppearanceSection() {
             ))}
           </div>
         </SettingRow>
-        <SettingRow
-          anchor="workspace-look"
-          label={t("Darstellung des Arbeitsbereichs verwenden", "Use the workspace's appearance")}
-          description={t(
-            "Akzentfarbe, Hintergrund und Schriften, die Eigentümer für ihren Arbeitsbereich gewählt haben. Aus: Flowplans eigene Darstellung in allen Arbeitsbereichen. Gilt auf allen Geräten.",
-            "The accent colour, background and typefaces owners chose for their workspace. Off: Flowplan's own look in every workspace. Applies on all devices.",
-          )}
-        >
-          <SaveState status={lookStatus} />
-          <Switch
-            checked={!boot.plainLook}
-            label={t("Darstellung des Arbeitsbereichs verwenden", "Use the workspace's appearance")}
-            onChange={(on) => void runLook(async () => await mutate({ action: "profile.plainLook", plain: !on }))}
-          />
-        </SettingRow>
+        <LookChoiceRows boot={boot} status={lookStatus} save={(b) => void runLook(async () => await mutate(b))} />
         <SettingRow
           anchor="font"
           label={t("Schriftart", "Font")}
@@ -703,8 +692,8 @@ function PersonalFontSelect({ boot, onChange }: { boot: Bootstrap; onChange: (fo
   const t = useT();
   const value = personalFontOf(boot.uiFont) ?? "";
   // What "Standard" means for this person: the workspace's interface font
-  // (unless they chose Flowplan's own look), else Flowplan's.
-  const workspaceUi = boot.plainLook ? undefined : boot.look?.theme?.fonts?.ui;
+  // (unless they chose Flowplan's own look or their own colours), else Flowplan's.
+  const workspaceUi = boot.plainLook || boot.lookChoice === "own" ? undefined : boot.look?.theme?.fonts?.ui;
   const custom = customFontId(workspaceUi);
   const customFont = custom ? boot.look?.fonts.find((f) => f.id === custom) : undefined;
   const standardRef = workspaceUi && (!custom || customFont) ? workspaceUi : DEFAULT_FONTS.ui;
@@ -744,6 +733,67 @@ function PersonalFontSelect({ boot, onChange }: { boot: Bootstrap; onChange: (fo
           </optgroup>
         ))}
       </Select>
+    </>
+  );
+}
+
+// "Darstellung in Arbeitsbereichen" (#796, lib/workspace-theme.ts shownLook):
+// the workspace's look, Flowplan's own, or this person's own accent and
+// background – the same pickers as the workspace's look. Each choice is
+// saved at once; the colour picker's drag is saved when it rests.
+function LookChoiceRows({ boot, status, save }: { boot: Bootstrap; status: ReturnType<typeof useSaveState>[0]; save: (b: Record<string, unknown>) => void }) {
+  const t = useT();
+  const choice: LookChoice = boot.lookChoice ?? (boot.plainLook ? "flowplan" : "workspace");
+  const [own, setOwn] = useState<PersonalLook>(boot.personalLook ?? { accent: SWATCHES[0] });
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const saveOwn = (next: PersonalLook, wait = 0) => {
+    setOwn(next);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => save({ action: "profile.personalLook", look: next }), wait);
+  };
+  const choose = (next: LookChoice) => (next === "own" ? saveOwn(own) : save({ action: "profile.plainLook", plain: next === "flowplan" }));
+  const label = t("Darstellung in Arbeitsbereichen", "Look in workspaces");
+  return (
+    <>
+      <SettingRow
+        anchor="workspace-look"
+        label={label}
+        description={t(
+          "Die Darstellung, die Eigentümer für ihren Arbeitsbereich gewählt haben, Flowplans eigene oder deine eigene Akzentfarbe mit Hintergrund – nur für dich, in allen Arbeitsbereichen und auf allen Geräten.",
+          "The look owners chose for their workspace, Flowplan's own, or your own accent colour and background – just for you, in every workspace and on all devices.",
+        )}
+      >
+        <SaveState status={status} />
+        <div className="segmented" role="radiogroup" aria-label={label}>
+          {(
+            [
+              ["workspace", t("Arbeitsbereich", "Workspace")],
+              ["flowplan", t("Flowplan", "Flowplan")],
+              ["own", t("Eigene", "Your own")],
+            ] as const
+          ).map(([value, text]) => (
+            <label key={value} data-active={choice === value}>
+              <input type="radio" name="look-choice" checked={choice === value} onChange={() => choose(value)} /> {text}
+            </label>
+          ))}
+        </div>
+      </SettingRow>
+      {choice === "own" && (
+        <SettingRow
+          label={t("Deine Farben", "Your colours")}
+          description={t(
+            "Statt Akzentfarbe, Hintergrund, Schriften und Logo-Farbe des Arbeitsbereichs; deine Schriftart bleibt. Für die Lesbarkeit angepasst wie die eines Arbeitsbereichs.",
+            "Instead of the workspace's accent colour, background, typefaces and logo colour; your font stays. Adjusted for readability like a workspace's.",
+          )}
+          wide
+        >
+          <div className="personal-look">
+            <AccentPicker value={own.accent} background={own.background} onChange={(accent) => accent && saveOwn({ ...own, accent }, 400)} />
+            <BackgroundPicker value={own.background} onChange={(background) => saveOwn({ ...own, background })} />
+          </div>
+        </SettingRow>
+      )}
     </>
   );
 }

@@ -117,6 +117,11 @@
   display: grid;
   gap: 12px;
 }
+/* A person's own accent and background (#796, Darstellung & Sprache). */
+.personal-look {
+  display: grid;
+  gap: 16px;
+}
 .look-swatches {
   display: flex;
   flex-wrap: wrap;
