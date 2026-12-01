@@ -69,7 +69,9 @@ test("services, monitoring and the activity of the last day", async () => {
   // The start page's stacked bar (#532): the two parts add up.
   assert.equal(s.storage.databaseBytes + s.storage.uploadBytes, s.storage.bytes);
   assert.ok(s.storage.databaseBytes > 0);
-  assert.deepEqual(Object.keys(s).sort(), ["ai", "audit", "charts", "export", "extensions", "general", "limits", "mail", "maintenance", "monitoring", "push", "security", "securityCenter", "signin", "storage", "users", "workspaces"]);
+  // Reports of public content (lib/content-reports.ts): on by default.
+  assert.deepEqual(s.reports, { open: 0, critical: 0, enabled: true });
+  assert.deepEqual(Object.keys(s).sort(), ["ai", "audit", "charts", "export", "extensions", "general", "limits", "mail", "maintenance", "monitoring", "push", "reports", "security", "securityCenter", "signin", "storage", "users", "workspaces"]);
 });
 
 test("limits, extensions and the maintenance notice", async () => {

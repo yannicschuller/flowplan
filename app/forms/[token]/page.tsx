@@ -46,7 +46,8 @@ export default async function FormPage({
         members={form.members}
         related={form.related}
       />
-      <PublicLegalFooter />
+      {/* "Inhalt melden" (lib/content-reports.ts): public forms only. */}
+      <PublicLegalFooter report={form.internal ? undefined : { form: token }} />
       </>
     );
   } catch (e) {

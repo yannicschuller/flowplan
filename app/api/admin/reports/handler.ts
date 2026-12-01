@@ -1,0 +1,41 @@
+// Administration → Meldungen (lib/content-reports.ts): a page of the reports
+// (`?status=open|closed|all&reason=&q=&offset=&limit=`), one report
+// (`?report=<id>`) and the decision (POST { id, decision, note }).
+// Administrators in the browser only; API tokens never.
+import { serverError } from "@/lib/request-context";
+import { z } from "zod";
+import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
+import { withRequestLocale } from "@/lib/content-locale";
+import { decideReport, reportDetail, reportList, requireReportAdmin } from "@/lib/content-reports";
+import { readJsonLimited } from "@/lib/request-body";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const noStore = { headers: { "Cache-Control": "no-store" } };
+function failure(e: unknown) {
+  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
+  if (!(e instanceof HttpError)) console.error(e);
+  return Response.json({ error: e instanceof HttpError ? e.message : "Aktion fehlgeschlagen." }, { status: e instanceof HttpError ? e.status : serverError(e) });
+}
+
+export const GET = withRequestLocale(async (req: Request) => {
+  try {
+    const user = requireReportAdmin(await requireUser());
+    const params = new URL(req.url).searchParams;
+    const report = params.get("report");
+    if (report) return Response.json(await reportDetail(user, report), noStore);
+    return Response.json(await reportList(user, Object.fromEntries(params)), noStore);
+  } catch (e) {
+    return failure(e);
+  }
+});
+
+export const POST = withRequestLocale(async (req: Request) => {
+  try {
+    await checkOrigin(req);
+    const user = requireReportAdmin(await requireUser());
+    return Response.json(await decideReport(user, await readJsonLimited(req, 20_000), req.headers), noStore);
+  } catch (e) {
+    return failure(e);
+  }
+});

@@ -3,8 +3,23 @@
 import { localeTag, translate, type Locale } from "./i18n";
 import { PAGE_LOCALE } from "./locale-tag";
 import { securityRules } from "./security-kinds";
+import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // "Inhalt melden" (lib/content-reports.ts).
+  "Diese Seite ist nicht (mehr) öffentlich.": "This page is not (or no longer) public.",
+  "Bitte beschreibe, was an dem Inhalt nicht in Ordnung ist.": "Please describe what is wrong with the content.",
+  [`Die Begründung ist zu lang (höchstens ${REPORT_LIMITS.explanation} Zeichen).`]: `The explanation is too long (at most ${REPORT_LIMITS.explanation} characters).`,
+  "Bitte eine gültige E-Mail-Adresse angeben.": "Please enter a valid e-mail address.",
+  "Bitte bestätige, dass deine Angaben richtig und vollständig sind.": "Please confirm that your information is correct and complete.",
+  "Bitte gib deinen Namen und deine E-Mail-Adresse an.": "Please enter your name and e-mail address.",
+  "Zu viele Meldungen in kurzer Zeit. Bitte versuche es später noch einmal.": "Too many reports in a short time. Please try again later.",
+  "Diese Seite wurde heute schon sehr oft gemeldet. Die Administration ist informiert – bitte versuche es morgen noch einmal.": "This page has been reported very often today. The administration is informed – please try again tomorrow.",
+  "Diese Meldung gibt es nicht (mehr).": "This report does not exist (any more).",
+  "Über diese Meldung ist schon entschieden.": "This report has already been decided.",
+  "Zu diesem Inhalt gibt es kein Konto, das gesperrt werden kann.": "There is no account to suspend for this content.",
+  "Meldung zu groß.": "Report too large.",
+  "Die Meldung konnte nicht gesendet werden.": "The report could not be sent.",
   // Features switched off for the instance (lib/instance-modules.ts, #386);
   // "KI ist auf dieser Instanz ausgeschaltet." is further down (AI).
   "Lernkarten sind auf dieser Instanz ausgeschaltet.": "Flashcards are switched off on this instance.",
@@ -2028,6 +2043,20 @@ function incidentEnglish(message: string) {
   return `${m[1] ? "Critical security incident" : "Security incident"}: ${rule ? rule.en : m[2]}${m[3] || ""}. Details under Settings → Instance → Security.`;
 }
 
+// Reports of public content (lib/content-reports.ts): the administrators'
+// notice of a new report and the notice of a restriction, with the
+// reason's English name.
+const reportNotice = /^Neue Meldung (R-[A-Z0-9-]+): (.+?) – „(.*)“\.$/s;
+const restrictedNotice = /^Nach einer Meldung \((R-[A-Z0-9-]+), Grund: (.+?)\) wurde dein öffentlicher Inhalt „(.*)“ eingeschränkt\.$/s;
+const reportReason = (de: string) => Object.values(REPORT_REASON_TEXTS).find((r) => r.de === de)?.en ?? de;
+function reportEnglish(message: string) {
+  const report = reportNotice.exec(message);
+  if (report) return `New report ${report[1]}: ${reportReason(report[2])} – “${report[3]}”.`;
+  const restricted = restrictedNotice.exec(message);
+  if (restricted) return `After a report (${restricted[1]}, reason: ${reportReason(restricted[2])}) your public content “${restricted[3]}” was restricted.`;
+  return null;
+}
+
 // A rule's task that could not be made (lib/automation-task.ts): the
 // reason is itself a message.
 const taskFailure = /^Regel „(.+?)“: Aufgabe nicht erstellt – (.+)$/s;
@@ -2076,6 +2105,8 @@ function english(message: string, locale: Locale): string {
   if (task) return task;
   const incident = incidentEnglish(message);
   if (incident) return incident;
+  const report = reportEnglish(message);
+  if (report) return report;
   const numbers = GERMAN_NUMBERS.test(message);
   for (const [pattern, text] of patterns)
     if (pattern.test(message))

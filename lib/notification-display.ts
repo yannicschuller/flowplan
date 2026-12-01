@@ -104,6 +104,26 @@ export function notificationLine(
       if (!rule) return plain();
       return { category, subtype, title: t(rule.de, rule.en), detail: p.detail || undefined, severity: severity ?? (rule.severity === "critical" ? "critical" : "warn"), plain: false };
     }
+    // Reports of public content (lib/content-reports.ts): a new one for the
+    // administrators, and a restriction for the person who published.
+    case "content_report":
+    case "content_restricted": {
+      // The reason's words come with the notification (reasonDe, reasonEn –
+      // keys of the catalogues), so the inbox carries no table of them.
+      if (!p.reasonDe) return plain();
+      const reason = t(p.reasonDe, p.reasonEn || p.reasonDe);
+      if (subtype === "content_report")
+        return { category, subtype, title: t(`Neue Meldung: ${reason}`, `New report: ${reason}`), place: p.page || undefined, detail: p.ref || undefined, severity: p.reason === "csam" ? "critical" : "warn", plain: false };
+      const what =
+        p.action === "suspended"
+          ? t("Inhalt eingeschränkt und Konto gesperrt", "Content restricted and account suspended")
+          : p.action === "form"
+            ? t("Öffentliches Formular geschlossen", "Public form closed")
+            : p.action === "link"
+              ? t("Freigabelink deaktiviert", "Share link disabled")
+              : t("Veröffentlichung beendet", "Publication ended");
+      return { category, subtype, title: what, place: p.page || undefined, detail: [t(`Grund der Meldung: ${reason}`, `Reason of the report: ${reason}`), p.note].filter(Boolean).join(" · "), severity: "warn", plain: false };
+    }
   }
   return plain();
 }
@@ -113,6 +133,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
   switch (line.subtype) {
     case "incident":
       return t("Zum Vorfall", "View incident");
+    case "content_report":
+      return t("Zur Meldung", "View report");
     case "approval":
       return t("Prüfen", "Review");
     case "assignment":

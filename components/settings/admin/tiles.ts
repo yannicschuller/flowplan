@@ -154,6 +154,19 @@ export function adminTiles(s: AdminSummary, t: T): Record<string, TileSummary> {
       value: num(s.securityCenter.open),
       valueLabel: t("offen", "open"),
     },
+    reports: {
+      line: !s.reports.enabled
+        ? t("Meldungen ausgeschaltet", "Reports switched off")
+        : s.reports.open
+          ? s.reports.open === 1
+            ? t("1 offene Meldung", "1 open report")
+            : t(`${s.reports.open} offene Meldungen`, `${s.reports.open} open reports`)
+          : t("Keine offenen Meldungen", "No open reports"),
+      tone: s.reports.critical ? "error" : s.reports.open ? "warn" : undefined,
+      badge: s.reports.open ? t(`${s.reports.open} offen`, `${s.reports.open} open`) : undefined,
+      value: num(s.reports.open),
+      valueLabel: t("offen", "open"),
+    },
     audit: {
       line: s.audit.day === 1 ? t("1 Änderung in 24 Stunden", "1 change in 24 hours") : t(`${s.audit.day} Änderungen in 24 Stunden`, `${s.audit.day} changes in 24 hours`),
       value: num(s.audit.day),

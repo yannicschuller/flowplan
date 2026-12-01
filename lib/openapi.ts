@@ -2531,6 +2531,8 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/admin/security/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/push/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/messengers/handler.ts": "Administration only; tokens never administer",
+  "app/api/admin/reports/handler.ts": "Administration only; tokens never administer",
+  "app/api/report/handler.ts": "\"Report content\" form of public pages, for visitors without an account; internal to the report page",
   "app/api/messengers/handler.ts": "Chat-app connections with their credentials: the browser's settings only, never API tokens",
   "app/api/scim/v2/[...path]/handler.ts": "SCIM 2.0 (RFC 7643/7644) is its own standard with its own bearer tokens; discovery at /api/scim/v2/ServiceProviderConfig",
   "app/api/ai/[...path]/handler.ts": "AI features of the browser app (settings and actions refuse API tokens; run, ask, write and summarize accept tokens with the permission “AI and transcription”); GET /api/ai/quota is described",

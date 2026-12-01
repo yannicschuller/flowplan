@@ -23,6 +23,8 @@ export async function instanceSettingsChanged(user: Identity, previous: Instance
   if (previous.deadManSwitch !== saved.deadManSwitch) await audit(user.id, "admin.deadman", "instance", saved.deadManSwitch ? "on" : "off");
   // Starter content for new accounts (#381): which space, if any.
   if (previous.starterSpace !== saved.starterSpace) await audit(user.id, "admin.starter", saved.starterSpace || "instance", saved.starterSpace ? "on" : "off");
+  // Reports on public pages (lib/content-reports.ts): on or off.
+  if (previous.contentReports !== saved.contentReports) await audit(user.id, "admin.contentReports", "instance", saved.contentReports ? "on" : "off");
   // Features switched off for the instance (#386): which went off, which on.
   const offChange = modulesOffChange(previous.modulesOff, saved.modulesOff);
   if (offChange) await audit(user.id, "admin.modulesOff", "instance", offChange);

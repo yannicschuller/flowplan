@@ -30,6 +30,7 @@ import * as adminMessengers from "../admin/messengers/handler";
 import * as adminMonitoring from "../admin/monitoring/handler";
 import * as adminOperations from "../admin/operations/handler";
 import * as adminPush from "../admin/push/handler";
+import * as adminReports from "../admin/reports/handler";
 import * as adminSecurity from "../admin/security/handler";
 import * as adminSftpBackup from "../admin/sftp-backup/handler";
 import * as adminSummary from "../admin/summary/handler";
@@ -81,6 +82,7 @@ import * as printToken from "../print/[token]/handler";
 import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
 import * as related from "../related/handler";
+import * as report from "../report/handler";
 import * as scimV2Path from "../scim/v2/[...path]/handler";
 import * as setupRestore from "../setup/restore/handler";
 import * as shareTokenBoard from "../share/[token]/board/handler";
@@ -121,6 +123,7 @@ const routes = apiRoutes([
   ["admin/monitoring", adminMonitoring],
   ["admin/operations", adminOperations],
   ["admin/push", adminPush],
+  ["admin/reports", adminReports],
   ["admin/security", adminSecurity],
   ["admin/sftp-backup", adminSftpBackup],
   ["admin/summary", adminSummary],
@@ -172,6 +175,7 @@ const routes = apiRoutes([
   ["print", print],
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],
   ["related", related],
+  ["report", report],
   ["scim/v2/[...path]", scimV2Path],
   ["setup/restore", setupRestore],
   ["share/[token]/board", shareTokenBoard],
