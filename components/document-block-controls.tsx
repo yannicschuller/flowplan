@@ -328,7 +328,7 @@ export function DocumentBlockControls({
     [error, setError] = useState("");
   // The menu of a block (a click on its handle) and the selection mode
   // ("Select" in it): circles in place of the handles and a bar of actions.
-  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string } | null>(null),
+  const [menu, setMenu] = useState<{ anchor: DOMRect; handle: HTMLElement | null; view: string; pointer?: boolean } | null>(null),
     [picking, setPicking] = useState(false);
   const pickingRef = useRef(false);
   pickingRef.current = picking;
@@ -987,8 +987,8 @@ export function DocumentBlockControls({
   // The menu was opened by a click on a handle, which chose its block
   // (#264): the choice ends with the menu, unless Esc closed it.
   const menuChose = useRef(false);
-  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main") {
-    if (menu?.handle === handle) return closeMenu();
+  function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect) {
+    if (menu?.handle === handle && !at) return closeMenu();
     // A handle of chosen blocks (#237): the menu for all of them. Another
     // handle chooses its block, like Notion (#264): the keys (⇧↑/↓, ⌘A,
     // Esc) act on the chosen blocks once the menu is closed with Esc.
@@ -999,8 +999,34 @@ export function DocumentBlockControls({
         menuChose.current = true;
       }
     }
-    setMenu({ anchor: handle.getBoundingClientRect(), handle, view });
+    setMenu({ anchor: at || handle.getBoundingClientRect(), handle, view, pointer: !!at });
   }
+  // A right click on a file card (#796: a spreadsheet's, an HTML, Office or
+  // 3D file's – a PDF's has a menu of its own, images and videos keep the
+  // browser's): the menu of its handle, at the pointer.
+  const cardMenu = useRef<(event: MouseEvent) => void>(() => {});
+  cardMenu.current = (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    const card = target?.closest<HTMLElement>(".sheet-block, .html-block, .office-block, .model-block");
+    if (!editor?.isEditable || picking || event.shiftKey || !card || !editor.view.dom.contains(card)) return;
+    if (target!.closest("img, video, audio, canvas, iframe, object, embed")) return;
+    // The node view's outer element holds the card.
+    const block = all.find((b) => b.node.type.name === "media" && editor.view.nodeDOM(b.pos)?.contains(card));
+    const handle = block && surface.current?.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
+    if (!block || !handle) return;
+    event.preventDefault();
+    // Once the press is over: the editor takes the focus as the button goes
+    // up, which would end the choice of the block again.
+    const at = new DOMRect(event.clientX, event.clientY, 0, 0);
+    const open = () => requestAnimationFrame(() => handle.isConnected && openMenu(handle, block, "main", at));
+    if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
+    else open();
+  };
+  useEffect(() => {
+    const context = (event: MouseEvent) => cardMenu.current(event);
+    document.addEventListener("contextmenu", context, true);
+    return () => document.removeEventListener("contextmenu", context, true);
+  }, []);
   function closeMenu(reason?: BlockMenuClose) {
     const handle = menu?.handle;
     const chose = menuChose.current;
@@ -2592,7 +2618,8 @@ export function DocumentBlockControls({
           searchable={menu.view === "main"}
           flyouts
           // Left of the handle (#253), right of it for right-to-left blocks.
-          placement={menu.handle?.classList.contains("rtl") ? "beside" : "before"}
+          // At the pointer (a card's right click, #796): right of it.
+          placement={menu.pointer || menu.handle?.classList.contains("rtl") ? "beside" : "before"}
           heading={menuHeading()}
           anchor={menu.anchor}
           views={menuViews()}

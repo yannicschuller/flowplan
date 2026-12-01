@@ -1,0 +1,31 @@
+"use client";
+// "As database" (#779): a sheet of an uploaded .csv, .xlsx or .numbers as a
+// new database next to the file's page (POST /api/files/<id>/sheet,
+// lib/sheet-database.ts), which then opens; the file stays as it is. From
+// the spreadsheet viewer (components/sheet-viewer-dialog.tsx, the sheet it
+// shows) and the media library's menu (#796, the first sheet).
+import { showToast } from "./toast";
+import { api } from "./ui";
+
+type T = (de: string, en: string) => string;
+
+// True once the database is there and opening (`done` runs first); a
+// refusal is shown as a toast.
+export async function sheetAsDatabase(src: string, t: T, choice = { sheet: 0, header: true }, done?: () => void) {
+  try {
+    const created = await api<{ id: string; title: string; rows: number; truncated: boolean }>(`${src}/sheet`, choice);
+    window.dispatchEvent(new Event("flowplan:pages-changed"));
+    done?.();
+    window.location.hash = `page=${created.id}`;
+    showToast({
+      text: t(`Datenbank „${created.title}“ angelegt.`, `Database “${created.title}” created.`),
+      detail: created.truncated
+        ? t("Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.", "At most the first 5,000 rows and 200 columns of the sheet were taken over.")
+        : t("Die Datei bleibt unverändert.", "The file stays unchanged."),
+    });
+    return true;
+  } catch (e) {
+    showToast({ text: (e as Error).message, tone: "error" });
+    return false;
+  }
+}

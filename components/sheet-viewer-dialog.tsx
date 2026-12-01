@@ -19,8 +19,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { ArrowDown, ArrowUp, Database, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { useViewerDialog } from "./use-viewer-dialog";
-import { showToast } from "./toast";
-import { api } from "./ui";
+import { sheetAsDatabase } from "./sheet-as-database";
 import { localeTag } from "@/lib/i18n";
 import { columnName, filterRows, sheetKindOf, sheetPreviewUrl, sortRows, type SheetPreview } from "@/lib/sheet-files";
 import "@/app/viewer3d.css";
@@ -141,21 +140,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
   // The shown sheet as a new database, then opened (#779).
   async function asDatabase() {
     setMaking(true);
-    try {
-      const created = await api<{ id: string; title: string; rows: number; truncated: boolean }>(`${src}/sheet`, { sheet, header });
-      window.dispatchEvent(new Event("flowplan:pages-changed"));
-      onClose();
-      window.location.hash = `page=${created.id}`;
-      showToast({
-        text: t(`Datenbank „${created.title}“ angelegt.`, `Database “${created.title}” created.`),
-        detail: created.truncated
-          ? t("Übernommen wurden höchstens die ersten 5.000 Zeilen und 200 Spalten des Blatts.", "At most the first 5,000 rows and 200 columns of the sheet were taken over.")
-          : t("Die Datei bleibt unverändert.", "The file stays unchanged."),
-      });
-    } catch (e) {
-      showToast({ text: (e as Error).message, tone: "error" });
-      setMaking(false);
-    }
+    if (!(await sheetAsDatabase(src, t, { sheet, header }, onClose))) setMaking(false);
   }
   const download = (
     <a className="icon-button" href={src} download={name} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
