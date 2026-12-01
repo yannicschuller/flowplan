@@ -92,7 +92,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 # in 0.62.0. Only those are raised (with what x/net needs along); built
 # like the official one (pure Go, CGO off, -s -w, the same version string). Back to the official image once
 # a Litestream release ships both fixes.
-FROM --platform=$BUILDPLATFORM golang:1.26.11-trixie AS litestream
+FROM --platform=$BUILDPLATFORM golang:1.27.3-trixie AS litestream
 ARG TARGETOS TARGETARCH
 ENV GOFLAGS=-modcacherw GOTOOLCHAIN=local
 RUN version=0.5.18 \
