@@ -70,11 +70,19 @@ test("journal: statistics, memories, trackers, template, review and PIN", async 
   await expect(page.locator(".journal-calendar-grid .has-entry").first()).toBeVisible();
   await page.getByRole("button", { name: "Liste", exact: true }).click();
 
-  // Review of the week.
+  // Review of the week. It opens on the current week and month; yesterday's
+  // tracker values lie in the previous week on a Monday and in the previous
+  // month on the 1st, where the review goes back to them.
   await page.getByRole("button", { name: "Rückblick" }).click();
   const review = page.getByRole("dialog", { name: "Rückblick" });
+  const weekBack = localDay(-1) < localDay(-((new Date().getDay() + 6) % 7));
+  if (weekBack) await review.getByRole("button", { name: "Früher", exact: true }).click();
   await expect(review.locator(".journal-review-numbers")).toContainText(/\d+ Tage?/);
   await review.getByRole("button", { name: "Monat", exact: true }).click();
+  // The month of the period shown (the week's Monday after going back, else today) against yesterday's.
+  const shownMonth = localDay(weekBack ? -7 : 0).slice(0, 7);
+  if (shownMonth !== localDay(-1).slice(0, 7))
+    await review.getByRole("button", { name: shownMonth < localDay(-1).slice(0, 7) ? "Später" : "Früher", exact: true }).click();
   await expect(review.locator(".journal-review-trackers")).toContainText("Stimmung");
   await review.getByRole("button", { name: "Schließen", exact: true }).click();
 

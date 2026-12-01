@@ -9,7 +9,7 @@
 // (lib/notebook-organize.ts). Ink is saved as it is drawn
 // (components/ink/use-surface-sync.ts). Loaded on first use
 // (workspace-app.tsx), with the ink code.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -235,6 +235,16 @@ export default function NotebookView({
     setCurrent(sheetId);
     if (focus) el.focus({ preventScroll: true });
   }, []);
+  // A sheet the command just made (added, copied, restored, imported): shown
+  // once it is rendered. An animation frame after the answer is not enough –
+  // the render of the new sheets is scheduled on its own and can come after
+  // that frame, and the view would then stay where it was.
+  const [showNew, setShowNew] = useState<string | null>(null);
+  useLayoutEffect(() => {
+    if (!showNew || !sheets.some((s) => s.id === showNew)) return;
+    show(showNew);
+    setShowNew(null);
+  }, [sheets, showNew, show]);
   // Buttons and keys go in steps; two fingers and trackpads zoom freely,
   // anchored where they pinch, and two fingers pan (use-pinch-zoom.ts).
   const zoomStep = useCallback((direction: 1 | -1) => setZoom((z) => stepZoom(z, direction, ZOOMS.step, ZOOMS)), []);
@@ -300,16 +310,16 @@ export default function NotebookView({
     async (after: string | null, place: Place = { after }) => {
       const answer = await run({ action: "notebook.sheet.add", ...place });
       const created = answer?.created?.[0];
-      if (created) requestAnimationFrame(() => show(created));
+      if (created) setShowNew(created);
     },
-    [run, show],
+    [run],
   );
   const duplicate = async (sheetId: string) => {
     // The copy is made from what is saved.
     await sync.flush();
     const answer = await run({ action: "notebook.sheet.duplicate", sheetId });
     const created = answer?.created?.[0];
-    if (created) requestAnimationFrame(() => show(created));
+    if (created) setShowNew(created);
   };
   // Deleting goes into the notebook's trash: the notice undoes it, "Gelöschte
   // Blätter …" restores later (lib/notebook-organize.ts).
@@ -317,10 +327,10 @@ export default function NotebookView({
     async (trashIds: string[]) => {
       const answer = await run({ action: "notebook.trash.restore", trashIds });
       const first = answer?.created?.[0];
-      if (first) requestAnimationFrame(() => show(first));
+      if (first) setShowNew(first);
       return !!answer;
     },
-    [run, show],
+    [run],
   );
   const remove = async (ids: string[]) => {
     if (!ids.length) return;
@@ -563,7 +573,7 @@ export default function NotebookView({
         if (answer && doc.numPages > count)
           setNotice({ text: t(`Nur die ersten ${count} von ${doc.numPages} Seiten wurden übernommen.`, `Only the first ${count} of ${doc.numPages} pages were taken over.`) });
         const first = answer?.created?.[0];
-        if (first) requestAnimationFrame(() => show(first));
+        if (first) setShowNew(first);
       } catch (e) {
         onError((e as Error).message || t("Das PDF konnte nicht importiert werden.", "The PDF could not be imported."));
       } finally {

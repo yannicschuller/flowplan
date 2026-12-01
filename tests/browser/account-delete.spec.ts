@@ -46,7 +46,7 @@ test("an admin deletes a disabled account after seeing what happens", async ({ b
     await expect(sheet.getByRole("button", { name: "Löschen …" })).toBeDisabled();
     await expect(sheet).toContainText("wenn das Konto gesperrt ist");
     await sheet.getByRole("button", { name: "Sperren", exact: true }).click();
-    await expect(row.locator("td.state")).toContainText("Deaktiviert");
+    await expect(row.locator("td.state")).toContainText("Gesperrt");
     await sheet.getByRole("button", { name: "Löschen …" }).click();
     const dialog = page.getByRole("dialog", { name: `${name} löschen?` });
     await expect(dialog).toContainText("nur diese Person als Mitglied");

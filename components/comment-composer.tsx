@@ -8,8 +8,8 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Node, Extension } from "@tiptap/core";
-import { Plugin } from "@tiptap/pm/state";
+import { Node, Extension, isAndroid, isiOS } from "@tiptap/core";
+import { Plugin, Selection } from "@tiptap/pm/state";
 import {
   useEffect,
   useRef,
@@ -289,7 +289,22 @@ export function CommentComposer({
     },
     onCreate: ({ editor }) => {
       editor.view.dom.classList.remove("tiptap");
-      if (autoFocus) editor.commands.focus("end");
+      // The caret at the end, the focus a frame later (the field may only
+      // just have been placed, e.g. in the margin) – as Tiptap's
+      // focus("end"), except that a field focused in the meantime keeps
+      // its selection: focus("end") put the caret back at the end over it,
+      // and all of an edited comment selected to type it anew became text
+      // added at its end.
+      const { view } = editor;
+      if (!autoFocus || view.hasFocus()) return;
+      view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)));
+      // Phones need the focus right away for their keyboard (as in Tiptap).
+      if (isiOS() || isAndroid()) view.focus();
+      requestAnimationFrame(() => {
+        if (editor.isDestroyed || view.hasFocus()) return;
+        view.focus();
+        editor.commands.scrollIntoView();
+      });
     },
     onUpdate: ({ editor }) => {
       emit(normalizeCommentContent(editor.getJSON()));

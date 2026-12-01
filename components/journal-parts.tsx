@@ -871,9 +871,13 @@ export function JournalReview({
   const t = useT();
   const [mode, setMode] = useState<"week" | "month">("week");
   const [anchor, setAnchor] = useState(today);
-  const [review, setReview] = useState<Review | null>(null);
   const [creating, setCreating] = useState(false);
   const range = period(mode, anchor);
+  // The review of the period it was loaded for: after a switch of the
+  // period the previous one's numbers never show under the new label, not
+  // even for the render before the effect below starts the new load.
+  const [loaded, setLoaded] = useState<{ from: string; to: string; review: Review } | null>(null);
+  const review = loaded?.from === range.from && loaded.to === range.to ? loaded.review : null;
   // "Mit KI zusammenfassen" (#170): the period as an AI review, shown here
   // as a preview until it is saved or discarded.
   const ai = useAiAvailability("summarize", pageId);
@@ -892,7 +896,7 @@ export function JournalReview({
         ...(again ? { again: true } : {}),
       });
       if (result.existing) {
-        setReview((r) => (r ? { ...r, summaryId: result.id } : r));
+        setLoaded((l) => (l ? { ...l, review: { ...l.review, summaryId: result.id } } : l));
         return;
       }
       await onChanged?.();
@@ -905,9 +909,9 @@ export function JournalReview({
   };
   useEffect(() => {
     let live = true;
-    setReview(null);
+    setLoaded(null);
     api<Review>(`/api/journals/${pageId}/review?from=${range.from}&to=${range.to}`)
-      .then((r) => live && setReview(r))
+      .then((r) => live && setLoaded({ from: range.from, to: range.to, review: r }))
       .catch((e) => onError(message(e)));
     return () => {
       live = false;
@@ -1041,7 +1045,7 @@ export function JournalReview({
               editable={editable}
               existingId={review.aiSummaryId || null}
               onSaved={async (id) => {
-                setReview((r) => (r ? { ...r, aiSummaryId: id } : r));
+                setLoaded((l) => (l ? { ...l, review: { ...l.review, aiSummaryId: id } } : l));
                 await onChanged?.();
               }}
               onOpen={onOpen}

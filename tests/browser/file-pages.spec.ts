@@ -30,7 +30,18 @@ async function setup(page: Page) {
   const host = await create(`Ablage ${Date.now()}`);
   await page.goto(`/#page=${host}`);
   await expect(page.locator(`.page-nav[data-page-id="${host}"]`)).toBeVisible({ timeout: 20_000 });
+  await hydrated(page);
   return { origin, boot, space, host, create };
+}
+
+// The sidebar is rendered on the server: its rows show before the workspace
+// has hydrated, and drag events dispatched on them before then reach no
+// handler (React replays no dragover). The workspace counts its renders in
+// the specs' build (components/workspace-app.tsx) from hydration on.
+async function hydrated(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
 }
 
 // Files dragged from the desktop over an element and dropped there.
@@ -71,7 +82,7 @@ test("files dropped on a page in the sidebar become its sub-pages, one per file"
   await expect(panel.getByText("2 Seiten angelegt")).toBeVisible({ timeout: 20_000 });
   await expect.poll(() => childTitles(page, host, space.id)).toEqual(expect.arrayContaining(["Grundriss", "Angebot 2026"]));
   // The tree shows them below the page, and the page holds its file.
-  const child = page.locator(".page-nav", { hasText: "Angebot 2026" });
+  const child = page.locator(`[id="tree-group-${host}"] .page-nav`, { hasText: "Angebot 2026" });
   await expect(child).toBeVisible();
   await panel.getByRole("button", { name: "„Grundriss“ öffnen" }).click();
   await expect(page.locator(".page-content .ProseMirror img[src^='/api/files/']").first()).toBeVisible({ timeout: 20_000 });
@@ -98,6 +109,7 @@ test("dragging a page onto another in the tree still moves it", async ({ page })
   const source = page.locator(`.page-nav[data-page-id="${moved}"]`);
   const target = page.locator(`.page-nav[data-page-id="${host}"]`);
   await expect(source).toBeVisible({ timeout: 20_000 });
+  await hydrated(page);
   await source.dragTo(target);
   await expect.poll(async () => {
     const boot = await (await page.request.get("/api/bootstrap")).json();
