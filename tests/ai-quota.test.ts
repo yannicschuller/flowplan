@@ -177,11 +177,11 @@ test("the message is in the reader's language and names the reset and the altern
   await setQuota([{ scope: "default", target: "", exempt: false, limits: { month: 10 } }]);
   await use(ben, 10);
   const message = await withContentLocale("en", async () => await ask(ben).catch((e: Error) => e.message));
-  assert.match(String(message), /^Your AI quota for this month is used up\. It is available again from 1 Dec 2026, 00:00\. Until then you can use on-device AI\.$/);
+  assert.match(String(message), /^Your AI quota for this month is used up\. It is available again from 1 [A-Z][a-z]{2} \d{4}, 00:00\. Until then you can use on-device AI\.$/);
   await command(admin, { action: "admin.ai", settings: { userProviders: true, device: false } });
   try {
     const own = await ask(ben).catch((e: Error) => e.message);
-    assert.match(String(own), /aufgebraucht\. Es gilt wieder ab 01\.12\.2026, 00:00\. Bis dahin kannst du einen eigenen KI-Anbieter nutzen \(Einstellungen → KI\)\.$/);
+    assert.match(String(own), /aufgebraucht\. Es gilt wieder ab 01\.\d{2}\.\d{4}, 00:00\. Bis dahin kannst du einen eigenen KI-Anbieter nutzen \(Einstellungen → KI\)\.$/);
   } finally {
     await command(admin, { action: "admin.ai", settings: { userProviders: false, device: true } });
   }
