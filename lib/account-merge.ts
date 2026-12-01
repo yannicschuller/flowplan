@@ -243,6 +243,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "security_events.actor_id": "move",
   "security_incidents.actor_id": "move",
   "security_incidents.resolved_by": "move",
+  // Reports of public content (lib/content-reports.ts): who made it public, who decided.
+  "content_reports.published_by": "move",
+  "content_reports.decided_by": "move",
   // Workflows (#168): who runs, paused, edited, activated, decided.
   "workflows.runner_id": "move",
   "workflows.paused_by": "move",

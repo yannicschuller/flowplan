@@ -52,6 +52,10 @@ const kindHints: Record<NotificationKind, [string, string]> = {
     "Nur für Administratoren: montags, welche Serverfehler in der letzten Woche neu waren oder wiederkamen – nur Anzahl, Route und Fehlername. Ein Tipp öffnet Einstellungen → Administration → Überwachung.",
     "Administrators only: on Mondays, which server errors were new or came back in the last week – only count, route and error name. A tap opens Settings → Administration → Monitoring.",
   ],
+  content_report: [
+    "Nur für Administratoren: wenn jemand über „Inhalt melden“ eine veröffentlichte oder geteilte Seite oder ein öffentliches Formular meldet. Ein Tipp öffnet die Meldung unter Einstellungen → Instanz → Meldungen.",
+    "Administrators only: when someone reports a published or shared page or a public form through “Report content”. A tap opens the report under Settings → Instance → Reports.",
+  ],
 };
 
 // The severities the rules use (lib/security-kinds.ts): "from warning on"

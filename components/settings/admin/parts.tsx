@@ -253,7 +253,7 @@ export function InstanceText({
   maxLength,
   multiline = false,
 }: {
-  field: "name" | "announcement" | "moreLimitsUrl";
+  field: "name" | "announcement" | "moreLimitsUrl" | "contentReportsContact";
   label: string;
   description?: ReactNode;
   placeholder?: string;

@@ -122,6 +122,15 @@ export const instanceSettingsSchema = z.object({
   // features switched off for everyone, on the server as well. Read and
   // saved like modulesDefault.
   modulesOff: z.unknown().transform(hiddenModulesOf),
+  // "Meldungen auf öffentlichen Seiten" (lib/content-reports.ts): visitors
+  // of published and shared pages and public forms may report content
+  // ("Inhalt melden"). On by default; off, no link shows and the report
+  // page and its API answer 404.
+  contentReports: z.boolean().default(true),
+  // An optional contact line for reports: shown on the report form and
+  // named in the notices as where to turn to ('' = the administration of
+  // the instance). Plain text, e.g. an address or a page.
+  contentReportsContact: z.string().trim().max(300).default(""),
 });
 export type InstanceSettings = z.infer<typeof instanceSettingsSchema>;
 const defaults: InstanceSettings = {
@@ -163,6 +172,8 @@ const defaults: InstanceSettings = {
   starterKeepWelcome: true,
   modulesDefault: [],
   modulesOff: [],
+  contentReports: true,
+  contentReportsContact: "",
 };
 // Read on every use: route handlers and pages run as separate module
 // instances, so an in-memory cache would go stale.

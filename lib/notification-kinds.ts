@@ -24,10 +24,13 @@ export const notificationKinds = {
   // The weekly summary of new and returning server errors (lib/error-digest.ts):
   // only for administrators, in the inbox by default.
   error_digest: "Wöchentliche Fehlerübersicht",
+  // A visitor reported content on a public page (lib/content-reports.ts):
+  // only for administrators, on every channel by default.
+  content_report: "Meldungen zu öffentlichen Inhalten",
 } as const;
 export type NotificationKind = keyof typeof notificationKinds;
 // Kinds only administrators get and see in the settings.
-export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quota", "error_digest"];
+export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quota", "error_digest", "content_report"];
 // Kinds whose other channels do not hang on the inbox: a study reminder is
 // pushed without being kept in the inbox (notifications.push_only,
 // lib/study-reminders.ts). For every other kind push, e-mail and chat apps
@@ -58,6 +61,7 @@ export const notificationDefaults: Record<NotificationKind, NotificationChannels
   study: { inbox: false, push: true, email: false, messenger: false },
   ai_quota: { inbox: true, push: true, email: true, messenger: false },
   error_digest: { inbox: true, push: false, email: false, messenger: false },
+  content_report: { inbox: true, push: true, email: true, messenger: false },
 };// SQL for "this channel is on for this person and kind": their own setting,
 // else the default (table notification_defaults, filled from the map above).
 // The chat-app column of a person's row may be NULL (rows saved before it
@@ -99,6 +103,8 @@ export const notificationSubtypes = [
   "approval", // a workflow asks for approval
   "incident", // a security incident of the instance
   "change", // a followed page changed
+  "content_report", // a visitor reported public content (administrators)
+  "content_restricted", // your public page was restricted after a report
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = (value: unknown): value is NotificationSubtype =>
@@ -122,6 +128,7 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
       return "share";
     case "security":
     case "incident":
+    case "content_report":
       return "security";
     default:
       return "system";

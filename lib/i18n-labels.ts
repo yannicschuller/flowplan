@@ -110,6 +110,7 @@ const labels: Record<string, string> = {
   "Sicherheitsvorfälle der Instanz": "Security incidents of the instance",
   "KI-Kontingent der Instanz": "AI quota of the instance",
   "Wöchentliche Fehlerübersicht": "Weekly error summary",
+  "Meldungen zu öffentlichen Inhalten": "Reports of public content",
   Lernerinnerungen: "Study reminders",
   // charts
   Standard: "Default",

@@ -481,6 +481,7 @@ const kindTitles: Record<NotificationKind, [string, string]> = {
   study: ["Lernen", "Study"],
   ai_quota: ["KI-Kontingent", "AI quota"],
   error_digest: ["Fehlerübersicht", "Error summary"],
+  content_report: ["Meldung", "Report"],
 };
 const excerpt = (text: string, max = 280) => {
   const flat = text.replace(/\s+/g, " ").trim();

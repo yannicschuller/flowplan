@@ -15,10 +15,12 @@ export default async function Page({
   const { token } = await params;
   const query = await searchParams;
   const { row, view, month, cards } = query;
+  const customHost = await requestCustomHost(token);
   return (
     <>
-      <PublishedPage token={token} customHost={await requestCustomHost(token)} rowId={row} viewId={view} month={month} cards={cards} query={query} />
-      <PublicLegalFooter />
+      <PublishedPage token={token} customHost={customHost} rowId={row} viewId={view} month={month} cards={cards} query={query} />
+      {/* "Inhalt melden" for this page (lib/content-reports.ts). */}
+      <PublicLegalFooter report={{ share: token, row: typeof row === "string" ? row : undefined }} customHost={customHost} />
     </>
   );
 }

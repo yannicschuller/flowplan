@@ -78,6 +78,10 @@
       "issues": [
         791
       ]
+    },
+    {
+      "de": "Inhalt melden: Unter veröffentlichten und geteilten Seiten und öffentlichen Formularen können Besucher ohne Konto Inhalte melden. Admins entscheiden unter Einstellungen → Instanz → Meldungen – Veröffentlichung beenden, Konto sperren oder abweisen; Betroffene bekommen automatisch eine Begründung.",
+      "en": "Report content: visitors without an account can report content under published and shared pages and public forms. Admins decide under Settings → Instance → Reports – end the publication, suspend the account or dismiss; everyone involved gets a statement automatically."
     }
   ],
   "fixes": [

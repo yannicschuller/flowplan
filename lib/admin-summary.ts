@@ -132,6 +132,13 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
       blocks: await count("SELECT COUNT(*) n FROM security_blocks WHERE until IS NULL OR until>?", now),
     },
     audit: { day: await count("SELECT COUNT(*) n FROM audit WHERE created_at>=?", sqliteTime(now - DAY)) },
+    // Administration → Meldungen (lib/content-reports.ts): open reports of
+    // public content, and whether visitors may report at all.
+    reports: {
+      open: await count("SELECT COUNT(*) n FROM content_reports WHERE status='open'"),
+      critical: await count("SELECT COUNT(*) n FROM content_reports WHERE status='open' AND reason='csam'"),
+      enabled: settings.contentReports,
+    },
     monitoring: {
       failingWorkers: workers.map((w) => w.key),
       alerts: (await activeAlerts(now)).map((a) => a.event),

@@ -811,6 +811,25 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    // "Inhalt melden" on public pages (lib/content-reports.ts): the reports
+    // of visitors, their decision and the switch.
+    // A report's own page: #settings/instance/reports/report/<id>.
+    id: "reports",
+    area: "admin",
+    group: "security",
+    icon: "Flag",
+    title: { de: "Meldungen", en: "Reports" },
+    description: { de: "Was Besucher auf veröffentlichten und geteilten Seiten melden – prüfen, Veröffentlichung beenden oder abweisen.", en: "What visitors report on published and shared pages – review, end the publication or dismiss." },
+    keywords: {
+      de: "melden meldung inhalt melden rechtswidrig missbrauch urheberrecht phishing spam dsa digital services act notice and action veröffentlichung beenden freigabe deaktivieren konto sperren abweisen begründung",
+      en: "report reports report content illegal abuse copyright phishing spam dsa digital services act notice and action end publication disable share suspend account dismiss statement of reasons",
+    },
+    entries: [
+      { title: { de: "Offene Meldungen", en: "Open reports" }, anchor: "list" },
+      { title: { de: "Meldungen auf öffentlichen Seiten", en: "Reports on public pages" }, keywords: { de: "einschalten ausschalten kontakt", en: "switch on off contact" }, anchor: "settings" },
+    ],
+  },
+  {
     id: "security",
     area: "admin",
     group: "security",

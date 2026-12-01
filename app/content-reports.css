@@ -1,0 +1,198 @@
+/* "Inhalt melden" (lib/content-reports.ts): the public report form
+   (app/report/page.tsx, components/report-form.tsx) and Administration →
+   Meldungen (components/settings/admin/reports.tsx). */
+
+.public-page.report-page {
+  max-width: 640px;
+}
+.report-page h1 {
+  margin-bottom: 14px;
+}
+.report-target {
+  display: grid;
+  gap: 4px;
+  margin: 22px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.report-url,
+.content-report-url {
+  overflow-wrap: anywhere;
+}
+.report-form {
+  display: grid;
+  gap: 4px;
+}
+.report-form textarea {
+  resize: vertical;
+}
+.report-person {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+@media (max-width: 560px) {
+  .report-person {
+    grid-template-columns: 1fr;
+  }
+}
+.report-hint {
+  margin: -6px 0 16px;
+}
+/* The honeypot: off the screen, never shown to people. */
+.report-website {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.report-form .report-check {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  font-weight: 400;
+}
+.report-check input {
+  width: auto;
+  margin-top: 3px;
+}
+.report-form .button.primary {
+  justify-self: start;
+  min-height: 40px;
+}
+.report-form .error {
+  margin: 0 0 12px;
+}
+.report-privacy {
+  margin-top: 26px;
+}
+.report-done {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.report-done:focus {
+  outline: none;
+}
+.report-done h2 {
+  margin: 0 0 10px;
+}
+.report-reference {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Administration → Meldungen */
+.content-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+.content-report-filters label {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.content-report-search {
+  flex: 1 1 220px;
+}
+.content-report-search-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.content-report-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+.content-report-list a {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.content-report-list a:hover,
+.content-report-list a:focus-visible {
+  border-color: var(--accent);
+}
+.content-report-list li.closed a {
+  opacity: 0.85;
+}
+.content-report-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.content-report-title {
+  overflow-wrap: anywhere;
+}
+.content-report-page {
+  display: grid;
+  gap: 18px;
+}
+.content-report-head h2 {
+  margin: 8px 0 4px;
+}
+.content-report-head h2:focus {
+  outline: none;
+}
+.content-report-head p {
+  margin: 0;
+}
+.content-report-facts {
+  display: grid;
+  grid-template-columns: minmax(140px, max-content) 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+.content-report-facts dt {
+  color: var(--muted);
+}
+.content-report-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .content-report-facts {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .content-report-facts dd {
+    margin-bottom: 8px;
+  }
+}
+.content-report-text p,
+.content-report-note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.content-report-text h3,
+.content-report-decide h3,
+.content-report-decision h3 {
+  margin: 0 0 8px;
+}
+.content-report-decide textarea {
+  resize: vertical;
+}
+.content-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0 10px;
+}

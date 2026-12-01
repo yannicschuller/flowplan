@@ -13,6 +13,7 @@ import {
   DeviceMobile,
   EnvelopeSimple,
   FileArrowDown,
+  Flag,
   FolderSimple,
   Gauge,
   HardDrives,
@@ -92,6 +93,7 @@ const GeneralSection = dynamic(() => loadView(() => import("./admin/general")), 
 const LimitsSection = dynamic(() => loadView(() => import("./admin/limits")), { ssr: false, loading: Loading });
 const AdminExtensionsSection = dynamic(() => loadView(() => import("./admin/extensions")), { ssr: false, loading: Loading });
 const MaintenanceSection = dynamic(() => loadView(() => import("./admin/maintenance")), { ssr: false, loading: Loading });
+const ReportsSection = dynamic(() => loadView(() => import("./admin/reports")), { ssr: false, loading: Loading });
 
 export const ICONS: Record<string, Icon> = {
   BellRinging,
@@ -103,6 +105,7 @@ export const ICONS: Record<string, Icon> = {
   DeviceMobile,
   EnvelopeSimple,
   FileArrowDown,
+  Flag,
   FolderSimple,
   Gauge,
   HardDrives,
@@ -171,6 +174,7 @@ const ADMIN_COMPONENTS: Record<string, ComponentType> = {
   ai: AdminAiSection,
   security: SecuritySection,
   threats: SecurityCenterSection,
+  reports: ReportsSection,
   audit: AuditSection,
   monitoring: MonitoringSection,
   general: GeneralSection,

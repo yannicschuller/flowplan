@@ -456,6 +456,23 @@ const pages: Scene[] = [
       await waitDialog(page, "GitHub issue: preview");
     },
   },
+  // Administration → Meldungen: one report on its own page with the
+  // decision (lib/content-reports.ts) – reported through the public API.
+  {
+    id: "admin-report",
+    group: "Admin",
+    title: "Reports: one report with the decision",
+    steps: async (page, ctx) => {
+      const sent = await ctx.api.post("/api/report", {
+        headers: { origin: ctx.origin },
+        data: { share: ctx.ids.publicDocToken, reason: "copyright", explanation: "The pictures in the second section are taken from my portfolio without permission.", name: "Gallery Notifier", email: "notifier@example.com", goodFaith: true },
+      });
+      const { reference } = await sent.json();
+      const { items } = await (await ctx.api.get(`/api/admin/reports?status=all&q=${encodeURIComponent(reference)}`)).json();
+      await ctx.open(`#settings/instance/reports/report/${items[0].id}`);
+      await page.locator("#report-title").waitFor();
+    },
+  },
   { id: "tags", group: "Pages", title: "Tags", path: "#tags" },
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings" },
   // #532: the administration's landing page is the start page's "Instanz
@@ -2275,6 +2292,9 @@ const publicScenes: Scene[] = [
   { id: "public-database", group: "Public", title: "Published database", path: (c) => `/share/${c.ids.publicDbToken}`, signedOut: true },
   { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },
   { id: "public-templates", group: "Public", title: "Template gallery", path: "/templates", signedOut: true },
+  // "Inhalt melden" (lib/content-reports.ts): the form a visitor opens from
+  // the link under a published page.
+  { id: "report-content", group: "Public", title: "Report content: form", path: (c) => `/report?share=${c.ids.publicDocToken}`, signedOut: true },
   // A published deck: its cards to browse (one turned over) and the
   // practice without an account (state in the browser only).
   {

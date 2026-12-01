@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 142;
+export const SCHEMA_VERSION = 143;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1721,6 +1721,9 @@ function migrate(d: DatabaseSync) {
   // Schema 142 – "Symbole unten in der Seitenleiste" per person (#589,
   // lib/sidebar-tools-pref.ts).
   migrateSidebarToolsPref(d);
+  // Schema 143 – reports of content on public pages ("Inhalt melden",
+  // lib/content-reports.ts).
+  migrateContentReports(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1741,6 +1744,22 @@ function migrate(d: DatabaseSync) {
 function migrateErrorDigest(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS error_digest_state(signature TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,last_digest_at INTEGER,reported_at INTEGER,issue_url TEXT,muted_until INTEGER);
     CREATE INDEX IF NOT EXISTS error_digest_state_last ON error_digest_state(last_seen);`);
+}
+// Schema 143 – content_reports (lib/content-reports.ts): what visitors
+// reported about a published or shared page, a shared record or a public
+// form ("Inhalt melden", notice and action in the spirit of the EU Digital
+// Services Act, Art. 16/17). `target` is the kind of public address
+// (publication, share_link, record_share, form) and `token` its token at
+// the time; page_id, root_id and row_id what was reported, `published_by`
+// the account that made it public. The notifier's name and e-mail address
+// are optional (never for the CSAM reason) and are set to NULL when the
+// report is closed; closed reports are deleted after two years
+// (REPORT_KEEP_DAYS). No address of the notifier is ever stored.
+function migrateContentReports(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS content_reports(id TEXT PRIMARY KEY,reference TEXT NOT NULL UNIQUE,target TEXT NOT NULL,token TEXT NOT NULL,page_id TEXT,root_id TEXT,row_id TEXT,published_by TEXT,url TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',reason TEXT NOT NULL,explanation TEXT NOT NULL,notifier_name TEXT,notifier_email TEXT,locale TEXT NOT NULL DEFAULT 'de',status TEXT NOT NULL DEFAULT 'open',decision TEXT,note TEXT,decided_by TEXT,decided_at INTEGER,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS content_reports_status ON content_reports(status,created_at);
+    CREATE INDEX IF NOT EXISTS content_reports_page ON content_reports(page_id,created_at);
+    CREATE INDEX IF NOT EXISTS content_reports_created ON content_reports(created_at);`);
 }
 // Schema 142 – users.sidebar_tools (#589, lib/sidebar-tools-pref.ts): the
 // symbols of the sidebar's bottom row this person hid, as JSON (NULL:
