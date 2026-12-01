@@ -7,7 +7,8 @@
 // FLOWPLAN_PROCESSES=3 runs it as three processes behind the port
 // (scripts/processes.mjs), as the image does with that setting.
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, openSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 
 const root = process.cwd();
@@ -25,6 +26,22 @@ if (!existsSync(join(app, "server.js"))) {
 rmSync(data, { recursive: true, force: true });
 mkdirSync(data, { recursive: true });
 const log = openSync(`${data}.log`, "w");
+// A local stand-in for GitHub's Releases API (lib/update-check.ts): the
+// server never asks GitHub itself. It answers with <data dir>.release.json
+// when a spec wrote one (404 otherwise) and notes each request's path and
+// headers in <data dir>.release-requests.jsonl (update-notice.spec.ts).
+const releaseFile = `${data}.release.json`;
+const releaseLog = `${data}.release-requests.jsonl`;
+rmSync(releaseFile, { force: true });
+rmSync(releaseLog, { force: true });
+const releases = createServer((req, res) => {
+  appendFileSync(releaseLog, JSON.stringify({ url: req.url, headers: req.headers }) + "\n");
+  const body = existsSync(releaseFile) ? readFileSync(releaseFile, "utf8") : "";
+  res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" });
+  res.end(body || '{"message":"Not Found"}');
+});
+await new Promise((resolve) => releases.listen(0, "127.0.0.1", resolve));
+const releasesUrl = `http://127.0.0.1:${releases.address().port}/repos/yannicschuller/flowplan/releases/latest`;
 const origin = `http://127.0.0.1:${port}`;
 const several = !["", "1"].includes(String(process.env.FLOWPLAN_PROCESSES ?? "").trim());
 const child = spawn(process.execPath, several ? [join(root, "scripts/processes.mjs"), "server.js"] : ["server.js"], {
@@ -39,6 +56,8 @@ const child = spawn(process.execPath, several ? [join(root, "scripts/processes.m
     NEXT_TELEMETRY_DISABLED: "1",
     // The runtime half of the demo sign-in's switch (lib/e2e-build.ts).
     FLOWPLAN_E2E_DEMO: "1",
+    // The update check asks the stand-in above, never GitHub.
+    FLOWPLAN_UPDATE_URL: process.env.FLOWPLAN_UPDATE_URL || releasesUrl,
     // The BookStack import's spec asks a mock on 127.0.0.1 (#329).
     FLOWPLAN_IMPORT_ALLOW_PRIVATE: "true",
     // The CalDAV calendar sync's spec connects to a mock on 127.0.0.1 (#460).

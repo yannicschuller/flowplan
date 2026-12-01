@@ -49,7 +49,7 @@ import { markdownToHtml } from "./markdown-import";
 import { legalLinks } from "./legal-links";
 import { aboutInfo } from "./about";
 import { backendDiagnostics } from "./diagnostics";
-import { knownUpdate } from "./update-check";
+import { knownUpdate, putOffUpdate } from "./update-check";
 import { deleteAccount, deleteOwnAccount, deletionPlan, ownDeletionPlan, setUserDisabled } from "./account-deletion";
 import { mergeAccounts, mergePreview } from "./account-merge";
 import { confirmAddress } from "./local-auth";
@@ -567,7 +567,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       // Settings → Über Flowplan; a newer release for administrators.
       // `diagnostics`: the backend part of "Für Bug-Report kopieren" (#630,
       // lib/diagnostics.ts), with the instance details for administrators.
-      about: { ...aboutInfo(agent), diagnostics: await backendDiagnostics(user), ...(user.isAdmin ? { update: knownUpdate() } : {}) },
+      about: { ...aboutInfo(agent), diagnostics: await backendDiagnostics(user), ...(user.isAdmin ? { update: await knownUpdate().catch(() => null) } : {}) },
     },
     // What applies to me: limits with my usage, and my fixed language.
     myLimits: await myLimits(user, workspaces),
@@ -1115,6 +1115,12 @@ async function runCommand(
         await instanceSettingsChanged(user, previous, result as Awaited<ReturnType<typeof instanceSettings>>);
         break;
       }
+      // "Später" on the update hint (lib/update-check.ts): this administrator
+      // puts off this version; a newer one shows again.
+      case "admin.updateLater":
+        requireAdmin(user);
+        result = await putOffUpdate(user.id, b.version);
+        break;
       // AI (lib/ai): administration, own settings, what the AI may read.
       case "admin.ai":
         result = await saveInstanceAi(user, b);

@@ -78,6 +78,10 @@
       "issues": [
         791
       ]
+    },
+    {
+      "de": "Admins sehen in den Einstellungen, wenn eine neue Flowplan-Version erschienen ist: mit Versionshinweisen, Befehl zum Kopieren und einem Abzeichen bei Sicherheitsupdates. „Später“ blendet die Version aus. Der Server fragt GitHub einmal am Tag, ohne Angaben zur Instanz; abschaltbar.",
+      "en": "Admins see in Settings when a new Flowplan version is out: with release notes, a command to copy and a badge for security updates. Later hides that version. The server asks GitHub once a day without any details of the instance; it can be switched off."
     }
   ],
   "fixes": [

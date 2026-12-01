@@ -4882,6 +4882,84 @@ tr:hover .row-open,
   color: var(--blue);
   font-weight: 500;
 }
+/* "Flowplan X.Y.Z ist verfügbar" (components/settings/admin/update-hint.tsx):
+   on the instance's overview and in Instanz → Name & Version. A security
+   update gets the warning colour on its edge. */
+.update-hint {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--blue);
+  border-radius: 12px;
+  background: var(--blue-light);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.admin-page .update-hint {
+  margin-bottom: 25px;
+}
+.update-hint.security {
+  border-left-color: var(--warn);
+}
+.update-hint-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.update-hint-head > svg {
+  flex: none;
+  color: var(--blue);
+}
+.update-hint.security .update-hint-head > svg {
+  color: var(--warn);
+}
+.update-hint-head h3 {
+  flex: 1 1 16em;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.update-hint-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.update-hint-security {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--secondary);
+}
+.update-hint-command {
+  display: grid;
+  gap: 4px;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.update-hint-command .copy-field input {
+  background: var(--bg);
+  color: var(--text);
+}
+.update-hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+}
+.update-hint-actions a {
+  color: var(--blue);
+  font-weight: 500;
+}
+.update-hint-actions .button {
+  margin-left: auto;
+}
 .modal-overlay {
   --modal-overlay-tint: #17243845;
   position: fixed;
