@@ -3357,8 +3357,9 @@ export default function DocumentEditor({
                       }
                     }}
                     trigger={
-                      <button title={t("Farbe", "Colour")} aria-label={t("Text- und Hintergrundfarbe", "Text and background colour")}>
+                      <button type="button" className="toolbar-menu-button" title={t("Farbe", "Colour")} aria-label={t("Text- und Hintergrundfarbe", "Text and background colour")}>
                         <Palette />
+                        <CaretDown className="toolbar-menu-caret" weight="bold" aria-hidden />
                       </button>
                     }
                   >

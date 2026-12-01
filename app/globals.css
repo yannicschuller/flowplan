@@ -22439,8 +22439,8 @@ h3 .block-reactions {
 :root[data-theme="dark"] .suggest-toggle.active {
   color: #6fdc9b !important;
 }
-/* Text style and alignment (#278): small menus, the button shows what the
-   text at the caret is now. */
+/* Text style, lists, alignment and colour (#278, #798): small menus with a
+   caret; the button shows what the text at the caret is now. */
 .editor-toolbar button.toolbar-menu-button[type] {
   flex-shrink: 0;
   display: inline-flex;
@@ -22454,15 +22454,17 @@ h3 .block-reactions {
   width: auto;
 }
 /* The text style ("Aa", "H2") keeps the width of the toolbar's other
-   buttons (#293); its caret sits in the corner. */
+   buttons (#293); its caret sits on the right, centred on the line like the
+   other menus' (#798), with the text moved left to make room. */
 .editor-toolbar button.toolbar-heading-menu[type] {
   position: relative;
-  padding: 4px 4px 4px 0;
+  padding: 4px 8px 4px 0;
 }
 .editor-toolbar .toolbar-heading-menu svg.toolbar-menu-caret {
   position: absolute;
-  right: 2px;
-  bottom: 3px;
+  right: 1px;
+  top: 50%;
+  transform: translateY(-50%);
 }
 .editor-toolbar .toolbar-heading-menu .toolbar-menu-text {
   min-width: 0;
