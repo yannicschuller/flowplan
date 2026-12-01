@@ -69,6 +69,9 @@ export const instanceSettingsSchema = z.object({
   // Publishing to and importing from the Flowplan Marketplace (lib/marketplace-config.ts);
   // FLOWPLAN_MARKETPLACE_URL=off switches it off regardless.
   marketplace: z.boolean().default(true),
+  // Asking GitHub once a day for a newer release, shown to administrators
+  // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
+  updateCheck: z.boolean().default(true),
   // How long sessions last (lib/session-policy.ts). null follows the
   // environment (SESSION_HOURS, SESSION_REMEMBER, SESSION_IDLE_HOURS,
   // SESSION_APP_REMEMBER, SESSION_APP_DAYS) and its defaults.
@@ -147,6 +150,7 @@ const defaults: InstanceSettings = {
   pluginsAnyOrigin: false,
   customDomains: false,
   marketplace: true,
+  updateCheck: true,
   sessionHours: null,
   sessionRemember: null,
   rememberDays: null,

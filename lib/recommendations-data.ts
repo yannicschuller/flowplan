@@ -155,7 +155,7 @@ export async function recommendationInput(now = Date.now()): Promise<Recommendat
       litestream: process.env.FLOWPLAN_LITESTREAM_ACTIVE === "1",
       mail: !!mail?.configured,
       version: buildInfo().version || null,
-      latest: knownUpdate()?.latest ?? null,
+      latest: (await knownUpdate().catch(() => null))?.latest ?? null,
       plainHttp: plainHttpInstance(),
       metricsToken: process.env.FLOWPLAN_METRICS_TOKEN?.trim() || null,
     },

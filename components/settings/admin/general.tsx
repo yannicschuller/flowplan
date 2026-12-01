@@ -8,23 +8,23 @@
 // limits under Grenzen & Aufbewahrung, backups under Speicher & Sicherung,
 // the notice under Wartung & Hinweise, extensions and domains under
 // Erweiterungen & Domains.
-import { ArrowCircleUp, LockSimpleOpen } from "@phosphor-icons/react";
+import { LockSimpleOpen } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../../i18n";
 import { httpsDocsUrl, usePlainHttpText } from "../../plain-http-note";
-import { SettingGroup, SettingRow } from "../../settings-ui";
+import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
-import { AdminStatus, FixLink, InstanceSelect, InstanceSwitch, InstanceText, useDocs } from "./parts";
+import { AdminStatus, FixLink, InstanceSelect, InstanceSwitch, InstanceText } from "./parts";
 import { InstanceToolbarLayout } from "./toolbar-layout-default";
 import { StarterContent } from "./starter-content";
 import { InstanceModules, InstanceModulesOff } from "./modules-default";
 import { SettingsFile } from "./settings-file";
 import { DiagnosticsCopy } from "../diagnostics-copy";
+import UpdateHintCard from "./update-hint";
 
 export default function GeneralSection() {
   const t = useT();
-  const docs = useDocs();
   const locale = useLocale();
   const plainHttpText = usePlainHttpText();
   const { data } = useAdminData();
@@ -62,25 +62,8 @@ export default function GeneralSection() {
           </span>
         </div>
       )}
-      {update && (
-        <div className="callout admin-update" role="status">
-          <ArrowCircleUp size={20} aria-hidden="true" />
-          <span>
-            <strong>{t(`Flowplan ${update.latest} ist verfügbar.`, `Flowplan ${update.latest} is available.`)}</strong>{" "}
-            {t(`Diese Instanz läuft mit ${update.current}.`, `This instance runs ${update.current}.`)}
-          </span>
-          <span className="admin-update-links">
-            {update.url && (
-              <a href={update.url} target="_blank" rel="noreferrer">
-                {t("Was ist neu", "What's new")}
-              </a>
-            )}
-            <a href={docs("installation", "aktualisieren", "update")} target="_blank" rel="noreferrer">
-              {t("So aktualisierst du", "How to update")}
-            </a>
-          </span>
-        </div>
-      )}
+      {/* A newer release (lib/update-check.ts): always here, "Später" only on the overview. */}
+      {update && <UpdateHintCard hint={update} />}
       <SettingGroup
         id="instance"
         title={t("Instanz", "Instance")}
@@ -124,6 +107,24 @@ export default function GeneralSection() {
         </SettingRow>
         {/* "Für Bug-Report kopieren" (#630), with the instance details. */}
         <DiagnosticsCopy />
+        {/* The daily question for a newer release (lib/update-check.ts). */}
+        {data.updateCheckForcedOff ? (
+          <SettingRow
+            label={t("Nach neuen Versionen suchen", "Check for new versions")}
+            description={t("Über FLOWPLAN_UPDATE_CHECK=off in der Umgebung ausgeschaltet.", "Switched off through FLOWPLAN_UPDATE_CHECK=off in the environment.")}
+          >
+            <StatusBadge tone="off">{t("Aus", "Off")}</StatusBadge>
+          </SettingRow>
+        ) : (
+          <InstanceSwitch
+            field="updateCheck"
+            label={t("Nach neuen Versionen suchen", "Check for new versions")}
+            description={t(
+              "Der Server fragt einmal am Tag bei GitHub nach dem neuesten Release und zeigt Admins hier einen Hinweis. Dabei geht nichts über diese Instanz mit – keine Version, Adresse oder Kennung.",
+              "Once a day the server asks GitHub for the latest release and shows admins a hint here. Nothing about this instance goes along – no version, address or id.",
+            )}
+          />
+        )}
         <SettingRow
           label={t("Admin-Gruppe", "Admin group")}
           description={t("Personen dieser SSO- oder LDAP-Gruppe verwalten die Instanz (OIDC_ADMIN_GROUP).", "People in this SSO or LDAP group administer the instance (OIDC_ADMIN_GROUP).")}

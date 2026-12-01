@@ -177,7 +177,7 @@ import { listFileTrash } from "@/lib/file-trash";
 import { ARCHIVE_LIMIT, jsonExportWorkspace } from "@/lib/archive";
 import { buildInfo } from "@/lib/build-info";
 import { plainHttpInstance } from "@/lib/instance-https";
-import { updateStatus } from "@/lib/update-check";
+import { updateCheckForcedOff, updateHintFor, updateStatus } from "@/lib/update-check";
 import { enforceUserStorage, groupLimitsView, maxUploadMbFor, usersUsage } from "@/lib/user-limits";
 import { exportTemplate, importTemplate } from "@/lib/template-exchange";
 import {
@@ -1407,7 +1407,9 @@ async function handleGET(
       requireAdmin(user);
       return NextResponse.json({
         build: buildInfo(),
-        update: await updateStatus(),
+        // A newer release (lib/update-check.ts), with this administrator's "Später".
+        update: await updateHintFor(user.id, await updateStatus()),
+        updateCheckForcedOff: updateCheckForcedOff(),
         plainHttp: plainHttpInstance(),
         userUsage: await usersUsage(),
         groupLimits: await groupLimitsView(),

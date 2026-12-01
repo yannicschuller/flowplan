@@ -65,7 +65,7 @@ test("services, monitoring and the activity of the last day", async () => {
   assert.equal(s.signin.oidc, false);
   assert.equal(typeof s.general.version, "string");
   assert.equal(s.general.update, null);
-  assert.equal((await adminSummary(Date.now(), { current: "0.1.0", latest: "9.9.9", url: "" })).general.update, "9.9.9");
+  assert.equal((await adminSummary(Date.now(), { current: "0.1.0", latest: "9.9.9", url: "", name: "", publishedAt: null, security: [], beta: false })).general.update, "9.9.9");
   // The start page's stacked bar (#532): the two parts add up.
   assert.equal(s.storage.databaseBytes + s.storage.uploadBytes, s.storage.bytes);
   assert.ok(s.storage.databaseBytes > 0);

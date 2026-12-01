@@ -19,7 +19,7 @@ import { activeAlerts, opsEventSummary, requireOpsAdmin, storedMaintenance, work
 import { pendingRestore } from "./instance-backup";
 import { activeSeries, aiUsage, liveNumbers, requestSeries, storageTrend } from "./metrics";
 import { pushSummary } from "./push-status";
-import type { UpdateStatus } from "./update-check";
+import { updateHintFor, type UpdateStatus } from "./update-check";
 import { httpsInstance, plainHttpInstance } from "./instance-https";
 import type { Identity } from "./types";
 
@@ -31,7 +31,7 @@ const count = async (sql: string, ...args: (string | number)[]) => Number((await
 // audit.created_at is SQLite's CURRENT_TIMESTAMP: UTC, "YYYY-MM-DD HH:MM:SS".
 const sqliteTime = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19);
 
-export async function adminSummary(now = Date.now(), update: UpdateStatus | null = null) {
+export async function adminSummary(now = Date.now(), update: UpdateStatus | null = null, userId?: string) {
   const settings = await instanceSettings();
   const metrics = await instanceMetrics();
   const usage = await workspaceUsage();
@@ -143,6 +143,9 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
       name: settings.name,
       version: buildInfo().version,
       update: update ? update.latest : null,
+      // The whole hint for the overview's card (with this administrator's
+      // "Später"; components/settings/admin/update-hint.tsx).
+      updateHint: userId ? await updateHintFor(userId, update) : update ? { ...update, later: false } : null,
       // APP_URL is plain http on another machine (lib/instance-https.ts).
       plainHttp: plainHttpInstance(),
       // The setup path of the introduction (lib/admin-setup-status.ts):
@@ -188,5 +191,5 @@ async function auditDays(now: number, days: number) {
 // For the route: checks the person first.
 export async function adminSummaryFor(user: Identity, now = Date.now(), update: UpdateStatus | null = null) {
   requireOpsAdmin(user);
-  return await adminSummary(now, update);
+  return await adminSummary(now, update, user.id);
 }

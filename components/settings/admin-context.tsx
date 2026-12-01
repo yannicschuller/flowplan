@@ -4,7 +4,7 @@
 // commands with a reload, and errors.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { BuildInfo } from "@/lib/build-info";
-import type { UpdateStatus } from "@/lib/update-check";
+import type { UpdateHint } from "@/lib/update-check";
 import type { User } from "@/lib/types";
 import type { InstanceSettings } from "@/lib/instance-settings";
 import type { starterSpaceStatus } from "@/lib/starter-content";
@@ -27,8 +27,10 @@ export type AdminData = {
   audit: { id: string; name: string; action: string; resource_id: string; detail?: string | null; created_at: string }[];
   adminGroup: string;
   build?: BuildInfo;
-  // A newer release than the running one (lib/update-check.ts).
-  update?: UpdateStatus | null;
+  // A newer release than the running one (lib/update-check.ts), with this
+  // administrator's "Später"; FLOWPLAN_UPDATE_CHECK=off switched the check off.
+  update?: UpdateHint | null;
+  updateCheckForcedOff?: boolean;
   // APP_URL is plain http on another machine (lib/instance-https.ts).
   plainHttp?: boolean;
   // The marketplace FLOWPLAN_MARKETPLACE_URL names; null: switched off there.

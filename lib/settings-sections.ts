@@ -883,6 +883,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Name der Instanz", en: "Instance name" }, anchor: "instance" },
       { title: { de: "Öffentliche Demo", en: "Public demo" }, anchor: "instance" },
       {
+        title: { de: "Nach neuen Versionen suchen", en: "Check for new versions" },
+        keywords: { de: "update aktualisieren release github neue version sicherheitsupdate", en: "update release github new version security update" },
+        anchor: "version",
+      },
+      {
         title: { de: "Neuigkeiten nach Updates für neue Konten", en: "What’s new after updates for new accounts" },
         keywords: { de: "versionshinweise neu update standard", en: "release notes new update default" },
         anchor: "version",

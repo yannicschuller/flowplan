@@ -13,6 +13,7 @@
 // Phones stack it (rings first, the instance after them) and the list of
 // all sections follows (components/settings/nav.tsx).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowDown,
   ArrowsClockwise,
@@ -52,6 +53,10 @@ import { moduleTexts } from "./user/feature-modules";
 import { PagePreview, Ring, ringText, sizeText, StorageStack } from "./previews";
 import { markOpenedFromHome, Tile, type TileSummary } from "./shell";
 import type { SectionDef } from "./registry";
+import { useAdmin } from "./admin-context";
+
+// The hint on a newer release (lib/update-check.ts), loaded only when there is one.
+const UpdateHintCard = dynamic(() => import("./admin/update-hint"), { ssr: false });
 
 type StartProps = {
   boot: Bootstrap;
@@ -278,6 +283,8 @@ type InstanceTile = { id: string; section: string; anchor?: string; Icon: Icon; 
 
 function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary | null; tiles: Record<string, TileSummary>; sections: SectionDef[] }) {
   const t = useT();
+  const { mutate, onError } = useAdmin();
+  const [laterHere, setLaterHere] = useState("");
   const { off } = useFeatureModules();
   const texts = moduleTexts(t);
   // The state line's problems and notices: the tiles' errors and warnings.
@@ -285,8 +292,24 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
     sections.filter((s) => tiles[s.id]?.tone === tone).map((s) => ({ id: s.id, title: t(s.title.de, s.title.en), badge: tiles[s.id].badge }));
   const problems = listed("error"),
     notices = listed("warn");
-  // On top: the state and the live panels; the tiles below.
-  const live = <InstanceLive problems={problems} notices={notices} version={summary?.general.version} uptimeSeconds={summary?.general.uptimeSeconds} loaded={!!summary} />;
+  // On top: a newer release, unless this administrator put it off
+  // ("Später"), then the state and the live panels; the tiles below.
+  const hint = summary?.general.updateHint;
+  const update = hint && !hint.later && hint.latest !== laterHere ? (
+    <UpdateHintCard
+      hint={hint}
+      onLater={() => {
+        setLaterHere(hint.latest);
+        void mutate({ action: "admin.updateLater", version: hint.latest }).catch((e) => onError((e as Error).message));
+      }}
+    />
+  ) : null;
+  const live = (
+    <>
+      {update}
+      <InstanceLive problems={problems} notices={notices} version={summary?.general.version} uptimeSeconds={summary?.general.uptimeSeconds} loaded={!!summary} />
+    </>
+  );
   if (!summary)
     return (
       <>
