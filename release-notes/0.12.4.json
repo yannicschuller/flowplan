@@ -100,6 +100,10 @@
       "issues": [
         794
       ]
+    },
+    {
+      "de": "Ruhende Konten: Wer sich lange nicht angemeldet hat, meldet sich einfach an und bestätigt den Link aus der E-Mail – das Konto ist wieder aktiv. Die E-Mails vor dem Löschen haben einen Link „Konto behalten“; von Admins gesperrte Konten bleiben gesperrt.",
+      "en": "Dormant accounts: after a long time without signing in, just sign in and confirm the link we e-mail you – the account is active again. The e-mails before a deletion have a Keep account link; accounts locked by admins stay locked."
     }
   ],
   "fixes": [

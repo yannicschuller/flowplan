@@ -2285,6 +2285,9 @@ const authScenes: Scene[] = [
   // The links of a change of the e-mail address (#405): nothing happens before the button.
   { id: "email-change-confirm", group: "Auth", title: "Confirm new e-mail address", path: "/email-change?token=gallery-example", signedOut: true },
   { id: "email-change-cancel", group: "Auth", title: "Cancel e-mail address change", path: "/email-change?token=gallery-example&cancel=1", signedOut: true },
+  // The links about a dormant account (lib/dormant-accounts.ts): nothing happens before the button.
+  { id: "reactivate", group: "Auth", title: "Reactivate a dormant account", path: "/reactivate?token=gallery-example", signedOut: true },
+  { id: "keep-account", group: "Auth", title: "Keep the account before its deletion", path: "/reactivate?token=gallery-example&keep=1", signedOut: true },
 ];
 
 const publicScenes: Scene[] = [

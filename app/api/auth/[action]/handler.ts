@@ -48,6 +48,7 @@ import {
   type OidcProfile,
 } from "@/lib/oidc-link";
 import { appSignInReportLine } from "@/lib/app-sign-in-report";
+import { DormantSignIn, dormantSignIn, isDormant, requestReactivation, useAccountLink } from "@/lib/dormant-accounts";
 import { readJsonLimited, readTextLimited } from "@/lib/request-body";
 import { provesApp } from "@/lib/app-devices";
 import { acceptWelcome } from "@/lib/account-create";
@@ -140,7 +141,10 @@ async function rememberPending(token: string) {
 // app: the desktop or mobile app proved this sign-in its own
 // (lib/app-devices.ts) – it then lasts as long as the app's.
 async function signIn(userId: string, groups: string[], remember = false, app = false, authenticatedAt?: number | null) {
-  const user = await one<{ disabled: number }>("SELECT disabled FROM users WHERE id=?", userId);
+  const user = await one<{ disabled: number; disabled_reason: string | null }>("SELECT disabled,disabled_reason FROM users WHERE id=?", userId);
+  // Dormant (lib/dormant-accounts.ts): the credentials were right – no
+  // session, the reactivation link goes out instead.
+  if (isDormant(user)) throw await dormantSignIn(userId, await requestLocale());
   if (!user || user.disabled) throw new HttpError(403, "Dieses Konto ist deaktiviert.");
   await acceptPendingInvites(userId);
   // SSO accounts (e.g. through the desktop app): workspaces from SSO groups.
@@ -596,6 +600,16 @@ async function handlePOST(
     if (action === "email-cancel") {
       return NextResponse.json({ ok: true, cancelled: await cancelEmailChangeByLink(((await body()) as { token?: unknown }).token) });
     }
+    // ---- Dormant accounts (lib/dormant-accounts.ts): the links of the
+    // e-mails (app/reactivate), and "Reaktivierung beantragen" after a
+    // sign-in without e-mail delivery ----
+    if (action === "reactivate") {
+      return NextResponse.json({ ok: true, ...(await useAccountLink(((await body()) as { token?: unknown }).token, locale)) });
+    }
+    if (action === "reactivation-request") {
+      await requestReactivation(((await body()) as { token?: unknown }).token, locale);
+      return NextResponse.json({ ok: true });
+    }
     // ---- Passkeys: sign in ----
     if (action === "passkey-options") {
       const { options, token } = await passkeyLoginOptions();
@@ -848,7 +862,7 @@ async function handlePOST(
     // Messages of our own go out; anything else stays in the log.
     if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) console.error(e);
     return NextResponse.json(
-      { error: e instanceof HttpError ? e.message : e instanceof z.ZodError ? "Ungültige Eingabe." : "Anmeldung fehlgeschlagen. Bitte erneut versuchen." },
+      { error: e instanceof HttpError ? e.message : e instanceof z.ZodError ? "Ungültige Eingabe." : "Anmeldung fehlgeschlagen. Bitte erneut versuchen.", ...(e instanceof DormantSignIn ? e.answer : {}) },
       { status: e instanceof HttpError ? e.status : e instanceof z.ZodError ? 400 : serverError(e) },
     );
   }

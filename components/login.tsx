@@ -93,8 +93,9 @@ async function post(path: string, body?: unknown) {
     // loaded then, so it stays out of the sign-in page's script.
     const { serverMessage } = await import("@/lib/i18n-errors");
     // The status goes along: a passkey the instance does not know (401)
-    // leads to the browser in the desktop app.
-    throw Object.assign(new Error(serverMessage((data as { error?: string }).error) || response.statusText), { status: response.status });
+    // leads to the browser in the desktop app. A dormant account
+    // (lib/dormant-accounts.ts) says so, with a request token without e-mail.
+    throw Object.assign(new Error(serverMessage((data as { error?: string }).error) || response.statusText), { status: response.status, dormant: (data as { dormant?: string }).dormant, request: (data as { request?: string }).request });
   }
   return data;
 }
@@ -135,7 +136,9 @@ export default function Login({
     ),
     [pendingEmail, setPendingEmail] = useState(""),
     // Second step: a recovery code instead of the code from the app.
-    [recovery, setRecovery] = useState(false);
+    [recovery, setRecovery] = useState(false),
+    // A dormant account without e-mail: "Reaktivierung beantragen".
+    [request, setRequest] = useState("");
   const [loginUrl, setLoginUrl] = useState("/api/auth/login");
   // The reverse proxy's portal (AUTH_PROXY_LOGIN_URL, lib/proxy-auth.ts).
   const [proxyUrl, setProxyUrl] = useState("/api/auth/proxy-login");
@@ -267,7 +270,12 @@ export default function Login({
     try {
       await action();
     } catch (e) {
-      setMessage((e as Error).message);
+      const { message, dormant, request } = e as Error & { dormant?: string; request?: string };
+      if (dormant) {
+        setMode("signin");
+        setNotice(message);
+        setRequest(request || "");
+      } else setMessage(message);
       setBusy("");
     }
   };
@@ -656,6 +664,23 @@ export default function Login({
           {notice && (
             <div role="status" className="login-notice">
               {notice}
+              {request && (
+                <button
+                  type="button"
+                  className="button compact login-request"
+                  disabled={!!busy}
+                  onClick={() =>
+                    void run("request", async () => {
+                      await post("reactivation-request", { token: request });
+                      setRequest("");
+                      setBusy("");
+                      setNotice(t("Die Administration ist informiert und kann dein Konto wieder aktivieren.", "The administrators are informed and can reactivate your account."));
+                    })
+                  }
+                >
+                  {t("Reaktivierung beantragen", "Request reactivation")}
+                </button>
+              )}
             </div>
           )}
           {joinWorkspace && !notice && (

@@ -147,10 +147,13 @@ const PERSONAL = [
 ];
 
 // Disabling an account (Administration → Users, SCIM "active": false, the
-// LDAP sync): it loses every session at once; API tokens stop working
-// because they check the flag. Enabling only clears the flag.
+// LDAP sync, a content report): it loses every session at once; API tokens
+// stop working because they check the flag. Locked this way it stays locked
+// until an administrator (or SCIM, the directory) enables it – unlike a
+// dormant account (lib/dormant-accounts.ts), it never wakes up by a
+// sign-in. Enabling clears the flag and its reason.
 export async function setUserDisabled(userId: string, disabled: boolean) {
-  await run("UPDATE users SET disabled=? WHERE id=?", disabled ? 1 : 0, userId);
+  await run("UPDATE users SET disabled=?,disabled_reason=? WHERE id=?", disabled ? 1 : 0, disabled ? "admin" : null, userId);
   if (disabled) await run("DELETE FROM sessions WHERE user_id=?", userId);
   // Enabled again by an admin: the account is wanted, a pending deletion
   // ends and the days without use count from now (lib/inactive-accounts.ts).
@@ -349,7 +352,7 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   } catch {
     // Still named as author somewhere: the account stays as an empty shell.
     await run(
-      "UPDATE users SET name='Gelöschtes Konto',email='',subject=?,disabled=1,locale=NULL,language=NULL,limits=NULL WHERE id=?",
+      "UPDATE users SET name='Gelöschtes Konto',email='',subject=?,disabled=1,disabled_reason='admin',locale=NULL,language=NULL,limits=NULL WHERE id=?",
       `deleted:${userId}`,
       userId,
     );

@@ -28,6 +28,7 @@ import { queueLinkMail } from "./mail";
 import { translate, type Locale } from "./i18n";
 import { userLocale } from "./user-locale";
 import type { User } from "./types";
+import { lockedOut } from "./dormant-accounts";
 
 const aad = (userId: string) => `totp:${userId}`;
 const RECOVERY_CODES = 10;
@@ -271,8 +272,9 @@ export async function completeSignIn(token: string | undefined, input: unknown, 
   const pending = await readPending(token, now);
   if (!pending) throw new HttpError(400, t("Die Anmeldung ist abgelaufen. Bitte erneut mit Passwort anmelden.", "The sign-in has expired. Please sign in with your password again."));
   const { code } = z.object({ code: z.string().max(40) }).parse(input);
-  const user = await one<{ disabled: number }>("SELECT disabled FROM users WHERE id=?", pending.userId);
-  if (!user || user.disabled) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+  // A dormant account goes on to its reactivation link (lib/dormant-accounts.ts).
+  const user = await one<{ disabled: number; disabled_reason: string | null }>("SELECT disabled,disabled_reason FROM users WHERE id=?", pending.userId);
+  if (lockedOut(user)) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
   await checkSecondFactor(pending.userId, code, address, t, now);
   await run("DELETE FROM login_failures WHERE key=?", `totp:${pending.userId}`);
   return { userId: pending.userId, groups: await signInGroups(pending.userId), remember: pending.remember };

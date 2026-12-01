@@ -7,6 +7,9 @@ export type User = {
   name: string;
   email: string;
   disabled: number;
+  // Why it is disabled (lib/dormant-accounts.ts): 'inactive' (dormant, its
+  // owner can wake it up), 'admin' or NULL (locked).
+  disabled_reason?: string | null;
   created_at: string;
   // Version of the stored profile picture, null without one.
   avatar?: string | null;

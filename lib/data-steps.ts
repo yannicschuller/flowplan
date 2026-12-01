@@ -37,6 +37,7 @@ export const FEATURE_MODULES_STEP = "feature-modules-378";
 export const TEXT_LINKS_STEP = "text-links-107";
 export const INCIDENT_NOTICE_STEP = "incident-notice-wording-535";
 export const MODEL_CHOICE_STEP = "model-choice-538";
+export const DISABLED_REASON_STEP = "disabled-reason-144";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -58,7 +59,16 @@ export const dataSteps = (): DataStep[] => [
   { name: TEXT_LINKS_STEP, run: textLinksOfAllSources },
   { name: INCIDENT_NOTICE_STEP, run: incidentNoticeWording },
   { name: MODEL_CHOICE_STEP, run: modelChoiceForAllModels },
+  { name: DISABLED_REASON_STEP, run: disabledBeforeCountsAsLocked },
 ];
+
+// Schema 144 (lib/dormant-accounts.ts): every account disabled before the
+// reason was stored counts as locked by an administrator – none of them can
+// wake itself up with a sign-in; an administrator enables them as before.
+async function disabledBeforeCountsAsLocked() {
+  if (!(await tableColumns("users")).includes("disabled_reason")) return;
+  await run("UPDATE users SET disabled_reason='admin' WHERE disabled=1 AND disabled_reason IS NULL");
+}
 
 // Incident notifications stored before #532 named "Administration →
 // Sicherheit" and led to #admin/threats/…: they name the place in the

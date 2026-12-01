@@ -17,7 +17,8 @@
 // - Disabled or deleted in the directory: the hourly sync disables the
 //   account (sessions end); enabled again there, the sync or the next
 //   sign-in enables it again. Accounts disabled by an administrator stay
-//   disabled.
+//   disabled; dormant ones (no sign-in for a while, lib/dormant-accounts.ts)
+//   are active again with the next sign-in.
 import { tlsServername, unverifiedTls } from "./tls-trust";
 import { z } from "zod";
 import { all, audit, id, one, run, transaction } from "./db";
@@ -26,6 +27,7 @@ import { addressKey } from "./client-address";
 import { beginAttempt, clearFailures, localLoginEnabled, passwordLogin, slowDown } from "./local-auth";
 import { reapplySsoUser } from "./sso-mappings";
 import { setUserDisabled } from "./account-deletion";
+import { wakeByProvider } from "./dormant-accounts";
 import { translate, type Locale } from "./i18n";
 import {
   LdapError,
@@ -128,9 +130,14 @@ async function linkAccount(entry: LdapEntry, signInName: string, groups: string[
   if (user?.disabled) {
     // Disabled by the sync because the directory had locked the person:
     // the directory lets them in again, so Flowplan does too.
-    if (!row.locked) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
-    await setUserDisabled(row.user_id, false);
-    await audit("", "ldap.enable", row.user_id, entry.dn);
+    // Dormant (lib/dormant-accounts.ts): the directory vouches for the
+    // person, the account is active again. Locked by an administrator: stays.
+    if (!row.locked) {
+      if (!(await wakeByProvider(row.user_id, "ldap"))) throw new HttpError(403, t("Dieses Konto ist deaktiviert.", "This account is disabled."));
+    } else {
+      await setUserDisabled(row.user_id, false);
+      await audit("", "ldap.enable", row.user_id, entry.dn);
+    }
   }
   await run("UPDATE ldap_accounts SET locked=0,username=? WHERE user_id=?", profile.username, row.user_id);
   await storeEntry(row.user_id, entry, groups, now);
