@@ -200,6 +200,45 @@ test("today's journal: the day is created, the entry appended; undo removes it w
   assert.match(await html(notes), /Bleibt/);
 });
 
+test("today's journal as a task: a task item due that day (or the parsed one), in My tasks at once – the day made or already there", async () => {
+  const { myTasks } = await import("../lib/doc-tasks");
+  const diary = ((await command(O, { action: "page.create", workspaceId: wid, spaceId: sid, title: "Tagebuch", kind: "journal" })) as { id: string }).id;
+  const dayOf = async () => (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND journal_date=?", diary, TODAY))?.id;
+  assert.equal(await dayOf(), undefined, "no day yet");
+  // The day is made by the first write.
+  const first = await save(O, { targetId: diary, text: "Zahnarzt anrufen", task: true });
+  const day = (await dayOf())!;
+  assert.equal(first.pageId, day);
+  assert.match(await html(day), new RegExp(`<li data-checked="false" data-due="${TODAY}" data-type="taskItem">[\\s\\S]*?<p>Zahnarzt anrufen</p>`));
+  // The day exists now: appended, the parsed day as due date, the rest of
+  // the text (CRLF from Windows) as a paragraph below.
+  const preview = await en(async () => await D.capturePreview(O, { targetId: diary, text: "Steuer übermorgen", today: TODAY, task: true, locale: "de" }));
+  assert.equal(preview.task, true);
+  assert.equal(preview.chips[0].field?.id, "task", "the date is the task's due date");
+  const second = await save(O, { targetId: diary, text: "Steuer übermorgen\r\nBelege suchen", task: true, locale: "de" });
+  assert.equal(second.pageId, day, "the same day");
+  assert.match(await html(day), new RegExp(`<li data-checked="false" data-due="${shift(2)}" data-type="taskItem">[\\s\\S]*?<p>Steuer</p>`));
+  assert.match(await html(day), /<\/ul><p>Belege suchen<\/p>/);
+  const indexed = await all<{ text: string; due: string }>("SELECT text,due FROM doc_tasks WHERE page_id=? ORDER BY idx", day);
+  assert.deepEqual(indexed.map((t) => [t.text, t.due]), [["Zahnarzt anrufen", TODAY], ["Steuer", shift(2)]], "indexed at once");
+  const mine = (await myTasks(O, wid)).filter((t) => t.pageId === day);
+  assert.deepEqual(mine.map((t) => [t.text, t.due, t.journal]), [["Zahnarzt anrufen", TODAY, true], ["Steuer", shift(2), true]], "under My tasks");
+  // Multipart (the desktop app with a file): the fields arrive as text.
+  const third = await save(O, { targetId: diary, text: "Rechnung prüfen\r\n\r\nSiehe Anhang", task: "true", parse: "true", literal: "[]" }, [
+    { name: "notiz.txt", type: "text/plain", bytes: Buffer.from("Zeile eins\r\nZeile zwei") },
+  ]);
+  assert.equal(third.pageId, day);
+  assert.match(await html(day), new RegExp(`<li data-checked="false" data-due="${TODAY}" data-type="taskItem">[\\s\\S]*?<p>Rechnung prüfen</p>`));
+  assert.ok((await myTasks(O, wid)).some((t) => t.pageId === day && t.text === "Rechnung prüfen" && t.due === TODAY));
+  // Without "As a task" a journal capture stays a note.
+  await save(O, { targetId: diary, text: "Nur ein Gedanke", task: "false", parse: "true" }, [{ name: "a.txt", type: "text/plain", bytes: Buffer.from("x") }]);
+  await save(O, { targetId: diary, text: "Noch ein Gedanke" });
+  assert.match(await html(day), /<p>Nur ein Gedanke<\/p>/);
+  assert.match(await html(day), /<p>Noch ein Gedanke<\/p>/);
+  assert.equal((await all("SELECT 1 FROM doc_tasks WHERE page_id=?", day)).length, 3, "notes are no tasks");
+  assert.equal((await en(async () => await D.capturePreview(O, { targetId: diary, text: "", today: TODAY }))).task, false, "a journal is no task target by itself");
+});
+
 test("undo of a record: to the trash, only one's own", async () => {
   const saved = await save(O, { text: "Doch nicht" });
   await assert.rejects(async () => await en(async () => await D.captureUndo(anna.user, { kind: "record", pageId: inbox, rowId: saved.rowId })), (e: { status: number }) => e.status === 403);
