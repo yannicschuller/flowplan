@@ -41,6 +41,14 @@ const PENCIL_KEY = "flowplan-ink-pencil";
 const SNAP_KEY = "flowplan-ink-snap";
 const COLORS_KEY = "flowplan-ink-colors";
 const TEXT_KEY = "flowplan-ink-text";
+const PEN_STYLE_KEY = "flowplan-ink-pen-style";
+const SCRATCH_KEY = "flowplan-ink-scratch";
+
+// The pen's style (#815, lib/ink/pen-gestures.ts): "fountain" follows the
+// pen's pressure (as before), "ball" draws one width, "brush" tapers.
+export const PEN_STYLES = ["fountain", "ball", "brush"] as const;
+export type PenStyle = (typeof PEN_STYLES)[number];
+export const isPenStyle = (v: unknown): v is PenStyle => typeof v === "string" && (PEN_STYLES as readonly string[]).includes(v);
 
 function read(key: string) {
   try {
@@ -118,6 +126,16 @@ export function pencilResult(setting: PencilSetting, action: Pick<PencilAction, 
   if (action.preferred === "ignore") return null;
   return "pen";
 }
+
+// The pen style on this device.
+export const penStyleSetting = (): PenStyle => {
+  const value = read(PEN_STYLE_KEY);
+  return isPenStyle(value) ? value : "fountain";
+};
+export const setPenStyleSetting = (style: PenStyle) => write(PEN_STYLE_KEY, style);
+// Scratch out with a fast zigzag to erase (#815); on unless switched off.
+export const scratchSetting = () => read(SCRATCH_KEY) !== "0";
+export const setScratchSetting = (on: boolean) => write(SCRATCH_KEY, on ? "1" : "0");
 
 // Hold the pen at the end of a stroke to straighten it into a shape.
 export const snapSetting = () => read(SNAP_KEY) !== "0";

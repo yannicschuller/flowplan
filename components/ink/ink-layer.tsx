@@ -37,7 +37,7 @@ import { inkFontFamily } from "@/lib/ink/fonts";
 import { lineHeightOf, svgAnchor, textAnchorX, textLook, withTextLook, type TextLook, type TextLookPatch } from "@/lib/ink/text-style";
 import { FloatingTextBar, TextStyleBar } from "./text-style-bar";
 import { inkId, type InkDoc, type InkImage, type InkItem, type InkStroke, type InkText } from "@/lib/ink/model";
-import { HIGHLIGHTER_OPACITY } from "@/lib/ink/presets";
+import { HIGHLIGHTER_OPACITY, type PenStyle } from "@/lib/ink/presets";
 import { STROKE_ERASER_RADIUS, eraseWith as erase, type EraserMode } from "@/lib/ink/eraser";
 import {
   CORNERS,
@@ -86,6 +86,19 @@ import { getShapeSettings, useRuler, type ShapeToolSettings } from "./ink-stores
 import { shortcutLetter } from "@/lib/keymap";
 
 type XY = { x: number; y: number };
+// Pen styles and scratch-out (#815): loaded once an editor is there, so
+// pages that only show ink do not carry them. Until it has arrived a
+// stroke is drawn as with the fountain pen and never scratches out.
+let gestures: typeof import("@/lib/ink/pen-gestures") | null = null;
+function loadGestures() {
+  if (!gestures)
+    void import("@/lib/ink/pen-gestures")
+      .then((m) => {
+        gestures = m;
+      })
+      .catch(() => undefined);
+}
+const styled = (raw: Pt[], style: PenStyle, width: number) => (style !== "fountain" && gestures ? gestures.styledPressures(raw, style, width) : raw);
 // How long the pen rests at the end of a stroke before it snaps (ms).
 const HOLD_MS = 550;
 const LASER_MS = 700;
@@ -112,6 +125,9 @@ type Gesture =
       // Along the ruler or compass; the shape tool's "recognise".
       guide?: InkGuide | null;
       recognise?: boolean;
+      // The pen's style (#815) and when the stroke began (scratch-out).
+      style: PenStyle;
+      started: number;
     }
   | { kind: "shape"; pointer: number; start: XY; client: XY; stroke: InkStroke | null }
   | { kind: "erase"; pointer: number; mode: EraserMode; radius: number; items: InkItem[] }
@@ -601,6 +617,7 @@ export function InkLayer({
       return;
     }
     if (ed.tool !== "pen" && ed.tool !== "highlighter" && ed.tool !== "shape") return;
+    if (ed.tool === "pen") loadGestures();
     const track: PressureTrack = { pressures: [], measured: false };
     if (e.pointerType === "pen") pushPressure(track, e.pressure);
     else track.pressures.push(0.5);
@@ -618,6 +635,8 @@ export function InkLayer({
       snapped: false,
       guide,
       recognise: !!settings,
+      style: ed.tool === "pen" ? ed.penStyle : "fountain",
+      started: Date.now(),
     };
     drawDraft();
     if (!guide) armSnap();
@@ -713,7 +732,7 @@ export function InkLayer({
           for (const q of g.guide.map(pts[i])) g.raw.push({ ...q, p });
         }
         if (g.raw.length > 5000) g.raw.splice(1, g.raw.length - 5000);
-        g.stroke = { ...g.stroke, points: flatPoints(g.raw) };
+        g.stroke = { ...g.stroke, points: flatPoints(styled(g.raw, g.style, g.stroke.width)) };
         drawDraft();
         return;
       }
@@ -724,7 +743,7 @@ export function InkLayer({
       });
       // The pressures of the whole stroke (the first reading fills in the ones before it).
       g.raw.forEach((p, i) => (p.p = g.track.pressures[i] ?? 0.5));
-      g.stroke = { ...g.stroke, points: flatPoints(g.raw) };
+      g.stroke = { ...g.stroke, points: flatPoints(styled(g.raw, g.style, g.stroke.width)) };
       const last = pts[pts.length - 1];
       g.timed.push({ ...last, t: Date.now() });
       if (g.timed.length > 200) g.timed.splice(0, g.timed.length - 200);
@@ -817,6 +836,18 @@ export function InkLayer({
       // A stroke the browser took over (scrolling) was not meant – unless a pen drew it.
       if (cancelled && g.type !== "pen") return;
       let stroke = g.stroke;
+      // A fast zigzag over strokes erases them (#815) – one undo step
+      // brings them back; over nothing it stays as ink.
+      if (!cancelled && ed.scratch && gestures && stroke.type === "pen" && !stroke.shape && !g.snapped && !g.guide && !g.recognise) {
+        const ms = Date.now() - g.started;
+        if (gestures.isScratchOut(g.raw, ms)) {
+          const gone = new Set(gestures.scratchedItems(items, g.raw, tolerance(3)));
+          if (gone.size) {
+            ed.change(page, (list) => list.filter((i) => !gone.has(i.id)));
+            return;
+          }
+        }
+      }
       if (g.guide?.finish) stroke = g.guide.finish(stroke);
       if (g.recognise && stroke.shape) stroke = withShape(stroke, withStyle(stroke.shape, getShapeSettings(), stroke.color), stroke.points[2] ?? 0.5);
       const drawn = g.drawn;

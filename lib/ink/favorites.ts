@@ -9,10 +9,11 @@
 // width changes) become the first favourites once; that key is left as it
 // was, so an older version of the app still finds its three pens.
 import { isInkFont, type InkFont } from "./fonts";
-import { DEFAULT_PRESETS, clampWidth, loadPresets } from "./presets";
+import { DEFAULT_PRESETS, clampWidth, isPenStyle, loadPresets } from "./presets";
 
 export type InkFavoriteType = "pen" | "highlighter" | "text";
-export type InkFavorite = { type: InkFavoriteType; color: string; width: number; font?: InkFont };
+// `pen`: the pen style (#815) of a pen other than the fountain pen.
+export type InkFavorite = { type: InkFavoriteType; color: string; width: number; font?: InkFont; pen?: "ball" | "brush" };
 
 export const MAX_FAVORITES = 8;
 export const DEFAULT_FAVORITES: InkFavorite[] = DEFAULT_PRESETS.map((p) => ({ ...p }));
@@ -29,7 +30,8 @@ export function cleanFavorite(raw: unknown): InkFavorite | null {
   if (typeof value.color !== "string" || !COLOR.test(value.color)) return null;
   if (typeof value.width !== "number" || !Number.isFinite(value.width)) return null;
   const width = clampWidth(type, value.width);
-  return { type, color: value.color.toLowerCase(), width, ...(type === "text" && isInkFont(value.font) ? { font: value.font } : {}) };
+  const pen = type === "pen" && isPenStyle(value.pen) && value.pen !== "fountain" ? value.pen : undefined;
+  return { type, color: value.color.toLowerCase(), width, ...(type === "text" && isInkFont(value.font) ? { font: value.font } : {}), ...(pen ? { pen } : {}) };
 }
 export function cleanFavorites(raw: unknown): InkFavorite[] {
   if (!Array.isArray(raw)) return [];
@@ -67,7 +69,11 @@ export function saveFavorites(list: InkFavorite[]) {
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.05;
 export const sameFavorite = (a: InkFavorite, b: InkFavorite) =>
-  a.type === b.type && a.color.toLowerCase() === b.color.toLowerCase() && near(a.width, b.width) && (a.type !== "text" || (a.font || null) === (b.font || null));
+  a.type === b.type &&
+  a.color.toLowerCase() === b.color.toLowerCase() &&
+  near(a.width, b.width) &&
+  (a.type !== "text" || (a.font || null) === (b.font || null)) &&
+  (a.type !== "pen" || (a.pen || null) === (b.pen || null));
 
 // The favourite that is the tool and style in hand (-1: none).
 export function favoriteIndex(list: InkFavorite[], fav: InkFavorite | null) {

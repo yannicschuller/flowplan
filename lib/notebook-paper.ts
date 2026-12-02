@@ -6,9 +6,11 @@
 // origin top left, y down.
 
 export const PAPER_TEMPLATES = ["blank", "lined-college", "lined-wide", "grid", "dotted", "cornell", "music"] as const;
-export const PAPER_SIZES = ["a4", "letter"] as const;
+// "custom": its own width and height (`custom`, points, portrait).
+export const PAPER_SIZES = ["a4", "letter", "a5", "b5", "square", "widescreen", "custom"] as const;
 export const PAPER_ORIENTATIONS = ["portrait", "landscape"] as const;
-export const PAPER_COLORS = ["light", "dark"] as const;
+// Only "dark" is dark paper (the default black ink shows light on it).
+export const PAPER_COLORS = ["light", "cream", "gray", "blue", "green", "dark"] as const;
 export type PaperTemplate = (typeof PAPER_TEMPLATES)[number];
 export type PaperSize = (typeof PAPER_SIZES)[number];
 export type PaperOrientation = (typeof PAPER_ORIENTATIONS)[number];
@@ -33,7 +35,19 @@ export type PaperImage = {
   height?: number;
   fit: PaperFit;
 };
-export type Paper = { template: PaperTemplate; size: PaperSize; orientation: PaperOrientation; color: PaperColor; image?: PaperImage | null };
+// An own size (size "custom"): width and height in points, upright.
+// Versions before 0.12.6 drop the sizes and colours they do not know and
+// show the notebook's (or the default) instead.
+export type PaperCustomSize = { width: number; height: number };
+export const CUSTOM_SIZE_LIMITS = { min: 72, max: 2880 };
+export type Paper = {
+  template: PaperTemplate;
+  size: PaperSize;
+  orientation: PaperOrientation;
+  color: PaperColor;
+  image?: PaperImage | null;
+  custom?: PaperCustomSize;
+};
 // A sheet's own choices; what it leaves out comes from the notebook
 // (`image: null`: no own template on this sheet although the notebook has one).
 export type PaperOverride = Partial<Paper>;
@@ -42,10 +56,25 @@ export const DEFAULT_PAPER: Paper = { template: "lined-college", size: "a4", ori
 
 export const MM = 72 / 25.4;
 // Portrait sizes in points.
-export const SHEET_SIZES: Record<PaperSize, { width: number; height: number }> = {
+export const SHEET_SIZES: Record<Exclude<PaperSize, "custom">, { width: number; height: number }> = {
   a4: { width: 595.28, height: 841.89 },
   letter: { width: 612, height: 792 },
+  a5: { width: 419.53, height: 595.28 },
+  // ISO B5, 176 × 250 mm.
+  b5: { width: 498.9, height: 708.66 },
+  square: { width: 595.28, height: 595.28 },
+  // 16:9 like a presentation (13.33 × 7.5 in), upright.
+  widescreen: { width: 540, height: 960 },
 };
+// An own size as stored: points within the limits, two decimals.
+export function cleanCustomSize(raw: unknown): PaperCustomSize | null {
+  if (!raw || typeof raw !== "object") return null;
+  const w = Number((raw as Record<string, unknown>).width),
+    h = Number((raw as Record<string, unknown>).height);
+  if (!Number.isFinite(w) || !Number.isFinite(h)) return null;
+  const clampSize = (n: number) => Math.round(Math.min(CUSTOM_SIZE_LIMITS.max, Math.max(CUSTOM_SIZE_LIMITS.min, n)) * 100) / 100;
+  return { width: clampSize(w), height: clampSize(h) };
+}
 // Line spacing: college ruled 9/32 in (7.1 mm), wide ruled 11/32 in (8.7 mm).
 export const RULING = { college: 20.25, wide: 24.75 };
 export const GRID_STEP = 5 * MM;
@@ -82,6 +111,12 @@ export function cleanPaper(raw: unknown): PaperOverride {
   if (PAPER_SIZES.includes(value.size as PaperSize)) out.size = value.size as PaperSize;
   if (PAPER_ORIENTATIONS.includes(value.orientation as PaperOrientation)) out.orientation = value.orientation as PaperOrientation;
   if (PAPER_COLORS.includes(value.color as PaperColor)) out.color = value.color as PaperColor;
+  // An own size needs its measures; without them the size is left out.
+  if (out.size === "custom") {
+    const custom = cleanCustomSize(value.custom);
+    if (custom) out.custom = custom;
+    else delete out.size;
+  }
   return out;
 }
 export const fullPaper = (raw: unknown): Paper => ({ ...DEFAULT_PAPER, ...cleanPaper(raw) });
@@ -89,6 +124,7 @@ export const fullPaper = (raw: unknown): Paper => ({ ...DEFAULT_PAPER, ...cleanP
 export const effectivePaper = (defaults: Paper, override: PaperOverride | null | undefined): Paper => {
   const paper = { ...defaults, ...cleanPaper(override) };
   if (!paper.image) delete paper.image;
+  if (paper.size !== "custom") delete paper.custom;
   return paper;
 };
 // The own template a sheet shows (a copy on the page), or null.
@@ -105,8 +141,8 @@ export function paperImageTiles(image: Pick<PaperImage, "fit" | "width" | "heigh
   return out;
 }
 
-export function paperSize(paper: Pick<Paper, "size" | "orientation">) {
-  const base = SHEET_SIZES[paper.size] || SHEET_SIZES.a4;
+export function paperSize(paper: Pick<Paper, "size" | "orientation" | "custom">) {
+  const base = (paper.size === "custom" ? cleanCustomSize(paper.custom) : SHEET_SIZES[paper.size]) || SHEET_SIZES.a4;
   return paper.orientation === "landscape" ? { width: base.height, height: base.width } : { ...base };
 }
 
@@ -117,6 +153,10 @@ export type PaperLayout = { width: number; height: number; background: string; s
 
 export const PAPER_TONES = {
   light: { background: "#ffffff", line: "#c9d6e8", margin: "#eaa9a9", grid: "#d9dfe7", dot: "#a9b2be", staff: "#8f98a3", text: "#1f1f1f" },
+  cream: { background: "#fbf5e4", line: "#d6cba8", margin: "#e3a29a", grid: "#e4dabf", dot: "#b3a789", staff: "#988d72", text: "#1f1f1f" },
+  gray: { background: "#eef0f2", line: "#c3ccd6", margin: "#e0a4a4", grid: "#d3d9e0", dot: "#9aa3ae", staff: "#868f9a", text: "#1f1f1f" },
+  blue: { background: "#eaf2fb", line: "#b5c8e2", margin: "#e5a3a8", grid: "#c9d8ec", dot: "#93a7c2", staff: "#7f93ad", text: "#1f1f1f" },
+  green: { background: "#ecf6ec", line: "#b9d3bd", margin: "#e2a6a0", grid: "#cde2cf", dot: "#97b09b", staff: "#7f9883", text: "#1f1f1f" },
   dark: { background: "#1f2125", line: "#3c424c", margin: "#6e3f43", grid: "#353a42", dot: "#5d6571", staff: "#6d7581", text: "#f1f3f5" },
 } as const;
 
