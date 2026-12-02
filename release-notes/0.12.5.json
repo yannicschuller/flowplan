@@ -44,6 +44,10 @@
     {
       "de": "Timeline: Personen neben dem Titel eines Balkens stehen mit ihrem Namen statt als Kennung da; Erstellt von, Daten, Zahlen und Kästchen erscheinen wie auf den Karten. Ein Titel vom Typ Person liest sich auch in Timeline, Kalender, Board und Galerie als Name.",
       "en": "Timeline: people beside a bar's title show by name instead of as an id; created by, dates, numbers and checkboxes read as on cards. A person title reads as a name in the timeline, calendar, board and gallery too."
+    },
+    {
+      "de": "Timeline: Ziehst du den Anfang oder das Ende eines Balkens bis auf einen Tag zusammen, bleibt das jetzt so stehen – mit Maus, Finger und Tastatur. Bisher brach das Ziehen dabei ab und du musstest das Enddatum im Menü ändern. Ziehst du über den anderen Rand hinaus, hält der Balken bei einem Tag.",
+      "en": "Timeline: dragging a bar's start or end down to a single day now sticks – by mouse, finger and keyboard. Until now the drag broke off there and you had to change the end date in the menu. Dragging past the other edge stops the bar at one day."
     }
   ],
   "features": [

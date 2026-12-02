@@ -16,6 +16,7 @@ import {
   dateDay,
   dayKey,
   defaultTimeline,
+  clampScheduleDays,
   rowRange,
   scheduleFields,
   schedulePatch,
@@ -630,7 +631,12 @@ export default function DatabaseTimeline({
       clearHold();
     const current = dragging.current;
     if (!current || current.pointer !== event.pointerId) return;
-    const days = Math.round((event.clientX - current.x) / period.dayWidth);
+    // An edge stops on the other edge's day: the bar keeps one day.
+    const days = clampScheduleDays(
+      rowRange(current.row, start, end),
+      current.operation,
+      Math.round((event.clientX - current.x) / period.dayWidth),
+    );
     if (days !== current.days) {
       const next = { ...current, days };
       dragging.current = next;
@@ -767,8 +773,13 @@ export default function DatabaseTimeline({
       );
     }
     if (!row || !effective) return <div className="timeline-lane">{todayLine}</div>;
+    // While an edge of this bar is dragged it stays a bar with its
+    // handles, also at one day (otherwise a milestone) or below the
+    // handles' minimum width: the handle under the pointer must not go
+    // away, or the gesture is lost and a bar cannot be made one day long.
+    const resizing = drag?.row.id === row.id && drag.operation !== "move";
     const range = own,
-      placed = range && barPlacement(range, !!milestoneField && effective.cells[milestoneField.id] === true, period, !!config.milestoneOnlyField),
+      placed = range && barPlacement(range, !!milestoneField && effective.cells[milestoneField.id] === true, period, resizing || !!config.milestoneOnlyField),
       bar = placed?.box,
       milestone = !!placed?.milestone,
       more = detail(row),
@@ -826,10 +837,9 @@ export default function DatabaseTimeline({
                 }
                 if (canEdit && !busy && event.altKey && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
                   event.preventDefault();
-                  void apply(row, version, {
-                    operation: event.ctrlKey ? "resize-start" : event.shiftKey ? "resize-end" : "move",
-                    days: event.key === "ArrowLeft" ? -1 : 1,
-                  });
+                  const operation = event.ctrlKey ? "resize-start" : event.shiftKey ? "resize-end" : "move",
+                    days = clampScheduleDays(range, operation, event.key === "ArrowLeft" ? -1 : 1);
+                  if (days) void apply(row, version, { operation, days });
                 }
               }}
             >
@@ -843,7 +853,7 @@ export default function DatabaseTimeline({
             {canEdit &&
               end &&
               !milestone &&
-              bar.width >= 28 &&
+              (bar.width >= 28 || resizing) &&
               (["resize-start", "resize-end"] as const).map((operation) =>
                 (operation === "resize-start" ? bar.clippedStart : bar.clippedEnd) ? null : (
                   <button
@@ -856,7 +866,8 @@ export default function DatabaseTimeline({
                     onKeyDown={(event) => {
                       if (!busy && ["ArrowLeft", "ArrowRight"].includes(event.key)) {
                         event.preventDefault();
-                        void apply(row, version, { operation, days: event.key === "ArrowLeft" ? -1 : 1 });
+                        const days = clampScheduleDays(range, operation, event.key === "ArrowLeft" ? -1 : 1);
+                        if (days) void apply(row, version, { operation, days });
                       }
                     }}
                   />

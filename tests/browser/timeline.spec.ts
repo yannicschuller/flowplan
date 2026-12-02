@@ -321,6 +321,43 @@ test("timeline scales persist, mouse and touch shift and resize ranges, keyboard
     await f.cleanup();
   }
 });
+test("dragging either edge of a three-day bar onto the other makes it a one-day range", async ({
+  page,
+}, info) => {
+  const f = await fixture(page, `Timeline one day ${info.project.name} ${Date.now()}`),
+    mobile = info.project.name === "mobile";
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    const byEnd = await f.command({ action: "row.create", pageId: f.source.id, cells: { title: "Ende", start: "2026-09-22", end: "2026-09-24" } }),
+      byStart = await f.command({ action: "row.create", pageId: f.source.id, cells: { title: "Beginn", start: "2026-09-22", end: "2026-09-24" } });
+    await page.goto(`/#page=${f.source.id}`);
+    const timeline = page.getByRole("region", { name: "Timeline", exact: true });
+    await (await settings(timeline)).getByLabel("Timeline: Datum", { exact: true }).fill("2026-09-21");
+    const cells = async (id: string) => (await f.read()).rows.find((r: any) => r.id === id).cells;
+    // The right handle two days (64 px in the month scale) to the left: the
+    // bar turns into a one-day bar on its way and the drop saves one day.
+    const endRow = timeline.locator(`[data-row-id="${byEnd.id}"]`);
+    await expect(endRow.locator(".timeline-range-body")).toHaveAttribute("aria-label", "Ende: 2026-09-22 bis 2026-09-24");
+    await drag(page, endRow.getByRole("button", { name: "Ende von Ende ziehen", exact: true }), -64, mobile);
+    await expect.poll(() => cells(byEnd.id)).toMatchObject({ start: "2026-09-22", end: "2026-09-22" });
+    await expect(endRow.locator(".timeline-range-body")).toHaveAttribute("aria-label", "Ende: 2026-09-22 bis 2026-09-22");
+    // One day rests as the milestone on that day.
+    await expect(endRow.locator(".timeline-range.milestone")).toHaveCount(1);
+    // The left handle past the end (four days to the right): it stops on
+    // the end's day.
+    const startRow = timeline.locator(`[data-row-id="${byStart.id}"]`);
+    await drag(page, startRow.getByRole("button", { name: "Beginn von Beginn ziehen", exact: true }), 128, mobile);
+    await expect.poll(() => cells(byStart.id)).toMatchObject({ start: "2026-09-24", end: "2026-09-24" });
+    await expect(startRow.locator(".timeline-range-body")).toHaveAttribute("aria-label", "Beginn: 2026-09-24 bis 2026-09-24");
+    await expect(startRow.locator(".timeline-range.milestone")).toHaveCount(1);
+    await expect(timeline.getByRole("alert")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    test.setTimeout(90_000);
+    await f.cleanup();
+  }
+});
 test("timeline conflicts retain date drafts, remote changes cancel active gestures and locked views remain locally navigable", async ({
   page,
 }, info) => {
