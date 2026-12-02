@@ -25,7 +25,9 @@ export type TreeKeyItem = {
 };
 
 // A virtual entry of the page tree: a treeitem like a page row, but no page
-// (no drag and drop, no drop target, no page menu).
+// (no drag and drop, no drop target, no page menu). Also a sub-space's
+// folder (#818): `onOpen` opens its overview from the title, `badge`
+// follows the name (page count, lock), `selected` while it is open.
 export function JournalTreeItem({
   id,
   parentTree,
@@ -40,6 +42,10 @@ export function JournalTreeItem({
   onActivate,
   onFocus,
   onKey,
+  onOpen,
+  badge,
+  selected,
+  className,
   children,
 }: {
   id: string;
@@ -56,22 +62,26 @@ export function JournalTreeItem({
   onActivate?: () => void;
   onFocus: (id: string) => void;
   onKey: (e: KeyboardEvent<HTMLDivElement>, item: TreeKeyItem) => void;
+  onOpen?: () => void;
+  badge?: ReactNode;
+  selected?: boolean;
+  className?: string;
   children?: ReactNode;
 }) {
   const t = useT();
   const folder = open !== undefined && !!onToggle;
-  const activate = () => (folder ? onToggle!(!open) : onActivate?.());
+  const activate = () => (onOpen ? onOpen() : folder ? onToggle!(!open) : onActivate?.());
   const name =
     count === undefined || !folder ? label : count === 1 ? t(`${label}, 1 Tag`, `${label}, 1 day`) : t(`${label}, ${count} Tage`, `${label}, ${count} days`);
   return (
     <div>
       <div
-        className={`page-nav journal-tree-item${muted ? " muted" : ""}`}
+        className={`page-nav journal-tree-item${muted ? " muted" : ""}${selected ? " selected" : ""}${className ? ` ${className}` : ""}`}
         data-tree-id={id}
         role="treeitem"
         aria-level={level + 1}
         aria-label={name}
-        aria-selected={false}
+        aria-selected={!!selected}
         aria-expanded={folder ? open : undefined}
         tabIndex={stop === id ? 0 : -1}
         onFocus={() => onFocus(id)}
@@ -102,6 +112,7 @@ export function JournalTreeItem({
           {icon}
           <span className="page-nav-label">{label}</span>
           {count !== undefined && <span className="nav-count" aria-hidden="true">{count.toLocaleString(LOCALE_TAG)}</span>}
+          {badge}
         </button>
       </div>
       {folder && (

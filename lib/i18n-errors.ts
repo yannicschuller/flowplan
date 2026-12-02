@@ -6,6 +6,17 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Sub-spaces (#818, lib/subspaces.ts, lib/workspace-lifecycle.ts).
+  "Verschlüsselte Bereiche haben keine Unterbereiche.": "Encrypted spaces have no sub-spaces.",
+  "Unterbereiche gehen höchstens drei Ebenen tief.": "Sub-spaces go at most three levels deep.",
+  "Nur wer den Bereich sehen darf, kann ihn verschieben.": "Only someone who may see the space can move it.",
+  "Ein Bereich kann nicht in sich selbst liegen.": "A space cannot sit inside itself.",
+  "Die Seite liegt nicht in diesem Bereich.": "The page is not in this space.",
+  "Wähle die Seite für die Übersicht.": "Choose the page for the overview.",
+  "Der übergeordnete Bereich fehlt.": "The parent space is missing.",
+  "Nur wer den Unterbereich sehen darf, kann seine Seiten verschieben.": "Only someone who may see the sub-space can move its pages.",
+  "Nur ein Unterbereich gibt seine Seiten an den übergeordneten Bereich.": "Only a sub-space hands its pages to the parent space.",
+  "Stelle zuerst den übergeordneten Bereich wieder her.": "Restore the parent space first.",
   // Flashcards from a notebook's tape (#814, lib/study-tape-cards.ts).
   "Bild nicht gefunden.": "Picture not found.",
   "Kein Klebeband auf dem Blatt.": "There is no tape on the sheet.",

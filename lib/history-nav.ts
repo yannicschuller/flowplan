@@ -52,7 +52,7 @@ export function stepOf(fragment: string): string | null {
   if (settings) return settingsHash(settings).slice(1);
   if (SCREENS.includes(hash)) return hash;
   const [base, id, ...rest] = hash.split("/");
-  if ((base === "tags" || base === "collection") && id && UUID.test(id) && !rest.length) return `${base}/${id.toLowerCase()}`;
+  if ((base === "tags" || base === "collection" || base === "space") && id && UUID.test(id) && !rest.length) return `${base}/${id.toLowerCase()}`;
   // A library, a book's and a chapter's overview (#329, lib/library.ts).
   if (base === "library" && id && UUID.test(id) && rest.length <= 2 && rest.every((r) => UUID.test(r))) return [base, id, ...rest].join("/").toLowerCase();
   return null;

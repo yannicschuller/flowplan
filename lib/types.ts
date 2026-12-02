@@ -82,6 +82,17 @@ export type Space = {
   // (#564, lib/workspace-navigation.ts): `library` is then 1 and this the
   // space's own choice (what its settings show and save).
   own_library?: number;
+  // Sub-spaces (#818, lib/subspaces.ts): the space this one sits in (null:
+  // a top-level space). For a sub-space `visibility` "team" inherits the
+  // parent's access, "private" has its own.
+  parent_id?: string | null;
+  // The overview page of a sub-space: its description, how it shows
+  // ("wiki", "cards", "list", "page"), the page shown for "page" and the
+  // pinned pages (JSON ids).
+  description?: string;
+  overview?: string;
+  overview_page?: string | null;
+  pinned?: string;
 };
 export type Page = {
   id: string;

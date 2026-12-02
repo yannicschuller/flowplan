@@ -17,6 +17,7 @@
 // Storage: 4 bytes per dimension and chunk (768 dimensions, nomic-embed-text:
 // about 3 KB per chunk of up to ~900 characters, i.e. roughly 3–4 × the
 // text; 1536 dimensions: about 6 KB per chunk).
+import { withSubspaces } from "../subspaces";
 import { createHash } from "node:crypto";
 import { limitAi } from "../action-limits";
 import { all, one, run, transaction } from "../db";
@@ -71,7 +72,8 @@ export function fromVector(blob: Uint8Array): Float32Array {
 // Pages that are never embedded: in the trash (themselves, a page above or
 // their space), below a journal with a PIN, or closed to the AI by a manager.
 export async function embeddableChecker() {
-  const blocks = new Set((await all<{ target_id: string }>("SELECT target_id FROM ai_blocks")).map((r) => r.target_id));
+  // A blocked space blocks its sub-spaces too (#818).
+  const blocks = await withSubspaces(new Set((await all<{ target_id: string }>("SELECT target_id FROM ai_blocks")).map((r) => r.target_id)));
   const pinned = new Set((await all<{ page_id: string }>("SELECT page_id FROM journal_settings WHERE lock_hash IS NOT NULL")).map((r) => r.page_id));
   const deletedSpaces = new Set((await all<{ id: string }>("SELECT id FROM spaces WHERE deleted_at IS NOT NULL")).map((r) => r.id));
   const known = new Map<string, boolean>();
@@ -96,6 +98,8 @@ async function blockSignature() {
   const blocks = (await all<{ target_id: string }>("SELECT target_id FROM ai_blocks ORDER BY target_id")).map((r) => r.target_id);
   const pins = (await all<{ page_id: string }>("SELECT page_id FROM journal_settings WHERE lock_hash IS NOT NULL ORDER BY page_id")).map((r) => r.page_id);
   const spaces = (await all<{ id: string }>("SELECT id FROM spaces WHERE deleted_at IS NOT NULL ORDER BY id")).map((r) => r.id);
+  // Sub-spaces (#818): a block on a space covers them, so their place counts.
+  spaces.push(...(await all<{ id: string; parent_id: string }>("SELECT id,parent_id FROM spaces WHERE parent_id IS NOT NULL ORDER BY id")).map((r) => `${r.id}<${r.parent_id}`));
   return chunkHash([blocks.join(","), pins.join(","), spaces.join(",")].join("|"));
 }
 async function markEverything() {

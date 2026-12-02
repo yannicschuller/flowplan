@@ -10,10 +10,17 @@ import { HttpError } from "./auth";
 import { memberRole, requireMember, spaceRole } from "./permissions";
 import type { Field, Identity, Page, Space } from "./types";
 import { dropLiveProjectionsOfRoot } from "./shared-live";
+import { emptyIntoParent, storedAncestors, storedDescendants } from "./subspaces";
+import { pinnedIds } from "./subspace-tree";
 const uuid = z.string().uuid();
+// Workspace owners, and editors who own the space – or, for a sub-space
+// (#818), a space it sits in.
 export async function canManageSpace(user: Identity, space: Space) {
   const role = await memberRole(user, space.workspace_id);
-  return role === "owner" || (role === "editor" && space.owner_id === user.id);
+  if (role === "owner") return true;
+  if (role !== "editor") return false;
+  if (space.owner_id === user.id) return true;
+  return space.parent_id ? (await storedAncestors(space)).some((s) => s.owner_id === user.id) : false;
 }
 export async function requireSpaceManager(user: Identity, spaceId: string) {
   const space = await one<Space>("SELECT * FROM spaces WHERE id=?", spaceId);
@@ -123,7 +130,12 @@ export async function purgePages(workspaceId: string, pages: Page[]) {
   for (const page of pages) await run("DELETE FROM pages WHERE id=?", page.id);
 }
 // A space in the trash with all its pages, for good. Inside a transaction.
+// With its sub-spaces (#818), the deepest first; one already gone is skipped.
 export async function purgeSpace(space: Space) {
+  for (const sub of (await storedDescendants(space.id)).reverse()) await purgeOne(sub);
+  await purgeOne(space);
+}
+async function purgeOne(space: Space) {
   await purgePages(
     space.workspace_id,
     await all<Page>("SELECT * FROM pages WHERE space_id=?", space.id),
@@ -154,6 +166,31 @@ export async function purgeWorkspace(wid: string) {
   await run("DELETE FROM invite_links WHERE workspace_id=?", wid);
   await run("DELETE FROM workspaces WHERE id=?", wid);
 }
+// A space to the trash with its pages (kept in space_trash_pages for
+// restoring); public pages, share links and forms are switched off.
+async function trashSpace(space: Space, stamp: string) {
+  await run("DELETE FROM space_trash_pages WHERE space_id=?", space.id);
+  await run(
+    "INSERT INTO space_trash_pages(space_id,page_id) SELECT ?,id FROM pages WHERE space_id=? AND deleted_at IS NULL",
+    space.id,
+    space.id,
+  );
+  for (const page of await all<Page>("SELECT * FROM pages WHERE space_id=?", space.id)) await revokePage(page.id);
+  await run("UPDATE pages SET deleted_at=? WHERE space_id=? AND deleted_at IS NULL", stamp, space.id);
+  await run("UPDATE spaces SET deleted_at=?,version=version+1 WHERE id=?", stamp, space.id);
+}
+async function restoreSpace(space: Space) {
+  await run("UPDATE spaces SET deleted_at=NULL,version=version+1 WHERE id=?", space.id);
+  await run(
+    "UPDATE pages SET deleted_at=NULL WHERE space_id=? AND id IN (SELECT page_id FROM space_trash_pages WHERE space_id=?)",
+    space.id,
+    space.id,
+  );
+  // Prefixes taken meanwhile by another database: new ones (WEB2).
+  for (const p of await all<{ page_id: string }>("SELECT page_id FROM space_trash_pages WHERE space_id=?", space.id))
+    await claimTicketPrefix(p.page_id);
+  await run("DELETE FROM space_trash_pages WHERE space_id=?", space.id);
+}
 export async function manageSpace(user: Identity, input: Record<string, unknown>) {
   const space = await requireSpaceManager(user, uuid.parse(input.spaceId));
   if (z.number().int().positive().parse(input.version) !== space.version)
@@ -162,9 +199,11 @@ export async function manageSpace(user: Identity, input: Record<string, unknown>
       "Der Bereich wurde inzwischen geändert. Bitte neu laden.",
     );
   if (input.action === "space.delete") {
+    // The last top-level space stays; sub-spaces (#818) do not count.
     if (
+      !space.parent_id &&
       ((await one<{ n: number }>(
-        "SELECT count(*) n FROM spaces WHERE workspace_id=? AND deleted_at IS NULL",
+        "SELECT count(*) n FROM spaces WHERE workspace_id=? AND deleted_at IS NULL AND parent_id IS NULL",
         space.workspace_id,
       ))?.n || 0) <= 1
     )
@@ -175,41 +214,25 @@ export async function manageSpace(user: Identity, input: Record<string, unknown>
     if (space.deleted_at)
       throw new HttpError(409, "Der Bereich liegt bereits im Papierkorb.");
     confirmName(input.confirmName, space.name);
-    await run("DELETE FROM space_trash_pages WHERE space_id=?", space.id);
-    await run(
-      "INSERT INTO space_trash_pages(space_id,page_id) SELECT ?,id FROM pages WHERE space_id=? AND deleted_at IS NULL",
-      space.id,
-      space.id,
-    );
-    for (const page of await all<Page>(
-      "SELECT * FROM pages WHERE space_id=?",
-      space.id,
-    ))
-      await revokePage(page.id);
-    await run(
-      "UPDATE pages SET deleted_at=? WHERE space_id=? AND deleted_at IS NULL", nowText(),
-      space.id,
-    );
-    await run(
-      "UPDATE spaces SET deleted_at=?,version=version+1 WHERE id=?", nowText(),
-      space.id,
-    );
+    // A sub-space's pages and sub-spaces into the space it sits in (#818),
+    // as chosen; otherwise everything below goes along to the trash.
+    const pagesTo = z.enum(["trash", "parent"]).optional().parse(input.pagesTo) ?? "trash";
+    if (pagesTo === "parent") {
+      if (!space.parent_id) throw new HttpError(400, "Nur ein Unterbereich gibt seine Seiten an den übergeordneten Bereich.");
+      await emptyIntoParent(user, space);
+    }
+    // Together: restoring brings back what went with it (same deleted_at).
+    const stamp = nowText();
+    const below = pagesTo === "parent" ? [] : (await storedDescendants(space.id)).filter((s) => !s.deleted_at);
+    for (const s of [space, ...below]) await trashSpace(s, stamp);
   } else if (input.action === "space.restore") {
     if (!space.deleted_at)
       throw new HttpError(409, "Der Bereich ist nicht gelöscht.");
-    await run(
-      "UPDATE spaces SET deleted_at=NULL,version=version+1 WHERE id=?",
-      space.id,
-    );
-    await run(
-      "UPDATE pages SET deleted_at=NULL WHERE space_id=? AND id IN (SELECT page_id FROM space_trash_pages WHERE space_id=?)",
-      space.id,
-      space.id,
-    );
-    // Prefixes taken meanwhile by another database: new ones (WEB2).
-    for (const p of await all<{ page_id: string }>("SELECT page_id FROM space_trash_pages WHERE space_id=?", space.id))
-      await claimTicketPrefix(p.page_id);
-    await run("DELETE FROM space_trash_pages WHERE space_id=?", space.id);
+    // A sub-space whose parent is in the trash comes back with it.
+    if ((await storedAncestors(space)).some((s) => s.deleted_at))
+      throw new HttpError(409, "Stelle zuerst den übergeordneten Bereich wieder her.");
+    const below = (await storedDescendants(space.id)).filter((s) => s.deleted_at === space.deleted_at);
+    for (const s of [space, ...below]) await restoreSpace(s);
   } else if (input.action === "space.purge") {
     if (!space.deleted_at)
       throw new HttpError(
@@ -217,6 +240,7 @@ export async function manageSpace(user: Identity, input: Record<string, unknown>
         "Den Bereich zuerst in den Papierkorb verschieben.",
       );
     confirmName(input.confirmName, space.name);
+    // Its sub-spaces (#818) go with it (purgeSpace()).
     await purgeSpace(space);
   } else throw new HttpError(400, "Unbekannte Bereichsaktion.");
   return { ok: true };
@@ -344,20 +368,50 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
     space.id,
     space.workspace_id,
   );
-  const target = id();
-  await run(
-    "INSERT INTO spaces(id,workspace_id,name,icon,icon_color,visibility,owner_id,library) VALUES(?,?,?,?,?,?,?,?)",
-    target,
-    space.workspace_id,
-    name,
-    space.icon,
-    space.icon_color || "none",
-    visibility,
-    user.id,
-    space.library ? 1 : 0,
-  );
+  const copySpace = async (source: Space, parentId: string | null, name: string, visibility: string) => {
+    const target = id();
+    await run(
+      "INSERT INTO spaces(id,workspace_id,name,icon,icon_color,visibility,owner_id,library,parent_id,description,overview) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+      target,
+      source.workspace_id,
+      name,
+      source.icon,
+      source.icon_color || "none",
+      visibility,
+      user.id,
+      source.library ? 1 : 0,
+      parentId,
+      source.description ?? "",
+      source.overview ?? "wiki",
+    );
+    return target;
+  };
+  // The overview's pinned pages and page (#818), as their copies.
+  const copyOverview = async (source: Space, target: string, pageIds: Map<string, string>) => {
+    const pinned = pinnedIds(source.pinned).flatMap((p) => (pageIds.has(p) ? [pageIds.get(p)!] : []));
+    const page = source.overview_page ? (pageIds.get(source.overview_page) ?? null) : null;
+    await run("UPDATE spaces SET pinned=?,overview_page=?,overview=? WHERE id=?", JSON.stringify(pinned), page, source.overview === "page" && !page ? "wiki" : (source.overview ?? "wiki"), target);
+  };
+  const target = await copySpace(space, space.parent_id ?? null, name, visibility);
   // Right after the original in the sidebar.
   await placeAfter(target, space.id);
   const copied = await duplicatePages(user, pages, space.workspace_id, target);
-  return { id: target, pages: copied.pages };
+  await copyOverview(space, target, copied.pageIds);
+  let count = copied.pages;
+  // Its sub-spaces (#818) with their pages, as far as the person sees them
+  // (one they cannot see stays out, with everything below it). Rights of
+  // their own are not copied, as for the space itself: a copy with own
+  // access is the copier's alone until shared.
+  const copies = new Map([[space.id, target]]);
+  for (const sub of await storedDescendants(space.id)) {
+    const parent = copies.get(sub.parent_id!);
+    if (!parent || sub.deleted_at || !(await spaceRole(user, sub))) continue;
+    const copy = await copySpace(sub, parent, sub.name, sub.visibility);
+    copies.set(sub.id, copy);
+    const subPages = await all<Page>("SELECT * FROM pages WHERE space_id=? AND deleted_at IS NULL ORDER BY position,id", sub.id);
+    const done = await duplicatePages(user, subPages, sub.workspace_id, copy);
+    await copyOverview(sub, copy, done.pageIds);
+    count += done.pages;
+  }
+  return { id: target, pages: count };
 }

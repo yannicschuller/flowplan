@@ -17,6 +17,7 @@
 // For Apple's on-device model in the apps (lib/ai/device.ts) the same
 // rules apply but 3. only in part: end-to-end encrypted spaces are open to
 // it – the decrypted text never leaves the device.
+import { withSubspaces } from "../subspaces";
 import { z } from "zod";
 import { HttpError } from "../auth";
 import { all, audit, lockFor, one, run } from "../db";
@@ -331,7 +332,8 @@ export async function setAiBlock(user: Identity, raw: unknown) {
   return await aiBlockInfo(user, b.targetId, b.kind);
 }
 // The targets of every block (a small table; by target, not by workspace).
-const allAiBlocks = async () => new Set((await all<{ target_id: string }>("SELECT target_id FROM ai_blocks")).map((r) => r.target_id));
+// A blocked space blocks its sub-spaces too (#818).
+const allAiBlocks = async () => await withSubspaces(new Set((await all<{ target_id: string }>("SELECT target_id FROM ai_blocks")).map((r) => r.target_id)));
 // Whether a page or space is closed to the AI, and by what.
 export async function aiBlockInfo(user: Identity, targetId: string, kind: "page" | "space") {
   const target = await managedTarget(user, targetId, kind);
