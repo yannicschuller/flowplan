@@ -231,6 +231,8 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
       }
       case "metricBlock":
         return `<p class="placeholder">${xml(ct("Kennzahl (nur in Flowplan)", "Metric (only in Flowplan)"))}</p>`;
+      case "queryBlock":
+        return `<p class="placeholder">${xml(ct("Abfrage (nur in Flowplan)", "Query (only in Flowplan)"))}</p>`;
       case "bibliography":
         return bibliography(String(node.attrs.title || ct("Literaturverzeichnis", "References")));
       case "image": {

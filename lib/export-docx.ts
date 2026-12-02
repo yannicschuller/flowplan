@@ -513,6 +513,8 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
         return paragraph(run({ text: ct("draw.io-Diagramm (in Word nicht als Bild enthalten)", "draw.io diagram (not included as a picture in Word)"), props: { i: true } }), paragraphProps(null, block));
       case "metricBlock":
         return paragraph(run({ text: ct("Kennzahl (nur in Flowplan)", "Metric (only in Flowplan)"), props: { i: true } }), paragraphProps(null, block));
+      case "queryBlock":
+        return paragraph(run({ text: ct("Abfrage (nur in Flowplan)", "Query (only in Flowplan)"), props: { i: true } }), paragraphProps(null, block));
       case "bibliography": {
         paragraph(run({ text: String(node.attrs.title || ct("Literaturverzeichnis", "References")) }), paragraphProps(null, block, "Heading2"));
         for (const item of citedWorks(cited))

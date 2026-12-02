@@ -1,0 +1,771 @@
+"use client";
+// The query block's results and settings (#808), loaded only on pages with
+// such a block (components/query-block-node.tsx; read-only views mount it
+// with mountQueryBlock). The results come from GET /api/query-block for
+// whoever looks – each reader sees only what they may read – and are fetched
+// again when the workspace's live signal says pages or the tree changed
+// (debounced), when the settings change and after a task was ticked off.
+// The settings are declarative (lib/query-block.ts): a collection or the
+// collections' filter builder, list/table/cards, sort, group and limit;
+// or the tasks filter.
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { ArrowsClockwise, CheckSquare, FunnelSimple, GearSix } from "@phosphor-icons/react";
+import { LocaleProvider, useT } from "./i18n";
+import { api, PageIcon } from "./ui";
+import { Select } from "./select";
+import { GroupEditor, type FilterBoot } from "./collection-editor";
+import { typeName } from "./collection-view";
+import { shownPageIcon } from "@/lib/page-link-icons";
+import { pageLocationHash } from "@/lib/page-location";
+import { LOCALE_TAG, PAGE_LOCALE } from "@/lib/locale-tag";
+import { builderCanShow, fromBuilder, parseQuery, queryText, toBuilder, type BuilderGroup } from "@/lib/collection-query";
+import {
+  QUERY_BLOCK_MAX,
+  QUERY_BUILTIN_COLUMNS,
+  QUERY_COLUMNS_MAX,
+  QUERY_LIMITS,
+  defaultQueryConfig,
+  isPropKey,
+  normalizeQueryConfig,
+  propName,
+  serializeQueryConfig,
+  type QueryBlockConfig,
+  type QueryTaskFilter,
+} from "@/lib/query-block";
+import type { QueryBlockResult, QueryGroup, QueryItem, QueryTask } from "@/lib/query-block-server";
+
+type T = ReturnType<typeof useT>;
+type Options = FilterBoot & {
+  collections: { id: string; name: string; icon: string }[];
+  pages: { id: string; title: string; icon: string }[];
+};
+
+const zone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+};
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+// Refreshes after a live signal come at most this often.
+const LIVE_DELAY_MS = 800,
+  LIVE_GAP_MS = 4000;
+
+export default function QueryBlockView({
+  pageId,
+  config: stored,
+  editable,
+  startOpen = false,
+  onChange,
+}: {
+  pageId: string;
+  config: string;
+  editable: boolean;
+  startOpen?: boolean;
+  onChange?: (config: string) => void;
+}) {
+  const t = useT();
+  const config = useMemo(() => (stored ? normalizeQueryConfig(stored) : defaultQueryConfig()), [stored]);
+  const [open, setOpen] = useState(startOpen && editable);
+  const [pages, setPages] = useState(1);
+  const [result, setResult] = useState<QueryBlockResult | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  // Ticked off here, until the next answer says so too.
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const request = useRef(0);
+  const limit = Math.min(QUERY_BLOCK_MAX, config.limit * pages);
+  const configText = useMemo(() => serializeQueryConfig(config), [config]);
+  const load = useCallback(async () => {
+    if (!pageId) return;
+    const mine = ++request.current;
+    setLoading(true);
+    try {
+      const next = await api<QueryBlockResult>(
+        `/api/query-block?${new URLSearchParams({ page: pageId, config: configText, tz: zone(), today: localToday(), limit: String(limit) })}`,
+      );
+      if (mine !== request.current) return;
+      setResult(next);
+      setTicked({});
+      setError("");
+    } catch (e) {
+      if (mine === request.current) setError((e as Error).message);
+    } finally {
+      if (mine === request.current) setLoading(false);
+    }
+  }, [pageId, configText, limit]);
+  // Settings typed into: fetched after a short pause.
+  useEffect(() => {
+    const timer = setTimeout(() => void load(), 250);
+    return () => clearTimeout(timer);
+  }, [load]);
+  // The workspace's live signal: pages or the tree changed somewhere.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    let timer: number | null = null,
+      last = 0;
+    const changed = () => {
+      if (timer !== null) return;
+      const wait = Math.max(LIVE_DELAY_MS, last + LIVE_GAP_MS - Date.now());
+      timer = window.setTimeout(() => {
+        timer = null;
+        if (document.visibilityState === "hidden") return;
+        last = Date.now();
+        void loadRef.current();
+      }, wait);
+    };
+    window.addEventListener("flowplan:workspace-changed", changed);
+    return () => {
+      window.removeEventListener("flowplan:workspace-changed", changed);
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, []);
+  const save = (next: QueryBlockConfig) => {
+    setPages(1);
+    onChange?.(serializeQueryConfig(next));
+  };
+  const tick = async (task: QueryTask, checked: boolean) => {
+    setTicked((all) => ({ ...all, [task.key]: checked }));
+    try {
+      if (task.kind === "doc")
+        await api("/api/command", { action: "task.update", pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.text, checked });
+      else await api("/api/home/action", { action: "task.complete", source: "row", pageId: task.pageId, rowId: task.rowId, done: checked });
+    } catch (e) {
+      setTicked((all) => {
+        const { [task.key]: _gone, ...rest } = all;
+        return rest;
+      });
+      setError((e as Error).message);
+      return;
+    }
+    void load();
+  };
+  const heading = config.title || (config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : result?.mode === "items" && result.collection ? result.collection.name : t("Abfrage", "Query"));
+  const total = result ? result.total : null;
+  return (
+    <div className="query-block-inner" data-mode={config.mode} data-display={config.mode === "items" ? config.display : undefined}>
+      <div className="query-block-head">
+        <span className="query-block-icon" aria-hidden>
+          {config.mode === "tasks" ? <CheckSquare size={16} /> : <FunnelSimple size={16} />}
+        </span>
+        <span className="query-block-title">{heading}</span>
+        {total !== null && <span className="query-block-count">{total === 1 ? t("1 Treffer", "1 match") : t(`${total} Treffer`, `${total} matches`)}</span>}
+        <button type="button" className="icon-button query-block-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={() => void load()}>
+          <ArrowsClockwise size={15} />
+        </button>
+        {editable && (
+          <button
+            type="button"
+            className={`icon-button query-block-gear${open ? " active" : ""}`}
+            aria-label={t("Abfrage einstellen", "Configure query")}
+            title={t("Abfrage einstellen", "Configure query")}
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+          >
+            <GearSix size={15} />
+          </button>
+        )}
+      </div>
+      {open && editable && <QuerySettings pageId={pageId} config={config} onChange={save} onDone={() => setOpen(false)} t={t} />}
+      {error && (
+        <p className="query-block-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="query-block-results" aria-busy={loading || undefined}>
+        {result && <Results config={config} result={result} ticked={ticked} onTick={tick} t={t} />}
+        {!result && !error && <p className="query-block-note">{t("Wird geladen …", "Loading …")}</p>}
+      </div>
+      {result?.more && limit < QUERY_BLOCK_MAX && (
+        <button type="button" className="text-button query-block-more" onClick={() => setPages((p) => p + 1)}>
+          {t("Mehr anzeigen", "Show more")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---- Results ----
+
+const columnLabel = (key: string, t: T) =>
+  isPropKey(key)
+    ? propName(key)
+    : (
+        {
+          type: t("Art", "Type"),
+          space: t("Bereich", "Space"),
+          tags: t("Tags", "Tags"),
+          updated: t("Geändert", "Updated"),
+          created: t("Erstellt", "Created"),
+          creator: t("Erstellt von", "Created by"),
+        } as Record<string, string>
+      )[key] ?? key;
+const day = (value: string | null) => {
+  if (!value) return "";
+  const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value.replace(" ", "T") : value.length > 10 ? `${value.replace(" ", "T")}Z` : `${value}T12:00:00Z`);
+  return Number.isFinite(date.getTime()) ? date.toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short", year: "numeric" }) : value;
+};
+function cellText(item: QueryItem, key: string, t: T) {
+  if (isPropKey(key)) return item.values[propName(key)] ?? "";
+  switch (key) {
+    case "type":
+      return item.type === "record" && item.database ? `${typeName("record", t)} · ${item.database}` : typeName(item.type, t);
+    case "space":
+      return item.space;
+    case "tags":
+      return item.tags.map((tag) => `#${tag}`).join(" ");
+    case "updated":
+      return day(item.updatedAt);
+    case "created":
+      return day(item.createdAt);
+    case "creator":
+      return item.creatorName;
+    default:
+      return "";
+  }
+}
+function groupLabel(config: QueryBlockConfig, key: string, t: T) {
+  if (config.mode === "tasks" && config.group === "due")
+    return ({ overdue: t("Überfällig", "Overdue"), today: t("Heute", "Today"), upcoming: t("Demnächst", "Upcoming"), none: t("Ohne Datum", "No date") } as Record<string, string>)[key] ?? key;
+  if (!key) return t("Ohne", "None");
+  if (config.group === "type") return typeName(key, t);
+  if (config.group === "tag") return `#${key}`;
+  if (config.group === "updated" || config.group === "created") {
+    const date = new Date(`${key}-01T12:00:00Z`);
+    return Number.isFinite(date.getTime()) ? date.toLocaleDateString(LOCALE_TAG, { month: "long", year: "numeric" }) : key;
+  }
+  return key;
+}
+
+function Results({
+  config,
+  result,
+  ticked,
+  onTick,
+  t,
+}: {
+  config: QueryBlockConfig;
+  result: QueryBlockResult;
+  ticked: Record<string, boolean>;
+  onTick: (task: QueryTask, checked: boolean) => void;
+  t: T;
+}) {
+  if (result.mode === "items" && !result.configured)
+    return <p className="query-block-note">{t("Wähle eine Sammlung oder lege Filter fest (⚙).", "Choose a collection or set filters (⚙).")}</p>;
+  if (result.mode === "items" && result.missing)
+    return <p className="query-block-note">{t("Die Sammlung gibt es nicht mehr oder sie ist nicht mit dir geteilt.", "The collection no longer exists or is not shared with you.")}</p>;
+  const entries = result.mode === "items" ? result.items : result.tasks;
+  const notes = (
+    <>
+      {result.mode === "items" && result.encryptedLeftOut && (
+        <p className="query-block-note">{t("Ende-zu-Ende-verschlüsselte Bereiche werden nicht durchsucht.", "End-to-end encrypted spaces are not searched.")}</p>
+      )}
+      {result.capped && <p className="query-block-note">{t("Sehr viele Treffer – nicht alle sind sortiert. Grenze die Abfrage weiter ein.", "Very many matches – not all of them are sorted. Narrow the query down.")}</p>}
+    </>
+  );
+  if (!entries.length)
+    return (
+      <>
+        <p className="query-block-note">{t("Keine Treffer.", "No matches.")}</p>
+        {notes}
+      </>
+    );
+  const groups: (QueryGroup | null)[] = result.groups.length ? result.groups : [null];
+  return (
+    <>
+      {groups.map((group) => {
+        const inGroup = group ? entries.filter((e) => e.group === group.key) : entries;
+        if (!inGroup.length) return null;
+        const body =
+          result.mode === "tasks" ? (
+            <TaskList tasks={inGroup as QueryTask[]} ticked={ticked} onTick={onTick} t={t} />
+          ) : (
+            <ItemList config={config} items={inGroup as QueryItem[]} t={t} />
+          );
+        return group ? (
+          <section key={group.key || "\u0000"} className="query-group">
+            <h4 className="query-group-title">
+              {groupLabel(config, group.key, t)} <span className="query-group-count">{group.count}</span>
+            </h4>
+            {body}
+          </section>
+        ) : (
+          <div key="all">{body}</div>
+        );
+      })}
+      {notes}
+    </>
+  );
+}
+
+const href = (item: { pageId: string; rowId?: string | null }) => pageLocationHash({ pageId: item.pageId, ...(item.rowId ? { rowId: item.rowId } : {}) });
+
+function ItemLink({ item, t }: { item: QueryItem; t: T }) {
+  return (
+    <a className="query-item-link" href={href(item)}>
+      <span className="query-item-icon" aria-hidden>
+        <PageIcon name={shownPageIcon(item.icon, item.type === "record" ? "document" : item.type)} size={14} />
+      </span>
+      <span className="query-item-title">{item.title || t("Ohne Titel", "Untitled")}</span>
+    </a>
+  );
+}
+
+function ItemList({ config, items, t }: { config: QueryBlockConfig; items: QueryItem[]; t: T }) {
+  if (config.display === "table")
+    return (
+      <div className="query-table-wrap">
+        <table className="query-table">
+          <thead>
+            <tr>
+              <th scope="col">{t("Titel", "Title")}</th>
+              {config.columns.map((c) => (
+                <th key={c} scope="col">
+                  {columnLabel(c, t)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.key}>
+                <td>
+                  <ItemLink item={item} t={t} />
+                </td>
+                {config.columns.map((c) => (
+                  <td key={c}>{cellText(item, c, t)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  if (config.display === "cards")
+    return (
+      <ul className="query-cards">
+        {items.map((item) => (
+          <li key={item.key} className="query-card">
+            <ItemLink item={item} t={t} />
+            {config.columns.map((c) => {
+              const value = cellText(item, c, t);
+              return value ? (
+                <span key={c} className="query-card-field">
+                  <span className="query-card-label">{columnLabel(c, t)}</span> {value}
+                </span>
+              ) : null;
+            })}
+          </li>
+        ))}
+      </ul>
+    );
+  return (
+    <ul className="query-list">
+      {items.map((item) => {
+        const details = config.columns.map((c) => cellText(item, c, t)).filter(Boolean);
+        return (
+          <li key={item.key}>
+            <ItemLink item={item} t={t} />
+            {details.length > 0 && <span className="query-item-meta">{details.join(" · ")}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function TaskList({ tasks, ticked, onTick, t }: { tasks: QueryTask[]; ticked: Record<string, boolean>; onTick: (task: QueryTask, checked: boolean) => void; t: T }) {
+  const today = localToday();
+  return (
+    <ul className="query-tasks">
+      {tasks.map((task) => {
+        const checked = ticked[task.key] ?? task.checked;
+        const overdue = !checked && !!task.due && task.due < today;
+        return (
+          <li key={task.key} className={`query-task${checked ? " done" : ""}`}>
+            <input
+              type="checkbox"
+              checked={checked}
+              disabled={!task.editable}
+              aria-label={checked ? t(`„${task.text}“ als offen markieren`, `Mark “${task.text}” as open`) : t(`„${task.text}“ abhaken`, `Check off “${task.text}”`)}
+              title={task.editable ? undefined : t("Du kannst diese Aufgabe nicht ändern.", "You cannot change this task.")}
+              onChange={(e) => onTick(task, e.target.checked)}
+            />
+            <span className="query-task-body">
+              <span className="query-task-text">{task.text || t("Ohne Titel", "Untitled")}</span>
+              <span className="query-task-meta">
+                <a href={href(task)} className="query-task-where">
+                  {task.where || t("Ohne Titel", "Untitled")}
+                </a>
+                {task.due && <span className={`query-task-due${overdue ? " overdue" : ""}`}>{day(task.due)}</span>}
+                {task.assignees.length > 0 && <span className="query-task-people">{task.assignees.map((a) => `@${a.name}`).join(", ")}</span>}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// ---- Settings ----
+
+function QuerySettings({ pageId, config, onChange, onDone, t }: { pageId: string; config: QueryBlockConfig; onChange: (c: QueryBlockConfig) => void; onDone: () => void; t: T }) {
+  const [options, setOptions] = useState<Options | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void api<Options>(`/api/query-block/options?${new URLSearchParams({ page: pageId })}`)
+      .then((o) => alive && setOptions(o))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [pageId]);
+  const set = (patch: Partial<QueryBlockConfig>) => onChange({ ...config, ...patch });
+  const setTasks = (patch: Partial<QueryTaskFilter>) => onChange({ ...config, tasks: { ...config.tasks, ...patch } });
+  const switchMode = (mode: "items" | "tasks") => {
+    if (mode === config.mode) return;
+    const fresh = defaultQueryConfig(mode);
+    onChange({ ...fresh, title: config.title, limit: config.limit, query: config.query, collection: config.collection, source: config.source, tasks: config.tasks });
+  };
+  return (
+    <div className="query-settings" role="group" aria-label={t("Einstellungen der Abfrage", "Query settings")}>
+      <div className="query-settings-row">
+        <span className="query-settings-label">{t("Zeigt", "Shows")}</span>
+        <div className="query-segments">
+          <button type="button" aria-pressed={config.mode === "items"} onClick={() => switchMode("items")}>
+            {t("Seiten und Einträge", "Pages and records")}
+          </button>
+          <button type="button" aria-pressed={config.mode === "tasks"} onClick={() => switchMode("tasks")}>
+            {t("Aufgaben", "Tasks")}
+          </button>
+        </div>
+      </div>
+      <label className="query-settings-row">
+        <span className="query-settings-label">{t("Überschrift", "Heading")}</span>
+        <input className="query-input" value={config.title} maxLength={120} placeholder={config.mode === "tasks" ? t("Aufgaben-Abfrage", "Task query") : t("Abfrage", "Query")} onChange={(e) => set({ title: e.target.value })} />
+      </label>
+      {config.mode === "items" ? <ItemSettings config={config} options={options} set={set} t={t} /> : <TaskSettings config={config} options={options} setTasks={setTasks} t={t} />}
+      <div className="query-settings-row">
+        <label className="query-settings-field">
+          <span className="query-settings-label">{t("Sortieren nach", "Sort by")}</span>
+          <Select value={config.sort} onChange={(e) => set({ sort: e.target.value })}>
+            {(config.mode === "items"
+              ? [
+                  ["updated", t("Geändert", "Updated")],
+                  ["created", t("Erstellt", "Created")],
+                  ["title", t("Titel", "Title")],
+                  ...config.columns.filter(isPropKey).map((c) => [c, propName(c)]),
+                ]
+              : [
+                  ["due", t("Fälligkeit", "Due date")],
+                  ["page", t("Seite", "Page")],
+                ]
+            ).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="query-settings-field">
+          <span className="query-settings-label">{t("Richtung", "Direction")}</span>
+          <Select value={config.dir} onChange={(e) => set({ dir: e.target.value as "asc" | "desc" })}>
+            <option value="asc">{t("Aufsteigend", "Ascending")}</option>
+            <option value="desc">{t("Absteigend", "Descending")}</option>
+          </Select>
+        </label>
+        <label className="query-settings-field">
+          <span className="query-settings-label">{t("Gruppieren nach", "Group by")}</span>
+          <Select value={config.group} onChange={(e) => set({ group: e.target.value })}>
+            {(config.mode === "items"
+              ? [
+                  ["none", t("Nicht gruppieren", "No grouping")],
+                  ["tag", t("Tag", "Tag")],
+                  ["space", t("Bereich", "Space")],
+                  ["type", t("Art", "Type")],
+                  ["updated", t("Monat der Änderung", "Month updated")],
+                  ["created", t("Monat der Erstellung", "Month created")],
+                  ...config.columns.filter(isPropKey).map((c) => [c, propName(c)]),
+                ]
+              : [
+                  ["none", t("Nicht gruppieren", "No grouping")],
+                  ["due", t("Fälligkeit", "Due date")],
+                  ["page", t("Seite", "Page")],
+                  ["space", t("Bereich", "Space")],
+                  ["assignee", t("Person", "Person")],
+                ]
+            ).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label className="query-settings-field">
+          <span className="query-settings-label">{t("Anzahl", "Show")}</span>
+          <Select value={String(config.limit)} onChange={(e) => set({ limit: Number(e.target.value) as QueryBlockConfig["limit"] })}>
+            {QUERY_LIMITS.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </div>
+      <div className="query-settings-actions">
+        <button type="button" className="button compact" onClick={onDone}>
+          {t("Fertig", "Done")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; options: Options | null; set: (patch: Partial<QueryBlockConfig>) => void; t: T }) {
+  const [text, setText] = useState(config.query);
+  const [tree, setTree] = useState<BuilderGroup>(() => toBuilder(parseQuery(config.query).node));
+  const [asText, setAsText] = useState(() => !builderCanShow(config.query));
+  const [extra, setExtra] = useState("");
+  const editTree = (next: BuilderGroup) => {
+    setTree(next);
+    const query = queryText(fromBuilder(next));
+    setText(query);
+    set({ query });
+  };
+  const toggleColumn = (key: string, on: boolean) => {
+    const columns = on ? [...config.columns.filter((c) => c !== key), key].slice(0, QUERY_COLUMNS_MAX) : config.columns.filter((c) => c !== key);
+    set({ columns });
+  };
+  const properties = [...new Set((options?.taxonomy?.properties ?? []).map((p) => p.name))];
+  const propColumns = [...new Set([...properties, ...config.columns.filter(isPropKey).map(propName)])];
+  return (
+    <>
+      <div className="query-settings-row">
+        <span className="query-settings-label">{t("Quelle", "Source")}</span>
+        <div className="query-segments">
+          <button type="button" aria-pressed={config.source === "filter"} onClick={() => set({ source: "filter" })}>
+            {t("Filter", "Filters")}
+          </button>
+          <button type="button" aria-pressed={config.source === "collection"} onClick={() => set({ source: "collection" })}>
+            {t("Sammlung", "Collection")}
+          </button>
+        </div>
+      </div>
+      {config.source === "collection" ? (
+        <label className="query-settings-row">
+          <span className="query-settings-label">{t("Sammlung", "Collection")}</span>
+          <Select value={config.collection} onChange={(e) => set({ collection: e.target.value })}>
+            <option value="">{options && !options.collections.length ? t("Noch keine Sammlungen", "No collections yet") : t("Sammlung wählen …", "Choose a collection …")}</option>
+            {(options?.collections ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.icon ? `${c.icon} ${c.name}` : c.name}
+              </option>
+            ))}
+          </Select>
+        </label>
+      ) : (
+        <div className="query-filter">
+          {!asText && options ? (
+            <GroupEditor boot={options} group={tree} depth={0} onChange={editTree} t={t} />
+          ) : (
+            <label className="query-settings-row">
+              <span className="query-settings-label">{t("Abfrage", "Query")}</span>
+              <input
+                className="query-input"
+                value={text}
+                maxLength={1000}
+                spellCheck={false}
+                placeholder={'#Projekt -#Erledigt updated:-7d'}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  set({ query: e.target.value });
+                }}
+              />
+            </label>
+          )}
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              if (asText && builderCanShow(text)) setTree(toBuilder(parseQuery(text).node));
+              setAsText((a) => !a || !builderCanShow(text));
+            }}
+          >
+            {asText ? t("Als Filter bearbeiten", "Edit as filters") : t("Als Text bearbeiten", "Edit as text")}
+          </button>
+        </div>
+      )}
+      <div className="query-settings-row">
+        <span className="query-settings-label">{t("Darstellung", "Display")}</span>
+        <div className="query-segments">
+          {(
+            [
+              ["list", t("Liste", "List")],
+              ["table", t("Tabelle", "Table")],
+              ["cards", t("Karten", "Cards")],
+            ] as const
+          ).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={config.display === value} onClick={() => set({ display: value })}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <fieldset className="query-columns">
+        <legend className="query-settings-label">{config.display === "table" ? t("Spalten", "Columns") : t("Angaben", "Details")}</legend>
+        {QUERY_BUILTIN_COLUMNS.map((key) => (
+          <label key={key} className="checkbox-label">
+            <input type="checkbox" checked={config.columns.includes(key)} onChange={(e) => toggleColumn(key, e.target.checked)} />
+            {columnLabel(key, t)}
+          </label>
+        ))}
+        {propColumns.map((name) => (
+          <label key={name} className="checkbox-label">
+            <input type="checkbox" checked={config.columns.includes(`prop:${name}`)} onChange={(e) => toggleColumn(`prop:${name}`, e.target.checked)} />
+            {name}
+          </label>
+        ))}
+        <form
+          className="query-column-add"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (extra.trim()) toggleColumn(`prop:${extra.trim()}`, true);
+            setExtra("");
+          }}
+        >
+          <input className="query-input" value={extra} maxLength={120} placeholder={t("Eigenschaft eines Eintrags …", "Property of a record …")} aria-label={t("Eigenschaft als Spalte hinzufügen", "Add a property as a column")} onChange={(e) => setExtra(e.target.value)} />
+          <button type="submit" className="button compact" disabled={!extra.trim()}>
+            {t("Hinzufügen", "Add")}
+          </button>
+        </form>
+      </fieldset>
+    </>
+  );
+}
+
+function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConfig; options: Options | null; setTasks: (patch: Partial<QueryTaskFilter>) => void; t: T }) {
+  const f = config.tasks;
+  const members = (options?.members ?? []).filter((m) => m.id !== options?.user.id);
+  const tags = [...new Set((options?.taxonomy?.tags ?? []).map((tag) => tag.name))];
+  return (
+    <div className="query-settings-row">
+      <label className="query-settings-field">
+        <span className="query-settings-label">{t("Status", "Status")}</span>
+        <Select value={f.status} onChange={(e) => setTasks({ status: e.target.value as QueryTaskFilter["status"] })}>
+          <option value="open">{t("Offen", "Open")}</option>
+          <option value="done">{t("Erledigt", "Done")}</option>
+          <option value="all">{t("Alle", "All")}</option>
+        </Select>
+      </label>
+      <label className="query-settings-field">
+        <span className="query-settings-label">{t("Fällig", "Due")}</span>
+        <Select value={f.due} onChange={(e) => setTasks({ due: e.target.value as QueryTaskFilter["due"] })}>
+          <option value="any">{t("Egal", "Any time")}</option>
+          <option value="overdue">{t("Überfällig", "Overdue")}</option>
+          <option value="today">{t("Bis heute", "By today")}</option>
+          <option value="week">{t("Diese Woche (7 Tage)", "This week (7 days)")}</option>
+          <option value="dated">{t("Mit Datum", "With a date")}</option>
+          <option value="undated">{t("Ohne Datum", "No date")}</option>
+          <option value="range">{t("Zeitraum …", "Date range …")}</option>
+        </Select>
+      </label>
+      {f.due === "range" && (
+        <>
+          <label className="query-settings-field">
+            <span className="query-settings-label">{t("Von", "From")}</span>
+            <input className="query-input" type="date" value={f.from} onChange={(e) => setTasks({ from: e.target.value })} />
+          </label>
+          <label className="query-settings-field">
+            <span className="query-settings-label">{t("Bis", "To")}</span>
+            <input className="query-input" type="date" value={f.to} onChange={(e) => setTasks({ to: e.target.value })} />
+          </label>
+        </>
+      )}
+      <label className="query-settings-field">
+        <span className="query-settings-label">{t("Zugewiesen an", "Assigned to")}</span>
+        <Select value={f.assignee} onChange={(e) => setTasks({ assignee: e.target.value })}>
+          <option value="any">{t("Alle", "Anyone")}</option>
+          <option value="me">{t("Mir", "Me")}</option>
+          <option value="none">{t("Niemandem", "Nobody")}</option>
+          {f.assignee.length > 10 && !members.some((m) => m.id === f.assignee) && <option value={f.assignee}>{t("Eine Person", "A person")}</option>}
+          {members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="query-settings-field">
+        <span className="query-settings-label">{t("Tag der Seite", "Tag of the page")}</span>
+        <Select value={f.tag} onChange={(e) => setTasks({ tag: e.target.value })}>
+          <option value="">{t("Egal", "Any")}</option>
+          {f.tag && !tags.includes(f.tag) && <option value={f.tag}>#{f.tag}</option>}
+          {tags.map((name) => (
+            <option key={name} value={name}>
+              #{name}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <label className="query-settings-field">
+        <span className="query-settings-label">{t("Wo", "Where")}</span>
+        <Select value={f.scope} onChange={(e) => setTasks({ scope: e.target.value as QueryTaskFilter["scope"], scopeId: "" })}>
+          <option value="workspace">{t("Im ganzen Arbeitsbereich", "Whole workspace")}</option>
+          <option value="this">{t("Diese Seite und Unterseiten", "This page and sub-pages")}</option>
+          <option value="space">{t("In einem Bereich", "In a space")}</option>
+          <option value="page">{t("Unter einer Seite", "Below a page")}</option>
+        </Select>
+      </label>
+      {(f.scope === "space" || f.scope === "page") && (
+        <label className="query-settings-field">
+          <span className="query-settings-label">{f.scope === "space" ? t("Bereich", "Space") : t("Seite", "Page")}</span>
+          <Select value={f.scopeId} onChange={(e) => setTasks({ scopeId: e.target.value })}>
+            <option value="">{t("Wählen …", "Choose …")}</option>
+            {(f.scope === "space" ? (options?.spaces ?? []).map((s) => ({ id: s.id, title: s.name })) : (options?.pages ?? [])).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title || t("Ohne Titel", "Untitled")}
+              </option>
+            ))}
+          </Select>
+        </label>
+      )}
+      <label className="query-settings-field">
+        <span className="query-settings-label">{t("Priorität", "Priority")}</span>
+        <Select value={f.priority} onChange={(e) => setTasks({ priority: e.target.value as QueryTaskFilter["priority"] })}>
+          <option value="any">{t("Egal", "Any")}</option>
+          <option value="high">{t("Hoch", "High")}</option>
+          <option value="medium">{t("Mittel", "Medium")}</option>
+          <option value="low">{t("Niedrig", "Low")}</option>
+        </Select>
+      </label>
+      <label className="query-settings-field">
+        <span className="query-settings-label">{t("Aus", "From")}</span>
+        <Select value={f.sources} onChange={(e) => setTasks({ sources: e.target.value as QueryTaskFilter["sources"] })}>
+          <option value="all">{t("Dokumenten und Datenbanken", "Documents and databases")}</option>
+          <option value="documents">{t("Nur Dokumenten", "Documents only")}</option>
+          <option value="databases">{t("Nur Aufgaben-Datenbanken", "Task databases only")}</option>
+        </Select>
+      </label>
+    </div>
+  );
+}
+
+// Read-only views outside the editor (components/read-only-document.tsx):
+// the results for whoever looks, without settings.
+export function mountQueryBlock(element: HTMLElement, pageId: string) {
+  const root = createRoot(element);
+  element.classList.add("query-block");
+  root.render(
+    <LocaleProvider locale={PAGE_LOCALE}>
+      <QueryBlockView pageId={pageId} config={element.dataset.queryBlock || ""} editable={false} />
+    </LocaleProvider>,
+  );
+  return { destroy: () => root.unmount() };
+}

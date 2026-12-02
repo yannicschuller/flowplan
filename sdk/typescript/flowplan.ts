@@ -4740,6 +4740,16 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/collections/preview`, { query }, options);
   }
 
+  /** Results of a query block — The current results of a query block (#808) in the page `page`, worked out for the person asking with their own rights: `config` is the block's configuration as stored in its `data-query-block` attribute (JSON with `v`; unknown fields are ignored, wrong values fall back to the defaults). Pages and records (`mode: "items"`): the query of a saved collection (`source: "collection"`, `collection`) or of `query` (the search language of GET /api/search) – `items` with `pageId`, `rowId`, `type`, `title`, `icon`, `space`, `tags` (names), `createdAt`, `updatedAt`, `creatorName`, `values` (the property columns as text) and `group`; archived pages are left out; `missing` when the collection is gone or not visible to you. Tasks (`mode: "tasks"`): open or done tasks of documents and records of task databases filtered by `tasks` (status, due, from, to, tag, assignee, scope, scopeId, priority, sources) – `tasks` with `kind` (doc or record), `pageId`, `rowId`, `index`, `text`, `checked`, `due`, `assignees`, `where`, `priority`, `editable` and `group` (tick them off with task.update or POST /api/home/action task.complete). Both: `groups` (`key`, `count`), `total`, `more` (more than `limit`) and `capped` (more matches than are sorted). Answered with `Cache-Control: no-store`. (GET /api/query-block) */
+  async queryBlock(query: { page: string; config?: string; tz?: string; today?: string; limit?: number }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/query-block`, { query }, options);
+  }
+
+  /** Choices for a query block's settings — What the settings of a query block in the page `page` offer you: your `collections`, the `spaces` and `pages` you may read, the `taxonomy` (tags and page properties you see) and the `members`. Answered with `Cache-Control: no-store`. (GET /api/query-block/options) */
+  async queryBlockOptions(query: { page: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/query-block/options`, { query }, options);
+  }
+
   /** Pages and records with a tag — Like /api/tags, plus `pages`: the readable pages with this tag, and `records`: the readable database records carrying it in a property with the tags as options, latest change first. A tag is one id; with `sameName=1` also the tags of the same name in other spaces. Answered with `Cache-Control: no-store`. (GET /api/tags/{id}) */
   async tagPages(id: string, query: { workspace: string; sameName?: "0" | "1" }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/tags/${encodeURIComponent(id)}`, { query }, options);

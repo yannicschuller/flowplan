@@ -2697,6 +2697,18 @@ PreviewCollectionQuery = TypedDict("PreviewCollectionQuery", {
     "tz": str,  # IANA time zone for relative dates (default UTC)
 }, total=False)
 
+QueryBlockQuery = TypedDict("QueryBlockQuery", {
+    "page": Required[str],  # The page the block is in
+    "config": str,  # The block's configuration (JSON)
+    "tz": str,  # IANA time zone for relative dates (default UTC)
+    "today": str,  # Your today (YYYY-MM-DD) for due dates (default the server's)
+    "limit": int,  # Results at most (1–200, default the block's limit)
+}, total=False)
+
+QueryBlockOptionsQuery = TypedDict("QueryBlockOptionsQuery", {
+    "page": Required[str],  # The page the block is in
+}, total=False)
+
 TagPagesQuery = TypedDict("TagPagesQuery", {
     "workspace": Required[str],  # Workspace ID
     "sameName": Literal["0", "1"],  # 1: also the same-named tags of other spaces
@@ -3403,6 +3415,14 @@ class FlowplanClient:
     def preview_collection(self, query: "PreviewCollectionQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Results of a query — Like GET /api/collections/{id} for a query that is not saved: `query` (its canonical form) and the first 50 results. Answered with `Cache-Control: no-store`. (GET /api/collections/preview)"""
         return self._json("GET", "/api/collections/preview", query=dict(query) if query else None, headers=headers)
+
+    def query_block(self, query: "QueryBlockQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Results of a query block — The current results of a query block (#808) in the page `page`, worked out for the person asking with their own rights: `config` is the block's configuration as stored in its `data-query-block` attribute (JSON with `v`; unknown fields are ignored, wrong values fall back to the defaults). Pages and records (`mode: "items"`): the query of a saved collection (`source: "collection"`, `collection`) or of `query` (the search language of GET /api/search) – `items` with `pageId`, `rowId`, `type`, `title`, `icon`, `space`, `tags` (names), `createdAt`, `updatedAt`, `creatorName`, `values` (the property columns as text) and `group`; archived pages are left out; `missing` when the collection is gone or not visible to you. Tasks (`mode: "tasks"`): open or done tasks of documents and records of task databases filtered by `tasks` (status, due, from, to, tag, assignee, scope, scopeId, priority, sources) – `tasks` with `kind` (doc or record), `pageId`, `rowId`, `index`, `text`, `checked`, `due`, `assignees`, `where`, `priority`, `editable` and `group` (tick them off with task.update or POST /api/home/action task.complete). Both: `groups` (`key`, `count`), `total`, `more` (more than `limit`) and `capped` (more matches than are sorted). Answered with `Cache-Control: no-store`. (GET /api/query-block)"""
+        return self._json("GET", "/api/query-block", query=dict(query) if query else None, headers=headers)
+
+    def query_block_options(self, query: "QueryBlockOptionsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Choices for a query block's settings — What the settings of a query block in the page `page` offer you: your `collections`, the `spaces` and `pages` you may read, the `taxonomy` (tags and page properties you see) and the `members`. Answered with `Cache-Control: no-store`. (GET /api/query-block/options)"""
+        return self._json("GET", "/api/query-block/options", query=dict(query) if query else None, headers=headers)
 
     def tag_pages(self, id: str, query: "TagPagesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Pages and records with a tag — Like /api/tags, plus `pages`: the readable pages with this tag, and `records`: the readable database records carrying it in a property with the tags as options, latest change first. A tag is one id; with `sameName=1` also the tags of the same name in other spaces. Answered with `Cache-Control: no-store`. (GET /api/tags/{id})"""

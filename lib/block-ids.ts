@@ -35,6 +35,8 @@ export const BLOCK_ID_TYPES = [
   "functionPlot",
   "flowDiagram",
   "metricBlock",
+  // The query block (#808).
+  "queryBlock",
   "pluginBlock",
   "workflowButton",
   "horizontalRule",

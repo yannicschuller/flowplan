@@ -30,6 +30,15 @@ import {
   type QueryNode,
 } from "@/lib/collection-query";
 import type { Bootstrap } from "@/lib/types";
+import type { PagePropertyDef, PageTag } from "@/lib/page-properties";
+// What the filter builder needs of the bootstrap (also the query block's
+// settings, #808, components/query-block-view.tsx).
+export type FilterBoot = {
+  user: { id: string; name: string };
+  members: { id: string; name: string }[];
+  spaces: { id: string; name: string }[];
+  taxonomy?: { tags: PageTag[]; properties: PagePropertyDef[] };
+};
 import type { CollectionItem } from "@/lib/collections";
 import { typeName } from "./collection-view";
 
@@ -232,7 +241,7 @@ const FIELDS: { type: CondType; de: string; en: string }[] = [
   { type: "title", de: "Titel enthält", en: "Title contains" },
   { type: "text", de: "Text enthält", en: "Text contains" },
 ];
-const newCond = (boot: Bootstrap, type: CondType): Cond => {
+const newCond = (boot: FilterBoot, type: CondType): Cond => {
   switch (type) {
     case "tag":
       return { type, value: boot.taxonomy?.tags[0]?.name ?? "" };
@@ -255,7 +264,7 @@ const newCond = (boot: Bootstrap, type: CondType): Cond => {
   }
 };
 
-function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boot: Bootstrap; group: BuilderGroup; depth: number; onChange: (g: BuilderGroup) => void; onRemove?: () => void; t: T }) {
+export function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boot: FilterBoot; group: BuilderGroup; depth: number; onChange: (g: BuilderGroup) => void; onRemove?: () => void; t: T }) {
   const set = (i: number, node: QueryNode) => onChange({ ...group, items: group.items.map((x, j) => (j === i ? node : x)) });
   const remove = (i: number) => onChange({ ...group, items: group.items.filter((_, j) => j !== i) });
   return (
@@ -316,7 +325,7 @@ function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boot: Boot
   );
 }
 
-function CondEditor({ boot, cond, onChange, onRemove, t }: { boot: Bootstrap; cond: Cond; onChange: (c: Cond) => void; onRemove: () => void; t: T }) {
+function CondEditor({ boot, cond, onChange, onRemove, t }: { boot: FilterBoot; cond: Cond; onChange: (c: Cond) => void; onRemove: () => void; t: T }) {
   const label = FIELDS.find((f) => f.type === cond.type);
   const what = label ? t(label.de, label.en) : cond.type;
   return (
@@ -340,7 +349,7 @@ function CondEditor({ boot, cond, onChange, onRemove, t }: { boot: Bootstrap; co
   );
 }
 
-function ValueEditor({ boot, cond, onChange, t }: { boot: Bootstrap; cond: Cond; onChange: (c: Cond) => void; t: T }) {
+function ValueEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond; onChange: (c: Cond) => void; t: T }) {
   const value = (v: string) => onChange({ ...cond, value: v });
   const withCurrent = (list: string[]) => (cond.value && !list.includes(cond.value) ? [cond.value, ...list] : list);
   switch (cond.type) {
@@ -506,7 +515,7 @@ const OPS: Record<string, PropOp[]> = {
   checkbox: ["is"],
   person: ["is", "set", "empty"],
 };
-function PropEditor({ boot, cond, onChange, t }: { boot: Bootstrap; cond: Cond; onChange: (c: Cond) => void; t: T }) {
+function PropEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond; onChange: (c: Cond) => void; t: T }) {
   const defs = boot.taxonomy?.properties ?? [];
   const def = defs.find((d) => d.name.toLocaleLowerCase() === (cond.name ?? "").toLocaleLowerCase());
   const type = def?.type ?? "text";
