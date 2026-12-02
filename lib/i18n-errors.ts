@@ -19,6 +19,7 @@ const exact: Record<string, string> = {
   "Du hast schon zu viele offene Erinnerungen.": "You already have too many open reminders.",
   // "Inhalt melden" (lib/content-reports.ts).
   "Diese Seite ist nicht (mehr) öffentlich.": "This page is not (or no longer) public.",
+  "Bestätige zuerst deine E-Mail-Adresse, um Inhalte öffentlich zu teilen.": "Confirm your e-mail address first to share content publicly.",
   "Bitte beschreibe, was an dem Inhalt nicht in Ordnung ist.": "Please describe what is wrong with the content.",
   [`Die Begründung ist zu lang (höchstens ${REPORT_LIMITS.explanation} Zeichen).`]: `The explanation is too long (at most ${REPORT_LIMITS.explanation} characters).`,
   "Bitte eine gültige E-Mail-Adresse angeben.": "Please enter a valid e-mail address.",
@@ -1935,6 +1936,15 @@ const patterns: [RegExp, string][] = [
   [/^Dein Speicher ist voll \((.+) von (\d+) MB belegt\)\.$/, "Your storage is full ($1 of $2 MB used)."],
   [/^Dein Speicher reicht dafür nicht \((.+) von (\d+) MB belegt, benötigt zusätzlich (.+)\)\.$/, "Your storage is not enough for this ($1 of $2 MB used, $3 more needed)."],
   [/^Du kannst höchstens (\d+) eigene Arbeitsbereiche anlegen\.$/, "You can create at most $1 workspaces of your own."],
+  // Who may share publicly (#819, lib/public-sharing.ts).
+  [
+    /^Öffentliche Links und Veröffentlichungen sind erst (\d+) Tage nach dem Anlegen des Kontos möglich – für dich ab (\d{4}-\d{2}-\d{2})\.$/,
+    "Public links and publications are only possible $1 days after the account was created – for you from $2.",
+  ],
+  [
+    /^Du hast heute schon (\d+) öffentliche Links oder Veröffentlichungen angelegt\. Der nächste ist ab (\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC) möglich\.$/,
+    "You have already created $1 public links or publications today. The next one is possible from $2.",
+  ],
   [/^Die Datei ist zu groß: Du kannst Dateien bis (\d+) MB hochladen\.$/, "The file is too large: you can upload files up to $1 MB."],
   [/^Die Aufnahme ist zu lang: höchstens (\d+) Minuten je Aufnahme\.$/, "The recording is too long: at most $1 minutes per recording."],
   [

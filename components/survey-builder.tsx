@@ -39,6 +39,8 @@ import { validRedirect } from "@/lib/form-logic";
 import { FormConditionEditor, FormFollowUpSettings, type ConditionTarget } from "./form-logic-editor";
 import type { Field, Row } from "@/lib/types";
 import { FormTextInput } from "./form-text-input";
+import { clientPublicBase } from "@/lib/public-pages";
+import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
 
 type Texts = Record<string, { title: string; options?: string[] }>;
 type Form = { token: string; enabled: number; internal: number; anonymous: number; config: FormConfig } | null;
@@ -172,6 +174,8 @@ export function SurveyBuilder({
   const [copied, setCopied] = useState(false);
   // Sharing switches answer at once and fall back when saving fails.
   const [share, setShare] = useState({ enabled: !!form?.enabled, public: form ? form.internal === 0 : false, anonymous: !!form?.anonymous });
+  // Who may share publicly (#819): asked while the survey is not public yet.
+  const sharing = usePublicSharing(editable && tab === "share" && !(share.enabled && share.public));
   const toggle = async (key: "enabled" | "public" | "anonymous", on: boolean) => {
     const before = share;
     setShare({ ...share, [key]: on });
@@ -300,7 +304,8 @@ export function SurveyBuilder({
     return list;
   }, [fields, items, texts]);
   const previewSurvey = { ...survey, items: items.map((i) => (isQuestion(i) ? { ...i, title: texts[i.id]?.title || "" } : i)) };
-  const link = form?.token ? `${typeof location === "undefined" ? "" : location.origin}/forms/${form.token}` : "";
+  // A public survey on the address for public pages (#819, lib/public-pages.ts).
+  const link = form?.token ? `${typeof location === "undefined" ? "" : share.public ? clientPublicBase() : location.origin}/forms/${form.token}` : "";
   const questionsBefore = (id: string) => items.slice(0, items.findIndex((x) => x.id === id)).filter(isQuestion);
   return (
     <div className="survey-builder">
@@ -578,6 +583,7 @@ export function SurveyBuilder({
             <input type="checkbox" disabled={!editable} checked={share.public} onChange={(e) => void toggle("public", e.target.checked)} />
             {t("Öffentlich: jede Person mit dem Link kann teilnehmen", "Public: anyone with the link can take part")}
           </label>
+          {editable && !(share.enabled && share.public) && <PublicSharingNote status={sharing} />}
           <label className="checkbox-label">
             <input type="checkbox" disabled={!editable} checked={share.anonymous} onChange={(e) => void toggle("anonymous", e.target.checked)} />
             {t("Anonym: ohne Anmeldung und ohne Namen", "Anonymous: without signing in and without names")}

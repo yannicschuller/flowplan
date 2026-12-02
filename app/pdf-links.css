@@ -36,45 +36,6 @@
   outline-offset: 1px;
 }
 
-/* "Link öffnen: example.com?" – over everything, the viewer too. */
-.pdf-link-question-scrim {
-  position: fixed;
-  inset: 0;
-  z-index: calc(var(--z-viewer) + 10);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: color-mix(in srgb, #000 45%, transparent);
-}
-.pdf-link-question {
-  width: min(440px, 100%);
-  padding: 20px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: 0 12px 40px #0005;
-  line-height: 1.45;
-}
-.pdf-link-question-text {
-  margin: 0 0 6px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.pdf-link-question-url {
-  margin: 0 0 16px;
-  color: var(--muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.pdf-link-question .modal-actions > a {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-}
-
 /* The contents: a list beside the pages, over them on narrow screens. */
 .pdf-viewer-main,
 .pdf-panel-main {

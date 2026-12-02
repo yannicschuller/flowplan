@@ -72,6 +72,7 @@ import { APP_BARS_SCRIPT } from "@/lib/app-safe-areas";
 import { runningBuild } from "@/lib/offline-assets-server";
 import { BUILD_META, selfHealScript } from "@/lib/stale-copy";
 import { contentLabelsCss } from "@/lib/content-labels";
+import { PUBLIC_PAGES_META, publicPagesOrigin } from "@/lib/public-pages";
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await requestLocale();
   const say = translate(locale);
@@ -126,12 +127,16 @@ export default async function RootLayout({
   const nonce = (await headers()).get("x-nonce") || undefined;
   const catalog = await catalogScript(locale);
   const build = runningBuild();
+  // The address for public pages (PUBLIC_PAGES_URL, #819): share dialogs
+  // build their links with it (lib/public-pages.ts clientPublicBase).
+  const publicPages = publicPagesOrigin();
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
         {/* The build this page belongs to, and what the page does when its
             files are gone – an outdated stored copy (lib/stale-copy.ts, #61). */}
         <meta name={BUILD_META} content={build} />
+        {publicPages && <meta name={PUBLIC_PAGES_META} content={publicPages} />}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: selfHealScript(build) }} />
         {/* Light or dark before the first paint (lib/theme.ts). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

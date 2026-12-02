@@ -12,8 +12,12 @@ import { ExpiryEditor, PasswordEditor, ProtectionChips, fromLocalInput } from ".
 import { safeCollisionPadding } from "./safe-area";
 import { Hint } from "./share-hint";
 import { useFeatureModules } from "@/lib/feature-modules-client";
+import { clientPublicBase } from "@/lib/public-pages";
+import type { PublicSharingStatus } from "@/lib/public-sharing";
+import { PublicSharingNote } from "./public-sharing-note";
 
-const linkUrl = (token: string) => `${location.origin}/share/${token}`;
+// On the instance's own address for public pages when it has one (#819).
+const linkUrl = (token: string) => `${clientPublicBase()}/share/${token}`;
 
 // The links of a page, or (`rowId`, #231) of a single record: those have
 // their own commands (lib/record-share.ts) and include the record's
@@ -24,11 +28,14 @@ export function ShareLinks({
   rowId,
   links,
   act,
+  sharing = null,
 }: {
   pageId: string;
   rowId?: string;
   links: LinkItem[];
   act: (input: Record<string, unknown>) => Promise<unknown>;
+  // Whether new public links are allowed now (#819, lib/public-sharing.ts).
+  sharing?: PublicSharingStatus | null;
 }) {
   const command = rowId ? "record.share" : "share";
   const target = rowId ? { pageId, rowId } : { pageId };
@@ -310,10 +317,13 @@ export function ShareLinks({
           </div>
         </form>
       ) : (
-        <button type="button" className="button compact sh-new-link" onClick={() => setAdding(true)}>
-          <Plus />
-          {t("Neuer Link", "New link")}
-        </button>
+        <>
+          <PublicSharingNote status={sharing} />
+          <button type="button" className="button compact sh-new-link" disabled={!!sharing && !sharing.allowed} onClick={() => setAdding(true)}>
+            <Plus />
+            {t("Neuer Link", "New link")}
+          </button>
+        </>
       )}
       <p role="status" className="sr-only">
         {message}

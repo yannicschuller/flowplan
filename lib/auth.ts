@@ -3,6 +3,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { all, id, lockMembership, one, run, transaction } from "./db";
 import { db } from "./db-driver";
 import type { Identity, User } from "./types";
+import { isPublicApiPath, publicPagesOrigin } from "./public-pages";
 import { identityFromApiToken } from "./api-tokens";
 import { needsTwoFactorSetup } from "./two-factor-policy";
 import { recordOpsEvent } from "./ops-events";
@@ -465,6 +466,10 @@ export async function checkOrigin(req: Request) {
   // be forged by another site (the cookie is ignored for them).
   if (req.headers.get("authorization")?.startsWith("Bearer fp_")) return;
   const origin = req.headers.get("origin");
+  // The address for public pages (PUBLIC_PAGES_URL, #819) sends only to the
+  // public APIs: shares, forms and reports.
+  const publicPages = publicPagesOrigin();
+  if (publicPages && origin === publicPages && isPublicApiPath(new URL(req.url).pathname)) return;
   if (origin !== new URL(appUrl()).origin) {
     securityEvent("request.origin", { headers: req.headers, detail: `${origin || "no origin"} → ${new URL(req.url).pathname}` });
     throw new HttpError(403, "Ungültiger Anfrageursprung.");

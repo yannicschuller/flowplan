@@ -22,6 +22,7 @@
 import type { NextRequest } from "next/server";
 import { apiRoutes, matchApiRoute, routeMethod, type RouteModule } from "@/lib/api-routes";
 import { blockedRequest } from "@/lib/security-events";
+import { isPublicApiPath, publicPagesHost, requestHost } from "@/lib/public-pages";
 import * as general from "./handler";
 import * as adminDirectory from "../admin/directory/handler";
 import * as adminInstanceBackup from "../admin/instance-backup/handler";
@@ -210,6 +211,12 @@ async function dispatch(request: NextRequest, context: Context) {
   // those with one, so the block applies here too, before any handler.
   if (await blockedRequest(request.headers))
     return new Response("Forbidden", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  // The address for public pages (PUBLIC_PAGES_URL, #819) answers only the
+  // public APIs – proxy.ts sends the rest away, but requests with a body
+  // do not pass it.
+  const publicHost = publicPagesHost();
+  if (publicHost && requestHost(request.headers.get("host")) === publicHost && !isPublicApiPath(request.nextUrl.pathname))
+    return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const { path } = await context.params;
   const hit = matchApiRoute(routes, path);
   if (!hit) return routeMethod(general as RouteModule, request.method)(request, context);

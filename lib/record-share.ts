@@ -26,6 +26,7 @@
 // Sub-pages under records (#231, lib/record-pages.ts) join only with
 // "Unterseiten einbeziehen" (include_children, recordSharePages): visitors
 // then open them as pages of the share – nothing above or beside them.
+import { assertMayPublish } from "./public-sharing";
 import { z } from "zod";
 import { orderRecordFields, parseRecordLayout } from "./record-layout";
 import { all, audit, id, lockFor, one, run } from "./db";
@@ -417,6 +418,8 @@ export async function recordShareCommand(user: Identity, action: string, raw: un
         MAX_RECORD_LINKS
       )
         throw new HttpError(400, "Maximal 50 aktive Links pro Eintrag.");
+      // Who may share publicly (#819, lib/public-sharing.ts).
+      await assertMayPublish(user);
       const token = id();
       await run(
         "INSERT INTO record_shares(token,page_id,row_id,kind,name,role,include_children,password_hash,expires_at,created_by,created_at,appearance) VALUES(?,?,?,'link',?,?,?,?,?,?,?,?)",
@@ -468,6 +471,7 @@ export async function recordShareCommand(user: Identity, action: string, raw: un
         const includeChildren = z.boolean().optional().parse(b.includeChildren);
         if (includeChildren) await requireSubPagesShareable(user, page, row.id);
         if (!existing) {
+          await assertMayPublish(user);
           await run(
             "INSERT INTO record_shares(token,page_id,row_id,kind,name,role,include_children,created_by,created_at,appearance) VALUES(?,?,?,'publication','','viewer',?,?,?,?)",
             id(),

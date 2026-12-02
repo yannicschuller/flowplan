@@ -1,3 +1,4 @@
+import { assertMayPublish } from "./public-sharing";
 import { privateRecordPageIds } from "./record-pages";
 import { z } from "zod";
 import { all, one, run, id, lockFor } from "./db";
@@ -94,6 +95,8 @@ export async function manageShareLink(
     await requirePage(user, page.id, true);
     if (locked.has(page.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
   }
+  // Who may share publicly (#819, lib/public-sharing.ts).
+  await assertMayPublish(user);
   const token = id();
   await run(
     "INSERT INTO share_links(token,root_id,name,role,include_children,created_by,password_hash,expires_at,appearance) VALUES(?,?,?,?,?,?,?,?,?)",

@@ -1,12 +1,15 @@
 "use client";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "./ui";
 import type { Bootstrap } from "@/lib/types";
 
 // Lets signed-in visitors copy a publication into one of their workspaces.
-export function PublicationCopy({ token }: { token: string }) {
+// On the address for public pages (#819) there is no session: `appHref`
+// leads to the publication on the app's address, where `autoOpen` (?copy=1)
+// unfolds the copy at once.
+export function PublicationCopy({ token, appHref, autoOpen = false }: { token: string; appHref?: string; autoOpen?: boolean }) {
   const t = useT();
   const [open, setOpen] = useState(false),
     [boot, setBoot] = useState<Bootstrap | null>(null),
@@ -15,6 +18,12 @@ export function PublicationCopy({ token }: { token: string }) {
     [space, setSpace] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  useEffect(() => {
+    if (!autoOpen || appHref) return;
+    setOpen(true);
+    void load();
+    // Once, when the page opens.
+  }, []);
   async function load(workspaceId?: string) {
     setError("");
     const response = await fetch(
@@ -39,7 +48,11 @@ export function PublicationCopy({ token }: { token: string }) {
   }
   return (
     <div className="publication-copy">
-      {!open ? (
+      {appHref ? (
+        <a className="button" href={appHref} rel="nofollow" data-link-checked="">
+          {t("In meinen Arbeitsbereich kopieren", "Copy to my workspace")}
+        </a>
+      ) : !open ? (
         <button
           className="button"
           onClick={() => {
@@ -52,7 +65,7 @@ export function PublicationCopy({ token }: { token: string }) {
       ) : signedOut ? (
         <a
           className="button primary"
-          href={`/api/auth/login?returnTo=${encodeURIComponent(`/share/${token}`)}`}
+          href={`/api/auth/login?returnTo=${encodeURIComponent(`/share/${token}?copy=1`)}`}
         >
           {t("Anmelden, um zu kopieren", "Sign in to copy")}
         </a>

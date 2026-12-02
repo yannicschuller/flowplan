@@ -124,6 +124,8 @@ export function loginReturnPath(value: unknown): string {
     return value;
   // A form that asks for a sign-in (app/forms/[token], #416).
   if (typeof value === "string" && FORM_RETURN.test(value)) return value;
+  // Copying a publication into a workspace (components/publication-copy.tsx, #819).
+  if (typeof value === "string" && /^\/share\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?copy=1$/.test(value)) return value;
   if (typeof value !== "string" || !value.startsWith("/#")) return "/";
   const target = parsePageLocation(value.slice(1));
   return target ? `/${pageLocationHash(target)}` : "/";

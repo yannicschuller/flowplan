@@ -105,6 +105,38 @@ export default function LimitsSection() {
           maxLength={500}
         />
       </SettingGroup>
+      <SettingGroup
+        id="public-sharing"
+        title={t("Öffentlich teilen", "Public sharing")}
+        description={t(
+          "Wer veröffentlichen, öffentliche Links anlegen und Formulare öffentlich machen darf – gegen Missbrauch öffentlicher Seiten. Pro Gruppe änderbar (etwa für bezahlte Pläne), für Admins gilt keine Grenze.",
+          "Who may publish, create public links and make forms public – against abuse of public pages. Can differ per group (for example for paid plans); admins are not limited.",
+        )}
+      >
+        <InstanceNumber
+          field="publicMinAgeDays"
+          label={t("Mindestalter des Kontos", "Minimum account age")}
+          description={t(
+            "Erst so viele Tage nach dem Anlegen des Kontos – und nur mit bestätigter E-Mail-Adresse. 0 = sofort, ohne Bestätigung. Für öffentlich erreichbare Instanzen mit freier Registrierung empfohlen: 7.",
+            "Only this many days after the account was created – and only with a confirmed e-mail address. 0 = right away, without confirmation. Recommended for publicly reachable instances with open sign-up: 7.",
+          )}
+          unit={t("Tage", "days")}
+          max={3650}
+          fallback={0}
+          placeholder="0"
+        />
+        <InstanceNumber
+          field="publicDailyLimit"
+          label={t("Neue öffentliche Links pro Tag", "New public links per day")}
+          description={t(
+            "Veröffentlichungen, öffentliche Links und öffentliche Formulare, die eine Person in 24 Stunden neu anlegen darf. 0 = unbegrenzt.",
+            "Publications, public links and public forms a person may newly create within 24 hours. 0 = unlimited.",
+          )}
+          max={10000}
+          fallback={0}
+          placeholder={unlimited}
+        />
+      </SettingGroup>
       <GroupLimits />
       <LimitsFile />
       <SettingGroup
@@ -315,6 +347,33 @@ function GroupLimits() {
                     },
                   ]
                 : []),
+              // Who may share publicly (#819, lib/public-sharing.ts).
+              {
+                key: "publicAge",
+                header: t("Öffentlich teilen ab (Tage)", "Public sharing after (days)"),
+                render: (r) => (
+                  <NumberInput
+                    value={r.limits.publicMinAgeDays ?? null}
+                    max={3650}
+                    label={t(`${name(r.target)}: öffentlich teilen ab Tagen nach dem Anlegen`, `${name(r.target)}: public sharing from days after sign-up`)}
+                    placeholder={String(s.publicMinAgeDays ?? 0)}
+                    onCommit={(v) => set(r, "publicMinAgeDays", v)}
+                  />
+                ),
+              },
+              {
+                key: "publicDaily",
+                header: t("Öffentliche Links pro Tag", "Public links per day"),
+                render: (r) => (
+                  <NumberInput
+                    value={r.limits.publicDaily ?? null}
+                    max={10_000}
+                    label={t(`${name(r.target)}: neue öffentliche Links pro Tag`, `${name(r.target)}: new public links per day`)}
+                    placeholder={s.publicDailyLimit ? String(s.publicDailyLimit) : unlimited}
+                    onCommit={(v) => set(r, "publicDaily", v)}
+                  />
+                ),
+              },
               {
                 key: "remove",
                 header: "",

@@ -4852,6 +4852,23 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>[]>("GET", `/api/templates`, { query }, options);
   }
 
+  /** May I share publicly now? — Whether you may create a new publication, public share link or public form right now (#819). `allowed: false` with `reason`: `age` – the account is younger than the instance's minimum age for public sharing (`days`; allowed from `until`, ms), `email` – the e-mail address is not confirmed yet, `daily` – the daily limit of new public links (`daily`) is used up until `until`. Administrators are never limited. Answered with `Cache-Control: no-store`. (GET /api/public-sharing) */
+  async publicSharing(options?: RequestOptions): Promise<{
+    allowed: boolean;
+    reason?: "age" | "email" | "daily";
+    until?: number | null;
+    days?: number;
+    daily?: number;
+  }> {
+    return this.json<{
+    allowed: boolean;
+    reason?: "age" | "email" | "daily";
+    until?: number | null;
+    days?: number;
+    daily?: number;
+  }>("GET", `/api/public-sharing`, {}, options);
+  }
+
   /** Media library — Files of the pages you may read, 60 per call. (GET /api/media) */
   async media(query: { workspace: string; kind?: "all" | "image" | "video" | "audio" | "pdf" | "model" | "other"; q?: string; page?: string; offset?: number; usage?: "all" | "unused" }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/media`, { query }, options);

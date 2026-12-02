@@ -78,6 +78,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Reservations of running transcriptions (#817): settled or released
   // against the source, which is gone.
   "transcription_reservations.user_id": "drop",
+  // New public links of the last day (#819, lib/public-sharing.ts): they
+  // keep counting for the target, so a merge frees no daily limit.
+  "public_share_events.user_id": "move",
   "idempotency_keys.user_id": "drop",
   "mobile_devices.user_id": "drop",
   // Device keys of the apps (lib/app-devices.ts): registered again at the next sign-in.
