@@ -135,11 +135,13 @@ export function PageMetaBar(props: {
   meta: PageMeta | undefined;
   collapsedChoice?: boolean | null;
   spaces?: { id: string; name: string }[];
+  // The reader: the owner may mark the review as done ("Als geprüft markieren").
+  userId?: string;
 }) {
   const { page, members, editable, act } = props;
   return (
     <>
-      <PageReview page={page} members={members} editable={editable} act={act} />
+      <PageReview page={page} members={members} editable={editable} act={act} userId={props.userId} />
       <PagePropertyBar page={page} taxonomy={props.taxonomy} meta={props.meta} collapsedChoice={props.collapsedChoice} members={members} editable={editable} act={act} spaces={props.spaces} />
     </>
   );

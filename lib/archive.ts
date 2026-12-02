@@ -338,6 +338,9 @@ export const archiveSchema = z.object({
           .nullable()
           .optional(),
         review_every_days: z.number().int().min(1).max(3650).nullable().optional(),
+        // Archived (#806, lib/page-archive.ts): when, so a restore keeps the
+        // page in the archive (who archived it belongs to the old workspace).
+        archived_at: str.nullable().optional(),
         // Other names of the page (lib/aliases.ts).
         aliases: z.array(z.string().max(1000)).max(100).optional(),
         // Tags and property values by name (lib/page-properties-server.ts).
@@ -621,6 +624,7 @@ async function snapshotFor(user: Identity, wid: string) {
         updated_at: p.updated_at,
         review_at: p.review_at ?? null,
         review_every_days: p.review_every_days ?? null,
+        ...(p.archived_at ? { archived_at: p.archived_at } : {}),
         ...(pageAliases(p).length ? { aliases: pageAliases(p) } : {}),
         ...((await portableMeta(p.id)) ? { meta: await portableMeta(p.id) } : {}),
         locked: p.locked,
@@ -1503,6 +1507,7 @@ async function importEntries(
         const pid = pageMap.get(p.id)!;
         if (p.review_at || p.review_every_days)
           await run("UPDATE pages SET review_at=?,review_every_days=? WHERE id=?", p.review_at ?? null, p.review_every_days ?? null, pid);
+        if (p.archived_at) await run("UPDATE pages SET archived_at=? WHERE id=?", p.archived_at, pid);
         if (p.aliases?.length) await run("UPDATE pages SET aliases=? WHERE id=?", storedAliases(aliasList(p.aliases)), pid);
         await applyPortableMeta(user, { id: pid, workspace_id: wid, space_id: spaceMap.get(p.space_id)! }, p.meta, { createDefinitions: manageTaxonomy, definitionsScope: "marked" });
         if (p.form && p.kind === "database")

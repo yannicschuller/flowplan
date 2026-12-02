@@ -108,6 +108,7 @@ import {
 import { one, all, run, id, audit, sql, isUnstorableText } from "@/lib/db";
 import type { Page } from "@/lib/types";
 import { searchWorkspace, recentlyVisited, refreshSearchIndex } from "@/lib/search-index";
+import { listContent } from "@/lib/content-manager";
 import { offThread } from "@/lib/worker-pool";
 import { recordSearchVisit } from "@/lib/search-visits";
 import { COLLECTION_RESULTS, COLLECTION_RESULTS_MAX, listCollections, previewQuery, runCollection } from "@/lib/collections";
@@ -988,6 +989,21 @@ async function handleGET(
         ssoSources: await ssoSources(wid),
       });
     }
+    // The content manager and the archive of a space (#806,
+    // lib/content-manager.ts).
+    if (path[0] === "content" && path.length === 1) {
+      const params = Object.fromEntries(
+        ["filter", "months", "offset", "limit"].flatMap((k) => (url.searchParams.get(k) ? [[k, url.searchParams.get(k)]] : [])),
+      );
+      return NextResponse.json(
+        await listContent(user, {
+          workspaceId: url.searchParams.get("workspace") || "",
+          ...(url.searchParams.get("space") ? { spaceId: url.searchParams.get("space") } : {}),
+          ...params,
+        }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     // The quick search with nothing typed (#243): the person's own
     // recently visited pages and records.
     if (path[0] === "search" && path[1] === "recent" && path.length === 2) {
@@ -1023,6 +1039,8 @@ async function handleGET(
         timeZone: url.searchParams.get("tz") || undefined,
         // Best match (default), last change or creation (#243).
         sort: z.enum(["relevance", "edited", "created"]).catch("relevance").parse(url.searchParams.get("sort") || "relevance"),
+        // Archived pages too (#806); left out by default.
+        archived: url.searchParams.get("archived") === "1",
         refresh: false,
       };
       // The index brought up to date here (it writes), the search itself

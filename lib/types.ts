@@ -118,6 +118,15 @@ export type Page = {
   owner_id?: string | null;
   review_at?: string | null;
   review_every_days?: number | null;
+  // The day the owner confirmed the last review ("Geprüft bis …", schema
+  // 148, lib/page-verification.ts) and who did.
+  verified_at?: string | null;
+  verified_by?: string | null;
+  // Archived (#806, schema 148, lib/page-archive.ts): out of the tree and
+  // the default search, still readable and linkable. A page and its
+  // sub-pages archived together share the time.
+  archived_at?: string | null;
+  archived_by?: string | null;
   // Other names of the page as a JSON array (lib/aliases.ts).
   aliases?: string | null;
   // When the page was created (schema 82; null for older pages).

@@ -1,4 +1,5 @@
 import { isEncryptedPage } from "./e2ee-server";
+import { archivedPageIds } from "./page-archive";
 import { lockedPageIds } from "./journal-extras";
 import { publicHiddenFieldIds } from "./field-access";
 import { hiddenFileIds } from "./row-files";
@@ -295,7 +296,8 @@ export async function termMatches(
   options: { spaceId?: string; limit: number; journalDays?: boolean },
 ): Promise<{ page_id: string; row_id: string }[]> {
   const days = options.journalDays ? ` AND (s.row_id='' OR s.row_id LIKE 'f:%') AND ${JOURNAL_DAY_SQL} IS NOT NULL` : "";
-  const scope = `p.workspace_id=? AND p.deleted_at IS NULL${options.spaceId ? " AND p.space_id=?" : ""}${days}`;
+  // Archived pages (#806) are not part of the AI's context.
+  const scope = `p.workspace_id=? AND p.deleted_at IS NULL AND p.archived_at IS NULL${options.spaceId ? " AND p.space_id=?" : ""}${days}`;
   const scopeArgs = [workspaceId, ...(options.spaceId ? [options.spaceId] : [])];
   const long = terms.filter((t) => !isShortTerm(t)),
     short = terms.filter(isShortTerm).slice(0, SHORT_TERMS);
@@ -368,7 +370,8 @@ export async function searchWorkspace(
   // spaceIds: only in these spaces (the shelves of the library, #329).
   // refresh: false – the caller brought the index up to date (a worker
   // thread, which only reads, gets the search after that).
-  options: { kind?: SearchKind; spaceId?: string; spaceIds?: readonly string[]; excludeDays?: boolean; timeZone?: string; sort?: SearchSort; refresh?: boolean } = {},
+  // archived: also archived pages (#806, lib/page-archive.ts) – left out by default.
+  options: { kind?: SearchKind; spaceId?: string; spaceIds?: readonly string[]; excludeDays?: boolean; timeZone?: string; sort?: SearchSort; refresh?: boolean; archived?: boolean } = {},
 ): Promise<SearchResult[]> {
   if (options.spaceIds && !options.spaceIds.length) return [];
   // Keep the index current for this request; a large backlog is also
@@ -381,7 +384,11 @@ export async function searchWorkspace(
   const parsed = parseQuery(rawQuery.slice(0, 1000));
   if (!isClassicQuery(parsed.node)) {
     const among = options.spaceIds && new Set(options.spaceIds);
-    const results = await queryResults(user, workspaceId, parsed.node, among?.size === 1 ? { ...options, spaceId: options.spaceIds![0] } : options);
+    let results = await queryResults(user, workspaceId, parsed.node, among?.size === 1 ? { ...options, spaceId: options.spaceIds![0] } : options);
+    if (!options.archived) {
+      const archived = await archivedPageIds(workspaceId);
+      if (archived.size) results = results.filter((r) => !archived.has(r.id));
+    }
     return among ? results.filter((r) => among.has(r.space_id)) : results;
   }
   // `#tag`, `-#tag` and `name:value` keep the pages with these tags and
@@ -474,7 +481,7 @@ export async function searchWorkspace(
       const origin = page.parent_id
         ? (await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", page.parent_id))
         : undefined;
-      if (!origin || !(await allowed(origin)) || results.some((r) => r.id === origin.id && !r.rowId)) return;
+      if (!origin || (origin.archived_at && !options.archived) || !(await allowed(origin)) || results.some((r) => r.id === origin.id && !r.rowId)) return;
       page = origin;
       title = origin.title;
       aliases = [];
@@ -537,6 +544,8 @@ export async function searchWorkspace(
     // Drafts of template contents (#461) are not found, not even by their
     // creator (lib/template-drafts.ts).
     "p.workspace_id=? AND p.deleted_at IS NULL AND p.template_draft IS NULL" +
+    // Archived pages (#806) only when asked for.
+    (options.archived ? "" : " AND p.archived_at IS NULL") +
     (options.spaceId ? " AND p.space_id=?" : "") +
     (options.spaceIds ? ` AND p.space_id IN ${sql.jsonValues()}` : "") +
     (scoped ? ` AND p.id IN ${sql.jsonValues()}` : "");
@@ -708,7 +717,7 @@ export async function recentlyVisited(
   const visits = await all<Page & { v_row: string; v_at: number; cells: string | null; row_icon: string | null; row_updated: string | null }>(
     `SELECT p.*,v.row_id v_row,v.last_at v_at,r.cells,r.icon row_icon,r.updated_at row_updated FROM search_visits v
      JOIN pages p ON p.id=v.page_id LEFT JOIN rows r ON r.id=v.row_id AND r.page_id=v.page_id
-     WHERE v.user_id=? AND p.workspace_id=? AND p.deleted_at IS NULL${options.spaceId ? " AND p.space_id=?" : ""}
+     WHERE v.user_id=? AND p.workspace_id=? AND p.deleted_at IS NULL AND p.archived_at IS NULL${options.spaceId ? " AND p.space_id=?" : ""}
      ORDER BY v.last_at DESC LIMIT 200`,
     user.id,
     workspaceId,

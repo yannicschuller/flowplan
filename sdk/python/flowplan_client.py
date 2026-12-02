@@ -1406,7 +1406,7 @@ CommandPageOwnerResult = TypedDict("CommandPageOwnerResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Plan, change or complete the review of a page. Needs editor rights. `reviewAt` is the next review date, `everyDays` repeats it; an interval without a date starts from today. `done: true` marks the page as reviewed: the date moves to today plus the interval, a one-off date is cleared. `null` removes a value.
+# Plan, change or complete the review of a page. Needs editor rights. `reviewAt` is the next review date, `everyDays` repeats it; an interval without a date starts from today. `done: true` marks the page as reviewed: the date moves to today plus the interval, a one-off date is cleared. Marked by the page's owner, the review also verifies the page (`verified` is the day; readers see "Verified until" the next review date); marked by someone else, or with a changed date, the page is no longer verified. `null` removes a value.
 CommandPageReview = TypedDict("CommandPageReview", {
     "action": Required[Literal["page.review"]],
     "pageId": Required[str],
@@ -1419,6 +1419,7 @@ CommandPageReviewResult = TypedDict("CommandPageReviewResult", {
     "ok": Required[Literal[True]],
     "reviewAt": Required[Optional[str]],
     "everyDays": Required[Optional[float]],
+    "verified": Required[Optional[str]],
 }, total=False)
 
 # Set the aliases of a page. Needs editor rights. Other names of the page (at most 10, each at most 100 characters; trimmed, duplicates ignoring case removed). @ mentions, the search and unlinked mentions find the page by them like by its title. An empty list removes them. Records keep their aliases in a property of type `aliases`.
@@ -1654,6 +1655,29 @@ CommandPageDelete = TypedDict("CommandPageDelete", {
 
 CommandPageDeleteResult = TypedDict("CommandPageDeleteResult", {
     "ok": Required[Literal[True]],
+}, total=False)
+
+# Archive a page and its sub-pages. Needs editor rights on the page and every sub-page (as moving or deleting it; a locked page too). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already.
+CommandPageArchive = TypedDict("CommandPageArchive", {
+    "action": Required[Literal["page.archive"]],
+    "pageId": Required[str],
+}, total=False)
+
+CommandPageArchiveResult = TypedDict("CommandPageArchiveResult", {
+    "ok": Required[Literal[True]],
+    "archived": Required[list[str]],
+    "archivedAt": Required[str],
+}, total=False)
+
+# Restore an archived page. Needs editor rights on the page and the sub-pages archived with it, which come back with it (sub-pages archived on their own before stay archived). The page goes back where it was, or to the top of its space when the parent is gone meanwhile (in the trash, archived, or a record no longer there). 409 when it is not archived.
+CommandPageUnarchive = TypedDict("CommandPageUnarchive", {
+    "action": Required[Literal["page.unarchive"]],
+    "pageId": Required[str],
+}, total=False)
+
+CommandPageUnarchiveResult = TypedDict("CommandPageUnarchiveResult", {
+    "ok": Required[Literal[True]],
+    "restored": Required[list[str]],
 }, total=False)
 
 # Restore a page from the trash
@@ -2388,7 +2412,7 @@ CommandHomeSaveResult = TypedDict("CommandHomeSaveResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
+Command = Union["CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -2404,6 +2428,16 @@ SearchQuery = TypedDict("SearchQuery", {
     "days": Literal["0", "1"],  # 0: leave out journal days (they are ranked after other pages otherwise)
     "tz": str,  # IANA time zone for relative dates such as created:today (default UTC)
     "sort": Literal["relevance", "edited", "created"],  # `relevance`: the best match – text relevance (exact and prefix title matches first) plus your own visits, recent edits and favourites; `edited`/`created`: newest first
+    "archived": Literal["0", "1"],  # 1: include archived pages (left out by default)
+}, total=False)
+
+ContentManagerQuery = TypedDict("ContentManagerQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "space": str,  # Only this space
+    "filter": Literal["stale", "unowned", "overdue", "archived"],  # Which pages
+    "months": int,  # For `stale`: not edited for this many months (1–120)
+    "offset": int,  # Skip this many (pagination)
+    "limit": int,  # At most this many (1–200)
 }, total=False)
 
 LibraryQuery = TypedDict("LibraryQuery", {
@@ -3117,6 +3151,10 @@ class FlowplanClient:
     def search(self, query: "SearchQuery", headers: Optional[dict[str, str]] = None) -> list["SearchResult"]:
         """Full-text search — Pages, records, comments and file contents of a workspace. In `q`, `#tag` (or `#"two words"`) keeps pages with that tag, `-#tag` leaves them out, and `name:value` compares a page property (text contains; select and multiselect equal an option; numbers and dates also `>`, `<`, `>=`, `<=`, `a..b`; checkboxes yes/no; people by name or `me`; `name:*` set, `name:-` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also `OR` (or `|`), `AND` (implicit), `NOT` or `-` before any term or group, parentheses (NOT binds tightest, then AND, then OR), `created_by:`/`creator:` and `updated_by:`/`editor:` (a name or `me`), `created:` and `updated:` (`2026-03`, `>2026-01-01`, `a..b`, `-7d`, `-2w`, `-3m`, `-1y`, `today`, `yesterday`, `this-week`, `last-week`, `this-month`, `last-month`, `this-year`, `last-year`), `type:document|database|whiteboard|record`, `in:"Space name"` and `title:`; such queries list the matching pages and records (without snippets) by last change. Answered with `Cache-Control: no-store`. (GET /api/search)"""
         return self._json("GET", "/api/search", query=dict(query) if query else None, headers=headers)
+
+    def content_manager(self, query: "ContentManagerQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Pages that need upkeep (content manager) — One filter at a time: `stale` – not edited for `months` months; `unowned` – no owner, or the owner left the workspace or was disabled; `overdue` – the review date has come; `archived` – archived pages (each once, with `subPages` archived with it). Journal days are left out of `stale` and `unowned`. With `space` the list of one space: its managers (workspace owners, the space's owner) see every filter, every member its archive. Without `space` the whole workspace, for its owners. Lists only pages you may read; `editable` says whether you may change one. Bulk actions: `pages.bulk` with `operation` `archive`, `unarchive`, `owner` (`ownerId`) or `review` (`reviewAt`, `everyDays`) via POST /api/command – pages you may not change are skipped and counted. Answered with `Cache-Control: no-store`. (GET /api/content)"""
+        return self._json("GET", "/api/content", query=dict(query) if query else None, headers=headers)
 
     def library(self, query: "LibraryQuery", headers: Optional[dict[str, str]] = None) -> "LibraryOverview":
         """The workspace's library — Every space shown as a library (“Show as library”, `library` of `space.update`) is a shelf; its top-level pages are the books. `personal` are your own private spaces, `shared` the team's spaces and private spaces shared with you, in the sidebar's order. A book lists its pages (its own page included), the number of chapters and its latest change; `GET /api/spaces/{spaceId}/library` has the chapters and pages. `continueReading`: per book the page you visited last, most recent first (at most 6). Only pages you may read – permissions are those of the spaces and pages (space access per person and group, “Share” of a page), there is no separate library permission; `canManage` says whether you may change who can see a shelf (`space.update`, `grant.set`). Answered with `Cache-Control: no-store`. (GET /api/library)"""

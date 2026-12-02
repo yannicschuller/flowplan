@@ -33576,6 +33576,62 @@ tr:hover .row-open-mark,
   flex: 1 1 220px;
   min-width: 0;
 }
+/* Archived and verified pages (#806, components/page-review.tsx). */
+.page-archived-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 16px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+.page-archived-banner > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.page-archived-banner > span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.page-verified-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 0 12px;
+  padding: 2px 9px 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--border));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 8%, var(--bg));
+  color: var(--text);
+  font-size: 12.5px;
+}
+.page-verified-badge > svg {
+  flex: none;
+  color: var(--ok);
+}
+.page-verified-badge[data-state="expired"] {
+  border-color: color-mix(in srgb, var(--signal) 35%, var(--border));
+  background: color-mix(in srgb, var(--signal) 8%, var(--bg));
+}
+.page-verified-badge[data-state="expired"] > svg {
+  color: var(--signal);
+}
+.page-review-verify {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+.page-review-verify .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .page-review-form {
   display: grid;
   gap: 12px;

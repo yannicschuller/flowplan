@@ -6,5 +6,13 @@
       "en": "Lists and task lists can now move in from the left edge: Tab or Indent in the first item indents the whole list, Shift+Tab or Outdent moves it back. Further items still nest under the item before."
     }
   ],
-  "features": []
+  "features": [
+    {
+      "de": "Seiten archivieren: Sie verschwinden samt Unterseiten aus Seitenleiste, Suche und KI, bleiben aber lesbar; jeder Bereich hat ein Archiv. Die Inhaltspflege zeigt veraltete Seiten, Seiten ohne Besitzer und überfällige Prüfungen. Bestätigt der Besitzer eine Prüfung, sehen alle „Geprüft bis …“.",
+      "en": "Archive pages: they leave the sidebar, the search and the AI with their sub-pages but stay readable; every space has an archive. Content upkeep lists stale pages, pages without an owner and overdue reviews. When the owner confirms a review, everyone sees “Verified until …”.",
+      "issues": [
+        806
+      ]
+    }
+  ]
 }

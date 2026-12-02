@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 147;
+export const SCHEMA_VERSION = 148;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1735,6 +1735,9 @@ function migrate(d: DatabaseSync) {
   // Schema 147 – a journal as the target of "Aufgabe hinzufügen" in My
   // tasks (#803, lib/my-task-target.ts).
   migrateMyTaskTargetKind(d);
+  // Schema 148 – archived and verified pages (#806, lib/page-archive.ts,
+  // lib/page-review.ts).
+  migratePageArchive(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1755,6 +1758,23 @@ function migrate(d: DatabaseSync) {
 function migrateErrorDigest(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS error_digest_state(signature TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,last_digest_at INTEGER,reported_at INTEGER,issue_url TEXT,muted_until INTEGER);
     CREATE INDEX IF NOT EXISTS error_digest_state_last ON error_digest_state(last_seen);`);
+}
+// Schema 148 – pages.archived_at/archived_by (#806, lib/page-archive.ts):
+// a page taken out of the tree, the default search and the AI context but
+// kept readable and linkable – a page with its sub-pages share one
+// archived_at, so restoring brings them back together (as the trash does
+// with deleted_at). No retention: nothing is ever deleted for being
+// archived. pages.verified_at/verified_by (lib/page-review.ts): the day the
+// owner confirmed a review ("Als geprüft markieren"); readers see "Geprüft
+// bis <review_at>" until the review date passes. An older version would
+// show archived pages in its tree, hence the number.
+function migratePageArchive(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("archived_at")) d.exec("ALTER TABLE pages ADD COLUMN archived_at TEXT");
+  if (!columns.includes("archived_by")) d.exec("ALTER TABLE pages ADD COLUMN archived_by TEXT");
+  if (!columns.includes("verified_at")) d.exec("ALTER TABLE pages ADD COLUMN verified_at TEXT");
+  if (!columns.includes("verified_by")) d.exec("ALTER TABLE pages ADD COLUMN verified_by TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS pages_archived ON pages(workspace_id,archived_at) WHERE archived_at IS NOT NULL");
 }
 // Schema 147 – my_task_targets.kind (#803, lib/my-task-target.ts): what
 // database_id names – 'database' (every row before, #457) or 'journal':

@@ -935,6 +935,13 @@ async function descendants(pid: string): Promise<string[]> {
     pid,
   )).map((p) => p.id);
 }
+// The pages above a page, nearest first.
+async function pageAncestors(pid: string): Promise<string[]> {
+  return (await all<{ id: string }>(
+    "WITH RECURSIVE up(id,depth) AS (SELECT parent_id,1 FROM pages WHERE id=? AND parent_id IS NOT NULL UNION ALL SELECT p.parent_id,u.depth+1 FROM pages p JOIN up u ON p.id=u.id WHERE p.parent_id IS NOT NULL AND u.depth<100) SELECT id FROM up ORDER BY depth",
+    pid,
+  )).map((p) => p.id);
+}
 // Snapshot images whose file was removed meanwhile are dropped, not restored.
 async function restorableImage(
   pageId: string,
@@ -1949,7 +1956,7 @@ async function runCommand(
       case "pages.bulk": {
         // Runs the single-page actions inside this transaction: all or nothing.
         const operation = z
-          .enum(["delete", "duplicate", "move", "lock", "unlock", "favorite", "unfavorite"])
+          .enum(["delete", "duplicate", "move", "lock", "unlock", "favorite", "unfavorite", "archive", "unarchive", "owner", "review"])
           .parse(b.operation);
         // Up to PAGES_BULK_MAX pages in one go (#675); more is refused with
         // a message that says so (the browser disables the actions first).
@@ -1958,6 +1965,61 @@ async function runCommand(
         const ids = [
           ...new Set(z.array(uuid).min(1).max(PAGES_BULK_MAX).parse(b.pageIds)),
         ];
+        // The content manager's actions (#806) and archiving a selection
+        // from the sidebar: page by page with the single command (its rights,
+        // checks and audit entry); pages the person may not change are
+        // skipped and counted. Archiving and restoring take the sub-pages
+        // along, so pages below another selected one are left to it.
+        if (operation === "archive" || operation === "unarchive" || operation === "owner" || operation === "review") {
+          const extra =
+            operation === "owner"
+              ? { ownerId: z.string().min(1).max(60).nullable().parse(b.ownerId) }
+              : operation === "review"
+                ? {
+                    ...(b.reviewAt !== undefined ? { reviewAt: b.reviewAt } : {}),
+                    ...(b.everyDays !== undefined ? { everyDays: b.everyDays } : {}),
+                  }
+                : {};
+          const chosen = new Set(ids);
+          let count = 0,
+            skipped = 0;
+          for (const pageId of ids) {
+            const p = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+            if (!p || p.workspace_id !== wid()) {
+              if (p && (await pageRole(user, p))) throw new HttpError(400, "Seiten aus einem anderen Arbeitsbereich.");
+              skipped++;
+              continue;
+            }
+            if (operation === "archive" || operation === "unarchive") {
+              // Below another selected page: goes (or comes back) with it.
+              if ((await pageAncestors(p.id)).some((other) => other !== pageId && chosen.has(other))) continue;
+              if (operation === "archive" ? p.archived_at : !p.archived_at) continue;
+            }
+            try {
+              await command(
+                user,
+                {
+                  action: operation === "archive" ? "page.archive" : operation === "unarchive" ? "page.unarchive" : operation === "owner" ? "page.owner" : "page.review",
+                  pageId,
+                  ...extra,
+                },
+                true,
+              );
+              count++;
+            } catch (e) {
+              if (e instanceof HttpError && [400, 403, 404, 409, 423].includes(e.status)) {
+                // A person who may not be owner, a date that is not one: the
+                // same for every page, so the whole action is refused.
+                if (e.status === 400 && (operation === "owner" || operation === "review")) throw e;
+                skipped++;
+                continue;
+              }
+              throw e;
+            }
+          }
+          result = { ok: true, count, skipped, created: [] };
+          break;
+        }
         if (operation === "lock" || operation === "unlock" || operation === "favorite" || operation === "unfavorite") {
           // Locking and favourites of a selection (#275): page by page with
           // the single command (its rights, checks and audit entry). Pages
@@ -2437,6 +2499,14 @@ async function runCommand(
       }
       case "page.restore":
         await restoreTrashedPage(user, b);
+        break;
+      // Archive (#806, lib/page-archive.ts): rights as for moving or
+      // deleting the page, a locked page too.
+      case "page.archive":
+        result = await archivePageTree(user, b);
+        break;
+      case "page.unarchive":
+        result = await restoreArchivedPage(user, b);
         break;
       case "page.purge":
         result = await purgeTrashedPage(user, b);
@@ -4923,4 +4993,5 @@ import { TABLE_DATABASE_LIMITS, tableToDatabase } from "./table-database";
 import { ensureBlockIds, linkedBlockIds } from "./block-links";
 import { filterAsync, forEachAsync, mapAsync } from "./each-async";
 import { trashPageTree } from "./page-trash";
+import { archivePageTree, restoreArchivedPage } from "./page-archive";
 import { recordParents, requireRecordParent } from "./record-pages";

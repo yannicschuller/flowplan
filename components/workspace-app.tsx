@@ -334,7 +334,7 @@ import { templateCategories } from "@/lib/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Books, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, Books, Broom, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { queueDrawioOpen, setDrawioEditor } from "@/lib/drawio-prefs";
 import { PersonalFontStyle } from "./personal-font-style";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
@@ -410,6 +410,9 @@ const LibraryHome = dynamic(() => loadView(() => import("./library-home")), { ss
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (lib/ai/flashcards.ts): loaded when opened.
 const StudyAiCards = dynamic(() => import("./study/ai-cards"), { ssr: false });
+// The content manager and the archive of a space (#806): loaded when opened.
+const ContentManager = dynamic(() => import("./content-manager"), { ssr: false });
+type ContentManagerOpen = { spaceId?: string; filter?: "stale" | "unowned" | "overdue" | "archived"; archiveOnly?: boolean };
 // Spreadsheets as new databases from "Neue Seite" (#779): through the
 // database view (the database opens next) and the Excel import's chunk –
 // a lazy chunk of its own regrouped the shell's chunks (+2 KB everywhere).
@@ -663,6 +666,8 @@ export default function WorkspaceApp({
     // The page shown as Markdown ("Als Markdown bearbeiten").
     [sourcePage, setSourcePage] = useState<string | null>(null),
     [spaceExport, setSpaceExport] = useState<string | null>(null),
+    // The content manager (#806): a space's or the whole workspace's.
+    [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null),
     [onboarding, setOnboarding] = useState(!!initial.onboarding),
     [onboardingStep, setOnboardingStep] = useState<OnboardingStep | undefined>(undefined),
     [find, setFind] = useState({ open: false, key: 0 }),
@@ -1479,13 +1484,17 @@ export default function WorkspaceApp({
     // "flowplan:flashcards-ai" (the study view, the editor's text menu, the
     // PDF viewer).
     const cards = (event: Event) => setAiCards((event as CustomEvent<AiCardsStart>).detail || {});
+    // Settings → Arbeitsbereich: the content manager of the workspace (#806).
+    const upkeep = (event: Event) => setContentManager((event as CustomEvent<ContentManagerOpen>).detail || {});
     window.addEventListener("flowplan:onboarding", open);
     window.addEventListener("flowplan:shortcuts", keys);
     window.addEventListener("flowplan:flashcards-ai", cards);
+    window.addEventListener("flowplan:content-manager", upkeep);
     return () => {
       window.removeEventListener("flowplan:onboarding", open);
       window.removeEventListener("flowplan:shortcuts", keys);
       window.removeEventListener("flowplan:flashcards-ai", cards);
+      window.removeEventListener("flowplan:content-manager", upkeep);
     };
   }, []);
   // The PDF viewer (outside the workspace's tree) asks whether to offer
@@ -2691,12 +2700,14 @@ export default function WorkspaceApp({
     // The tree's levels in one pass: sub pages per parent, top-level pages
     // per space ("space:<id>") – no search through all pages per row.
     treeIndex = useMemo(() => {
-      const ids = new Set(activePages.map((p) => p.id));
+      // Archived pages (#806) stay readable but leave the tree.
+      const treePages = activePages.filter((p) => !p.archived_at);
+      const ids = new Set(treePages.map((p) => p.id));
       // Pages below a record (#231) sit below the record ("row:<db>:<row>"),
       // when the record is readable; otherwise below the database.
       const records = new Set((boot.recordParents || []).map((r) => `${r.pageId}:${r.rowId}`));
       const index = new Map<string, Page[]>();
-      for (const p of activePages) {
+      for (const p of treePages) {
         const key =
           p.parent_id && ids.has(p.parent_id)
             ? p.parent_row_id && records.has(`${p.parent_id}:${p.parent_row_id}`)
@@ -3334,6 +3345,12 @@ export default function WorkspaceApp({
             {count(n - toStar, t("Aus Favoriten entfernen", "Remove from favourites"), t(`${pagesLabel(n - toStar)} aus Favoriten entfernen`, `Remove ${pagesLabel(n - toStar)} from favourites`))}
           </Dropdown.Item>
         )}
+        {/* Archive the selection with its sub-pages (#806); pages the
+            person may not change are skipped. */}
+        <Dropdown.Item className="dropdown-item" disabled={!n || bulkBusy || tooManyPages} onSelect={() => void bulkPages("archive")}>
+          <Archive />
+          {t("Archivieren", "Archive")}
+        </Dropdown.Item>
         <Dropdown.Item
           className="dropdown-item"
           disabled={!n}
@@ -3386,7 +3403,7 @@ export default function WorkspaceApp({
     setMetaMove({ items: [...found.values()], target: boot.spaces.find((sp) => sp.id === target)?.name ?? "", run });
   }
   async function bulkPages(
-    operation: "delete" | "duplicate" | "move" | "lock" | "unlock" | "favorite" | "unfavorite",
+    operation: "delete" | "duplicate" | "move" | "lock" | "unlock" | "favorite" | "unfavorite" | "archive",
     destination?: string,
     meta?: MetaPlan,
   ): Promise<unknown> {
@@ -3423,7 +3440,13 @@ export default function WorkspaceApp({
             ? { spaceId: destination.slice(6) }
             : {}),
       });
-      if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
+      if (result && operation === "archive") {
+        // Archived pages leave the tree (#806): the selection goes with them.
+        const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
+        clearSelection();
+        const done = t(`${pagesLabel(count)} archiviert.`, `${pagesLabel(count)} archived.`);
+        notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} ohne Bearbeitungsrechte übersprungen.`, `${pagesLabel(skipped)} without edit rights skipped.`)}` : done);
+      } else if (result && ["lock", "unlock", "favorite", "unfavorite"].includes(operation)) {
         // The selection stays: another action for the same pages may follow.
         const { count = 0, skipped = 0 } = result as { count?: number; skipped?: number };
         const done =
@@ -5165,6 +5188,18 @@ export default function WorkspaceApp({
                               <Dropdown.Separator className="dropdown-separator" />
                             </>
                           )}
+                          {/* The space's archive for everyone, its upkeep for who manages it (#806). */}
+                          <Dropdown.Item className="dropdown-item" onSelect={() => setContentManager({ spaceId: space.id, filter: "archived", archiveOnly: true })}>
+                            <Archive />
+                            {t("Archiv", "Archive")}
+                          </Dropdown.Item>
+                          {(boot.workspace.role === "owner" || (canCreate && space.owner_id === boot.user.id)) && (
+                            <Dropdown.Item className="dropdown-item" onSelect={() => setContentManager({ spaceId: space.id })}>
+                              <Broom />
+                              {t("Inhaltspflege …", "Content upkeep …")}
+                            </Dropdown.Item>
+                          )}
+                          <Dropdown.Separator className="dropdown-separator" />
                           {/* Folding every page of the space (#97). */}
                           <Dropdown.Item className="dropdown-item" onSelect={() => foldAll(space.id, true)}>
                             <ArrowsOutSimple />
@@ -5955,6 +5990,15 @@ export default function WorkspaceApp({
                         ))}
                     </PageMenu.Section>
                     <PageMenu.Separator className="dropdown-separator" />
+                    {/* Archive (#806): out of the tree and the search, the
+                        page stays open with its banner. */}
+                    <PageMenu.Item
+                      className="dropdown-item"
+                      onSelect={() => void act({ action: data.page.archived_at ? "page.unarchive" : "page.archive", pageId: data.page.id })}
+                    >
+                      <Archive />
+                      {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
+                    </PageMenu.Item>
                     <PageMenu.Item
                       className="dropdown-item danger"
                       onSelect={async () => {
@@ -6156,7 +6200,7 @@ export default function WorkspaceApp({
                   ) : (
                     <>
                       {/* Review, tags and properties (#70). */}
-                      <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} />
+                      <PageMetaBar page={data.page} taxonomy={boot.taxonomy} meta={data.properties} collapsedChoice={data.propertiesCollapsed} members={boot.members} editable={editable} act={act} spaces={boot.spaces} userId={boot.user.id} />
                     </>
                   )}
                   {since?.pageId === data.page.id && since.value && (
@@ -6725,6 +6769,21 @@ export default function WorkspaceApp({
       />
       {spaceExport && (
         <SpaceExportDialog spaces={boot.spaces} initial={spaceExport} onClose={() => setSpaceExport(null)} />
+      )}
+      {contentManager && (
+        <ContentManager
+          {...contentManager}
+          workspaceId={boot.workspace.id}
+          spaces={boot.spaces}
+          members={boot.members}
+          userId={boot.user.id}
+          act={act}
+          onOpen={(id) => {
+            setContentManager(null);
+            void openPage(id);
+          }}
+          onClose={() => setContentManager(null)}
+        />
       )}
       {spaceManager && (
         <SpaceManager
@@ -7810,6 +7869,10 @@ export default function WorkspaceApp({
                           {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
                         </Dropdown.Item>
                         <Dropdown.Separator className="dropdown-separator" />
+                        <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
+                          <Archive />
+                          {t("Archivieren", "Archive")}
+                        </Dropdown.Item>
                         <Dropdown.Item
                           className="dropdown-item danger"
                           onSelect={async () => {

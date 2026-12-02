@@ -248,6 +248,29 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
     case "page.delete":
       if (!pageId) return null;
       return { boot: (boot) => ({ ...boot, pages: trashPages(boot.pages, [pageId], now) }) };
+    // Archived (#806): out of the tree at once, the open page shows the banner.
+    case "page.archive": {
+      if (!pageId) return null;
+      const at = sqlNow(now);
+      return {
+        boot: (boot) => {
+          const ids = subtree(boot.pages, pageId);
+          return { ...boot, pages: boot.pages.map((p) => (ids.has(p.id) && !p.deleted_at && !p.archived_at ? { ...p, archived_at: at } : p)) };
+        },
+        page: onPage((data) => (data.page.archived_at ? data : { ...data, page: { ...data.page, archived_at: at } })),
+      };
+    }
+    case "page.unarchive":
+      if (!pageId) return null;
+      return {
+        boot: (boot) => {
+          const root = boot.pages.find((p) => p.id === pageId);
+          if (!root?.archived_at) return boot;
+          const ids = subtree(boot.pages, pageId);
+          return { ...boot, pages: boot.pages.map((p) => (ids.has(p.id) && p.archived_at === root.archived_at ? { ...p, archived_at: null } : p)) };
+        },
+        page: onPage((data) => ({ ...data, page: { ...data.page, archived_at: null } })),
+      };
     case "page.restore":
       if (!pageId) return null;
       return {

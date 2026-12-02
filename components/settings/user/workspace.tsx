@@ -1,6 +1,6 @@
 "use client";
 // Settings → Arbeitsbereich → Allgemein: name and icon, the workspace as a
-// library (#564), inbound e-mail
+// library (#564), the content upkeep (#806, owners), inbound e-mail
 // (owners), and – in the danger zone at the end – leaving and deleting.
 import { useState } from "react";
 import { useT } from "../../i18n";
@@ -67,6 +67,26 @@ export default function WorkspaceSection() {
       </SettingGroup>
       {/* The workspace as a library (#564): members see what applies. */}
       {!boot.workspace.guest && <WorkspaceLibrarySettings />}
+      {/* The content manager of the whole workspace (#806): opens over the settings. */}
+      {owner && (
+        <SettingGroup
+          id="content-upkeep"
+          title={t("Inhaltspflege", "Content upkeep")}
+          description={t(
+            "Seiten, die lange niemand bearbeitet hat, ohne Besitzer, mit überfälliger Prüfung oder im Archiv – mit Aktionen für viele Seiten auf einmal.",
+            "Pages nobody edited for a long time, without an owner, with an overdue review or in the archive – with actions for many pages at once.",
+          )}
+        >
+          <SettingRow label={t("Alle Bereiche", "All spaces")}>
+            <button type="button" className="button" onClick={() => window.dispatchEvent(new CustomEvent("flowplan:content-manager", { detail: {} }))}>
+              {t("Inhaltspflege öffnen", "Open content upkeep")}
+            </button>
+            <button type="button" className="button" onClick={() => window.dispatchEvent(new CustomEvent("flowplan:content-manager", { detail: { filter: "overdue" } }))}>
+              {t("Überfällige Prüfungen", "Overdue reviews")}
+            </button>
+          </SettingRow>
+        </SettingGroup>
+      )}
       {owner && <InboundMailSettings workspaceId={boot.workspace.id} pages={boot.pages} onError={onError} />}
       <WorkspaceLifecycle key={boot.workspace.id} boot={boot} onExit={onWorkspaceExit} />
     </>
