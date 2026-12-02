@@ -154,6 +154,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "card_states.user_id": "move",
   "review_log.user_id": "move",
   "study_prefs.user_id": "move",
+  // Manual changes of cards (#811): the log of the person, like review_log.
+  "card_events.user_id": "move",
   "sample_spaces.user_id": "move",
   "home_defaults.updated_by": "move",
   "journal_unlocks.user_id": "move",

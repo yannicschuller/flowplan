@@ -2109,3 +2109,265 @@ polyline.occlusion-draft {
     font-size: 16px;
   }
 }
+
+/* ---- Card actions, card list, deck options (#811) ---- */
+/* Dialogs and menus of the card actions open above the focus mode
+   (z-index 1000). */
+.dropdown.study-over {
+  z-index: 1003;
+}
+.modal.study-over {
+  z-index: 1002;
+}
+body:has(.modal.study-over) .modal-overlay {
+  z-index: 1001;
+}
+/* Flags: a colour with its word next to it (menu, list, card info). */
+.study-flag.flag-1,
+.study-card-flag.flag-1 {
+  color: var(--study-again);
+}
+.study-flag.flag-2,
+.study-card-flag.flag-2 {
+  color: var(--study-hard);
+}
+.study-flag.flag-3,
+.study-card-flag.flag-3 {
+  color: var(--study-good);
+}
+.study-flag.flag-4,
+.study-card-flag.flag-4 {
+  color: var(--study-easy);
+}
+.study-card-flag {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 18px;
+  line-height: 1;
+}
+.study-focus-note {
+  margin: 6px 14px 0;
+  text-align: center;
+}
+.study-menu-offline {
+  color: var(--muted);
+  max-width: 260px;
+  white-space: normal;
+}
+.study-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+}
+.study-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.study-badge.leech {
+  border-color: currentColor;
+  color: var(--study-again);
+}
+.study-rating-tag {
+  color: var(--rating);
+  font-weight: 600;
+}
+/* The card info. */
+.study-info-front {
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.study-info-back {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.study-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px 16px;
+  margin: 16px 0 8px;
+}
+.study-info-grid dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.study-info-grid dd {
+  margin: 2px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.study-info-heading {
+  font-size: var(--text-md);
+  margin: 18px 0 6px;
+}
+.study-info-table-wrap,
+.study-list-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.study-info-table,
+.study-list-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+.study-info-table th,
+.study-info-table td,
+.study-list-table th,
+.study-list-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.study-info-table th,
+.study-list-table th {
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.study-info-events {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.study-due-modes {
+  border: 0;
+  padding: 0;
+  margin: 8px 0;
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+/* The card list. */
+.study-list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.study-list-search {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.study-list-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.study-list-count {
+  font-weight: 600;
+  margin-right: 6px;
+}
+.study-list-summary {
+  margin: 10px 0 4px;
+}
+.study-list-check {
+  width: 32px;
+}
+.study-list-card {
+  min-width: 200px;
+}
+.study-list-front {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.study-list-back {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.study-list-table tr.is-suspended .study-list-front {
+  color: var(--muted);
+}
+.study-list-actions {
+  width: 40px;
+  text-align: right;
+}
+.study-list-more {
+  margin-top: 10px;
+}
+.study-list-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.study-deck-options {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  min-width: 0;
+}
+.study-deck-options legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+/* A phone: each card a block of its own, the columns as labelled lines. */
+@media (max-width: 600px) {
+  .study-list-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .study-list-table,
+  .study-list-table tbody,
+  .study-list-table tr,
+  .study-list-table td {
+    display: block;
+    width: 100%;
+  }
+  .study-list-table tr {
+    position: relative;
+    padding: 8px 44px 8px 36px;
+    border-bottom: 1px solid var(--border);
+  }
+  .study-list-table td {
+    border: 0;
+    padding: 1px 0;
+  }
+  .study-list-table td[data-label] {
+    display: flex;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .study-list-table td[data-label]::before {
+    content: attr(data-label) ":";
+    color: var(--muted);
+  }
+  .study-list-table td.study-list-check {
+    position: absolute;
+    left: 6px;
+    top: 8px;
+    width: auto;
+  }
+  .study-list-table td.study-list-actions {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    width: auto;
+  }
+  .study-list-card {
+    min-width: 0;
+  }
+}

@@ -11,9 +11,12 @@
 // - Undo asks the server (study.undo), which replays the card's log; a
 //   rating still waiting on the device is simply taken back there.
 // - The answer time is only kept in the person's own log.
+// - Card actions (#811) go to the server (study.card, study.card.undo);
+//   without a connection they are off (the menu says so). Editing ends the
+//   session and opens the record (`onEdit`, else by its address).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
-import { api, isTransient } from "../ui";
+import { api, deviceOffline, isTransient } from "../ui";
 import { NotOffline, refreshStoredDeck, studyLoad, studyRateOffline, useStudyPending } from "./offline";
 import { dropReviews, pendingReviews } from "@/lib/study-offline";
 import { StudyPendingNote } from "./pending";
@@ -29,12 +32,15 @@ export function StudyFocus({
   title,
   onClose,
   next,
+  onEdit,
 }: {
   pageId: string;
   viewId?: string;
   title: string;
   onClose: () => void;
   next?: { title: string; start: () => void };
+  // "Eintrag bearbeiten": the session is over, the record opens.
+  onEdit?: (rowId: string) => void;
 }) {
   const t = useT();
   const tRef = useRef(t);
@@ -45,6 +51,10 @@ export function StudyFocus({
     offlineRef = useRef(false);
   const [userId, setUserId] = useState<string | undefined>(undefined);
   const notOffline = () => new Error(tRef.current("Dieser Stapel ist auf diesem Gerät nicht offline verfügbar.", "This deck is not available offline on this device."));
+  const editRef = useRef(onEdit),
+    closeRef = useRef(onClose);
+  editRef.current = onEdit;
+  closeRef.current = onClose;
   const backend = useMemo<FocusBackend>(() => {
     const view = viewId ? { viewId } : {};
     const local = async () => {
@@ -95,6 +105,28 @@ export function StudyFocus({
       },
       more: async () => {
         await api("/api/command", { action: "study.prefs", pageId, zone, more: { new: 10 } });
+      },
+      actions: {
+        offline: () => offlineRef.current || deviceOffline(),
+        run: async (card, request) => {
+          const answer = await api<Ready & { action: { id: string | null } }>("/api/command", {
+            action: "study.card",
+            pageId,
+            op: request.op,
+            cards: [{ rowId: card.rowId, sub: card.sub }],
+            ...(request.flag !== undefined ? { flag: request.flag } : {}),
+            ...(request.due ? { due: request.due } : {}),
+            zone,
+            ...view,
+          });
+          return { deck: answer, id: answer.action.id };
+        },
+        undo: async (id) => ({ deck: await api<Ready>("/api/command", { action: "study.card.undo", pageId, id, zone, ...view }) }),
+        edit: (card) => {
+          if (editRef.current) return editRef.current(card.rowId);
+          closeRef.current();
+          location.hash = `#page=${pageId}&row=${card.rowId}`;
+        },
       },
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

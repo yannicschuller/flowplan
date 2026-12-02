@@ -819,7 +819,7 @@ WorkflowExport = TypedDict("WorkflowExport", {
     "references": dict[str, dict[str, Any]],
 }, total=False)
 
-# Turn a database into a flashcard deck (card mapping and defaults). Needs editor rights. `settings` is stored as the database's `settings.study`: `front` and `back` each a property (`{ field }`, text-like properties) or the record's document (`front: { document: "above" }` – above its first horizontal rule; `back: { document: "all" | "below" }`), optional `hint` and `extra` properties, `reverse` (a second card back → front), and the deck's defaults `newPerDay` (20), `reviewsPerDay` (200), `retention` (0.7–0.99, 0.9), `learningSteps` ([1, 10] minutes), `relearningSteps` ([10]), `maxInterval` (days), `buryNew`/`buryReviews`. `type`: `{ fixed: "basic" | "cloze" | "typed" | "choice" | "occlusion" }` for all records, or `{ field, map? }` – a select property whose options name the type (unmapped options by their name: "Lückentext"/"Cloze", "Eintippen"/"Typed", "Multiple Choice", "Bildverdeckung"/"Image occlusion"; else basic). Basic records whose sides hold clozes (`{{c1::answer::hint}}` or the editor's mark) give one cloze card per number (`sub` "c1" …). Image occlusion records give one card per mask or group of the pictures in their document (`<img data-occlusion>`, JSON `{ v: 1, mode: "hide-all" | "hide-one", masks: [{ id, shape: "rect" | "ellipse" | "polygon", x, y, w, h, points?, group?, label? }] }` in proportions 0–1; `sub` "o:<mask id>" or "g:<group id>"). `choices`: a property with the wrong options of multiple choice cards (else they come from the backs of other cards the person may see), `tags`: a tags property (preferred for those). `typedCompare`: `{ ignoreCase, ignoreAccents, ignorePunctuation }` for typed answers. `settings: null` removes the mapping; everyone's learning state rests and returns with it. Views of type `study` learn the cards their filters select.
+# Turn a database into a flashcard deck (card mapping and defaults). Needs editor rights. `settings` is stored as the database's `settings.study`: `front` and `back` each a property (`{ field }`, text-like properties) or the record's document (`front: { document: "above" }` – above its first horizontal rule; `back: { document: "all" | "below" }`), optional `hint` and `extra` properties, `reverse` (a second card back → front), and the deck's defaults `newPerDay` (20), `reviewsPerDay` (200), `retention` (0.7–0.99, 0.9), `learningSteps` ([1, 10] minutes), `relearningSteps` ([10]), `maxInterval` (days), `buryNew`/`buryReviews`, `leechThreshold` (lapses that make a card a leech, 8; 0 off) and `leechAction` (`tag`: only marked, or `suspend`: marked and suspended). `type`: `{ fixed: "basic" | "cloze" | "typed" | "choice" | "occlusion" }` for all records, or `{ field, map? }` – a select property whose options name the type (unmapped options by their name: "Lückentext"/"Cloze", "Eintippen"/"Typed", "Multiple Choice", "Bildverdeckung"/"Image occlusion"; else basic). Basic records whose sides hold clozes (`{{c1::answer::hint}}` or the editor's mark) give one cloze card per number (`sub` "c1" …). Image occlusion records give one card per mask or group of the pictures in their document (`<img data-occlusion>`, JSON `{ v: 1, mode: "hide-all" | "hide-one", masks: [{ id, shape: "rect" | "ellipse" | "polygon", x, y, w, h, points?, group?, label? }] }` in proportions 0–1; `sub` "o:<mask id>" or "g:<group id>"). `choices`: a property with the wrong options of multiple choice cards (else they come from the backs of other cards the person may see), `tags`: a tags property (preferred for those). `typedCompare`: `{ ignoreCase, ignoreAccents, ignorePunctuation }` for typed answers. `settings: null` removes the mapping; everyone's learning state rests and returns with it. Views of type `study` learn the cards their filters select.
 CommandStudySettings = TypedDict("CommandStudySettings", {
     "action": Required[Literal["study.settings"]],
     "pageId": Required[str],
@@ -899,7 +899,7 @@ CommandStudyUndoResult = TypedDict("CommandStudyUndoResult", {
 
 }, total=False)
 
-# Your own limits and retention for a deck; study more today. Read access is enough. `newPerDay`, `reviewsPerDay`, `retention` override the deck's defaults for you (`null`: the deck's again). `more: { new?, review? }` adds to today's limits only ("Study more today"); it lapses with the study day.
+# Your own limits and retention for a deck; study more today. Read access is enough. `newPerDay`, `reviewsPerDay`, `retention` override the deck's defaults for you (`null`: the deck's again). `options` overrides the deck options for you – `learningSteps`, `relearningSteps` (minutes), `maxInterval` (days), `buryNew`, `buryReviews`, `leechThreshold`, `leechAction` – each `null` for the deck's again, a missing key stays. `more: { new?, review? }` adds to today's limits only ("Study more today"); it lapses with the study day. The answer (like study.queue) has `options` (what applies to you), `prefs.options` (your own) and `deckDefaults.options` (the deck's).
 CommandStudyPrefs = TypedDict("CommandStudyPrefs", {
     "action": Required[Literal["study.prefs"]],
     "pageId": Required[str],
@@ -907,10 +907,70 @@ CommandStudyPrefs = TypedDict("CommandStudyPrefs", {
     "newPerDay": Optional[int],
     "reviewsPerDay": Optional[int],
     "retention": Optional[float],
+    "options": dict[str, Any],
     "more": dict[str, Any],
 }, total=False)
 
 CommandStudyPrefsResult = TypedDict("CommandStudyPrefsResult", {
+
+}, total=False)
+
+# The cards of a deck with your own learning state. Read access is enough; your own state only. Every card you may study in the deck (with `viewId` the view's filters), suspended ones too, at most 5,000 (`truncated`): `rowId`, `sub`, `kind`, `front` and `back` as plain text (up to 160 characters), `state` (new, learning, review, relearning), `due` (a study day for a card in review, else ms; null for a new card), `interval` (days until due), `stability`, `difficulty`, `reps`, `lapses`, `suspended`, `buried` (until the next study day), `flag` (0 none, 1 red, 2 orange, 3 green, 4 blue) and `leech`.
+CommandStudyCards = TypedDict("CommandStudyCards", {
+    "action": Required[Literal["study.cards"]],
+    "pageId": Required[str],
+    "viewId": str,
+    "zone": str,
+}, total=False)
+
+CommandStudyCardsResult = TypedDict("CommandStudyCardsResult", {
+    "pageId": Required[str],
+    "day": Required[str],
+    "zone": Required[str],
+    "total": Required[float],
+    "truncated": Required[bool],
+    "cards": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Suspend, bury, flag, reset or reschedule your cards. Read access is enough: it changes only your own learning state, never the record. `op` on up to 500 `cards`: `suspend`/`unsuspend` (a suspended card never comes), `bury`/`unbury` (the card waits until the next study day in your zone – 04:00 local), `flag` with `flag` 0–4 (0 removes it), `reset` (the card is new again; its log stays for the statistics), `due` with `due: { days }` (0 today) or `due: { date: 'YYYY-MM-DD' }` (a study day, today or later; a card in learning becomes a card in review; new cards are skipped). Cards it does not change are counted in `skipped`. Answers the deck's overview like study.queue (limit 0) and `action` (`id` for study.card.undo – null when nothing changed –, `op`, `changed`, `skipped`).
+CommandStudyCard = TypedDict("CommandStudyCard", {
+    "action": Required[Literal["study.card"]],
+    "pageId": Required[str],
+    "op": Required[Literal["suspend", "unsuspend", "bury", "unbury", "flag", "reset", "due"]],
+    "cards": Required[list[dict[str, Any]]],
+    "flag": int,
+    "due": dict[str, Any],
+    "zone": str,
+    "viewId": str,
+}, total=False)
+
+CommandStudyCardResult = TypedDict("CommandStudyCardResult", {
+
+}, total=False)
+
+# Undo a card action. Takes back one study.card action (its `action.id`) on all its cards, within 24 hours: suspensions, burials and flags return to what they were; a reset or due date gives the card its state before – or, when it was rated since, the state its log gives without the change. Answers the deck's overview and the `cards` changed.
+CommandStudyCardUndo = TypedDict("CommandStudyCardUndo", {
+    "action": Required[Literal["study.card.undo"]],
+    "pageId": Required[str],
+    "id": Required[str],
+    "zone": str,
+    "viewId": str,
+}, total=False)
+
+CommandStudyCardUndoResult = TypedDict("CommandStudyCardUndoResult", {
+
+}, total=False)
+
+# The information and history of one of your cards. Read access is enough; your own state only. The card's `front` and `back` (plain text), `added`, `state`, `memory`, `due`, `interval` (days), `retrievability` (now, for a card in review), `suspended`, `buried`, `flag`, `leech`, its `reviews` (newest first, undone ones left out: `at`, `day`, `rating` 1–4, `stateBefore`, `interval` in days, `stability`, `difficulty`, `durationMs`, `source`) and the manual changes (`events`: `kind` suspend, unsuspend, bury, unbury, flag, reset, due, leech; `at`; `value`).
+CommandStudyInfo = TypedDict("CommandStudyInfo", {
+    "action": Required[Literal["study.info"]],
+    "pageId": Required[str],
+    "rowId": Required[str],
+    "sub": Required[str],
+    "zone": str,
+}, total=False)
+
+CommandStudyInfoResult = TypedDict("CommandStudyInfoResult", {
 
 }, total=False)
 
@@ -2412,7 +2472,7 @@ CommandHomeSaveResult = TypedDict("CommandHomeSaveResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
+Command = Union["CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
 
 # ---- Parameters of the operations ----
 

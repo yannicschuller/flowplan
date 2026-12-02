@@ -3972,6 +3972,10 @@ async function runCommand(
       case "study.history":
       case "study.params":
       case "study.optimize":
+      case "study.cards":
+      case "study.card":
+      case "study.card.undo":
+      case "study.info":
       case "study.due":
       case "study.stats":
         result = await studyCommand(user, action, b);
@@ -4701,6 +4705,10 @@ async function runCommand(
         "study.history",
         "study.params",
         "study.optimize",
+        "study.cards",
+        "study.card",
+        "study.card.undo",
+        "study.info",
         "study.due",
         "study.stats",
       ].includes(action) &&

@@ -84,6 +84,13 @@ const exact: Record<string, string> = {
   "Nur Wertungen der letzten 24 Stunden lassen sich rückgängig machen.": "Only ratings of the last 24 hours can be undone.",
   "Nur die letzte Wertung einer Karte lässt sich rückgängig machen.": "Only the last rating of a card can be undone.",
   "Vorder- und Rückseite brauchen verschiedene Inhalte.": "Front and back need different content.",
+  // Card actions (#811, lib/study-cards.ts).
+  "Welche Markierung? Gib eine Farbe an.": "Which flag? Give a colour.",
+  "Gib ein Datum oder eine Zahl von Tagen an.": "Give a date or a number of days.",
+  "Das Fälligkeitsdatum muss heute oder später liegen.": "The due date must be today or later.",
+  "Aktion nicht gefunden.": "Action not found.",
+  "Diese Aktion ist schon rückgängig gemacht.": "This action has already been undone.",
+  "Nur Aktionen der letzten 24 Stunden lassen sich rückgängig machen.": "Only actions of the last 24 hours can be undone.",
   // FSRS parameters per part of a deck and on the server (#344).
   "Unterstapel brauchen eine Auswahl-Eigenschaft.": "Sub-decks need a select property.",
   "Diesen Teil des Stapels gibt es nicht.": "This part of the deck does not exist.",

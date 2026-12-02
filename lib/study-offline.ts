@@ -20,6 +20,7 @@
 import { fsrsCardId, schedule, type FsrsParams, type Memory, type StudyRating } from "./fsrs";
 import { buildQueue, sessionOrder, type QueueCard } from "./study-queue";
 import { studyClock, studyDay } from "./study-day";
+import { isBuried } from "./study-actions";
 import type { StudyViewConfig } from "./study-schema";
 import { STUDY_PENDING, setStudyPendingFlag } from "./study-pending-flag";
 
@@ -50,6 +51,8 @@ export type OfflineDeck<Card extends { rowId: string; sub: string; memory: Memor
   configured: true;
   blocked: "hidden" | null;
   settings: { buryNew?: boolean; buryReviews?: boolean; typedCompare?: unknown };
+  // The deck options that apply to the person (#811; older copies: none).
+  options?: { buryNew?: boolean; buryReviews?: boolean };
   params: FsrsParams;
   limits: Counts;
   baseLimits: Counts;
@@ -99,16 +102,18 @@ export function localQueue<Card extends { rowId: string; sub: string; memory: Me
   const cards: QueueCard[] = deck.cards
     .filter((c) => !inView || inView.has(c.rowId))
     .map((c, position) => ({ rowId: c.rowId, sub: c.sub, position, memory: memories.get(key(c.rowId, c.sub)) ?? null }));
+  // Cards buried until a study day (#811) wait while it lasts.
+  const buried = new Set(deck.cards.filter((c) => isBuried((c as { buried?: string }).buried, today.day)).map((c) => key(c.rowId, c.sub)));
   const limits = sameDay ? deck.limits : deck.baseLimits;
   const queue = buildQueue({
-    cards,
+    cards: buried.size ? cards.filter((c) => !buried.has(key(c.rowId, c.sub))) : cards,
     now,
     day: today.day,
     dayEnd: today.end,
     done,
     limits,
     studiedRows: studied,
-    bury: { new: deck.settings.buryNew ?? true, review: deck.settings.buryReviews ?? true },
+    bury: { new: deck.options?.buryNew ?? deck.settings.buryNew ?? true, review: deck.options?.buryReviews ?? deck.settings.buryReviews ?? true },
     view: view?.study,
     ...(options.ahead ? { learnAhead: Math.max(0, today.end - now) } : {}),
   });
