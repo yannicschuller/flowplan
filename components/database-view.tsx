@@ -31,6 +31,7 @@ import { RecordTime } from "./record-time";
 import { RecordGit } from "./record-git";
 import { IssueSyncChip } from "./issue-sync-database";
 import { RecordMenu, TransferDialog } from "./record-transfer";
+import { openPageReminder } from "./page-reminder-open";
 import { ApplyTemplateDialog } from "./apply-template";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import { appCache, rowKey } from "@/lib/swr-cache";
@@ -7606,6 +7607,10 @@ function DatabaseViewBody({
             if (row) setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") });
           }}
           onQrLabels={() => setQrLabels({ rowIds: recordMenu.rowIds })}
+          onRemind={() => {
+            const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
+            if (row) openPageReminder({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) });
+          }}
           onClose={() => setRecordMenu(null)}
         />
       )}

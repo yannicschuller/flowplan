@@ -3821,6 +3821,17 @@ async function runCommand(
       case "reminder.set":
         result = await setDateReminder(user, b);
         break;
+      // "Erinnern …" of a page or record (#810, lib/page-reminders.ts):
+      // the person's own, private reminders.
+      case "pageReminder.set":
+        result = await setPageReminder(user, b);
+        break;
+      case "pageReminder.delete":
+        result = await deletePageReminder(user, b);
+        break;
+      case "pageReminder.list":
+        result = await listPageReminders(user, b);
+        break;
       case "notification.prefs":
         result = await setNotificationPref(user, b);
         break;
@@ -4701,6 +4712,10 @@ async function runCommand(
         "study.reviews",
         "study.reminder",
         "study.undo",
+        // Own reminders are private (#810): no trace in the activity log.
+        "pageReminder.set",
+        "pageReminder.delete",
+        "pageReminder.list",
         "study.prefs",
         "study.history",
         "study.params",
@@ -4959,6 +4974,7 @@ import { dispatchMail, mailConfig, queueInviteMail } from "./mail";
 import { documentChanged, documentKey, publishDocumentUpdate, threadsChanged } from "./document-live";
 import { notificationsChanged, pagesChanged } from "./workspace-live";
 import { listDateReminders, setDateReminder } from "./date-reminders";
+import { deletePageReminder, listPageReminders, setPageReminder } from "./page-reminders";
 import { setRowAppearance, setRowRecurrence } from "./row-appearance";
 import { setRowRepeat } from "./repeat-records";
 import { parseRepeat } from "./recurrence";

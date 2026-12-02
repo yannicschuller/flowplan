@@ -859,6 +859,19 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // "Remind me …" of a page (#810): the quick choices, a time of one's own.
+    id: "page-reminder",
+    group: "Documents & editor",
+    title: "Remind me",
+    covers: ["components/page-reminder.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await pageAction(page, "Remind me …");
+      await waitDialog(page, "Remind me …");
+      await page.getByRole("dialog").last().getByRole("radio", { name: "Custom …" }).click();
+    },
+  },
+  {
     // A draft of a saved page template (#461): its bar and "Discard".
     id: "template-draft",
     group: "Documents & editor",

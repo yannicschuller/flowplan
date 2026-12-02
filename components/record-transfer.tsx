@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowSquareOut, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, BellRinging, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, PageIcon, api } from "./ui";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
@@ -26,6 +26,7 @@ export function RecordMenu({
   onDelete,
   onQr,
   onQrLabels,
+  onRemind,
   onClose,
 }: {
   x: number;
@@ -41,6 +42,8 @@ export function RecordMenu({
   onDelete: () => void;
   onQr?: () => void;
   onQrLabels?: () => void;
+  // "Erinnern …" (#810): a reminder of the record for oneself.
+  onRemind?: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -50,6 +53,7 @@ export function RecordMenu({
   if (editable) items.push({ icon: <CopySimple />, label: many ? t(`${count} duplizieren`, `Duplicate ${count}`) : t("Duplizieren", "Duplicate"), run: onDuplicate });
   items.push({ icon: <Copy />, label: many ? t(`${count} kopieren nach …`, `Copy ${count} to …`) : t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") });
   if (onQr && !many) items.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });
+  if (onRemind && !many) items.push({ icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: onRemind });
   if (onQrLabels && many) items.push({ icon: <QrCode />, label: t(`QR-Etiketten für ${count} drucken …`, `Print QR labels for ${count} …`), run: onQrLabels });
   if (editable)
     items.push(

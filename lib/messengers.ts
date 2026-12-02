@@ -472,6 +472,7 @@ const kindTitles: Record<NotificationKind, [string, string]> = {
   share_request: ["Zugangsanfrage", "Access request"],
   comment: ["Kommentar", "Comment"],
   reminder: ["Erinnerung", "Reminder"],
+  page_reminder: ["Erinnerung", "Reminder"],
   guest: ["Gast", "Guest"],
   change: ["Änderung", "Change"],
   automation: ["Automation", "Automation"],

@@ -96,6 +96,8 @@ const PERSONAL = [
   "record_views",
   "task_reminders",
   "date_reminders",
+  // "Erinnern …" of pages and records (#810, lib/page-reminders.ts).
+  "page_reminders",
   "user_avatars",
   "saved_searches",
   // Own order of the collections in the sidebar (#86).

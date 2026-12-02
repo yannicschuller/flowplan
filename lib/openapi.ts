@@ -129,7 +129,7 @@ export const commandActionNames = [
   "notebook.trash.restore", "notebook.sheets.transfer", "search.save", "search.delete",
   "collection.create", "collection.update", "collection.delete", "collection.restore", "collection.duplicate", "collection.reorder",
   "thread.create", "thread.reply", "thread.resolve", "thread.color", "thread.reanchor", "thread.edit", "thread.deleteMessage", "thread.react",
-  "comment.create", "comment.resolve", "comment.edit", "comment.delete", "comment.react", "reminder.set",
+  "comment.create", "comment.resolve", "comment.edit", "comment.delete", "comment.react", "reminder.set", "pageReminder.set", "pageReminder.delete", "pageReminder.list",
   "notification.prefs", "notification.read", "notification.mark", "notification.delete", "notification.bulk",
   "share.create", "share.revoke", "share.protect", "publication.protect", "publication.copy", "publication.theme",
   "record.shares", "record.share.create", "record.share.revoke", "record.share.protect", "record.share.fields", "record.publish", "record.publication.protect",
@@ -1204,7 +1204,7 @@ export const commandActions: ActionDoc[] = [
     action: "task.add",
     summary: "Add a task to your own task page, your task database or today's journal day (\"Add a task\" in My tasks)",
     description:
-      "Writes an open task where you chose with `task.target`: by default into your own page \"Aufgaben\"/\"Tasks\" of the workspace, a normal document made on first use in your first private space (a new private space when you have none; not an encrypted one). The page is remembered by id; when it was deleted or you can no longer edit it, the next task makes a new one. The shorthand of quick capture applies to `text`: a date (\"tomorrow\", \"Friday\", \"24.12.\" – relative to `today`, read in `locale`) becomes the due date, `@name` gives the task to that member only when they may open the page (otherwise the name stays in the text and `unassigned` names them). `due` wins over a date in the text. With a task database chosen the task becomes a record of it (`target: \"database\"`, `pageId` the database, `rowId` the record): the text without the shorthand is its title, the date goes into its due date property, `@name` into its person property (only someone who may open the database), #tag and !priority into their properties; without `@name` the person property gets you. A select status gets the database's first \"open\" option unless a default value or the default record template sets one; default values, the default record template and the database's automations apply. When the chosen database can no longer take tasks (`fallback`: `missing` – deleted, `readonly` – you may no longer add records, `untracked` – it has no status or done checkbox any more) the task goes to your own page instead. With a journal chosen (`target: \"journal\"`, `pageId` today's day, `journalId` the journal, `date` the day) the task is written into today's day of that journal – today in `zone` (an IANA time zone; without it `today`) –, the day made as opening the journal makes it (template, tasks handed over; also in journals that create a day only on the first write) when there is none yet, or anew when today's day is in the trash; the task's due date is the date in the text, else that day; `@name` only for someone who may open the day; in a journal and day someone else made, a task without `@name` is given to you. When the chosen journal can no longer take tasks (`fallback`: `missing` – in the trash or deleted, `readonly`, `locked` – behind a PIN not entered in this session, `encrypted` – in an end-to-end encrypted space) the task goes to your own page instead. Needs full membership with edit rights (not guests or readers).",
+      "Writes an open task where you chose with `task.target`: by default into your own page \"Aufgaben\"/\"Tasks\" of the workspace, a normal document made on first use in your first private space (a new private space when you have none; not an encrypted one). The page is remembered by id; when it was deleted or you can no longer edit it, the next task makes a new one. The shorthand of quick capture applies to `text`: a repeat (\"every monday\", \"jeden Montag\", \"every 2 weeks\", \"monthly on the last day\", \"täglich nach Erledigung\" – #810) makes it a recurring task due on its first day (into a task database: the record's repeat rule, without \"after completion\"), a date (\"tomorrow\", \"Friday\", \"24.12.\" – relative to `today`, read in `locale`) becomes the due date, `@name` gives the task to that member only when they may open the page (otherwise the name stays in the text and `unassigned` names them). `due` wins over a date in the text. With a task database chosen the task becomes a record of it (`target: \"database\"`, `pageId` the database, `rowId` the record): the text without the shorthand is its title, the date goes into its due date property, `@name` into its person property (only someone who may open the database), #tag and !priority into their properties; without `@name` the person property gets you. A select status gets the database's first \"open\" option unless a default value or the default record template sets one; default values, the default record template and the database's automations apply. When the chosen database can no longer take tasks (`fallback`: `missing` – deleted, `readonly` – you may no longer add records, `untracked` – it has no status or done checkbox any more) the task goes to your own page instead. With a journal chosen (`target: \"journal\"`, `pageId` today's day, `journalId` the journal, `date` the day) the task is written into today's day of that journal – today in `zone` (an IANA time zone; without it `today`) –, the day made as opening the journal makes it (template, tasks handed over; also in journals that create a day only on the first write) when there is none yet, or anew when today's day is in the trash; the task's due date is the date in the text, else that day; `@name` only for someone who may open the day; in a journal and day someone else made, a task without `@name` is given to you. When the chosen journal can no longer take tasks (`fallback`: `missing` – in the trash or deleted, `readonly`, `locked` – behind a PIN not entered in this session, `encrypted` – in an end-to-end encrypted space) the task goes to your own page instead. Needs full membership with edit rights (not guests or readers).",
     input: z.object({
       action: z.literal("task.add"),
       workspaceId: uuid,
@@ -1228,6 +1228,68 @@ export const commandActions: ActionDoc[] = [
       unassignedReason: z.enum(["access", "property"]).nullable().describe("`access`: they cannot open the page or database; `property`: the database has no person property you may fill"),
       fallback: z.enum(["missing", "readonly", "untracked", "locked", "encrypted"]).nullable().describe("Your chosen task database or journal could not take the task, so it went to your own page"),
     }),
+  },
+  {
+    action: "task.update",
+    summary: "Change a task in a document: its state, due date, person or repeat",
+    description:
+      "The task is found by its position `index` among the task items of the page (or of the record's document with `rowId`) and checked by its `text` or `key` (the hash the widgets send): a document changed meanwhile gives 409, never the wrong task. `checked` or `status` sets its state (ticking a task off ticks off its subtasks), `due` its due date, `assignee` the one @mention in its line (null removes every mention). `repeat` makes it a recurring task (#810): a rule as text (`daily/1`, `weekly/1/d=1,3`, `monthly/1/m=31`, `yearly/1`, optionally `/done`) or as `{ freq, interval, weekdays, day, done }` – `weekdays` ISO (1 = Monday) for weekly rules, `day` the day of the month for monthly and yearly ones (31: the last day), `done` counts the next date from the day it is ticked off instead of from its due date; null makes it a one-off. Ticking a recurring task off (to done) puts the next occurrence right after it – the same text and subtasks, open, due on the rule's next day – and the rule moves on to it. `today` (YYYY-MM-DD) is your today for rules with `done`; without it the server's. Needs edit rights.",
+    input: z.object({
+      action: z.literal("task.update"),
+      pageId: uuid,
+      rowId: uuid.nullable().optional(),
+      index: z.number().int().min(0).max(5000),
+      text: z.string().max(500).optional(),
+      key: z.string().min(1).max(64).optional(),
+      checked: z.boolean().optional(),
+      status: z.enum(["open", "progress", "done", "cancelled", "deferred"]).optional(),
+      due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+      assignee: uuid.nullable().optional(),
+      repeat: z
+        .union([
+          z.string().max(60),
+          z.object({
+            freq: z.enum(["daily", "weekly", "monthly", "yearly"]),
+            interval: z.number().int().min(1).max(99).optional(),
+            weekdays: z.array(z.number().int().min(1).max(7)).max(7).optional(),
+            day: z.number().int().min(1).max(31).optional(),
+            done: z.boolean().optional(),
+          }),
+        ])
+        .nullable()
+        .optional(),
+      today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }),
+    result: okResult,
+  },
+  {
+    action: "pageReminder.set",
+    summary: "Remind yourself of a page or record at a date and time",
+    description:
+      "\"Remind me …\" (#810): at `at` (ISO 8601 with offset, or epoch milliseconds; seconds are dropped, not in the past, at most ten years ahead) you get a notification of the kind `page_reminder` – in the inbox, by push, e-mail and chat apps as your notification settings say – that opens the page (or the record with `rowId`). `timeZone` (IANA) is kept for showing the time again; `note` (at most 300 characters, not on end-to-end encrypted pages) is shown with it. With `id` one of your reminders changes instead. Reminders are private: only you see them, they are not in the activity log. Needs read access; a reminder lapses unseen when you can no longer read the page or the page is in the trash at its time, and goes with the page when it is deleted for good. Reminders of archived pages still arrive. At most 500 open reminders per person.",
+    input: z.object({
+      action: z.literal("pageReminder.set"),
+      id: uuid.optional(),
+      pageId: uuid,
+      rowId: uuid.nullable().optional(),
+      at: z.union([z.string(), z.number().int()]),
+      timeZone: z.string().max(100).optional(),
+      note: z.string().max(300).optional(),
+    }),
+    result: z.object({ reminder: z.object({ id: uuid, pageId: uuid, rowId: uuid.nullable(), workspaceId: uuid, at: z.string().describe("The minute it is due (ISO 8601, UTC)"), timeZone: z.string(), note: z.string(), title: z.string().describe("The page's title, or the record's"), icon: z.string() }) }),
+  },
+  {
+    action: "pageReminder.delete",
+    summary: "Delete one of your page reminders",
+    input: z.object({ action: z.literal("pageReminder.delete"), id: uuid }),
+    result: okResult,
+  },
+  {
+    action: "pageReminder.list",
+    summary: "Your open page reminders, soonest first",
+    description: "All of them, or those of one workspace, page or record (`rowId` null: of the page itself). Pages you can no longer read are left out.",
+    input: z.object({ action: z.literal("pageReminder.list"), workspaceId: uuid.optional(), pageId: uuid.optional(), rowId: uuid.nullable().optional() }),
+    result: z.object({ reminders: z.array(z.object({ id: uuid, pageId: uuid, rowId: uuid.nullable(), workspaceId: uuid, at: z.string().describe("The minute it is due (ISO 8601, UTC)"), timeZone: z.string(), note: z.string(), title: z.string().describe("The page's title, or the record's"), icon: z.string() })) }),
   },
   {
     action: "task.target",
@@ -2221,6 +2283,7 @@ const schemas: Record<string, Json> = {
       own: { type: "boolean", description: "In your own task page (My tasks)" },
       fresh: { type: "boolean", description: "Given to you by someone else since you last opened My tasks" },
       fromMyPages: { type: "boolean", description: "Unassigned and undated, in a page you created: listed only with command `tasks.unassigned` on (#511)" },
+      repeat: { type: "string", description: "A recurring task's rule (#810), e.g. `weekly/1/d=1` – see command `task.update`" },
     },
   },
   McpRequest: jsonSchema(mcpRequest),

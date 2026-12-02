@@ -31,6 +31,7 @@ const kindHints: Record<NotificationKind, [string, string]> = {
   ],
   comment: ["Kommentare und Antworten in deinen Unterhaltungen.", "Comments and replies in your conversations."],
   reminder: ["Fällige Aufgaben und Datums-Erinnerungen.", "Due tasks and date reminders."],
+  page_reminder: ["Was du dir mit „Erinnern …“ an einer Seite oder einem Eintrag vorgemerkt hast – zur gewählten Uhrzeit.", "What you set with “Remind me …” on a page or record – at the time you chose."],
   guest: ["Kommentare und Einträge über Freigabelinks und Formulare.", "Comments and records through share links and forms."],
   change: ["Jemand bearbeitet eine Seite, der du folgst – auch eigene Seiten, denen du beim Anlegen folgst.", "Someone edits a page you follow – also your own pages, which you follow when creating them."],
   automation: ["Benachrichtigungen aus Automationen in Datenbanken.", "Notifications from automations in databases."],

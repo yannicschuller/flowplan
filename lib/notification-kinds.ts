@@ -7,6 +7,9 @@ export const notificationKinds = {
   share_request: "Zugangsanfragen für andere",
   comment: "Kommentare und Antworten",
   reminder: "Datums-Erinnerungen",
+  // "Erinnern …" of a page or record at a chosen time (#810,
+  // lib/page-reminders.ts): the person's own reminders.
+  page_reminder: "Seiten-Erinnerungen",
   guest: "Gastkommentare und Gasteinträge",
   change: "Änderungen an Seiten, denen du folgst",
   automation: "Automationen in Datenbanken",
@@ -55,6 +58,7 @@ export const notificationDefaults: Record<NotificationKind, NotificationChannels
   share_request: { inbox: true, push: true, email: true, messenger: true },
   comment: { inbox: true, push: true, email: true, messenger: true },
   reminder: { inbox: true, push: true, email: true, messenger: true },
+  page_reminder: { inbox: true, push: true, email: true, messenger: true },
   guest: { inbox: true, push: true, email: false, messenger: false },
   change: { inbox: true, push: false, email: false, messenger: false },
   automation: { inbox: true, push: false, email: false, messenger: false },
@@ -107,6 +111,7 @@ export const notificationSubtypes = [
   "share_request_approved", // your request for someone was approved
   "share_request_declined", // … or declined
   "date_reminder", // a date property's reminder
+  "page_reminder", // "Erinnern …" of a page or record (#810)
   "approval", // a workflow asks for approval
   "incident", // a security incident of the instance
   "change", // a followed page changed
@@ -130,6 +135,7 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
     case "guest":
       return "comment";
     case "reminder":
+    case "page_reminder":
       return "task";
     case "share":
     case "share_request":

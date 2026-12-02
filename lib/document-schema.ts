@@ -17,6 +17,8 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { subtasksPlugin } from "./task-subtasks";
 import { cycleTaskStatus, taskStatusPlugin } from "./task-status-commands";
+import { taskRepeatPlugin } from "./task-repeat-plugin";
+import { taskRepeatValue } from "./task-repeat";
 import { LOCALE_TAG } from "./locale-tag";
 import {
   continuedOn,
@@ -455,7 +457,7 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
   // Ticking a task off ticks off its subtasks (lib/task-subtasks.ts); a
   // state that no longer fits the box goes (lib/task-status-commands.ts).
   addProseMirrorPlugins() {
-    return [...(this.parent?.() || []), subtasksPlugin(), taskStatusPlugin()];
+    return [...(this.parent?.() || []), subtasksPlugin(), taskStatusPlugin(), taskRepeatPlugin()];
   },
   // The box names the state ("In Arbeit: Angebot schreiben"); in progress
   // is "mixed" for screen readers. Right click or a long press opens the
@@ -743,6 +745,17 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
         },
         renderHTML: (attributes) =>
           attributes.due ? { "data-due": attributes.due } : {},
+      },
+      // A recurring task's rule (#810, lib/task-repeat.ts), e.g.
+      // "weekly/1/d=1": ticked off, the next one follows right after it
+      // (lib/task-repeat-plugin.ts). A new task made with Enter starts
+      // without one.
+      repeat: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element) => taskRepeatValue(element.getAttribute("data-repeat")),
+        renderHTML: (attributes) =>
+          attributes.repeat ? { "data-repeat": attributes.repeat } : {},
       },
     };
   },

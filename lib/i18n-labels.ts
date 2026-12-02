@@ -100,6 +100,7 @@ const labels: Record<string, string> = {
   Erwähnungen: "Mentions",
   "Kommentare und Antworten": "Comments and replies",
   "Datums-Erinnerungen": "Date reminders",
+  "Seiten-Erinnerungen": "Page reminders",
   "Automationen in Datenbanken": "Database automations",
   "Nachrichten von Workflows": "Messages from workflows",
   "Fehler, Pausen und Freigaben von Workflows": "Errors, pauses and approvals of workflows",

@@ -13,6 +13,8 @@ import { isDrawioXml } from "./drawio";
 import { flowFenceUnit, isFlowSource } from "./flow-diagram";
 import { taskList } from "./task-list-html";
 import { attrsOfSymbol, statusHtml } from "./task-status";
+import { formatTaskRepeat } from "./task-repeat";
+import { findRepeatPhrase } from "./task-repeat-parse";
 import { splitTabs } from "./tabs-markdown";
 import { PAGE_BREAK_HTML } from "./page-break-node";
 import { BLOCK_COLOR_COMMENT, CELL_COLORS_COMMENT, blockColor, parseCellColors } from "./block-colors";
@@ -194,6 +196,13 @@ function dueDate(html: string) {
   let attrs = "";
   html = html.replace(/\s*📅\s*(\d{4}-\d{2}-\d{2})(?=(?:\s+\^[A-Za-z0-9-]{1,64})?\s*$)/, (_d: string, date: string) => {
     attrs = ` data-due="${date}"`;
+    return "";
+  });
+  // "🔁 every week on Monday" (#810) before it: the task's repeat rule.
+  html = html.replace(/\s*🔁\s*([\p{L}\d ,.]+?)(?=(?:\s+\^[A-Za-z0-9-]{1,64})?\s*$)/u, (whole: string, phrase: string) => {
+    const found = findRepeatPhrase(phrase);
+    if (!found || phrase.trim().length !== found.raw.trim().length) return whole;
+    attrs += ` data-repeat="${formatTaskRepeat(found.rule)}"`;
     return "";
   });
   return { html, attrs };

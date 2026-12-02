@@ -1,9 +1,12 @@
 // Due dates on tasks: a chip at the right of the task line, outside the
 // text so the caret never lands behind it (red when overdue, highlighted
-// today). A date is set from the text menu or the toolbar (pickTaskDue);
-// clicking the chip changes or removes it.
+// today), with 🔁 on a recurring task (#810, lib/task-repeat.ts). A date
+// is set from the text menu or the toolbar (pickTaskDue); clicking the chip
+// changes or removes it, or sets the repeat. The picker loads on first use
+// (lib/task-due-picker.ts).
 import { LOCALE_TAG, tr } from "./locale-tag";
-import { dueLabel, dueState, localToday } from "./task-due";
+import { dueLabel, dueState } from "./task-due";
+import { parseTaskRepeat, taskRepeatText } from "./task-repeat";
 import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
@@ -13,74 +16,8 @@ import type { Node as PMNode } from "@tiptap/pm/model";
 export { localToday, dueLabel, dueState } from "./task-due";
 
 export const taskDueKey = new PluginKey("taskDue");
-function pickDate(view: EditorView, pos: number, current: string | null, anchor: HTMLElement) {
-  document.querySelector(".task-due-popover")?.remove();
-  const box = document.createElement("div");
-  box.className = "task-due-popover";
-  const input = document.createElement("input");
-  input.type = "date";
-  input.className = "task-due-picker";
-  input.setAttribute("aria-label", tr("Fällig am", "Due on"));
-  input.value = current || localToday();
-  box.append(input);
-  const rect = anchor.getBoundingClientRect();
-  Object.assign(box.style, {
-    position: "fixed",
-    left: `${Math.min(rect.left, window.innerWidth - 240)}px`,
-    top: `${rect.bottom + 4}px`,
-    zIndex: "1000",
-  });
-  const set = (value: string | null) => {
-    const node = view.state.doc.nodeAt(pos);
-    if (node?.type.name !== "taskItem") return;
-    view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, due: value }));
-    view.focus();
-  };
-  let done = false;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    box.remove();
-    document.removeEventListener("pointerdown", outside, true);
-  };
-  const outside = (event: Event) => {
-    if (!box.contains(event.target as Node)) finish();
-  };
-  if (current) {
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "task-due-remove";
-    remove.textContent = tr("Datum entfernen", "Remove date");
-    remove.addEventListener("click", (event) => {
-      event.preventDefault();
-      set(null);
-      finish();
-    });
-    box.append(remove);
-  }
-  document.body.append(box);
-  document.addEventListener("pointerdown", outside, true);
-  input.addEventListener("change", () => {
-    set(input.value || null);
-    finish();
-  });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") finish();
-    if (event.key === "Enter") {
-      set(input.value || null);
-      finish();
-    }
-  });
-  // Touch screens: a task with a date gets the popover first, so "Datum
-  // entfernen" can be reached – the system picker (a sheet on Android, a
-  // popover on iOS) would cover it and swallow the tap.
-  if (current && typeof matchMedia === "function" && matchMedia("(hover: none) and (pointer: coarse)").matches) return;
-  input.focus();
-  try {
-    input.showPicker();
-  } catch {
-    // Older browsers: the visible input remains usable.
-  }
+function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
+  void import("./task-due-picker").then((m) => m.pickDate(view, pos, anchor));
 }
 
 // The task around the cursor, if any.
@@ -94,12 +31,13 @@ export function taskAtSelection(view: EditorView) {
 export function pickTaskDue(view: EditorView, anchor: HTMLElement) {
   const task = taskAtSelection(view);
   if (!task) return false;
-  pickDate(view, task.pos, (task.node.attrs.due as string | null) || null, anchor);
+  pickDate(view, task.pos, anchor);
   return true;
 }
 
 function chip(view: EditorView, pos: number, node: PMNode, editable: boolean) {
   const due = node.attrs.due as string | null;
+  const rule = parseTaskRepeat(node.attrs.repeat);
   const el = document.createElement(editable ? "button" : "span");
   el.contentEditable = "false";
   el.className = `task-due task-due-${due ? dueState(due, !!node.attrs.checked) : "later"}`;
@@ -112,14 +50,26 @@ function chip(view: EditorView, pos: number, node: PMNode, editable: boolean) {
     icon.textContent = "📅";
     el.append(icon, dueLabel(due));
   }
-  if (due) el.title = `Fällig am ${new Date(`${due}T00:00:00Z`).toLocaleDateString(LOCALE_TAG, { timeZone: "UTC" })}${editable ? " – klicken zum Ändern oder Entfernen" : ""}`;
+  const repeat = rule ? taskRepeatText(rule, tr) : "";
+  if (rule) {
+    const icon = document.createElement("span");
+    icon.className = "task-due-icon task-repeat-icon";
+    icon.textContent = "🔁";
+    icon.setAttribute("role", "img");
+    icon.setAttribute("aria-label", repeat);
+    el.append(icon);
+  }
+  const day = due ? new Date(`${due}T00:00:00Z`).toLocaleDateString(LOCALE_TAG, { timeZone: "UTC" }) : "";
+  const title = [due ? tr(`Fällig am ${day}`, `Due on ${day}`) : "", repeat].filter(Boolean).join(" · ");
+  el.title = editable ? tr(`${title} – klicken zum Ändern`, `${title} – click to change`) : title;
   if (editable && el instanceof HTMLButtonElement) {
     el.type = "button";
-    el.setAttribute("aria-label", due ? tr(`Fälligkeit ${dueLabel(due)} ändern`, `Change due date ${dueLabel(due)}`) : tr("Fälligkeit setzen", "Set due date"));
+    const label = due ? tr(`Fälligkeit ${dueLabel(due)} ändern`, `Change due date ${dueLabel(due)}`) : tr("Fälligkeit setzen", "Set due date");
+    el.setAttribute("aria-label", repeat ? `${label} (${repeat})` : label);
     el.addEventListener("mousedown", (event) => event.preventDefault());
     el.addEventListener("click", (event) => {
       event.preventDefault();
-      pickDate(view, pos, due, el);
+      pickDate(view, pos, el);
     });
   }
   return el;
@@ -138,14 +88,14 @@ export const TaskDue = Extension.create({
             state.doc.descendants((node, pos) => {
               if (node.type.name !== "taskItem") return true;
               const first = node.firstChild;
-              if (!first || !first.isTextblock || !node.attrs.due) return true;
+              if (!first || !first.isTextblock || !(node.attrs.due || node.attrs.repeat)) return true;
               // After the task's first line, not inside its text.
               const after = pos + 1 + first.nodeSize;
               decorations.push(
                 Decoration.widget(after, (view) => chip(view, pos, node, editable()), {
                   side: -1,
                   ignoreSelection: true,
-                  key: `due-${pos}-${node.attrs.due}-${node.attrs.checked}-${editable()}`,
+                  key: `due-${pos}-${node.attrs.due}-${node.attrs.repeat}-${node.attrs.checked}-${editable()}`,
                 }),
               );
               return true;

@@ -19972,6 +19972,63 @@ label.task-due {
   background: var(--bg);
   box-shadow: var(--shadow);
 }
+/* The picker with the repeat of a task (#810, lib/task-due-picker.ts). */
+.task-due-popover:has(.task-repeat) {
+  flex-direction: column;
+  align-items: stretch;
+  max-width: min(300px, calc(100vw - 16px));
+}
+.task-due-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.task-repeat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.task-repeat-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 100%;
+}
+.task-repeat-head select,
+.task-repeat-day {
+  flex: 1;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+}
+.task-repeat-every,
+.task-repeat-done {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+}
+.task-repeat-every input {
+  width: 52px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+}
+.task-repeat small {
+  flex: 1 1 100%;
+}
+.task-repeat-icon {
+  margin-left: 2px;
+}
 .task-due-picker {
   padding: 4px 6px;
   border: 1px solid var(--border);
@@ -20346,6 +20403,118 @@ label.task-due {
   width: 16px;
   height: 16px;
   accent-color: var(--blue);
+}
+/* A recurring task (#810). */
+.my-task-repeat {
+  margin-left: 6px;
+  font-size: 12px;
+  line-height: 1;
+  cursor: default;
+}
+/* "Meine Erinnerungen" above My tasks (#810, components/my-reminders.tsx). */
+.my-reminders {
+  margin: 4px 0 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.my-reminders > h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.my-reminders ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.my-reminders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 34px;
+  padding: 2px 0;
+}
+.my-reminders li + li {
+  border-top: 1px solid var(--border);
+}
+.my-reminder-when {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.my-reminder-note {
+  flex: 1 1 140px;
+  min-width: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.my-reminder-actions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+/* "Erinnern …" (#810, components/page-reminder.tsx). */
+.page-reminder-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.page-reminder-choices .chip[aria-checked="true"] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--accent-strong);
+}
+.page-reminder-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+.page-reminder-field input {
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.page-reminder-when {
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+.page-reminder-hint {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+}
+.page-reminder-list h3 {
+  margin: 14px 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+.page-reminder-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page-reminder-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  font-size: var(--text-sm);
 }
 /* The state of a task in progress, deferred or cancelled (#201). */
 .my-task-status {

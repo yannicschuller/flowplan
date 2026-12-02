@@ -15,6 +15,8 @@ import { fenceLanguage } from "./code-languages";
 import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
 import { markdownSymbol } from "./task-status";
+import { parseTaskRepeat } from "./task-repeat";
+import { repeatPhrase } from "./task-repeat-parse";
 import { blockColorComment, cellColorsComment } from "./block-colors";
 import { toggleHeading } from "./document-schema";
 // Captions (lib/block-captions.ts) in Markdown: an image's as its title,
@@ -592,6 +594,10 @@ export function htmlToMarkdown(
           // (before a due date and an id, which have to end the line).
           const itemColor = inTable ? "" : blockColorComment(item.attrs.blockColor);
           if (itemColor) content[0] += ` ${itemColor}`;
+          // Recurring tasks (#810) as in Obsidian Tasks: "🔁 every week on
+          // Monday", before the due date.
+          const repeat = node.type.name === "taskList" ? parseTaskRepeat(item.attrs.repeat) : null;
+          if (repeat) content[0] += ` 🔁 ${repeatPhrase(repeat)}`;
           // Due dates as in Obsidian Tasks: "- [ ] Call 📅 2026-05-04".
           if (node.type.name === "taskList" && /^\d{4}-\d{2}-\d{2}$/.test(String(item.attrs.due || "")))
             content[0] += ` 📅 ${item.attrs.due}`;
