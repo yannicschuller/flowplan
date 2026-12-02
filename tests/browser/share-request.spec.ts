@@ -42,6 +42,8 @@ const post = async (page: Page, data: Record<string, unknown>) => {
 };
 
 test("a reader asks for access for someone, the owner approves in the inbox, the person has the page", async ({ browser }, testInfo) => {
+  // Three people in three browsers: more than the default minute on a busy runner.
+  test.setTimeout(120_000);
   const mobile = testInfo.project.name === "mobile";
   const d = database();
   const ada = account(d, "Ada"),
@@ -117,8 +119,13 @@ test("a reader asks for access for someone, the owner approves in the inbox, the
   await expect(third.locator("main")).toContainText(title);
 
   // Rita hears it, and her request is no longer open.
-  await reader.goto(`/#inbox`);
-  await expect(reader.locator(".notification-item").filter({ hasText: "hat deine Zugangsanfrage genehmigt" })).toBeVisible();
-  await expect(reader.locator(".notification-item").filter({ hasText: "hat deine Zugangsanfrage abgelehnt" })).toBeVisible();
+  // The decline is saved after the dialog drops the request: the inbox may
+  // be read before its notice exists, so it is opened again until both are there.
+  await expect(async () => {
+    await reader.goto(`/#inbox`);
+    await reader.reload();
+    await expect(reader.locator(".notification-item").filter({ hasText: "hat deine Zugangsanfrage genehmigt" })).toBeVisible({ timeout: 3000 });
+    await expect(reader.locator(".notification-item").filter({ hasText: "hat deine Zugangsanfrage abgelehnt" })).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 20_000 });
   expect(errors).toEqual([]);
 });
