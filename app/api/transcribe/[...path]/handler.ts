@@ -3,6 +3,8 @@
 // bytes as body), then POST /api/transcribe/finish puts them together and
 // sends the whole recording to the transcription service (lib/transcribe.ts).
 // Short recordings still go in one request to POST /api/transcribe.
+// GET /api/transcribe/quota: the person's transcription minutes this month
+// (#817, lib/transcription-quota.ts).
 import { readBodyLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
@@ -12,12 +14,35 @@ import { withRequestLocale } from "@/lib/content-locale";
 import { requirePage } from "@/lib/permissions";
 import { requireTokenAi } from "@/lib/ai/token-access";
 import { requirePlaintext } from "@/lib/e2ee-server";
+import { transcriptionQuota } from "@/lib/transcription-quota";
 import { finishTranscribeUpload, storeTranscribeChunk, TRANSCRIBE_CHUNK_BYTES, transcriptionEnabled } from "@/lib/transcribe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const uuid = z.uuid();
+const noStore = { headers: { "Cache-Control": "no-store" } };
+
+const failed = (e: unknown) => {
+  if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+  if (!(e instanceof HttpError)) console.error(e);
+  return NextResponse.json(
+    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { status: e instanceof HttpError ? e.status : serverError(e) },
+  );
+};
+
+export const GET = withRequestLocale(async (_req: Request, { params }: { params: Promise<{ path: string[] }> }) => {
+  try {
+    const { path } = await params;
+    const user = await requireUser();
+    await requireTokenAi(user);
+    if (path.length === 1 && path[0] === "quota") return NextResponse.json({ enabled: transcriptionEnabled(), ...(await transcriptionQuota(user)) }, noStore);
+    throw new HttpError(404, "Nicht gefunden.");
+  } catch (e) {
+    return failed(e);
+  }
+});
 
 export const POST = withRequestLocale(async (req: Request, { params }: { params: Promise<{ path: string[] }> }) => {
   try {
@@ -49,18 +74,15 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
           parts: z.number().int().min(1).max(1000),
           name: z.string().trim().min(1).max(200),
           type: z.string().regex(/^audio\/[\w.+-]+$/),
+          // The recording's length as the browser measured it (#817).
+          seconds: z.number().min(0).max(24 * 60 * 60).optional(),
         })
         .parse(await req.json());
       await requirePlaintext(await requirePage(user, b.pageId, true));
-      return NextResponse.json(await finishTranscribeUpload(user, { uploadId: b.upload, pageId: b.pageId, parts: b.parts, name: b.name, type: b.type }));
+      return NextResponse.json(await finishTranscribeUpload(user, { uploadId: b.upload, pageId: b.pageId, parts: b.parts, name: b.name, type: b.type, seconds: b.seconds }));
     }
     throw new HttpError(404, "Nicht gefunden.");
   } catch (e) {
-    if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
-    if (!(e instanceof HttpError)) console.error(e);
-    return NextResponse.json(
-      { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
-      { status: e instanceof HttpError ? e.status : serverError(e) },
-    );
+    return failed(e);
   }
 });

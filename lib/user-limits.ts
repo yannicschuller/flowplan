@@ -20,6 +20,15 @@
 // for that person: add-ons are not added. Workspaces and uploads have no
 // add-on mode. Rows without `storageMode` (0.11.1) are normal limits; no
 // migration – the mode lives in the existing JSON.
+//
+// Transcription (#817, lib/transcription-quota.ts), with the same
+// precedence: `transcriptionMinutes` per calendar month (UTC), the longest
+// single recording `recordingMaxMinutes` (0 = unlimited for both) and
+// `liveTranscription` (true wins among the groups). Their instance defaults
+// come from the environment: TRANSCRIBE_DEFAULT_MINUTES,
+// TRANSCRIBE_DEFAULT_MAX_MINUTES (unset or 0: unlimited) and
+// TRANSCRIBE_DEFAULT_LIVE (default on). MEETING_LIVE_TRANSCRIPTION=off
+// still switches live transcription off for everyone. No add-on mode.
 import { z } from "zod";
 import { all, audit, lockFor, one, run } from "./db";
 import { HttpError } from "./auth";
@@ -29,11 +38,16 @@ import { mapAsync } from "./each-async";
 import { allGroupKeys, groupChoices, personGroupKeys, validGroupKey } from "./person-groups";
 import { MAX_DIRECTORY_NAME } from "./group-keys";
 import { MAX_UPLOAD_MB } from "./upload-limit";
+import { MAX_RECORDING_MINUTES } from "./transcription-quota-text";
+export { MAX_RECORDING_MINUTES };
 
 export const userLimitsSchema = z.object({
   storageMb: z.number().int().min(0).max(10_000_000).nullable().optional(),
   workspaces: z.number().int().min(0).max(10_000).nullable().optional(),
   uploadMb: z.number().int().min(1).max(MAX_UPLOAD_MB).nullable().optional(),
+  transcriptionMinutes: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  recordingMaxMinutes: z.number().int().min(0).max(MAX_RECORDING_MINUTES).nullable().optional(),
+  liveTranscription: z.boolean().nullable().optional(),
 });
 export type UserLimits = z.infer<typeof userLimitsSchema>;
 // A group's limits: the same fields, plus whether its storage is a limit
@@ -52,9 +66,22 @@ export async function storedUserLimits(userId: string): Promise<UserLimits> {
     return {};
   }
 }
-export const USER_LIMIT_FIELDS = ["storageMb", "workspaces", "uploadMb"] as const;
+export const USER_LIMIT_FIELDS = ["storageMb", "workspaces", "uploadMb", "transcriptionMinutes", "recordingMaxMinutes", "liveTranscription"] as const;
 export type UserLimitField = (typeof USER_LIMIT_FIELDS)[number];
-export type EffectiveLimits = Record<UserLimitField, number>;
+export type EffectiveLimits = Record<Exclude<UserLimitField, "liveTranscription">, number> & { liveTranscription: boolean };
+export type TranscriptionDefaults = Pick<EffectiveLimits, "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription">;
+const envCount = (value: string | undefined, max: number) => {
+  const n = Math.floor(Number(value?.trim() || 0));
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0;
+};
+// The instance's transcription defaults (environment, #817).
+export function transcriptionDefaults(): TranscriptionDefaults {
+  return {
+    transcriptionMinutes: envCount(process.env.TRANSCRIBE_DEFAULT_MINUTES, 1_000_000),
+    recordingMaxMinutes: envCount(process.env.TRANSCRIBE_DEFAULT_MAX_MINUTES, MAX_RECORDING_MINUTES),
+    liveTranscription: !/^(0|off|false|no)$/i.test(process.env.TRANSCRIBE_DEFAULT_LIVE?.trim() || ""),
+  };
+}
 // Where a value comes from: the account, a group (its key) or the default.
 // For storage also the add-on groups added on top (`addons`, only when
 // there are any; `base` is then the value before them) and, with an own
@@ -92,42 +119,52 @@ export async function groupLimitRules(): Promise<GroupLimitRule[]> {
     return [];
   }
 }
-// More is more generous; 0 (storage, workspaces) is unlimited.
+// More is more generous; 0 (storage, workspaces, transcription) is
+// unlimited; for live transcription "on" is more generous.
 const generous = (a: number, b: number) => (a === 0 || b === 0 ? 0 : Math.max(a, b));
+const moreGenerous = (best: number | boolean, v: number | boolean) =>
+  typeof best === "boolean" || typeof v === "boolean" ? v === true && best !== true : generous(best, v) === v && v !== best;
 // Pure: what applies, with where each value comes from.
-export function resolveUserLimits(own: UserLimits, rules: GroupLimitRule[], groups: string[], settings: Pick<InstanceSettings, "defaultUserStorageMb" | "defaultUserWorkspaces" | "maxUploadMb">) {
-  const fallback: EffectiveLimits = { storageMb: settings.defaultUserStorageMb ?? 0, workspaces: settings.defaultUserWorkspaces ?? 0, uploadMb: settings.maxUploadMb };
+export function resolveUserLimits(
+  own: UserLimits,
+  rules: GroupLimitRule[],
+  groups: string[],
+  settings: Pick<InstanceSettings, "defaultUserStorageMb" | "defaultUserWorkspaces" | "maxUploadMb">,
+  transcription: TranscriptionDefaults = transcriptionDefaults(),
+) {
+  const fallback: EffectiveLimits = { storageMb: settings.defaultUserStorageMb ?? 0, workspaces: settings.defaultUserWorkspaces ?? 0, uploadMb: settings.maxUploadMb, ...transcription };
   // In a fixed order: among equal values the first key decides.
   const mine = rules.filter((r) => groups.includes(r.target)).sort((a, b) => a.target.localeCompare(b.target));
   const addons: LimitAddon[] = mine.filter((r) => isAddon(r.limits)).map((r) => ({ group: r.target, mb: r.limits.storageMb! }));
-  const values = {} as EffectiveLimits;
+  const values = {} as Record<UserLimitField, number | boolean>;
   const sources = {} as Record<UserLimitField, LimitSource>;
   for (const field of USER_LIMIT_FIELDS) {
     const value = own[field];
-    if (typeof value === "number") {
+    if (typeof value === "number" || typeof value === "boolean") {
       values[field] = value;
       sources[field] = { from: "user", group: null };
       // An explicit value for the person: add-ons are not added.
       if (field === "storageMb" && addons.length) sources[field].ignoredAddons = addons;
       continue;
     }
-    let best: { value: number; group: string } | null = null;
+    let best: { value: number | boolean; group: string } | null = null;
     for (const r of mine) {
       // Add-on storage (and an add-on without a value) is no limit.
       if (field === "storageMb" && r.limits.storageMode === "add") continue;
       const v = r.limits[field];
-      if (typeof v !== "number") continue;
-      if (!best || (generous(best.value, v) === v && v !== best.value)) best = { value: v, group: r.target };
+      if (typeof v !== "number" && typeof v !== "boolean") continue;
+      if (!best || moreGenerous(best.value, v)) best = { value: v, group: r.target };
     }
     values[field] = best ? best.value : fallback[field];
     sources[field] = best ? { from: "group", group: best.group } : { from: "default", group: null };
     // Add-ons on top of a limited base; unlimited stays unlimited.
     if (field === "storageMb" && addons.length && values[field] !== 0) {
-      sources[field] = { ...sources[field], base: values[field], addons };
-      values[field] += addons.reduce((sum, a) => sum + a.mb, 0);
+      const base = values[field] as number;
+      sources[field] = { ...sources[field], base, addons };
+      values[field] = base + addons.reduce((sum, a) => sum + a.mb, 0);
     }
   }
-  return { values, sources };
+  return { values: values as EffectiveLimits, sources };
 }
 export async function userLimitDetails(userId: string) {
   const own = await storedUserLimits(userId);
@@ -216,6 +253,9 @@ export async function usersUsage() {
   const settings = await instanceSettings();
   const rules = await groupLimitRules();
   const groupsOf = rules.length ? await allGroupKeys() : new Map<string, string[]>();
+  // Transcription minutes of this month (#817, lib/transcription-quota.ts).
+  const month = new Date().toISOString().slice(0, 7);
+  const transcribed = new Map((await all<{ id: string; n: number }>("SELECT user_id id, seconds n FROM transcription_usage WHERE month=?", month)).map((r) => [r.id, Number(r.n)]));
   return await mapAsync(await all<{ id: string; limits: string | null }>("SELECT id,limits FROM users WHERE demo_until IS NULL AND subject NOT LIKE 'deleted:%'"), async ({ id, limits }) => {
     const own = parseLimits(limits);
     const resolved = resolveUserLimits(own, rules, groupsOf.get(id) || [], settings);
@@ -227,6 +267,7 @@ export async function usersUsage() {
       limits: own,
       effective: resolved.values,
       sources: resolved.sources,
+      transcriptionSeconds: transcribed.get(id) || 0,
     };
   });
 }
@@ -259,7 +300,14 @@ export async function setGroupLimits(actorId: string, raw: unknown) {
 // The rules and the groups to choose from (names for both).
 export async function groupLimitsView() {
   const rules = await groupLimitRules();
-  return { rules, groups: await groupChoices(rules.map((r) => r.target)) };
+  return {
+    rules,
+    groups: await groupChoices(rules.map((r) => r.target)),
+    // The instance's transcription defaults (environment, #817) and whether
+    // a transcription service is set up (WHISPER_URL).
+    transcriptionDefaults: transcriptionDefaults(),
+    transcription: !!process.env.WHISPER_URL?.trim(),
+  };
 }
 export type GroupLimitsView = Awaited<ReturnType<typeof groupLimitsView>>;
 // The names of a person's groups that set one of their limits.

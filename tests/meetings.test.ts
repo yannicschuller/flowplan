@@ -931,3 +931,28 @@ test("transcribing kept audio again: corrected passages stay unless forced, the 
   await record(ada, pageId, meetingId, ["mixed"], { durationMs: 20_000 });
   await assert.rejects(() => meetings.retranscribeMeeting(ada, meetingId, {}), /kein Audio mehr/);
 });
+
+test("transcription limits (#817): live only where allowed, the longest recording, minutes used up", async () => {
+  const { setUserLimits } = await import("../lib/user-limits");
+  const quota = await import("../lib/transcription-quota");
+  await setUserLimits(ben.id, { liveTranscription: false, recordingMaxMinutes: 1 });
+  const { pageId, meetingId } = await pageWithMeeting("Grenzen");
+  const started = await meetings.startMeetingSession(ben, { meetingId, pageId, tracks: ["me"], live: true });
+  assert.equal(started.live, false);
+  assert.equal(started.maxMs, 60_000);
+  // Pieces beyond the longest recording (30 s each, one piece of slack) are refused.
+  for (let index = 0; index < 4; index++) await meetings.storeMeetingChunk(ben, meetingId, { session: started.session, track: "me", index }, new Uint8Array([1, index]));
+  await assert.rejects(
+    () => meetings.storeMeetingChunk(ben, meetingId, { session: started.session, track: "me", index: 4 }, new Uint8Array([1])),
+    (e: Error & { status?: number }) => e.status === 413 && /höchstens 1 Minuten/.test(e.message),
+  );
+  await assert.rejects(() => meetings.finishMeetingSession(ben, meetingId, { session: started.session, parts: { me: 4 }, durationMs: 120_000 }), /höchstens 1 Minuten/);
+  // The meeting block shows the reader's minutes.
+  assert.equal(((await meetings.readMeetingSettings(ben, wid)) as { transcriptionQuota?: { recordingMaxSeconds: number } }).transcriptionQuota?.recordingMaxSeconds, 60);
+  // Minutes used up: no new recording.
+  await setUserLimits(ben.id, { transcriptionMinutes: 1 });
+  await quota.settleTranscription(await quota.reserveTranscription(ben, 60, 60_000), 60);
+  const next = await pageWithMeeting("Aufgebraucht");
+  await assert.rejects(() => meetings.startMeetingSession(ben, { meetingId: next.meetingId, pageId: next.pageId, tracks: ["me"] }), (e: Error & { status?: number }) => e.status === 429);
+  await setUserLimits(ben.id, {});
+});

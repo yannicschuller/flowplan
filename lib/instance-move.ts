@@ -411,13 +411,13 @@ const NAMES = [
   "INBOUND_MAIL_DOMAIN",
   "INBOUND_MAIL_AUTHSERV_ID",
 ];
-const PREFIXES = ["OIDC_", "S3_", "SMTP_", "APNS_", "WEB_PUSH_", "FLOWPLAN_AI", "WHISPER_", "LDAP_", "GOOGLE_CALENDAR_", "MS_CALENDAR_", "INBOUND_IMAP_"];
+const PREFIXES = ["OIDC_", "S3_", "SMTP_", "APNS_", "WEB_PUSH_", "FLOWPLAN_AI", "WHISPER_", "TRANSCRIBE_", "LDAP_", "GOOGLE_CALENDAR_", "MS_CALENDAR_", "INBOUND_IMAP_"];
 export const MOVE_ENV_GROUPS: { id: string; match: (name: string) => boolean }[] = [
   { id: "oidc", match: (n) => n.startsWith("OIDC_") },
   { id: "s3", match: (n) => n.startsWith("S3_") || n === "FLOWPLAN_LITESTREAM" || n === "LITESTREAM_SSE_C_KEY" },
   { id: "smtp", match: (n) => n.startsWith("SMTP_") },
   { id: "push", match: (n) => /^(APNS_|PUSH_RELAY|WEB_PUSH_|MOBILE_PUSH)/.test(n) },
-  { id: "ai", match: (n) => /^(FLOWPLAN_AI|OLLAMA_|WHISPER_)/.test(n) },
+  { id: "ai", match: (n) => /^(FLOWPLAN_AI|OLLAMA_|WHISPER_|TRANSCRIBE_)/.test(n) },
   { id: "other", match: () => true },
 ];
 const comparedName = (name: string) => NAMES.includes(name) || PREFIXES.some((p) => name.startsWith(p));

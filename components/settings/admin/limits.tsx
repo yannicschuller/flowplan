@@ -18,6 +18,7 @@ import { directoryName, isDirectoryKey } from "@/lib/group-keys";
 import { Select } from "../../select";
 import type { GroupLimitRule, GroupLimits, StorageMode, UserLimits } from "@/lib/user-limits";
 import { MAX_UPLOAD_MB } from "@/lib/upload-limit";
+import { MAX_RECORDING_MINUTES } from "@/lib/transcription-quota-text";
 
 export default function LimitsSection() {
   const t = useT();
@@ -187,7 +188,8 @@ function GroupLimits() {
   const taken = new Set(rows.map((r) => r.target));
   const unlimited = t("unbegrenzt", "unlimited");
   const s = data.settings;
-  const set = (rule: GroupLimitRule, field: keyof UserLimits, value: number | null) => {
+  const td = view.transcriptionDefaults;
+  const set = (rule: GroupLimitRule, field: keyof UserLimits, value: number | boolean | null) => {
     const next: GroupLimits = { ...latest(rule), [field]: value };
     if (value === null) delete next[field];
     save(rule.target, next);
@@ -268,6 +270,51 @@ function GroupLimits() {
                 header: t("Größte Datei (MB)", "Largest file (MB)"),
                 render: (r) => <NumberInput value={r.limits.uploadMb ?? null} min={1} max={MAX_UPLOAD_MB} label={t(`${name(r.target)}: größte Datei`, `${name(r.target)}: largest file`)} placeholder={String(s.maxUploadMb)} onCommit={(v) => set(r, "uploadMb", v)} />,
               },
+              ...(view.transcription
+                ? [
+                    {
+                      key: "transcription",
+                      header: t("Transkription (Min./Monat)", "Transcription (min/month)"),
+                      render: (r: GroupLimitRule) => (
+                        <NumberInput
+                          value={r.limits.transcriptionMinutes ?? null}
+                          max={1_000_000}
+                          label={t(`${name(r.target)}: Transkriptionsminuten je Monat`, `${name(r.target)}: transcription minutes per month`)}
+                          placeholder={td?.transcriptionMinutes ? String(td.transcriptionMinutes) : unlimited}
+                          onCommit={(v) => set(r, "transcriptionMinutes", v)}
+                        />
+                      ),
+                    },
+                    {
+                      key: "recording",
+                      header: t("Längste Aufnahme (Min.)", "Longest recording (min)"),
+                      render: (r: GroupLimitRule) => (
+                        <NumberInput
+                          value={r.limits.recordingMaxMinutes ?? null}
+                          max={MAX_RECORDING_MINUTES}
+                          label={t(`${name(r.target)}: längste Aufnahme in Minuten`, `${name(r.target)}: longest recording in minutes`)}
+                          placeholder={String(td?.recordingMaxMinutes || MAX_RECORDING_MINUTES)}
+                          onCommit={(v) => set(r, "recordingMaxMinutes", v)}
+                        />
+                      ),
+                    },
+                    {
+                      key: "live",
+                      header: t("Live-Transkription", "Live transcription"),
+                      render: (r: GroupLimitRule) => (
+                        <Select
+                          aria-label={t(`${name(r.target)}: Live-Transkription`, `${name(r.target)}: live transcription`)}
+                          value={r.limits.liveTranscription === true ? "on" : r.limits.liveTranscription === false ? "off" : ""}
+                          onChange={(e) => set(r, "liveTranscription", e.target.value === "on" ? true : e.target.value === "off" ? false : null)}
+                        >
+                          <option value="">{td?.liveTranscription === false ? t("Standard (aus)", "Default (off)") : t("Standard (an)", "Default (on)")}</option>
+                          <option value="on">{t("An", "On")}</option>
+                          <option value="off">{t("Aus", "Off")}</option>
+                        </Select>
+                      ),
+                    },
+                  ]
+                : []),
               {
                 key: "remove",
                 header: "",

@@ -31,6 +31,10 @@ const person = async (isAdmin = false, name = "Test") => {
 const admin = await person(true, "Admin");
 const settings = () => ({ defaultUserStorageMb: 500, defaultUserWorkspaces: 3, maxUploadMb: 10 });
 
+// The storage, workspace and upload limits only (the transcription limits of
+// #817 are tested in tests/transcription-quota.test.ts).
+const three = <T extends Record<string, unknown>>(v: T) => ({ storageMb: v.storageMb, workspaces: v.workspaces, uploadMb: v.uploadMb });
+
 test("resolution: own value, else the most generous group value (0 = unlimited), else the default", () => {
   const rules = [
     { target: "g-small", limits: { storageMb: 1000, uploadMb: 20 } },
@@ -40,29 +44,33 @@ test("resolution: own value, else the most generous group value (0 = unlimited),
   ];
   const resolve = (own: UserLimits, groups: string[]) => limits.resolveUserLimits(own, rules, groups, settings());
   // No groups: the defaults.
-  assert.deepEqual(resolve({}, []), {
-    values: { storageMb: 500, workspaces: 3, uploadMb: 10 },
-    sources: { storageMb: { from: "default", group: null }, workspaces: { from: "default", group: null }, uploadMb: { from: "default", group: null } },
-  });
+  const none = resolve({}, []);
+  assert.deepEqual(
+    { values: three(none.values), sources: three(none.sources) },
+    {
+      values: { storageMb: 500, workspaces: 3, uploadMb: 10 },
+      sources: { storageMb: { from: "default", group: null }, workspaces: { from: "default", group: null }, uploadMb: { from: "default", group: null } },
+    },
+  );
   // One group: its values; what it leaves open comes from the default.
   const small = resolve({}, ["g-small"]);
-  assert.deepEqual(small.values, { storageMb: 1000, workspaces: 3, uploadMb: 20 });
+  assert.deepEqual(three(small.values), { storageMb: 1000, workspaces: 3, uploadMb: 20 });
   assert.deepEqual(small.sources.storageMb, { from: "group", group: "g-small" });
   assert.deepEqual(small.sources.workspaces, { from: "default", group: null });
   // Several groups: the most generous per limit; 0 = unlimited wins.
-  assert.deepEqual(resolve({}, ["g-small", "g-big"]).values, { storageMb: 5000, workspaces: 3, uploadMb: 20 });
+  assert.deepEqual(three(resolve({}, ["g-small", "g-big"]).values), { storageMb: 5000, workspaces: 3, uploadMb: 20 });
   const all = resolve({}, ["g-small", "g-big", "g-free", "dir:Plus"]);
-  assert.deepEqual(all.values, { storageMb: 0, workspaces: 10, uploadMb: 100 });
+  assert.deepEqual(three(all.values), { storageMb: 0, workspaces: 10, uploadMb: 100 });
   assert.deepEqual(all.sources.storageMb, { from: "group", group: "g-free" });
   assert.deepEqual(all.sources.uploadMb, { from: "group", group: "dir:Plus" });
   // A group smaller than the default still applies (it is the group's value).
   assert.equal(limits.resolveUserLimits({}, [{ target: "g", limits: { storageMb: 100 } }], ["g"], settings()).values.storageMb, 100);
   // The account's own value wins, even a smaller one, and 0.
   const own = resolve({ storageMb: 200, workspaces: 0 }, ["g-big", "g-free"]);
-  assert.deepEqual(own.values, { storageMb: 200, workspaces: 0, uploadMb: 10 });
+  assert.deepEqual(three(own.values), { storageMb: 200, workspaces: 0, uploadMb: 10 });
   assert.deepEqual(own.sources.storageMb, { from: "user", group: null });
   // Groups the person is not in do not count.
-  assert.deepEqual(resolve({}, ["other"]).values, { storageMb: 500, workspaces: 3, uploadMb: 10 });
+  assert.deepEqual(three(resolve({}, ["other"]).values), { storageMb: 500, workspaces: 3, uploadMb: 10 });
 });
 
 test("add-ons: storage marked “additional” is added on top of the base instead of competing", () => {
@@ -99,7 +107,7 @@ test("add-ons: storage marked “additional” is added on top of the base inste
   assert.equal(limits.resolveUserLimits({}, rules, ["dir:Flowplan +50 GB"], { ...settings(), defaultUserStorageMb: 0 }).values.storageMb, 0);
   // An add-on group without storage adds nothing; its other values still count.
   const empty = resolve({}, ["g-empty-addon"]);
-  assert.deepEqual(empty.values, { storageMb: 500, workspaces: 7, uploadMb: 10 });
+  assert.deepEqual(three(empty.values), { storageMb: 500, workspaces: 7, uploadMb: 10 });
   assert.deepEqual(empty.sources.storageMb, { from: "default", group: null });
 });
 
@@ -168,7 +176,7 @@ test("workspace groups count in every workspace; admins stay unlimited; uploads 
   await run("INSERT INTO group_members(group_id,user_id) VALUES(?,?)", group, member.id);
   assert.equal((await limits.effectiveUserLimits(member.id)).storageMb, 500);
   await command(admin, { action: "admin.groupLimits", target: group, limits: { storageMb: 2000, uploadMb: 50 } });
-  assert.deepEqual(await limits.effectiveUserLimits(member.id), { storageMb: 2000, workspaces: 3, uploadMb: 50 });
+  assert.deepEqual(three(await limits.effectiveUserLimits(member.id)), { storageMb: 2000, workspaces: 3, uploadMb: 50 });
   assert.equal(await limits.maxUploadMbFor(member), 50);
   assert.equal(await limits.maxUploadMbFor(owner), 10);
   // The person's own "Deine Grenzen" names the group.
@@ -189,7 +197,7 @@ test("workspace groups count in every workspace; admins stay unlimited; uploads 
   assert.equal(await limits.maxUploadMbFor(boss), 10);
   // Removed: back to the defaults.
   await command(admin, { action: "admin.groupLimits", target: group, limits: null });
-  assert.deepEqual(await limits.effectiveUserLimits(member.id), { storageMb: 500, workspaces: 3, uploadMb: 10 });
+  assert.deepEqual(three(await limits.effectiveUserLimits(member.id)), { storageMb: 500, workspaces: 3, uploadMb: 10 });
 });
 
 test("only administrators set group limits; the group must exist or be a directory group by name", async () => {
@@ -259,12 +267,12 @@ test("SCIM: a local account found by its address joins the group “Plus”, get
   assert.equal(added.status, 200);
   assert.deepEqual(added.body.members.map((m: Json) => m.value), [scimId]);
   const plus = await limits.userLimitDetails(uid);
-  assert.deepEqual(plus.values, { storageMb: 2000, workspaces: 3, uploadMb: 100 });
+  assert.deepEqual(three(plus.values), { storageMb: 2000, workspaces: 3, uploadMb: 100 });
   assert.deepEqual(plus.sources.storageMb, { from: "group", group: "dir:Plus" });
   // 5. Removed: back to the default.
   const removed = await scim("PATCH", `/Groups/${group.body.id}`, { schemas: [PATCH], Operations: [{ op: "remove", path: `members[value eq "${scimId}"]` }] });
   assert.equal(removed.status, 200);
-  assert.deepEqual(await limits.effectiveUserLimits(uid), { storageMb: 500, workspaces: 3, uploadMb: 10 });
+  assert.deepEqual(three(await limits.effectiveUserLimits(uid)), { storageMb: 500, workspaces: 3, uploadMb: 10 });
   // Nothing about the account changed: subject, name, address, password, state.
   assert.deepEqual(await one<Json>("SELECT u.subject,u.name,u.email,u.disabled,a.password_hash FROM users u JOIN local_accounts a ON a.user_id=u.id WHERE u.id=?", uid), before);
   // An OIDC sign-in with the same address does not take it over.

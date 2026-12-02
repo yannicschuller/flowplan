@@ -1,7 +1,8 @@
 // Voice notes and meeting recordings: speech to text with Whisper running as
 // a separate service next to Flowplan (e.g. faster-whisper-server, speaches
 // or a whisper.cpp server with an OpenAI-compatible API in the same Docker
-// network). Recordings go only to that address, never to a cloud.
+// network). Recordings go only to that address – to a cloud only when
+// WHISPER_URL names a cloud service (OpenAI, Mistral; see below).
 //
 // WHISPER_URL points at an OpenAI-compatible server
 // (POST /v1/audio/transcriptions); WHISPER_MODEL, WHISPER_LANGUAGE and
@@ -25,7 +26,24 @@
 // workspace's meeting glossary) go along as `prompt`: names and acronyms
 // the recogniser should spell right. WHISPER_VAD=on asks faster-whisper
 // servers (speaches) to skip silence first (`vad_filter=true`).
+//
+// Since #817 (0.12.6):
+// - Cloud services: recordings then leave the server. Mistral
+//   (WHISPER_PROVIDER=mistral, or WHISPER_URL https://api.mistral.ai) gets
+//   segment timestamps, `diarize` and the vocabulary as `context_bias`
+//   (whisperFields); OpenAI (https://api.openai.com) is OpenAI-compatible.
+// - WHISPER_UPLOAD_MAX_MB (OpenAI: 25): larger recordings go in parts
+//   (lib/audio-split.ts: WebM, Ogg and WAV; other formats are refused), one
+//   after the other, their segments joined with shifted times.
+// - WHISPER_CONCURRENCY (default 2, 0 = no limit): requests to the service
+//   at a time across every instance; the others wait (withTranscriptionSlot).
+// - Minutes per person and month (lib/transcription-quota.ts): reserved by
+//   the audio's length before, settled after, released on failure, when the
+//   caller names the person (`user`).
 import { staging } from "./staging";
+import { takeSlot } from "./ai/concurrency";
+import { audioBytes, audioDuration, AudioSplitError, splitAudio, type AudioPart } from "./audio-split";
+import { assertMinutesLeft, assertRecordingLength, releaseTranscription, reserveTranscription, settleTranscription, type QuotaUser, type TranscriptionReservation } from "./transcription-quota";
 import { releaseStaged, reserveStaged, sweepStaged } from "./staging-quota";
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
@@ -38,6 +56,9 @@ import type { Identity } from "./types";
 export const TRANSCRIBE_CHUNK_BYTES = 5 * 1024 * 1024;
 export const TRANSCRIBE_MAX_SECONDS = 2 * 60 * 60;
 export const transcribeMaxBytes = () => Math.max(1, Number(process.env.WHISPER_MAX_MB) || 200) * 1024 * 1024;
+// The recorders' bit rate (32 kbit/s): the guess of a length the file does
+// not tell, for the reservation only.
+const ESTIMATE_BYTES_PER_SECOND = 4000;
 const MAX_TEXT = 400_000;
 const MAX_SEGMENTS = 20_000;
 
@@ -70,18 +91,21 @@ export function transcriptionEnabled() {
 const on = (value: string | undefined) => /^(1|on|true|yes)$/i.test(value?.trim() || "");
 const seconds = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
 
-// The service's answer as text and segments (verbose_json, diarized_json or json).
+// The service's answer as text and segments (verbose_json, diarized_json or
+// json of OpenAI-compatible servers; Mistral's answer with `speaker_id` and
+// the audio's length in `usage.prompt_audio_seconds`).
 export function parseTranscription(data: unknown): Transcript {
-  const body = (data && typeof data === "object" ? data : {}) as { text?: unknown; segments?: unknown; duration?: unknown };
+  const body = (data && typeof data === "object" ? data : {}) as { text?: unknown; segments?: unknown; duration?: unknown; usage?: { prompt_audio_seconds?: unknown } };
   const segments: TranscriptSegment[] = [];
   if (Array.isArray(body.segments))
     for (const raw of body.segments.slice(0, MAX_SEGMENTS)) {
       if (!raw || typeof raw !== "object") continue;
-      const s = raw as { start?: unknown; end?: unknown; text?: unknown; speaker?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown; compression_ratio?: unknown };
+      const s = raw as { start?: unknown; end?: unknown; text?: unknown; speaker?: unknown; speaker_id?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown; compression_ratio?: unknown };
       const text = typeof s.text === "string" ? s.text.replace(/\s+/g, " ").trim() : "";
       const start = seconds(s.start);
       if (!text || start === null || start > TRANSCRIBE_MAX_SECONDS) continue;
-      const speaker = typeof s.speaker === "string" || typeof s.speaker === "number" ? String(s.speaker).trim().slice(0, 60) : "";
+      const who = s.speaker ?? s.speaker_id;
+      const speaker = typeof who === "string" || typeof who === "number" ? String(who).trim().slice(0, 60) : "";
       const metric = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
       const noSpeechProb = metric(s.no_speech_prob),
         avgLogprob = metric(s.avg_logprob),
@@ -97,7 +121,7 @@ export function parseTranscription(data: unknown): Transcript {
       });
     }
   const text = (typeof body.text === "string" ? body.text.trim() : segments.map((s) => s.text).join(" ")).slice(0, MAX_TEXT);
-  const duration = seconds(body.duration);
+  const duration = seconds(body.duration) ?? seconds(body.usage?.prompt_audio_seconds);
   return { text, segments, ...(duration !== null ? { duration } : {}), speakers: segments.some((s) => s.speaker) };
 }
 
@@ -222,39 +246,165 @@ export function transcribeLanguage(hint?: string) {
   if (fixed) return fixed;
   return hint && /^[a-z]{2}$/.test(hint) ? hint : "de";
 }
-export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options: { prompt?: string; language?: string } = {}): Promise<Transcript> {
-  const base = process.env.WHISPER_URL?.trim().replace(/\/$/, "");
-  if (!base) throw new HttpError(501, "Transkription ist auf diesem Server nicht eingerichtet.");
-  if (audio.size > transcribeMaxBytes()) throw new HttpError(413, "Die Aufnahme ist zu lang.");
-  let url: URL;
+// Which kind of service WHISPER_URL is (#817): "openai" for every
+// OpenAI-compatible server (speaches, faster-whisper-server, whisper.cpp,
+// OpenAI itself), "mistral" for Mistral's API (WHISPER_PROVIDER=mistral, or
+// automatically when WHISPER_URL's host is api.mistral.ai).
+export type WhisperProvider = "openai" | "mistral";
+export function whisperProvider(): WhisperProvider {
+  const set = process.env.WHISPER_PROVIDER?.trim().toLowerCase();
+  if (set === "mistral") return "mistral";
+  if (set === "openai") return "openai";
   try {
-    url = new URL(`${base}/v1/audio/transcriptions`);
-    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("not http");
-  } catch {
-    throw new TranscribeError(502, UNREACHABLE, "WHISPER_URL is not an http(s) address");
+    if (new URL(process.env.WHISPER_URL?.trim() || "").hostname === "api.mistral.ai") return "mistral";
+  } catch {}
+  return "openai";
+}
+// Mistral reads at most 100 terms as `context_bias`.
+export const MISTRAL_CONTEXT_TERMS = 100;
+export function contextBias(glossary = "") {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [process.env.WHISPER_PROMPT || "", glossary].join("\n").split(/[\n,;]+/)) {
+    const term = raw.replace(/\s+/g, " ").trim().slice(0, 100);
+    if (!term || seen.has(term.toLowerCase())) continue;
+    seen.add(term.toLowerCase());
+    out.push(term);
+    if (out.length >= MISTRAL_CONTEXT_TERMS) break;
   }
-  const preferred = process.env.WHISPER_RESPONSE_FORMAT?.trim() || "verbose_json";
-  const timeout = transcribeTimeoutMs(audio.size);
-  const prompt = (options.prompt ?? whisperPrompt()).trim();
-  const request = (format: string) => {
+  return out;
+}
+
+// The form fields of one request. OpenAI-compatible: `response_format`
+// (verbose_json, else json), `language`, `prompt`. Mistral: segment
+// timestamps through `timestamp_granularities` instead of a format, the
+// vocabulary as `context_bias` (one field per term), no `language` – Mistral
+// does not combine a fixed language with timestamps, it detects it.
+export function whisperFields(
+  provider: WhisperProvider,
+  format: string,
+  options: { prompt?: string; language?: string; glossary?: string; bias?: boolean },
+): [string, string][] {
+  const diarize = on(process.env.WHISPER_DIARIZE);
+  if (provider === "mistral") {
     const fields: [string, string][] = [
-      ["model", process.env.WHISPER_MODEL?.trim() || "Systran/faster-whisper-small"],
-      ["language", transcribeLanguage(options.language)],
-      ["response_format", format],
+      ["model", process.env.WHISPER_MODEL?.trim() || "voxtral-mini-latest"],
+      ["timestamp_granularities", "segment"],
     ];
-    if (format !== "json" && format !== "text") fields.push(["timestamp_granularities[]", "segment"]);
-    if (format !== "json" && on(process.env.WHISPER_DIARIZE)) fields.push(["diarize", "true"]);
-    if (prompt) fields.push(["prompt", prompt]);
-    // faster-whisper / speaches: skip silence first (fewer made-up lines).
-    if (on(process.env.WHISPER_VAD)) fields.push(["vad_filter", "true"]);
-    return post(url, fields, audio, name, timeout);
-  };
+    if (diarize) fields.push(["diarize", "true"]);
+    if (options.bias !== false) for (const term of contextBias(options.glossary ?? "")) fields.push(["context_bias", term]);
+    return fields;
+  }
+  const fields: [string, string][] = [
+    ["model", process.env.WHISPER_MODEL?.trim() || "Systran/faster-whisper-small"],
+    ["language", transcribeLanguage(options.language)],
+    ["response_format", format],
+  ];
+  if (format !== "json" && format !== "text") fields.push(["timestamp_granularities[]", "segment"]);
+  if (format !== "json" && diarize) fields.push(["diarize", "true"]);
+  const prompt = (options.prompt ?? whisperPrompt()).trim();
+  if (prompt) fields.push(["prompt", prompt]);
+  // faster-whisper / speaches: skip silence first (fewer made-up lines).
+  if (on(process.env.WHISPER_VAD)) fields.push(["vad_filter", "true"]);
+  return fields;
+}
+
+// ---- The instance-wide queue ----
+
+// At most WHISPER_CONCURRENCY requests to the service at a time across
+// every process and instance (default 2; 0 = no limit), through the shared
+// slots of lib/ai/concurrency.ts (Redis in cluster mode, the supervisor
+// with several processes, else in memory). The others wait, at most
+// WHISPER_QUEUE_SECONDS (default 30 minutes), then 503.
+export function whisperConcurrency() {
+  const raw = process.env.WHISPER_CONCURRENCY?.trim();
+  if (!raw) return 2;
+  const n = Math.floor(Number(raw));
+  return Number.isFinite(n) && n >= 0 ? Math.min(n, 1000) : 2;
+}
+const queueWaitMs = () => {
+  const n = Number(process.env.WHISPER_QUEUE_SECONDS);
+  return (Number.isFinite(n) && n > 0 ? Math.min(n, 6 * 60 * 60) : 30 * 60) * 1000;
+};
+export const TRANSCRIBE_BUSY = "Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal.";
+export async function withTranscriptionSlot<T>(work: () => Promise<T>): Promise<T> {
+  const max = whisperConcurrency();
+  if (!max) return await work();
+  const until = Date.now() + queueWaitMs();
+  let wait = 250;
+  let release: (() => void) | null = null;
+  while (!(release = await takeSlot("transcription-running", max))) {
+    if (Date.now() >= until) throw new HttpError(503, TRANSCRIBE_BUSY);
+    await new Promise((r) => setTimeout(r, Math.min(wait, Math.max(0, until - Date.now()))));
+    wait = Math.min(2000, wait * 2);
+  }
+  try {
+    return await work();
+  } finally {
+    release();
+  }
+}
+
+// ---- Parts for services with an upload limit ----
+
+// WHISPER_UPLOAD_MAX_MB: the largest file the service takes (OpenAI: 25);
+// larger recordings are split (lib/audio-split.ts). Unset or 0: no limit.
+export function whisperUploadMaxBytes() {
+  const n = Number(process.env.WHISPER_UPLOAD_MAX_MB);
+  // A little below the limit: the multipart form around the file counts too.
+  return Number.isFinite(n) && n > 0 ? Math.floor(n * 1024 * 1024) - 64 * 1024 : 0;
+}
+export const CANNOT_SPLIT = "Die Aufnahme ist zu groß für den Transkriptionsdienst und lässt sich in diesem Format nicht aufteilen.";
+
+// Joins the transcripts of parts that start at `starts` (seconds).
+export function joinTranscripts(parts: { transcript: Transcript; start: number }[]): Transcript {
+  if (parts.length === 1 && parts[0].start === 0) return parts[0].transcript;
+  const segments: TranscriptSegment[] = [];
+  const texts: string[] = [];
+  let end = 0;
+  for (const { transcript, start } of parts) {
+    for (const s of transcript.segments) if (segments.length < MAX_SEGMENTS) segments.push({ ...s, start: s.start + start, end: Math.max(s.end, s.start) + start });
+    if (transcript.text) texts.push(transcript.text);
+    end = Math.max(end, start + (transcript.duration ?? transcript.segments.at(-1)?.end ?? 0));
+  }
+  return { text: texts.join(" ").slice(0, MAX_TEXT), segments, ...(end ? { duration: end } : {}), speakers: segments.some((s) => s.speaker) };
+}
+
+export type TranscribeOptions = {
+  // The vocabulary as one text (OpenAI-compatible `prompt`).
+  prompt?: string;
+  // The glossary as terms (Mistral's `context_bias`); WHISPER_PROMPT joins it.
+  glossary?: string;
+  language?: string;
+  // Whose minutes it counts against (lib/transcription-quota.ts); none: not counted.
+  user?: QuotaUser;
+  // How long the browser says the recording is (when the container does not tell).
+  durationHint?: number;
+  // Seconds at the start of this audio that were already counted (the
+  // overlap of a meeting's live windows).
+  chargedUntil?: number;
+  // Check the person's longest recording (default: yes).
+  checkLength?: boolean;
+};
+
+// One file to the service (one part): the request, the fallback to plain
+// JSON for old servers, the errors.
+async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, name: string, options: TranscribeOptions): Promise<Transcript> {
+  const preferred = provider === "mistral" ? "json" : process.env.WHISPER_RESPONSE_FORMAT?.trim() || "verbose_json";
+  const timeout = transcribeTimeoutMs(audio.size);
+  const request = (format: string, bias = true) => post(url, whisperFields(provider, format, { ...options, bias }), audio, name, timeout);
   let response: WhisperAnswer;
   try {
-    response = await request(preferred);
-    // Servers that only know plain JSON refuse the format: once more without.
-    if (preferred !== "json" && [400, 415, 422].includes(response.status)) response = await request("json");
+    response = await withTranscriptionSlot(async () => {
+      let answer = await request(preferred);
+      // Servers that only know plain JSON refuse the format: once more without.
+      if (provider === "openai" && preferred !== "json" && [400, 415, 422].includes(answer.status)) answer = await request("json");
+      // Mistral refusing the vocabulary (format or count): once more without it.
+      if (provider === "mistral" && [400, 422].includes(answer.status) && contextBias(options.glossary ?? "").length) answer = await request("json", false);
+      return answer;
+    });
   } catch (error) {
+    if (error instanceof HttpError) throw error;
     const e = error as Error & { code?: string; cause?: { code?: string } };
     const code = e.code || e.cause?.code || "";
     const detail = `${code ? `${code}: ` : ""}${e.message || "unknown error"} (${(audio.size / 1_000_000).toFixed(1)} MB, limit ${Math.round(timeout / 1000)} s)`;
@@ -271,6 +421,56 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
     data = JSON.parse(response.body);
   } catch {}
   return parseTranscription(data);
+}
+
+export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options: TranscribeOptions = {}): Promise<Transcript> {
+  const base = process.env.WHISPER_URL?.trim().replace(/\/$/, "");
+  if (!base) throw new HttpError(501, "Transkription ist auf diesem Server nicht eingerichtet.");
+  if (audio.size > transcribeMaxBytes()) throw new HttpError(413, "Die Aufnahme ist zu lang.");
+  let url: URL;
+  try {
+    url = new URL(`${base}/v1/audio/transcriptions`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("not http");
+  } catch {
+    throw new TranscribeError(502, UNREACHABLE, "WHISPER_URL is not an http(s) address");
+  }
+  const provider = whisperProvider();
+  const bytes = await audioBytes(audio);
+  const known = audioDuration(bytes, audio.type);
+  // Parts under the service's upload limit (before anything is reserved).
+  const limit = whisperUploadMaxBytes();
+  let parts: AudioPart[];
+  try {
+    parts = limit ? splitAudio(bytes, audio.type, limit) : [{ blob: audio, start: 0 }];
+  } catch (error) {
+    if (!(error instanceof AudioSplitError)) throw error;
+    throw new HttpError(413, CANNOT_SPLIT);
+  }
+  // The person's minutes: reserved by the audio's length before the
+  // request, settled with the real length after it, released on failure.
+  const charged = Math.max(0, options.chargedUntil ?? 0);
+  const estimate = known ?? (options.durationHint && options.durationHint > 0 ? options.durationHint : Math.min(TRANSCRIBE_MAX_SECONDS, bytes.length / ESTIMATE_BYTES_PER_SECOND));
+  let reservation: TranscriptionReservation | null = null;
+  if (options.user) {
+    if (options.checkLength !== false && known !== null) await assertRecordingLength(options.user, known);
+    reservation = await reserveTranscription(options.user, Math.max(0, estimate - charged), parts.reduce((sum, p) => sum + transcribeTimeoutMs(p.blob.size), 0) + 10 * 60_000);
+  }
+  try {
+    const done: { transcript: Transcript; start: number }[] = [];
+    for (const [i, part] of parts.entries()) {
+      const partName = parts.length > 1 ? name.replace(/(\.\w+)?$/, (ext) => `-${i + 1}${ext || ""}`) : name;
+      done.push({ transcript: await transcribeOne(url, provider, part.blob, partName, options), start: part.start });
+    }
+    const result = joinTranscripts(done);
+    if (reservation) {
+      const heard = result.duration ?? known ?? result.segments.at(-1)?.end ?? estimate;
+      await settleTranscription(reservation, Math.max(0, heard - charged));
+    }
+    return result;
+  } catch (error) {
+    if (reservation) await releaseTranscription(reservation).catch(() => {});
+    throw error;
+  }
 }
 
 // ---- Long recordings in chunks ----
@@ -325,6 +525,8 @@ export async function storeTranscribeChunk(user: Identity, input: { uploadId: st
   // turns, #495). Staged chunks also count against the room of the
   // person's notebook and meeting recordings (lib/staging-quota.ts).
   const fresh = !meta;
+  // Minutes used up this month (#817): refused before the upload.
+  if (fresh) await assertMinutesLeft(user);
   await reserveStaged(user, {
     kind: "transcribe",
     upload: input.uploadId,
@@ -355,7 +557,7 @@ export async function storeTranscribeChunk(user: Identity, input: { uploadId: st
 
 // Puts the chunks together and transcribes the whole recording; the chunks
 // are removed in any case.
-export async function finishTranscribeUpload(user: Identity, input: { uploadId: string; pageId: string; parts: number; name: string; type: string }) {
+export async function finishTranscribeUpload(user: Identity, input: { uploadId: string; pageId: string; parts: number; name: string; type: string; seconds?: number }) {
   const meta = UPLOAD_ID.test(input.uploadId) ? await readUploadMeta(input.uploadId) : null;
   if (!meta || meta.userId !== user.id || meta.pageId !== input.pageId) throw new HttpError(404, "Aufnahme nicht gefunden.");
   try {
@@ -369,7 +571,7 @@ export async function finishTranscribeUpload(user: Identity, input: { uploadId: 
       chunks.push(new Uint8Array(chunk));
     }
     const audio = new Blob(chunks as BlobPart[], { type: input.type });
-    return await transcribe(audio, input.name);
+    return await transcribe(audio, input.name, { user, durationHint: input.seconds });
   } finally {
     await parts().remove(input.uploadId);
     await releaseStaged("transcribe", input.uploadId);

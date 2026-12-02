@@ -157,7 +157,7 @@ async function captureUpload(user: Identity, input: z.infer<(typeof actionSchema
   let transcribed: boolean | null = null;
   if (input.type === "voice" && input.transcribe && transcriptionEnabled()) {
     try {
-      transcript = (await transcribe(new Blob([new Uint8Array(content)], { type: mime }), name)).text;
+      transcript = (await transcribe(new Blob([new Uint8Array(content)], { type: mime }), name, { user })).text;
       transcribed = true;
     } catch {
       transcribed = false;
