@@ -110,6 +110,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // choice (#778): measured document 1345.4 KB; document raised to 1349.
 // 2026-12-01: reporting content on public pages and the comments module
 // (#794): measured database 1004.3, workflow 1094.3 KB; both raised by 3 KB.
+// 2026-12-02: knowledge-base blocks (#807) next to the query block (#808): document measured 1358.4 KB.
 // 2026-12-02: list indents, AI title suggestions (#805), archive and content
 // upkeep (#806), card actions (#811) and image crop/rotate (#804) together:
 // measured document 1355.1, database 1008.7, settings 890.3, settings
@@ -118,7 +119,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 const PAGES = [
   { path: "/login", jsKb: 258 },
   { path: "/register", jsKb: 258 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1358 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1362 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
