@@ -38,6 +38,8 @@ const RUNTIME: [string, string[], string][] = [
   ["components/table-scroll-width.ts", ["--table-scroll-width"], "the visible width of a grouped table for its sticky group rows"],
   ["components/document-outline.tsx", ["--dialog-top", "--dialog-right", "--dialog-bottom", "--outline-top", "--outline-right"], "the outline's measured position"],
   ["components/comment-margin.tsx", ["--card-top", "--margin-extent"], "the comment cards' positions"],
+  ["lib/image-view-dom.ts", ["--fp-view-x", "--fp-view-y", "--fp-view-w", "--fp-view-h", "--fp-view-rotate", "--fp-view-sx", "--fp-view-sy", "--fp-view-aspect", "--fp-view-width"], "a cropped or turned picture's placement (#804)"],
+  ["components/cover-frame.tsx", ["--fp-cover-y"], "a cropped cover's vertical position (#804)"],
   ["components/comment-popover.tsx", ["--comment-sheet-room", "--popover-left", "--popover-top", "--popover-max-height", "--sheet-bottom", "--sheet-height"], "the comment popover and sheet"],
   ["components/code-block-static.ts", ["--code-collapsed-lines", "--code-gutter"], "a code block's line count and gutter"],
   ["components/contacts.tsx", ["--contact-hue"], "a contact's hue by name"],
