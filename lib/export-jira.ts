@@ -326,6 +326,8 @@ export function documentJira(html: string, context: TextExportContext): string {
         return placeholder(ct("Funktionsgraph (nur in Flowplan)", "Function plot (only in Flowplan)"));
       case "metricBlock":
         return placeholder(ct("Kennzahl (nur in Flowplan)", "Metric (only in Flowplan)"));
+      case "queryBlock":
+        return placeholder(ct("Abfrage (nur in Flowplan)", "Query (only in Flowplan)"));
       case "drawioBlock":
         return placeholder(ct("draw.io-Diagramm (nur in Flowplan)", "draw.io diagram (only in Flowplan)"));
       case "bibliography":

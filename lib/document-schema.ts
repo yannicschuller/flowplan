@@ -47,6 +47,7 @@ import { DrawioBlock } from "./drawio-node";
 import { FunctionPlot } from "./function-plot-node";
 import { FlowDiagram } from "./flow-diagram-node";
 import { MetricBlock } from "./metric-node";
+import { QueryBlock } from "./query-block-node";
 import { PluginBlock } from "./plugin-node";
 import { WorkflowButton } from "./workflow-button-node";
 import { PageBreak } from "./page-break-node";
@@ -977,6 +978,7 @@ export const documentExtensions = [
   FunctionPlot,
   FlowDiagram,
   MetricBlock,
+  QueryBlock,
   PluginBlock,
   WorkflowButton,
   PageBreak,

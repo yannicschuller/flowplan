@@ -1,0 +1,359 @@
+/* ---------- The query block (#808, components/query-block-view.tsx) ---------- */
+.query-block {
+  margin: 12px 0;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.query-block-loading {
+  min-height: 64px;
+}
+.query-block-inner {
+  padding: 10px 14px 12px;
+  min-width: 0;
+}
+.query-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.query-block-icon {
+  display: inline-flex;
+  color: var(--muted);
+}
+.query-block-title {
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.query-block-count {
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.query-block-refresh {
+  margin-left: auto;
+}
+.query-block-refresh,
+.query-block-gear {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--muted);
+  opacity: 0.55;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.query-block:hover .query-block-refresh,
+.query-block:hover .query-block-gear,
+.query-block-refresh:focus-visible,
+.query-block-gear:focus-visible,
+.query-block-gear.active,
+.ProseMirror-selectednode .query-block-gear {
+  opacity: 1;
+}
+.query-block-refresh:hover,
+.query-block-gear:hover,
+.query-block-gear.active {
+  background: var(--hover);
+  color: var(--text);
+}
+@media (hover: none) {
+  .query-block-refresh,
+  .query-block-gear {
+    opacity: 1;
+  }
+}
+.query-block-results {
+  margin-top: 6px;
+  min-width: 0;
+}
+.query-block-results[aria-busy] {
+  opacity: 0.75;
+}
+.query-block-note {
+  margin: 4px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.query-block-error {
+  margin: 6px 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+.query-block-more {
+  margin-top: 6px;
+}
+
+/* Groups */
+.query-group + .query-group {
+  margin-top: 10px;
+}
+.query-group-title {
+  margin: 6px 0 2px;
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.query-group-count {
+  margin-left: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* List */
+.query-list,
+.query-tasks,
+.query-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.query-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  padding: 3px 0;
+  min-width: 0;
+}
+.query-item-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+.query-item-link:hover .query-item-title {
+  text-decoration: underline;
+}
+.query-item-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+.query-item-title {
+  overflow-wrap: anywhere;
+}
+.query-item-meta {
+  color: var(--muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+
+/* Table */
+.query-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.query-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.query-table th,
+.query-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.query-table th {
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Cards */
+.query-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 8px;
+}
+.query-card {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  min-width: 0;
+}
+.query-card .query-item-link {
+  font-weight: 600;
+}
+.query-card-field {
+  color: var(--secondary);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.query-card-label {
+  color: var(--muted);
+}
+
+/* Tasks */
+.query-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 0;
+  min-width: 0;
+}
+.query-task input[type="checkbox"] {
+  flex: none;
+  margin-top: 3px;
+}
+.query-task-body {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.query-task-text {
+  overflow-wrap: anywhere;
+}
+.query-task.done .query-task-text {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.query-task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.query-task-where {
+  color: inherit;
+}
+.query-task-due.overdue {
+  color: var(--danger);
+}
+
+/* Settings */
+.query-settings {
+  display: grid;
+  gap: 10px;
+  margin: 8px -14px 10px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--secondary);
+}
+.query-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.query-settings-field {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.query-settings-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--secondary);
+}
+.query-input {
+  min-width: 0;
+  flex: 1 1 200px;
+  max-width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.query-segments {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.query-segments button {
+  padding: 4px 10px;
+  border: 0;
+  background: var(--bg);
+  color: var(--secondary);
+  font: inherit;
+  cursor: pointer;
+}
+.query-segments button + button {
+  border-left: 1px solid var(--border);
+}
+.query-segments button[aria-pressed="true"] {
+  background: var(--blue-light);
+  color: var(--text);
+  font-weight: 600;
+}
+.query-filter {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  min-width: 0;
+}
+.query-filter > fieldset {
+  width: 100%;
+}
+.query-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.query-columns legend {
+  width: 100%;
+  margin-bottom: 4px;
+}
+.query-column-add {
+  display: flex;
+  gap: 6px;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.query-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+@container main (max-width: 600px) {
+  .query-block-inner {
+    padding: 8px 10px 10px;
+  }
+  .query-settings {
+    margin-left: -10px;
+    margin-right: -10px;
+    padding: 10px;
+  }
+  .query-settings-field {
+    flex: 1 1 140px;
+  }
+}
+@media print {
+  .query-block-refresh,
+  .query-block-gear,
+  .query-block-more,
+  .query-settings {
+    display: none;
+  }
+  .query-block {
+    border-color: var(--border);
+  }
+}

@@ -25,6 +25,7 @@ const SheetToTable = dynamic(() => import("./sheet-to-table"), { ssr: false });
 import { FunctionPlotView } from "./function-plot-view";
 import { FlowDiagramView, openNextFlowDiagram } from "./flow-diagram-view";
 import { MetricView } from "./metric-view";
+import { QueryBlockNodeView, openNextQueryBlock } from "./query-block-node";
 import { TicketRefs } from "@/lib/ticket-ref-plugin";
 import { AutoLinkRules } from "@/lib/auto-link-plugin";
 import { MathDollars, outsideDollarMath } from "@/lib/math-input";
@@ -223,6 +224,7 @@ import {
   PlayCircle,
   FlowArrow,
   ArrowsSplit,
+  FunnelSimple,
   UsersThree,
   Note,
   Sparkle,
@@ -1040,6 +1042,8 @@ export default function DocumentEditor({
         FunctionPlotView,
         FlowDiagramView,
         MetricView.configure({ pageId }),
+        // The query block (#808): its results and settings load on demand.
+        QueryBlockNodeView.configure({ pageId }),
         PluginBlockView.configure({ pageId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
         // The workflow button (#168): starts a workflow with a manual trigger.
         WorkflowButtonView.configure({ pageId, workspaceId: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.workspace_id || linkedContext.current?.pages[0]?.workspace_id || "" }),
@@ -2421,6 +2425,32 @@ export default function DocumentEditor({
           .focus()
           .insertContent({ type: "functionPlot", attrs: { plot: JSON.stringify({ functions: [{ expr: "x²", color: "#3b3fd8" }] }) } })
           .run(),
+    },
+    // The query block (#808): pages and records of a collection or filter,
+    // or tasks – live, for whoever reads the page.
+    {
+      id: "query",
+      group: "database",
+      name: t("Abfrage", "Query"),
+      keywords: ["query", "abfrage", "dataview", "sammlung", "collection", "filter", "suche", "search", "liste"],
+      description: t("Seiten und Einträge einer Sammlung oder eines Filters, live", "Pages and records of a collection or filter, live"),
+      icon: FunnelSimple,
+      run: () => {
+        openNextQueryBlock();
+        editor?.chain().focus().insertContent({ type: "queryBlock", attrs: { config: "" } }).run();
+      },
+    },
+    {
+      id: "task-query",
+      group: "database",
+      name: t("Aufgaben-Abfrage", "Task query"),
+      keywords: ["tasks", "aufgaben", "todo", "query", "abfrage", "fällig", "due", "offen"],
+      description: t("Offene oder erledigte Aufgaben aus Dokumenten und Datenbanken, live", "Open or done tasks from documents and databases, live"),
+      icon: CheckSquare,
+      run: () => {
+        openNextQueryBlock();
+        editor?.chain().focus().insertContent({ type: "queryBlock", attrs: { config: '{"v":1,"mode":"tasks"}' } }).run();
+      },
     },
     {
       id: "metric",

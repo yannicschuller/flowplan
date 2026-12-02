@@ -41,6 +41,7 @@ const names: Record<string, string> = {
   tabs: tr("Tabs", "Tabs"),
   media: tr("Medium", "Media"),
   linkedDatabase: tr("Verknüpfte Datenbank", "Linked database"),
+  queryBlock: tr("Abfrage", "Query"),
   horizontalRule: tr("Trennlinie", "Divider"),
   pageBreak: tr("Seitenumbruch", "Page break"),
   meeting: tr("Besprechung", "Meeting"),

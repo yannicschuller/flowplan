@@ -12,6 +12,7 @@ import { importedCodeAttributes } from "./code-block-options";
 import { sanitizeDrawioSvg } from "./drawio-svg";
 import { MAX_DRAWIO_XML } from "./drawio";
 import { cleanFlowSource, cleanFlowUnit } from "./flow-diagram";
+import { cleanQueryAttribute } from "./query-block";
 import { isPageBreakStyle } from "./page-break-node";
 import { occlusionAttribute } from "./study-occlusion";
 import { MEETING_LANGUAGES } from "./meeting-core";
@@ -111,6 +112,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-flow-diagram",
         "data-flow-unit",
         "data-metric",
+        // The query block's configuration (#808), cleaned below.
+        "data-query-block",
         "data-plugin",
         "data-plugin-type",
         "data-plugin-label",
@@ -247,6 +250,10 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           result.attribs = crop ? { ...rest, "data-crop": crop } : rest;
         }
         if ("data-flow-diagram" in result.attribs || "data-flow-unit" in result.attribs) result.attribs = flowAttributes(result);
+        if ("data-query-block" in result.attribs) {
+          const { "data-query-block": config, ...rest } = result.attribs;
+          result.attribs = result.tagName === "div" ? { ...rest, "data-query-block": cleanQueryAttribute(config) } : rest;
+        }
         return "data-drawio" in result.attribs || "data-drawio-svg" in result.attribs ? drawioAttributes(result) : result;
       },
       // Only the known providers' player URLs survive, not any page on

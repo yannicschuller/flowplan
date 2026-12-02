@@ -86,6 +86,8 @@ export type CollectionItem = {
   creatorName: string;
   // A journal's day.
   journalDate?: string;
+  // The property values asked for (EvalOptions.values), as text.
+  values?: Record<string, string>;
 };
 export type CollectionResults = {
   items: CollectionItem[];
@@ -298,7 +300,20 @@ type Item = CollectionItem & {
   cells?: Record<string, unknown>;
   fields?: Field[];
 };
-export type EvalOptions = { timeZone?: string; now?: Date; limit?: number; offset?: number; spaceId?: string; types?: ItemType[]; excludeDays?: boolean };
+export type EvalOptions = {
+  timeZone?: string;
+  now?: Date;
+  limit?: number;
+  offset?: number;
+  spaceId?: string;
+  types?: ItemType[];
+  excludeDays?: boolean;
+  // Leave archived pages (#806) and their records out (the query block, #808).
+  excludeArchived?: boolean;
+  // Also each result's values of these properties as text (`values`, by
+  // the name asked for; the query block's columns, #808).
+  values?: string[];
+};
 
 const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 const validZone = (zone: string | undefined) => {
@@ -379,7 +394,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
   let encryptedLeftOut = false;
   const pages = await all<Page & { created: string | null }>(
     `SELECT p.*,COALESCE(p.created_at,(SELECT MIN(s.created_at) FROM snapshots s WHERE s.page_id=p.id),p.updated_at) created
-     FROM pages p WHERE p.workspace_id=? AND p.deleted_at IS NULL AND COALESCE(p.synced,0)=0${options.spaceId ? " AND p.space_id=?" : ""}`,
+     FROM pages p WHERE p.workspace_id=? AND p.deleted_at IS NULL AND COALESCE(p.synced,0)=0${options.excludeArchived ? " AND p.archived_at IS NULL" : ""}${options.spaceId ? " AND p.space_id=?" : ""}`,
     workspaceId,
     ...(options.spaceId ? [options.spaceId] : []),
   );
@@ -609,8 +624,42 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
   // every request (pages stay consistent).
   matched.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   const end = offset + limit;
+  const shown = matched.slice(offset, end);
+  // Property values as text, by the name asked for: a record's own
+  // property of that name first, else the page property (as filtering).
+  const valueTexts = new Map<string, Record<string, string>>();
+  if (options.values?.length) {
+    const text = (type: string, value: unknown): string => {
+      if (value === null || value === undefined || value === "") return "";
+      if (type === "person" || type === "created_by" || type === "updated_by")
+        return (Array.isArray(value) ? value : [value]).map((v) => (typeof v === "string" ? (people(v) ?? "") : "")).filter(Boolean).join(", ");
+      if (type === "checkbox") return value === true || value === "true" ? "✓" : "";
+      return cellText(value);
+    };
+    for (const item of shown) {
+      const out: Record<string, string> = {};
+      for (const wanted of options.values.slice(0, 20)) {
+        const name = foldName(wanted);
+        const field = item.fields?.find((f) => foldName(f.name) === name);
+        if (field && item.cells) {
+          const type = field.type as string;
+          const value =
+            type === "created_at" ? item.createdAt : type === "updated_at" ? item.updatedAt : type === "created_by" ? item.createdBy : type === "updated_by" ? item.updatedBy : item.cells[field.id];
+          out[wanted] = text(type, value);
+          continue;
+        }
+        const def = defIn(item.spaceId, name);
+        if (!def) continue;
+        if (isComputedProperty(def.type)) {
+          const of = { created_at: item.createdAt, updated_at: item.updatedAt, created_by: item.createdBy, updated_by: item.updatedBy };
+          out[wanted] = text(def.type, of[def.type as keyof typeof of]);
+        } else if (!item.rowId) out[wanted] = text(def.type, (await valuesOf(def)).get(item.pageId));
+      }
+      valueTexts.set(item.key, out);
+    }
+  }
   return {
-    items: matched.slice(offset, end).map(
+    items: shown.map(
       (i): CollectionItem => ({
         pageId: i.pageId,
         ...(i.rowId ? { rowId: i.rowId } : {}),
@@ -625,6 +674,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
         createdBy: i.createdBy,
         creatorName: i.creatorName,
         ...(i.journalDate ? { journalDate: i.journalDate } : {}),
+        ...(valueTexts.has(i.key) ? { values: valueTexts.get(i.key) } : {}),
       }),
     ),
     total: matched.length,

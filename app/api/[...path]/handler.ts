@@ -112,6 +112,7 @@ import { listContent } from "@/lib/content-manager";
 import { offThread } from "@/lib/worker-pool";
 import { recordSearchVisit } from "@/lib/search-visits";
 import { COLLECTION_RESULTS, COLLECTION_RESULTS_MAX, listCollections, previewQuery, runCollection } from "@/lib/collections";
+import { queryBlockOptions, queryBlockParams, runQueryBlock } from "@/lib/query-block-server";
 import { tagListing } from "@/lib/page-properties-server";
 import { rowSnapshotChanges, snapshotChanges } from "@/lib/version-history";
 import { importZip } from "@/lib/zip-import";
@@ -492,6 +493,20 @@ async function handleGET(
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid);
       return NextResponse.json(await listCollections(user, wid), { headers });
+    }
+    // The query block (#808, lib/query-block-server.ts): its results for the
+    // reader of the page `page`, and what its settings offer.
+    if (path[0] === "query-block" && (path.length === 1 || (path.length === 2 && path[1] === "options"))) {
+      const params = queryBlockParams.parse({
+        page: url.searchParams.get("page"),
+        config: url.searchParams.get("config") ?? undefined,
+        tz: url.searchParams.get("tz") || undefined,
+        today: url.searchParams.get("today") || undefined,
+        limit: url.searchParams.get("limit") || undefined,
+      });
+      const headers = { "Cache-Control": "no-store" };
+      if (path[1] === "options") return NextResponse.json(await queryBlockOptions(user, params.page), { headers });
+      return NextResponse.json(await runQueryBlock(user, params.page, params.config, { timeZone: params.tz, today: params.today, limit: params.limit }), { headers });
     }
     // With an ETag: the app's timed refresh gets 304 while nothing changed –
     // right away while nothing its last answer was read from was written

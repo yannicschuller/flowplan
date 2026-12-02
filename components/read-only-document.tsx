@@ -97,6 +97,15 @@ export function ReadOnlyDocument({
         if (unmounted) return;
         for (const element of metrics) metricHandles.push(mountMetric(element, parseMetric(element.dataset.metric), { editable: false }));
       });
+    // Query blocks (#808): the results for whoever reads the page in the app;
+    // published pages and share links show nothing there.
+    const queries = shareToken || !pageId ? [] : Array.from(root.querySelectorAll<HTMLElement>("[data-query-block]"));
+    const queryHandles: { destroy(): void }[] = [];
+    if (queries.length)
+      void import("./query-block-view").then(({ mountQueryBlock }) => {
+        if (unmounted) return;
+        for (const element of queries) queryHandles.push(mountQueryBlock(element, pageId!));
+      });
     for (const image of root.querySelectorAll("img")) image.loading = "lazy";
     // Code blocks: highlighting, line numbers, preview and collapsing
     // (components/code-block-static.ts).
@@ -231,6 +240,7 @@ export function ReadOnlyDocument({
       diagrams.forEach((cancel) => cancel());
       unmounted = true;
       metricHandles.forEach((handle) => handle.destroy());
+      setTimeout(() => queryHandles.forEach((handle) => handle.destroy()));
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };

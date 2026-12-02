@@ -246,6 +246,7 @@ const blockLabels: Record<string, () => string> = {
   linkCard: () => tr("Linkvorschau", "Link preview"),
   functionPlot: () => tr("Funktionsgraph", "Function graph"),
   metricBlock: () => tr("Kennzahl", "Metric"),
+  queryBlock: () => tr("Abfrage", "Query"),
   pluginBlock: () => tr("Erweiterung", "Extension"),
   workflowButton: () => tr("Workflow-Knopf", "Workflow button"),
   columns: () => tr("Spalten", "Columns"),
@@ -700,6 +701,10 @@ export function htmlToMarkdown(
       // The button cannot work in Markdown: its label as a note.
       case "workflowButton":
         return `*${markdownText(`${ct("Workflow-Knopf", "Workflow button")}: ${String(node.attrs.label || "")}`.trim())}*`;
+      // A query block not resolved before (lib/query-block-export.ts does
+      // it for the exports): a note.
+      case "queryBlock":
+        return `*${markdownText(ct("Abfrage (nur in Flowplan)", "Query (only in Flowplan)"))}*`;
       case "linkedDatabase": {
         const linked = context.linked(String(node.attrs.source || ""));
         return linked

@@ -13,6 +13,7 @@ import { cellText } from "./cell-text";
 import { databaseSettings } from "./database-settings";
 import { doneRule, dueField, isDone } from "./database-settings-schema";
 import { ticketId } from "./ticket-ids";
+import { priorityField, priorityRank } from "./task-order";
 import { DUE_RANGES, inDueRange, ISO_DAY } from "./due-range";
 import type { Field, Identity, Page, Row } from "./types";
 
@@ -75,6 +76,10 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     // takes them. Null without a due date property the reader sees.
     dueField: string | null;
     version: number;
+    // The record's priority (lib/task-order.ts, 0 the most urgent), null
+    // without one; and its database's space (the query block, #808).
+    priority: number | null;
+    spaceId: string;
   }[] = [];
   const databases: { id: string; title: string }[] = [];
   // Databases behind a journal PIN the person has not entered stay out.
@@ -113,6 +118,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     const foundId = fields.find((f) => f.type === "id");
     const idField = shown(foundId) ? foundId : undefined;
     const titleField = shown(fields[0]) ? fields[0] : undefined;
+    const foundPriority = priorityField(fields);
+    const priority = shown(foundPriority) ? foundPriority : undefined;
     const rows = (await visibleRows(
       user,
       page,
@@ -147,6 +154,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         }))],
         dueField: due?.id ?? null,
         version: Number(r.version),
+        priority: priority ? priorityRank(priority, r.cells[priority.id]) : null,
+        spaceId: page.space_id,
       });
       if (out.length >= max) break;
     }
