@@ -27,6 +27,7 @@ import { workspaceLook } from "@/lib/workspace-fonts";
 import { one } from "@/lib/db";
 import { sharedContent } from "@/lib/shared-content";
 import { mapAsync } from "@/lib/each-async";
+import { withInkPictures } from "@/lib/ink-export";
 import { InlineText } from "./inline-text";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { SharedInteractions } from "./shared-interactions";
@@ -187,7 +188,7 @@ export async function renderPublicRecord(scope: RecordScope) {
         shareToken={token}
         linkPages={linkPages}
         title={title}
-        html={withPlugins(await publishedHtml(html, token, pages))}
+        html={withPlugins(await withInkPictures(await publishedHtml(html, token, pages), page, { row: row.id }))}
       />
       {subPagesPlace === "bottom" && subPages}
       {/* A publication only reads: no permission line, no guest comments. */}

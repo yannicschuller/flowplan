@@ -36,10 +36,13 @@
 //   takes away) a flag; reset and the due date are in the menu. A card
 //   buried, suspended, reset or moved leaves the session; Z undoes the last
 //   rating or action alike. Without a connection the actions are off.
+// - "Notizzettel" (#812, S or the pencil in the bar): a transparent sheet
+//   over the card to write on (./scratchpad.tsx, loaded on first use),
+//   blank again with every card, never saved; Escape closes it first.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, X } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, NotePencil, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { localeTag } from "@/lib/i18n";
 import { CHOICE_KEYS, ChoiceOptions, Side, TypedVerdict, choiceOrder, type StudySide } from "./card-parts";
@@ -52,6 +55,9 @@ import type { DeckOptions, TypedCompare } from "@/lib/study-schema";
 import { FLAG_NAMES, type CardOp } from "@/lib/study-actions";
 import { safeCollisionPadding } from "../safe-area";
 import { CardMenuItems, type CardOpRequest } from "./card-menu";
+
+// The scratchpad brings the ink engine: loaded when it is first opened.
+const Scratchpad = dynamic(() => import("./scratchpad"), { ssr: false });
 
 // The card info and the due date dialog (./card-dialogs.tsx): loaded when opened.
 const CardInfoDialog = dynamic(() => import("./card-dialogs").then((m) => m.CardInfoDialog), { ssr: false });
@@ -223,7 +229,9 @@ export function FocusSession({
     // A dialog of the card actions above the session (#811).
     [dialog, setDialog] = useState<null | "info" | "due">(null),
     [note, setNote] = useState(""),
-    [menuOpen, setMenuOpen] = useState(false);
+    [menuOpen, setMenuOpen] = useState(false),
+    // The scratchpad (#812): open until closed, blank with every card.
+    [scratch, setScratch] = useState(false);
   const busy = useRef(false),
     root = useRef<HTMLDivElement>(null),
     cardRef = useRef<HTMLDivElement>(null),
@@ -479,7 +487,17 @@ export function FocusSession({
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        closeRef.current();
+        // The scratchpad first, then the session.
+        if (scratch) {
+          setScratch(false);
+          root.current?.focus();
+        } else closeRef.current();
+        return;
+      }
+      if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey && phase === "card") {
+        e.preventDefault();
+        e.stopPropagation();
+        setScratch((open) => !open);
         return;
       }
       if (phase === "wait" && (e.key === " " || e.key === "Enter") && !target?.closest?.("button, a")) {
@@ -563,7 +581,7 @@ export function FocusSession({
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen]);
+  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen, scratch]);
   // Swiping a revealed card (pointer events; the transform is set through
   // the element's style object, which the CSP allows).
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -708,6 +726,17 @@ export function FocusSession({
             </Dropdown.Portal>
           </Dropdown.Root>
         )}
+        <button
+          className="icon-button study-scratch-toggle"
+          onClick={() => setScratch((open) => !open)}
+          disabled={phase !== "card"}
+          aria-pressed={scratch}
+          aria-keyshortcuts="S"
+          title={t("Notizzettel (S)", "Scratchpad (S)")}
+          aria-label={t("Notizzettel", "Scratchpad")}
+        >
+          <NotePencil size={20} />
+        </button>
         <button className="icon-button" onClick={() => void undo()} disabled={!history.length} title={t("Letzte Wertung rückgängig (Z)", "Undo last rating (Z)")} aria-label={t("Letzte Wertung rückgängig", "Undo last rating")}>
           <ArrowCounterClockwise size={20} />
         </button>
@@ -750,7 +779,7 @@ export function FocusSession({
       {phase === "card" && shown && deck && (
         <main className="study-focus-main">
           <div
-            className={`study-card${shown.revealed ? " revealed" : ""}${swipe ? ` swipe-${swipe} rating-${swipe}` : ""}`}
+            className={`study-card${shown.revealed ? " revealed" : ""}${swipe ? ` swipe-${swipe} rating-${swipe}` : ""}${scratch ? " with-scratchpad" : ""}`}
             ref={cardRef}
             role="region"
             aria-label={t(`Karte ${position} von ${Math.max(position, position - 1 + left)}`, `Card ${position} of ${Math.max(position, position - 1 + left)}`)}
@@ -773,7 +802,7 @@ export function FocusSession({
             <div className="study-question">
               {shown.card.context && (
                 <div className="study-context">
-                  <Side side={shown.card.context} pageId={pageId} shareToken={shareToken} />
+                  <Side side={shown.card.context} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                 </div>
               )}
               {/* A cloze card shows its text once: with gaps, then filled; an
@@ -784,11 +813,11 @@ export function FocusSession({
                 </div>
               ) : shown.card.kind === "cloze" && shown.revealed ? (
                 <div className="study-side study-front study-back" ref={backRef} tabIndex={-1} aria-label={t("Antwort", "Answer")}>
-                  <Side side={shown.card.back} pageId={pageId} shareToken={shareToken} />
+                  <Side side={shown.card.back} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                 </div>
               ) : (
                 <div className="study-side study-front">
-                  <Side side={shown.card.front} pageId={pageId} shareToken={shareToken} />
+                  <Side side={shown.card.front} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                 </div>
               )}
               {shown.card.typed && (
@@ -831,7 +860,7 @@ export function FocusSession({
               {shown.card.hint && !shown.revealed && (
                 <div className="study-hint">
                   {shown.hint ? (
-                    <Side side={shown.card.hint} pageId={pageId} shareToken={shareToken} />
+                    <Side side={shown.card.hint} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                   ) : (
                     <button className="button compact" onClick={() => setShown({ ...shown, hint: true })}>
                       <Lightbulb aria-hidden /> {t("Hinweis (H)", "Hint (H)")}
@@ -848,24 +877,34 @@ export function FocusSession({
                     {shown.card.kind !== "cloze" && !shown.card.occlusion && !repeats && (
                       <>
                         <hr />
-                        <Side side={shown.card.back} pageId={pageId} shareToken={shareToken} />
+                        <Side side={shown.card.back} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                       </>
                     )}
                     {shown.card.occlusion && "text" in shown.card.back && shown.card.back.text && <p className="study-text occlusion-answer">{shown.card.back.text}</p>}
                     {shown.card.note && (
                       <div className="study-extra">
-                        <Side side={shown.card.note} pageId={pageId} shareToken={shareToken} />
+                        <Side side={shown.card.note} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                       </div>
                     )}
                     {shown.card.extra && (
                       <div className="study-extra">
-                        <Side side={shown.card.extra} pageId={pageId} shareToken={shareToken} />
+                        <Side side={shown.card.extra} pageId={pageId} rowId={shown.card.rowId} shareToken={shareToken} />
                       </div>
                     )}
                   </div>
                 </div>
               )}
             </div>
+            {/* Blank for every card: mounted again with each one shown. */}
+            {scratch && (
+              <Scratchpad
+                key={`${shown.card.rowId}/${shown.card.sub}/${position}`}
+                onClose={() => {
+                  setScratch(false);
+                  root.current?.focus();
+                }}
+              />
+            )}
           </div>
           {/* While swiping: the rating large in the middle of the screen,
               outside the moving card so it stays in view. */}

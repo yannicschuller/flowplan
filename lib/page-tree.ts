@@ -20,7 +20,7 @@ import { htmlState, cleanHtml } from "./document-server";
 import { relationPairs, insertRelationPair } from "./relation-sync";
 import { copyDashboard, dashboardTiles } from "./dashboard";
 import { copyNotebook } from "./notebook";
-import { copyPageInk } from "./page-ink-store";
+import { copyPageInk, copyRecordInk } from "./page-ink-store";
 import { claimTicketPrefix } from "./ticket-refs";
 import { copyPageMeta } from "./page-properties-server";
 import { readableTemplateCells } from "./row-documents";
@@ -340,6 +340,8 @@ export async function duplicatePages(
               rowIds.get(r.id)!,
               r.id,
             );
+          // Drawing blocks of the record's document keep their ids (#812).
+          await copyRecordInk({ page: p.id, row: r.id }, { page: target, row: rowIds.get(r.id)! }, null, owner.id, fileIds);
         }
         for (const t of await all<{
           name: string;

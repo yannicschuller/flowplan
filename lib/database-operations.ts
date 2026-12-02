@@ -451,12 +451,15 @@ export async function bulkRows(
         rid,
         row.id,
       );
-      const html = String(
+      const original = String(
         (await one("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ||
           row.content ||
           "",
       );
+      // Its drawing blocks (#812) get ids of their own with a copy of the ink.
+      const { html, ids } = rekeyInkBlocks(original, newDrawBlockId);
       await replaceRowDocument(rid, html, user.id);
+      if (ids.size) await copyRecordInk({ page: pageId, row: row.id }, { page: pageId, row: rid }, ids, user.id);
     }
   }
   await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), pageId);
@@ -474,3 +477,5 @@ import { databaseSettings } from "./database-settings";
 import { versionSettings } from "./database-version-settings";
 import { isTagField, tagCell } from "./tag-fields";
 import { mapAsync } from "./each-async";
+import { copyRecordInk, rekeyInkBlocks } from "./page-ink-store";
+import { newDrawBlockId } from "./draw-block-node";

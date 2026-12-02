@@ -21,7 +21,10 @@ type SaveAnswer = { version: number; conflict: { by: string | null } | null; doc
 const NONE: InkItem[] = [];
 const same = (a: InkItem[] | undefined, b: InkItem[] | undefined) => (a || NONE) === (b || NONE) || (!a?.length && !b?.length);
 
-export const surfaceUrl = (pageId: string, surface: string) => `/api/pages/${pageId}/ink?surface=${encodeURIComponent(surface)}`;
+// `rowId`: a drawing block in that record's document (#812).
+export const surfaceUrl = (pageId: string, surface: string, rowId?: string) =>
+  `/api/pages/${pageId}/ink?surface=${encodeURIComponent(surface)}${rowId ? `&row=${encodeURIComponent(rowId)}` : ""}`;
+const versionsUrl = (pageId: string, rowId?: string) => `/api/pages/${pageId}/ink${rowId ? `?row=${encodeURIComponent(rowId)}` : ""}`;
 
 // One request for the versions of a page's surfaces, shared by all blocks
 // of the page that ask at about the same time.
@@ -48,9 +51,12 @@ export function useSurfaceSync({
   surfaces,
   onConflict,
   urls,
+  rowId,
 }: {
   urls?: SurfaceUrls;
   pageId: string;
+  // The record whose document the surfaces are in (#812).
+  rowId?: string;
   editor: InkEditor;
   canEdit: boolean;
   // The size of a surface in points (for recognition).
@@ -67,8 +73,8 @@ export function useSurfaceSync({
   const [error, setError] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recognition = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  const live = useRef({ editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls });
-  live.current = { editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls };
+  const live = useRef({ editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls, rowId });
+  live.current = { editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls, rowId };
 
   // The state as loaded (or created): the base of the next save.
   const prime = useCallback((surface: string, version: number, items: InkItem[] = NONE) => {
@@ -100,7 +106,7 @@ export function useSurfaceSync({
         const result = request ? await recognizeInk(request) : { text: "" };
         if (!result || saved.current.get(surface)?.version !== version) return;
         try {
-          await api(surfaceUrl(page, surface), { version, recognized: result.text });
+          await api(surfaceUrl(page, surface, live.current.rowId), { version, recognized: result.text });
         } catch {}
       }, 2500),
     );
@@ -118,7 +124,7 @@ export function useSurfaceSync({
         const doc = emptyInk();
         if (snapshot.length) doc.pages[surface] = snapshot;
         // `knows`: this version handles pictures (the server keeps them for older ones).
-        const result = await api<SaveAnswer>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface), { base: base.version, doc, knows: ["image"] });
+        const result = await api<SaveAnswer>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId), { base: base.version, doc, knows: ["image"] });
         let items = snapshot;
         if (result.doc) {
           // Someone saved in between: theirs merged with ours (server), and
@@ -150,7 +156,7 @@ export function useSurfaceSync({
     }
     // A notebook made offline (#370): its handwriting stays on this device
     // until the offline queue created the page and sends it along.
-    if (isPendingPage(live.current.pageId) && !live.current.urls) {
+    if (isPendingPage(live.current.pageId) && !live.current.urls && !live.current.rowId) {
       try {
         for (const surface of dirty) {
           const items = live.current.editor.docRef.current.pages[surface] || NONE;
@@ -200,7 +206,7 @@ export function useSurfaceSync({
       const { editor: ed, pageId: page, surfaces: wanted } = live.current;
       let versions: Record<string, number>;
       try {
-        versions = await pageVersions(page, live.current.urls?.versions);
+        versions = await pageVersions(page, live.current.urls?.versions ?? versionsUrl(page, live.current.rowId));
       } catch {
         return;
       }
@@ -209,7 +215,7 @@ export function useSurfaceSync({
         const state = saved.current.get(surface);
         if (!state || version <= state.version || inflight.current.has(surface)) continue;
         try {
-          const remote = await api<{ doc: InkDoc; version: number }>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface));
+          const remote = await api<{ doc: InkDoc; version: number }>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId));
           const current = saved.current.get(surface);
           if (!current || remote.version <= current.version || inflight.current.has(surface)) continue;
           const theirs = parseInk(remote.doc).pages[surface] || NONE;

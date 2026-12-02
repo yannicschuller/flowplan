@@ -180,6 +180,8 @@ const rowSchema = z.object({
     .array(snapshot.omit({ title: true }))
     .max(1000)
     .default([]),
+  // Handwriting of the drawing blocks in its document (#812): block id → ink.
+  inkBlocks: z.record(z.string().regex(/^[\w-]{1,40}$/), z.object({ ink: z.string().max(6_500_000), recognized: z.string().max(10000).optional() })).optional(),
 });
 const databaseSchema = z.object({
   fields: z.array(field).min(1).max(80),
@@ -208,6 +210,13 @@ async function inkBlocksArchive(pageId: string) {
   const inkBlocks: Record<string, { ink: string; recognized?: string }> = {};
   for (const [surface, ink] of await pageInkDocs(pageId))
     if (blocks.has(surface) && hasInk(ink.doc)) inkBlocks[surface] = { ink: serializeInk(ink.doc), ...(ink.recognized ? { recognized: ink.recognized } : {}) };
+  return Object.keys(inkBlocks).length ? { inkBlocks } : {};
+}
+// The handwriting of a record's drawing blocks (#812).
+async function recordInkArchive(pageId: string, rowId: string) {
+  const inkBlocks: Record<string, { ink: string; recognized?: string }> = {};
+  for (const [surface, ink] of await pageInkDocs(pageId, rowId))
+    if (hasInk(ink.doc)) inkBlocks[surface] = { ink: serializeInk(ink.doc), ...(ink.recognized ? { recognized: ink.recognized } : {}) };
   return Object.keys(inkBlocks).length ? { inkBlocks } : {};
 }
 export const archiveSchema = z.object({
@@ -682,6 +691,7 @@ async function snapshotFor(user: Identity, wid: string) {
                       "SELECT html,created_at FROM row_snapshots WHERE row_id=? ORDER BY created_at,seq",
                       r.id,
                     ),
+                    ...(await recordInkArchive(p.id, r.id)),
                   }),
                 ),
                 templates: await mapAsync(await all<{
@@ -1576,6 +1586,10 @@ async function importEntries(
                 content,
                 id(),
               );
+            for (const [block, entry] of Object.entries(r.inkBlocks || {})) {
+              const items = Object.values(parseInk(entry.ink).pages)[0] || [];
+              if (items.length) await writeSurface(pid, block, { ...emptyInk(), pages: { [block]: items } }, entry.recognized || "", user.id, Date.now(), rid);
+            }
             for (const snap of r.snapshots) {
               const html = rewriteHtml(snap.html);
               await run(

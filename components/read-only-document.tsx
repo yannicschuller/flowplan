@@ -25,6 +25,7 @@ export function ReadOnlyDocument({
   title = "",
   captionNumbers = false,
   linkPages,
+  rowId,
 }: {
   // Published pages: the pages of the publication, for the icons of links
   // between them (#96). In the app the sidebar's pages are known already.
@@ -37,6 +38,8 @@ export function ReadOnlyDocument({
   shareToken?: string;
   // In the app: the page, for the workspace's block extensions.
   pageId?: string;
+  // A record's document (#812): its drawing blocks are the record's.
+  rowId?: string;
   title?: string;
 }) {
   const t = useT();
@@ -195,8 +198,12 @@ export function ReadOnlyDocument({
               if (data?.svg && !unmounted) element.innerHTML = data.svg.replace("<svg ", '<svg class="ink-block-picture" ');
               continue;
             }
-            const r = await fetch(`/api/pages/${pageId}/ink?surface=${block}`);
-            if (!r.ok || unmounted) continue;
+            const r = await fetch(`/api/pages/${pageId}/ink?surface=${block}${rowId ? `&row=${encodeURIComponent(rowId)}` : ""}`);
+            if (!r.ok || unmounted) {
+              // Offline or not readable: where the drawing would be.
+              if (!unmounted) element.textContent = t("Handschrift", "Handwriting");
+              continue;
+            }
             const state = (await r.json()) as { doc: unknown };
             const [{ inkSvg }, { parseInk }, paper, { drawBlockPaper }] = await Promise.all([
               import("@/lib/ink/svg"),
@@ -244,7 +251,7 @@ export function ReadOnlyDocument({
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, title, captionNumbers, linkPages]);
+  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages]);
   return (
     <div
       ref={ref}

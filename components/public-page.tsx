@@ -650,7 +650,7 @@ async function renderPublishedPage({
             shareToken={token}
             linkPages={linkPages}
             title={page.title}
-            html={await (record ? async (value: string) => value : (value: string) => withInkPictures(value, page))(
+            html={await ((value: string) => withInkPictures(value, page, record ? { row: record.id } : {}))(
               shortLinks(
                 withPlugins(
                   await withPublicEmbeds(

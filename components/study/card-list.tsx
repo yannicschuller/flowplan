@@ -6,6 +6,7 @@
 // suspend, flags, due date, reset) or on the selected ones at once; the
 // last action can be undone. A table on wide screens, a list of cards on
 // a phone (app/study.css).
+import { handwritingText } from "@/lib/study-handwriting";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { CaretDown, DotsThree, Flag } from "@phosphor-icons/react";
@@ -73,19 +74,20 @@ export default function StudyCardList({
     [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try {
-      setListing(
-        await api<Listing>("/api/command", {
-          action: "study.cards",
-          pageId,
-          zone: studyZoneNow(),
-          ...(viewId ? { viewId } : {}),
-        }),
-      );
+      const answer = await api<Listing>("/api/command", {
+        action: "study.cards",
+        pageId,
+        zone: studyZoneNow(),
+        ...(viewId ? { viewId } : {}),
+      });
+      // Handwritten sides as "[Handschrift]" in the person's language (#812).
+      const label = t("[Handschrift]", "[Handwriting]");
+      setListing({ ...answer, cards: answer.cards.map((c) => ({ ...c, front: handwritingText(c.front, label), back: handwritingText(c.back, label) })) });
       setError("");
     } catch (e) {
       setError((e as Error).message);
     }
-  }, [pageId, viewId]);
+  }, [pageId, viewId, t]);
   useEffect(() => {
     void load();
   }, [load]);

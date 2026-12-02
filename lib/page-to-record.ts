@@ -26,6 +26,7 @@ import { isTagField } from "./page-properties";
 import { findAsync } from "./each-async";
 import { dropLiveProjectionsOfRoot } from "./shared-live";
 import { withDefaults } from "./field-defaults";
+import { moveSurfaces } from "./page-ink-store";
 
 // What the move changes, for the confirmation.
 export async function pageToRecordPlan(user: Identity, pageId: string) {
@@ -145,6 +146,8 @@ export async function pageToRecord(user: Identity, pageId: string, databaseId: s
     );
     // Files stay the same files; they now belong to the database.
     await run("UPDATE files SET page_id=? WHERE page_id=?", database.id, page.id);
+    // Its drawing blocks become the record's (#812).
+    await moveSurfaces({ page: page.id, row: "" }, { page: database.id, row: rid });
     // Comments, text comments, tasks and notifications follow the content.
     for (const table of ["comments", "inline_threads", "shared_comments", "doc_tasks", "notifications"])
       await run(`UPDATE ${table} SET page_id=?,row_id=? WHERE page_id=? AND row_id IS NULL`, database.id, rid, page.id);

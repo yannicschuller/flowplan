@@ -139,11 +139,13 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
     .map((f) => (f.type === "id" ? ticketId(f, row.number) : isFormattedText(f, fields) ? clozeFilled(toPlain(cells[f.id])) : cellWords(cells[f.id])))
     .filter(Boolean);
   const content = row.html ?? row.content ?? "";
+  // The record's handwriting (#812): typed and recognised text.
+  const ink = content.includes("data-ink-block") ? await pageInkSearchText(pageId, "database", content, rowId) : "";
   await addEntry(
     pageId,
     rowId,
     titleColumn(title || "Ohne Titel", recordAliases(fields, cells)),
-    [...values, content.startsWith("<") ? documentText(content) : clozeFilled(content)]
+    [...values, content.startsWith("<") ? documentText(content) : clozeFilled(content), ...(ink ? [ink] : [])]
       .join(" · ")
       .slice(0, 400000),
   );

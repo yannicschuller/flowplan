@@ -48,8 +48,10 @@ function ClozeText({ text, formatted, n, reveal }: { text: string; formatted?: b
   );
 }
 
-export function Side({ side, pageId, shareToken }: { side: StudySide; pageId: string; shareToken?: string }) {
-  if ("html" in side) return <ReadOnlyDocument html={side.html} pageId={pageId} shareToken={shareToken} className="study-document" />;
+// Handwriting comes drawn from the server (lib/study.ts withCardInk); a
+// block without its picture is fetched through its record (`rowId`).
+export function Side({ side, pageId, rowId, shareToken }: { side: StudySide; pageId: string; rowId?: string; shareToken?: string }) {
+  if ("html" in side) return <ReadOnlyDocument html={side.html} pageId={pageId} rowId={rowId} shareToken={shareToken} className="study-document" />;
   return (
     <p className="study-text">
       {side.cloze ? <ClozeText text={side.text} formatted={side.formatted} n={side.cloze.n} reveal={side.cloze.reveal} /> : plainOrInline(side.text, side.formatted)}

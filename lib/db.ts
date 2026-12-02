@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 150;
+export const SCHEMA_VERSION = 151;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1745,6 +1745,9 @@ function migrate(d: DatabaseSync) {
   // Schema 150 – recurring tasks in documents and page reminders (#810,
   // lib/task-repeat.ts, lib/page-reminders.ts).
   migrateTaskRepeatAndReminders(d);
+  // Schema 151 – drawing blocks in record documents (#812,
+  // lib/page-ink-store.ts): page_ink.row_id.
+  migrateRecordInk(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1821,6 +1824,27 @@ function migrateTaskRepeatAndReminders(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS page_reminders_at ON page_reminders(at);
     CREATE INDEX IF NOT EXISTS page_reminders_user ON page_reminders(user_id,at);
     CREATE INDEX IF NOT EXISTS page_reminders_page ON page_reminders(page_id);`);
+}
+// Schema 151 (#812): page_ink.row_id – the record whose document holds a
+// drawing block of a database ('' for the page's own surfaces: notebook
+// sheets, drawing blocks of documents). A database's record ink lives
+// under the database page like a document's (page_id, surface) but is read
+// and written only through its record (row access, lib/row-access.ts); a
+// surface stays with the record that drew first. Search marks the record
+// (search_dirty row_id) instead of the page. The ink goes with its record
+// when the record leaves the trash for good (lib/row-trash.ts). An older
+// version would show any record's drawing to every reader of the
+// database, hence the number.
+function migrateRecordInk(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(page_ink)").all() as { name: string }[]).some((c) => c.name === "row_id"))
+    d.exec("ALTER TABLE page_ink ADD COLUMN row_id TEXT NOT NULL DEFAULT ''");
+  d.exec(`CREATE INDEX IF NOT EXISTS page_ink_row ON page_ink(page_id,row_id);
+    DROP TRIGGER IF EXISTS search_page_ink_insert;
+    DROP TRIGGER IF EXISTS search_page_ink_update;
+    DROP TRIGGER IF EXISTS search_page_ink_delete;
+    CREATE TRIGGER search_page_ink_insert AFTER INSERT ON page_ink BEGIN INSERT INTO search_dirty SELECT NEW.page_id,NEW.row_id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id=NEW.row_id); END;
+    CREATE TRIGGER search_page_ink_update AFTER UPDATE OF text,recognized ON page_ink BEGIN INSERT INTO search_dirty SELECT NEW.page_id,NEW.row_id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id=NEW.row_id); END;
+    CREATE TRIGGER search_page_ink_delete AFTER DELETE ON page_ink BEGIN INSERT INTO search_dirty SELECT OLD.page_id,OLD.row_id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=OLD.page_id AND row_id=OLD.row_id); END;`);
 }
 function migrateCardActions(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(card_states)").all() as { name: string }[]).map((c) => c.name);

@@ -6,6 +6,8 @@
 //   GET ?surface=S&version=N         the ink of one version
 //   PUT or POST ?surface=S {base, doc, recognized?}  saves (merged with saves in between)
 //   PUT or POST ?surface=S {version, recognized}     text recognised on the device for that version
+// `&row=R` on each: a drawing block of record R's document (a database
+// page; #812, through the record's permissions).
 import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
@@ -30,19 +32,21 @@ function failure(e: unknown) {
   );
 }
 const surfaceOf = (url: URL) => z.string().regex(/^[\w-]{1,40}$/).parse(url.searchParams.get("surface"));
+const rowOf = (url: URL) => (url.searchParams.get("row") ? z.uuid().parse(url.searchParams.get("row")) : "");
 
 export const GET = withRequestLocale(async (req: Request, { params }: Context) => {
   try {
     const user = await requireUser();
     const pageId = z.uuid().parse((await params).id);
     const url = new URL(req.url);
-    if (!url.searchParams.has("surface")) return NextResponse.json({ versions: await pageInkVersions(user, pageId) }, noStore);
+    const row = rowOf(url);
+    if (!url.searchParams.has("surface")) return NextResponse.json({ versions: await pageInkVersions(user, pageId, row) }, noStore);
     const surface = surfaceOf(url);
-    if (url.searchParams.has("versions")) return NextResponse.json({ versions: await pageInkHistory(user, pageId, surface) }, noStore);
+    if (url.searchParams.has("versions")) return NextResponse.json({ versions: await pageInkHistory(user, pageId, surface, row) }, noStore);
     const version = url.searchParams.get("version");
-    if (version !== null) return NextResponse.json(await pageInkVersion(user, pageId, surface, z.coerce.number().int().min(1).parse(version)), noStore);
+    if (version !== null) return NextResponse.json(await pageInkVersion(user, pageId, surface, z.coerce.number().int().min(1).parse(version), row), noStore);
     const from = url.searchParams.get("from");
-    return NextResponse.json(await readPageInk(user, pageId, surface, from && /^[0-9a-f-]{36}\/[\w-]{1,40}$/i.test(from) ? from : null), noStore);
+    return NextResponse.json(await readPageInk(user, pageId, surface, from && /^[0-9a-f-]{36}\/[\w-]{1,40}$/i.test(from) ? from : null, row), noStore);
   } catch (e) {
     return failure(e);
   }
@@ -55,12 +59,14 @@ async function save(req: Request, { params }: Context) {
     const user = await requireUser();
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
     const pageId = z.uuid().parse((await params).id);
-    const surface = surfaceOf(new URL(req.url));
+    const url = new URL(req.url);
+    const surface = surfaceOf(url);
+    const row = rowOf(url);
     const text = await readTextLimited(req, INK_LIMITS.bytes * 2);
     const body = JSON.parse(text);
     if (body && typeof body === "object" && body.doc === undefined && body.recognized !== undefined)
-      return NextResponse.json(await savePageRecognized(user, pageId, surface, body), noStore);
-    return NextResponse.json(await savePageInk(user, pageId, surface, body), noStore);
+      return NextResponse.json(await savePageRecognized(user, pageId, surface, body, row), noStore);
+    return NextResponse.json(await savePageInk(user, pageId, surface, body, Date.now(), row), noStore);
   } catch (e) {
     return failure(e);
   }

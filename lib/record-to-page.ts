@@ -20,6 +20,7 @@ import { requireRow } from "./row-documents";
 import { hiddenRowIds } from "./row-access";
 import { hiddenFileIds } from "./row-files";
 import { trashRow } from "./row-trash";
+import { copyRecordInk } from "./page-ink-store";
 import { maintainRowOrders } from "./row-order-server";
 import { autoDatabaseSnapshot } from "./database-operations";
 import { cleanHtml, escaped, htmlState, htmlJson } from "./document-server";
@@ -272,6 +273,8 @@ export async function recordToPage(
     copies.size ? text.replace(FILE_URL, (match, fid: string) => (copies.has(fid.toLowerCase()) ? `/api/files/${copies.get(fid.toLowerCase())}` : match)) : text;
   await run("UPDATE pages SET icon=?,cover=?,created_by=? WHERE id=?", swap(row.icon || "file"), swap(row.cover || ""), creator, pageId);
   await run("UPDATE documents SET state=?,html=?,generation=? WHERE page_id=?", doc?.state || htmlState(html), html, doc?.generation || id(), pageId);
+  // Its drawing blocks (#812) keep their ids; the trashed record keeps its ink.
+  await copyRecordInk({ page: database.id, row: row.id }, { page: pageId, row: "" }, null, user.id, copies);
   const result = await rewriteDocument(pageId, null, user.id, (d) => {
     const listed = options.keepProperties && plan.properties.length ? withProperties(d, plan.properties) : d;
     const next = rewriteReferences(listed, swap) || listed;

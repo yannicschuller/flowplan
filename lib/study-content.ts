@@ -12,6 +12,7 @@ import { clozeFilled, clozeNumbers } from "./study-cloze";
 import { typeOfOption, type CardType, type StudySettings } from "./study-schema";
 import { occludedImages, occlusionTargets, withoutOccludedImages, type OcclusionMask, type OcclusionMode, type OcclusionText } from "./study-occlusion";
 import type { Field } from "./types";
+import { HANDWRITING_MARK } from "./study-handwriting";
 
 export type CardSide = { text: string; formatted?: boolean } | { html: string };
 export type DerivedKind = CardType;
@@ -66,15 +67,20 @@ export function splitCardHtml(html: string, part: DocumentPart): string {
   return (part === "above" ? html.slice(0, found.start) : html.slice(found.end)).trim();
 }
 const VOID = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
-// Media and formulas count as content even without text.
+// Media and formulas count as content even without text; so does a
+// drawing block (#812: a handwritten side).
 const CONTENT_TAGS = new Set(["img", "video", "audio", "iframe", "svg", "canvas", "math"]);
+// A drawing block where only text can be shown: HANDWRITING_MARK
+// (lib/study-handwriting.ts).
+export { HANDWRITING_MARK, handwritingText } from "./study-handwriting";
+export const hasHandwriting = (side: CardSide) => "html" in side && side.html.includes("data-ink-block");
 export function htmlHasContent(html: string) {
   if (!html) return false;
   let found = false;
   const parser = new Parser(
     {
       onopentag(name, attributes) {
-        if (CONTENT_TAGS.has(name) || "data-math" in attributes || "data-mermaid" in attributes || "data-drawio" in attributes || "data-flow-diagram" in attributes) found = true;
+        if (CONTENT_TAGS.has(name) || "data-ink-block" in attributes || "data-math" in attributes || "data-mermaid" in attributes || "data-drawio" in attributes || "data-flow-diagram" in attributes) found = true;
       },
       ontext(text) {
         if (text.trim()) found = true;
@@ -97,17 +103,32 @@ function fieldSide(fields: Field[], cells: Record<string, unknown>, id: string):
 }
 
 // The plain text of HTML: blocks on lines of their own (`firstBlock`: only
-// the first block with text).
+// the first block with text). A drawing block is HANDWRITING_MARK on a line
+// of its own, or nothing with `ink: false` (a typed answer).
 const BLOCKS = new Set(["p", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "tr", "summary", "details", "figcaption", "aside"]);
-export function htmlPlain(html: string, firstBlock = false): string {
+export function htmlPlain(html: string, firstBlock = false, { ink = true }: { ink?: boolean } = {}): string {
   if (!html) return "";
   let out = "";
   let done = false;
   let depth = 0;
+  // Elements open inside a drawing block (its placeholder text, a picture).
+  let inInk = 0;
   const parser = new Parser(
     {
-      onopentag(name) {
+      onopentag(name, attributes) {
         if (done) return;
+        if (inInk) {
+          if (!VOID.has(name)) inInk++;
+          return;
+        }
+        if ("data-ink-block" in attributes) {
+          inInk = 1;
+          if (!ink) return;
+          if (out && !out.endsWith("\n")) out += "\n";
+          out += `${HANDWRITING_MARK}\n`;
+          if (firstBlock && depth === 0) done = true;
+          return;
+        }
         if (name === "br") out += "\n";
         if (BLOCKS.has(name)) {
           if (out && !out.endsWith("\n")) out += "\n";
@@ -115,13 +136,17 @@ export function htmlPlain(html: string, firstBlock = false): string {
         }
       },
       onclosetag(name) {
+        if (inInk) {
+          if (!VOID.has(name)) inInk--;
+          return;
+        }
         if (done || !BLOCKS.has(name)) return;
         depth = Math.max(0, depth - 1);
         if (firstBlock && depth === 0 && out.trim()) done = true;
         else if (!out.endsWith("\n")) out += "\n";
       },
       ontext(text) {
-        if (!done) out += text;
+        if (!done && !inInk) out += text;
       },
     },
     { decodeEntities: true },
@@ -138,7 +163,8 @@ export function htmlPlain(html: string, firstBlock = false): string {
 export const sidePlain = (side: CardSide) => clozeFilled("html" in side ? htmlPlain(side.html) : side.formatted ? toPlain(side.text) : side.text).trim();
 // The answer a typed card expects: the back as text – of a document only
 // its first paragraph (§5.3).
-export const typedAnswer = (side: CardSide) => ("html" in side ? clozeFilled(htmlPlain(side.html, true)) : sidePlain(side)).replace(/\s+/g, " ").trim();
+// A drawing block is never the expected text.
+export const typedAnswer = (side: CardSide) => ("html" in side ? clozeFilled(htmlPlain(side.html, true, { ink: false })) : sidePlain(side)).replace(/\s+/g, " ").trim();
 
 // The card type of a record (lib/study-schema.ts type).
 export function recordType(settings: StudySettings, cells: Record<string, unknown>): CardType {
@@ -229,6 +255,8 @@ export function deriveCards(settings: StudySettings, fields: Field[], cells: Rec
   // A card needs both sides: rather no card than half a card.
   if (sideIsEmpty(front) || sideIsEmpty(back)) return [];
   if (type === "choice") {
+    // Options are text: a handwritten answer is asked like a basic card.
+    if (hasHandwriting(back)) return [{ sub: "", kind: "basic", front, back, ...extras, ...tagged }];
     const correct = sidePlain(back);
     if (!correct) return [];
     const own = settings.choices ? ownChoices(cells[settings.choices.field], correct) : [];

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { purgeRecordInk } from "./page-ink-store";
 import { all, audit, one, run, transaction, daysAgoText } from "./db";
 import { HttpError } from "./auth";
 import { instanceSettings } from "./instance-settings";
@@ -240,6 +241,8 @@ export async function expireTrash(days?: number) {
     result.records = Number(
       (await run("DELETE FROM row_trash WHERE deleted_at<?", cutoff)).changes,
     );
+    // The handwriting of records gone for good (#812), however they went.
+    await purgeRecordInk();
     result.templates = Number(
       (await run(
         "DELETE FROM templates WHERE deleted_at IS NOT NULL AND deleted_at<?",

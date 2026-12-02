@@ -41,7 +41,7 @@ import { recognitionAvailable } from "@/lib/ink/recognition";
 import { isHovering, stylusTouch } from "@/lib/stylus";
 import { penTapsWithoutScribble, trackPenHover } from "./pen-hover";
 import { blockPaperLayout } from "@/lib/notebook-paper";
-import { DRAW_BLOCK_HEIGHTS, DRAW_BLOCK_PAPERS, DRAW_BLOCK_WIDTH, drawBlockFrom, drawBlockHeight, drawBlockId, drawBlockPaper, type DrawBlockPaper } from "@/lib/draw-block-node";
+import { DRAW_BLOCK_HEIGHTS, DRAW_BLOCK_PAPERS, DRAW_BLOCK_WIDTH, drawBlockFrom, drawBlockHeight, drawBlockId, drawBlockPaper, newDrawBlockId, type DrawBlockPaper } from "@/lib/draw-block-node";
 import type { DrawBlockOptions } from "./draw-block";
 import { takeDrawingStart } from "./drawing-start";
 
@@ -95,6 +95,7 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
   const t = useT();
   const options = extension.options as DrawBlockOptions;
   const pageId = options.pageId;
+  const rowId = options.rowId || undefined;
   const id = drawBlockId(node.attrs.id);
   const paper = drawBlockPaper(node.attrs.paper);
   const from = drawBlockFrom(node.attrs.from);
@@ -124,6 +125,7 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     canEdit: writable,
     sizeOf: () => sizeRef.current,
     surfaces: id ? [id] : [],
+    rowId,
     poll: 8000,
     onConflict: () => setNotice(t("Jemand hat gleichzeitig gezeichnet; beides ist erhalten.", "Someone drew at the same time; both are kept.")),
   });
@@ -134,9 +136,16 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
   useEffect(() => {
     if (!id || !pageId) return;
     let alive = true;
-    api<{ doc: InkDoc; version: number; canEdit: boolean; copied?: boolean }>(surfaceUrl(pageId, id) + (from ? `&from=${encodeURIComponent(from)}` : ""))
+    api<{ doc: InkDoc; version: number; canEdit: boolean; copied?: boolean; taken?: boolean }>(surfaceUrl(pageId, id, rowId) + (from ? `&from=${encodeURIComponent(from)}` : ""))
       .then((state) => {
         if (!alive) return;
+        // The id belongs to another record's drawing (a duplicate, a
+        // template): this block takes an id of its own and starts with a
+        // copy of that ink (#812).
+        if (state.taken && state.canEdit && doc.isEditable && options.enabled) {
+          updateAttributes({ id: newDrawBlockId(), from: `${pageId}/${id}` });
+          return;
+        }
         const items = parseInk(state.doc).pages[id] || [];
         const start = emptyInk();
         if (items.length) start.pages[id] = items;
