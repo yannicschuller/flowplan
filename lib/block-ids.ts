@@ -37,6 +37,8 @@ export const BLOCK_ID_TYPES = [
   "metricBlock",
   // The query block (#808).
   "queryBlock",
+  // The live embed of a page or section (#809).
+  "pageEmbed",
   "pluginBlock",
   "workflowButton",
   "horizontalRule",

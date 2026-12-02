@@ -38,6 +38,7 @@ import { createHash } from "node:crypto";
 import { isPlainView, splitViewSource, viewQuery, viewSource } from "./image-view";
 import { exportPicture } from "./image-view-render";
 import { expandQueryBlocks } from "./query-block-export";
+import { expandPageEmbeds } from "./page-embed-export";
 
 export type ExportSelection = {
   pageId?: string;
@@ -310,6 +311,10 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   );
   let rowCount = 0;
   const queryMemo = new Map();
+  // Live embeds (#809) as the embedded content at export time, then query
+  // blocks (#808) as their results.
+  const embedMemo = new Map();
+  const expand = async (host: Page, html: string) => await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, html, embedMemo), queryMemo);
   let name = space ? space.name : root!.title;
   const pages = await mapAsync(selected, async ({ page, depth }): Promise<ExportPage> => {
     // A cropped or turned cover (#804) as the address the server draws.
@@ -330,7 +335,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     if (page.kind === "notebook") return { page, depth, title: page.title, html: await notebookExportHtml(page), svg: null, cover };
     // Query blocks (#808) as their results for this person, at export time.
     if (page.kind === "document" || page.kind === "journal" || page.kind === "workflow")
-      return { page, depth, title: page.title, html: await expandQueryBlocks(user, page, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || "", queryMemo), svg: null, cover };
+      return { page, depth, title: page.title, html: await expand(page, (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id))?.html || ""), svg: null, cover };
     // A database: its records as a table, then every record's document.
     // Properties hidden from this person are left out (lib/field-access.ts).
     const schema = await readableDatabase(user, page, await database(page.id)),
@@ -345,7 +350,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       const title = cellText(computed[fields[0].id]) || recordWord();
       const values = await mapAsync(fields, async (field) => await propertyText(computed[field.id], field, related, members));
       const content = (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row.id))?.html ?? row.content ?? "";
-      const body = content.trimStart().startsWith("<") ? await expandQueryBlocks(user, page, content, queryMemo) : content ? `<p>${escaped(content)}</p>` : "";
+      const body = content.trimStart().startsWith("<") ? await expand(page, content) : content ? `<p>${escaped(content)}</p>` : "";
       return { row, title, values, body };
     });
     const cell = (text: string) => escaped(text).replace(/\n/g, "<br>");

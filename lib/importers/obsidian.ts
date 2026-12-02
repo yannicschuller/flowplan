@@ -29,7 +29,7 @@ import { zipText, type ZipData } from "../zip-file";
 import { importReport, isoDate, warningList, zipImportFile, type ImportFile, type ImportPage, type ImportTemplate, type ImportTree } from "./types";
 import { CANVAS, canvasBoard, readCanvas, type CanvasJson } from "./obsidian-canvas";
 import { specialNotes, templateVariables, vaultConfig } from "./obsidian-daily";
-import { countNoteEmbeds, embedTranscluder } from "./obsidian-embeds";
+import { countNoteEmbeds, embedTranscluder, liveEmbedLines, LIVE_EMBED_PARAGRAPH } from "./obsidian-embeds";
 
 // What the import preview switches (#668, #672): daily notes into the
 // journal and the templates folder as templates (on unless false), embedded
@@ -352,10 +352,20 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
   // Daily notes and templates (#668).
   const special = specialNotes(notes, vaultConfig(entries), { dailyNotes: options.dailyNotes !== false, templates: options.templates !== false }, report, (w) => warnings.add(w));
   const templates: ImportTemplate[] = [];
-  // Embedded notes as content (#672).
+  // Embedded notes and sections as live embeds (#809): marked in the text,
+  // written as the embed's placeholder once the note is HTML.
+  const live: { path: string; heading: string }[] = [];
+  const addLive = (path: string, heading: string) => live.push({ path, heading }) - 1;
+  const attr = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const liveHtml = (html: string) =>
+    html.replace(LIVE_EMBED_PARAGRAPH, (whole, n: string) => {
+      const embed = live[Number(n)];
+      return embed ? `<div data-page-embed="${pageRef(embed.path)}"${embed.heading ? ` data-embed-heading="${attr(embed.heading)}"` : ""}></div>` : whole;
+    });
+  // Embedded blocks as content (#672).
   const embeds = options.embeds === true ? embedTranscluder({ body: (p) => {
       const text = NOTE.test(p) ? noteText(p)?.text : undefined;
-      return text === undefined ? null : stripComments(text).markdown;
+      return text === undefined ? null : liveEmbedLines(stripComments(text).markdown, p, findNote, addLive);
     }, resolve: findNote }, report) : null;
   let noteEmbeds = 0;
   const pages: ImportPage[] = [];
@@ -402,6 +412,7 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
     const own = body.normalize("NFC").replace(new RegExp(`^\\s*#\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n`), "");
     noteEmbeds += countNoteEmbeds(own, path, findNote);
     let text = asTemplate ? templateVariables(own, path, report) : own;
+    text = liveEmbedLines(text, path, findNote, addLive);
     if (embeds) text = embeds.transclude(text, path);
     text = highlights(text);
     const markdown = convertWikilinks(
@@ -424,7 +435,7 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
         );
       },
     );
-    const html = blockMarkers(markdownToRawHtml(markdown, (href, kind) => {
+    const html = liveHtml(blockMarkers(markdownToRawHtml(markdown, (href, kind) => {
       if (href.startsWith("fp-import://")) return href;
       if (/^(https?:|mailto:)/i.test(href)) return href;
       // [text](#Heading) on the same note, [text](Other.md#^id) (#88).
@@ -443,7 +454,7 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
         report.add("file", ct(`Bild „${target.slice(0, 200)}“ fehlt im Tresor`, `Image “${target.slice(0, 200)}” is missing from the vault`), path);
       }
       return found ? found.href + (found.kind === "page" && anchor ? `#${anchor}` : "") : null;
-    }));
+    })));
     if (asTemplate) {
       templates.push({ key: path, name: title, kind: "document", html, tags: noteTags(data, body) });
       continue;

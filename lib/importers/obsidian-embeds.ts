@@ -1,4 +1,10 @@
-// Embedded notes of an Obsidian vault as content (#672): with the option
+// Embedded notes of an Obsidian vault. A line of its own that embeds
+// another note of the vault (![[Note]]) or the section under one of its
+// headings (![[Note#Heading]]) becomes a live embed (#809, lib/page-embed.ts):
+// liveEmbedLines() marks it, the importer writes the embed's placeholder
+// and lib/importers/write.ts names the imported page and heading.
+//
+// Embedded blocks (#^id) as content (#672): with the option
 // switched on in the import preview, a line of its own that embeds a note
 // (![[Note]]), the section under one of its headings (![[Note#Heading]]) or
 // one of its blocks (![[Note#^id]]) becomes a copy of that content in a
@@ -216,6 +222,32 @@ export function embedTranscluder(source: EmbedSource, report: ImportReport, limi
       return fallbacks;
     },
   };
+}
+
+// A marker for a live embed (#809): a paragraph of its own that the
+// Markdown keeps as it is.
+export const liveEmbedToken = (n: number) => `FLOWPLANLIVEEMBED${n}X`;
+export const LIVE_EMBED_PARAGRAPH = /<p\b[^>]*>\s*FLOWPLANLIVEEMBED(\d+)X\s*<\/p>/g;
+// Lines of its own embedding another note or one of its sections, outside
+// code and not indented, become markers; `add` notes the note and heading
+// and gives the marker's number. A note embedding itself, block embeds
+// (#^id) and embeds of other files stay as they are.
+export function liveEmbedLines(markdown: string, from: string, findNote: (from: string, target: string) => string | null, add: (path: string, heading: string) => number) {
+  if (!markdown.includes("![[")) return markdown;
+  const lines = markdown.split("\n");
+  const code = scan(lines);
+  return lines
+    .map((line, i) => {
+      if (code[i]) return line;
+      const m = EMBED_LINE.exec(line);
+      if (!m || m[1]) return line;
+      const { target, part } = splitEmbedTarget(m[2]);
+      if (!target || part.startsWith("^")) return line;
+      const path = findNote(from, target);
+      if (!path || path === from || !NOTE.test(path)) return line;
+      return liveEmbedToken(add(path, part));
+    })
+    .join("\n");
 }
 
 // Embeds of notes in a note's text (for the preview, whether or not they

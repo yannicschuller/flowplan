@@ -50,6 +50,7 @@ import { FunctionPlot } from "./function-plot-node";
 import { FlowDiagram } from "./flow-diagram-node";
 import { MetricBlock } from "./metric-node";
 import { QueryBlock } from "./query-block-node";
+import { PageEmbed } from "./page-embed-node";
 import { PluginBlock } from "./plugin-node";
 import { WorkflowButton } from "./workflow-button-node";
 import { PageBreak } from "./page-break-node";
@@ -992,6 +993,7 @@ export const documentExtensions = [
   FlowDiagram,
   MetricBlock,
   QueryBlock,
+  PageEmbed,
   PluginBlock,
   WorkflowButton,
   PageBreak,

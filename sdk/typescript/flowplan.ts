@@ -4745,6 +4745,11 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/query-block`, { query }, options);
   }
 
+  /** Content of a live page embed — The page or section a live embed (#809, `<div data-page-embed>` in a document) shows, read for the person asking with their own rights: the document `source` whole, or the section under the heading with block id `block` (else the first heading with the text `heading`) up to the next heading of the same or a higher level; at most 300 top-level blocks (`truncated`). `state`: `ok` (with `html`, sanitized read-only HTML), `empty`, `denied` (no access – nothing else is said), `missing` (no such page, or in the trash), `archived`, `locked` (journal PIN), `encrypted` (end-to-end encrypted space), `unsupported` (not a document) or `section-missing`. Also `page` (`id`, `title`, `icon`, `kind`), `section` (`id`, `text`, `level`), `updatedAt` and, with `outline=1`, `outline` (the page's top-level headings). Answered with `Cache-Control: no-store`. (GET /api/page-embed) */
+  async pageEmbed(query: { source: string; block?: string; heading?: string; outline?: "0" | "1" }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/page-embed`, { query }, options);
+  }
+
   /** Choices for a query block's settings — What the settings of a query block in the page `page` offer you: your `collections`, the `spaces` and `pages` you may read, the `taxonomy` (tags and page properties you see) and the `members`. Answered with `Cache-Control: no-store`. (GET /api/query-block/options) */
   async queryBlockOptions(query: { page: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/query-block/options`, { query }, options);

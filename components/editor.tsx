@@ -26,6 +26,7 @@ import { FunctionPlotView } from "./function-plot-view";
 import { FlowDiagramView, openNextFlowDiagram } from "./flow-diagram-view";
 import { MetricView } from "./metric-view";
 import { QueryBlockNodeView, openNextQueryBlock } from "./query-block-node";
+import { PageEmbedNodeView, openNextPageEmbed } from "./page-embed-node";
 import { TicketRefs } from "@/lib/ticket-ref-plugin";
 import { AutoLinkRules } from "@/lib/auto-link-plugin";
 import { MathDollars, outsideDollarMath } from "@/lib/math-input";
@@ -1044,6 +1045,8 @@ export default function DocumentEditor({
         MetricView.configure({ pageId }),
         // The query block (#808): its results and settings load on demand.
         QueryBlockNodeView.configure({ pageId }),
+        // Live embeds of pages and sections (#809): the content loads on demand.
+        PageEmbedNodeView.configure({ pageId, pages: () => linkedContext.current?.pages ?? [] }),
         PluginBlockView.configure({ pageId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
         // The workflow button (#168): starts a workflow with a manual trigger.
         WorkflowButtonView.configure({ pageId, workspaceId: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.workspace_id || linkedContext.current?.pages[0]?.workspace_id || "" }),
@@ -2606,6 +2609,19 @@ export default function DocumentEditor({
       description: transcription ? t("Aufnehmen und als Text einfügen", "Record and insert as text") : t("Aufnehmen und als Audio einfügen", "Record and insert as audio"),
       icon: Microphone,
       run: () => (canRecordInApp() ? void recordVoice() : setVoice(true)),
+    },
+    // A live, read-only embed of another page or one of its sections (#809).
+    {
+      id: "page-embed",
+      group: "advanced",
+      name: t("Seite einbetten", "Embed page"),
+      keywords: ["einbetten", "embed", "transclusion", "transklusion", "seite", "page", "abschnitt", "section", "![["],
+      description: t("Eine andere Seite oder einen Abschnitt live zeigen", "Show another page or a section, live"),
+      icon: Quotes,
+      run: () => {
+        openNextPageEmbed();
+        editor?.chain().focus().insertContent({ type: "pageEmbed", attrs: { pageId: "", sectionId: "", heading: "" } }).run();
+      },
     },
     {
       id: "synced",

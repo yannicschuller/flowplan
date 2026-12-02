@@ -113,6 +113,7 @@ import { offThread } from "@/lib/worker-pool";
 import { recordSearchVisit } from "@/lib/search-visits";
 import { COLLECTION_RESULTS, COLLECTION_RESULTS_MAX, listCollections, previewQuery, runCollection } from "@/lib/collections";
 import { queryBlockOptions, queryBlockParams, runQueryBlock } from "@/lib/query-block-server";
+import { pageEmbed, pageEmbedParams } from "@/lib/page-embed-server";
 import { tagListing } from "@/lib/page-properties-server";
 import { rowSnapshotChanges, snapshotChanges } from "@/lib/version-history";
 import { importZip } from "@/lib/zip-import";
@@ -507,6 +508,19 @@ async function handleGET(
       const headers = { "Cache-Control": "no-store" };
       if (path[1] === "options") return NextResponse.json(await queryBlockOptions(user, params.page), { headers });
       return NextResponse.json(await runQueryBlock(user, params.page, params.config, { timeZone: params.tz, today: params.today, limit: params.limit }), { headers });
+    }
+    // A live embed (#809, lib/page-embed-server.ts): the page or section
+    // `source` for the reader, with their rights.
+    if (path[0] === "page-embed" && path.length === 1) {
+      const params = pageEmbedParams.parse({
+        source: url.searchParams.get("source"),
+        block: url.searchParams.get("block") || undefined,
+        heading: url.searchParams.get("heading") || undefined,
+        outline: url.searchParams.get("outline") || undefined,
+      });
+      return NextResponse.json(await pageEmbed(user, params.source, { block: params.block, heading: params.heading, outline: params.outline === "1" }), {
+        headers: { "Cache-Control": "no-store" },
+      });
     }
     // With an ETag: the app's timed refresh gets 304 while nothing changed –
     // right away while nothing its last answer was read from was written

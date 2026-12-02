@@ -48,6 +48,13 @@
       "issues": [
         808
       ]
+    },
+    {
+      "de": "Seiten einbetten: „/Seite einbetten“ oder ![[Titel#Überschrift]] zeigt eine andere Seite oder einen Abschnitt live und nur lesbar im Dokument – „Öffnen“ führt zum Bearbeiten. Alle sehen nur, was sie lesen dürfen; der Obsidian-Import übernimmt ![[…]] als Live-Einbettung.",
+      "en": "Embed pages: “/Embed page” or ![[Title#Heading]] shows another page or one of its sections live and read-only in a document – “Open” takes you there to edit it. Everyone sees only what they may read, and the Obsidian import turns ![[…]] into live embeds.",
+      "issues": [
+        809
+      ]
     }
   ],
   "improvements": [],

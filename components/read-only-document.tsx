@@ -25,7 +25,13 @@ export function ReadOnlyDocument({
   title = "",
   captionNumbers = false,
   linkPages,
+  embedDepth = 0,
+  embedChain,
 }: {
+  // Inside a live embed (#809, components/page-embed-view.tsx): how deep,
+  // and the pages it is shown inside – for the embeds in this HTML.
+  embedDepth?: number;
+  embedChain?: string[];
   // Published pages: the pages of the publication, for the icons of links
   // between them (#96). In the app the sidebar's pages are known already.
   linkPages?: { id: string; icon: string; kind: string }[];
@@ -105,6 +111,21 @@ export function ReadOnlyDocument({
       void import("./query-block-view").then(({ mountQueryBlock }) => {
         if (unmounted) return;
         for (const element of queries) queryHandles.push(mountQueryBlock(element, pageId!));
+      });
+    // Live embeds of pages and sections (#809): the content for whoever reads
+    // the page (on share links only pages the link shares); not those
+    // inside an embed already drawn here (they are its own).
+    const embeds = Array.from(root.querySelectorAll<HTMLElement>("div[data-page-embed]")).filter((element) => {
+      const outer = element.parentElement?.closest("[data-page-embed]");
+      // One the link does not share names no page: nothing is shown.
+      return (!outer || !root.contains(outer)) && /#page=/.test(element.getAttribute("data-page-embed") || "");
+    });
+    const embedHandles: { destroy(): void }[] = [];
+    if (embeds.length && (pageId || shareToken))
+      void import("./page-embed-view").then(({ mountPageEmbed }) => {
+        if (unmounted) return;
+        const chain = embedChain ?? (pageId ? [pageId] : []);
+        for (const element of embeds) embedHandles.push(mountPageEmbed(element, { hostId: pageId || "", depth: embedDepth + 1, chain, shareToken }));
       });
     for (const image of root.querySelectorAll("img")) image.loading = "lazy";
     // Code blocks: highlighting, line numbers, preview and collapsing
@@ -241,10 +262,11 @@ export function ReadOnlyDocument({
       unmounted = true;
       metricHandles.forEach((handle) => handle.destroy());
       setTimeout(() => queryHandles.forEach((handle) => handle.destroy()));
+      setTimeout(() => embedHandles.forEach((handle) => handle.destroy()));
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, title, captionNumbers, linkPages]);
+  }, [html, shareToken, pageId, title, captionNumbers, linkPages, embedDepth, embedChain]);
   return (
     <div
       ref={ref}
