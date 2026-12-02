@@ -787,6 +787,20 @@ Ellipsen auf einem Bild zeichnen und speichert Formen in Bildpixeln
 - **Anki:** Notiztyp „Image Occlusion“ (Anki ≥ 23.10) speichert Masken als
   `{{c1::image-occlusion:rect:left=.2:top=.3:width=.1:height=.05}}` im Feld
   „Occlusion“ – direkt abbildbar (§8.1).
+- **Aus Klebeband im Notizbuch (#814):** Klebebandstreifen auf einem Blatt
+  (`notebook_sheets.tapes`, `notebook.sheet.tapes`, neben der Tinte wie die
+  Links) decken Teile ab; Antippen deckt auf und wieder zu – das gilt nur für
+  die betrachtende Person und wird nie gespeichert. „Lernkarten aus
+  Klebeband …“ zeichnet das Blatt ohne Klebeband im Browser als PNG
+  (`components/notebook/tape-cards.tsx`: Papier bzw. PDF-Seite, darüber die
+  Tinte als SVG mit eingebetteten Bildern), lädt es auf die Seite des
+  gewählten Stapels und legt mit `study.occlusion.create`
+  (`lib/study-tape-cards.ts`, Schreibrecht am Stapel) einen Eintrag an: das
+  Bild mit einer Rechteckmaske je Streifen (Maskenid = Streifenid) in
+  `data-occlusion` – also ganz normale Bildverdeckungskarten, später mit
+  „Bildverdeckung bearbeiten“ änderbar. Der Stapel muss Bildverdeckung
+  aufnehmen können (Typ fest `occlusion` oder eine Kartentyp-Eigenschaft;
+  deren Option für Bildverdeckung wird sonst mit Namen angelegt).
 
 ---
 
@@ -910,6 +924,52 @@ greifen nur Enter und Esc. Persönliche Tastenbelegung über
   Aktion) – die des Stapels in `settings.study` („Karten einrichten“,
   Schreibrecht), eigene je Person in `study_prefs.options` („Meine
   Einstellungen“, `study.prefs` mit `options`, `null` = wie im Stapel).
+
+### 6.7 Benutzerdefiniert lernen und Suche nach Lernstand (#814)
+
+- **Suche** (`lib/study-search.ts`, rein, Browser und Server): Begriffe mit
+  Leerzeichen getrennt, alle müssen passen, `-` verneint, „…“ hält Wörter
+  zusammen. Wörter suchen in Vorder- und Rückseite; dazu `is:new|learning|
+  review|relearning|due|suspended|buried|flagged|leech`, `flag:0–4`,
+  `tag:name` (`tag:bio*` Präfix, `tag:none` ohne), `type:<Kartentyp>`,
+  `prop:due|ivl|lapses|reps|s|d` mit `= != < <= > >=` (due: Tage bis fällig,
+  0 heute, negativ überfällig; eine neue Karte hat keine Werte – nur `!=`
+  passt). Deutsche Wörter gehen auch (`ist:fällig`, `schlagwort:` …); nicht
+  verstandene Begriffe werden als Text gesucht.
+- **Kartenliste**: Das Suchfeld nimmt diese Suche; die Spalten des
+  Lernstands (Fällig, Intervall, Vergessen und wählbar Stabilität,
+  Schwierigkeit, Wiederholungen, Schlagwörter – die Wahl bleibt auf dem
+  Gerät) sortieren per Klick auf die Überschrift (neue Karten immer zuletzt).
+  `study.cards` liefert dafür `tags` und `dueIn` und filtert mit `query`.
+- **Benutzerdefiniert lernen** (`study.custom`, `lib/study-custom.ts`,
+  `lib/study-custom-session.ts`): wie Anki „Benutzerdefiniertes Lernen“, aber
+  ohne gefilterte Stapel – eine Sitzung neben der Tageswarteschlange.
+  - *Vergessene Karten wiederholen*: mit „Nochmal“ bewertet in den letzten N
+    Tagen (`review_log`, nicht rückgängig gemacht).
+  - *Vorausschauend wiederholen*: Wiederholungskarten, fällig in den nächsten
+    N Tagen (noch nicht heute).
+  - *Neue Karten vorschauen*: neue Karten in der Reihenfolge des Anlegens.
+  - *Pauken*: die Karten einer Suche (z. B. `tag:bio is:review`), Reihenfolge
+    zufällig, aber für den Tag gleich; ausgesetzte nur mit `is:suspended`.
+  Ausgesetzte und zurückgestellte Karten bleiben sonst draußen (Pauken nimmt
+  zurückgestellte). Höchstens 200 Karten je Sitzung.
+- **Planung – die Entscheidung:** *Vorschau* und *Pauken* planen **nie** neu:
+  `study.custom` schreibt nichts und antwortet `reschedule: false`, auch wenn
+  anderes verlangt wird; der Browser behält die Wertungen für sich (keine
+  `study.review`), `card_states`, `review_log` und die Tagesgrenzen bleiben
+  unberührt – auch eine neue Karte bleibt neu. *Vergessene* und
+  *Vorausschauend* planen wie in Anki standardmäßig neu: jede Wertung ist ein
+  normales `study.review` (zählt zu den heutigen Wiederholungen); FSRS rechnet
+  mit der tatsächlich vergangenen Zeit, eine frühe Wiederholung verlängert das
+  Intervall also weniger. „Nur üben“ schaltet das für beide ab.
+- **Ablauf der Sitzung** (`components/study/custom-study.tsx`, Fokusmodus mit
+  `backend.custom`): eine Karte nach der anderen aus der Warteschlange der
+  Sitzung (`sessionRate`): Nochmal bringt die Karte nach drei anderen wieder,
+  beim Üben auch Schwer (nach sechs); Gut/Leicht ist sie fertig. Beim
+  Neuplanen kommt eine vergessene Karte mit ihrem neuen Gedächtnis wieder.
+  Statt Intervallen zeigen die Knöpfe beim Üben „gleich wieder“/„fertig“.
+  Rückgängig geht wie sonst (beim Neuplanen über `study.undo`). Braucht eine
+  Verbindung.
 
 ---
 

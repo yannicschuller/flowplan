@@ -82,6 +82,67 @@ export function parseLinks(stored: string | null | undefined, sheets?: Set<strin
   }
 }
 
+// ---- Tape (#814) ----
+
+// Tape on a sheet: a strip (x, y, w, h in the sheet's points, top left)
+// that covers what is under it – tap it to reveal or hide it (the state is
+// the viewer's, never stored). `color`: one of TAPE_COLORS (none: the
+// first). Kept outside the ink like links, so older clients never drop it.
+// The ids also serve as mask ids when the tapes become image occlusion
+// cards (lib/study-occlusion.ts: [A-Za-z0-9-], at most 36).
+export const TAPE_COLORS = ["blue", "yellow", "green", "pink", "grey"] as const;
+export type TapeColor = (typeof TAPE_COLORS)[number];
+export type NotebookTape = { id: string; x: number; y: number; w: number; h: number; color?: TapeColor };
+export const MAX_TAPES = 200;
+// The smallest side of a strip in points (a tap is no tape).
+export const MIN_TAPE = 6;
+const TAPE_ID = /^[A-Za-z0-9-]{1,36}$/;
+const tapeSchema = z.object({
+  id: z.string().regex(TAPE_ID),
+  x: coordinate,
+  y: coordinate,
+  w: z.number().finite().min(MIN_TAPE).max(20000),
+  h: z.number().finite().min(MIN_TAPE).max(20000),
+  color: z.string().optional(),
+});
+export function cleanTapes(value: unknown): NotebookTape[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const out: NotebookTape[] = [];
+  for (const raw of value) {
+    const parsed = tapeSchema.safeParse(raw);
+    if (!parsed.success || seen.has(parsed.data.id)) continue;
+    const { id, x, y, w, h, color } = parsed.data;
+    seen.add(id);
+    out.push({ id, x: round(x), y: round(y), w: round(w), h: round(h), ...(color && color !== TAPE_COLORS[0] && (TAPE_COLORS as readonly string[]).includes(color) ? { color: color as TapeColor } : {}) });
+    if (out.length >= MAX_TAPES) break;
+  }
+  return out;
+}
+export function parseTapes(stored: string | null | undefined): NotebookTape[] {
+  try {
+    return cleanTapes(JSON.parse(stored || "[]"));
+  } catch {
+    return [];
+  }
+}
+// A new tape's id (also a valid occlusion mask id).
+export const tapeId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+// The tapes of a sheet as image occlusion masks over a picture of the whole
+// sheet (proportions 0–1), each its own card; the parts outside the sheet
+// are cut off and strips left with nothing on the sheet dropped.
+export function tapeMasks(tapes: NotebookTape[], size: { width: number; height: number }) {
+  const r4 = (n: number) => Math.round(n * 10_000) / 10_000;
+  return tapes.flatMap((t) => {
+    const x0 = Math.max(0, t.x),
+      y0 = Math.max(0, t.y);
+    const x1 = Math.min(size.width, t.x + t.w),
+      y1 = Math.min(size.height, t.y + t.h);
+    if (x1 - x0 < 1 || y1 - y0 < 1) return [];
+    return [{ id: t.id, shape: "rect" as const, x: r4(x0 / size.width), y: r4(y0 / size.height), w: r4((x1 - x0) / size.width), h: r4((y1 - y0) / size.height) }];
+  });
+}
+
 // The valid entries of a table of contents, in order: titles cleaned,
 // levels between 0 and OUTLINE_LEVELS - 1 and never deeper than one below
 // the entry before (the first is a chapter), entries of unknown sheets

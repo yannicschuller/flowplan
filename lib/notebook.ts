@@ -25,13 +25,14 @@ import { isPdfFile } from "./ink-store";
 import type { Identity, Page } from "./types";
 import { forEachAsync } from "./each-async";
 import { copyRecordings, recordingsArchive, recordingsArchiveSchema, restoreRecordings } from "./notebook-audio";
-import { cleanLinks, cleanOutline, cleanTitle, mergePdfOutline, parseLinks, parseOutline, type NotebookLink, type OutlineEntry } from "./notebook-organize-model";
+import { cleanLinks, cleanOutline, cleanTapes, cleanTitle, mergePdfOutline, parseLinks, parseOutline, parseTapes, type NotebookLink, type NotebookTape, type OutlineEntry } from "./notebook-organize-model";
 import { organizeCommand, ORGANIZE_ACTIONS, trashSheets } from "./notebook-organize";
 
 export { MAX_SHEETS, MAX_IMPORT_PAGES };
 
 export type NotebookBackground = { file: string; page: number; width: number; height: number };
-// title, bookmark, links: only when the sheet has them (lib/notebook-organize.ts).
+// title, bookmark, links, tapes: only when the sheet has them
+// (lib/notebook-organize.ts; tapes #814).
 export type NotebookSheet = {
   id: string;
   position: number;
@@ -40,6 +41,7 @@ export type NotebookSheet = {
   title?: string;
   bookmark?: boolean;
   links?: NotebookLink[];
+  tapes?: NotebookTape[];
 };
 // recognized: the text recognised in the handwriting (search in the overview).
 export type NotebookSheetData = NotebookSheet & { ink: InkDoc; version: number; recognized?: string };
@@ -111,13 +113,14 @@ export async function notebookPaper(pageId: string): Promise<Paper> {
   return fullPaper(JSON.parse((await one<{ paper: string }>("SELECT paper FROM notebooks WHERE page_id=?", pageId))?.paper || "{}"));
 }
 export async function notebookSheets(pageId: string): Promise<NotebookSheet[]> {
-  const rows = await all<{ id: string; position: number; paper: string; background: string | null; title: string | null; bookmark: number | null; links: string | null }>(
-    "SELECT id,position,paper,background,title,bookmark,links FROM notebook_sheets WHERE page_id=? ORDER BY position,created_at",
+  const rows = await all<{ id: string; position: number; paper: string; background: string | null; title: string | null; bookmark: number | null; links: string | null; tapes: string | null }>(
+    "SELECT id,position,paper,background,title,bookmark,links,tapes FROM notebook_sheets WHERE page_id=? ORDER BY position,created_at",
     pageId,
   );
   const ids = new Set(rows.map((s) => s.id));
   return rows.map((s) => {
     const links = parseLinks(s.links, ids);
+    const tapes = parseTapes(s.tapes);
     return {
       id: s.id,
       position: s.position,
@@ -126,6 +129,7 @@ export async function notebookSheets(pageId: string): Promise<NotebookSheet[]> {
       ...(s.title ? { title: s.title } : {}),
       ...(s.bookmark ? { bookmark: true } : {}),
       ...(links.length ? { links } : {}),
+      ...(tapes.length ? { tapes } : {}),
     };
   });
 }
@@ -134,13 +138,14 @@ export async function notebookOutline(pageId: string, sheets?: NotebookSheet[]):
   const stored = (await one<{ outline: string | null }>("SELECT outline FROM notebooks WHERE page_id=?", pageId))?.outline;
   return parseOutline(stored, new Set((sheets ?? (await notebookSheets(pageId))).map((s) => s.id)));
 }
-// A sheet's title, bookmark and links as stored (copies, restores).
-export async function writeSheetMeta(sheetId: string, meta: { title?: unknown; bookmark?: unknown; links?: unknown }) {
+// A sheet's title, bookmark, links and tapes as stored (copies, restores).
+export async function writeSheetMeta(sheetId: string, meta: { title?: unknown; bookmark?: unknown; links?: unknown; tapes?: unknown }) {
   await run(
-    "UPDATE notebook_sheets SET title=?,bookmark=?,links=? WHERE id=?",
+    "UPDATE notebook_sheets SET title=?,bookmark=?,links=?,tapes=? WHERE id=?",
     cleanTitle(meta.title),
     meta.bookmark ? 1 : 0,
     JSON.stringify(cleanLinks(meta.links)),
+    JSON.stringify(cleanTapes(meta.tapes)),
     sheetId,
   );
 }
@@ -255,12 +260,12 @@ export async function notebookCommand(user: Identity, page: Page, action: string
     case "notebook.sheet.duplicate": {
       const source = await known(sheetId.parse(b.sheetId));
       await room(1);
-      const row = (await one<{ paper: string; background: string | null; title: string | null; bookmark: number | null; links: string | null }>(
-        "SELECT paper,background,title,bookmark,links FROM notebook_sheets WHERE id=?",
+      const row = (await one<{ paper: string; background: string | null; title: string | null; bookmark: number | null; links: string | null; tapes: string | null }>(
+        "SELECT paper,background,title,bookmark,links,tapes FROM notebook_sheets WHERE id=?",
         source,
       ))!;
       const sid = await insertSheet(page.id, parsePaper(row.paper), parseBackground(row.background));
-      await writeSheetMeta(sid, { title: row.title, bookmark: row.bookmark, links: parseLinks(row.links) });
+      await writeSheetMeta(sid, { title: row.title, bookmark: row.bookmark, links: parseLinks(row.links), tapes: parseTapes(row.tapes) });
       await copyPageInk(page.id, page.id, new Map([[source, sid]]), user.id);
       await writeOrder(page.id, insertAfter(await order(page.id), sid, source));
       result.created = [sid];
@@ -408,6 +413,8 @@ export const notebookArchiveSchema = z.object({
         title: z.string().max(1000).optional(),
         bookmark: z.boolean().optional(),
         links: z.unknown().optional(),
+        // Tape (#814); archives from before have none.
+        tapes: z.unknown().optional(),
       }),
     )
     .max(MAX_SHEETS),
@@ -444,6 +451,7 @@ export async function notebookArchive(pageId: string): Promise<NotebookArchive> 
         ...(sheet.title ? { title: sheet.title } : {}),
         ...(sheet.bookmark ? { bookmark: true } : {}),
         ...(links.length ? { links } : {}),
+        ...(sheet.tapes?.length ? { tapes: sheet.tapes } : {}),
       };
     }),
     ...(outline.length ? { outline } : {}),
@@ -474,8 +482,8 @@ export async function importNotebook(pageId: string, data: NotebookArchive, file
   await restoreRecordings(pageId, data.recordings, files, by);
   // Titles, bookmarks, links and contents (archives from before have none).
   await forEachAsync(data.sheets, async (sheet, index) => {
-    if (!sheet.title && !sheet.bookmark && !sheet.links) return;
-    await writeSheetMeta(created.get(`_${index}`)!, { title: sheet.title, bookmark: sheet.bookmark, links: remapLinks(cleanLinks(sheet.links), created) });
+    if (!sheet.title && !sheet.bookmark && !sheet.links && !sheet.tapes) return;
+    await writeSheetMeta(created.get(`_${index}`)!, { title: sheet.title, bookmark: sheet.bookmark, links: remapLinks(cleanLinks(sheet.links), created), tapes: sheet.tapes });
   });
   if (data.outline) await writeOutline(pageId, remapOutline(cleanOutline(data.outline), created));
   if (data.attachments?.length) await writeAttachments(pageId, remapAttachments(parseAttachmentIds(data.attachments), files));

@@ -24,7 +24,9 @@ import { HttpError } from "./auth";
 import { allow } from "./action-limits";
 import { fsrsCardId, retrievability, type Memory, type StudyRating } from "./fsrs";
 import { CARD_OPS, dueDayOf, foldCard, isBuried, isLeech, withDueDay } from "./study-actions";
-import { addDays, daysBetween, studyClock } from "./study-day";
+import { addDays, daysBetween, studyClock, studyDay } from "./study-day";
+import { MAX_QUERY, matchesCardQuery, parseCardQuery, type SearchableCard } from "./study-search";
+import { hiddenFieldsFor } from "./field-access";
 import { sidePlain } from "./study-content";
 import type { DeckOptions } from "./study-schema";
 import type { Identity, Page } from "./types";
@@ -122,36 +124,61 @@ const listInput = z.object({
   pageId: uuid,
   viewId: z.string().max(100).optional(),
   zone: zoneInput,
+  // A search by text and learning state (#814, lib/study-search.ts).
+  query: z.string().max(MAX_QUERY).optional(),
 });
 const STATE_NAMES = ["new", "learning", "review", "relearning"] as const;
-// Every card of the deck (or view) the person may study – suspended ones
-// too – with its front as plain text and the person's own state.
-export async function studyCards(user: Identity, raw: unknown) {
-  const input = listInput.parse(raw);
-  if (!allow(`study-cards:${user.id}`, 60, 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
-  const deck = await deckOf(user, input.pageId);
-  const settings = requireDeck(deck);
-  await drainStudyCards(deck.page.id);
-  const clock = await zoneFor(user, input.zone);
-  const today = studyClock(Date.now(), clock.zone, clock.dayStart);
-  const { cards, blocked } = await studyable(user, deck, settings, input.viewId, true);
-  const sorted = [...cards].sort((a, b) => a.position - b.position || (a.rowId < b.rowId ? -1 : a.rowId > b.rowId ? 1 : 0) || (a.sub < b.sub ? -1 : 1)).slice(0, MAX_CARD_LIST);
-  const out = [];
-  for (let i = 0; i < sorted.length; i += 500) {
-    const part = sorted.slice(i, i + 500);
-    const derived = await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [...new Set(part.map((c) => c.rowId))]));
+export type ListedCard = SearchableCard & {
+  rowId: string;
+  sub: string;
+  position: number;
+  // A study day for a card in review, else ms; null for a new card.
+  due: string | number | null;
+  // The study day it is due on (null for a new card).
+  dueDay: string | null;
+  tags: string[];
+  memory: Memory | null;
+};
+type StudyDeck = Awaited<ReturnType<typeof deckOf>>;
+// The cards of the deck (or view) the person may study – suspended ones
+// too – with their front and back as plain text, their tags and the
+// person's own state as the card list and the search see it (#811, #814).
+// `text: false` leaves out the content (custom sessions that need none).
+export async function listedCards(
+  user: Identity,
+  deck: StudyDeck,
+  settings: NonNullable<StudyDeck["settings"]>,
+  options: { viewId?: string; today: { day: string; end: number }; clock: { zone: string; dayStart: number }; limit?: number; text?: boolean },
+) {
+  const { cards, blocked } = await studyable(user, deck, settings, options.viewId, true);
+  const sorted = [...cards].sort((a, b) => a.position - b.position || (a.rowId < b.rowId ? -1 : a.rowId > b.rowId ? 1 : 0) || (a.sub < b.sub ? -1 : 1));
+  const kept = options.limit ? sorted.slice(0, options.limit) : sorted;
+  // A tags property hidden from the person: no tags.
+  const tagsHidden = !!settings.tags && (await hiddenFieldsFor(user, deck.page, deck.fields)).has(settings.tags.field);
+  const { today, clock } = options;
+  const out: ListedCard[] = [];
+  for (let i = 0; i < kept.length; i += 500) {
+    const part = kept.slice(i, i + 500);
+    const derived = options.text === false ? null : await cardsOfRows(settings, deck.fields, await rowsOf(deck.page.id, [...new Set(part.map((c) => c.rowId))]));
     for (const c of part) {
-      const card = derived.get(c.rowId)?.find((d) => d.sub === c.sub);
-      if (!card) continue;
+      const card = derived?.get(c.rowId)?.find((d) => d.sub === c.sub);
+      if (derived && !card) continue;
       const m = c.memory;
+      const dueDay = m ? (m.state === 2 && m.dueDay ? m.dueDay : studyDay(m.due, clock.zone, clock.dayStart)) : null;
       out.push({
         rowId: c.rowId,
         sub: c.sub,
-        kind: card.kind,
-        front: sidePlain(card.front).replace(/\s+/g, " ").slice(0, 160),
-        back: sidePlain(card.back).replace(/\s+/g, " ").slice(0, 160),
+        position: c.position,
+        memory: m,
+        kind: card?.kind ?? "basic",
+        front: card ? sidePlain(card.front).replace(/\s+/g, " ").slice(0, 160) : "",
+        back: card ? sidePlain(card.back).replace(/\s+/g, " ").slice(0, 160) : "",
+        tags: tagsHidden ? [] : (card?.tags ?? []),
         state: STATE_NAMES[m?.state ?? 0],
         due: m ? (m.state === 2 && m.dueDay ? m.dueDay : m.due) : null,
+        dueDay,
+        // Days until due: a learning card due within today counts 0.
+        dueIn: m && dueDay ? (m.state !== 2 && m.due < today.end ? Math.min(0, daysBetween(today.day, dueDay)) : daysBetween(today.day, dueDay)) : null,
         interval: m && m.state === 2 && m.dueDay ? Math.max(0, daysBetween(today.day, m.dueDay)) : null,
         stability: m ? Math.round(m.stability * 100) / 100 : null,
         difficulty: m ? Math.round(m.difficulty * 100) / 100 : null,
@@ -164,14 +191,31 @@ export async function studyCards(user: Identity, raw: unknown) {
       });
     }
   }
+  return { cards: out, total: cards.length, truncated: kept.length < sorted.length, blocked };
+}
+// Every card of the deck (or view) the person may study – suspended ones
+// too – with its front as plain text and the person's own state; with
+// `query` only the cards the search finds (lib/study-search.ts).
+export async function studyCards(user: Identity, raw: unknown) {
+  const input = listInput.parse(raw);
+  if (!allow(`study-cards:${user.id}`, 60, 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
+  const deck = await deckOf(user, input.pageId);
+  const settings = requireDeck(deck);
+  await drainStudyCards(deck.page.id);
+  const clock = await zoneFor(user, input.zone);
+  const today = studyClock(Date.now(), clock.zone, clock.dayStart);
+  const listed = await listedCards(user, deck, settings, { viewId: input.viewId, today, clock, limit: MAX_CARD_LIST });
+  const query = input.query?.trim() ? parseCardQuery(input.query) : null;
+  const cards = (query ? listed.cards.filter((c) => matchesCardQuery(c, query)) : listed.cards).map(({ position: _position, dueDay: _dueDay, memory: _memory, ...card }) => card);
   return {
     pageId: deck.page.id,
     day: today.day,
     zone: clock.zone,
-    blocked,
-    total: cards.length,
-    truncated: cards.length > sorted.length,
-    cards: out,
+    blocked: listed.blocked,
+    total: listed.total,
+    truncated: listed.truncated,
+    ...(query ? { query: input.query!.trim() } : {}),
+    cards,
   };
 }
 

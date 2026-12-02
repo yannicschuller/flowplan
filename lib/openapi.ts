@@ -125,7 +125,7 @@ export const commandActionNames = [
   "citation.import", "citation.remove", "whiteboard.sync", "whiteboard.toRecords", "dashboard.save",
   "notebook.paper", "notebook.sheet.add", "notebook.sheet.duplicate", "notebook.sheet.delete", "notebook.sheet.move", "notebook.sheet.paper", "notebook.import", "notebook.attach", "notebook.detach",
   "notebook.pictures", "notebook.stickers", "notebook.sticker.save", "notebook.sticker.rename", "notebook.sticker.delete", "notebook.sticker.insert", "notebook.templates", "notebook.template.update", "notebook.template.delete",
-  "notebook.sheet.meta", "notebook.sheet.links", "notebook.outline", "notebook.outline.add", "notebook.sheets.duplicate", "notebook.sheets.delete",
+  "notebook.sheet.meta", "notebook.sheet.links", "notebook.sheet.tapes", "notebook.outline", "notebook.outline.add", "notebook.sheets.duplicate", "notebook.sheets.delete",
   "notebook.trash.restore", "notebook.sheets.transfer", "search.save", "search.delete",
   "collection.create", "collection.update", "collection.delete", "collection.restore", "collection.duplicate", "collection.reorder",
   "thread.create", "thread.reply", "thread.resolve", "thread.color", "thread.reanchor", "thread.edit", "thread.deleteMessage", "thread.react",
@@ -137,7 +137,7 @@ export const commandActionNames = [
   "form.update", "form.submit", "survey.save",
   "sprint.setup", "sprint.create", "sprint.update", "sprint.start", "sprint.complete", "sprint.delete", "sprint.points",
   // Flashcards (docs/specs/flashcards.md, lib/study.ts).
-  "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.due", "study.stats",
+  "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.custom", "study.occlusion.create", "study.due", "study.stats",
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
   "time.start", "time.stop", "time.add", "time.delete", "ticket.reply",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest",
@@ -288,9 +288,46 @@ export const commandActions: ActionDoc[] = [
     action: "study.cards",
     summary: "The cards of a deck with your own learning state",
     description:
-      "Read access is enough; your own state only. Every card you may study in the deck (with `viewId` the view's filters), suspended ones too, at most 5,000 (`truncated`): `rowId`, `sub`, `kind`, `front` and `back` as plain text (up to 160 characters), `state` (new, learning, review, relearning), `due` (a study day for a card in review, else ms; null for a new card), `interval` (days until due), `stability`, `difficulty`, `reps`, `lapses`, `suspended`, `buried` (until the next study day), `flag` (0 none, 1 red, 2 orange, 3 green, 4 blue) and `leech`.",
-    input: z.object({ action: z.literal("study.cards"), pageId: uuid, viewId: z.string().max(100).optional(), zone: z.string().max(100).optional() }),
+      "Read access is enough; your own state only. Every card you may study in the deck (with `viewId` the view's filters), suspended ones too, at most 5,000 (`truncated`): `rowId`, `sub`, `kind`, `front` and `back` as plain text (up to 160 characters), `state` (new, learning, review, relearning), `due` (a study day for a card in review, else ms; null for a new card), `interval` (days until due), `stability`, `difficulty`, `reps`, `lapses`, `suspended`, `buried` (until the next study day), `flag` (0 none, 1 red, 2 orange, 3 green, 4 blue), `leech`, `tags` (of the deck's tags property) and `dueIn` (days until due: 0 today, negative overdue; null for a new card). `query` (#814) keeps only the cards a search finds – terms separated by spaces, all must match, a leading `-` negates one, double quotes keep a phrase: words in the front or back, `is:new|learning|review|relearning|due|suspended|buried|flagged|leech`, `flag:0`–`flag:4`, `tag:name` (`tag:bio*` a prefix, `tag:none` untagged), `type:basic|cloze|typed|choice|occlusion`, `prop:due|ivl|lapses|reps|s|d` with `= != < <= > >=` and a number (e.g. `prop:lapses>=3 prop:s<10`); `total` still counts the whole deck.",
+    input: z.object({ action: z.literal("study.cards"), pageId: uuid, viewId: z.string().max(100).optional(), zone: z.string().max(100).optional(), query: z.string().max(500).optional() }),
     result: z.object({ pageId: uuid, day: z.string(), zone: z.string(), total: z.number(), truncated: z.boolean(), cards: z.array(z.object({}).passthrough()) }).passthrough(),
+  },
+  {
+    action: "study.custom",
+    summary: "The cards of a custom study session (forgotten, ahead, preview, cram)",
+    description:
+      "Read access is enough; your own state only, and nothing is written. `mode`: `forgotten` – cards you rated Again in the last `days` days (default 1); `ahead` – cards in review due in the next `days` days (default 1) that are not due yet; `preview` – new cards in the order added; `cram` – the cards a `query` finds (the search of study.cards; suspended cards only with `is:suspended`). Suspended and buried cards are left out (cram takes buried ones). At most `limit` cards (1–200, default 50), each with its content and `memory` as in study.queue. `custom.reschedule` says whether the session's ratings reschedule: `preview` and `cram` never do – keep their ratings on your side and send nothing, the learning state stays untouched; `forgotten` and `ahead` do unless you send `reschedule: false` – then send each rating with study.review as usual (it counts toward today's reviews; FSRS takes the real time since the last review into account).",
+    input: z.object({
+      action: z.literal("study.custom"),
+      pageId: uuid,
+      mode: z.enum(["forgotten", "ahead", "preview", "cram"]),
+      days: z.number().int().min(1).max(365).optional(),
+      limit: z.number().int().min(1).max(200).optional(),
+      query: z.string().max(500).optional(),
+      reschedule: z.boolean().optional(),
+      viewId: z.string().max(100).optional(),
+      zone: z.string().max(100).optional(),
+    }),
+    result: z
+      .object({ custom: z.object({ mode: z.string(), days: z.number(), reschedule: z.boolean(), query: z.string().optional() }), counts: z.object({}).passthrough(), total: z.number(), cards: z.array(z.object({}).passthrough()) })
+      .passthrough(),
+  },
+  {
+    action: "study.occlusion.create",
+    summary: "Add an image occlusion record to a deck (cards from a notebook's tape)",
+    description:
+      "Needs editor rights on the deck. Adds one record whose document holds the picture `fileId` (an image file of the deck's page, uploaded before with POST /api/upload) with `masks` over it (`[{ id, shape: \"rect\" | \"ellipse\" | \"polygon\", x, y, w, h, points?, group?, label? }]` in proportions 0–1, at most 100) – one image occlusion card per mask, `mode` hide-all (default) or hide-one. `title` goes into the first property when it is text. The deck must hold image occlusion records: type `occlusion` for all, or a card type property (its option for image occlusion, added by name when missing); else 409. Answers `deckId`, `title` and the number of `cards`.",
+    input: z.object({
+      action: z.literal("study.occlusion.create"),
+      pageId: uuid,
+      fileId: uuid,
+      masks: z.array(z.object({}).passthrough()).min(1).max(100),
+      mode: z.enum(["hide-all", "hide-one"]).optional(),
+      title: z.string().max(200).optional(),
+      alt: z.string().max(200).optional(),
+      timeZone: z.string().max(100).optional(),
+    }),
+    result: z.object({ deckId: uuid, title: z.string(), cards: z.number() }),
   },
   {
     action: "study.card",
@@ -1596,7 +1633,7 @@ export const commandActions: ActionDoc[] = [
     action: "notebook.sheet.add",
     summary: "Add sheets to a notebook page",
     description:
-      "Needs editor rights. Adds `count` (default 1) empty sheets after the sheet `after` (null or missing: at the end; `at` = start: before the first sheet), optionally with their own `paper` (template blank, lined-college, lined-wide, grid, dotted, cornell, music; size a4 or letter; orientation portrait or landscape; color light or dark). The ink of a sheet is read and written with GET/POST /api/pages/{id}/ink?surface={sheetId}. Other notebook actions: notebook.sheet.duplicate {sheetId}, notebook.sheet.delete {sheetId}, notebook.sheet.move {order}, notebook.sheet.paper {sheetIds, paper|null}, notebook.paper {paper, all?}, notebook.import {fileId (a PDF attached to the page), pages: [{width, height}] (at most 500), after? or at = start, replaceEmpty?, outline?: [{title, level, page, y?}] (the PDF's outline, at most 1000 items, joins the table of contents on the sheets made from its pages)} – each PDF page becomes a sheet with that page as background; notebook.attach {fileId (a PDF attached to the page)} keeps the PDF whole as an attachment beside the sheets (moved to the end when attached again, at most 50), notebook.detach {fileId} takes it off the list (the file stays). Organising: notebook.sheet.meta {sheetIds, title? (one sheet), bookmark?}, notebook.sheet.links {sheetId, links: [{id, x, y, w, h, label?, target: {sheet} | {page}}]}, notebook.outline {outline: [{id, sheet, title, level 0–2, y?}]} (the table of contents), notebook.outline.add {sheetId, title, level?, y?}, notebook.sheets.duplicate {sheetIds}, notebook.sheets.delete {sheetIds} (into the notebook's trash, kept 30 days; answers `trashed`), notebook.trash.restore {trashIds}, notebook.sheets.transfer {sheetIds, targetPageId, mode copy|move, after? or at = start} (editor rights on the target, and on the source to move). All answer with the notebook's paper, sheets (with title, bookmark, links where set), outline and attachments ([{id, name}]).",
+      "Needs editor rights. Adds `count` (default 1) empty sheets after the sheet `after` (null or missing: at the end; `at` = start: before the first sheet), optionally with their own `paper` (template blank, lined-college, lined-wide, grid, dotted, cornell, music; size a4 or letter; orientation portrait or landscape; color light or dark). The ink of a sheet is read and written with GET/POST /api/pages/{id}/ink?surface={sheetId}. Other notebook actions: notebook.sheet.duplicate {sheetId}, notebook.sheet.delete {sheetId}, notebook.sheet.move {order}, notebook.sheet.paper {sheetIds, paper|null}, notebook.paper {paper, all?}, notebook.import {fileId (a PDF attached to the page), pages: [{width, height}] (at most 500), after? or at = start, replaceEmpty?, outline?: [{title, level, page, y?}] (the PDF's outline, at most 1000 items, joins the table of contents on the sheets made from its pages)} – each PDF page becomes a sheet with that page as background; notebook.attach {fileId (a PDF attached to the page)} keeps the PDF whole as an attachment beside the sheets (moved to the end when attached again, at most 50), notebook.detach {fileId} takes it off the list (the file stays). Organising: notebook.sheet.meta {sheetIds, title? (one sheet), bookmark?}, notebook.sheet.links {sheetId, links: [{id, x, y, w, h, label?, target: {sheet} | {page}}]}, notebook.sheet.tapes {sheetId, tapes: [{id, x, y, w, h, color?}]} (tape strips covering parts of the sheet, at most 200; color blue, yellow, green, pink or grey; whether one is revealed is each viewer's own), notebook.outline {outline: [{id, sheet, title, level 0–2, y?}]} (the table of contents), notebook.outline.add {sheetId, title, level?, y?}, notebook.sheets.duplicate {sheetIds}, notebook.sheets.delete {sheetIds} (into the notebook's trash, kept 30 days; answers `trashed`), notebook.trash.restore {trashIds}, notebook.sheets.transfer {sheetIds, targetPageId, mode copy|move, after? or at = start} (editor rights on the target, and on the source to move). All answer with the notebook's paper, sheets (with title, bookmark, links, tapes where set), outline and attachments ([{id, name}]).",
     input: z.object({
       action: z.literal("notebook.sheet.add"),
       pageId: uuid,

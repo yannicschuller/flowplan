@@ -76,6 +76,13 @@
       "issues": [
         812
       ]
+    },
+    {
+      "de": "Benutzerdefiniert lernen: vergessene Karten wiederholen, vorausschauend lernen, neue Karten vorschauen oder pauken – Vorschau und Pauken ändern deinen Lernstand nie. Die Kartenliste sucht nach Lernstand (is:due, prop:lapses>2, tag:…) und sortiert danach. Neu im Notizbuch: Klebeband zum Abdecken.",
+      "en": "Custom study: review forgotten cards, review ahead, preview new cards or cram – preview and cram never change your learning state. The card list searches by learning state (is:due, prop:lapses>2, tag:…) and sorts by stability and more. New in notebooks: tape to cover parts, tap to reveal.",
+      "issues": [
+        814
+      ]
     }
   ],
   "improvements": [],

@@ -8,8 +8,11 @@
 // presenting with follow mode (notebook-presentation.tsx) organise it
 // (lib/notebook-organize.ts). Ink is saved as it is drawn
 // (components/ink/use-surface-sync.ts). Loaded on first use
-// (workspace-app.tsx), with the ink code.
+// (workspace-app.tsx), with the ink code. Tape (#814, sheet-tapes.tsx):
+// strips over the handwriting, tapped to reveal; their sheet can become
+// image occlusion flashcards (tape-cards.tsx).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   ArrowDown,
   ArrowUp,
@@ -23,7 +26,11 @@ import {
   Presentation,
   SquaresFour,
   ArrowCounterClockwise,
+  Bandaids,
+  Cards,
   DotsThree,
+  Eye,
+  EyeSlash,
   DotsThreeVertical,
   FileArrowDown,
   FilePdf,
@@ -77,7 +84,10 @@ import { CustomPaperSection, PaperImageLayer } from "./custom-paper";
 import { NotebookOverview, type OverviewActions } from "./notebook-overview";
 import { BookmarkRibbon, SheetPicture } from "./sheet-thumb";
 import { SheetLinks } from "./sheet-links";
+import { SheetTapes } from "./sheet-tapes";
 import { LinkDialog, TitleDialog, TransferDialog, TrashDialog } from "./notebook-dialogs";
+// "Lernkarten aus Klebeband" (#814): loaded when opened.
+const TapeCardsDialog = dynamic(() => import("./tape-cards").then((m) => m.TapeCardsDialog), { ssr: false });
 import { NotebookPresentation } from "./notebook-presentation";
 import { useNotebookLive } from "./use-notebook-live";
 import { NotebookAttachments, SheetSources } from "./notebook-attachments";
@@ -86,7 +96,7 @@ import { openPdfPanel } from "../pdf-viewer";
 import { clipFileName, pdfFileId, registerClipTarget, trackClipTarget, type PdfClip } from "@/lib/pdf-clip";
 import type { NotebookAttachment } from "@/lib/notebook";
 import { addOutlineHeading, NOTEBOOK_STRUCTURE_EVENT, type NotebookStructureEvent } from "./outline-api";
-import type { NotebookLink, NotebookLinkTarget, OutlineEntry } from "@/lib/notebook-organize-model";
+import { TAPE_COLORS, type NotebookLink, type NotebookLinkTarget, type NotebookTape, type OutlineEntry, type TapeColor } from "@/lib/notebook-organize-model";
 import { shortcutLetter } from "@/lib/keymap";
 
 export type { NotebookPayload };
@@ -119,6 +129,7 @@ export default function NotebookView({
   editable,
   onError,
   guest,
+  workspaceId,
 }: {
   pageId: string;
   // The signed-in member (none for a guest of an edit link).
@@ -131,6 +142,9 @@ export default function NotebookView({
   // sheets through the link; no uploads, paper templates, links, recordings,
   // presenting, exports or AI.
   guest?: ShareGuest;
+  // The notebook's workspace: its flashcard decks for "Lernkarten aus
+  // Klebeband" (#814).
+  workspaceId?: string;
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
@@ -154,7 +168,7 @@ export default function NotebookView({
   );
   const [paper, setPaper] = useState<Paper>(notebook.paper);
   const [sheets, setSheets] = useState<NotebookSheet[]>(() =>
-    notebook.sheets.map(({ id, position, paper: own, background, title, bookmark, links }) => ({ id, position, paper: own, background, title, bookmark, links })),
+    notebook.sheets.map(({ id, position, paper: own, background, title, bookmark, links, tapes }) => ({ id, position, paper: own, background, title, bookmark, links, tapes })),
   );
   const [outline, setOutline] = useState<OutlineEntry[]>(notebook.outline || []);
   // PDFs kept whole beside the sheets (#392), opened in the side panel.
@@ -429,6 +443,33 @@ export default function NotebookView({
       onError((e as Error).message);
     }
   };
+  // Tape (#814): the tool, its colour, the strips revealed (this viewer's
+  // own, never saved) and the sheet whose tapes become flashcards.
+  const [taping, setTaping] = useState(false),
+    [tapeColor, setTapeColor] = useState<TapeColor>("blue"),
+    [revealed, setRevealed] = useState<ReadonlySet<string>>(new Set()),
+    [tapeCards, setTapeCards] = useState<string | null>(null);
+  const saveTapes = async (sheetId: string, tapes: NotebookTape[]) => {
+    setSheets((list) => list.map((s) => (s.id === sheetId ? { ...s, tapes: tapes.length ? tapes : undefined } : s)));
+    await run({ action: "notebook.sheet.tapes", sheetId, tapes });
+  };
+  const toggleTape = (id: string) =>
+    setRevealed((open) => {
+      const next = new Set(open);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const hasTapes = sheets.some((s) => s.tapes?.length);
+  const revealAll = (on: boolean) => setRevealed(on ? new Set(sheets.flatMap((s) => (s.tapes || []).map((tape) => tape.id))) : new Set());
+  useEffect(() => {
+    if (!taping) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !(e.target as HTMLElement | null)?.closest?.("input, textarea, [contenteditable='true'], [role='dialog']")) setTaping(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [taping]);
   // Links on a sheet.
   const [linking, setLinking] = useState<{ sheet: string; link: NotebookLink | null } | null>(null);
   const saveLinks = async (sheetId: string, links: NotebookLink[]) => {
@@ -955,6 +996,18 @@ export default function NotebookView({
               <Rows size={18} />
             </button>
           )}
+          {canEdit && member && (
+            <button
+              type="button"
+              className={`icon-button${taping ? " active" : ""}`}
+              aria-pressed={taping}
+              aria-label={t("Klebeband", "Tape")}
+              title={t("Klebeband: Teile des Blatts abdecken, antippen zum Aufdecken", "Tape: cover parts of the sheet, tap to reveal")}
+              onClick={() => setTaping((on) => !on)}
+            >
+              <Bandaids size={18} />
+            </button>
+          )}
           {audio.button}
           <div className="notebook-menu-anchor">
             <button
@@ -983,6 +1036,21 @@ export default function NotebookView({
                 <button type="button" role="menuitem" onClick={() => (setMenu(null), setOverview("outline"))}>
                   <ListBullets size={16} /> {t("Inhaltsverzeichnis", "Table of contents")}
                 </button>
+                {hasTapes && (
+                  <>
+                    <button type="button" role="menuitem" onClick={() => (setMenu(null), revealAll(true))}>
+                      <Eye size={16} /> {t("Klebeband: alles aufdecken", "Tape: reveal all")}
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => (setMenu(null), revealAll(false))}>
+                      <EyeSlash size={16} /> {t("Klebeband: alles verdecken", "Tape: cover all")}
+                    </button>
+                  </>
+                )}
+                {member && workspaceId && !!sheets.find((s) => s.id === current)?.tapes?.length && (
+                  <button type="button" role="menuitem" onClick={() => (setMenu(null), setTapeCards(current))}>
+                    <Cards size={16} /> {t("Lernkarten aus Klebeband …", "Flashcards from tape …")}
+                  </button>
+                )}
                 {canEdit && member && (
                   <button type="button" role="menuitem" onClick={() => (setMenu(null), setTrashOpen(true))}>
                     <ArrowCounterClockwise size={16} /> {t("Gelöschte Blätter …", "Deleted sheets …")}
@@ -1048,6 +1116,33 @@ export default function NotebookView({
           canEdit={canEdit}
           onDetach={(fileId) => void run({ action: "notebook.detach", fileId })}
         />
+      )}
+      {taping && canEdit && member && (
+        // The tape tool (#814): drag over a sheet to stick a strip.
+        <div className="notebook-tape-bar ink-ui" role="toolbar" aria-label={t("Klebeband", "Tape")}>
+          <span className="notebook-tape-hint">{t("Über das Blatt ziehen, um Klebeband aufzukleben. Antippen wählt einen Streifen aus.", "Drag over the sheet to stick tape. Tap a strip to select it.")}</span>
+          <span className="notebook-tape-colors" role="radiogroup" aria-label={t("Farbe des Klebebands", "Tape colour")}>
+            {TAPE_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={tapeColor === c}
+                className={`notebook-tape-swatch tape-${c}${tapeColor === c ? " is-chosen" : ""}`}
+                aria-label={{ blue: t("Blau", "Blue"), yellow: t("Gelb", "Yellow"), green: t("Grün", "Green"), pink: t("Rosa", "Pink"), grey: t("Grau", "Grey") }[c]}
+                onClick={() => setTapeColor(c)}
+              />
+            ))}
+          </span>
+          {member && workspaceId && !!sheets.find((s) => s.id === current)?.tapes?.length && (
+            <button type="button" className="button compact" onClick={() => setTapeCards(current)}>
+              <Cards size={16} aria-hidden /> {t("Lernkarten daraus …", "Flashcards from it …")}
+            </button>
+          )}
+          <button type="button" className="button compact primary" onClick={() => setTaping(false)}>
+            {t("Fertig", "Done")}
+          </button>
+        </div>
       )}
       <div className="notebook-body">
         {thumbs && (
@@ -1234,6 +1329,19 @@ export default function NotebookView({
                       onPlace={(place) => followPdf(sheet.background!.file, place)}
                     />
                   )}
+                  {(sheet.tapes?.length || (taping && canEdit && member)) && (
+                    <SheetTapes
+                      tapes={sheet.tapes || []}
+                      size={size}
+                      revealed={revealed}
+                      active={!canEdit || !member || editor.tool === "lasso" || editor.tool === "laser"}
+                      taping={taping && canEdit && member}
+                      color={tapeColor}
+                      sheetNumber={index + 1}
+                      onToggle={toggleTape}
+                      onChange={canEdit && member ? (tapes) => void saveTapes(sheet.id, tapes) : undefined}
+                    />
+                  )}
                   {sheet.links && (
                     <SheetLinks
                       links={sheet.links}
@@ -1377,6 +1485,38 @@ export default function NotebookView({
             : undefined
         }
       />
+      {tapeCards && workspaceId && (() => {
+        const sheet = sheets.find((s) => s.id === tapeCards);
+        const size = sizes.get(tapeCards);
+        if (!sheet?.tapes?.length || !size) return null;
+        const look = layouts.get(sheet.id);
+        return (
+          <TapeCardsDialog
+            workspaceId={workspaceId}
+            title={title || t("Notizbuch", "Notebook")}
+            sheetNumber={sheets.indexOf(sheet) + 1}
+            tapes={sheet.tapes}
+            size={size}
+            picture={async () =>
+              (await import("./tape-cards")).sheetPicture(
+                { size, layout: look?.layout ?? null, background: sheet.background, items: editor.doc.pages[sheet.id] || [], dark: !sheet.background && look?.paper.color === "dark" },
+                fileUrl,
+              )
+            }
+            onClose={() => setTapeCards(null)}
+            onDone={(answer) => {
+              setTapeCards(null);
+              setNotice({
+                text:
+                  answer.cards === 1
+                    ? t(`1 Lernkarte in „${answer.title}“ erstellt.`, `1 flashcard created in “${answer.title}”.`)
+                    : t(`${answer.cards} Lernkarten in „${answer.title}“ erstellt.`, `${answer.cards} flashcards created in “${answer.title}”.`),
+                action: { label: t("Stapel öffnen", "Open the deck"), run: () => (window.location.hash = `page=${answer.deckId}`) },
+              });
+            }}
+          />
+        );
+      })()}
       <TrashDialog open={trashOpen} pageId={pageId} onClose={() => setTrashOpen(false)} onRestore={restore} />
       {presentation && (!presentation.follow || followed) && (
         <NotebookPresentation

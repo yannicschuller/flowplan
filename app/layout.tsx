@@ -23,6 +23,7 @@ import "katex/dist/katex.min.css";
 import "./share-dialog.css";
 import "./notebook-panels.css";
 import "./notebook-text-style.css";
+import "./notebook-tape.css";
 import "./workspace-look.css";
 import "./link-rules.css";
 import "./print-options.css";

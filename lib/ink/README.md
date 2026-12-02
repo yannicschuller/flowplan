@@ -229,7 +229,9 @@ null) or before the first sheet (`at: "start"`), see `placeSheets`.
 Organising (page overview, `lib/notebook-organize.ts`, model and pure
 helpers in `lib/notebook-organize-model.ts`): `notebook.sheet.meta`
 (title, bookmark), `.sheet.links` (areas linking to a sheet or page – kept
-outside the ink, so older clients never drop them), `notebook.outline` /
+outside the ink, so older clients never drop them), `.sheet.tapes` (tape
+strips covering parts of a sheet, #814 – also outside the ink; whether one
+is revealed is each viewer's own, never stored), `notebook.outline` /
 `.outline.add` (table of contents), `.sheets.duplicate`, `.sheets.delete`
 (into `notebook_sheet_trash`, 30 days, with the ink), `.trash.restore`,
 `.sheets.transfer` (copy/move into another notebook). Presenting and
