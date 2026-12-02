@@ -1,4 +1,5 @@
 import { Node } from "@tiptap/core";
+import { blockIdOf } from "./block-ids";
 // The knowledge-base blocks (#807, lib/page-blocks.ts). The lists are drawn
 // by the editor and the read-only views (components/page-blocks-node.tsx)
 // for whoever reads the page; the stored HTML holds only the settings, so a
@@ -16,7 +17,7 @@ const atomBlock = (name: string, attribute: string, fallback: string) =>
       return { config: { default: fallback } };
     },
     parseHTML: () => [{ tag: `div[${attribute}]`, getAttrs: (element) => ({ config: (element as HTMLElement).getAttribute(attribute) || fallback }) }],
-    renderHTML: ({ node }) => ["div", { [attribute]: String(node.attrs.config ?? fallback), class: "page-list-block" }],
+    renderHTML: ({ node, HTMLAttributes }) => ["div", { ...blockIdOf(HTMLAttributes), [attribute]: String(node.attrs.config ?? fallback), class: "page-list-block" }],
   });
 export const TocBlock = atomBlock("tocBlock", "data-toc-block", "3");
 export const SubPagesBlock = atomBlock("subPages", "data-sub-pages", '{"depth":1,"sort":"tree"}');

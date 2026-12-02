@@ -89,6 +89,12 @@ export const withToggleIds = (html: string) => {
 
 // Schema part (server and editor): the attribute on every linkable block.
 // A block split in two (Enter) leaves the id with the first part.
+// Atom nodes that write their own attributes in renderHTML must carry the
+// block id along, or it is lost when the document is saved and block links
+// to them break.
+export const blockIdOf = (attributes: Record<string, unknown>): { "data-block-id"?: string } =>
+  validBlockId(attributes["data-block-id"]) ? { "data-block-id": attributes["data-block-id"] as string } : {};
+
 export const BlockIdAttribute = Extension.create({
   name: "blockIdAttribute",
   addGlobalAttributes() {

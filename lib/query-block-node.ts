@@ -1,4 +1,5 @@
 import { Node } from "@tiptap/core";
+import { blockIdOf } from "./block-ids";
 // The query block (#808, lib/query-block.ts): its configuration as JSON in
 // data-query-block; the results are drawn by the editor and the read-only
 // views (components/query-block-node.tsx) for whoever reads the page. The
@@ -12,5 +13,5 @@ export const QueryBlock = Node.create({
     return { config: { default: "" } };
   },
   parseHTML: () => [{ tag: "div[data-query-block]", getAttrs: (element) => ({ config: (element as HTMLElement).getAttribute("data-query-block") || "" }) }],
-  renderHTML: ({ node }) => ["div", { "data-query-block": String(node.attrs.config || ""), class: "query-block-placeholder" }],
+  renderHTML: ({ node, HTMLAttributes }) => ["div", { ...blockIdOf(HTMLAttributes), "data-query-block": String(node.attrs.config || ""), class: "query-block-placeholder" }],
 });
