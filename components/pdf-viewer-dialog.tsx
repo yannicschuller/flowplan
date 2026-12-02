@@ -10,6 +10,7 @@ import {
   DownloadSimple,
   FileArrowDown,
   FilePdf,
+  ListBullets,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
   PencilSimpleLine,
@@ -20,6 +21,8 @@ import { useInkShortcuts } from "./ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { useViewerDialog } from "./use-viewer-dialog";
+import { PdfOutlineList, PdfPageLinks, scrollToPlace, usePdfOutline } from "./pdf-links";
+import type { PdfPlace } from "@/lib/pdf-links";
 import { stepZoom } from "@/lib/pinch-zoom";
 import { usePinchZoom } from "./notebook/use-pinch-zoom";
 import { shortcutLetter } from "@/lib/keymap";
@@ -134,6 +137,11 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
   usePinchZoom({ scroller, content: pagesBox, sheetSelector: ".pdf-page-wrap", zoom, setZoom, limits: ZOOMS });
   const width = Math.round(fitWidth * zoom);
   const { annotated, exporting, pageInk } = ann;
+  // Links and contents (#813): a link jumps while not annotating (the pen
+  // takes the page then); the contents open beside the pages.
+  const outline = usePdfOutline(doc);
+  const [contents, setContents] = useState(false);
+  const go = (place: PdfPlace) => doc && void scrollToPlace(scroller.current, doc, place);
   return (
     <div className={`pdf-viewer${annotating ? " is-annotating" : ""}`} role="dialog" aria-modal="true" aria-label={title || "PDF"} ref={dialog} tabIndex={-1}>
       <header className="pdf-viewer-bar">
@@ -161,6 +169,18 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
             >
               <Cards size={18} />
               <span>{t("Lernkarten erstellen", "Create flashcards")}</span>
+            </button>
+          )}
+          {outline.length > 0 && (
+            <button
+              type="button"
+              className={`icon-button pdf-viewer-contents-toggle${contents ? " is-active" : ""}`}
+              aria-pressed={contents}
+              aria-label={t("Inhalt", "Contents")}
+              title={t("Inhaltsverzeichnis des PDFs", "The PDF's table of contents")}
+              onClick={() => setContents((on) => !on)}
+            >
+              <ListBullets size={18} />
             </button>
           )}
           <button type="button" className="icon-button" aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")} onClick={() => setZoom((z) => stepZoom(z, -1, ZOOMS.step, ZOOMS))}>
@@ -195,6 +215,21 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
       </header>
       {annotating && <AnnotateBar ann={ann} onDone={() => void finish()} />}
       <PdfNotice notice={notice} onDismiss={() => setNotice(null)} />
+      <div className="pdf-viewer-main">
+      {contents && outline.length > 0 && (
+        <div className="pdf-viewer-contents">
+          <PdfOutlineList
+            items={outline}
+            current={current}
+            label={t("Inhalt", "Contents")}
+            onPick={(item) => {
+              go(item);
+              // On a phone the list covers the pages: it closes.
+              if (window.matchMedia("(max-width: 700px)").matches) setContents(false);
+            }}
+          />
+        </div>
+      )}
       <div className="pdf-viewer-pages-area" ref={scroller} onScroll={onScroll}>
         {error ? (
           <p className="pdf-viewer-message" role="alert">
@@ -207,10 +242,19 @@ export default function PdfViewerDialog({ src, title, page: startPage, onClose }
         ) : (
           <div className="pdf-viewer-sheets" ref={pagesBox}>
             {Array.from({ length: doc.numPages }, (_, i) => (
-              <ViewerPage key={i} doc={doc} number={i + 1} width={width} ink={pageInk} placeholder={placeholder} />
+              <ViewerPage
+                key={i}
+                doc={doc}
+                number={i + 1}
+                width={width}
+                ink={pageInk}
+                placeholder={placeholder}
+                overlay={() => <PdfPageLinks doc={doc} page={i + 1} active={!annotating} onPlace={go} />}
+              />
             ))}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

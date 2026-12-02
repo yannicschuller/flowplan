@@ -49,6 +49,8 @@ import { PaperSvg, PdfBackground } from "./paper";
 import { PaperDialog, type PaperScope } from "./paper-dialog";
 import { takeNotebookImport } from "./pending-import";
 import { loadPdf } from "../pdf-viewer";
+import { SheetPdfLinks } from "../pdf-links";
+import { pdfOutline, pdfPageSheet, type PdfDocLike, type PdfPlace } from "@/lib/pdf-links";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { emptyInk, parseInk, type InkDoc } from "@/lib/ink/model";
 import { recognitionAvailable } from "@/lib/ink/recognition";
@@ -460,6 +462,12 @@ export default function NotebookView({
     else if (guest) window.location.href = `/share/${encodeURIComponent(guest.token)}/${target.page}`;
     else window.location.hash = `page=${target.page}`;
   };
+  // A link on a PDF page (#813): to the sheet made from the page it names
+  // (lib/pdf-links.ts pdfPageSheet), at the height it names.
+  const followPdf = (file: string, place: PdfPlace) => {
+    const target = pdfPageSheet(sheetsRef.current, file, place.page);
+    if (target) show(target, true, place.y || 0);
+  };
   const sheetName = useCallback(
     (sid: string) => {
       const i = sheetsRef.current.findIndex((s) => s.id === sid);
@@ -568,8 +576,10 @@ export default function NotebookView({
           const viewport = (await doc.getPage(i)).getViewport({ scale: 1 });
           pages.push({ width: viewport.width, height: viewport.height });
         }
+        // The PDF's outline joins the notebook's contents (#813).
+        const outline = (await pdfOutline(doc as unknown as PdfDocLike).catch(() => [])).filter((item) => item.page <= count);
         setBusy(t("Blätter werden angelegt …", "Adding sheets …"));
-        const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true });
+        const answer = await run({ action: "notebook.import", fileId: uploaded.id, pages, ...place, replaceEmpty: true, ...(outline.length ? { outline } : {}) });
         if (answer && doc.numPages > count)
           setNotice({ text: t(`Nur die ersten ${count} von ${doc.numPages} Seiten wurden übernommen.`, `Only the first ${count} of ${doc.numPages} pages were taken over.`) });
         const first = answer?.created?.[0];
@@ -1211,6 +1221,19 @@ export default function NotebookView({
                     label={t(`Handschrift auf Blatt ${index + 1}`, `Handwriting on sheet ${index + 1}`)}
                   />
                   <SheetSources items={editor.doc.pages[sheet.id]} size={size} fileUrl={fileUrl} />
+                  {sheet.background && (
+                    // The PDF's own links (#813): they take taps when no
+                    // writing tool is in hand – for who only reads, and
+                    // with the lasso or the laser pointer – like the link
+                    // areas below; never while the pen or the eraser writes.
+                    <SheetPdfLinks
+                      src={fileUrl(sheet.background.file)}
+                      page={sheet.background.page}
+                      active={!canEdit || editor.tool === "lasso" || editor.tool === "laser"}
+                      reachable={(p) => !!pdfPageSheet(sheets, sheet.background!.file, p)}
+                      onPlace={(place) => followPdf(sheet.background!.file, place)}
+                    />
+                  )}
                   {sheet.links && (
                     <SheetLinks
                       links={sheet.links}

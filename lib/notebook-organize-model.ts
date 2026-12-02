@@ -128,6 +128,38 @@ export function outlineInsert(outline: OutlineEntry[], entry: OutlineEntry, orde
   });
   return [...outline.slice(0, position), entry, ...outline.slice(position)];
 }
+// The outline of an imported PDF (lib/pdf-links.ts pdfOutline, #813) into
+// the contents: each item on the sheet made from its page (`sheets[page -
+// 1]`, the sheets the import created), placed among the entries there
+// already in sheet order (outlineInsert). Items of pages that were not
+// imported, and those the contents have already (same sheet, same title),
+// are left out; levels deeper than the contents have are cut to its last.
+export function mergePdfOutline(
+  outline: OutlineEntry[],
+  items: unknown,
+  sheets: string[],
+  order: string[],
+  newId: () => string,
+): OutlineEntry[] {
+  if (!Array.isArray(items)) return outline;
+  const key = (sheet: string, title: string) => `${sheet}\n${searchKey(title)}`;
+  const known = new Set(outline.map((e) => key(e.sheet, e.title)));
+  let next = outline;
+  for (const raw of items.slice(0, MAX_OUTLINE)) {
+    if (next.length >= MAX_OUTLINE) break;
+    const item = raw as { title?: unknown; level?: unknown; page?: unknown; y?: unknown } | null;
+    if (!item || typeof item !== "object") continue;
+    const page = item.page;
+    if (typeof page !== "number" || !Number.isInteger(page) || page < 1 || page > sheets.length) continue;
+    const title = cleanTitle(item.title, OUTLINE_TITLE_MAX);
+    if (!title || known.has(key(sheets[page - 1], title))) continue;
+    known.add(key(sheets[page - 1], title));
+    const level = typeof item.level === "number" && Number.isFinite(item.level) ? Math.max(0, Math.min(OUTLINE_LEVELS - 1, Math.round(item.level))) : 0;
+    const y = typeof item.y === "number" && Number.isFinite(item.y) && item.y > 0 && item.y <= 20000 ? round(item.y) : undefined;
+    next = outlineInsert(next, { id: newId(), sheet: sheets[page - 1], title, level, ...(y !== undefined ? { y } : {}) }, order);
+  }
+  return cleanOutline(next);
+}
 // An entry with the entries nested below it: [start, end).
 function branch(outline: OutlineEntry[], index: number): [number, number] {
   let end = index + 1;
