@@ -50,6 +50,7 @@
     "components/page-activity.tsx",
     "components/page-comment.tsx",
     "components/pdf-annotations.tsx",
+    "components/pdf-links.tsx",
     "components/pdf-viewer-dialog.tsx",
     "components/presentation.tsx",
     "components/public-calendar-grid.tsx",

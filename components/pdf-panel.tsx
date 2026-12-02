@@ -16,6 +16,7 @@ import {
   DownloadSimple,
   FilePdf,
   Lasso,
+  ListBullets,
   MagnifyingGlassMinus,
   MagnifyingGlassPlus,
   PencilSimpleLine,
@@ -28,6 +29,8 @@ import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
 import { loadPdf, openPdf, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { usePinchZoom } from "./notebook/use-pinch-zoom";
+import { PdfOutlineList, PdfPageLinks, scrollToPlace, usePdfOutline } from "./pdf-links";
+import type { PdfPlace } from "@/lib/pdf-links";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import { stepZoom } from "@/lib/pinch-zoom";
 import { CLIP_TYPE, clipScale, clipTarget, lassoRegion, onClipTargets, putClip, type LassoPoint, type PdfClip } from "@/lib/pdf-clip";
@@ -253,6 +256,11 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
   const onScroll = useCallback(() => setCurrent(currentPageOf(scroller.current)), []);
   usePinchZoom({ scroller, content: pagesBox, sheetSelector: ".pdf-page-wrap", zoom, setZoom, limits: ZOOMS });
   const width = Math.round(fitWidth * zoom);
+  // Links and contents (#813): links jump in "read" mode only – with the
+  // pen or the lasso in hand the page takes them.
+  const outline = usePdfOutline(doc);
+  const [contents, setContents] = useState(false);
+  const go = (place: PdfPlace) => doc && void scrollToPlace(scroller.current, doc, place);
 
   // The lasso's region and its picture.
   const [region, setRegion] = useState<Region | null>(null);
@@ -315,6 +323,12 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
         <Lasso size={15} />
         {t("Bereich", "Region")}
       </button>
+      {outline.length > 0 && (
+        <button type="button" className={`chip${contents ? " active" : ""}`} aria-pressed={contents} onClick={() => setContents((on) => !on)} title={t("Inhaltsverzeichnis des PDFs", "The PDF's table of contents")}>
+          <ListBullets size={15} />
+          {t("Inhalt", "Contents")}
+        </button>
+      )}
       {doc && <span className="pdf-panel-page">{t(`S. ${current}/${doc.numPages}`, `p. ${current}/${doc.numPages}`)}</span>}
       <span className="pdf-panel-zoom">
         <button type="button" className="icon-button" aria-label={t("Verkleinern", "Zoom out")} title={t("Verkleinern", "Zoom out")} onClick={() => setZoom((z) => stepZoom(z, -1, ZOOMS.step, ZOOMS))}>
@@ -340,6 +354,12 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
         </p>
       )}
       <PdfNotice notice={notice} onDismiss={() => setNotice(null)} />
+      <div className="pdf-panel-main">
+      {contents && outline.length > 0 && (
+        <div className="pdf-viewer-contents">
+          <PdfOutlineList items={outline} current={current} label={t("Inhalt", "Contents")} onPick={(item) => (go(item), setContents(false))} />
+        </div>
+      )}
       <div className="pdf-panel-pages" ref={scroller} onScroll={onScroll} aria-busy={inserting || undefined}>
         {error ? (
           <p className="pdf-viewer-message" role="alert">
@@ -361,6 +381,7 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
                 ink={ann.pageInk}
                 overlay={(size) => (
                   <>
+                    <PdfPageLinks doc={doc} page={i + 1} active={mode === "read"} onPlace={go} />
                     {mode === "clip" && <LassoLayer page={i + 1} size={size} onRegion={setRegion} />}
                     {region?.page === i + 1 && (
                       <RegionFrame region={region} clip={clip} canInsert={canInsert && !inserting} onInsert={() => void insert()} onCancel={() => setRegion(null)} />
@@ -371,6 +392,7 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
             ))}
           </div>
         )}
+      </div>
       </div>
     </div>
   );

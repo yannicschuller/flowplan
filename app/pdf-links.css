@@ -1,0 +1,159 @@
+/* Links and the outline of a PDF (#813, components/pdf-links.tsx): loaded
+   with the PDF viewer, the PDF side panel and the notebook view. */
+
+/* The link areas of a page: transparent, placed from the annotations'
+   rectangles (--pdf-link-*, set from script). They take taps only while
+   active – no pen in hand – and leave the page to the ink otherwise. */
+.pdf-links,
+.pdf-links-anchor {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.pdf-link {
+  position: absolute;
+  left: var(--pdf-link-x);
+  top: var(--pdf-link-y);
+  width: var(--pdf-link-w);
+  height: var(--pdf-link-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: none;
+}
+.pdf-links.is-active .pdf-link {
+  pointer-events: auto;
+}
+.pdf-links.is-active .pdf-link:hover {
+  background: color-mix(in srgb, var(--blue) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+.pdf-link:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+
+/* "Link öffnen: example.com?" – over everything, the viewer too. */
+.pdf-link-question-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-viewer) + 10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, #000 45%, transparent);
+}
+.pdf-link-question {
+  width: min(440px, 100%);
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 12px 40px #0005;
+  line-height: 1.45;
+}
+.pdf-link-question-text {
+  margin: 0 0 6px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.pdf-link-question-url {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pdf-link-question .modal-actions > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+
+/* The contents: a list beside the pages, over them on narrow screens. */
+.pdf-viewer-main,
+.pdf-panel-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.pdf-viewer-main > .pdf-viewer-pages-area,
+.pdf-panel-main > .pdf-panel-pages {
+  min-width: 0;
+}
+.pdf-viewer-contents {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  width: min(320px, calc(100% - 48px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 4px 0 18px #0003;
+}
+.pdf-viewer-contents-toggle.is-active {
+  background: #ffffff24;
+}
+.pdf-outline ul {
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+}
+.pdf-outline button {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.pdf-outline button:hover {
+  background: var(--hover);
+}
+.pdf-outline button[aria-current] {
+  background: var(--surface);
+  font-weight: 600;
+}
+.pdf-outline-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pdf-outline-page {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pdf-outline-item.level-0 > button {
+  font-weight: 600;
+}
+.pdf-outline-item.level-1 > button {
+  padding-left: 28px;
+}
+.pdf-outline-item.level-2 > button {
+  padding-left: 42px;
+}
+.pdf-outline-item.level-3 > button {
+  padding-left: 56px;
+}
+.pdf-outline-item.level-4 > button,
+.pdf-outline-item.level-5 > button {
+  padding-left: 70px;
+}

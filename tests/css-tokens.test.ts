@@ -40,6 +40,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/comment-margin.tsx", ["--card-top", "--margin-extent"], "the comment cards' positions"],
   ["lib/image-view-dom.ts", ["--fp-view-x", "--fp-view-y", "--fp-view-w", "--fp-view-h", "--fp-view-rotate", "--fp-view-sx", "--fp-view-sy", "--fp-view-aspect", "--fp-view-width"], "a cropped or turned picture's placement (#804)"],
   ["components/cover-frame.tsx", ["--fp-cover-y"], "a cropped cover's vertical position (#804)"],
+  ["components/pdf-links.tsx", ["--pdf-link-x", "--pdf-link-y", "--pdf-link-w", "--pdf-link-h"], "a PDF link's area on its page (#813)"],
   ["components/comment-popover.tsx", ["--comment-sheet-room", "--popover-left", "--popover-top", "--popover-max-height", "--sheet-bottom", "--sheet-height"], "the comment popover and sheet"],
   ["components/code-block-static.ts", ["--code-collapsed-lines", "--code-gutter"], "a code block's line count and gutter"],
   ["components/contacts.tsx", ["--contact-hue"], "a contact's hue by name"],

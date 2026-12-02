@@ -48,7 +48,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "notebook") =>
   ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
-type Sheets = { sheets: { id: string; position: number; paper: Record<string, string>; background: unknown }[]; created?: string[] };
+type Sheets = { sheets: { id: string; position: number; paper: Record<string, string>; background: unknown }[]; created?: string[]; outline?: unknown[] };
 const nb = async (user: Identity, data: Record<string, unknown>) => (await command(user, data)) as Sheets;
 const pen = (n: number, extra: Partial<{ color: string }> = {}) => ({
   id: `s${n}`,
@@ -364,6 +364,47 @@ test("PDF import: each page becomes a sheet with that page as background", async
   await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: image, pages: [{ width: 1, height: 1 }] }), { status: 400 });
   await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: id(), pages: [{ width: 612, height: 792 }] }), { status: 404 });
   await assert.rejects(async () => await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: [] }));
+});
+
+test("PDF import: the PDF's outline joins the contents on the sheets of its pages (#813)", async () => {
+  const pid = await create("Lehrbuch");
+  const fid = id();
+  await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pid, "Lehrbuch.pdf", "application/pdf", 10, owner.id);
+  const size = { width: 612, height: 792 };
+  const result = await nb(owner, {
+    action: "notebook.import",
+    pageId: pid,
+    fileId: fid,
+    pages: [size, size, size],
+    replaceEmpty: true,
+    outline: [
+      { title: "Kapitel 1", level: 0, page: 1 },
+      { title: "Abschnitt 1.1", level: 1, page: 2, y: 400 },
+      { title: "Kapitel 2", level: 0, page: 3 },
+      // Pages that were not imported, and nonsense, are left out.
+      { title: "Anhang", level: 0, page: 9 },
+      { title: "<b>x</b>", level: "x", page: "2" },
+    ],
+  });
+  const sheets = result.sheets.map((s) => s.id);
+  assert.deepEqual(
+    (result.outline as { sheet: string; title: string; level: number; y?: number }[]).map((e) => [sheets.indexOf(e.sheet), e.title, e.level, e.y]),
+    [
+      [0, "Kapitel 1", 0, undefined],
+      [1, "Abschnitt 1.1", 1, 400],
+      [2, "Kapitel 2", 0, undefined],
+    ],
+  );
+  // A second import of the same PDF before them: its entries go first, the
+  // contents follow the sheets.
+  const front = await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, at: "start", pages: [size], outline: [{ title: "Titelseite", level: 0, page: 1 }] });
+  assert.deepEqual(
+    (front.outline as { title: string }[]).map((e) => e.title),
+    ["Titelseite", "Kapitel 1", "Abschnitt 1.1", "Kapitel 2"],
+  );
+  // A broken outline does not fail the import.
+  const broken = await nb(owner, { action: "notebook.import", pageId: pid, fileId: fid, pages: [size], outline: "kaputt" });
+  assert.equal(broken.sheets.length, 5);
 });
 
 test("inserting a PDF into a notebook: before the first sheet, after any sheet, at the end", async () => {

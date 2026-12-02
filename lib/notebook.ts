@@ -25,7 +25,7 @@ import { isPdfFile } from "./ink-store";
 import type { Identity, Page } from "./types";
 import { forEachAsync } from "./each-async";
 import { copyRecordings, recordingsArchive, recordingsArchiveSchema, restoreRecordings } from "./notebook-audio";
-import { cleanLinks, cleanOutline, cleanTitle, parseLinks, parseOutline, type NotebookLink, type OutlineEntry } from "./notebook-organize-model";
+import { cleanLinks, cleanOutline, cleanTitle, mergePdfOutline, parseLinks, parseOutline, type NotebookLink, type OutlineEntry } from "./notebook-organize-model";
 import { organizeCommand, ORGANIZE_ACTIONS, trashSheets } from "./notebook-organize";
 
 export { MAX_SHEETS, MAX_IMPORT_PAGES };
@@ -312,6 +312,14 @@ export async function notebookCommand(user: Identity, page: Page, action: string
         ids = ids.filter((x) => x !== sheets[0].id);
       }
       await writeOrder(page.id, ids);
+      // The PDF's outline (#813, read in the browser: lib/pdf-links.ts
+      // pdfOutline – [{title, level, page, y?}]) joins the contents, each
+      // item on the sheet made from its page; a broken list is left out.
+      if (Array.isArray(b.outline) && b.outline.length) {
+        const current = await notebookOutline(page.id);
+        const merged = mergePdfOutline(current, b.outline, created, ids, id);
+        if (merged.length !== current.length) await writeOutline(page.id, merged);
+      }
       result.created = created;
       break;
     }
