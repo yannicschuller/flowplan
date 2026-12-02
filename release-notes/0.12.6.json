@@ -69,6 +69,13 @@
       "issues": [
         809
       ]
+    },
+    {
+      "de": "Handschriftliche Lernkarten: Auch Einträge können jetzt Zeichnungen im Dokument haben – Vorder- oder Rückseite einer Karte darf Handschrift sein, im Fokusmodus als Bild. Dazu ein Notizzettel über der Karte (S): mit Stift oder Finger schreiben, etwa Kanji oder Rechnungen; die nächste Karte ist leer.",
+      "en": "Handwritten flashcards: records can now hold drawing blocks in their document, so a card's front or back can be handwriting, shown as a picture in focus mode. Plus a scratchpad over the card (S): write with a pen or finger – Kanji, maths – and it is blank again with the next card.",
+      "issues": [
+        812
+      ]
     }
   ],
   "improvements": [],

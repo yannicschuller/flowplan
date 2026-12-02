@@ -27,6 +27,7 @@ export function ReadOnlyDocument({
   linkPages,
   embedDepth = 0,
   embedChain,
+  rowId,
 }: {
   // Inside a live embed (#809, components/page-embed-view.tsx): how deep,
   // and the pages it is shown inside – for the embeds in this HTML.
@@ -43,6 +44,8 @@ export function ReadOnlyDocument({
   shareToken?: string;
   // In the app: the page, for the workspace's block extensions.
   pageId?: string;
+  // A record's document (#812): its drawing blocks are the record's.
+  rowId?: string;
   title?: string;
 }) {
   const t = useT();
@@ -224,8 +227,12 @@ export function ReadOnlyDocument({
               if (data?.svg && !unmounted) element.innerHTML = data.svg.replace("<svg ", '<svg class="ink-block-picture" ');
               continue;
             }
-            const r = await fetch(`/api/pages/${pageId}/ink?surface=${block}`);
-            if (!r.ok || unmounted) continue;
+            const r = await fetch(`/api/pages/${pageId}/ink?surface=${block}${rowId ? `&row=${encodeURIComponent(rowId)}` : ""}`);
+            if (!r.ok || unmounted) {
+              // Offline or not readable: where the drawing would be.
+              if (!unmounted) element.textContent = t("Handschrift", "Handwriting");
+              continue;
+            }
             const state = (await r.json()) as { doc: unknown };
             const [{ inkSvg }, { parseInk }, paper, { drawBlockPaper }] = await Promise.all([
               import("@/lib/ink/svg"),
@@ -276,7 +283,7 @@ export function ReadOnlyDocument({
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };
-  }, [html, shareToken, pageId, title, captionNumbers, linkPages, embedDepth, embedChain]);
+  }, [html, shareToken, pageId, rowId, title, captionNumbers, linkPages, embedDepth, embedChain]);
   return (
     <div
       ref={ref}

@@ -12,10 +12,20 @@
 // The ink of a drawing block lives here, not in the document's Yjs state:
 // a document stays small, a stroke is one request, and concurrent strokes
 // merge by id instead of one whole attribute replacing the other.
+//
+// Record documents (#812): a drawing block in a record's document is a
+// surface of the database page with the record in `row_id`. It is read and
+// written only through that record (`row`: requireRow, so record
+// permissions hold), a surface stays with the record that saved it first,
+// and the limits are those of a document (MAX_SURFACES per record). A
+// record whose document names a surface of another record (a copy made on
+// the server, a template) gets that ink as a copy to save under a new id
+// (`taken`), if this person may read the other record.
 import { all, audit, lockFor, one, run, transaction, nowText } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
+import { requireRow } from "./row-documents";
 import { isEncryptedPage } from "./e2ee-server";
 import { emptyInk, INK_LIMITS, inkItemCount, inkText, mapInkFiles, parseInk, serializeInk, type InkDoc, type InkItem } from "./ink/model";
 import { keepShapes, mergeInk } from "./ink/merge";
@@ -31,7 +41,7 @@ const SURFACE = /^[\w-]{1,40}$/;
 // Pages with surfaces: notebooks (sheets) and documents (drawing blocks).
 const KINDS = new Set(["notebook", "document", "journal"]);
 
-type InkRow = { data: string; version: number; updated_by: string | null; updated_at: number; recognized: string };
+type InkRow = { data: string; version: number; updated_by: string | null; updated_at: number; recognized: string; row_id: string };
 export type PageInkState = {
   doc: InkDoc;
   version: number;
@@ -41,7 +51,19 @@ export type PageInkState = {
   recognized: string;
   // The ink came from the block it was copied from (not saved here yet).
   copied?: boolean;
+  // The surface belongs to another record of the database: the block
+  // takes a new id (with this ink as its copy) before it is drawn on.
+  taken?: boolean;
 };
+// Where a surface lives: the page, and for a record document its record
+// ('' for the page's own surfaces).
+type InkScope = { page: Page; row: string };
+const ROW = /^[0-9a-f-]{36}$/i;
+export function checkRow(row: unknown): string {
+  if (row === undefined || row === null || row === "") return "";
+  if (typeof row !== "string" || !ROW.test(row)) throw new HttpError(400, "Ungültiger Eintrag.");
+  return row;
+}
 
 const userName = async (userId: string | null) => (userId ? ((await one<{ name: string }>("SELECT name FROM users WHERE id=?", userId))?.name ?? null) : null);
 export function checkSurface(surface: unknown): string {
@@ -53,6 +75,27 @@ async function inkPage(user: Identity, pageId: string): Promise<Page> {
   await requireUnlocked(user, page);
   if (!KINDS.has(page.kind)) throw new HttpError(400, "Diese Seite hat keine Handschrift.");
   return page;
+}
+// A page's surfaces, or (with `row`) a record document's: the record must
+// be readable (writable with `write`) for this person.
+async function inkScope(user: Identity, pageId: string, row: string, write = false): Promise<InkScope> {
+  if (!row) {
+    const page = await inkPage(user, pageId);
+    if (write) await requirePage(user, page.id, true);
+    return { page, row: "" };
+  }
+  const { page } = await requireRow(user, pageId, row, write);
+  return { page, row };
+}
+async function mayEditScope(user: Identity, scope: InkScope) {
+  if (!scope.row) return await mayEditInk(user, scope.page);
+  if (scope.page.locked || (await isEncryptedPage(scope.page)) || user.apiScope === "read") return false;
+  try {
+    await requireRow(user, scope.page.id, scope.row, true);
+    return true;
+  } catch {
+    return false;
+  }
 }
 export async function mayEditInk(user: Identity, page: Page) {
   if (page.locked || await isEncryptedPage(page) || user.apiScope === "read") return false;
@@ -69,7 +112,9 @@ async function requireSurface(page: Page, surface: string) {
     throw new HttpError(404, "Blatt nicht gefunden.");
 }
 const stored = async (pageId: string, surface: string) =>
-  await one<InkRow>("SELECT data,version,updated_by,updated_at,recognized FROM page_ink WHERE page_id=? AND surface=?", pageId, surface);
+  await one<InkRow>("SELECT data,version,updated_by,updated_at,recognized,row_id FROM page_ink WHERE page_id=? AND surface=?", pageId, surface);
+// A stored surface of another record (or of the page, asked for a record).
+const takenBy = (row: InkRow | undefined | null, scope: string) => !!row && (row.row_id || "") !== scope;
 // Only the surface's own page key is kept.
 function surfaceDoc(doc: InkDoc, surface: string): InkDoc {
   const out = emptyInk();
@@ -95,33 +140,50 @@ async function state(page: Page, surface: string, canEdit: boolean): Promise<Pag
 
 // `from` ("pageId/surface"): a copied drawing block that has no ink of its
 // own yet shows the ink of its source, if this person may read that page.
-export async function readPageInk(user: Identity, pageId: string, surface: string, from?: string | null): Promise<PageInkState> {
-  const page = await inkPage(user, pageId);
+// `row`: a drawing block of that record's document.
+export async function readPageInk(user: Identity, pageId: string, surface: string, from?: string | null, row = ""): Promise<PageInkState> {
+  const scope = await inkScope(user, pageId, checkRow(row));
+  const { page } = scope;
   checkSurface(surface);
   if (await isEncryptedPage(page)) return { doc: emptyInk(), version: 0, canEdit: false, updatedAt: null, updatedBy: null, recognized: "" };
-  const result = await state(page, surface, await mayEditInk(user, page));
-  if (result.version || !from || page.kind === "notebook") return result;
+  const canEdit = await mayEditScope(user, scope);
+  const current = await stored(page.id, surface);
+  // Another record's surface: never its state, at most a copy of its ink.
+  const taken = takenBy(current, scope.row);
+  const result: PageInkState = taken
+    ? { doc: emptyInk(), version: 0, canEdit, updatedAt: null, updatedBy: null, recognized: "", taken: true }
+    : await state(page, surface, canEdit);
+  const source = taken ? `${page.id}/${surface}` : from;
+  if (result.version || !source || page.kind === "notebook") return result;
+  const items = await sourceItems(user, source);
+  if (!items) return result;
+  const doc = emptyInk();
+  if (items.length) doc.pages[surface] = items;
+  return { ...result, doc, copied: true };
+}
+// The ink of a block another one was copied from ("pageId/surface"), if
+// this person may read it (a record's surface: through its record).
+async function sourceItems(user: Identity, from: string): Promise<InkItem[] | null> {
   const [sourcePage, sourceSurface] = String(from).split("/");
   try {
-    const source = await inkPage(user, sourcePage);
-    if (await isEncryptedPage(source)) return result;
-    const row = await stored(source.id, checkSurface(sourceSurface));
-    if (!row) return result;
-    const items = parseInk(row.data).pages[sourceSurface] || [];
-    const doc = emptyInk();
-    if (items.length) doc.pages[surface] = items;
-    return { ...result, doc, copied: true };
+    checkSurface(sourceSurface);
+    if (!ROW.test(sourcePage || "")) return null;
+    const row = await stored(sourcePage, sourceSurface);
+    if (!row) return null;
+    const source = await inkScope(user, sourcePage, row.row_id || "");
+    if (await isEncryptedPage(source.page)) return null;
+    return parseInk(row.data).pages[sourceSurface] || [];
   } catch {
-    return result;
+    return null;
   }
 }
 
 // The versions of all surfaces of a page (for following changes of others).
-export async function pageInkVersions(user: Identity, pageId: string): Promise<Record<string, number>> {
-  const page = await inkPage(user, pageId);
+export async function pageInkVersions(user: Identity, pageId: string, row = ""): Promise<Record<string, number>> {
+  const { page, row: scope } = await inkScope(user, pageId, checkRow(row));
   if (await isEncryptedPage(page)) return {};
   return Object.fromEntries(
-    (await all<{ surface: string; version: number }>("SELECT surface,version FROM page_ink WHERE page_id=?", page.id)).map((r) => [r.surface, r.version]),
+    (await all<{ surface: string; version: number }>("SELECT surface,version FROM page_ink WHERE page_id=? AND row_id=?", page.id, scope)).map((r) => [r.surface, r.version]),
   );
 }
 
@@ -162,17 +224,16 @@ export type SavePageInkResult = {
   // The merged ink when someone saved in between.
   doc?: InkDoc;
 };
-export async function savePageInk(user: Identity, pageId: string, surface: string, input: unknown, now = Date.now()): Promise<SavePageInkResult> {
+export async function savePageInk(user: Identity, pageId: string, surface: string, input: unknown, now = Date.now(), row = ""): Promise<SavePageInkResult> {
   const body = (input && typeof input === "object" ? input : {}) as { base?: unknown; doc?: unknown; recognized?: unknown; knows?: unknown };
   const base = Number(body.base);
   if (!Number.isInteger(base) || base < 0 || !body.doc || typeof body.doc !== "object") throw new HttpError(400, "Ungültige Eingabe.");
   checkSurface(surface);
-  const page = await inkPage(user, pageId);
+  const { page, row: scope } = await inkScope(user, pageId, checkRow(row), true);
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
-  await requirePage(user, page.id, true);
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
-  return await writePageInk(page, surface, body, { id: user.id, user }, now);
+  return await writePageInk(page, surface, body, { id: user.id, user }, now, scope);
 }
 // Who saves: a person, or a guest of an edit link (lib/share-canvas.ts, #280:
 // no account, `id` null). `files`: the pictures a guest may place – only
@@ -185,6 +246,7 @@ export async function writePageInk(
   body: { base?: unknown; doc?: unknown; recognized?: unknown; knows?: unknown },
   writer: InkWriter,
   now = Date.now(),
+  row = "",
 ): Promise<SavePageInkResult> {
   const knows = Array.isArray(body.knows) ? body.knows.filter((k): k is string => typeof k === "string") : [];
   const base = Number(body.base);
@@ -197,8 +259,10 @@ export async function writePageInk(
     // Drawings of one page are added one at a time (count, then insert).
     await lockFor(`page-ink:${page.id}`);
     const current = await stored(page.id, surface);
+    if (takenBy(current, row)) throw new HttpError(409, "Diese Zeichnung gehört zu einem anderen Eintrag.");
+    // A document's limit, per record for record documents.
     if (!current && page.kind !== "notebook") {
-      const count = (await one<{ n: number }>("SELECT COUNT(*) n FROM page_ink WHERE page_id=?", page.id))?.n ?? 0;
+      const count = (await one<{ n: number }>("SELECT COUNT(*) n FROM page_ink WHERE page_id=? AND row_id=?", page.id, row))?.n ?? 0;
       if (count >= MAX_SURFACES) throw new HttpError(413, "Zu viele Zeichnungen auf dieser Seite.");
     }
     // Strokes saved back unchanged by a version without shapes keep theirs.
@@ -239,7 +303,7 @@ export async function writePageInk(
     // the earlier text stays until the device recognises the new one.
     const recognized = body.recognized !== undefined ? cleanRecognizedText(body.recognized) : (current?.recognized ?? "");
     await run(
-      `INSERT INTO page_ink(page_id,surface,data,text,recognized,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?)
+      `INSERT INTO page_ink(page_id,surface,data,text,recognized,version,updated_by,updated_at,row_id) VALUES(?,?,?,?,?,?,?,?,?)
        ON CONFLICT(page_id,surface) DO UPDATE SET data=excluded.data,text=excluded.text,recognized=excluded.recognized,version=excluded.version,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
       page.id,
       surface,
@@ -249,6 +313,7 @@ export async function writePageInk(
       version,
       writer.id,
       now,
+      row,
     );
     await run("INSERT INTO page_ink_versions(page_id,surface,version,data,created_by,created_at) VALUES(?,?,?,?,?,?)", page.id, surface, version, data, writer.id, now);
     await run(
@@ -268,35 +333,34 @@ export async function writePageInk(
 
 // Text the device recognised for the state `version` of a surface; dropped
 // when the ink has changed since (a newer recognition follows).
-export async function savePageRecognized(user: Identity, pageId: string, surface: string, input: unknown) {
+export async function savePageRecognized(user: Identity, pageId: string, surface: string, input: unknown, row = "") {
   const body = (input && typeof input === "object" ? input : {}) as { version?: unknown; recognized?: unknown };
   const version = Number(body.version);
   if (!Number.isInteger(version) || version < 1) throw new HttpError(400, "Ungültige Eingabe.");
   checkSurface(surface);
-  const page = await inkPage(user, pageId);
+  const { page, row: scope } = await inkScope(user, pageId, checkRow(row), true);
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
-  await requirePage(user, page.id, true);
   if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
   const text = cleanRecognizedText(body.recognized);
-  const changed = await run("UPDATE page_ink SET recognized=? WHERE page_id=? AND surface=? AND version=?", text, page.id, surface, version);
+  const changed = await run("UPDATE page_ink SET recognized=? WHERE page_id=? AND surface=? AND version=? AND row_id=?", text, page.id, surface, version, scope);
   return { saved: Number(changed.changes) > 0 };
 }
 
-export async function pageInkHistory(user: Identity, pageId: string, surface: string) {
-  const page = await inkPage(user, pageId);
+export async function pageInkHistory(user: Identity, pageId: string, surface: string, row = "") {
+  const { page, row: scope } = await inkScope(user, pageId, checkRow(row));
   checkSurface(surface);
-  if (await isEncryptedPage(page)) return [];
+  if ((await isEncryptedPage(page)) || takenBy(await stored(page.id, surface), scope)) return [];
   return (await all<{ version: number; data: string; created_at: number; name: string | null }>(
     "SELECT v.version,v.data,v.created_at,u.name FROM page_ink_versions v LEFT JOIN users u ON u.id=v.created_by WHERE v.page_id=? AND v.surface=? ORDER BY v.version DESC",
     page.id,
     surface,
   )).map((v) => ({ version: v.version, by: v.name, at: v.created_at, items: inkItemCount(parseInk(v.data)) }));
 }
-export async function pageInkVersion(user: Identity, pageId: string, surface: string, version: number) {
-  const page = await inkPage(user, pageId);
+export async function pageInkVersion(user: Identity, pageId: string, surface: string, version: number, rowId = "") {
+  const { page, row: scope } = await inkScope(user, pageId, checkRow(rowId));
   checkSurface(surface);
-  const row = (await isEncryptedPage(page))
+  const row = (await isEncryptedPage(page)) || takenBy(await stored(page.id, surface), scope)
     ? null
     : (await one<{ data: string }>("SELECT data FROM page_ink_versions WHERE page_id=? AND surface=? AND version=?", page.id, surface, version));
   if (!row) throw new HttpError(404, "Version nicht gefunden.");
@@ -305,10 +369,11 @@ export async function pageInkVersion(user: Identity, pageId: string, surface: st
 
 // ---- Server-side helpers (no permission checks: callers have done them) ----
 
-// The current ink of every surface of a page.
-export async function pageInkDocs(pageId: string) {
+// The current ink of every surface of a page (`row`: of that record's
+// document; '' the page's own).
+export async function pageInkDocs(pageId: string, row = "") {
   return new Map(
-    (await all<{ surface: string; data: string; version: number; recognized: string }>("SELECT surface,data,version,recognized FROM page_ink WHERE page_id=?", pageId)).map(
+    (await all<{ surface: string; data: string; version: number; recognized: string }>("SELECT surface,data,version,recognized FROM page_ink WHERE page_id=? AND row_id=?", pageId, row)).map(
       (r) => [r.surface, { doc: surfaceDoc(parseInk(r.data), r.surface), version: r.version, recognized: r.recognized }],
     ),
   );
@@ -328,7 +393,7 @@ export async function copyPageInk(
   { dropRec = false }: { dropRec?: boolean } = {},
 ) {
   for (const row of await all<{ surface: string; data: string; text: string; recognized: string }>(
-    "SELECT surface,data,text,recognized FROM page_ink WHERE page_id=?",
+    "SELECT surface,data,text,recognized FROM page_ink WHERE page_id=? AND row_id=''",
     fromPage,
   )) {
     const target = surfaces ? surfaces.get(row.surface) : row.surface;
@@ -342,14 +407,14 @@ export async function copyPageInk(
   }
 }
 // Stores ink for a surface as a new version (imports, copies, templates).
-export async function writeSurface(pageId: string, surface: string, doc: InkDoc, recognized = "", by: string | null = null, now = Date.now()) {
+export async function writeSurface(pageId: string, surface: string, doc: InkDoc, recognized = "", by: string | null = null, now = Date.now(), row = "") {
   const clean = surfaceDoc(doc, surface);
   const data = serializeInk(clean);
   if (data.length > INK_LIMITS.bytes) throw new HttpError(413, "Zu viel Handschrift auf einer Fläche.");
   const version = ((await stored(pageId, surface))?.version ?? 0) + 1;
   await run(
-    `INSERT INTO page_ink(page_id,surface,data,text,recognized,version,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?)
-     ON CONFLICT(page_id,surface) DO UPDATE SET data=excluded.data,text=excluded.text,recognized=excluded.recognized,version=excluded.version,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,
+    `INSERT INTO page_ink(page_id,surface,data,text,recognized,version,updated_by,updated_at,row_id) VALUES(?,?,?,?,?,?,?,?,?)
+     ON CONFLICT(page_id,surface) DO UPDATE SET data=excluded.data,text=excluded.text,recognized=excluded.recognized,version=excluded.version,updated_by=excluded.updated_by,updated_at=excluded.updated_at,row_id=excluded.row_id`,
     pageId,
     surface,
     data,
@@ -358,6 +423,7 @@ export async function writeSurface(pageId: string, surface: string, doc: InkDoc,
     version,
     by,
     now,
+    row,
   );
   await run("INSERT INTO page_ink_versions(page_id,surface,version,data,created_by,created_at) VALUES(?,?,?,?,?,?)", pageId, surface, version, data, by, now);
 }
@@ -373,12 +439,14 @@ export function inkBlockIds(html: string) {
 // Text of the page's handwriting for search: typed text and what the
 // device recognised. Notebooks: their sheets; documents: the drawing
 // blocks still in the document.
-export async function pageInkSearchText(pageId: string, kind: string, html: string) {
+// `row`: a record's document (its own drawing blocks only).
+export async function pageInkSearchText(pageId: string, kind: string, html: string, row = "") {
   const rows = await all<{ surface: string; text: string; recognized: string }>(
     kind === "notebook"
-      ? "SELECT i.surface,i.text,i.recognized FROM page_ink i JOIN notebook_sheets s ON s.id=i.surface AND s.page_id=i.page_id WHERE i.page_id=? ORDER BY s.position"
-      : "SELECT surface,text,recognized FROM page_ink WHERE page_id=?",
+      ? "SELECT i.surface,i.text,i.recognized FROM page_ink i JOIN notebook_sheets s ON s.id=i.surface AND s.page_id=i.page_id WHERE i.page_id=? AND i.row_id=? ORDER BY s.position"
+      : "SELECT surface,text,recognized FROM page_ink WHERE page_id=? AND row_id=?",
     pageId,
+    row,
   );
   const blocks = kind === "notebook" ? null : new Set(inkBlockIds(html));
   return rows
@@ -386,4 +454,57 @@ export async function pageInkSearchText(pageId: string, kind: string, html: stri
     .flatMap((r) => [r.text, r.recognized])
     .filter(Boolean)
     .join("\n");
+}
+
+// ---- Record documents (#812) ----
+
+// New ids for the drawing blocks of a document's HTML (a record duplicated
+// in the same database): old id → new id, and the HTML with the new ids.
+export function rekeyInkBlocks(html: string, newId: () => string) {
+  const ids = new Map<string, string>();
+  for (const old of inkBlockIds(html)) ids.set(old, newId());
+  if (!ids.size) return { html, ids };
+  return { html: html.replace(/data-ink-block="([\w-]{1,40})"/g, (match, old: string) => `data-ink-block="${ids.get(old) ?? old}"`), ids };
+}
+// Copies the drawing blocks of a record's document to another record
+// (`surfaces`: old id → new id; null keeps the ids, for another page).
+// Only the record's own surfaces, without versions.
+// `files`: attachments of the source → their copies (pictures of files
+// without a copy are left out), as in copyPageInk.
+export async function copyRecordInk(
+  from: { page: string; row: string },
+  to: { page: string; row: string },
+  surfaces: Map<string, string> | null,
+  by: string | null = null,
+  files?: Map<string, string>,
+) {
+  for (const row of await all<{ surface: string; data: string; recognized: string }>(
+    "SELECT surface,data,recognized FROM page_ink WHERE page_id=? AND row_id=?",
+    from.page,
+    from.row,
+  )) {
+    const target = surfaces ? surfaces.get(row.surface) : row.surface;
+    if (!target || (await stored(to.page, target))) continue;
+    const doc = parseInk(row.data);
+    const items = (files ? mapInkFiles(doc, (file) => files.get(file) ?? files.get(file.toLowerCase()) ?? null) : doc).pages[row.surface] || [];
+    const moved = emptyInk();
+    if (items.length) moved.pages[target] = items;
+    await writeSurface(to.page, target, moved, row.recognized, by, Date.now(), to.row);
+  }
+}
+// A page becomes a record of a database (lib/page-to-record.ts) or a record
+// a page (lib/record-to-page.ts): its drawing blocks keep ids, ink and
+// versions.
+export async function moveSurfaces(from: { page: string; row: string }, to: { page: string; row: string }) {
+  for (const { surface } of await all<{ surface: string }>("SELECT surface FROM page_ink WHERE page_id=? AND row_id=?", from.page, from.row)) {
+    if (from.page !== to.page && (await stored(to.page, surface))) continue;
+    await run("UPDATE page_ink_versions SET page_id=? WHERE page_id=? AND surface=?", to.page, from.page, surface);
+    await run("UPDATE page_ink SET page_id=?,row_id=? WHERE page_id=? AND surface=?", to.page, to.row, from.page, surface);
+  }
+}
+// The ink of records gone for good: neither a record nor in the trash.
+export async function purgeRecordInk() {
+  const orphan = "i.row_id<>'' AND NOT EXISTS(SELECT 1 FROM rows r WHERE r.id=i.row_id) AND NOT EXISTS(SELECT 1 FROM row_trash t WHERE t.id=i.row_id)";
+  await run(`DELETE FROM page_ink_versions WHERE EXISTS(SELECT 1 FROM page_ink i WHERE i.page_id=page_ink_versions.page_id AND i.surface=page_ink_versions.surface AND ${orphan})`);
+  return Number((await run(`DELETE FROM page_ink WHERE EXISTS(SELECT 1 FROM page_ink i WHERE i.page_id=page_ink.page_id AND i.surface=page_ink.surface AND ${orphan})`)).changes);
 }

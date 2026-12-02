@@ -29,7 +29,7 @@ import { whiteboardSnapshotItems } from "./whiteboard";
 import { whiteboardSvg, type WhiteboardSvgContext } from "./whiteboard-svg";
 import { ct } from "./content-locale";
 import { dashboardSummary } from "./dashboard";
-import { inkPicture, notebookExportHtml, type InkPicture } from "./ink-export";
+import { readableRecords, inkPicture, notebookExportHtml, type InkPicture } from "./ink-export";
 import { markdownToHtml } from "./markdown-import";
 import type { Identity, Page, Row, Field, Space } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
@@ -377,7 +377,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   });
   const ink = async (pageId: string, attrs: { id?: unknown; height?: unknown; paper?: unknown }) => {
     const page = await readable(pageId);
-    return page && !locked.has(page.id) ? (await inkPicture(page, attrs)) : null;
+    return page && !locked.has(page.id) ? (await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {})) : null;
   };
   return { root, space, name, pages, fileInfo, file, readable, pageUrl, boardSvg, ink };
 }

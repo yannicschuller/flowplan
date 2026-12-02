@@ -2371,3 +2371,41 @@ body:has(.modal.study-over) .modal-overlay {
     min-width: 0;
   }
 }
+/* "Notizzettel" (#812, components/study/scratchpad.tsx): a transparent
+   sheet over the card to write on; the card grows a little to give room.
+   No touch gesture of the browser on it (a finger writes, the card does
+   not scroll under it). */
+.study-card.with-scratchpad {
+  min-height: clamp(320px, 56vh, 560px);
+  cursor: default;
+}
+.study-scratchpad {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  outline: 2px dashed color-mix(in srgb, var(--blue) 45%, transparent);
+  outline-offset: -6px;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.study-scratchpad-bar {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+.study-scratchpad-bar .icon-button[aria-pressed="true"],
+.study-scratch-toggle[aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--blue-light);
+}

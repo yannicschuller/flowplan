@@ -1398,6 +1398,9 @@ const exact: Record<string, string> = {
   "Nur PDFs lassen sich anhängen.": "Only PDFs can be attached.",
   "Zu viele Zeichnungen auf dieser Seite.": "Too many drawings on this page.",
   "Zu viel Handschrift auf einer Fläche.": "Too much handwriting on one surface.",
+  // Drawing blocks in record documents (#812).
+  "Ungültiger Eintrag.": "Invalid record.",
+  "Diese Zeichnung gehört zu einem anderen Eintrag.": "This drawing belongs to another record.",
   "Kachel-IDs doppelt.": "Duplicate tile IDs.",
   // Field-level permissions (lib/field-access.ts).
   "Nur Besitzer der Datenbank ändern die Sichtbarkeit von Eigenschaften.": "Only owners of the database change the visibility of properties.",

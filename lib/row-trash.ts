@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { purgeRecordInk } from "./page-ink-store";
 import { all, id, one, run, nowText, daysAgoText } from "./db";
 import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
@@ -280,14 +281,18 @@ export async function restoreTrashedRow(user: Identity, raw: unknown) {
 export async function purgeTrashedRow(user: Identity, raw: unknown) {
   const { trashId, page, payload } = await entry(user, raw);
   await run("DELETE FROM row_trash WHERE id=?", trashId);
+  // Its handwriting goes with it (#812).
+  await purgeRecordInk();
   await purgeRecordSubPages(page.workspace_id, payload.subPages);
   return { ok: true };
 }
 export async function expireRowTrash(days = ROW_TRASH_DAYS) {
-  return Number(
+  const expired = Number(
     (await run(
       "DELETE FROM row_trash WHERE deleted_at<?",
       daysAgoText(days),
     )).changes,
   );
+  if (expired) await purgeRecordInk();
+  return expired;
 }

@@ -7,6 +7,7 @@
 //   every rating with its date and the manual changes (study.info).
 // - "Fälligkeit festlegen": a date or "in N days" (study.card op "due").
 // Both sit above the focus mode (class study-over, app/study.css).
+import { handwritingText } from "@/lib/study-handwriting";
 import { useEffect, useState } from "react";
 import { Flag } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -144,8 +145,8 @@ export function CardInfoDialog({ pageId, rowId, sub, onClose }: { pageId: string
       {!info && !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
       {info && (
         <>
-          <p className="study-info-front">{info.front || "–"}</p>
-          {info.back && <p className="muted study-info-back">{info.back}</p>}
+          <p className="study-info-front">{handwritingText(info.front, t("[Handschrift]", "[Handwriting]")) || "–"}</p>
+          {info.back && <p className="muted study-info-back">{handwritingText(info.back, t("[Handschrift]", "[Handwriting]"))}</p>}
           <dl className="study-info-grid">
             <div>
               <dt>{t("Zustand", "State")}</dt>

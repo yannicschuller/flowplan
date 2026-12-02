@@ -40,7 +40,7 @@ type AsyncMarkdownContext = Awaitable<MarkdownContext>;
 import { contentLocale, ct } from "./content-locale";
 import { dayTitle as localDayTitle, dayTitleFormatOf } from "./journal-title";
 import { dashboardSummary } from "./dashboard";
-import { inkPicture } from "./ink-export";
+import { readableRecords, inkPicture } from "./ink-export";
 import { notebookPaper, notebookSheets, notebookText } from "./notebook";
 import { notebookRecordings } from "./notebook-audio";
 import { formatClock } from "./ink/audio-sync";
@@ -310,7 +310,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   // (ZIP), and their text.
   const inkImage = async (page: Page, from: string, attrs: Record<string, unknown>) => {
     if (locked.has(page.id)) return null;
-    const picture = await inkPicture(page, attrs);
+    const picture = await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {});
     if (!picture) return null;
     let image: string | null = null;
     if (zip && picture.svg) {

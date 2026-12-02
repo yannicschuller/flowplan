@@ -28,7 +28,7 @@ import { allow } from "./action-limits";
 import { clipWeights, fsrsCardId, schedule, type FsrsParams, type Memory, type StudyRating } from "./fsrs";
 import { DEFAULT_DAY_START, REMIND_AT, daysBetween, reminderMoment, studyClock, studyDay, studyZone } from "./study-day";
 import { buildQueue, seededRank, sessionOrder, type QueueCard } from "./study-queue";
-import { MAX_CHOICES, deriveCards, foldChoice, needsDocument, sideIsEmpty, sidePlain, studyFieldIds, typedAnswer, type CardSide, type DerivedCard, type OcclusionCard } from "./study-content";
+import { MAX_CHOICES, deriveCards, foldChoice, hasHandwriting, needsDocument, sideIsEmpty, sidePlain, studyFieldIds, typedAnswer, type CardSide, type DerivedCard, type OcclusionCard } from "./study-content";
 import { clozeHtml } from "./study-cloze";
 import { DECK_OPTION_KEYS, STUDY_DEFAULTS, STUDY_FIELD_TYPES, deckOptions, ownOptions, studyPrefsInput, studySettingsSchema, type DeckOptions, type StudySettings } from "./study-schema";
 import { foldCard, isBuried, type FoldEvent } from "./study-actions";
@@ -41,6 +41,8 @@ import { CSV_FORMULA } from "./cell-text";
 import { ct } from "./content-locale";
 import { exportName } from "./export-name";
 import type { Field, Identity, Page, View } from "./types";
+import { withInkPictures } from "./ink-export";
+import { mapAsync } from "./each-async";
 
 const uuid = z.string().uuid();
 const zoneInput = z.string().max(100).optional();
@@ -402,6 +404,19 @@ export type ShownCard = {
   leech?: boolean;
 };
 const clean = (side: CardSide | undefined): CardSide | undefined => (side && "html" in side ? { html: cleanHtml(side.html) } : side);
+// Handwriting on a card (#812): the drawing blocks of the record's document
+// as pictures, drawn here from the record's own ink (lib/ink-export.ts) –
+// read-only, the same in focus mode, offline copies and public links.
+const INK_SIDES = ["front", "back", "hint", "extra", "context", "note"] as const;
+export async function withCardInk<T extends Pick<ShownCard, "rowId" | (typeof INK_SIDES)[number]>>(card: T, page: Pick<Page, "id" | "kind" | "title">): Promise<T> {
+  let out = card;
+  for (const key of INK_SIDES) {
+    const side = card[key];
+    if (side && "html" in side && side.html.includes("data-ink-block"))
+      out = { ...out, [key]: { html: await withInkPictures(side.html, page, { row: card.rowId, strict: true }) } };
+  }
+  return out;
+}
 const POOL_ROWS = 80;
 const WRONG_OPTIONS = 3;
 export type Candidate = { rowId: string; text: string; key: string; tags: string[] };
@@ -418,7 +433,7 @@ async function distractorPool(deck: Deck, settings: StudySettings, pool: QueueCa
 export function choiceCandidates(derived: Map<string, DerivedCard[]>): Candidate[] {
   const out: Candidate[] = [];
   for (const [rowId, cards] of derived) {
-    const card = cards.find((c) => c.sub === "" && c.kind !== "cloze");
+    const card = cards.find((c) => c.sub === "" && c.kind !== "cloze" && !hasHandwriting(c.back));
     const text = card ? sidePlain(card.back).replace(/\s+/g, " ").slice(0, 300) : "";
     if (text) out.push({ rowId, text, key: foldChoice(text), tags: card?.tags || [] });
   }
@@ -490,7 +505,7 @@ export async function contentOf(deck: Deck, settings: StudySettings, cards: Queu
     return card?.kind === "choice" && (card.choices?.length || 0) < WRONG_OPTIONS;
   });
   const candidates = needsPool ? await distractorPool(deck, settings, pool, day) : [];
-  return cards.flatMap((c) => {
+  const shownCards = cards.flatMap((c) => {
     const card = derived.get(c.rowId)?.find((d) => d.sub === c.sub);
     if (!card) return [];
     // The person's flag and leech mark (#811) come with the card.
@@ -506,6 +521,7 @@ export async function contentOf(deck: Deck, settings: StudySettings, cards: Queu
     const group = groupOf(groups, { kind: card.kind, subdeck: subdeckValue(cells, settings.subdeck?.field) });
     return [group ? { ...shown, weights: groups.get(group)!, group } : shown];
   });
+  return await mapAsync(shownCards, (card) => withCardInk(card, deck.page));
 }
 const queueInput = z.object({
   pageId: uuid,

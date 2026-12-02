@@ -7,12 +7,14 @@ import { blockPaperLayout, effectivePaper, paperImageOf, paperLayout, paperSize,
 import { imageDataUrls, pageFileIds } from "./notebook-library";
 import { notebookPaper, notebookSheets } from "./notebook";
 import { pageInkDocs } from "./page-ink-store";
+import { one } from "./db";
 import { inkSvg } from "./ink/svg";
 import { inkFiles, inkText, type InkItem } from "./ink/model";
 import { ct } from "./content-locale";
 import { escaped } from "./document-server";
 import { publicFile } from "./publication";
-import type { Page } from "./types";
+import type { Identity, Page } from "./types";
+import { visibleRows } from "./row-access";
 import { mapAsync, replaceAsync } from "./each-async";
 
 export type InkPicture = { svg: string | null; text: string; width: number; height: number };
@@ -23,12 +25,38 @@ async function pictureUrls(pageId: string, items: InkItem[], paperFile?: string)
   return files.length ? await imageDataUrls(files, await pageFileIds(pageId)) : new Map<string, string>();
 }
 
+// Which record's drawing blocks a database page shows (#812): one record's
+// (`row`), or any record the caller lets through (`rows`, the exports: the
+// records the person may read). Pages have their own surfaces only.
+export type InkRecords = { row?: string; rows?: (rowId: string) => boolean | Promise<boolean> };
+async function surfaceInk(page: Pick<Page, "id" | "kind">, surface: string, records: InkRecords) {
+  if (page.kind !== "database") return (await pageInkDocs(page.id)).get(surface);
+  if (records.row) return (await pageInkDocs(page.id, records.row)).get(surface);
+  const owner = (await one<{ row_id: string }>("SELECT row_id FROM page_ink WHERE page_id=? AND surface=?", page.id, surface))?.row_id;
+  if (!owner || !records.rows || !(await records.rows(owner))) return undefined;
+  return (await pageInkDocs(page.id, owner)).get(surface);
+}
+
+// The records a person may read, for the exports (`rows` above).
+export function readableRecords(user: Identity, page: Page): InkRecords {
+  return {
+    rows: async (rowId) => {
+      const row = await one<{ id: string; access: string; created_by: string | null }>("SELECT id,access,created_by FROM rows WHERE id=? AND page_id=?", rowId, page.id);
+      return !!row && (await visibleRows(user, page, [row])).length > 0;
+    },
+  };
+}
+
 // A drawing block of a document (attributes as stored in its HTML) or a
 // sheet of a notebook; null when the page has no such surface.
-export async function inkPicture(page: Pick<Page, "id" | "kind" | "title">, attrs: { id?: unknown; height?: unknown; paper?: unknown }): Promise<InkPicture | null> {
+export async function inkPicture(
+  page: Pick<Page, "id" | "kind" | "title">,
+  attrs: { id?: unknown; height?: unknown; paper?: unknown },
+  records: InkRecords = {},
+): Promise<InkPicture | null> {
   const surface = drawBlockId(attrs.id);
   if (!surface) return null;
-  const ink = (await pageInkDocs(page.id)).get(surface);
+  const ink = await surfaceInk(page, surface, records);
   const items = ink?.doc.pages[surface] || [];
   const text = [inkText(ink?.doc || { format: "flowplan-ink", version: 1, unit: "pt", pages: {} }), ink?.recognized || ""].filter(Boolean).join("\n");
   if (page.kind === "notebook") {
@@ -62,14 +90,17 @@ export async function notebookExportHtml(page: Pick<Page, "id">) {
 
 // Published pages: the placeholders of drawing blocks get their picture
 // (generated here from parsed ink: numbers, checked colours, escaped text).
-export function withInkPictures(html: string, page: Pick<Page, "id" | "kind" | "title">) {
+// `row`: a record's document (its own drawing blocks). `strict`: without
+// a style attribute (pages under the app's strict CSP, e.g. flashcards; the
+// SVG keeps its proportions through its viewBox).
+export function withInkPictures(html: string, page: Pick<Page, "id" | "kind" | "title">, { row, strict = false }: { row?: string; strict?: boolean } = {}) {
   if (!html.includes("data-ink-block")) return html;
   return replaceAsync(html, /<div([^>]*\bdata-ink-block="([\w-]{1,40})"[^>]*)>([\s\S]*?)<\/div>/g, async (match, attrs: string, blockId: string) => {
     const attr = (name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1];
-    const picture = await inkPicture(page, { id: blockId, height: attr("data-ink-height"), paper: attr("data-ink-paper") });
+    const picture = await inkPicture(page, { id: blockId, height: attr("data-ink-height"), paper: attr("data-ink-paper") }, { row });
     if (!picture) return match;
     const body = picture.svg
-      ? picture.svg.replace("<svg ", `<svg class="ink-block-picture" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${picture.width}/${picture.height}" `)
+      ? picture.svg.replace("<svg ", strict ? `<svg class="ink-block-picture" preserveAspectRatio="xMidYMid meet" ` : `<svg class="ink-block-picture" preserveAspectRatio="xMidYMid meet" style="aspect-ratio:${picture.width}/${picture.height}" `)
       : `<p class="ink-block-empty">${escaped(ct("Leere Zeichnung", "Empty drawing"))}</p>`;
     return `<div${attrs.replace(/\bclass="[^"]*"/, "")} class="ink-block-static">${body}</div>`;
   });

@@ -23,7 +23,8 @@ import { databaseSettings } from "./database-settings";
 import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "./database-filters";
 import { isEncryptedPage } from "./e2ee-server";
 import { deriveCards, needsDocument, studyFieldIds, type DerivedCard } from "./study-content";
-import { choiceCandidates, documentHtml, poolRows, present, type ShownCard } from "./study";
+import { choiceCandidates, documentHtml, poolRows, present, withCardInk, type ShownCard } from "./study";
+import { mapAsync } from "./each-async";
 import type { StudySettings } from "./study-schema";
 import type { Field, Page, View } from "./types";
 
@@ -167,12 +168,14 @@ export async function sharedStudyCards(token: string, input: { pageId?: string; 
   const candidates = part.some((c) => published.get(c.rowId)?.some((d) => d.sub === c.sub && d.kind === "choice"))
     ? choiceCandidates(new Map(pool.map((id) => [id, all.get(id) || []])))
     : [];
-  const cards = part.flatMap((c) => {
+  const presented = part.flatMap((c) => {
     const card = published.get(c.rowId)?.find((d) => d.sub === c.sub);
     if (!card) return [];
     const { memory: _none, ...shown } = present(card, { rowId: c.rowId, sub: c.sub, memory: null }, candidates);
     return [shown];
   });
+  // Handwriting of the published records as pictures (#812).
+  const cards = await mapAsync(presented, (card) => withCardInk(card, deck.page));
   const s = deck.settings;
   return {
     pageId: deck.page.id,
