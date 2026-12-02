@@ -1,5 +1,6 @@
 // The Office preview (#562): the content of an uploaded presentation
-// (.pptx, .odp) or text document (.docx, .odt) as JSON for the read-only
+// (.pptx, .odp) or text document (.docx, .odt; Apple Pages .pages through
+// lib/pages-reader.ts, #799) as JSON for the read-only
 // viewer (components/office-viewer-dialog.tsx) – slides with their title,
 // paragraphs with list levels, tables, pictures and speaker notes, or a
 // document's headings, paragraphs, lists, tables and pictures. Never the
@@ -25,6 +26,7 @@ import { decode } from "./office-text";
 import { OFFICE_LIMITS, OFFICE_PREVIEW_LIMIT, officeKindOf, type OfficeBlock, type OfficePreview, type OfficeSlide } from "./office-files";
 import { attributes, isType, relationships, relsOf, zipParts, type Part } from "./sheet-xlsx";
 import { localUpload, uploadPath } from "./storage";
+import { PAGES_LIMITS, readPages } from "./pages-reader";
 
 // The largest file the preview reads: FLOWPLAN_OFFICE_PREVIEW_MB, default
 // 20 MB, at most 100 MB – the whole file is read into memory.
@@ -686,10 +688,16 @@ async function readOdf(bytes: Buffer, presentation: boolean, out: Collector) {
 
 /* ---------- The preview ---------- */
 
+const PREVIEWED = new Set(["pptx", "odp", "docx", "odt", "pages"]);
 export async function readOffice(bytes: Buffer, name: string, limits = OFFICE_LIMITS): Promise<OfficePreview> {
   const kind = officeKindOf(name);
-  if (kind !== "pptx" && kind !== "odp" && kind !== "docx" && kind !== "odt") throw notPreviewable(name);
+  if (kind !== "pptx" && kind !== "odp" && kind !== "docx" && kind !== "odt" && kind !== "pages") throw notPreviewable(name);
   if (bytes.subarray(0, 4).toString("latin1") !== "PK\x03\x04") throw unreadable();
+  if (kind === "pages") {
+    // Its own reader, with the same caps on the answer.
+    const read = await readPages(bytes, { ...PAGES_LIMITS, blocks: limits.blocks, chars: limits.chars, images: limits.images });
+    return { kind, limits, blocks: read.blocks, truncated: read.truncated };
+  }
   const out = new Collector(limits);
   const base = { kind, limits };
   if (kind === "pptx") {
@@ -735,8 +743,7 @@ async function fileBytes(file: { id: string; name: string }) {
   }
 }
 const previewable = (name: string) => {
-  const kind = officeKindOf(name);
-  if (kind !== "pptx" && kind !== "odp" && kind !== "docx" && kind !== "odt") throw notPreviewable(name);
+  if (!PREVIEWED.has(officeKindOf(name) ?? "")) throw notPreviewable(name);
 };
 
 // The pictures each recently read file shows, so that the pictures of one

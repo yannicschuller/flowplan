@@ -1,13 +1,16 @@
 // Google Docs from Google Takeout (or single downloads): every .html or
 // .docx document becomes a page, Drive folders become parent pages (the
-// same tree builder serves the Microsoft Word import, lib/importers/word.ts). In the
-// HTML export, formatting sits in CSS classes and lists are flat per
-// level; both are turned back into marks and nested lists. Google's
-// redirect links point to their target again.
+// same tree builder serves the Microsoft Word import, lib/importers/word.ts,
+// and its Apple Pages documents). In the HTML export, formatting sits in
+// CSS classes and lists are flat per level; both are turned back into
+// marks and nested lists. Google's redirect links point to their target
+// again.
 import { posix } from "node:path";
 import { decodeName } from "../zip-names";
 import { readZip } from "../archive";
+import { HttpError } from "../auth";
 import { docxEntriesToHtml } from "./docx";
+import { PAGES_LOCKED, PAGES_OLD, pagesFailure, pagesSkipped, pagesToHtml } from "./pages";
 import {
   attr, byTag, children, esc, fileRef, findOne, isElement, mimeOf, nestedList, pageRef, parseHtml, renderNodes, styleMarks, text,
   type ChildNode, type Element, type ListItem, type Rule,
@@ -138,9 +141,11 @@ export function documentPages(
   for (const path of [...docs].sort((a, b) => strip(a).localeCompare(strip(b)))) {
     const shown = strip(path);
     const parent = folderPage(posix.dirname(shown));
-    const base = posix.basename(shown).replace(/\.(docx|html?)$/i, "");
-    if (/\.docx$/i.test(path)) {
-      pages.push({ key: path, parent, title: base, html: `<!--docx:${encodeURIComponent(path)}-->` });
+    const base = posix.basename(shown).replace(/\.(docx|pages|html?)$/i, "");
+    // Apple Pages (#799) is resolved the same way.
+    const marked = /\.(docx|pages)$/i.exec(path)?.[1]?.toLowerCase();
+    if (marked) {
+      pages.push({ key: path, parent, title: base, html: `<!--${marked}:${encodeURIComponent(path)}-->` });
       continue;
     }
     const { html, title } = googleHtmlToHtml(entries.get(path)!.toString("utf8"), path, entries, files);
@@ -163,7 +168,28 @@ export function parseGoogleDocs(entries: Map<string, Buffer>, name = "Google Doc
 // DOCX documents of a Takeout are ZIPs themselves; they are converted
 // after the tree is known (readZip is asynchronous).
 export async function resolveDocx(tree: ImportTree, entries: Map<string, Buffer>, budget: { left: number }) {
+  const documents = tree.pages.filter((page) => /^<!--(?:docx|pages):[^>]*-->$/.test(page.html)).length;
   for (const page of tree.pages) {
+    const pagesMarker = /^<!--pages:([^>]*)-->$/.exec(page.html);
+    if (pagesMarker) {
+      const path = decodeURIComponent(pagesMarker[1]);
+      const name = posix.basename(path);
+      try {
+        const result = await pagesToHtml(entries.get(path)!, path, name);
+        page.html = result.html;
+        for (const [key, file] of result.files) tree.files.set(key, file);
+        tree.warnings.push(...result.warnings);
+      } catch (error) {
+        const reason = pagesFailure(error);
+        // A single document that cannot be read: say why and what to do.
+        if (documents === 1 && (reason === "locked" || reason === "old")) throw new HttpError(400, reason === "locked" ? PAGES_LOCKED : PAGES_OLD);
+        if (documents === 1 && reason === "not-pages") throw new HttpError(400, "Das Format der Datei wurde nicht erkannt.");
+        if (!reason) console.error("Pages import failed", error);
+        page.html = "";
+        tree.warnings.push(pagesSkipped(name, reason));
+      }
+      continue;
+    }
     const marker = /^<!--docx:([^>]*)-->$/.exec(page.html);
     if (!marker) continue;
     const path = decodeURIComponent(marker[1]);

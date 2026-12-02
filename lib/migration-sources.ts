@@ -140,7 +140,7 @@ export const MIGRATION_SOURCES: MigrationSource[] = [
     id: "gdocs",
     name: "Google Docs / Word",
     route: { kind: "source", source: "auto" },
-    accept: ".zip,.docx,.html,.htm,application/zip",
+    accept: ".zip,.docx,.pages,.html,.htm,application/zip",
     steps: [
       {
         de: "Google Docs: takeout.google.com → nur „Drive“ auswählen → Format für Dokumente „DOCX“ oder „HTML“ → Export als ZIP.",
@@ -150,6 +150,10 @@ export const MIGRATION_SOURCES: MigrationSource[] = [
       {
         de: "Word: das Dokument als .docx speichern; mehrere als ZIP (Ordner werden zu Seiten).",
         en: "Word: save the document as .docx; several as a ZIP (folders become pages).",
+      },
+      {
+        de: "Apple Pages: die .pages-Datei direkt – Text, Überschriften, Listen und Bilder, ohne Layout und Tabellen.",
+        en: "Apple Pages: the .pages file as it is – text, headings, lists and pictures, without layout and tables.",
       },
     ],
     file: { de: "Die Takeout-ZIP, eine .docx- oder HTML-Datei oder eine ZIP mit .docx-Dateien.", en: "The Takeout ZIP, a .docx or HTML file, or a ZIP with .docx files." },

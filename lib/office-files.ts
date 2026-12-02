@@ -1,6 +1,6 @@
 // Office files (#562): an uploaded presentation (.pptx, .odp) or text
-// document (.docx, .odt) opens in a read-only content preview
-// (components/office-viewer.tsx) – the slides or the document's headings,
+// document (.docx, .odt, Apple Pages .pages – #799) opens in a read-only
+// content preview (components/office-viewer.tsx) – the slides or the document's headings,
 // paragraphs, lists, tables and pictures, not its exact layout. The old
 // binary formats (.ppt, .doc) only get a card with their download. Shared
 // by the browser and the server (lib/office-preview.ts); nothing here
@@ -26,12 +26,12 @@ export const OFFICE_LIMITS = {
   columns: 50,
 };
 
-export type OfficeKind = "pptx" | "odp" | "docx" | "odt" | "ppt" | "doc";
+export type OfficeKind = "pptx" | "odp" | "docx" | "odt" | "pages" | "ppt" | "doc";
 
 // By the name only, as for spreadsheets (lib/sheet-files.ts): browsers send
 // differing types for Office files, and the preview reads the content.
 export function officeKindOf(name: string): OfficeKind | null {
-  const ext = /\.(pptx|odp|docx|odt|ppt|doc)$/i.exec(name.trim())?.[1]?.toLowerCase();
+  const ext = /\.(pptx|odp|docx|odt|pages|ppt|doc)$/i.exec(name.trim())?.[1]?.toLowerCase();
   return (ext as OfficeKind | undefined) ?? null;
 }
 export const isOfficeName = (name: string) => officeKindOf(name) !== null;
@@ -66,7 +66,7 @@ export type OfficeSlide = {
 // What GET …/office answers: `slides` for a presentation, `blocks` for a
 // text document.
 export type OfficePreview = {
-  kind: "pptx" | "odp" | "docx" | "odt";
+  kind: "pptx" | "odp" | "docx" | "odt" | "pages";
   slides?: OfficeSlide[];
   blocks?: OfficeBlock[];
   // More than OFFICE_LIMITS allows: only the first part is here.

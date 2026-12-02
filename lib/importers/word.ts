@@ -1,7 +1,8 @@
 // Microsoft Word (#122): a single .docx or a ZIP of them – every document
 // becomes a page titled by its file name, folders become parent pages. The
 // conversion is lib/importers/docx.ts, the tree the one of the Google Docs
-// import (documentPages, resolveDocx).
+// import (documentPages, resolveDocx). Apple Pages documents (.pages, #799)
+// come along the same way, converted by lib/importers/pages.ts.
 // Formats Flowplan cannot read are recognised by extension and first bytes
 // and refused with what to do instead: older Word files (.doc, an OLE2
 // compound file) and OneNote (.one/.onetoc2 with their own file GUID,
@@ -57,9 +58,15 @@ export function refuseLegacyOffice(name: string, head: Buffer) {
 // Word's lock files (~$Bericht.docx) are no documents.
 const isLockFile = (name: string) => posix.basename(name).startsWith("~$");
 
+// The parts of a Pages document (#799): the single file's zip, a Pages 5
+// package (Index.zip) – with the package folder already dropped.
+export function isPagesPackage(entries: Map<string, Buffer>) {
+  return entries.has("Index/Document.iwa") || (entries.has("Index.zip") && [...entries.keys()].some((n) => /^(?:Data\/|Metadata\/|preview\.jpg$)/.test(n)));
+}
+
 export function isWordArchive(entries: Map<string, Buffer>) {
   const names = [...entries.keys()];
-  const docs = names.filter((n) => /\.docx$/i.test(n) && !isLockFile(n));
+  const docs = names.filter((n) => /\.(docx|pages)$/i.test(n) && !isLockFile(n));
   const legacy = names.some((n) => legacyOffice(n, entries.get(n)!));
   // Google Takeout keeps Drive/ in front; HTML and Markdown belong to other sources.
   return (docs.length > 0 || legacy) && !names.some((n) => /\.(html?|md)$/i.test(n) || /^(Takeout|Drive|Google Drive)\//.test(n));
@@ -76,11 +83,11 @@ export function parseWord(entries: Map<string, Buffer>, name = "Microsoft Word")
     if (kind) {
       warnings.add(legacySkipped(posix.basename(path), kind));
       refused ??= kind;
-    } else if (/\.docx$/i.test(path)) docs.push(path);
+    } else if (/\.(docx|pages)$/i.test(path)) docs.push(path);
   }
   // Nothing but files Flowplan cannot read: say what to do instead.
   if (!docs.length && refused) throw new HttpError(400, legacyRefusal(refused));
-  if (!docs.length) warnings.add("Keine Word-Dokumente (.docx) gefunden.");
+  if (!docs.length) warnings.add("Keine Word- oder Pages-Dokumente (.docx, .pages) gefunden.");
   const pages = documentPages(entries, docs, (n) => n, files);
   return { source: "word", title: name, pages, files, warnings: warnings.list() };
 }

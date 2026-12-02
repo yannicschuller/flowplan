@@ -311,7 +311,7 @@ export function ImportSources({
               {t("Datei auswählen und prüfen", "Choose and check file")}
               <input
                 type="file"
-                accept=".zip,.affine,.enex,.html,.htm,.docx,.doc,.one,.onetoc2,.onepkg,.pdf,.goodnotes,application/zip,application/pdf"
+                accept=".zip,.affine,.enex,.html,.htm,.docx,.pages,.doc,.one,.onetoc2,.onepkg,.pdf,.goodnotes,application/zip,application/pdf"
                 multiple
                 hidden
                 disabled={!canWrite || busy}
@@ -359,6 +359,10 @@ export function ImportSources({
             {t(
               "Ein Word-Dokument (.docx) wird eine Seite mit dem Dateinamen als Titel; ein ZIP mit mehreren .docx-Dateien wird ein Seitenbaum, Ordner werden zu übergeordneten Seiten. Ältere Word-Dateien (.doc) bitte vorher als .docx speichern. OneNote: Seite oder Abschnitt in OneNote als Word-Dokument (.docx) exportieren.",
               "A Word document (.docx) becomes a page titled by its file name; a ZIP with several .docx files becomes a page tree, folders become parent pages. Please save older Word files (.doc) as .docx first. OneNote: export the page or section from OneNote as a Word document (.docx).",
+            )}{" "}
+            {t(
+              "Apple Pages (.pages) geht genauso; übernommen werden Text, Überschriften, Listen und Bilder – nicht das Layout, keine Tabellen.",
+              "Apple Pages (.pages) works the same way; text, headings, lists and pictures are imported – not the layout, no tables.",
             )}
           </span>
         </p>

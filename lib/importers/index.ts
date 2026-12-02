@@ -2,7 +2,8 @@
 // Anki (.apkg/.colpkg as flashcard databases, lib/importers/anki.ts),
 // Confluence (space export), Evernote (.enex), Google Docs (Takeout with
 // .html or .docx), GoodNotes (PDF exports, several in a ZIP, as notebooks –
-// lib/importers/goodnotes.ts), Microsoft Word (.docx, several in a ZIP) and
+// lib/importers/goodnotes.ts), Microsoft Word (.docx, several in a ZIP; also
+// Apple Pages .pages, #799) and
 // Obsidian vaults. Older Word files (.doc), OneNote and GoodNotes' own
 // format (.goodnotes) are refused with what to do instead
 // (lib/importers/word.ts, lib/importers/goodnotes.ts). The file is
@@ -26,14 +27,14 @@ import { isGoogleTakeout, parseGoogleDocs, resolveDocx } from "./google-docs";
 import { isPdf, isPdfArchive, parseGoodNotesUpload, refuseGoodNotes } from "./goodnotes";
 import { isObsidianVault, parseObsidian, type ObsidianOptions } from "./obsidian";
 import { isAnkiPackage } from "./anki-read";
-import { isWordArchive, parseWord, refuseLegacyOffice } from "./word";
+import { isPagesPackage, isWordArchive, parseWord, refuseLegacyOffice } from "./word";
 import { previewImport, requireSpace, writeImport, type ImportMode, type ImportPreview, type ImportResult } from "./write";
 import { maxImportEntries, type ImportSource, type ImportTree } from "./types";
 import { parseImportOffThread } from "./parse-transfer";
 import type { Identity } from "../types";
 import type { PoolJobOptions } from "../worker-pool";
 
-const importTitle = (name: string) => posix.basename(name.replaceAll("\\", "/")).replace(/\.(zip|enex|html?|docx|affine|pdf)$/i, "") || "Import";
+const importTitle = (name: string) => posix.basename(name.replaceAll("\\", "/")).replace(/\.(zip|enex|html?|docx|pages|affine|pdf)$/i, "") || "Import";
 const isZip = (bytes: Buffer) => bytes[0] === 0x50 && bytes[1] === 0x4b;
 
 // A single folder around everything is dropped.
@@ -66,10 +67,10 @@ export async function zipFileEntries(path: string) {
 export function detectSource(name: string, bytes: Buffer, entries?: Map<string, Buffer>): ImportSource | null {
   if (isSqlite(bytes)) return /\.(affine|db)$/i.test(name) || !entries ? "affine" : null;
   if (/\.enex$/i.test(name) || (!isZip(bytes) && /<en-export[\s>]/.test(bytes.subarray(0, 4096).toString("utf8")))) return "evernote";
-  if (!entries) return /\.docx$/i.test(name) ? "word" : /\.html?$/i.test(name) ? "gdocs" : isPdf(bytes) ? "goodnotes" : null;
+  if (!entries) return /\.(docx|pages)$/i.test(name) ? "word" : /\.html?$/i.test(name) ? "gdocs" : isPdf(bytes) ? "goodnotes" : null;
   const names = [...entries.keys()];
   if (names.length && names.every((n) => /\.enex$/i.test(n))) return "evernote";
-  if (names.includes("word/document.xml")) return "word";
+  if (names.includes("word/document.xml") || isPagesPackage(entries) || /\.pages$/i.test(name)) return "word";
   if (isAnkiPackage(entries)) return "anki";
   if (isSnapshotZip(entries)) return "affine";
   if (isConfluence(entries)) return "confluence";
@@ -180,8 +181,14 @@ export async function parseImport(name: string, input: Buffer | { path: string }
       // A single document or a ZIP of them (folders become parent pages);
       // a .docx is a ZIP itself.
       if (!entries) throw new HttpError(400, "Bitte eine Word-Datei (.docx) oder ein ZIP mit Word-Dateien hochladen.");
-      const single = posix.basename(name.replaceAll("\\", "/")).replace(/\.docx$/i, "") || "dokument";
-      const docEntries = entries.has("word/document.xml") ? new Map([[`${single}.docx`, bytes]]) : entries;
+      const single = posix.basename(name.replaceAll("\\", "/")).replace(/\.zip$/i, "").replace(/\.(docx|pages)$/i, "") || "dokument";
+      // A Pages document (#799) is a ZIP as well, also a package folder
+      // the browser zipped (lib/pages-reader.ts finds it inside).
+      const docEntries = entries.has("word/document.xml")
+        ? new Map([[`${single}.docx`, bytes]])
+        : isPagesPackage(entries) || /\.pages(?:\.zip)?$/i.test(name)
+          ? new Map([[`${single}.pages`, bytes]])
+          : entries;
       return resolveDocx(parseWord(docEntries, title), docEntries, budget);
     }
   }

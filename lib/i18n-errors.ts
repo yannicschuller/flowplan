@@ -1582,7 +1582,12 @@ const exact: Record<string, string> = {
   "Das Datumsformat der Daily Notes wird nicht unterstützt; sie werden als Seiten übernommen.": "The date format of the daily notes is not supported; they are imported as pages.",
   "Einige eingebettete Notizen bleiben Links (Schleife, mehr als drei Ebenen oder zu viel Inhalt).": "Some embedded notes stay links (a loop, more than three levels or too much content).",
   // Microsoft Word and what Flowplan cannot read (lib/importers/word.ts, #122).
-  "Keine Word-Dokumente (.docx) gefunden.": "No Word documents (.docx) found.",
+  "Keine Word- oder Pages-Dokumente (.docx, .pages) gefunden.": "No Word or Pages documents (.docx, .pages) found.",
+  // Apple Pages in the Word import (lib/importers/pages.ts, #799).
+  "Pages-Dateien mit Passwort kann Flowplan nicht lesen. Entferne in Pages das Passwort (Ablage → Passwort festlegen) oder exportiere das Dokument als Word-Datei (.docx).":
+    "Flowplan cannot read password-protected Pages files. Remove the password in Pages (File → Set Password) or export the document as a Word file (.docx).",
+  "Pages-Dateien aus iWork ’09 und älter kann Flowplan nicht lesen. Öffne die Datei in einer aktuellen Pages-Version und sichere sie erneut oder exportiere sie als Word-Datei (.docx).":
+    "Flowplan cannot read Pages files from iWork ’09 and older. Open the file in a current version of Pages and save it again, or export it as a Word file (.docx).",
   "Bitte eine Word-Datei (.docx) oder ein ZIP mit Word-Dateien hochladen.": "Please upload a Word file (.docx) or a ZIP with Word files.",
   "Ältere Word-Dateien (.doc) kann Flowplan nicht lesen. Öffne die Datei in Word, LibreOffice oder Pages und speichere sie als .docx.":
     "Flowplan cannot read older Word files (.doc). Open the file in Word, LibreOffice or Pages and save it as .docx.",
@@ -1990,6 +1995,13 @@ const patterns: [RegExp, string][] = [
   [/^Makro „(.+)“ wird nicht übernommen\.$/, "Macro “$1” is not imported."],
   [/^(.+): keine Notizen gefunden\.$/, "$1: no notes found."],
   [/^(.+): Word-Datei konnte nicht gelesen werden\.$/, "$1: the Word file could not be read."],
+  [/^(.+): Pages-Datei konnte nicht gelesen werden\.$/, "$1: the Pages file could not be read."],
+  [/^(.+): Pages-Datei mit Passwort übersprungen\.$/, "$1: password-protected Pages file skipped."],
+  [/^(.+): Pages-Datei aus iWork ’09 übersprungen – bitte in einer aktuellen Pages-Version sichern\.$/, "$1: Pages file from iWork ’09 skipped – please save it in a current version of Pages."],
+  [/^(.+): Pages-Datei ist entpackt zu groß\.$/, "$1: unpacked, the Pages file is too large."],
+  [/^(.+): Bilder des Pages-Dokuments konnten nicht gelesen werden\.$/, "$1: the pictures of the Pages document could not be read."],
+  [/^(.+): Das Pages-Dokument ist sehr umfangreich, nur der Anfang wurde übernommen\.$/, "$1: the Pages document is very large; only its beginning was imported."],
+  [/^(.+): Der Text des Pages-Dokuments konnte nicht gelesen werden, nur sein Vorschaubild wurde übernommen\.$/, "$1: the text of the Pages document could not be read; only its preview picture was imported."],
   [/^(.+): ältere Word-Datei \(\.doc\) übersprungen – bitte in Word, LibreOffice oder Pages als \.docx speichern\.$/, "$1: older Word file (.doc) skipped – please save it as .docx in Word, LibreOffice or Pages."],
   [/^(.+): OneNote-Datei übersprungen – bitte in OneNote als Word-Dokument \(\.docx\) exportieren\.$/, "$1: OneNote file skipped – please export it from OneNote as a Word document (.docx)."],
   [/^(.+): GoodNotes-Datei übersprungen – bitte in GoodNotes als PDF exportieren\.$/, "$1: GoodNotes file skipped – please export it from GoodNotes as PDF."],

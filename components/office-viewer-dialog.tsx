@@ -20,7 +20,13 @@ import { isPresentationKind, listNumbers, officeImageUrl, officeKindOf, officePr
 import "@/app/viewer3d.css";
 import "@/app/office-viewer.css";
 
-type State = { status: "loading" } | { status: "ready"; data: OfficePreview } | { status: "large" | "missing" | "unreadable" | "failed" };
+type State =
+  | { status: "loading" }
+  | { status: "ready"; data: OfficePreview }
+  | { status: "large" | "missing" | "unreadable" | "failed" }
+  // A file the preview does not show, with the server's reason (a
+  // password-protected Pages file, #799).
+  | { status: "refused"; message: string };
 
 const BULLETS = ["•", "◦", "▪"];
 
@@ -109,6 +115,8 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
       .then(async (response) => {
         if (!response.ok) {
           const s = response.status;
+          const message = s === 415 ? String(((await response.json().catch(() => null)) as { error?: unknown } | null)?.error ?? "") : "";
+          if (message) return setState({ status: "refused", message });
           return setState({ status: s === 413 ? "large" : s === 422 ? "unreadable" : [403, 404, 410, 415].includes(s) ? "missing" : "failed" });
         }
         setState({ status: "ready", data: (await response.json()) as OfficePreview });
@@ -244,7 +252,9 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
                 ? t("Die Datei ist zu groß für die Vorschau. Du kannst sie herunterladen.", "The file is too large for the preview. You can download it.")
                 : state.status === "missing"
                   ? t("Diese Datei ist nicht (mehr) verfügbar.", "This file is not available (any more).")
-                  : state.status === "unreadable"
+                  : state.status === "refused"
+                    ? state.message
+                    : state.status === "unreadable"
                     ? t("Die Datei konnte nicht gelesen werden. Du kannst sie herunterladen.", "The file could not be read. You can download it.")
                     : t("Die Vorschau konnte nicht geladen werden.", "The preview could not be loaded.")}
             </p>

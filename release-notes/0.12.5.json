@@ -23,5 +23,14 @@
         798
       ]
     }
+  ],
+  "features": [
+    {
+      "de": "Apple-Pages-Dokumente (.pages) gehen jetzt wie Word: Vorschau im Dokument, Import über „Microsoft Word“ und Suche. Übernommen werden Absätze, Überschriften, Listen und Bilder – nicht das Layout und keine Tabellen.",
+      "en": "Apple Pages documents (.pages) now work like Word: the preview in a document, the Microsoft Word import and search. Paragraphs, headings, lists and pictures come along – not the layout and no tables.",
+      "issues": [
+        799
+      ]
+    }
   ]
 }
