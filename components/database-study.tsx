@@ -12,11 +12,13 @@
 // state on request; the card list with the card actions
 // (components/study/card-list.tsx, #811) and the deck options – the deck's
 // in "Karten einrichten", the person's own in "Meine Einstellungen"
-// (components/study/deck-options.tsx).
+// (components/study/deck-options.tsx). "Benutzerdefiniert lernen" (#814):
+// forgotten cards, reviewing ahead, previewing, cramming
+// (components/study/custom-study.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { Brain, ChartBar, Cards, CaretDown, DownloadSimple, GearSix, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
+import { Brain, ChartBar, Cards, CaretDown, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { Modal, api, needsConnection } from "./ui";
@@ -41,6 +43,9 @@ const StudyOptimize = dynamic(() => import("./study/optimize"), { ssr: false });
 // The card list (#811) and the deck options: loaded when opened.
 const StudyCardList = dynamic(() => import("./study/card-list"), { ssr: false });
 const DeckOptionsFields = dynamic(() => import("./study/deck-options"), { ssr: false });
+// Custom study (#814): loaded when chosen.
+const CustomStudyDialog = dynamic(() => import("./study/custom-study").then((m) => m.CustomStudyDialog), { ssr: false });
+const CustomStudyFocus = dynamic(() => import("./study/custom-study").then((m) => m.CustomStudyFocus), { ssr: false });
 
 // From the server, or offline from the device's copy of the deck
 // (components/study/offline.ts).
@@ -88,6 +93,8 @@ export default function DatabaseStudy({
     [importing, setImporting] = useState(false),
     [stats, setStats] = useState(false),
     [cardList, setCardList] = useState(false),
+    [customOpen, setCustomOpen] = useState(false),
+    [custom, setCustom] = useState<import("./study/custom-study").CustomStudyChoice | null>(null),
     [statsVersion, setStatsVersion] = useState(0),
     [notice, setNotice] = useState("");
   // Ratings made offline that wait on this device (components/study/offline.ts).
@@ -218,6 +225,9 @@ export default function DatabaseStudy({
               </Dropdown.Content>
             </Dropdown.Portal>
           </Dropdown.Root>
+          <button className="button" disabled={!overview?.configured || !overview.total} onClick={() => !needsConnection() && setCustomOpen(true)}>
+            <Lightning aria-hidden /> {t("Benutzerdefiniert lernen", "Custom study")}
+          </button>
         </div>
         {notice && (
           <p className="study-notice" role="status">
@@ -385,6 +395,28 @@ export default function DatabaseStudy({
                 }
               : undefined
           }
+        />
+      )}
+      {customOpen && (
+        <CustomStudyDialog
+          onClose={() => setCustomOpen(false)}
+          onStart={(choice) => {
+            setCustomOpen(false);
+            setCustom(choice);
+          }}
+        />
+      )}
+      {custom && (
+        <CustomStudyFocus
+          pageId={page.id}
+          viewId={view.id}
+          title={page.title || t("Lernen", "Study")}
+          choice={custom}
+          onClose={() => {
+            setCustom(null);
+            setStatsVersion((v) => v + 1);
+            void reload();
+          }}
         />
       )}
       {session && (

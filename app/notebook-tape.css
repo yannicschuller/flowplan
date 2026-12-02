@@ -1,0 +1,170 @@
+/* Tape on notebook sheets (#814, components/notebook/sheet-tapes.tsx):
+   strips that cover the handwriting until tapped. Placed from the strips'
+   boxes (--tape-*, set from script, in percent of the sheet). Washi-tape
+   colours with a faint stripe; a revealed strip turns see-through with a
+   dashed edge, so the place stays visible. */
+.notebook-tapes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.notebook-tapes.is-taping {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+.notebook-tape-slot {
+  position: absolute;
+  left: var(--tape-x);
+  top: var(--tape-y);
+  width: var(--tape-w);
+  height: var(--tape-h);
+}
+.notebook-tape {
+  --tape-fill: #b8d4f5;
+  --tape-stripe: #a5c6ee;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: repeating-linear-gradient(135deg, var(--tape-fill) 0 10px, var(--tape-stripe) 10px 20px);
+  box-shadow: 0 1px 2px #0002;
+  cursor: default;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.notebook-tape.tape-yellow {
+  --tape-fill: #f9e38c;
+  --tape-stripe: #f4d86a;
+}
+.notebook-tape.tape-green {
+  --tape-fill: #bfe5c4;
+  --tape-stripe: #a9dab0;
+}
+.notebook-tape.tape-pink {
+  --tape-fill: #f6c6d8;
+  --tape-stripe: #f0b1c8;
+}
+.notebook-tape.tape-grey {
+  --tape-fill: #cfd3d8;
+  --tape-stripe: #bfc4ca;
+}
+.notebook-tape.is-active,
+.notebook-tapes.is-taping .notebook-tape {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.notebook-tape.is-revealed {
+  opacity: 0.16;
+  outline: 1.5px dashed color-mix(in srgb, var(--text) 45%, transparent);
+  outline-offset: -1px;
+}
+.notebook-tape:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  opacity: 1;
+}
+.notebook-tape-slot.is-selected .notebook-tape {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.notebook-tape-slot.is-draft {
+  opacity: 0.7;
+  pointer-events: none;
+}
+.notebook-tape-remove {
+  position: absolute;
+  top: -11px;
+  right: -11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 3px #0003;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notebook-tape {
+    transition: none;
+  }
+}
+
+/* The tape tool's bar under the notebook's bar. */
+.notebook-tape-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--blue-light);
+  color: var(--text);
+  font-size: 13px;
+}
+.notebook-tape-hint {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.notebook-tape-colors {
+  display: inline-flex;
+  gap: 6px;
+}
+.notebook-tape-swatch {
+  --tape-fill: #b8d4f5;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid var(--bg);
+  border-radius: 12px;
+  background: var(--tape-fill);
+  box-shadow: 0 0 0 1px var(--border);
+  cursor: pointer;
+}
+.notebook-tape-swatch.tape-yellow {
+  --tape-fill: #f9e38c;
+}
+.notebook-tape-swatch.tape-green {
+  --tape-fill: #bfe5c4;
+}
+.notebook-tape-swatch.tape-pink {
+  --tape-fill: #f6c6d8;
+}
+.notebook-tape-swatch.tape-grey {
+  --tape-fill: #cfd3d8;
+}
+.notebook-tape-swatch.is-chosen {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.notebook-tape-swatch:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* "Lernkarten aus Klebeband" */
+.tape-cards-dialog form {
+  display: grid;
+  gap: 12px;
+}
+.tape-cards-dialog label:not(.checkbox-label) {
+  display: grid;
+  gap: 4px;
+}
+.tape-cards-mode {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.tape-cards-mode legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}

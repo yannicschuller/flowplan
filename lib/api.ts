@@ -3502,6 +3502,7 @@ async function runCommand(
       // The page overview (lib/notebook-organize.ts).
       case "notebook.sheet.meta":
       case "notebook.sheet.links":
+      case "notebook.sheet.tapes":
       case "notebook.outline":
       case "notebook.outline.add":
       case "notebook.sheets.duplicate":
@@ -3975,6 +3976,11 @@ async function runCommand(
         result = await saveStudySettings(p, b);
         break;
       }
+      // Image occlusion cards from a notebook's tape (#814): a record in
+      // the deck, so write access to it.
+      case "study.occlusion.create":
+        result = await (await import("./study-tape-cards")).createTapeCards(user, await write(), b);
+        break;
       case "study.queue":
       case "study.review":
       case "study.reviews":
@@ -3988,6 +3994,7 @@ async function runCommand(
       case "study.card":
       case "study.card.undo":
       case "study.info":
+      case "study.custom":
       case "study.due":
       case "study.stats":
         result = await studyCommand(user, action, b);
@@ -4745,6 +4752,7 @@ async function runCommand(
         "study.card",
         "study.card.undo",
         "study.info",
+        "study.custom",
         "study.due",
         "study.stats",
       ].includes(action) &&
@@ -4885,6 +4893,7 @@ export const editActions = new Set([
   "notebook.import",
   "notebook.sheet.meta",
   "notebook.sheet.links",
+  "notebook.sheet.tapes",
   "notebook.outline",
   "notebook.outline.add",
   "notebook.sheets.duplicate",

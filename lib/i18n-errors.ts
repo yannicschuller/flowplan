@@ -6,6 +6,10 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Flashcards from a notebook's tape (#814, lib/study-tape-cards.ts).
+  "Bild nicht gefunden.": "Picture not found.",
+  "Kein Klebeband auf dem Blatt.": "There is no tape on the sheet.",
+  "Dieser Stapel nimmt keine Bildverdeckungskarten auf – wähle einen mit dem Kartentyp „Bildverdeckung“.": "This deck takes no image occlusion cards – choose one with the card type “Image occlusion”.",
   // "Erinnern …" (#810, lib/page-reminders.ts) and recurring tasks.
   "Der Zeitpunkt liegt in der Vergangenheit.": "That time is in the past.",
   "Der Zeitpunkt liegt zu weit in der Zukunft.": "That time is too far in the future.",

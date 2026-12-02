@@ -1797,6 +1797,8 @@ export async function studyCommand(user: Identity, action: string, b: Record<str
       return await (await import("./study-cards")).studyCardUndo(user, b);
     case "study.info":
       return await (await import("./study-cards")).studyCardInfo(user, b);
+    case "study.custom":
+      return await (await import("./study-custom-session")).studyCustom(user, b);
     case "study.due":
       return await (await import("./study-stats")).studyDue(user, b);
     case "study.stats":

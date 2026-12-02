@@ -6,9 +6,10 @@
 // (lib/notebook.ts), the transfer through transferSheets.
 //
 //   notebook_sheets.title / .bookmark / .links    per sheet
+//   notebook_sheets.tapes                          tape strips (#814)
 //   notebooks.outline                              the table of contents
 //   notebook_sheet_trash(id, page_id, position, sheet, deleted_by, deleted_at)
-//     sheet: JSON {id, paper, background, title, bookmark, links, ink, recognized}
+//     sheet: JSON {id, paper, background, title, bookmark, links, tapes, ink, recognized}
 //     – a deleted sheet with its ink, restorable for TRASH_DAYS days (its
 //     ink versions go with the deletion).
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
@@ -30,7 +31,10 @@ import {
   cleanTitle,
   OUTLINE_TITLE_MAX,
   outlineInsert,
+  cleanTapes,
+  MAX_TAPES,
   parseLinks,
+  parseTapes,
   TRASH_DAYS,
   type NotebookLink,
 } from "./notebook-organize-model";
@@ -58,6 +62,7 @@ import { localUpload, publishUpload } from "./storage";
 export const ORGANIZE_ACTIONS = new Set([
   "notebook.sheet.meta",
   "notebook.sheet.links",
+  "notebook.sheet.tapes",
   "notebook.outline",
   "notebook.outline.add",
   "notebook.sheets.duplicate",
@@ -79,9 +84,9 @@ async function room(pageId: string, count: number) {
   const n = (await one<{ n: number }>("SELECT COUNT(*) n FROM notebook_sheets WHERE page_id=?", pageId))?.n ?? 0;
   if (n + count > MAX_SHEETS) throw new HttpError(413, `Ein Notizbuch hat höchstens ${MAX_SHEETS} Blätter.`);
 }
-type SheetRow = { id: string; position: number; paper: string; background: string | null; title: string | null; bookmark: number | null; links: string | null };
+type SheetRow = { id: string; position: number; paper: string; background: string | null; title: string | null; bookmark: number | null; links: string | null; tapes: string | null };
 const sheetRows = async (pageId: string) =>
-  await all<SheetRow>("SELECT id,position,paper,background,title,bookmark,links FROM notebook_sheets WHERE page_id=? ORDER BY position,created_at", pageId);
+  await all<SheetRow>("SELECT id,position,paper,background,title,bookmark,links,tapes FROM notebook_sheets WHERE page_id=? ORDER BY position,created_at", pageId);
 const parsePaper = (value: string | null) => {
   try {
     return cleanPaper(JSON.parse(value || "{}"));
@@ -126,6 +131,7 @@ export async function trashSheets(user: Identity, page: Page, ids: string[], now
         title: row.title || "",
         bookmark: !!row.bookmark,
         links: parseLinks(row.links),
+        tapes: parseTapes(row.tapes),
         ...(ink?.doc.pages[sid]?.length ? { ink: serializeInk(ink.doc) } : {}),
         ...(ink?.recognized ? { recognized: ink.recognized } : {}),
       }),
@@ -146,6 +152,7 @@ const trashSchema = z.object({
   title: z.string().optional(),
   bookmark: z.boolean().optional(),
   links: z.unknown().optional(),
+  tapes: z.unknown().optional(),
   ink: z.string().optional(),
   recognized: z.string().optional(),
 });
@@ -176,7 +183,7 @@ export async function restoreSheets(user: Identity, page: Page, trashIds: string
     const taken = await one("SELECT 1 FROM notebook_sheets WHERE id=?", data.id);
     const background = parseBackground(data.background ? JSON.stringify(data.background) : null);
     const sid = await insertSheet(page.id, cleanPaper(data.paper), background, taken ? id() : data.id);
-    await writeSheetMeta(sid, { title: data.title, bookmark: data.bookmark, links: data.links });
+    await writeSheetMeta(sid, { title: data.title, bookmark: data.bookmark, links: data.links, tapes: data.tapes });
     if (data.ink) {
       const items = parseInk(data.ink).pages[data.id] || [];
       if (items.length) await writeSurface(page.id, sid, { ...emptyInk(), pages: { [sid]: items } }, cleanRecognizedText(data.recognized), user.id);
@@ -239,6 +246,13 @@ export async function organizeCommand(user: Identity, page: Page, action: string
       await run("UPDATE notebook_sheets SET links=? WHERE id=? AND page_id=?", JSON.stringify(links), sid, page.id);
       return {};
     }
+    case "notebook.sheet.tapes": {
+      // The tape strips of a sheet (#814): all of them at once.
+      const [sid] = await requireSheets(page.id, [sheetId.parse(b.sheetId)]);
+      const tapes = cleanTapes(z.array(z.unknown()).max(MAX_TAPES * 2).parse(b.tapes));
+      await run("UPDATE notebook_sheets SET tapes=? WHERE id=? AND page_id=?", JSON.stringify(tapes), sid, page.id);
+      return { tapes };
+    }
     case "notebook.outline": {
       // The whole table of contents (reorder, rename, levels, remove).
       const outline = cleanOutline(z.array(z.unknown()).max(5000).parse(b.outline), new Set(await order(page.id)));
@@ -268,7 +282,7 @@ export async function organizeCommand(user: Identity, page: Page, action: string
         const sid = await insertSheet(page.id, parsePaper(row.paper), parseBackground(row.background));
         copies.set(row.id, sid);
       }
-      for (const row of rows) await writeSheetMeta(copies.get(row.id)!, { title: row.title, bookmark: row.bookmark, links: parseLinks(row.links) });
+      for (const row of rows) await writeSheetMeta(copies.get(row.id)!, { title: row.title, bookmark: row.bookmark, links: parseLinks(row.links), tapes: parseTapes(row.tapes) });
       await copyPageInk(page.id, page.id, copies, user.id);
       const created = [...copies.values()];
       await writeOrder(page.id, placeSheets(await order(page.id), created, { after: rows[rows.length - 1].id }));
@@ -351,7 +365,7 @@ async function copyFilesTo(target: Page, fileIds: string[], user: Identity) {
 }
 
 // "In anderes Notizbuch kopieren / verschieben": the sheets (with ink,
-// paper, PDF background, title, bookmark, links among them) go into the
+// paper, PDF background, title, bookmark, links among them, tapes) go into the
 // notebook `targetPageId` at `after` / `at` (default: the end). Copying
 // needs reading the source, moving writing it; the target needs writing,
 // both no journal PIN still to enter and nothing encrypted. Links to sheets
@@ -406,7 +420,7 @@ export async function transferSheets(user: Identity, b: Record<string, unknown>)
     copies.set(row.id, await insertSheet(target.id, bg && !background ? { ...own, template: "blank" } : own, background));
   }
   for (const row of rows)
-    await writeSheetMeta(copies.get(row.id)!, { title: row.title, bookmark: row.bookmark, links: remapLinks(parseLinks(row.links), copies) as NotebookLink[] });
+    await writeSheetMeta(copies.get(row.id)!, { title: row.title, bookmark: row.bookmark, links: remapLinks(parseLinks(row.links), copies) as NotebookLink[], tapes: parseTapes(row.tapes) });
   // Pictures point to the copies of their files. Audio recordings stay with
   // the source notebook (moving too), so the copies lose their recording
   // marks (lib/ink/audio-sync.ts): they show in full during playback there.

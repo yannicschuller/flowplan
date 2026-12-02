@@ -2371,3 +2371,114 @@ body:has(.modal.study-over) .modal-overlay {
     min-width: 0;
   }
 }
+
+/* ---- Search by learning state, custom study (#814) ---- */
+/* A state column's heading sorts the card list. */
+.study-list-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.study-list-sort:hover,
+.study-list-sort.is-active {
+  color: var(--text);
+}
+.study-list-sort:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.study-list-column-check {
+  margin-left: auto;
+  display: inline-flex;
+}
+/* The search's terms, folded away under the field. */
+.study-search-help {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.study-search-help summary {
+  cursor: pointer;
+  color: var(--secondary);
+}
+.study-search-help p {
+  margin: 6px 0;
+}
+.study-search-help dl {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.study-search-help dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 15em) minmax(0, 1fr);
+  gap: 8px;
+}
+.study-search-help dt,
+.study-search-help dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .study-search-help dl > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+/* "Benutzerdefiniert lernen" */
+.study-custom-dialog form {
+  display: grid;
+  gap: 12px;
+}
+.study-custom-dialog label:not(.checkbox-label):not(.study-custom-mode) {
+  display: grid;
+  gap: 4px;
+}
+.study-custom-modes {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.study-custom-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  cursor: pointer;
+}
+.study-custom-mode:has(input:checked) {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.study-custom-mode > span {
+  display: grid;
+  gap: 2px;
+}
+.study-custom-mode input {
+  margin-top: 3px;
+}
+.study-custom-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+.study-custom-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+.study-custom-practice {
+  margin: 8px auto 0;
+  text-align: center;
+}

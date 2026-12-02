@@ -6,9 +6,14 @@
 // suspend, flags, due date, reset) or on the selected ones at once; the
 // last action can be undone. A table on wide screens, a list of cards on
 // a phone (app/study.css).
+// Search by learning state (#814, lib/study-search.ts): the search field
+// takes words and terms like is:due, tag:bio, prop:lapses>2; the state
+// columns (due, interval, lapses and, chosen under "Spalten", stability,
+// difficulty, reviews, tags) sort the list by a click on their heading.
+// The chosen columns stay on this device.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { CaretDown, DotsThree, Flag } from "@phosphor-icons/react";
+import { CaretDown, Check, Columns, DotsThree, Flag, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
@@ -17,6 +22,8 @@ import { FLAGS, FLAG_NAMES } from "@/lib/study-actions";
 import { CardMenuItems, type CardOpRequest } from "./card-menu";
 import { CardInfoDialog, DueDateDialog, dueText, useStateNames } from "./card-dialogs";
 import { studyZoneNow, type StudyOverview } from "./focus-core";
+import { StudySearchHelp } from "./search-help";
+import { matchesCardQuery, parseCardQuery, sortCards, type SortColumn } from "@/lib/study-search";
 
 type ListedCard = {
   rowId: string;
@@ -26,6 +33,8 @@ type ListedCard = {
   back: string;
   state: "new" | "learning" | "review" | "relearning";
   due: string | number | null;
+  dueIn: number | null;
+  tags?: string[];
   interval: number | null;
   stability: number | null;
   difficulty: number | null;
@@ -44,6 +53,25 @@ type Listing = {
 };
 type Filter = "all" | "new" | "learning" | "review" | "suspended" | "buried" | "flagged" | "leech";
 const PAGE = 200;
+// Columns a person may add (the others are always there).
+const EXTRA_COLUMNS = ["stability", "difficulty", "reps", "tags"] as const;
+type ExtraColumn = (typeof EXTRA_COLUMNS)[number];
+const COLUMNS_KEY = "flowplan-study-list-columns";
+function storedColumns(): Set<ExtraColumn> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COLUMNS_KEY) || "[]");
+    return new Set((Array.isArray(raw) ? raw : []).filter((c): c is ExtraColumn => (EXTRA_COLUMNS as readonly string[]).includes(c)));
+  } catch {
+    return new Set();
+  }
+}
+function storeColumns(columns: Set<ExtraColumn>) {
+  try {
+    localStorage.setItem(COLUMNS_KEY, JSON.stringify([...columns]));
+  } catch {
+    // Without storage the choice lasts while the list is open.
+  }
+}
 const keyOf = (c: { rowId: string; sub: string }) => `${c.rowId}\u0000${c.sub}`;
 
 export default function StudyCardList({
@@ -70,7 +98,9 @@ export default function StudyCardList({
     [info, setInfo] = useState<ListedCard | null>(null),
     [due, setDue] = useState<ListedCard[] | null>(null),
     [last, setLast] = useState<{ id: string; text: string } | null>(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [sort, setSort] = useState<{ column: SortColumn; descending: boolean }>({ column: "position", descending: false }),
+    [extra, setExtra] = useState<Set<ExtraColumn>>(() => storedColumns());
   const load = useCallback(async () => {
     try {
       setListing(
@@ -89,10 +119,10 @@ export default function StudyCardList({
   useEffect(() => {
     void load();
   }, [load]);
+  const query = useMemo(() => parseCardQuery(search), [search]);
   const visible = useMemo(() => {
-    const words = search.trim().toLocaleLowerCase();
-    return (listing?.cards ?? []).filter((c) => {
-      if (words && !`${c.front} ${c.back}`.toLocaleLowerCase().includes(words)) return false;
+    const found = (listing?.cards ?? []).filter((c) => {
+      if (!matchesCardQuery(c, query)) return false;
       switch (filter) {
         case "all":
           return true;
@@ -111,7 +141,8 @@ export default function StudyCardList({
           return c.leech;
       }
     });
-  }, [listing, filter, search]);
+    return sortCards(found, sort.column, sort.descending);
+  }, [listing, filter, query, sort]);
   const chosen = visible.filter((c) => selected.has(keyOf(c)));
   const allChosen = visible.length > 0 && chosen.length === visible.length;
   const said = (request: CardOpRequest, n: number) => {
@@ -200,6 +231,30 @@ export default function StudyCardList({
   ];
   const cardName = (c: ListedCard) => (c.sub === "r" ? t(`${c.front} (umgekehrt)`, `${c.front} (reverse)`) : /^c\d+$/.test(c.sub) ? `${c.front} (${c.sub})` : c.front);
   const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : t(`${n} Tage`, `${n} days`));
+  const number = (n: number | null) => (n === null ? "–" : n.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  const columnNames: Record<ExtraColumn, string> = {
+    stability: t("Stabilität", "Stability"),
+    difficulty: t("Schwierigkeit", "Difficulty"),
+    reps: t("Wiederholungen", "Reviews"),
+    tags: t("Schlagwörter", "Tags"),
+  };
+  // A heading that sorts by its column: first ascending, then descending,
+  // then back to the order added.
+  const sortHead = (column: SortColumn, label: string) => {
+    const active = sort.column === column;
+    return (
+      <th scope="col" aria-sort={active ? (sort.descending ? "descending" : "ascending") : "none"}>
+        <button
+          type="button"
+          className={`study-list-sort${active ? " is-active" : ""}`}
+          onClick={() => setSort(!active ? { column, descending: false } : !sort.descending ? { column, descending: true } : { column: "position", descending: false })}
+        >
+          {label}
+          {active && (sort.descending ? <SortDescending aria-hidden size={14} /> : <SortAscending aria-hidden size={14} />)}
+        </button>
+      </th>
+    );
+  };
   return (
     <Modal open onClose={onClose} title={t("Kartenliste", "Card list")} wide sheet className="study-card-list">
       <div className="study-list-tools">
@@ -216,12 +271,48 @@ export default function StudyCardList({
         <input
           type="search"
           className="study-list-search"
-          placeholder={t("Karten durchsuchen …", "Search cards …")}
+          placeholder={t("Suchen, z. B. is:due tag:bio prop:lapses>2", "Search, e.g. is:due tag:bio prop:lapses>2")}
           aria-label={t("Karten durchsuchen", "Search cards")}
           value={search}
+          spellCheck={false}
+          autoCapitalize="off"
           onChange={(e) => setSearch(e.target.value)}
         />
+        <Dropdown.Root>
+          <Dropdown.Trigger asChild>
+            <button className="button compact" aria-label={t("Spalten wählen", "Choose columns")}>
+              <Columns aria-hidden /> {t("Spalten", "Columns")} <CaretDown aria-hidden />
+            </button>
+          </Dropdown.Trigger>
+          <Dropdown.Portal>
+            <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+              {EXTRA_COLUMNS.map((column) => (
+                <Dropdown.CheckboxItem
+                  key={column}
+                  className="dropdown-item"
+                  checked={extra.has(column)}
+                  onSelect={(e) => e.preventDefault()}
+                  onCheckedChange={(on) =>
+                    setExtra((current) => {
+                      const next = new Set(current);
+                      if (on) next.add(column);
+                      else next.delete(column);
+                      storeColumns(next);
+                      return next;
+                    })
+                  }
+                >
+                  <span>{columnNames[column]}</span>
+                  <Dropdown.ItemIndicator className="study-list-column-check">
+                    <Check size={14} aria-hidden />
+                  </Dropdown.ItemIndicator>
+                </Dropdown.CheckboxItem>
+              ))}
+            </Dropdown.Content>
+          </Dropdown.Portal>
+        </Dropdown.Root>
       </div>
+      <StudySearchHelp />
       {error && (
         <p className="study-error" role="alert">
           {error}
@@ -309,9 +400,13 @@ export default function StudyCardList({
                   </th>
                   <th scope="col">{t("Karte", "Card")}</th>
                   <th scope="col">{t("Zustand", "State")}</th>
-                  <th scope="col">{t("Fällig", "Due")}</th>
-                  <th scope="col">{t("Intervall", "Interval")}</th>
-                  <th scope="col">{t("Vergessen", "Lapses")}</th>
+                  {sortHead("due", t("Fällig", "Due"))}
+                  {sortHead("interval", t("Intervall", "Interval"))}
+                  {sortHead("lapses", t("Vergessen", "Lapses"))}
+                  {extra.has("stability") && sortHead("stability", columnNames.stability)}
+                  {extra.has("difficulty") && sortHead("difficulty", columnNames.difficulty)}
+                  {extra.has("reps") && sortHead("reps", columnNames.reps)}
+                  {extra.has("tags") && <th scope="col">{columnNames.tags}</th>}
                   <th scope="col">
                     <span className="sr-only">{t("Aktionen", "Actions")}</span>
                   </th>
@@ -347,6 +442,10 @@ export default function StudyCardList({
                     <td data-label={t("Fällig", "Due")}>{dueText(c.due)}</td>
                     <td data-label={t("Intervall", "Interval")}>{c.interval === null ? "–" : days(c.interval)}</td>
                     <td data-label={t("Vergessen", "Lapses")}>{c.lapses}</td>
+                    {extra.has("stability") && <td data-label={columnNames.stability}>{c.stability === null ? "–" : days(Math.round(c.stability))}</td>}
+                    {extra.has("difficulty") && <td data-label={columnNames.difficulty}>{number(c.difficulty)}</td>}
+                    {extra.has("reps") && <td data-label={columnNames.reps}>{c.reps}</td>}
+                    {extra.has("tags") && <td data-label={columnNames.tags}>{c.tags?.length ? c.tags.join(", ") : "–"}</td>}
                     <td className="study-list-actions">
                       <Dropdown.Root>
                         <Dropdown.Trigger asChild>

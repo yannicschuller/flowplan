@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 150;
+export const SCHEMA_VERSION = 153;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1745,6 +1745,8 @@ function migrate(d: DatabaseSync) {
   // Schema 150 – recurring tasks in documents and page reminders (#810,
   // lib/task-repeat.ts, lib/page-reminders.ts).
   migrateTaskRepeatAndReminders(d);
+  // Schema 153 – tape on notebook sheets (#814, lib/notebook-organize-model.ts).
+  migrateSheetTapes(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1821,6 +1823,15 @@ function migrateTaskRepeatAndReminders(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS page_reminders_at ON page_reminders(at);
     CREATE INDEX IF NOT EXISTS page_reminders_user ON page_reminders(user_id,at);
     CREATE INDEX IF NOT EXISTS page_reminders_page ON page_reminders(page_id);`);
+}
+// Schema 153 (#814): notebook_sheets.tapes – the tape strips on a sheet
+// (JSON [{ id, x, y, w, h, color? }] in the sheet's points), kept beside
+// the ink like the links, so older clients never drop them. Whether a
+// strip is revealed is the viewer's, never stored. An older version would
+// lose the tapes of sheets it copies or restores, hence the number.
+function migrateSheetTapes(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(notebook_sheets)").all() as { name: string }[]).some((c) => c.name === "tapes"))
+    d.exec("ALTER TABLE notebook_sheets ADD COLUMN tapes TEXT NOT NULL DEFAULT '[]'");
 }
 function migrateCardActions(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(card_states)").all() as { name: string }[]).map((c) => c.name);

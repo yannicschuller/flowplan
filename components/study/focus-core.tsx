@@ -36,6 +36,10 @@
 //   takes away) a flag; reset and the due date are in the menu. A card
 //   buried, suspended, reset or moved leaves the session; Z undoes the last
 //   rating or action alike. Without a connection the actions are off.
+// - Custom study (#814, `backend.custom`, ./custom-study.tsx): a session
+//   beside the day's queue; with `practice` its ratings reschedule nothing,
+//   so the buttons say what happens in the session (again soon / done)
+//   instead of an interval.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -107,7 +111,8 @@ export type StudyOverview =
       nextDue: number | null;
       total: number;
       states: { new: number; learning: number; review: number; suspended?: number; buried?: number };
-      tomorrow: number;
+      // Not in a custom session (#814).
+      tomorrow?: number;
       cards: StudyCard[];
       // With no card left: the workspace's streak (the summary's tile).
       streak?: number;
@@ -169,6 +174,9 @@ export type FocusBackend = {
   rate: (review: { card: StudyCard; rating: StudyRating; reviewId: string; durationMs: number }) => Promise<{ deck: Ready | null; offline?: boolean }>;
   undo: (last: FocusDone) => Promise<{ deck: Ready | null; card?: StudyCard | null }>;
   more?: () => Promise<void>;
+  // A custom study session (#814): `practice` – ratings change no learning
+  // state (lib/study-custom.ts).
+  custom?: { practice: boolean };
   // Card actions (#811): `run` answers the deck's counts and the action's
   // id (null: nothing changed), `undo` takes it back; `edit` opens the
   // record (the session ends); `offline`: no connection now.
@@ -332,7 +340,7 @@ export function FocusSession({
   const clock = deck ? { zone: deck.zone, dayStart: deck.dayStart } : { zone, dayStart: 4 };
   const outcomes = useMemo(
     // A card of a part of the deck with weights of its own (#344): its intervals.
-    () => (deck && shown ? preview(shown.card.memory, Date.now(), shown.card.weights ? { ...deck.params, weights: shown.card.weights } : deck.params, clock, fsrsCardId(shown.card.rowId, shown.card.sub)) : null),
+    () => (deck && shown && !backendRef.current.custom?.practice ? preview(shown.card.memory, Date.now(), shown.card.weights ? { ...deck.params, weights: shown.card.weights } : deck.params, clock, fsrsCardId(shown.card.rowId, shown.card.sub)) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [deck?.params, deck?.zone, deck?.dayStart, shown?.reviewId, shown?.revealed],
   );
@@ -458,8 +466,9 @@ export function FocusSession({
       setHistory((h) => h.slice(0, -1));
       setRated((r) => r.slice(0, -1));
       setPosition((p) => Math.max(1, p - 1));
-      // The card again, unrated; the one shown waits behind it.
-      if (shown && phase === "card") setQueue((q) => [shown.card, ...q.filter((c) => !(c.rowId === shown.card.rowId && c.sub === shown.card.sub))]);
+      // The card again, unrated; the one shown waits behind it (unless it
+      // is that card itself, back in the session – #814).
+      if (shown && phase === "card" && !(shown.card.rowId === last.card.rowId && shown.card.sub === last.card.sub)) setQueue((q) => [shown.card, ...q.filter((c) => !(c.rowId === shown.card.rowId && c.sub === shown.card.sub))]);
       show(answer.card ?? last.card);
       setAnnounce(t("Letzte Wertung rückgängig gemacht.", "Last rating undone."));
     } catch (e) {
@@ -627,6 +636,7 @@ export function FocusSession({
     if (rating && shown?.revealed) void rate(rating);
   };
   const left = deck ? deck.counts.new + deck.counts.learning + deck.counts.review : 0;
+  const practice = !!backend.custom?.practice;
   const reviewed = rated.length;
   const labels: Record<StudyRating, string> = { 1: t("Nochmal", "Again"), 2: t("Schwer", "Hard"), 3: t("Gut", "Good"), 4: t("Leicht", "Easy") };
   const minutes = Math.max(1, Math.round((Date.now() - started.current) / 60_000));
@@ -887,14 +897,21 @@ export function FocusSession({
                 </p>
                 <div className="study-ratings" role="group" aria-label={t("Wie gut wusstest du es?", "How well did you know it?")}>
                   {([1, 2, 3, 4] as const).map((r) => {
-                    const interval = outcomes ? intervalOfMemory(outcomes[r].memory, Date.now(), clock) : null;
+                    // Practice (#814): what the rating does in the session.
+                    const interval = outcomes
+                      ? intervalOfMemory(outcomes[r].memory, Date.now(), clock)
+                      : practice
+                        ? r <= 2
+                          ? { short: t("gleich wieder", "again soon"), long: t("gleich wieder in dieser Sitzung", "again soon in this session") }
+                          : { short: t("fertig", "done"), long: t("fertig für diese Sitzung", "done for this session") }
+                        : null;
                     return (
                       <button
                         key={r}
                         className={`button study-rate rating-${r}${shown.suggested === r ? " suggested" : ""}`}
                         onClick={() => void rate(r)}
                         aria-label={
-                          (interval ? t(`${labels[r]}, nächste Wiederholung ${interval.long}`, `${labels[r]}, next review ${interval.long}`) : labels[r]) +
+                          (interval ? (practice ? `${labels[r]}, ${interval.long}` : t(`${labels[r]}, nächste Wiederholung ${interval.long}`, `${labels[r]}, next review ${interval.long}`)) : labels[r]) +
                           (shown.suggested === r ? t(" (Vorschlag)", " (suggested)") : "")
                         }
                         aria-keyshortcuts={String(r)}
@@ -945,7 +962,7 @@ export function FocusSession({
       )}
       {phase === "done" && (
         <main className="study-focus-main study-summary" aria-labelledby="study-summary-title">
-          <h2 id="study-summary-title">{deck?.nextDue ? t("Für jetzt geschafft", "Done for now") : t("Geschafft für heute", "Done for today")}</h2>
+          <h2 id="study-summary-title">{backend.custom ? t("Sitzung beendet", "Session finished") : deck?.nextDue ? t("Für jetzt geschafft", "Done for now") : t("Geschafft für heute", "Done for today")}</h2>
           {reviewed > 0 && (
             <>
               <ul className="study-summary-tiles">
@@ -1001,7 +1018,8 @@ export function FocusSession({
               )}
             </p>
           )}
-          {deck && <p className="muted">{t(`Morgen fällig: ${deck.tomorrow}`, `Due tomorrow: ${deck.tomorrow}`)}</p>}
+          {deck && typeof deck.tomorrow === "number" && <p className="muted">{t(`Morgen fällig: ${deck.tomorrow}`, `Due tomorrow: ${deck.tomorrow}`)}</p>}
+          {backend.custom?.practice && reviewed > 0 && <p className="muted">{t("Geübt, ohne etwas neu zu planen – dein Lernstand ist unverändert.", "Practised without rescheduling – your learning state is unchanged.")}</p>}
           <div className="study-summary-actions">
             {backend.more && (
               <button
