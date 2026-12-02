@@ -448,3 +448,132 @@ test("audience: streams on other instances count (cluster bus); a stale instance
   }
   leave();
 });
+
+// #418: the editor's cursor carried in its save (lib/cursor-ride.ts).
+test("a save carries the cursor: presence updated and sent to the others like a request of its own", async () => {
+  const { carriedPresence, presenceAfterSync } = await import("../lib/editor-presence");
+  const { command } = await import("../lib/api");
+  const { documentKey, watchDocument } = await import("../lib/document-live");
+  const f = await fixture();
+  const base = new Y.Doc();
+  await run("UPDATE documents SET state=? WHERE page_id=?", Y.encodeStateAsUpdate(base), f.page);
+  const heard: string[] = [];
+  const stop = watchDocument(documentKey(f.page, null, "g1"), "bob-tab", (e) => heard.push(e));
+  try {
+    const edit = new Y.Doc();
+    edit.getXmlFragment("default").insert(0, [new Y.XmlElement("paragraph")]);
+    const a = f.request();
+    const body: Record<string, unknown> = {
+      action: "document.sync",
+      pageId: f.page,
+      generation: "g1",
+      update: Buffer.from(Y.encodeStateAsUpdate(edit)).toString("base64"),
+      presence: a,
+    };
+    const carried = carriedPresence(body);
+    assert.deepEqual(carried, a);
+    // The command itself never sees it.
+    assert.equal("presence" in body, false);
+    await command(f.alice.identity, body);
+    assert.deepEqual(await presenceAfterSync(f.alice.identity, f.alice.token, carried!), []);
+    // The others' editors draw it from the signal, as after /api/presence.
+    const cursorEvent = heard
+      .map((e) => JSON.parse(e.replace(/^data: /, "").trim()))
+      .find((m) => m.type === "cursor");
+    assert.equal(cursorEvent?.peer.name, "Alice <script>");
+    assert.deepEqual(cursorEvent?.peer.cursor, cursor);
+    // An editor that still sends its cursor alone sees it.
+    const b = f.request({ cursor: null });
+    assert.deepEqual((await f.send(f.bob, b)).peers.map((p) => p.name), ["Alice <script>"]);
+    // Sequences hold across both ways: an older one changes nothing.
+    assert.deepEqual(await presenceAfterSync(f.alice.identity, f.alice.token, { ...a, cursor: null }), []);
+    assert.equal((await f.send(f.bob, { ...b, sequence: 2 })).peers.length, 1);
+    assert.deepEqual(await presenceAfterSync(f.alice.identity, f.alice.token, { ...a, sequence: 2, cursor: null }), []);
+    assert.equal((await f.send(f.bob, { ...b, sequence: 3 })).peers.length, 0);
+    // Bob's save carrying his cursor brings Alice's back once she is there again.
+    await f.send(f.alice, { ...a, sequence: 3 });
+    const peers = await presenceAfterSync(f.bob.identity, f.bob.token, { ...b, sequence: 4 });
+    assert.deepEqual(peers?.map((p) => p.name), ["Alice <script>"]);
+    // Without a carried cursor nothing changes for the save.
+    assert.equal(carriedPresence({ action: "document.sync", pageId: f.page }), null);
+    edit.destroy();
+  } finally {
+    stop();
+    base.destroy();
+  }
+});
+test("a carried cursor is checked like a presence request: invalid ones refuse the save, rights and session still count", async () => {
+  const { carriedPresence, presenceAfterSync } = await import("../lib/editor-presence");
+  const f = await fixture();
+  const sync = (presence: unknown, extra = {}) => ({ action: "document.sync", pageId: f.page, generation: "g1", update: "", presence, ...extra });
+  const refused = (body: unknown, status = 400) =>
+    assert.throws(
+      () => carriedPresence(body),
+      (e: unknown) => (e instanceof HttpError ? e.status === status : status === 400 && (e as Error).name === "ZodError"),
+    );
+  // The same schema as /api/presence.
+  for (const extra of [{ name: "Spoof" }, { sequence: 1.5 }, { clientId: "bad" }, { cursor: { anchor: { tname: "secret" }, head: position } }])
+    refused(sync(f.request(extra)));
+  refused(sync("cursor"));
+  refused(sync(null));
+  // Only the document saved, only with a save.
+  refused(sync(f.request({ pageId: f.database })));
+  refused(sync(f.request({ generation: "g2" })));
+  refused(sync(f.request({ rowId: f.row })));
+  refused(sync(f.request(), { action: "page.update" }));
+  refused(sync(f.request(), { action: "whiteboard.sync" }));
+  refused(sync({ ...f.request(), padding: "x".repeat(5000) }), 413);
+  // A record's document: its row.
+  const row = { action: "row.document.sync", pageId: f.database, rowId: f.row, generation: "r1", update: "" };
+  assert.ok(carriedPresence({ ...row, presence: f.request({ pageId: f.database, rowId: f.row, generation: "r1" }) }));
+  refused({ ...row, presence: f.request({ pageId: f.database, generation: "r1" }) });
+  // Another session (an API token), lost rights: no cursor and no answer –
+  // the editor then sends it alone and hears why.
+  const a = f.request();
+  assert.equal(await presenceAfterSync(f.alice.identity, f.bob.token, a), undefined);
+  await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", f.workspace, f.alice.identity.id);
+  assert.equal(await presenceAfterSync(f.alice.identity, f.alice.token, a), undefined);
+  assert.equal(await one("SELECT id FROM editor_presence WHERE client_id=?", a.clientId), undefined);
+  assert.equal((await f.send(f.bob, f.request({ cursor: null }))).peers.length, 0);
+});
+test("a guest's cursor rides along its live save, checked like its presence request", async () => {
+  const { carriedGuestPresence, guestPresenceAfterSync } = await import("../lib/share-presence");
+  const clientId = id(),
+    pageId = "00000000-0000-4000-8000-000000000001",
+    text = { anchor: { b: 0, o: 1 }, head: { b: 0, o: 3 } };
+  const body: Record<string, unknown> = { action: "live", pageId, update: "", presence: { clientId, text } };
+  assert.deepEqual(carriedGuestPresence(body), { action: "presence", pageId, rowId: undefined, clientId, text });
+  assert.equal("presence" in body, false);
+  assert.equal(carriedGuestPresence({ action: "live", pageId }), null);
+  for (const presence of [{ clientId, text, name: "Spoof" }, { clientId: "bad", text }, { clientId, text: { anchor: { b: -1, o: 0 }, head: { b: 0, o: 0 } } }, "x"])
+    assert.throws(() => carriedGuestPresence({ action: "live", pageId, presence }));
+  assert.throws(() => carriedGuestPresence({ action: "save", pageId, presence: { clientId, text } }), HttpError);
+  // An unknown link: no cursor, no answer.
+  assert.equal(await guestPresenceAfterSync("no-such-link", { action: "presence", pageId, clientId, text }), undefined);
+});
+test("cursor rides: a save due soon takes the waiting cursor; registrations belong to their editor", async () => {
+  const { registerSave, registerRider, savePending, takeRide, RIDE_WINDOW_MS } = await import("../lib/cursor-ride");
+  const tab = id();
+  let due = Infinity;
+  const unsave = registerSave(tab, () => due);
+  assert.equal(savePending(tab, 1000), false);
+  due = 1000 + RIDE_WINDOW_MS;
+  assert.equal(savePending(tab, 1000), true);
+  // Alone (a save in 2 s) the cursor does not wait for it.
+  due = 1000 + 2000;
+  assert.equal(savePending(tab, 1000), false);
+  assert.equal(takeRide(tab), null);
+  let waiting = true;
+  const unride = registerRider(tab, () => (waiting ? ((waiting = false), { presence: { x: 1 }, done: () => {} }) : null));
+  assert.deepEqual(takeRide(tab)?.presence, { x: 1 });
+  // Taken once.
+  assert.equal(takeRide(tab), null);
+  // A newer editor under the same id keeps its registration.
+  const newer = registerSave(tab, () => 0);
+  unsave();
+  assert.equal(savePending(tab, 0), true);
+  newer();
+  unride();
+  assert.equal(savePending(tab), false);
+  assert.equal(takeRide(tab), null);
+});

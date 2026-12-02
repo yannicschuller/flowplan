@@ -5,7 +5,7 @@ import { z } from "zod";
 import { checkOrigin, HttpError } from "@/lib/auth";
 import { sharedContent, mutateSharedContent } from "@/lib/shared-content";
 import { sharedStudyCards } from "@/lib/shared-study";
-import { sharePresence } from "@/lib/share-presence";
+import { carriedGuestPresence, guestPresenceAfterSync, sharePresence } from "@/lib/share-presence";
 import { dispatchPush } from "@/lib/push";
 import { withShareRequest } from "@/lib/share-access";
 export const runtime = "nodejs";
@@ -76,9 +76,12 @@ export async function POST(
     const body = JSON.parse(text);
     // Cursor of a guest editor: frequent and small, outside the edit limits.
     if (body?.action === "presence") return NextResponse.json(await withShareRequest(req, async () => await sharePresence(token, body)), { headers });
+    // The guest's cursor carried in its live save (#418).
+    const cursor = carriedGuestPresence(body);
     const data = await withShareRequest(req, async () => await mutateSharedContent(token, body));
+    const peers = cursor && (await withShareRequest(req, async () => await guestPresenceAfterSync(token, cursor)));
     after(dispatchPush);
-    return NextResponse.json(data, { headers });
+    return NextResponse.json(peers ? { ...data, peers } : data, { headers });
   } catch (e) {
     return failure(e);
   }

@@ -6,9 +6,10 @@ import {
   CURSOR_LEASE_MS,
   HEARTBEAT_WITH_PEERS_MS,
   type CursorPeer,
+  type CursorRequest,
 } from "./cursor-protocol";
 import type { Identity } from "./types";
-import { documentKey } from "./document-live";
+import { documentKey, publishCursor, publishPresence } from "./document-live";
 import { presencePrefix, setTextPresence, textPeers } from "./text-presence";
 import { filterAsync } from "./each-async";
 
@@ -186,4 +187,44 @@ export async function editorPresence(
       })),
     ],
   };
+}
+
+// The cursor reaches the others' editors with the signal: they draw it
+// without asking (lib/collaboration-cursors.ts). Guests of share links
+// hear of a change and ask for their projection.
+export function publishEditorPresence(presence: Awaited<ReturnType<typeof editorPresence>>) {
+  if (presence.peer) publishCursor(presence.key, presence.peer, presence.clientId, presence.textChanged);
+  else if (presence.textChanged) publishPresence(presence.key, presence.clientId);
+}
+
+// #418: the editor's cursor carried in its save (`presence` of
+// document.sync / row.document.sync, lib/cursor-ride.ts) instead of a
+// request of its own. Taken off the command and checked like a presence
+// request before the save runs: an invalid one refuses the request.
+export function carriedPresence(body: unknown): CursorRequest | null {
+  if (!body || typeof body !== "object" || !("presence" in body)) return null;
+  const b = body as Record<string, unknown>;
+  const input = b.presence;
+  delete b.presence;
+  if (b.action !== "document.sync" && b.action !== "row.document.sync")
+    throw new HttpError(400, "Ungültige Cursoranfrage.");
+  if (JSON.stringify(input ?? null).length > 4096) throw new HttpError(413, "Cursoranfrage zu groß.");
+  const data = cursorRequestSchema.parse(input);
+  // Only the cursor of the document saved.
+  const rowId = b.action === "row.document.sync" && typeof b.rowId === "string" ? b.rowId : null;
+  if (data.pageId !== b.pageId || (data.rowId || null) !== rowId || data.generation !== b.generation)
+    throw new HttpError(400, "Ungültige Cursoranfrage.");
+  return data;
+}
+// After the save, the same as /api/presence (session, rights, sequence,
+// lease, signals): the answer's `peers`. Undefined when it was refused –
+// the editor then sends its cursor alone and hears why.
+export async function presenceAfterSync(user: Identity, sessionToken: string, data: CursorRequest) {
+  try {
+    const presence = await editorPresence(user, sessionToken, data);
+    publishEditorPresence(presence);
+    return presence.peers;
+  } catch {
+    return undefined;
+  }
 }

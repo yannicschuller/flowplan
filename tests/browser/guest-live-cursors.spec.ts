@@ -65,6 +65,36 @@ test("guests on edit links get changes at once and see members' cursors, and mem
     });
     expect(caretTop).toBeGreaterThanOrEqual(firstLine.top - 4);
     expect(caretTop).toBeLessThanOrEqual(firstLine.bottom);
+
+    // Typing: the guest's cursor rides along its live saves (#418) instead
+    // of a presence request next to each.
+    const seen = { presence: 0, saves: 0, carried: 0 };
+    guest.on("request", (request) => {
+      if (request.method() !== "POST" || new URL(request.url()).pathname !== `/api/share/${link.token}`) return;
+      const body = request.postDataJSON();
+      if (body?.action === "presence" && body.text) seen.presence++;
+      if (body?.action === "live" && body.update) {
+        seen.saves++;
+        if (body.presence) seen.carried++;
+      }
+    });
+    await guest.keyboard.press("End");
+    for (const char of " neu") {
+      await guest.keyboard.type(char);
+      await guest.waitForTimeout(400);
+    }
+    await expect(member).toContainText("Erste Zeile neu", { timeout: 5000 });
+    expect(seen.saves, JSON.stringify(seen)).toBeGreaterThanOrEqual(3);
+    expect(seen.carried, JSON.stringify(seen)).toBeGreaterThanOrEqual(seen.saves - 1);
+    expect(seen.presence, JSON.stringify(seen)).toBeLessThanOrEqual(1);
+    // The member sees the guest's caret at the end of the first line.
+    await expect
+      .poll(async () => {
+        const caret = await guestCaret.evaluate((el) => el.getBoundingClientRect());
+        const line = await member.locator("p").first().evaluate((el) => el.getBoundingClientRect());
+        return caret.top >= line.top - 4 && caret.top <= line.bottom && caret.left >= line.left + 40;
+      })
+      .toBe(true);
   } finally {
     await visitor.close();
   }

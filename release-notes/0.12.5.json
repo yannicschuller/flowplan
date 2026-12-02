@@ -6,6 +6,13 @@
       "issues": [
         785
       ]
+    },
+    {
+      "de": "Gemeinsam schreiben braucht nur noch etwa halb so viele Anfragen: Tippst du, während andere im Dokument sind, geht dein Cursor mit dem Speichern mit statt in einer eigenen Anfrage daneben – auch für Gäste über Bearbeitungslinks. Die anderen sehen ihn genauso schnell wie bisher.",
+      "en": "Writing together now takes about half as many requests: when you type while others are in the document, your cursor goes along with the save instead of in a request of its own next to it – for guests on edit links too. The others see it as quickly as before.",
+      "issues": [
+        418
+      ]
     }
   ],
   "fixes": [

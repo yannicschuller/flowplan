@@ -42,7 +42,7 @@ import { resolveEmbed } from "@/lib/oembed";
 import { instanceSettings } from "@/lib/instance-settings";
 import { pendingRestore } from "@/lib/instance-backup";
 import { linkedDatabaseData } from "@/lib/linked-databases";
-import { editorLeft, editorPresence } from "@/lib/editor-presence";
+import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config";
 import { buildPackage, importPackage, packageDraft, packagePreview, readPackage, MARKETPLACE_KINDS } from "@/lib/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/lib/marketplace-check";
@@ -64,7 +64,7 @@ import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor, storePlaceh
 import { publicFile } from "@/lib/publication";
 import { withShareRequest } from "@/lib/share-access";
 import { requireRow, rowDocumentData } from "@/lib/row-documents";
-import { documentKey, publishCursor, publishPresence, watchDocument } from "@/lib/document-live";
+import { documentKey, publishCursor, watchDocument } from "@/lib/document-live";
 import { watchWorkspace } from "@/lib/workspace-live";
 import { calendarFeed, hasCalendarFeed } from "@/lib/calendar-feed";
 import { listApiTokens } from "@/lib/api-tokens";
@@ -1806,11 +1806,7 @@ async function handlePOST(
         hash((await cookies()).get(cookieName)?.value || ""),
         data,
       );
-      // The cursor reaches the others' editors with the signal: they draw
-      // it without asking (lib/collaboration-cursors.ts). Guests of share
-      // links hear of a change and ask for their projection.
-      if (presence.peer) publishCursor(presence.key, presence.peer, presence.clientId, presence.textChanged);
-      else if (presence.textChanged) publishPresence(presence.key, presence.clientId);
+      publishEditorPresence(presence);
       return NextResponse.json(
         { peers: presence.peers },
         {
@@ -1884,9 +1880,14 @@ async function handlePOST(
     }
     if (path[0] === "command") {
       const text = await readTextLimited(req, 10_000_000);
-      const result = await command(user, JSON.parse(text), false, idempotencyHook());
+      const body = JSON.parse(text);
+      // The editor's cursor carried in its save (#418): checked before,
+      // applied after it; its answer brings the others' cursors.
+      const cursor = carriedPresence(body);
+      const result = await command(user, body, false, idempotencyHook());
+      const peers = cursor && (await presenceAfterSync(user, hash((await cookies()).get(cookieName)?.value || ""), cursor));
       after(dispatchPush);
-      return NextResponse.json(result);
+      return NextResponse.json(peers ? { ...(result as object), peers } : result);
     }
     if (path[0] === "push") {
       const sessionToken = hash((await cookies()).get(cookieName)?.value || "");

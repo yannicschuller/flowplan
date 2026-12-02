@@ -122,6 +122,8 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/lib/toolbar-layout";
 import { toolbarGroupLabel } from "@/lib/toolbar-layout-labels";
 import { collaborationCursors } from "@/lib/collaboration-cursors";
+import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
+import type { CursorPeer } from "@/lib/cursor-protocol";
 import { AUDIENCE_EVENT, audienceOthers, CURSOR_EVENT, setAudience, setLiveState, THREADS_EVENT, threadsKey, type LiveCursor, type LiveState } from "@/lib/live-state";
 import { sameAsServer } from "@/lib/yjs-compare";
 import { RemoteSelection } from "@/lib/remote-selection";
@@ -1482,6 +1484,8 @@ export default function DocumentEditor({
     // the shared document never points at a file the server lacks (#370).
     if (hasPendingUploads(pageId)) return;
     inflight.current = true;
+    // A cursor waiting to go out rides along with this save (#418).
+    let ride: Ride | null = null;
     try {
       if (!created.current) {
         if (!(await ensureCreated())) return;
@@ -1500,7 +1504,8 @@ export default function DocumentEditor({
             : null;
         if (update) {
           onStatus("saving");
-          const result = await api<{ state: string }>("/api/command", {
+          ride = takeRide(liveId);
+          const result = await api<{ state: string; peers?: CursorPeer[] }>("/api/command", {
             action: rowId ? "row.document.sync" : "document.sync",
             rowId,
             pageId,
@@ -1509,7 +1514,10 @@ export default function DocumentEditor({
             vector: bytesTo64(Y.encodeStateVector(doc)),
             client: liveId,
             html: currentHtml.current(),
+            ...(ride ? { presence: ride.presence } : {}),
           });
+          ride?.done(result.peers || null);
+          ride = null;
           pending.current.splice(0, sent);
           if (all) sendAll.current = false;
           applyRemote(result.state);
@@ -1562,6 +1570,7 @@ export default function DocumentEditor({
         if (!away) onError((e as Error).message);
       }
     } finally {
+      ride?.done(null);
       inflight.current = false;
       // Typing went on during the request: send the rest right away.
       if (dirty.current && editable && navigator.onLine && !sendAll.current)
@@ -1582,10 +1591,14 @@ export default function DocumentEditor({
   // a moved block (below) send it at once.
   const liveKey = `${pageId}:${rowId || ""}:${generation}`;
   const firstUnsaved = useRef(0);
+  // When the save waiting in saveTimer goes out (lib/cursor-ride.ts).
+  const saveAt = useRef(0);
+  useEffect(() => registerSave(liveId, () => (saveTimer.current ? saveAt.current : Infinity)), [liveId]);
   saveSoon.current = () => {
     const now = Date.now();
     if (audienceOthers(liveKey)) {
       if (saveTimer.current) return;
+      saveAt.current = now + SAVE_SOON_MS;
       saveTimer.current = setTimeout(() => {
         saveTimer.current = undefined;
         void sync();
@@ -1595,6 +1608,7 @@ export default function DocumentEditor({
     if (!saveTimer.current) firstUnsaved.current = now;
     clearTimeout(saveTimer.current);
     const wait = Math.max(0, Math.min(SAVE_ALONE_PAUSE_MS, firstUnsaved.current + SAVE_ALONE_MAX_MS - now));
+    saveAt.current = now + wait;
     saveTimer.current = setTimeout(() => {
       saveTimer.current = undefined;
       void sync();

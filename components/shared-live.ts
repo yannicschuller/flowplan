@@ -1,5 +1,6 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
+import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as Y from "yjs";
 
@@ -39,6 +40,7 @@ export function useSharedLive({
   const live = useRef(false),
     lastRun = useRef(0),
     soon = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    soonAt = useRef(0),
     runRef = useRef<() => unknown>(() => {});
   const current = useRef<Y.Doc | null>(null),
     pgen = useRef(""),
@@ -53,11 +55,13 @@ export function useSharedLive({
         dirty.current = true;
         setState("saving");
         // Sent shortly after typing instead of on the next interval.
-        if (!soon.current)
+        if (!soon.current) {
+          soonAt.current = Date.now() + 100;
           soon.current = setTimeout(() => {
             soon.current = undefined;
             void runRef.current();
           }, 100);
+        }
       }
     });
     current.current?.destroy();
@@ -69,6 +73,8 @@ export function useSharedLive({
     const d = current.current;
     const send = !!d && dirty.current && !!pgen.current;
     dirty.current = false;
+    // The guest's cursor waiting to go out rides along with a save (#418).
+    let ride: Ride | null = send ? takeRide(clientId) : null;
     try {
       const response = await fetch(`/api/share/${token}`, {
         method: "POST",
@@ -80,9 +86,12 @@ export function useSharedLive({
           pgen: pgen.current || undefined,
           ...(d ? { vector: to64(Y.encodeStateVector(d)) } : {}),
           ...(send ? { update: to64(Y.encodeStateAsUpdate(d!)) } : {}),
+          ...(ride ? { presence: ride.presence } : {}),
         }),
       });
       const result = await response.json();
+      ride?.done((response.ok && result.peers) || null);
+      ride = null;
       if (!response.ok) throw new Error(serverMessage(result.error));
       if (result.reset || !pgen.current || !d) {
         // A new projection (first load or restored version) replaces the doc.
@@ -99,8 +108,11 @@ export function useSharedLive({
       failure.current = (e as Error).message;
       setError(failure.current);
       setState("error");
+    } finally {
+      ride?.done(null);
     }
-  }, [token, pageId, rowId, attach]);
+  }, [token, pageId, rowId, attach, clientId]);
+  useEffect(() => registerSave(clientId, () => (soon.current ? soonAt.current : Infinity)), [clientId]);
   const run = useCallback(() => {
     lastRun.current = Date.now();
     if (!inflight.current)

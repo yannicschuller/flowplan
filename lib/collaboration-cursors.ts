@@ -68,6 +68,7 @@ export const peerSignature = (peers: CursorPeer[]) =>
   JSON.stringify(peers.map((p) => [p.id, p.userId, p.name, p.cursor ?? null, p.text ?? null]));
 import { fromTextPoint, toTextCursor } from "./text-anchors";
 import { followCarets, type Point } from "./motion";
+import { registerRider, RIDE_FALLBACK_MS, RIDE_WINDOW_MS, savePending, type Ride } from "./cursor-ride";
 
 export type Peer = CursorPeer & { deadline: number };
 type PresenceState = { peers: Peer[]; decorations: DecorationSet };
@@ -220,7 +221,9 @@ export function collaborationCursors(
             let sequence = 0,
               destroyed = false,
               stopped = false,
-              pending = false;
+              pending = false,
+              // Waiting for a save to take this cursor along (lib/cursor-ride.ts).
+              riding = false;
             let controller: AbortController | null = null;
             let timer: ReturnType<typeof setTimeout> | undefined;
             let scheduledAt = Infinity;
@@ -255,6 +258,30 @@ export function collaborationCursors(
               sequence: ++sequence,
               cursor,
             });
+            const body = () => ({
+              ...request(localCursor(view)),
+              // Also as text address, so guests on share links see it.
+              text: view.hasFocus()
+                ? toTextCursor(view.state.doc, view.state.selection.anchor, view.state.selection.head)
+                : null,
+            });
+            const answered = (peers: CursorPeer[], started: number) =>
+              show(
+                mergeAnswer(
+                  peersNow(),
+                  peers.map((p) => ({
+                    ...p,
+                    deadline: Date.now() + Math.min(CURSOR_LEASE_MS, Math.max(0, p.expiresInMs)),
+                  })),
+                  pushedAt,
+                  started,
+                ),
+              );
+            function later(wait: number, force: boolean) {
+              clearTimeout(timer);
+              scheduledAt = Date.now() + wait;
+              timer = setTimeout(() => void send(force), wait);
+            }
             function schedule(delay = 40) {
               if (!active()) return;
               if (controller) {
@@ -265,11 +292,15 @@ export function collaborationCursors(
               if (scheduledAt <= Date.now() + wait) return;
               clearTimeout(timer);
               scheduledAt = Date.now() + wait;
-              timer = setTimeout(send, wait);
+              timer = setTimeout(() => void send(), wait);
             }
-            async function send() {
+            async function send(force = false) {
               scheduledAt = Infinity;
               if (!active() || controller) return;
+              // A save is about to go out: the cursor goes along with it,
+              // alone only if that save does not take it.
+              riding = !force && savePending(clientId);
+              if (riding) return later(RIDE_FALLBACK_MS, true);
               const ownController = new AbortController();
               controller = ownController;
               pending = false;
@@ -282,13 +313,7 @@ export function collaborationCursors(
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   cache: "no-store",
-                  body: JSON.stringify({
-                    ...request(localCursor(view)),
-                    // Also as text address, so guests on share links see it.
-                    text: view.hasFocus()
-                      ? toTextCursor(view.state.doc, view.state.selection.anchor, view.state.selection.head)
-                      : null,
-                  }),
+                  body: JSON.stringify(body()),
                   signal: ownController.signal,
                 });
                 if (!response.ok) {
@@ -300,19 +325,7 @@ export function collaborationCursors(
                   peers: CursorPeer[];
                 };
                 if (controller === ownController && active())
-                  show(
-                    mergeAnswer(
-                      peersNow(),
-                      result.peers.map((p) => ({
-                        ...p,
-                        deadline:
-                          Date.now() +
-                          Math.min(CURSOR_LEASE_MS, Math.max(0, p.expiresInMs)),
-                      })),
-                      pushedAt,
-                      started,
-                    ),
-                  );
+                  answered(result.peers, started);
               } catch {
                 if (controller === ownController) show([]);
                 delay = 3000;
@@ -324,6 +337,29 @@ export function collaborationCursors(
                 }
               }
             }
+            // The save takes the cursor when one waits for it or is about
+            // to go; until its answer this counts as a request in flight.
+            const unride = registerRider(clientId, (): Ride | null => {
+              if (!active() || controller || !(riding || scheduledAt <= Date.now() + RIDE_WINDOW_MS)) return null;
+              clearTimeout(timer);
+              scheduledAt = Infinity;
+              riding = pending = false;
+              const own = new AbortController(),
+                started = Date.now();
+              controller = own;
+              nextSend = started + 80;
+              return {
+                presence: body(),
+                done(peers) {
+                  if (controller !== own) return;
+                  controller = null;
+                  // Not taken by the server: it goes alone at once.
+                  if (!peers) return later(0, true);
+                  if (active()) answered(peers, started);
+                  schedule(pending ? 40 : idleDelay());
+                },
+              };
+            });
             function leave() {
               clearTimeout(timer);
               scheduledAt = Infinity;
@@ -403,6 +439,7 @@ export function collaborationCursors(
               update: changed,
               destroy() {
                 destroyed = true;
+                unride();
                 leave();
                 clearInterval(expiry);
                 cancelAnimationFrame(layoutFrame);

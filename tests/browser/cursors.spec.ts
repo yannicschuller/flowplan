@@ -229,7 +229,10 @@ test("two users see relative cursors and selections through concurrent edits wit
     f.db
       .prepare("DELETE FROM sessions WHERE token=?")
       .run(createHash("sha256").update(f.token).digest("hex"));
-    await expect(page.locator(".collaborator-cursor")).toHaveCount(0);
+    // Gone with this editor's next request (the heartbeat with others,
+    // HEARTBEAT_WITH_PEERS_MS = 5 s): the cursor that came with the other's
+    // save (#418) may have been answered just before the session ended.
+    await expect(page.locator(".collaborator-cursor")).toHaveCount(0, { timeout: 8000 });
     expect(f.errors).toEqual([]);
   } finally {
     await f.context.close();
@@ -252,7 +255,8 @@ test("row documents isolate cursors per row and generation and remove revoked re
     f.db
       .prepare("UPDATE row_documents SET generation=? WHERE row_id=?")
       .run(randomUUID(), f.row.id);
-    await expect(page.locator(".collaborator-cursor")).toHaveCount(0);
+    // Gone with this editor's next request (heartbeat with others: 5 s).
+    await expect(page.locator(".collaborator-cursor")).toHaveCount(0, { timeout: 8000 });
     const stale = await page.request.post("/api/presence", {
       headers: { origin },
       data: {
@@ -379,6 +383,91 @@ test("slow presence requests stay serial, tab departures clear markers, and endp
     expect(f.errors).toEqual([]);
   } finally {
     release();
+    await f.context.close();
+    f.db.close();
+  }
+});
+// #418: while typing with others, the cursor rides along the save
+// (lib/cursor-ride.ts) instead of a request of its own next to it. The same
+// typing once with the server ignoring the carried cursor (as an older
+// server would: the editor then sends it alone, as before) gives the count
+// to compare with.
+test("typing with a collaborator sends the cursor with the save: about half the requests", async ({
+  page,
+  browser,
+}, info) => {
+  test.skip(info.project.name !== "desktop", "One run is enough for counting.");
+  const f = await fixture(page, browser);
+  try {
+    await f.open(page);
+    await f.open(f.other);
+    await select(page, 1);
+    await expect(f.other.locator(".collaborator-cursor")).toHaveCount(1);
+    await select(f.other, 26);
+    await expect(page.locator(".collaborator-cursor")).toHaveCount(1);
+    await page.waitForTimeout(500);
+    const caret = async () =>
+      await page.locator(".tiptap").evaluate((el) => {
+        const editor = (el as HTMLElement & { editor: any }).editor;
+        const mark = el.querySelector(".collaborator-cursor");
+        return mark ? editor.view.posAtDOM(mark, 0) : -1;
+      });
+    const typing = async (word: string) => {
+      const seen = { presence: 0, saves: 0, carried: 0 };
+      const count = (request: import("@playwright/test").Request) => {
+        if (request.method() !== "POST") return;
+        const path = new URL(request.url()).pathname;
+        if (path === "/api/presence" && request.postDataJSON()?.cursor) seen.presence++;
+        if (path === "/api/command" && /document\.sync$/.test(request.postDataJSON()?.action || "")) {
+          seen.saves++;
+          if (request.postDataJSON().presence) seen.carried++;
+        }
+      };
+      f.other.on("request", count);
+      // One keystroke at a time, each one its own save.
+      for (const char of word) {
+        await f.other.keyboard.type(char);
+        await f.other.waitForTimeout(300);
+      }
+      await f.other.waitForTimeout(800);
+      f.other.off("request", count);
+      // The others see the cursor where it is, after the text typed.
+      const head = await f.other.locator(".tiptap").evaluate((el) => (el as HTMLElement & { editor: any }).editor.state.selection.head);
+      await expect.poll(caret).toBe(head);
+      return seen;
+    };
+    const now = await typing(" echo");
+    // Before: the server ignores the cursor in the save.
+    await f.other.route("**/api/command", async (route) => {
+      const data = route.request().postDataJSON();
+      if (!data?.presence) return route.continue();
+      delete data.presence;
+      await route.continue({ postData: JSON.stringify(data) });
+    });
+    const before = await typing(" fox");
+    await f.other.unrouteAll({ behavior: "wait" });
+    const total = (s: typeof now) => s.presence + s.saves;
+    console.log(`#418 per keystroke – with: ${JSON.stringify(now)}, without: ${JSON.stringify(before)}`);
+    // Every keystroke saves; with the cursor carried hardly any request of
+    // its own is left (a heartbeat may fall into the window).
+    expect(now.saves).toBeGreaterThanOrEqual(5);
+    expect(now.carried).toBeGreaterThanOrEqual(now.saves - 1);
+    expect(now.presence).toBeLessThanOrEqual(1);
+    expect(before.presence).toBeGreaterThanOrEqual(before.saves - 1);
+    expect(total(now) / now.saves).toBeLessThan(0.65 * (total(before) / before.saves));
+    // Cursor moves without typing go alone, as before.
+    let alone = 0;
+    const presence = (request: import("@playwright/test").Request) => {
+      if (new URL(request.url()).pathname === "/api/presence") alone++;
+    };
+    f.other.on("request", presence);
+    await select(f.other, 3, 8);
+    const range = await f.other.locator(".tiptap").evaluate((el) => (el as HTMLElement & { editor: any }).editor.state.doc.textBetween(3, 8));
+    await expect.poll(() => selected(page)).toEqual([range]);
+    f.other.off("request", presence);
+    expect(alone).toBeGreaterThanOrEqual(1);
+    expect(f.errors).toEqual([]);
+  } finally {
     await f.context.close();
     f.db.close();
   }

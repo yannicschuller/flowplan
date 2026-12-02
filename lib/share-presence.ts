@@ -26,16 +26,15 @@ export async function shareAccess(token: string, pageId: string, rowId?: string 
   return page;
 }
 
+const presenceSchema = z.object({
+  action: z.literal("presence"),
+  pageId: z.uuid(),
+  rowId: z.uuid().optional(),
+  clientId: z.uuid(),
+  text: textCursorSchema.nullable(),
+});
 export async function sharePresence(token: string, input: unknown) {
-  const b = z
-    .object({
-      action: z.literal("presence"),
-      pageId: z.uuid(),
-      rowId: z.uuid().optional(),
-      clientId: z.uuid(),
-      text: textCursorSchema.nullable(),
-    })
-    .parse(input);
+  const b = presenceSchema.parse(input);
   const page = await shareAccess(token, b.pageId, b.rowId);
   const prefix = presencePrefix(page.id, b.rowId);
   const id = `guest:${b.clientId}`;
@@ -50,4 +49,26 @@ export async function sharePresence(token: string, input: unknown) {
   );
   if (changed) publishPresenceFor(page.id, b.rowId, b.clientId);
   return { peers: textPeers(prefix, id) };
+}
+
+// #418: the guest's cursor carried in its live save (`presence` of "live",
+// lib/cursor-ride.ts) instead of a request of its own: taken off the save
+// and checked before it runs (an invalid one refuses the request), applied
+// after it like a presence request.
+export function carriedGuestPresence(body: unknown) {
+  if (!body || typeof body !== "object" || !("presence" in body)) return null;
+  const b = body as Record<string, unknown>;
+  const input = b.presence;
+  delete b.presence;
+  if (b.action !== "live") throw new HttpError(400, "Ungültige Cursoranfrage.");
+  const carried = z.object({ clientId: z.uuid(), text: textCursorSchema.nullable() }).strict().parse(input);
+  return presenceSchema.parse({ action: "presence", pageId: b.pageId, rowId: b.rowId, ...carried });
+}
+// The answer's `peers`; undefined when refused (the cursor then goes alone).
+export async function guestPresenceAfterSync(token: string, data: z.infer<typeof presenceSchema>) {
+  try {
+    return (await sharePresence(token, data)).peers;
+  } catch {
+    return undefined;
+  }
 }

@@ -8,6 +8,7 @@ import { decorations, type Peer } from "./collaboration-cursors";
 import { toTextCursor } from "./text-anchors";
 import { followCarets, type Point } from "./motion";
 import { CURSOR_LEASE_MS, type CursorPeer } from "./cursor-protocol";
+import { registerRider, RIDE_FALLBACK_MS, RIDE_WINDOW_MS, savePending } from "./cursor-ride";
 
 type State = { peers: Peer[]; decorations: DecorationSet };
 const key = new PluginKey<State>("flowplanGuestCursors");
@@ -35,6 +36,10 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
               sending = false,
               again = false,
               destroyed = false,
+              // Waiting for the live save to take this cursor along
+              // (lib/cursor-ride.ts), and when the next send is due.
+              riding = false,
+              due = Infinity,
               last = "";
             const liveKey = `guest:${scope.pageId}:${scope.rowId || ""}`;
             const show = (peers: CursorPeer[]) => {
@@ -46,42 +51,66 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
                 ),
               );
             };
-            const send = async () => {
+            const presence = () => ({
+              clientId: scope.clientId,
+              text: view.hasFocus()
+                ? toTextCursor(view.state.doc, view.state.selection.anchor, view.state.selection.head)
+                : null,
+            });
+            const later = (delay: number, force = false) => {
+              clearTimeout(timer);
+              due = Date.now() + delay;
+              timer = setTimeout(() => void send(force), delay);
+            };
+            const finish = () => {
+              sending = false;
+              if (again) {
+                again = false;
+                void send();
+              }
+            };
+            const send = async (force = false) => {
+              due = Infinity;
               if (sending) {
                 again = true;
                 return;
               }
+              // A save is about to go out: the cursor goes along with it,
+              // alone only if that save does not take it.
+              riding = !force && savePending(scope.clientId);
+              if (riding) return later(RIDE_FALLBACK_MS, true);
               sending = true;
-              const text = view.hasFocus()
-                ? toTextCursor(view.state.doc, view.state.selection.anchor, view.state.selection.head)
-                : null;
               try {
                 const response = await fetch(`/api/share/${scope.token}`, {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    action: "presence",
-                    pageId: scope.pageId,
-                    rowId: scope.rowId,
-                    clientId: scope.clientId,
-                    text,
-                  }),
+                  body: JSON.stringify({ action: "presence", pageId: scope.pageId, rowId: scope.rowId, ...presence() }),
                 });
                 if (response.ok) show(((await response.json()) as { peers: CursorPeer[] }).peers);
               } catch {
                 /* The next move or heartbeat tries again. */
               } finally {
-                sending = false;
-                if (again) {
-                  again = false;
-                  void send();
-                }
+                finish();
               }
             };
-            const schedule = (delay = 60) => {
+            const schedule = (delay = 60) => later(delay);
+            const unride = registerRider(scope.clientId, () => {
+              if (destroyed || sending || !(riding || due <= Date.now() + RIDE_WINDOW_MS)) return null;
               clearTimeout(timer);
-              timer = setTimeout(() => void send(), delay);
-            };
+              due = Infinity;
+              riding = false;
+              sending = true;
+              return {
+                presence: presence(),
+                done(peers) {
+                  if (destroyed) return;
+                  if (peers) return (show(peers), finish());
+                  // Not taken by the server: it goes alone at once.
+                  sending = again = false;
+                  void send(true);
+                },
+              };
+            });
             const ping = (event: Event) => {
               if ((event as CustomEvent<string>).detail === liveKey) schedule(0);
             };
@@ -108,6 +137,7 @@ export function guestCursors(scope: { token: string; pageId: string; rowId?: str
               },
               destroy() {
                 destroyed = true;
+                unride();
                 cancelAnimationFrame(frame);
                 clearTimeout(timer);
                 clearInterval(heartbeat);
