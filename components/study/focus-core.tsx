@@ -30,8 +30,16 @@
 // - Only learning cards later today left: a wait screen counts down to the
 //   next one and offers "Früher zeigen" (the queue with `ahead`).
 // - `next`: the deck after this one (#study, "Alle fälligen lernen").
+// - Card actions (#811, `backend.actions`; none on a public link): the menu
+//   "…" and keys as in Anki – E edits the record, I shows the card info,
+//   - buries the card until tomorrow, @ suspends it, Ctrl/⌘+1–4 sets (or
+//   takes away) a flag; reset and the due date are in the menu. A card
+//   buried, suspended, reset or moved leaves the session; Z undoes the last
+//   rating or action alike. Without a connection the actions are off.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowCounterClockwise, Fire, Hourglass, Lightbulb, X } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { ArrowCounterClockwise, DotsThree, Fire, Flag, Hourglass, Lightbulb, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { localeTag } from "@/lib/i18n";
 import { CHOICE_KEYS, ChoiceOptions, Side, TypedVerdict, choiceOrder, type StudySide } from "./card-parts";
@@ -40,7 +48,14 @@ import type { OcclusionCard } from "@/lib/study-content";
 import { compareTyped, type TypedResult } from "@/lib/study-compare";
 import { fsrsCardId, intervalOf, preview, type FsrsParams, type Memory, type StudyRating } from "@/lib/fsrs";
 import { intervalText, minutesText } from "@/lib/study-interval";
-import type { TypedCompare } from "@/lib/study-schema";
+import type { DeckOptions, TypedCompare } from "@/lib/study-schema";
+import { FLAG_NAMES, type CardOp } from "@/lib/study-actions";
+import { safeCollisionPadding } from "../safe-area";
+import { CardMenuItems, type CardOpRequest } from "./card-menu";
+
+// The card info and the due date dialog (./card-dialogs.tsx): loaded when opened.
+const CardInfoDialog = dynamic(() => import("./card-dialogs").then((m) => m.CardInfoDialog), { ssr: false });
+const DueDateDialog = dynamic(() => import("./card-dialogs").then((m) => m.DueDateDialog), { ssr: false });
 
 export type { StudySide } from "./card-parts";
 export type StudyCard = {
@@ -61,6 +76,9 @@ export type StudyCard = {
   occlusion?: OcclusionCard;
   // The weights of the card's part of the deck (#344), if it has its own.
   weights?: number[];
+  // The person's flag (1–4) and leech mark (#811).
+  flag?: number;
+  leech?: boolean;
 };
 type Counts = { new: number; learning: number; review: number };
 // `offline`: built on the device (components/study/offline.ts), `pending`:
@@ -80,13 +98,15 @@ export type StudyOverview =
       model?: StudyModel;
       optimizer?: { reviews: number; since: number | null; suggest: "first" | "again" | null };
       limits: { new: number; review: number };
-      prefs: { newPerDay: number | null; reviewsPerDay: number | null; retention: number | null; moreToday: { new: number; review: number } };
-      deckDefaults: { newPerDay: number; reviewsPerDay: number; retention: number };
+      prefs: { newPerDay: number | null; reviewsPerDay: number | null; retention: number | null; moreToday: { new: number; review: number }; options?: Partial<DeckOptions> };
+      deckDefaults: { newPerDay: number; reviewsPerDay: number; retention: number; options?: DeckOptions };
+      // The deck options that apply to the person (#811).
+      options?: DeckOptions;
       done: { new: number; review: number; all: number };
       counts: Counts;
       nextDue: number | null;
       total: number;
-      states: { new: number; learning: number; review: number };
+      states: { new: number; learning: number; review: number; suspended?: number; buried?: number };
       tomorrow: number;
       cards: StudyCard[];
       // With no card left: the workspace's streak (the summary's tile).
@@ -135,8 +155,9 @@ type Shown = {
   // The rating the answer suggests (Space and Enter take it).
   suggested: StudyRating | null;
 };
-// `offline`: the rating waits on the device (undone there).
-export type FocusDone = { reviewId: string; card: StudyCard; rating: StudyRating; wasNew: boolean; durationMs: number; offline?: boolean };
+// `offline`: the rating waits on the device (undone there). `action`: a
+// card action (#811) instead of a rating – undone by its id.
+export type FocusDone = { reviewId: string; card: StudyCard; rating: StudyRating; wasNew: boolean; durationMs: number; offline?: boolean; action?: { id: string; op: CardOp } };
 // The session's ratings for its summary (not capped like the undo history).
 type Rated = { key: string; rating: StudyRating; wasNew: boolean };
 // Where a session's cards come from and its ratings go. `load`: the next
@@ -148,7 +169,18 @@ export type FocusBackend = {
   rate: (review: { card: StudyCard; rating: StudyRating; reviewId: string; durationMs: number }) => Promise<{ deck: Ready | null; offline?: boolean }>;
   undo: (last: FocusDone) => Promise<{ deck: Ready | null; card?: StudyCard | null }>;
   more?: () => Promise<void>;
+  // Card actions (#811): `run` answers the deck's counts and the action's
+  // id (null: nothing changed), `undo` takes it back; `edit` opens the
+  // record (the session ends); `offline`: no connection now.
+  actions?: {
+    run: (card: StudyCard, request: CardOpRequest) => Promise<{ deck: Ready | null; id: string | null; leech?: boolean }>;
+    undo: (id: string) => Promise<{ deck: Ready | null }>;
+    edit?: (card: StudyCard) => void;
+    offline: () => boolean;
+  };
 };
+// Actions after which the card leaves the session.
+const LEAVES: ReadonlySet<CardOp> = new Set(["bury", "suspend", "reset", "due"]);
 
 export function FocusSession({
   pageId,
@@ -187,7 +219,11 @@ export function FocusSession({
     [error, setError] = useState(""),
     [announce, setAnnounce] = useState(""),
     [swipe, setSwipe] = useState<StudyRating | null>(null),
-    [position, setPosition] = useState(1);
+    [position, setPosition] = useState(1),
+    // A dialog of the card actions above the session (#811).
+    [dialog, setDialog] = useState<null | "info" | "due">(null),
+    [note, setNote] = useState(""),
+    [menuOpen, setMenuOpen] = useState(false);
   const busy = useRef(false),
     root = useRef<HTMLDivElement>(null),
     cardRef = useRef<HTMLDivElement>(null),
@@ -312,6 +348,15 @@ export function FocusSession({
           const next = answer;
           setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
         }
+        // A leech (#811): said once, the card list shows it later.
+        const leech = (answer as { review?: { leech?: { suspended: boolean } } } | null)?.review?.leech;
+        setNote(
+          leech
+            ? leech.suspended
+              ? t("Lernbremse: Diese Karte vergisst du immer wieder – sie ist jetzt ausgesetzt. Formuliere sie in der Kartenliste um.", "Leech: you keep forgetting this card – it is suspended now. Rephrase it from the card list.")
+              : t("Lernbremse: Diese Karte vergisst du immer wieder. Formuliere sie um oder teile sie auf.", "Leech: you keep forgetting this card. Rephrase it or split it up.")
+            : "",
+        );
         setHistory((h) => [...h, { reviewId: shown.reviewId, card: shown.card, rating, wasNew: !shown.card.memory, durationMs, offline }].slice(-UNDO_DEPTH));
         setRated((r) => [...r, { key: `${shown.card.rowId}:${shown.card.sub}`, rating, wasNew: !shown.card.memory }]);
         setPosition((p) => p + 1);
@@ -326,12 +371,84 @@ export function FocusSession({
         busy.current = false;
       }
     },
-    [shown, deck, queue, show, load],
+    [shown, deck, queue, show, load, t],
+  );
+  // A card action (#811) on the card shown: logged for undo like a rating;
+  // a card that leaves the session makes way for the next one.
+  const actOnCard = useCallback(
+    async (request: CardOpRequest) => {
+      const actions = backendRef.current.actions;
+      if (!shown || busy.current || !actions) return;
+      if (actions.offline()) {
+        setError(t("Kartenaktionen brauchen eine Verbindung.", "Card actions need a connection."));
+        return;
+      }
+      busy.current = true;
+      try {
+        const answer = await actions.run(shown.card, request);
+        if (answer.deck) {
+          const next = answer.deck;
+          setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
+        }
+        setError("");
+        const flagName = (n: number) => t(FLAG_NAMES[n as 1].de, FLAG_NAMES[n as 1].en);
+        const said: Record<CardOp, string> = {
+          bury: t("Karte bis morgen zurückgestellt.", "Card buried until tomorrow."),
+          unbury: t("Karte zurückgeholt.", "Card unburied."),
+          suspend: t("Karte ausgesetzt.", "Card suspended."),
+          unsuspend: t("Karte wieder aufgenommen.", "Card unsuspended."),
+          flag: request.flag ? t(`Markiert: ${flagName(request.flag)}.`, `Flagged: ${flagName(request.flag)}.`) : t("Markierung entfernt.", "Flag removed."),
+          reset: t("Karte zurückgesetzt – sie ist wieder neu.", "Card reset – it is new again."),
+          due: t("Fälligkeit festgelegt.", "Due date set."),
+        };
+        setAnnounce(said[request.op]);
+        if (!answer.id) return;
+        setHistory((h) => [...h, { reviewId: answer.id!, card: shown.card, rating: 3 as StudyRating, wasNew: false, durationMs: 0, action: { id: answer.id!, op: request.op } }].slice(-UNDO_DEPTH));
+        if (request.op === "flag") {
+          setShown((s) => (s ? { ...s, card: { ...s.card, flag: request.flag || undefined } } : s));
+          return;
+        }
+        if (LEAVES.has(request.op)) {
+          if (queue.length) {
+            show(queue[0]);
+            setQueue(queue.slice(1));
+          } else await load();
+        }
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        busy.current = false;
+      }
+    },
+    [shown, queue, show, load, t],
   );
   const undo = useCallback(async () => {
     const last = history.at(-1);
     if (!last || busy.current) return;
     busy.current = true;
+    if (last.action) {
+      try {
+        const answer = await backendRef.current.actions!.undo(last.action.id);
+        if (answer.deck) {
+          const next = answer.deck;
+          setDeck((d) => (d ? { ...d, ...next, cards: d.cards } : d));
+        }
+        setHistory((h) => h.slice(0, -1));
+        if (last.action.op === "flag") {
+          // The flag before: the card as it was when flagged.
+          setShown((s) => (s && s.card.rowId === last.card.rowId && s.card.sub === last.card.sub ? { ...s, card: { ...s.card, flag: last.card.flag } } : s));
+        } else {
+          if (shown && phase === "card") setQueue((q) => [shown.card, ...q.filter((c) => !(c.rowId === shown.card.rowId && c.sub === shown.card.sub))]);
+          show(last.card);
+        }
+        setAnnounce(t("Letzte Aktion rückgängig gemacht.", "Last action undone."));
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        busy.current = false;
+      }
+      return;
+    }
     try {
       const answer = await backendRef.current.undo(last);
       if (answer.deck) {
@@ -352,10 +469,12 @@ export function FocusSession({
     }
   }, [history, shown, phase, show, t]);
   // Keys win over the app's shortcuts while the session is open.
+  const actions = backend.actions;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      // Dialogs above the session (none yet) and form fields keep their keys.
+      // Dialogs and menus above the session and form fields keep their keys.
+      if (dialog || menuOpen) return;
       if (target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
       if (e.key === "Escape") {
         e.preventDefault();
@@ -373,6 +492,24 @@ export function FocusSession({
         e.stopPropagation();
         void undo();
         return;
+      }
+      // Card actions (#811): @ suspends (also typed with AltGr), Ctrl/⌘+1–4
+      // flags – a second time takes the flag away.
+      if (actions && phase === "card" && shown) {
+        if (e.key === "@") {
+          e.preventDefault();
+          e.stopPropagation();
+          void actOnCard({ op: "suspend" });
+          return;
+        }
+        const digit = /^Digit([1-4])$/.exec(e.code);
+        if (digit && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+          e.preventDefault();
+          e.stopPropagation();
+          const flag = Number(digit[1]);
+          void actOnCard({ op: "flag", flag: shown.card.flag === flag ? 0 : flag });
+          return;
+        }
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (phase !== "card" || !shown) return;
@@ -407,11 +544,26 @@ export function FocusSession({
         e.preventDefault();
         e.stopPropagation();
         setShown({ ...shown, hint: true });
+        return;
+      }
+      if (!actions) return;
+      if (e.key === "-") {
+        e.preventDefault();
+        e.stopPropagation();
+        void actOnCard({ op: "bury" });
+      } else if ((e.key === "i" || e.key === "I") && !actions.offline()) {
+        e.preventDefault();
+        e.stopPropagation();
+        setDialog("info");
+      } else if ((e.key === "e" || e.key === "E") && actions.edit && !actions.offline()) {
+        e.preventDefault();
+        e.stopPropagation();
+        actions.edit(shown.card);
       }
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  }, [phase, shown, reveal, rate, undo, order, pick, load]);
+  }, [phase, shown, reveal, rate, undo, order, pick, load, actions, actOnCard, dialog, menuOpen]);
   // Swiping a revealed card (pointer events; the transform is set through
   // the element's style object, which the CSP allows).
   const drag = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null);
@@ -499,6 +651,8 @@ export function FocusSession({
   const spread = ([1, 2, 3, 4] as const).map((r) => ({ rating: r, n: rated.filter((x) => x.rating === r).length }));
   const percent = new Intl.NumberFormat(localeTag(locale), { style: "percent", maximumFractionDigits: 0 });
   const repeats = shown ? backRepeats(shown.card) : false;
+  const flagNow = shown?.card.flag && shown.card.flag >= 1 && shown.card.flag <= 4 ? FLAG_NAMES[shown.card.flag as 1] : null;
+  const flagLabel = flagNow ? t(`Markiert: ${t(flagNow.de, flagNow.en)}`, `Flagged: ${t(flagNow.de, flagNow.en)}`) : "";
   return (
     <div className="study-focus" role="dialog" aria-modal="true" aria-label={t(`Lernen: ${title}`, `Study: ${title}`)} tabIndex={-1} ref={root}>
       <header className="study-focus-bar">
@@ -520,10 +674,56 @@ export function FocusSession({
             ))}
           </p>
         )}
+        {actions && (
+          <Dropdown.Root open={menuOpen} onOpenChange={setMenuOpen}>
+            <Dropdown.Trigger asChild>
+              <button className="icon-button study-card-menu" disabled={phase !== "card" || !shown} title={t("Karte …", "Card …")} aria-label={t("Kartenaktionen", "Card actions")}>
+                <DotsThree size={20} weight="bold" />
+              </button>
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <Dropdown.Content
+                collisionPadding={safeCollisionPadding()}
+                className="dropdown study-over"
+                align="end"
+                sideOffset={4}
+                // Back to the session, so its keys work again at once.
+                onCloseAutoFocus={(e) => {
+                  e.preventDefault();
+                  root.current?.focus();
+                }}
+              >
+                {shown && (
+                  <CardMenuItems
+                    card={{ studied: !!shown.card.memory, flag: shown.card.flag ?? 0 }}
+                    run={(request) => void actOnCard(request)}
+                    onInfo={() => setDialog("info")}
+                    onEdit={actions.edit ? () => actions.edit!(shown.card) : undefined}
+                    onDue={() => setDialog("due")}
+                    offline={actions.offline()}
+                    withKeys
+                  />
+                )}
+              </Dropdown.Content>
+            </Dropdown.Portal>
+          </Dropdown.Root>
+        )}
         <button className="icon-button" onClick={() => void undo()} disabled={!history.length} title={t("Letzte Wertung rückgängig (Z)", "Undo last rating (Z)")} aria-label={t("Letzte Wertung rückgängig", "Undo last rating")}>
           <ArrowCounterClockwise size={20} />
         </button>
       </header>
+      {dialog === "info" && shown && <CardInfoDialog pageId={pageId} rowId={shown.card.rowId} sub={shown.card.sub} onClose={() => setDialog(null)} />}
+      {dialog === "due" && shown && deck && (
+        <DueDateDialog
+          count={1}
+          today={deck.day}
+          onClose={() => setDialog(null)}
+          onSubmit={async (due) => {
+            setDialog(null);
+            await actOnCard({ op: "due", due });
+          }}
+        />
+      )}
       <div className="study-progress-row">
         <progress className="study-progress" max={Math.max(1, reviewed + left)} value={reviewed} aria-label={t("Fortschritt", "Progress")} />
         {deck && steps > 0 && (
@@ -539,6 +739,11 @@ export function FocusSession({
       {error && (
         <p className="study-error study-focus-error" role="alert">
           {error}
+        </p>
+      )}
+      {note && (
+        <p className="study-notice study-focus-note" role="status">
+          {note}
         </p>
       )}
       {phase === "loading" && <p className="study-focus-loading muted">{t("Karten werden geladen …", "Loading cards …")}</p>}
@@ -557,6 +762,12 @@ export function FocusSession({
               resetCard();
             }}
           >
+            {flagLabel && (
+              <span className={`study-card-flag flag-${shown.card.flag}`} title={flagLabel}>
+                <Flag weight="fill" aria-hidden />
+                <span className="sr-only">{flagLabel}</span>
+              </span>
+            )}
             {/* The question keeps its place when the answer comes: it sits
                 in the card's middle row, the answer in the row below. */}
             <div className="study-question">

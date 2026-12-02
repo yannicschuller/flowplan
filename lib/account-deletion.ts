@@ -144,6 +144,7 @@ const PERSONAL = [
   "card_states",
   "review_log",
   "study_prefs",
+  "card_events",
 ];
 
 // Disabling an account (Administration → Users, SCIM "active": false, the

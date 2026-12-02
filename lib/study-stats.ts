@@ -81,15 +81,15 @@ export async function readableDecks(user: Identity, workspaceId: string, only?: 
 
 // Counts per deck of cards in records the person may not see (private
 // records of others), to take off the totals.
-async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number) {
+async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number, day: string) {
   const out = new Map<string, { new: number; learning: number; review: number; total: number }>();
   for (const deck of decks) {
     const ids = [...deck.hidden];
     if (!ids.length) continue;
     const sum = { new: 0, learning: 0, review: 0, total: 0 };
     for (const part of chunks(ids, 400)) {
-      const rows = await all<{ state: number | null; due: number | null; suspended: number | null; orphaned_at: number | null }>(
-        `SELECT s.state,s.due,s.suspended,s.orphaned_at FROM study_cards c LEFT JOIN card_states s ON s.user_id=? AND s.row_id=c.row_id AND s.sub=c.sub
+      const rows = await all<{ state: number | null; due: number | null; suspended: number | null; orphaned_at: number | null; buried_day: string | null }>(
+        `SELECT s.state,s.due,s.suspended,s.orphaned_at,s.buried_day FROM study_cards c LEFT JOIN card_states s ON s.user_id=? AND s.row_id=c.row_id AND s.sub=c.sub
           WHERE c.page_id=? AND c.row_id IN (${placeholders(part.length)})`,
         user.id,
         deck.page.id,
@@ -97,8 +97,13 @@ async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number) {
       );
       for (const r of rows) {
         sum.total++;
+        // A new card with a mark has a row of state 0 (#811); a buried or
+        // suspended card counts nowhere today.
+        const waiting = !!Number(r.suspended) || (!!r.buried_day && r.buried_day >= day);
         if (r.state === null || r.state === undefined) sum.new++;
-        else if (!Number(r.suspended) && r.orphaned_at === null && Number(r.due) < dayEnd) sum[Number(r.state) === 2 ? "review" : "learning"]++;
+        else if (Number(r.state) === 0) {
+          if (!waiting) sum.new++;
+        } else if (!waiting && r.orphaned_at === null && Number(r.due) < dayEnd) sum[Number(r.state) === 2 ? "review" : "learning"]++;
       }
     }
     out.set(deck.page.id, sum);
@@ -127,16 +132,18 @@ export async function studyDue(user: Identity, raw: unknown) {
     const list = placeholders(part.length);
     for (const r of await all<{ page_id: string; state: number; n: number }>(
       `SELECT s.page_id,s.state,COUNT(*) n FROM card_states s JOIN study_cards c ON c.page_id=s.page_id AND c.row_id=s.row_id AND c.sub=s.sub
-        WHERE s.user_id=? AND s.page_id IN (${list}) AND s.suspended=0 AND s.orphaned_at IS NULL AND s.due<? GROUP BY s.page_id,s.state`,
+        WHERE s.user_id=? AND s.page_id IN (${list}) AND s.suspended=0 AND s.orphaned_at IS NULL AND s.state>0 AND (s.buried_day IS NULL OR s.buried_day<?) AND s.due<? GROUP BY s.page_id,s.state`,
       user.id,
       ...part,
+      today.day,
       today.end,
     ))
       entry(r.page_id)[Number(r.state) === 2 ? "review" : "learning"] += Number(r.n);
     for (const r of await all<{ page_id: string; total: number; fresh: number }>(
-      `SELECT c.page_id,COUNT(*) total,SUM(CASE WHEN NOT EXISTS(SELECT 1 FROM card_states s WHERE s.user_id=? AND s.row_id=c.row_id AND s.sub=c.sub) THEN 1 ELSE 0 END) fresh
+      `SELECT c.page_id,COUNT(*) total,SUM(CASE WHEN NOT EXISTS(SELECT 1 FROM card_states s WHERE s.user_id=? AND s.row_id=c.row_id AND s.sub=c.sub AND (s.state>0 OR s.suspended=1 OR (s.buried_day IS NOT NULL AND s.buried_day>=?))) THEN 1 ELSE 0 END) fresh
          FROM study_cards c WHERE c.page_id IN (${list}) GROUP BY c.page_id`,
       user.id,
+      today.day,
       ...part,
     )) {
       const e = entry(r.page_id);
@@ -155,7 +162,7 @@ export async function studyDue(user: Identity, raw: unknown) {
       e.doneReview = Number(r.reviewed || 0);
     }
   }
-  const hidden = await hiddenCounts(user, decks, today.end);
+  const hidden = await hiddenCounts(user, decks, today.end, today.day);
   const prefs = new Map(
     (await all<{ page_id: string; new_per_day: number | null; reviews_per_day: number | null; extra: string }>("SELECT page_id,new_per_day,reviews_per_day,extra FROM study_prefs WHERE user_id=? AND page_id<>''", user.id)).map((p) => [p.page_id, p]),
   );
@@ -316,7 +323,7 @@ export async function studyStats(user: Identity, raw: unknown) {
     if (!part.length) continue;
     const list = placeholders(part.length);
     const fresh = await one<{ n: number }>(
-      `SELECT COUNT(*) n FROM study_cards c WHERE c.page_id IN (${list}) AND NOT EXISTS(SELECT 1 FROM card_states s WHERE s.user_id=? AND s.row_id=c.row_id AND s.sub=c.sub)`,
+      `SELECT COUNT(*) n FROM study_cards c WHERE c.page_id IN (${list}) AND NOT EXISTS(SELECT 1 FROM card_states s WHERE s.user_id=? AND s.row_id=c.row_id AND s.sub=c.sub AND (s.state>0 OR s.suspended=1))`,
       ...part,
       user.id,
     );
@@ -329,12 +336,14 @@ export async function studyStats(user: Identity, raw: unknown) {
     )) {
       const n = Number(r.n);
       if (Number(r.suspended)) states.suspended += n;
+      // A new card with a flag or burial (#811): counted as new above.
+      else if (Number(r.state) === 0) continue;
       else if (Number(r.state) !== 2) states.learning += n;
       else states[Number(r.mature) ? "mature" : "young"] += n;
     }
     for (const r of await all<{ due_day: string | null; state: number; n: number; early: number }>(
       `SELECT s.due_day,s.state,COUNT(*) n,SUM(CASE WHEN s.due<? THEN 1 ELSE 0 END) early FROM card_states s JOIN study_cards c ON c.page_id=s.page_id AND c.row_id=s.row_id AND c.sub=s.sub
-        WHERE s.user_id=? AND s.page_id IN (${list}) AND s.suspended=0 AND s.orphaned_at IS NULL AND (s.state<>2 OR s.due_day<=?) GROUP BY s.due_day,s.state`,
+        WHERE s.user_id=? AND s.page_id IN (${list}) AND s.suspended=0 AND s.orphaned_at IS NULL AND s.state>0 AND (s.state<>2 OR s.due_day<=?) GROUP BY s.due_day,s.state`,
       today.end,
       user.id,
       ...part,

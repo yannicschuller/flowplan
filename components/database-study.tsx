@@ -9,11 +9,14 @@
 // Also here: the statistics of the deck (components/study/stats.tsx), the
 // import of cards from text or a file (components/study/import.tsx, write
 // access) and the CSV export of the cards, with the person's own learning
-// state on request.
+// state on request; the card list with the card actions
+// (components/study/card-list.tsx, #811) and the deck options – the deck's
+// in "Karten einrichten", the person's own in "Meine Einstellungen"
+// (components/study/deck-options.tsx).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { Brain, ChartBar, Cards, CaretDown, DownloadSimple, GearSix, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
+import { Brain, ChartBar, Cards, CaretDown, DownloadSimple, GearSix, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { Modal, api, needsConnection } from "./ui";
@@ -29,12 +32,15 @@ import { StudyImport } from "./study/import";
 import { StudyStatsPanel } from "./study/stats";
 import { deriveCards, needsDocument } from "@/lib/study-content";
 import { filterCount, effectiveFilterGroup } from "@/lib/database-filters";
-import { STUDY_FIELD_TYPES, cardTypes, suggestStudySettings, studySettingsSchema, typeOfOption, type CardType, type StudySettings } from "@/lib/study-schema";
+import { DECK_OPTION_KEYS, STUDY_FIELD_TYPES, cardTypes, deckOptions, suggestStudySettings, studySettingsSchema, typeOfOption, type CardType, type DeckOptions, type StudySettings } from "@/lib/study-schema";
 import type { Database, Page, Row, View } from "@/lib/types";
 
 // "Parameter optimieren" with its Web Worker (components/study/optimize.tsx):
 // loaded when opened.
 const StudyOptimize = dynamic(() => import("./study/optimize"), { ssr: false });
+// The card list (#811) and the deck options: loaded when opened.
+const StudyCardList = dynamic(() => import("./study/card-list"), { ssr: false });
+const DeckOptionsFields = dynamic(() => import("./study/deck-options"), { ssr: false });
 
 // From the server, or offline from the device's copy of the deck
 // (components/study/offline.ts).
@@ -54,6 +60,7 @@ export default function DatabaseStudy({
   rows,
   editable,
   act,
+  onOpenRow,
   startSession,
   onSessionStarted,
 }: {
@@ -80,6 +87,7 @@ export default function DatabaseStudy({
     [session, setSession] = useState(false),
     [importing, setImporting] = useState(false),
     [stats, setStats] = useState(false),
+    [cardList, setCardList] = useState(false),
     [statsVersion, setStatsVersion] = useState(0),
     [notice, setNotice] = useState("");
   // Ratings made offline that wait on this device (components/study/offline.ts).
@@ -235,6 +243,16 @@ export default function DatabaseStudy({
             {t(`${overview.total} Karten`, `${overview.total} cards`)} · {t(`${overview.states.new} neu`, `${overview.states.new} new`)} ·{" "}
             {t(`${overview.states.learning} in der Lernphase`, `${overview.states.learning} learning`)} · {t(`${overview.states.review} in Wiederholung`, `${overview.states.review} in review`)}
           </p>
+          {(!!overview.states.suspended || !!overview.states.buried) && (
+            <p className="muted">
+              {[
+                overview.states.suspended ? t(`${overview.states.suspended} ausgesetzt`, `${overview.states.suspended} suspended`) : "",
+                overview.states.buried ? t(`${overview.states.buried} bis morgen zurückgestellt`, `${overview.states.buried} buried until tomorrow`) : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
           <p className="muted">
             {t(
               `Pro Tag: ${overview.limits.new} neue, ${overview.limits.review} Wiederholungen · Behaltensrate ${Math.round(overview.params.retention * 100)} %`,
@@ -245,6 +263,9 @@ export default function DatabaseStudy({
           <div className="study-deck-buttons">
             <button className="button compact" aria-expanded={stats} onClick={() => setStats((s) => !s)}>
               <ChartBar aria-hidden /> {t("Statistik", "Statistics")}
+            </button>
+            <button className="button compact" onClick={() => !needsConnection() && setCardList(true)}>
+              <ListBullets aria-hidden /> {t("Kartenliste", "Card list")}
             </button>
             <button className="button compact" onClick={() => setPrefs(true)}>
               <SlidersHorizontal aria-hidden /> {t("Meine Einstellungen", "My settings")}
@@ -347,6 +368,25 @@ export default function DatabaseStudy({
           }}
         />
       )}
+      {cardList && (
+        <StudyCardList
+          pageId={page.id}
+          viewId={view.id}
+          onClose={() => setCardList(false)}
+          onChanged={(next) => {
+            setOverview(next);
+            setStatsVersion((v) => v + 1);
+          }}
+          onEdit={
+            onOpenRow
+              ? (rowId) => {
+                  setCardList(false);
+                  onOpenRow(rowId);
+                }
+              : undefined
+          }
+        />
+      )}
       {session && (
         <StudyFocus
           pageId={page.id}
@@ -357,6 +397,16 @@ export default function DatabaseStudy({
             setStatsVersion((v) => v + 1);
             void reload();
           }}
+          onEdit={
+            onOpenRow
+              ? (rowId) => {
+                  setSession(false);
+                  setStatsVersion((v) => v + 1);
+                  void reload();
+                  onOpenRow(rowId);
+                }
+              : undefined
+          }
         />
       )}
     </div>
@@ -390,6 +440,7 @@ export function StudySetup({
   const initial = database.settings?.study || suggestStudySettings(database.fields);
   const [draft, setDraft] = useState<StudySettings>(initial);
   const [busy, setBusy] = useState(false);
+  const [optionsValid, setOptionsValid] = useState(true);
   useEffect(() => {
     if (open) setDraft(database.settings?.study || suggestStudySettings(database.fields));
   }, [open, database.settings?.study, database.fields]);
@@ -416,7 +467,7 @@ export function StudySetup({
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (same) return;
+          if (same || !optionsValid) return;
           setBusy(true);
           try {
             await onSave(studySettingsSchema.parse(draft));
@@ -595,6 +646,15 @@ export function StudySetup({
             <input type="number" min={70} max={99} value={Math.round(draft.retention * 100)} onChange={(e) => setDraft({ ...draft, retention: number(e.target.value, 70, 99, 90) / 100 })} />
           </label>
         </div>
+        {open && (
+          <DeckOptionsFields
+            value={deckOptions(draft)}
+            onChange={(value, valid) => {
+              setDraft((d) => ({ ...d, ...value }));
+              setOptionsValid(valid);
+            }}
+          />
+        )}
         <p className="muted">
           {preview !== null
             ? t(`Vorschau: ${rows.length} Einträge → ${preview} Karten`, `Preview: ${rows.length} records → ${preview} cards`)
@@ -606,7 +666,7 @@ export function StudySetup({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={busy || same || !fields.length}>
+          <button className="button primary" disabled={busy || same || !fields.length || !optionsValid}>
             {t("Speichern", "Save")}
           </button>
         </div>
@@ -709,7 +769,7 @@ function StudyPrefs({
   open: boolean;
   onClose: () => void;
   overview: Extract<StudyOverview, { configured: true }>;
-  onSave: (b: { newPerDay: number | null; reviewsPerDay: number | null; retention: number | null }) => Promise<void>;
+  onSave: (b: { newPerDay: number | null; reviewsPerDay: number | null; retention: number | null; options: Record<string, unknown> }) => Promise<void>;
   onOptimize: () => void;
 }) {
   const t = useT();
@@ -719,6 +779,10 @@ function StudyPrefs({
   const own = overview.prefs,
     deck = overview.deckDefaults;
   const [draft, setDraft] = useState({ newPerDay: "", reviewsPerDay: "", retention: "" });
+  // Own deck options (#811): a missing key keeps the deck's.
+  const [options, setOptions] = useState<Partial<DeckOptions>>({}),
+    [optionsValid, setOptionsValid] = useState(true);
+  const ownOptionsKey = JSON.stringify(own.options ?? {});
   useEffect(() => {
     if (open)
       setDraft({
@@ -726,7 +790,11 @@ function StudyPrefs({
         reviewsPerDay: own.reviewsPerDay === null ? "" : String(own.reviewsPerDay),
         retention: own.retention === null ? "" : String(Math.round(own.retention * 100)),
       });
-  }, [open, own.newPerDay, own.reviewsPerDay, own.retention]);
+    if (open) {
+      setOptions(JSON.parse(ownOptionsKey));
+      setOptionsValid(true);
+    }
+  }, [open, own.newPerDay, own.reviewsPerDay, own.retention, ownOptionsKey]);
   const parsed = (value: string, min: number, max: number) => {
     if (!value.trim()) return null;
     const n = Math.round(Number(value));
@@ -737,11 +805,13 @@ function StudyPrefs({
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (!optionsValid) return;
           const retention = parsed(draft.retention, 70, 99);
           void onSave({
             newPerDay: parsed(draft.newPerDay, 0, 9999),
             reviewsPerDay: parsed(draft.reviewsPerDay, 0, 99999),
             retention: retention === null ? null : retention / 100,
+            options: Object.fromEntries(DECK_OPTION_KEYS.map((key) => [key, options[key] ?? null])),
           });
         }}
       >
@@ -764,6 +834,16 @@ function StudyPrefs({
             "A higher retention means reviewing more often and forgetting less. 90 % suits most people.",
           )}
         </p>
+        {open && deck.options && (
+          <DeckOptionsFields
+            value={options}
+            defaults={deck.options}
+            onChange={(value, valid) => {
+              setOptions(value);
+              setOptionsValid(valid);
+            }}
+          />
+        )}
         <section className="study-model" aria-labelledby="study-model-title">
           <h4 id="study-model-title">{t("Gedächtnismodell (FSRS)", "Memory model (FSRS)")}</h4>
           <p className="muted">
@@ -790,10 +870,20 @@ function StudyPrefs({
           </button>
         </section>
         <div className="modal-actions">
-          <button type="button" className="button" onClick={() => setDraft({ newPerDay: "", reviewsPerDay: "", retention: "" })}>
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setDraft({ newPerDay: "", reviewsPerDay: "", retention: "" });
+              setOptions({});
+              setOptionsValid(true);
+            }}
+          >
             {t("Vorgaben des Stapels", "Deck defaults")}
           </button>
-          <button className="button primary">{t("Speichern", "Save")}</button>
+          <button className="button primary" disabled={!optionsValid}>
+            {t("Speichern", "Save")}
+          </button>
         </div>
       </form>
     </Modal>

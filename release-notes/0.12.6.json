@@ -1,0 +1,11 @@
+{
+  "features": [
+    {
+      "de": "Lernkarten wie in Anki: Im Fokusmodus und in der neuen Kartenliste kannst du Karten zurückstellen, aussetzen, farbig markieren, zurücksetzen, ihr Fälligkeitsdatum setzen und Karteninfo mit Verlauf sehen. Lernschritte, Höchstintervall, Geschwister und Lernbremsen stellst du je Stapel ein.",
+      "en": "Flashcards like in Anki: in focus mode and the new card list you can bury, suspend, flag, reset and reschedule cards and see their info and history. Learning steps, maximum interval, siblings and leeches are set per deck – for everyone or just for you.",
+      "issues": [
+        811
+      ]
+    }
+  ]
+}
