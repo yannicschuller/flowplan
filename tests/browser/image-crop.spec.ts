@@ -91,9 +91,25 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
     await target.tap();
   };
 
+  // Crop and rotate: buttons in the bar, or in "…" on narrow images (phones).
+  const more = () => toolbar.getByRole("button", { name: "Weitere Bildaktionen", exact: true });
+  const sheet = page.getByRole("menu").or(page.locator(".block-menu-sheet"));
+  const openCrop = async () => {
+    const button = toolbar.getByRole("button", { name: "Zuschneiden", exact: true });
+    if (await button.isVisible()) return button.click();
+    await more().click();
+    await sheet.getByRole("menuitem", { name: "Zuschneiden", exact: true }).click();
+  };
+  const rotateBy = async (item: string) => {
+    const button = toolbar.getByRole("button", { name: "Drehen", exact: true });
+    if (await button.isVisible()) await button.click();
+    else await more().click();
+    await sheet.getByRole("menuitem", { name: item, exact: true }).click();
+  };
+
   // Cropping by dragging: the right edge to the middle keeps the left half.
   await showToolbar();
-  await toolbar.getByRole("button", { name: "Zuschneiden", exact: true }).click();
+  await openCrop();
   const dialog = page.getByRole("dialog", { name: "Bild zuschneiden", exact: true });
   await expect(dialog).toBeVisible();
   const stage = dialog.locator(".image-crop-box");
@@ -116,16 +132,13 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
 
   // Turned a quarter to the right: blue comes left, red right.
   await showToolbar(shown);
-  await toolbar.getByRole("button", { name: "Drehen", exact: true }).click();
-  const menu = page.getByRole("menu", { name: "Drehen" }).or(page.locator(".block-menu-sheet"));
-  await menu.getByRole("menuitem", { name: "90° nach rechts drehen", exact: true }).click();
+  await rotateBy("90° nach rechts drehen");
   await expect(editor.locator("img[data-rotate='90']")).toHaveCount(1);
   expect(await colourAt(shown, 0.25, 0.5)).toBe("blue");
   expect(await colourAt(shown, 0.75, 0.5)).toBe("red");
   // Mirrored: red left again, blue right.
   await showToolbar(shown);
-  await toolbar.getByRole("button", { name: "Drehen", exact: true }).click();
-  await menu.getByRole("menuitem", { name: "Horizontal spiegeln", exact: true }).click();
+  await rotateBy("Horizontal spiegeln");
   await expect(editor.locator("img[data-flip='h']")).toHaveCount(1);
   expect(await colourAt(shown, 0.25, 0.5)).toBe("red");
   expect(await colourAt(shown, 0.75, 0.5)).toBe("blue");
@@ -145,7 +158,7 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
   // Cropping by keyboard: a handle moves with the arrow keys (Shift: bigger
   // steps), the size is announced, Enter applies.
   await showToolbar(shown);
-  await toolbar.getByRole("button", { name: "Zuschneiden", exact: true }).click();
+  await openCrop();
   await expect(dialog).toBeVisible();
   const size = dialog.locator(".image-crop-size");
   await expect(size).toHaveText(/^Ausschnitt: 240 × 2(3[6-9]|4[0-4]) Pixel$/);
@@ -167,7 +180,7 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
 
   // Escape cancels.
   await showToolbar(shown);
-  await toolbar.getByRole("button", { name: "Zuschneiden", exact: true }).click();
+  await openCrop();
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "1:1", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -176,8 +189,7 @@ test("images: crop by dragging and by keyboard, turn, mirror, keep after a reloa
 
   // Reset: the whole picture again.
   await showToolbar(shown);
-  await toolbar.getByRole("button", { name: "Drehen", exact: true }).click();
-  await menu.getByRole("menuitem", { name: "Zurücksetzen", exact: true }).click();
+  await rotateBy("Zurücksetzen");
   await expect(editor.locator("img[data-crop], img[data-rotate], img[data-flip]")).toHaveCount(0);
   await expect(editor.locator(".fp-view")).toHaveCount(0);
   expect(await colourAt(image, 0.25, 0.25)).toBe("red");

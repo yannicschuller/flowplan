@@ -132,6 +132,12 @@ export function ImageTools({
   const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect; button: HTMLElement; kind?: "rotate" } | null>(null);
   const [viewer, setViewer] = useState<Shown | null>(null);
   const [cropping, setCropping] = useState<{ pos: number; src: string; view: ImageView } | null>(null);
+  // Whether the bar shown is narrow (crop and rotate then live in "…").
+  const narrowMenu = useRef(false);
+  const startCrop = (pos: number) => {
+    const current = editor.state.doc.nodeAt(pos);
+    if (current?.type.name === "image" && current.attrs.src) setCropping({ pos, src: String(current.attrs.src), view: viewOf(current.attrs) });
+  };
   const annotating = useRef(false);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
@@ -224,6 +230,16 @@ export function ImageTools({
     { icon: <TextAlignCenter />, label: t("Mitte", "Centre"), checked: align === "center", run: () => setAlign(pos, "center") },
     { icon: <TextAlignRight />, label: t("Rechts", "Right"), checked: align === "right", run: () => setAlign(pos, "right") },
     "separator",
+    // Narrow images (phones) keep their bar on the picture: crop and rotate
+    // move in here (#804).
+    ...(narrowMenu.current
+      ? ([
+          { icon: <Crop />, label: t("Zuschneiden", "Crop"), run: () => startCrop(pos) },
+          { heading: t("Drehen", "Rotate") },
+          ...rotateItems(pos).filter((item) => item !== "separator"),
+          "separator",
+        ] as BlockMenuItem[])
+      : []),
     {
       icon: <PencilSimpleLine />,
       label: t("Bild markieren", "Mark up image"),
@@ -270,6 +286,10 @@ export function ImageTools({
       {icon}
     </button>
   );
+  // Below this width crop and rotate sit in "…" (#804), so the bar fits
+  // on the picture as before.
+  const narrow = !!box && box.width < MARKUP_LABEL_MIN + 120;
+  narrowMenu.current = narrow;
   return (
     <div ref={layer} className="image-tools-layer">
       {shown && box && origin && box.width > 60 && (
@@ -300,12 +320,9 @@ export function ImageTools({
               });
               input.click();
             })}
+          {editable && !narrow && button(t("Zuschneiden", "Crop"), <Crop size={16} />, () => startCrop(shown.pos))}
           {editable &&
-            button(t("Zuschneiden", "Crop"), <Crop size={16} />, () => {
-              const current = editor.state.doc.nodeAt(shown.pos);
-              if (current?.type.name === "image") setCropping({ pos: shown.pos, src: shown.src, view: viewOf(current.attrs) });
-            })}
-          {editable &&
+            !narrow &&
             button(
               t("Drehen", "Rotate"),
               <ArrowClockwise size={16} />,
