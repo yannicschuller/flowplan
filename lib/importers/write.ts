@@ -89,7 +89,9 @@ const special = (page: ImportPage) => page.kind === "whiteboard" || page.kind ==
 // The pages a mode writes: databases and whiteboards only as pages; a
 // document that is a record's content (#82) only in database mode, where
 // databases are left out.
-const pagesFor = (tree: ImportTree, mode: ImportMode) => tree.pages.filter((p) => (mode === "database" ? !special(p) : !p.inRecord));
+// The content of a synced block (Confluence excerpts, #807) only in "pages"
+// mode; elsewhere it is copied where it is shown.
+const pagesFor = (tree: ImportTree, mode: ImportMode) => tree.pages.filter((p) => (mode === "database" ? !special(p) && !p.synced : !p.inRecord));
 
 const PLACEHOLDER = /fp-import:\/\/(file|page)\/([^"'\s<>)]*)/g;
 const decodeKey = (key: string) => {
@@ -337,6 +339,11 @@ export async function writeImport(
   // Toggles get a block id of their own (lib/block-ids.ts, #230).
   const resolveLinks = (html: string, files = fileUrls) =>
     withToggleIds(html)
+      // Synced blocks of the import (#807): the block names the page made
+      // for its content, or – not made – a copy of the content stands there.
+      .replace(/<div data-synced-block="fp-import:\/\/page\/([^"]*)"><\/div>/g, (_, key: string) =>
+        pageIds.has(decodeKey(key)) ? `<div data-synced-block="${pageIds.get(decodeKey(key))}"></div>` : sources.get(decodeKey(key))?.html || "",
+      )
       .replace(/(data-linked-source|data-whiteboard)="fp-import:\/\/page\/([^"]*)"/g, (_, name: string, key: string) =>
         pageIds.has(decodeKey(key)) ? `${name}="${pageIds.get(decodeKey(key))}"` : `${name}=""`,
       )
@@ -494,6 +501,8 @@ export async function writeImport(
           { position, icon },
         );
         batches.page(pid);
+        // The content of a synced block: not in the page tree.
+        if (page.synced) await run("UPDATE pages SET synced=1 WHERE id=?", pid);
         made.add(pid);
         spaces.set(pid, spaceId);
         pageIds.set(page.key, pid);

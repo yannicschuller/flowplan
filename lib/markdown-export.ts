@@ -1,4 +1,5 @@
 import { expandQueryBlocks } from "./query-block-export";
+import { expandPageBlocks } from "./page-blocks-server";
 import { pageFileIds, serverImageLoader } from "./notebook-library";
 import { withLookups, type Awaitable } from "./resolve-ahead";
 import { workflowExportGraph } from "./workflows/archive";
@@ -87,6 +88,10 @@ export type MarkdownExportOptions = {
   // Query blocks (#808) as their current results for this person, a plain
   // list or table (the download; backups and Git syncs keep the block).
   queryResults?: boolean;
+  // The table of contents, sub-page and "recently updated" blocks (#807)
+  // as static lists for this person (the download; backups and Git syncs
+  // keep a note, their lists would change with every edit elsewhere).
+  pageBlocks?: boolean;
 };
 const unavailable = () => ct("Nicht verfügbar", "Not available"),
   recordWord = () => ct("Eintrag", "Record");
@@ -488,6 +493,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   const queryMemo = new Map();
   async function render(html: string, ctx: AsyncMarkdownContext, host?: Page) {
     if (host && options.queryResults) html = await expandQueryBlocks(user, host, html, queryMemo);
+    if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
     try {
       return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups));
     } catch (error) {

@@ -113,6 +113,7 @@ import { offThread } from "@/lib/worker-pool";
 import { recordSearchVisit } from "@/lib/search-visits";
 import { COLLECTION_RESULTS, COLLECTION_RESULTS_MAX, listCollections, previewQuery, runCollection } from "@/lib/collections";
 import { queryBlockOptions, queryBlockParams, runQueryBlock } from "@/lib/query-block-server";
+import { pageList, pageListParams } from "@/lib/page-blocks-server";
 import { tagListing } from "@/lib/page-properties-server";
 import { rowSnapshotChanges, snapshotChanges } from "@/lib/version-history";
 import { importZip } from "@/lib/zip-import";
@@ -466,6 +467,16 @@ async function handleGET(
           z.uuid().parse(url.searchParams.get("workspace")),
           path[1] ? z.uuid().parse(path[1]) : undefined,
           url.searchParams.get("sameName") === "1",
+        ),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    // The sub-page list and "recently updated" blocks (#807,
+    // lib/page-blocks-server.ts): their pages for the reader of `page`.
+    if (path.length === 1 && path[0] === "page-list")
+      return NextResponse.json(
+        await pageList(
+          user,
+          pageListParams.parse({ page: url.searchParams.get("page"), kind: url.searchParams.get("kind"), config: url.searchParams.get("config") ?? undefined }),
         ),
         { headers: { "Cache-Control": "no-store" } },
       );

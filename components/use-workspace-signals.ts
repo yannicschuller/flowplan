@@ -109,6 +109,8 @@ export function useWorkspaceSignals(
         if (event.type === "ready" || event.parts.includes("notifications")) notified?.current?.();
         // Pages or the tree changed (or a reconnect may have missed it): the
         // query blocks of the open page refresh (#808, components/query-block-view.tsx).
+        // live lists of the open page refresh (the sub-page and "recently
+        // updated" blocks, #807, components/page-blocks-view.tsx).
         if (event.type === "ready" || event.parts.includes("tree") || event.parts.includes("pages"))
           window.dispatchEvent(new CustomEvent("flowplan:workspace-changed", { detail: event.type === "changed" ? (event.pages ?? []) : [] }));
         const wanted = wantedFor(event, openPage.current);

@@ -1,0 +1,164 @@
+/* Knowledge-base blocks (#807, lib/page-blocks.ts, components/page-blocks-view.tsx):
+   the table of contents, the sub-page list and "recently updated" – a
+   light frame with a small title and the list – and the inline status
+   badge (an option chip, app/option-colors.css) with its popover. Published
+   pages draw only the table of contents; the empty frames of the lists
+   stay out of sight there. */
+.page-list-block {
+  margin: 14px 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+div.page-list-block:empty {
+  display: none;
+}
+.page-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+.page-list-title {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--muted);
+}
+.page-list-head .icon-button {
+  margin: 0;
+}
+.page-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.page-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 2px 0;
+}
+.page-list li[data-depth="1"] {
+  padding-inline-start: 20px;
+}
+.page-list li[data-depth="2"] {
+  padding-inline-start: 40px;
+}
+.page-list li[data-depth="3"] {
+  padding-inline-start: 60px;
+}
+.page-list a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.page-list a:hover {
+  text-decoration: underline;
+}
+.page-list a:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.page-list-detail {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.page-list-empty {
+  margin: 4px 0 0;
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+.page-list-loading {
+  min-height: 28px;
+}
+.page-list-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 4px 0 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-md);
+}
+.page-list-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+}
+.page-list-settings label.page-list-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-end;
+}
+.page-list-settings input[type="text"] {
+  width: 160px;
+}
+
+/* The status badge: an option chip inside the text. */
+.status-badge {
+  vertical-align: baseline;
+  font-size: 0.8em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.status-badge-wrap {
+  position: relative;
+}
+.status-badge-wrap .status-badge[role="button"] {
+  cursor: pointer;
+}
+.status-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  max-width: calc(100vw - 32px);
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  font-size: var(--text-md);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+}
+.status-popover-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.status-popover-colors .option-swatch {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.status-popover-colors .option-swatch[aria-checked="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.status-popover-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}

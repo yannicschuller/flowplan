@@ -121,6 +121,11 @@ export type ImportPage = {
   // "database" mode, where databases are left out, it is a record as any
   // other page (AFFiNE, #82).
   inRecord?: boolean;
+  // The content of a synced block (Confluence's excerpt, #807): a page below
+  // the page it comes from, marked synced (not in the page tree); pages show
+  // it with <div data-synced-block="fp-import://page/<key>"></div>. Not
+  // written in "database" mode, where the blocks get a copy instead.
+  synced?: boolean;
 };
 // A document the source marks as a template (AFFiNE, #116): saved as a
 // template of the workspace (lib/page-templates.ts) instead of a page. Its

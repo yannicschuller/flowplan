@@ -37,6 +37,10 @@ export const BLOCK_ID_TYPES = [
   "metricBlock",
   // The query block (#808).
   "queryBlock",
+  // Knowledge-base blocks (#807).
+  "tocBlock",
+  "subPages",
+  "recentPages",
   "pluginBlock",
   "workflowButton",
   "horizontalRule",

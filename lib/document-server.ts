@@ -18,6 +18,7 @@ import { occlusionAttribute } from "./study-occlusion";
 import { MEETING_LANGUAGES } from "./meeting-core";
 import { COLUMN_WIDTH_VALUES } from "./columns-block";
 import { cropAttribute, parseCrop } from "./image-view";
+import { recentAttribute, statusColor, subPagesAttribute, tocLevel } from "./page-blocks";
 const dir = { name: "dir", multiple: false, values: ["ltr", "rtl", "auto"] };
 // Block and cell colours (#238, #240, lib/block-colors.ts) and toggle headings: only their names.
 const blockColorAttr = { name: "data-block-color", multiple: false, values: BLOCK_COLOR_VALUES };
@@ -48,6 +49,29 @@ export async function cleanHtmlAsync(
     if (!result || tags[next - 1][0] !== tagName) throw new Error("cleanHtmlAsync: the second pass met other tags");
     return result;
   });
+}
+// The knowledge-base blocks' settings (#807) only as lib/page-blocks.ts
+// writes them, each on its own tag.
+const PAGE_BLOCK_ATTRS: [string, string, (raw: unknown) => string][] = [
+  ["data-toc-block", "div", (raw) => String(tocLevel(raw))],
+  ["data-sub-pages", "div", subPagesAttribute],
+  ["data-recent-pages", "div", recentAttribute],
+  ["data-status-badge", "span", statusColor],
+];
+function pageBlockAttributes(tagName: string, attribs: sanitize.Attributes) {
+  let next = attribs;
+  for (const [name, tag, clean] of PAGE_BLOCK_ATTRS) {
+    if (!(name in next)) continue;
+    const { [name]: raw, ...rest } = next;
+    if (tagName !== tag) {
+      next = rest;
+      continue;
+    }
+    const value = clean(raw);
+    // The look as the editor writes it (also for imported and pasted HTML).
+    next = { ...rest, [name]: value, class: tag === "span" ? `status-badge tag tag-colored opt-${value}` : "page-list-block" };
+  }
+  return next;
 }
 export function cleanHtml(html: string, transform?: sanitize.Transformer) {
   return sanitize(html, {
@@ -116,6 +140,11 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-metric",
         // The query block's configuration (#808), cleaned below.
         "data-query-block",
+        // Knowledge-base blocks (#807, lib/page-blocks.ts), cleaned below.
+        "data-toc-block",
+        "data-sub-pages",
+        "data-recent-pages",
+        "data-status-badge",
         "data-plugin",
         "data-plugin-type",
         "data-plugin-label",
@@ -256,6 +285,7 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           const { "data-query-block": config, ...rest } = result.attribs;
           result.attribs = result.tagName === "div" ? { ...rest, "data-query-block": cleanQueryAttribute(config) } : rest;
         }
+        result.attribs = pageBlockAttributes(result.tagName, result.attribs);
         return "data-drawio" in result.attribs || "data-drawio-svg" in result.attribs ? drawioAttributes(result) : result;
       },
       // Only the known providers' player URLs survive, not any page on

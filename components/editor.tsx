@@ -26,6 +26,7 @@ import { FunctionPlotView } from "./function-plot-view";
 import { FlowDiagramView, openNextFlowDiagram } from "./flow-diagram-view";
 import { MetricView } from "./metric-view";
 import { QueryBlockNodeView, openNextQueryBlock } from "./query-block-node";
+import { insertPageBlock, pageBlockNodes } from "./page-blocks-node";
 import { TicketRefs } from "@/lib/ticket-ref-plugin";
 import { AutoLinkRules } from "@/lib/auto-link-plugin";
 import { MathDollars, outsideDollarMath } from "@/lib/math-input";
@@ -182,6 +183,8 @@ import {
   Rows,
   ListBullets,
   TreeView,
+  ClockCounterClockwise,
+  Tag,
   ListNumbers,
   Books,
   CheckSquare,
@@ -1044,6 +1047,8 @@ export default function DocumentEditor({
         MetricView.configure({ pageId }),
         // The query block (#808): its results and settings load on demand.
         QueryBlockNodeView.configure({ pageId }),
+        // Table of contents, sub-pages, recently updated, status badge (#807).
+        ...pageBlockNodes(pageId),
         PluginBlockView.configure({ pageId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
         // The workflow button (#168): starts a workflow with a manual trigger.
         WorkflowButtonView.configure({ pageId, workspaceId: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.workspace_id || linkedContext.current?.pages[0]?.workspace_id || "" }),
@@ -2327,6 +2332,43 @@ export default function DocumentEditor({
         const inner = togglesAround(state.doc, state.selection.from).at(-1);
         if (inner) editor.view.dispatch(withTitleFocus(state.tr, inner.pos));
       },
+    },
+    // Knowledge-base blocks (#807, components/page-blocks-node.tsx).
+    {
+      id: "toc",
+      group: "blocks",
+      name: t("Inhaltsverzeichnis", "Table of contents"),
+      keywords: ["toc", "inhalt", "contents", "outline", "gliederung", "headings"],
+      description: t("Die Überschriften dieser Seite, zum Springen", "This page's headings, to jump to"),
+      icon: TreeView,
+      run: () => insertPageBlock(editor, { type: "tocBlock", attrs: { config: "3" } }),
+    },
+    {
+      id: "sub-pages",
+      group: "blocks",
+      name: t("Unterseiten", "Sub-pages"),
+      keywords: ["unterseiten", "subpages", "children", "seitenbaum", "pages"],
+      description: t("Die Unterseiten dieser Seite, immer aktuell", "This page's sub-pages, always up to date"),
+      icon: Rows,
+      run: () => insertPageBlock(editor, { type: "subPages" }),
+    },
+    {
+      id: "recent-pages",
+      group: "blocks",
+      name: t("Zuletzt geändert", "Recently updated"),
+      keywords: ["recent", "zuletzt", "updated", "changes", "aenderungen"],
+      description: t("Die zuletzt bearbeiteten Seiten dieses Bereichs", "The pages of this space edited last"),
+      icon: ClockCounterClockwise,
+      run: () => insertPageBlock(editor, { type: "recentPages" }),
+    },
+    {
+      id: "status",
+      group: "blocks",
+      name: t("Status-Badge", "Status badge"),
+      keywords: ["status", "badge", "lozenge", "label", "etikett"],
+      description: t("Ein farbiges Etikett im Text", "A coloured label in the text"),
+      icon: Tag,
+      run: () => insertPageBlock(editor, { type: "statusBadge", attrs: { text: t("In Arbeit", "In progress"), color: "blue" } }),
     },
     {
       id: "code",

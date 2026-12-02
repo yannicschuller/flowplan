@@ -106,6 +106,14 @@ export function ReadOnlyDocument({
         if (unmounted) return;
         for (const element of queries) queryHandles.push(mountQueryBlock(element, pageId!));
       });
+    // Knowledge-base blocks (#807): the table of contents everywhere; the
+    // sub-pages and recently updated pages for whoever reads the page in the
+    // app – published pages and share links show nothing there.
+    const pageBlockHandles: { destroy(): void }[] = [];
+    if (root.querySelector("[data-toc-block],[data-sub-pages],[data-recent-pages]"))
+      void import("./page-blocks-view").then(({ mountPageBlocks }) => {
+        if (!unmounted) pageBlockHandles.push(mountPageBlocks(root, pageId || "", !shareToken && !!pageId));
+      });
     for (const image of root.querySelectorAll("img")) image.loading = "lazy";
     // Code blocks: highlighting, line numbers, preview and collapsing
     // (components/code-block-static.ts).
@@ -241,6 +249,8 @@ export function ReadOnlyDocument({
       unmounted = true;
       metricHandles.forEach((handle) => handle.destroy());
       setTimeout(() => queryHandles.forEach((handle) => handle.destroy()));
+      // Unmount after React finishes this commit.
+      setTimeout(() => pageBlockHandles.forEach((handle) => handle.destroy()));
       // Unmount after React finishes this commit.
       setTimeout(() => boards.forEach((board) => board.unmount()));
     };

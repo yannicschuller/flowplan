@@ -2,6 +2,8 @@
 // view (lib/export-pdf.ts). Walks the ProseMirror tree of the sanitised HTML
 // (lib/export-content.ts), so every block gets a plain, self-contained form:
 // no scripts, no app classes, pictures where the context allows them.
+import { statusColor, statusText } from "./page-blocks";
+import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
 import { columnShares, columnWidth } from "./columns-block";
 import type { Node } from "@tiptap/pm/model";
@@ -124,6 +126,8 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
       return `<sup class="footnote-ref" id="${prefix}fnref-${number}"><a href="#${prefix}fn-${number}">${number}</a></sup>`;
     }
     if (node.type.name === "mention") return `<span class="mention">@${xml(String(node.attrs.label || ""))}</span>`;
+    // A status badge (#807): its text bold in its colour.
+    if (node.type.name === "statusBadge") return `<strong class="status-badge" style="color:#${STATUS_HEX[statusColor(node.attrs.color)]}">${xml(statusText(node.attrs.text))}</strong>`;
     if (node.type.name === "meetingCite") return `<sup class="meeting-cite">${xml(cites.label(node.attrs))}</sup>`;
     if (node.type.name === "mathInline") return `<code class="math">${xml(String(node.attrs.expression || ""))}</code>`;
     if (!node.isText) {
@@ -233,6 +237,10 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
         return `<p class="placeholder">${xml(ct("Kennzahl (nur in Flowplan)", "Metric (only in Flowplan)"))}</p>`;
       case "queryBlock":
         return `<p class="placeholder">${xml(ct("Abfrage (nur in Flowplan)", "Query (only in Flowplan)"))}</p>`;
+      case "tocBlock":
+      case "subPages":
+      case "recentPages":
+        return `<p class="placeholder">${xml(blockOnly(node.type.name))}</p>`;
       case "bibliography":
         return bibliography(String(node.attrs.title || ct("Literaturverzeichnis", "References")));
       case "image": {

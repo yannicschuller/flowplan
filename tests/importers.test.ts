@@ -126,7 +126,7 @@ test("Confluence XML export: current versions, storage format, page links and at
   const bytes = await zipDir("confluence-xml");
   const preview = await importFromSource(owner, wid, space, { name: "xml.zip", bytes }, { dryRun: true });
   assert.equal(preview.pages, 2, "the historical version is skipped");
-  assert.ok(preview.warnings.some((w) => /toc/.test(w)));
+  assert.ok(!preview.warnings.some((w) => /toc/.test(w)), "the table of contents is a block now (#807)");
   await importFromSource(owner, wid, space, { name: "xml.zip", bytes });
   const start = await pageByTitle("Start"),
     sub = await pageByTitle("Unterseite");
@@ -136,6 +136,7 @@ test("Confluence XML export: current versions, storage format, page links and at
   assert.match(html, /<aside data-callout="note"><p><strong>Hinweis<\/strong><\/p><p>Info-Text<\/p><\/aside>/);
   assert.match(html, /let a = 1 &lt; 2;/);
   assert.match(html, /data-checked="true"/);
+  assert.match(html, /<div data-toc-block="3"[^>]*><\/div>/);
   assert.match(await pageHtml(sub.id), /<img src="\/api\/files\/[0-9a-f-]{36}" alt="diagramm\.png"/);
 });
 

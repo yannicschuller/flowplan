@@ -44,7 +44,7 @@ async function exportPost(req: Request) {
     } finally {
       reader.releaseLock();
     }
-    const chosen = { ...options.parse(JSON.parse(Buffer.concat(chunks).toString("utf8"))), queryResults: true };
+    const chosen = { ...options.parse(JSON.parse(Buffer.concat(chunks).toString("utf8"))), queryResults: true, pageBlocks: true };
     const result = await trackJob(user, "export", "Markdown", () => exportMarkdown(user, chosen, { owner: user.id, signal: req.signal }));
     const name = encodeURIComponent(result.name).replace(
       /[!'()*]/g,

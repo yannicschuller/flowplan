@@ -3,13 +3,22 @@
 // (entities.xml with pages, bodies in storage format and attachments under
 // attachments/<page>/<attachment>/<version>) both become a page tree.
 // Info, tip, note and warning panels become callouts, code macros code
-// blocks, expand macros toggles, task lists task lists.
+// blocks, expand macros toggles, task lists task lists. Knowledge-base
+// macros (#807, lib/importers/confluence-macros.ts) keep their meaning: the
+// table of contents, children display and "recently updated" become those
+// blocks, status lozenges status badges, excerpts synced blocks shown where
+// they are included, page properties the page's properties (their report a
+// sub-page list filtered by the label).
+import { ct } from "../content-locale";
 import { posix } from "node:path";
 import {
   attr, byTag, children, codeBlockHtml, esc, fileRef, find, findOne, hasClass, isElement, mergeLists, mimeOf, pageRef,
   parseHtml, parseXml, renderNodes, taskItem, text, type ChildNode, type Element, type Rule,
 } from "./html";
-import { isoDate, warningList, zipImportFile, type ImportFile, type ImportPage, type ImportTree } from "./types";
+import { importReport, isoDate, warningList, zipImportFile, type ImportFile, type ImportPage, type ImportTree } from "./types";
+import {
+  STATUS_MACRO, excerptRef, htmlMacro, labelsByPage, pagePropertiesOf, recentHtml, reportLabel, statusHtml, subPagesHtml, tocHtml, type MacroParam,
+} from "./confluence-macros";
 import { zipText, type ZipData } from "../zip-file";
 import { decodeName } from "../zip-names";
 
@@ -98,6 +107,9 @@ function parseConfluenceHtml(entries: Map<string, ZipData>): ImportTree {
     const used = new Set<string>();
     const rule: Rule = (el, inner, render) => {
       if (["script", "style"].includes(el.name)) return "";
+      // Table of contents, children display, status, recently updated (#807).
+      const known = htmlMacro(el);
+      if (known !== undefined) return known;
       if (el.name === "a") {
         const href = target(attr(el, "href"));
         if (href?.startsWith("fp-import://file/")) used.add(href);
@@ -148,7 +160,9 @@ function parseConfluenceHtml(entries: Map<string, ZipData>): ImportTree {
         .filter((a): a is { href: string; name: string } => !!a.href?.startsWith("fp-import://file/") && !used.has(a.href));
       if (extra.length) html += `<p>${extra.map((a) => `<a href="${esc(a.href)}">${esc(a.name)}</a>`).join("<br>")}</p>`;
     }
-    pages.push({ key: path, parent: parents.get(path) ?? null, title: title.slice(0, 200), html });
+    // The page properties macro's table: also the page's properties (#807).
+    const properties = pagePropertiesOf(find(main ? main.children : [], (el) => hasClass(el, "plugin-tabmeta-details")));
+    pages.push({ key: path, parent: parents.get(path) ?? null, title: title.slice(0, 200), html, ...(properties ? { properties } : {}) });
   }
   if (!pages.length) warnings.add("Keine Confluence-Seiten gefunden.");
   return { source: "confluence", title: spaceName, pages, files, warnings: warnings.list() };
@@ -211,9 +225,18 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
   }
   const titleIds = new Map([...pagesById].map(([pid, el]) => [propText(el, "title").toLowerCase(), pid]));
   const pages: ImportPage[] = [];
+  const report = importReport();
+  // Labels become the pages' tags (the page properties report filters by them).
+  const labels = labelsByPage(objects.map((o) => o.el), pagesById);
+  // The pages with an excerpt (#807): their excerpt becomes a synced block,
+  // shown where other pages include it.
+  const storageOf = (pid: string) => (bodies.get(pid)?.body || "").replace(STATUS_MACRO, "<ac:status$1>$2</ac:status>");
+  const excerpts = new Set([...pagesById.keys()].filter((pid) => /ac:name="excerpt"/.test(bodies.get(pid)?.body || "")));
   const ordered = [...pagesById].sort(([, a], [, b]) => Number(propText(a, "position") || 0) - Number(propText(b, "position") || 0));
   for (const [pid, el] of ordered) {
     const used = new Set<string>();
+    const pageTitle = propText(el, "title").slice(0, 200) || "Ohne Titel";
+    let properties: ReturnType<typeof pagePropertiesOf> = null;
     const attachmentOf = (ref: Element | undefined, ownPage: string) => {
       if (!ref) return null;
       const owner = children(ref).find((c) => c.name === "ri:page");
@@ -262,6 +285,44 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
         };
         const rich = children(node).find((c) => c.name === "ac:rich-text-body");
         const plain = children(node).find((c) => c.name === "ac:plain-text-body");
+        const params: MacroParam = (key) => param(key);
+        const body = () => (rich ? renderNodes(rich.children, { rule, inline: INLINE_AC }) : "");
+        // Knowledge-base macros (#807).
+        if (macro === "toc") return tocHtml(params);
+        if (macro === "children") return subPagesHtml(params);
+        if (macro === "recently-updated") return recentHtml(params);
+        if (macro === "excerpt") {
+          // The excerpt's content is a synced block below this page; hidden,
+          // it shows only where it is included.
+          const key = excerptRef(pid);
+          if (!pages.some((p) => p.key === key))
+            pages.push({ key, parent: pid, title: ct(`Auszug – ${pageTitle}`, `Excerpt – ${pageTitle}`).slice(0, 200), html: body() || "<p></p>", synced: true });
+          return param("hidden") === "true" ? "" : `<div data-synced-block="${esc(pageRef(key))}"></div>`;
+        }
+        if (macro === "excerpt-include") {
+          const link = find(node, (c) => c.name === "ri:page")[0];
+          const title = link ? attr(link, "ri:content-title") : "";
+          const source = titleIds.get(title.toLowerCase());
+          if (source && excerpts.has(source)) return `<div data-synced-block="${esc(pageRef(excerptRef(source)))}"></div>`;
+          const name = title || "?";
+          report.add("synced", ct(`Auszug aus „${name}“ nicht im Import – als Hinweis übernommen`, `Excerpt from “${name}” not in the import – kept as a note`), pid);
+          return `<aside data-callout="note"><p>${esc(ct(`Auszug aus „${name}“ (nicht im Import)`, `Excerpt from “${name}” (not in the import)`))}</p></aside>`;
+        }
+        if (macro === "details") {
+          properties = { ...(properties || {}), ...(pagePropertiesOf(rich ? [rich] : []) || {}) };
+          return param("hidden") === "true" ? "" : body();
+        }
+        if (macro === "detailssummary") {
+          const label = reportLabel(params);
+          report.add(
+            "other",
+            label
+              ? ct(`Bericht der Seiteneigenschaften als Liste der Unterseiten mit dem Tag „${label}“`, `Page properties report as a list of sub-pages with the tag “${label}”`)
+              : ct("Bericht der Seiteneigenschaften als Liste der Unterseiten", "Page properties report as a list of sub-pages"),
+            pid,
+          );
+          return subPagesHtml(() => "", { depth: 3, tag: label });
+        }
         if (CALLOUTS[macro]) {
           const title = param("title");
           return `<aside data-callout="${CALLOUTS[macro]}">${title ? `<p><strong>${esc(title)}</strong></p>` : ""}${rich ? renderNodes(rich.children, { rule, inline: INLINE_AC }) : ""}</aside>`;
@@ -271,7 +332,16 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
           return `<details><summary>${esc(param("title"))}</summary><div>${rich ? renderNodes(rich.children, { rule, inline: INLINE_AC }) || "<p></p>" : "<p></p>"}</div></details>`;
         if (rich) return renderNodes(rich.children, { rule, inline: INLINE_AC });
         warnings.add(`Makro „${macro || "?"}“ wird nicht übernommen.`);
+        report.add("block", ct(`Makro „${macro || "?"}“`, `Macro “${macro || "?"}”`), pid);
         return "";
+      }
+      // A status lozenge (renamed to ac:status before, so it stays inline).
+      if (name === "ac:status") {
+        const param = (key: string) => {
+          const found = children(node).find((c) => c.name === "ac:parameter" && attr(c, "ac:name") === key);
+          return found ? text(found).trim() : "";
+        };
+        return statusHtml(param("title"), param("colour"));
       }
       if (name === "ac:task-list")
         return children(node)
@@ -288,21 +358,24 @@ function parseConfluenceXml(entries: Map<string, ZipData>): ImportTree {
       if (name === "ac:inline-comment-marker") return inner();
       return undefined;
     };
-    const storage = bodies.get(pid)?.body || "";
+    const storage = storageOf(pid);
     let html = mergeLists(renderNodes(parseHtml(storage).children, { rule, inline: INLINE_AC }));
     const rest = [...(attachments.get(pid) || new Map<string, string>()).values()].filter((path) => !used.has(path));
     if (rest.length) html += `<p>${rest.map((path) => `<a href="${fileRef(path)}">${esc(files.get(path)!.name)}</a>`).join("<br>")}</p>`;
     const parent = refId(el, "parent");
+    const tags = labels.get(pid);
     pages.push({
       key: pid,
       parent: pagesById.has(parent) ? parent : null,
-      title: propText(el, "title").slice(0, 200) || "Ohne Titel",
+      title: pageTitle,
       html,
       created: isoDate(propText(el, "creationDate")),
       updated: isoDate(propText(el, "lastModificationDate")),
+      ...(tags?.length ? { tags } : {}),
+      ...(properties && Object.keys(properties).length ? { properties } : {}),
     });
   }
-  if (!pages.length) warnings.add("Keine Confluence-Seiten gefunden.");
-  return { source: "confluence", title: spaceName || "Confluence", pages, files, warnings: warnings.list() };
+  if (!pages.some((p) => !p.synced)) warnings.add("Keine Confluence-Seiten gefunden.");
+  return { source: "confluence", title: spaceName || "Confluence", pages, files, warnings: warnings.list(), report };
 }
-const INLINE_AC = new Set(["ac:image", "ac:link", "ac:emoticon", "ac:placeholder", "ac:inline-comment-marker", "time", "ri:attachment", "ri:page", "ri:url"]);
+const INLINE_AC = new Set(["ac:status", "ac:image", "ac:link", "ac:emoticon", "ac:placeholder", "ac:inline-comment-marker", "time", "ri:attachment", "ri:page", "ri:url"]);

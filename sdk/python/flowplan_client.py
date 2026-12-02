@@ -2681,6 +2681,12 @@ TagsQuery = TypedDict("TagsQuery", {
     "workspace": Required[str],  # Workspace ID
 }, total=False)
 
+PageListQuery = TypedDict("PageListQuery", {
+    "page": Required[str],  # Page ID
+    "kind": Required[Literal["sub-pages", "recent"]],  # Which list
+    "config": str,  # The block's settings as JSON
+}, total=False)
+
 CollectionsQuery = TypedDict("CollectionsQuery", {
     "workspace": Required[str],  # Workspace ID
 }, total=False)
@@ -3403,6 +3409,10 @@ class FlowplanClient:
     def tags(self, query: "TagsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Tags and page properties of a workspace — The tags (`id`, `name`, `color`, `position`, `spaceId` – null for the whole workspace, else the space it belongs to –, `pages`: how many readable pages carry it, `records`: how many readable database records carry it in a property with the tags as options) and the property definitions (`id`, `name`, `type`, `options`, `spaceId`). A space's own tags and properties are listed for those who may open that space (or see a page carrying them) and for workspace owners. Guests see only the tags and properties of pages and records shared with them. A page's own tags and values come with GET /api/pages/{id} as `properties` (`tags`: tag IDs, `values`: by property ID, `info`: created and changed at and by). Answered with `Cache-Control: no-store`. (GET /api/tags)"""
         return self._json("GET", "/api/tags", query=dict(query) if query else None, headers=headers)
+
+    def page_list(self, query: "PageListQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Pages of a sub-page list or “recently updated” block — Needs read rights on `page`. `kind=sub-pages`: the sub-pages of the page (`config` JSON: `depth` 1–3, `sort` tree/title/updated, optional `tag` – only pages with that tag, as one flat list); `kind=recent`: the pages of its space (`config.scope` space or workspace) changed last, `config.limit` 5/10/20/50, journal days only with `config.journal: true`, each with `editor` (who changed it last). Each item has `id`, `title`, `icon`, `kind`, `depth` and `updatedAt`. Only pages the reader may open; no pages in the trash, archived pages, synced blocks' pages, template drafts, journals behind a PIN not entered or end-to-end encrypted pages. Answered with `Cache-Control: no-store`. (GET /api/page-list)"""
+        return self._json("GET", "/api/page-list", query=dict(query) if query else None, headers=headers)
 
     def collections(self, query: "CollectionsQuery", headers: Optional[dict[str, str]] = None) -> list[dict[str, Any]]:
         """Collections of a workspace — The person's own collections and those shared with the workspace (not for guests), in their order: `id`, `name`, `icon`, `query`, `shared`, `mine`, `canEdit`, `ownerName`. Change them with the command actions collection.*. Answered with `Cache-Control: no-store`. (GET /api/collections)"""
