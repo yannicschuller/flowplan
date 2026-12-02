@@ -25,8 +25,9 @@ import { hiddenFileIds } from "./row-files";
 import { cleanHtml, escaped } from "./document-server";
 import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "./database-filters";
 import { allow } from "./action-limits";
-import { clipWeights, fsrsCardId, schedule, type FsrsParams, type Memory, type StudyRating } from "./fsrs";
-import { DEFAULT_DAY_START, REMIND_AT, daysBetween, reminderMoment, studyClock, studyDay, studyZone } from "./study-day";
+import { clipWeights, fsrsCardId, schedule, type FsrsParams, type Memory, type Scheduled, type StudyRating } from "./fsrs";
+import { balanceDays, balanceMemory, balanceWindow } from "./fsrs/balance";
+import { DEFAULT_DAY_START, REMIND_AT, addDays, daysBetween, reminderMoment, studyClock, studyDay, studyDayStart, studyZone } from "./study-day";
 import { buildQueue, seededRank, sessionOrder, type QueueCard } from "./study-queue";
 import { MAX_CHOICES, deriveCards, foldChoice, needsDocument, sideIsEmpty, sidePlain, studyFieldIds, typedAnswer, type CardSide, type DerivedCard, type OcclusionCard } from "./study-content";
 import { clozeHtml } from "./study-cloze";
@@ -664,7 +665,43 @@ const reviewInput = z.object({
   durationMs: z.number().int().min(0).max(3_600_000).optional(),
   reviewedAt: z.number().int().positive().optional(),
 });
-type LogRow = { id: string; user_id: string; page_id: string; row_id: string; sub: string; rating: number; reviewed_at: number; zone: string; undone_at: number | null; received_at: number; state_before: number };
+type LogRow = {
+  id: string;
+  user_id: string;
+  page_id: string;
+  row_id: string;
+  sub: string;
+  rating: number;
+  reviewed_at: number;
+  zone: string;
+  undone_at: number | null;
+  received_at: number;
+  state_before: number;
+  due: number | null;
+};
+// Load balancing and easy days (#815, lib/fsrs/balance.ts): the due day of
+// a card in review moved within its window – toward days with fewer of the
+// person's reviews due (all their decks), away from easy days. Only the
+// due date changes; the memory stays as FSRS gave it.
+async function balanced(userId: string, scheduled: Scheduled, options: DeckOptions, clock: { zone: string; dayStart: number }, today: string, cardId: string): Promise<Scheduled> {
+  const m = scheduled.memory;
+  if (m.state !== 2 || !m.dueDay || (!options.loadBalance && !options.easyDays.length)) return scheduled;
+  const interval = daysBetween(today, m.dueDay);
+  const days = balanceDays(today, interval, options.maxInterval);
+  if (!balanceWindow(interval) || !days.length) return scheduled;
+  const load = new Map<string, number>();
+  if (options.loadBalance) {
+    const rows = await all<{ due_day: string | null; n: number }>(
+      "SELECT due_day,COUNT(*) AS n FROM card_states WHERE user_id=? AND state=2 AND suspended=0 AND orphaned_at IS NULL AND due>=? AND due<? GROUP BY due_day",
+      userId,
+      studyDayStart(days[0], clock.zone, clock.dayStart),
+      studyDayStart(addDays(days[days.length - 1], 1), clock.zone, clock.dayStart),
+    );
+    for (const r of rows) if (r.due_day) load.set(r.due_day, Number(r.n) || 0);
+  }
+  const memory = balanceMemory(m, today, (d) => load.get(d) ?? 0, options, { cardId, zone: clock.zone, dayStart: clock.dayStart, maxInterval: options.maxInterval });
+  return memory === m ? scheduled : { ...scheduled, memory, scheduledDays: daysBetween(today, memory.dueDay!) };
+}
 // No memory: the card is new again – one with a mark (suspended, buried, a
 // flag, a leech; schema 105, 148) stays as a new card with that mark
 // (state 0), any other loses its row.
@@ -817,7 +854,14 @@ export async function studyReview(user: Identity, raw: unknown) {
   const reviewedAt = Math.min(Math.max(input.reviewedAt ?? now, before?.lastReview ?? 0), now + 5 * 60_000);
   const day = studyDay(reviewedAt, clock.zone, clock.dayStart);
   const mine = await effective(user, deck.page.id, settings, day);
-  const next = schedule(before, input.rating as StudyRating, reviewedAt, await cardParams(deck.page.id, settings, mine, input.rowId, input.sub), clock, fsrsCardId(input.rowId, input.sub));
+  const next = await balanced(
+    user.id,
+    schedule(before, input.rating as StudyRating, reviewedAt, await cardParams(deck.page.id, settings, mine, input.rowId, input.sub), clock, fsrsCardId(input.rowId, input.sub)),
+    mine.options,
+    clock,
+    day,
+    fsrsCardId(input.rowId, input.sub),
+  );
   await run(
     `INSERT INTO review_log(id,user_id,workspace_id,page_id,row_id,sub,rating,state_before,reviewed_at,day,zone,elapsed_days,scheduled_days,duration_ms,stability,difficulty,due,source,received_at)
      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -951,8 +995,9 @@ export async function studyReviews(user: Identity, raw: unknown) {
     const reviewedAt = Math.min(r.reviewedAt, now + 5 * 60_000);
     const day = studyDay(reviewedAt, zone, dayStart);
     const settings = deck?.settings;
-    const params = settings
-      ? await cardParams(page.id, settings, await effective(user, page.id, settings, day), r.rowId, r.sub)
+    const mineHere = settings ? await effective(user, page.id, settings, day) : null;
+    const params = settings && mineHere
+      ? await cardParams(page.id, settings, mineHere, r.rowId, r.sub)
       : { retention: STUDY_DEFAULTS.retention, learningSteps: [1, 10], relearningSteps: [10], maxInterval: 36500 };
     let usable = !!(deck && settings);
     if (usable)
@@ -966,6 +1011,7 @@ export async function studyReviews(user: Identity, raw: unknown) {
       rating: Number(l.rating) as StudyRating,
       reviewedAt: Number(l.reviewed_at),
       zone: l.zone,
+      due: l.due == null ? null : Number(l.due),
     }));
     const later = (h: { id: string; reviewedAt: number }) => h.reviewedAt > reviewedAt || (h.reviewedAt === reviewedAt && h.id > r.id);
     const replayed = usable && history.some(later);
@@ -977,7 +1023,8 @@ export async function studyReviews(user: Identity, raw: unknown) {
       : state
         ? memoryOf(state)
         : null;
-    const next = schedule(before, r.rating as StudyRating, reviewedAt, params, clock, fsrsCardId(r.rowId, r.sub));
+    const scheduledNow = schedule(before, r.rating as StudyRating, reviewedAt, params, clock, fsrsCardId(r.rowId, r.sub));
+    const next = usable && mineHere ? await balanced(user.id, scheduledNow, mineHere.options, clock, day, fsrsCardId(r.rowId, r.sub)) : scheduledNow;
     await run(
       `INSERT INTO review_log(id,user_id,workspace_id,page_id,row_id,sub,rating,state_before,reviewed_at,day,zone,elapsed_days,scheduled_days,duration_ms,stability,difficulty,due,source,received_at)
        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -1005,9 +1052,11 @@ export async function studyReviews(user: Identity, raw: unknown) {
       results.push({ id: r.id, status: "orphaned" });
       continue;
     }
-    const after = replayed ? foldCard(fsrsCardId(r.rowId, r.sub), [...history, { id: r.id, rating: r.rating as StudyRating, reviewedAt, zone }], events, params, dayStart) : next.memory;
+    const after = replayed
+      ? foldCard(fsrsCardId(r.rowId, r.sub), [...history, { id: r.id, rating: r.rating as StudyRating, reviewedAt, zone, due: next.memory.due }], events, params, dayStart)
+      : next.memory;
     await storeState(user, page, r.rowId, r.sub, after);
-    if (settings && after) await leechAfter(user, page, r.rowId, r.sub, before, next.memory, (await effective(user, page.id, settings, day)).options, r.id, day);
+    if (settings && after && mineHere) await leechAfter(user, page, r.rowId, r.sub, before, next.memory, mineHere.options, r.id, day);
     touched.add(page.id);
     results.push({ id: r.id, status: replayed ? "replayed" : "ok" });
   }
@@ -1031,6 +1080,7 @@ export async function studyUndo(user: Identity, raw: unknown) {
     rating: Number(l.rating) as StudyRating,
     reviewedAt: Number(l.reviewed_at),
     zone: l.zone,
+    due: l.due == null ? null : Number(l.due),
   }));
   const last = [...history].sort((a, b) => b.reviewedAt - a.reviewedAt || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))[0];
   if (last?.id !== log.id) throw new HttpError(409, "Nur die letzte Wertung einer Karte lässt sich rückgängig machen.");

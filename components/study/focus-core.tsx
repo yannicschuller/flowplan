@@ -52,6 +52,8 @@ import type { DeckOptions, TypedCompare } from "@/lib/study-schema";
 import { FLAG_NAMES, type CardOp } from "@/lib/study-actions";
 import { safeCollisionPadding } from "../safe-area";
 import { CardMenuItems, type CardOpRequest } from "./card-menu";
+import { SideTools, speak, stopSpeaking } from "./speak";
+import { speaksAuto, speechLang, speechText } from "@/lib/study-speech";
 
 // The card info and the due date dialog (./card-dialogs.tsx): loaded when opened.
 const CardInfoDialog = dynamic(() => import("./card-dialogs").then((m) => m.CardInfoDialog), { ssr: false });
@@ -228,6 +230,7 @@ export function FocusSession({
     root = useRef<HTMLDivElement>(null),
     cardRef = useRef<HTMLDivElement>(null),
     backRef = useRef<HTMLDivElement>(null),
+    frontRef = useRef<HTMLDivElement>(null),
     typedRef = useRef<HTMLInputElement>(null),
     closeRef = useRef(onClose),
     started = useRef(Date.now()),
@@ -329,6 +332,28 @@ export function FocusSession({
     setAnnounce(t(`Antwort: ${answer}`, `Answer: ${answer}`).slice(0, 400));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown?.revealed, shown?.reviewId]);
+  // Reading aloud (#815, ./speak.tsx): each side in its language; the deck
+  // options say whether the question and the answer are read by themselves.
+  const uiLang = localeTag(locale);
+  const speechOf = (side: StudySide) => speechText(side, (html) => new DOMParser().parseFromString(html, "text/html").body.textContent || "");
+  useEffect(() => {
+    if (!shown || !deck) return;
+    const side = shown.revealed ? "back" : "front";
+    if (speaksAuto(deck.options, side)) speak(speechOf(side === "back" ? shown.card.back : shown.card.front), speechLang(deck.options, side, uiLang));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown?.reviewId, shown?.revealed]);
+  useEffect(() => () => stopSpeaking(), []);
+  const sideTools = (which: "front" | "back", side: StudySide, holder: React.RefObject<HTMLDivElement | null>) =>
+    deck && shown ? (
+      <SideTools
+        text={speechOf(side)}
+        lang={speechLang(deck.options, which, uiLang)}
+        holder={holder}
+        autoplayAudio={!!deck.options?.audioAutoplay}
+        showKey={`${shown.reviewId}:${which}`}
+        label={which === "front" ? t("Vorderseite", "the front") : t("Rückseite", "the back")}
+      />
+    ) : null;
   const clock = deck ? { zone: deck.zone, dayStart: deck.dayStart } : { zone, dayStart: 4 };
   const outcomes = useMemo(
     // A card of a part of the deck with weights of its own (#344): its intervals.
@@ -784,10 +809,12 @@ export function FocusSession({
                 </div>
               ) : shown.card.kind === "cloze" && shown.revealed ? (
                 <div className="study-side study-front study-back" ref={backRef} tabIndex={-1} aria-label={t("Antwort", "Answer")}>
+                  {sideTools("back", shown.card.back, backRef)}
                   <Side side={shown.card.back} pageId={pageId} shareToken={shareToken} />
                 </div>
               ) : (
-                <div className="study-side study-front">
+                <div className="study-side study-front" ref={frontRef}>
+                  {sideTools("front", shown.card.front, frontRef)}
                   <Side side={shown.card.front} pageId={pageId} shareToken={shareToken} />
                 </div>
               )}
@@ -848,6 +875,7 @@ export function FocusSession({
                     {shown.card.kind !== "cloze" && !shown.card.occlusion && !repeats && (
                       <>
                         <hr />
+                        {sideTools("back", shown.card.back, backRef)}
                         <Side side={shown.card.back} pageId={pageId} shareToken={shareToken} />
                       </>
                     )}

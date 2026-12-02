@@ -8,10 +8,17 @@
 //   "Wie im Stapel" keeps the deck's (`defaults`: the deck's, shown as
 //   placeholders).
 // Steps are written as in Anki: "1m 10m 1h 1d" (minutes without a unit).
+// Scheduling (#815): load balancing and easy days; reading aloud: the
+// language of each side, what is read by itself, sound on cards.
 import { useEffect, useState } from "react";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
+import { localeTag } from "@/lib/i18n";
 import { Select } from "../select";
-import { formatSteps, parseSteps, type DeckOptions } from "@/lib/study-schema";
+import { SPEAK_AUTO, formatSteps, parseSteps, type DeckOptions } from "@/lib/study-schema";
+
+// Languages offered for reading aloud (any BCP 47 tag is accepted by the API).
+const SPEECH_LANGUAGES = ["de", "en", "fr", "es", "it", "pt", "nl", "pl", "sv", "da", "no", "fi", "cs", "tr", "ru", "uk", "el", "ar", "he", "ja", "ko", "zh", "la"];
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
 
 type Props = {
   value: Partial<DeckOptions>;
@@ -22,6 +29,7 @@ type Props = {
 
 export default function DeckOptionsFields({ value, onChange, defaults }: Props) {
   const t = useT();
+  const locale = useLocale();
   const own = !!defaults;
   const [steps, setSteps] = useState({
     learningSteps: "",
@@ -98,7 +106,7 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
     </label>
   );
   const onOff = (on: boolean) => (on ? t("an", "on") : t("aus", "off"));
-  const toggle = (key: "buryNew" | "buryReviews", label: string) =>
+  const toggle = (key: "buryNew" | "buryReviews" | "loadBalance" | "audioAutoplay", label: string) =>
     own ? (
       <label>
         {label}
@@ -119,10 +127,54 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
       </label>
     ) : (
       <label className="checkbox-label">
-        <input type="checkbox" checked={value[key] ?? true} onChange={(e) => change({ ...value, [key]: e.target.checked })} />
+        <input type="checkbox" checked={value[key] ?? (key === "buryNew" || key === "buryReviews")} onChange={(e) => change({ ...value, [key]: e.target.checked })} />
         {label}
       </label>
     );
+  const languageName = (code: string) => {
+    try {
+      return new Intl.DisplayNames([localeTag(locale)], { type: "language" }).of(code) || code;
+    } catch {
+      return code;
+    }
+  };
+  const autoLanguage = t("Sprache der Oberfläche", "Interface language");
+  const language = (key: "speakFront" | "speakBack", label: string) => {
+    const current = value[key];
+    const deckValue = defaults?.[key] ?? "";
+    const known = current && !SPEECH_LANGUAGES.includes(current) ? [current, ...SPEECH_LANGUAGES] : SPEECH_LANGUAGES;
+    return (
+      <label>
+        {label}
+        <Select
+          aria-label={label}
+          value={current === undefined ? (own ? "deck" : "auto") : current || "auto"}
+          onChange={(e) => {
+            const next = { ...value };
+            if (e.target.value === "deck") delete next[key];
+            else next[key] = e.target.value === "auto" ? "" : e.target.value;
+            change(next);
+          }}
+        >
+          {own && <option value="deck">{t(`Wie im Stapel (${deckValue ? languageName(deckValue) : autoLanguage})`, `As in the deck (${deckValue ? languageName(deckValue) : autoLanguage})`)}</option>}
+          <option value="auto">{autoLanguage}</option>
+          {known.map((code) => (
+            <option key={code} value={code}>
+              {languageName(code)}
+            </option>
+          ))}
+        </Select>
+      </label>
+    );
+  };
+  const autoNames: Record<DeckOptions["speakAuto"], string> = {
+    off: t("Nichts", "Nothing"),
+    front: t("Vorderseite", "Front"),
+    back: t("Rückseite", "Back"),
+    both: t("Beide Seiten", "Both sides"),
+  };
+  const weekdayName = (day: number) => new Intl.DateTimeFormat(localeTag(locale), { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)));
+  const easyDays = value.easyDays ?? (own ? defaults!.easyDays : []);
   const actionNames = {
     tag: t("Nur markieren", "Tag only"),
     suspend: t("Markieren und aussetzen", "Tag and suspend"),
@@ -176,6 +228,69 @@ export default function DeckOptionsFields({ value, onChange, defaults }: Props) 
           "A leech is a card you keep forgetting: it is marked in the card list so you can rephrase or split it. Only your learning state – the record stays as it is.",
         )}
       </p>
+      <div className="form-row">{toggle("loadBalance", t("Wiederholungen gleichmäßig verteilen", "Balance the review load"))}</div>
+      <fieldset className="study-easy-days">
+        <legend>{t("Leichte Tage", "Easy days")}</legend>
+        <div className="study-easy-days-list">
+          {WEEKDAYS.map((day) => (
+            <label key={day} className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={easyDays.includes(day)}
+                onChange={(e) => {
+                  const days = e.target.checked ? [...easyDays, day] : easyDays.filter((d) => d !== day);
+                  change({ ...value, easyDays: [...new Set(days)].sort((a, b) => a - b) });
+                }}
+              />
+              {weekdayName(day)}
+            </label>
+          ))}
+        </div>
+        {own && value.easyDays !== undefined && (
+          <button
+            type="button"
+            className="button compact"
+            onClick={() => {
+              const next = { ...value };
+              delete next.easyDays;
+              change(next);
+            }}
+          >
+            {t("Wie im Stapel", "As in the deck")}
+          </button>
+        )}
+      </fieldset>
+      <p className="muted">
+        {t(
+          "Neue Fälligkeiten rücken um ein paar Tage zu Tagen mit weniger Wiederholungen; an leichten Tagen wird weniger fällig. Dein Gedächtnismodell bleibt dasselbe.",
+          "New due dates move by a few days towards days with fewer reviews; fewer cards fall due on easy days. Your memory model stays the same.",
+        )}
+      </p>
+      <div className="form-row">
+        {language("speakFront", t("Vorlesen: Sprache der Vorderseite", "Read aloud: front language"))}
+        {language("speakBack", t("Vorlesen: Sprache der Rückseite", "Read aloud: back language"))}
+        <label>
+          {t("Von selbst vorlesen", "Read aloud automatically")}
+          <Select
+            aria-label={t("Von selbst vorlesen", "Read aloud automatically")}
+            value={value.speakAuto ?? (own ? "" : "off")}
+            onChange={(e) => {
+              const next = { ...value };
+              if (!e.target.value) delete next.speakAuto;
+              else next.speakAuto = e.target.value as DeckOptions["speakAuto"];
+              change(next);
+            }}
+          >
+            {own && <option value="">{t(`Wie im Stapel (${autoNames[defaults!.speakAuto]})`, `As in the deck (${autoNames[defaults!.speakAuto]})`)}</option>}
+            {SPEAK_AUTO.map((v) => (
+              <option key={v} value={v}>
+                {autoNames[v]}
+              </option>
+            ))}
+          </Select>
+        </label>
+      </div>
+      <div className="form-row">{toggle("audioAutoplay", t("Ton auf Karten von selbst abspielen", "Play sound on cards automatically"))}</div>
     </fieldset>
   );
 }

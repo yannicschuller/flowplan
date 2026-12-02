@@ -2321,6 +2321,32 @@ body:has(.modal.study-over) .modal-overlay {
   font-weight: 600;
   padding: 0 4px;
 }
+.study-easy-days {
+  border: 0;
+  padding: 0;
+  margin: 10px 0 0;
+  min-width: 0;
+}
+.study-easy-days legend {
+  font-weight: 500;
+  padding: 0;
+}
+.study-easy-days-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 6px 0;
+}
+/* Reading a side aloud and replaying its sound (#815). */
+.study-speak {
+  display: inline-flex;
+  gap: 4px;
+  float: right;
+  margin: 0 0 4px 8px;
+}
+.study-speak .icon-button[aria-pressed="true"] {
+  color: var(--blue);
+}
 /* A phone: each card a block of its own, the columns as labelled lines. */
 @media (max-width: 600px) {
   .study-list-table thead {

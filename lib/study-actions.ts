@@ -11,6 +11,7 @@
 //   and the leech mark are no part of the memory and stay as they are.
 import { schedule, type FsrsParams, type LoggedReview, type Memory } from "./fsrs";
 import { DEFAULT_DAY_START, addDays, studyDayStart } from "./study-day";
+import { keepLoggedDue } from "./fsrs/balance";
 
 // Flags: a colour each, as in Anki (red, orange, green, blue); 0 is none.
 export const FLAGS = [1, 2, 3, 4] as const;
@@ -79,7 +80,13 @@ export function foldCard(cardId: string, reviews: LoggedReview[], events: FoldEv
   ].sort((a, b) => a.at - b.at || a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   let memory: Memory | null = null;
   for (const item of items) {
-    if (item.review) memory = schedule(memory, item.review.rating, item.review.reviewedAt, params, { zone: item.review.zone, dayStart }, cardId).memory;
+    if (item.review)
+      memory = keepLoggedDue(
+        schedule(memory, item.review.rating, item.review.reviewedAt, params, { zone: item.review.zone, dayStart }, cardId).memory,
+        item.review.due,
+        item.review.zone,
+        dayStart,
+      );
     else if (item.event?.kind === "reset") memory = null;
     else if (item.event?.kind === "due" && memory && item.event.day)
       memory = withDueDay(memory, item.event.day, {

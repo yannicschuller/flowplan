@@ -28,7 +28,12 @@ import {
   setPencilSetting,
   setSnapSetting,
   snapSetting,
+  penStyleSetting,
+  setPenStyleSetting,
+  scratchSetting,
+  setScratchSetting,
   type InkTool,
+  type PenStyle,
   type PencilSetting,
   type TextStyle,
 } from "@/lib/ink/presets";
@@ -82,6 +87,9 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
   const [eraserSize, setEraserSizeState] = useState<number>(10);
   const [penOnly, setPenOnlyState] = useState(false);
   const [snap, setSnapState] = useState(true);
+  // Pen style and scratch-out (#815, lib/ink/pen-gestures.ts).
+  const [penStyle, setPenStyleState] = useState<PenStyle>("fountain");
+  const [scratch, setScratchState] = useState(true);
   const [pencil, setPencilState] = useState<PencilSetting>("system");
   const [selection, setSelectionState] = useState<InkSelection | null>(null);
   const [picked, setPicked] = useState<InkPicked | null>(null);
@@ -110,6 +118,8 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     setRecentColors(loadRecentColors());
     setPenOnlyState(penOnlySetting() === "on");
     setSnapState(snapSetting());
+    setPenStyleState(firstPen?.pen ?? penStyleSetting());
+    setScratchState(scratchSetting());
     setPencilState(pencilSetting());
   }, []);
 
@@ -202,7 +212,13 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
   // The tool and style in hand as a favourite (null: a tool without style).
   const current: InkFavorite | null =
     tool === "pen" || tool === "highlighter" || tool === "text"
-      ? { type: tool, color: style.color, width: style.width, ...(tool === "text" && style.font ? { font: style.font } : {}) }
+      ? {
+          type: tool,
+          color: style.color,
+          width: style.width,
+          ...(tool === "text" && style.font ? { font: style.font } : {}),
+          ...(tool === "pen" && penStyle !== "fountain" ? { pen: penStyle } : {}),
+        }
       : null;
   const favorite = favoriteIndex(favorites, current);
   const setFavorites = (next: InkFavorite[]) => {
@@ -217,7 +233,10 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
       const next = { color: f.color, width: f.width, ...(f.font ? { font: f.font } : {}) };
       setText(next);
       saveTextStyle(next);
-    } else setPen({ color: f.color, width: f.width });
+    } else {
+      setPen({ color: f.color, width: f.width });
+      setPenStyle(f.pen ?? "fountain");
+    }
     setTool(f.type);
   };
   // Keeps the tool and style in hand as a favourite (at the end).
@@ -250,6 +269,14 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
   const setSnap = (on: boolean) => {
     setSnapState(on);
     setSnapSetting(on);
+  };
+  function setPenStyle(value: PenStyle) {
+    setPenStyleState(value);
+    setPenStyleSetting(value);
+  }
+  const setScratch = (on: boolean) => {
+    setScratchState(on);
+    setScratchSetting(on);
   };
   const setPencil = (value: PencilSetting) => {
     setPencilState(value);
@@ -398,6 +425,10 @@ export function useInkEditor(initial: InkDoc, { active = true }: { active?: bool
     setPenOnly,
     snap,
     setSnap,
+    penStyle,
+    setPenStyle,
+    scratch,
+    setScratch,
     pencil,
     setPencil,
     selection,

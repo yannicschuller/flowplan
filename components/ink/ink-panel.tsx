@@ -14,7 +14,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, CaretRight, Check, PencilSimpleLine, Plus, Trash, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { Select } from "../select";
-import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PencilSetting } from "@/lib/ink/presets";
+import { HIGHLIGHTER_OPACITY, clampWidth, type InkTool, type PencilSetting, type PenStyle } from "@/lib/ink/presets";
 import { INK_FONTS, INK_FONT_NAMES, inkFontFamily, type InkFont } from "@/lib/ink/fonts";
 import { ERASER_SIZE, type EraserMode } from "@/lib/ink/eraser";
 import { MAX_FAVORITES, favoriteMark, type InkFavorite } from "@/lib/ink/favorites";
@@ -120,6 +120,33 @@ function Preview({ editor }: { editor: InkEditor }) {
         </svg>
       )}
     </div>
+  );
+}
+
+// The pen's style (#815): fountain pen (pressure), ballpoint (one width), brush (tapers).
+function PenStyleSection({ editor }: { editor: InkEditor }) {
+  const t = useT();
+  const id = useId();
+  const notes: Record<PenStyle, string> = {
+    fountain: t("Die Strichbreite folgt dem Druck des Stifts.", "The line width follows the pen's pressure."),
+    ball: t("Immer gleich breit, ohne Druck.", "Always the same width, no pressure."),
+    brush: t("Stark druckabhängig, die Enden laufen spitz aus.", "Strongly pressure-sensitive, the ends taper."),
+  };
+  return (
+    <section className="ink-panel-sec" aria-labelledby={id}>
+      <SectionHead id={id} label={t("Stiftart", "Pen type")} />
+      <Segmented
+        label={t("Stiftart", "Pen type")}
+        value={editor.penStyle}
+        onChange={editor.setPenStyle}
+        options={[
+          { value: "fountain", label: t("Füller", "Fountain pen") },
+          { value: "ball", label: t("Kugelschreiber", "Ballpoint") },
+          { value: "brush", label: t("Pinsel", "Brush") },
+        ]}
+      />
+      <p className="ink-panel-note">{notes[editor.penStyle]}</p>
+    </section>
   );
 }
 
@@ -337,6 +364,15 @@ function InputSection({ editor, folded }: { editor: InkEditor; folded: boolean }
         )}
         checked={editor.snap}
         onChange={editor.setSnap}
+      />
+      <SettingSwitch
+        title={t("Durchkritzeln löscht", "Scratch out to erase")}
+        description={t(
+          "Schnell im Zickzack über Striche kritzeln löscht sie. Rückgängig holt sie zurück.",
+          "Scribble a fast zigzag over strokes to erase them. Undo brings them back.",
+        )}
+        checked={editor.scratch}
+        onChange={editor.setScratch}
       />
       <div className="ink-panel-setting">
         <span className="ink-panel-setting-title" id={`${id}-pencil`}>
@@ -558,6 +594,7 @@ export function InkPanel({ editor, page, fromGear, align, onClose }: { editor: I
               <div className="ink-panel-sec ink-panel-preview-sec">{shape ? <ShapePreview editor={editor} /> : <Preview editor={editor} />}</div>
             )}
             {shape && <ShapeKindSection />}
+            {tool === "pen" && <PenStyleSection editor={editor} />}
             {(styled || shape) && <WidthSection editor={editor} />}
             {shape && <ShapeLineSection />}
             {tool === "text" && <FontSection editor={editor} />}

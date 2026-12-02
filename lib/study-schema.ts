@@ -29,6 +29,12 @@ export type TypedCompare = z.infer<typeof typedCompareSchema>;
 const frontSource = z.union([z.object({ field: fid }).strict(), z.object({ document: z.enum(["above"]) }).strict()]);
 const backSource = z.union([z.object({ field: fid }).strict(), z.object({ document: z.enum(["all", "below"]) }).strict()]);
 const stepMinutes = z.number().positive().max(60 * 24 * 7);
+const easyDaysSchema = z.array(z.number().int().min(1).max(7)).max(7);
+// A BCP 47 language tag ("fr", "pt-BR", "zh-Hans-CN") or "" for the workspace's.
+export const SPEECH_LANG = /^$|^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
+const speechLangSchema = z.string().max(35).regex(SPEECH_LANG);
+export const SPEAK_AUTO = ["off", "front", "back", "both"] as const;
+const speakAutoSchema = z.enum(SPEAK_AUTO);
 
 export const studySettingsSchema = z.object({
   version: z.literal(1),
@@ -67,6 +73,18 @@ export const studySettingsSchema = z.object({
   leechThreshold: z.number().int().min(0).max(99).default(8),
   leechAction: z.enum(["tag", "suspend"]).default("tag"),
   typedCompare: typedCompareSchema.default({ ignoreCase: true, ignoreAccents: false, ignorePunctuation: true }),
+  // Scheduling (#815, lib/fsrs/balance.ts): spread new due dates over a
+  // small window toward days with fewer reviews; weekdays with a reduced
+  // load (ISO 1 Monday … 7 Sunday).
+  loadBalance: z.boolean().default(false),
+  easyDays: easyDaysSchema.default([]),
+  // Reading aloud (#815, components/study/speech.ts): the language of each
+  // side ("" – the workspace's), what is read when a card is shown or
+  // revealed, and whether sound on a card plays by itself.
+  speakFront: speechLangSchema.default(""),
+  speakBack: speechLangSchema.default(""),
+  speakAuto: speakAutoSchema.default("off"),
+  audioAutoplay: z.boolean().default(false),
 });
 export type StudySettings = z.infer<typeof studySettingsSchema>;
 // The types a side may come from: text-like properties (stored values).
@@ -98,7 +116,21 @@ export type StudyViewConfig = z.infer<typeof studyViewSchema>;
 
 // The deck options (#811) – the deck's in its settings, each of them a
 // person may set for themselves (study_prefs.options, study.prefs).
-export const DECK_OPTION_KEYS = ["learningSteps", "relearningSteps", "maxInterval", "buryNew", "buryReviews", "leechThreshold", "leechAction"] as const;
+export const DECK_OPTION_KEYS = [
+  "learningSteps",
+  "relearningSteps",
+  "maxInterval",
+  "buryNew",
+  "buryReviews",
+  "leechThreshold",
+  "leechAction",
+  "loadBalance",
+  "easyDays",
+  "speakFront",
+  "speakBack",
+  "speakAuto",
+  "audioAutoplay",
+] as const;
 export type DeckOptionKey = (typeof DECK_OPTION_KEYS)[number];
 export type DeckOptions = Pick<StudySettings, DeckOptionKey>;
 const optionShape = {
@@ -109,6 +141,12 @@ const optionShape = {
   buryReviews: z.boolean(),
   leechThreshold: z.number().int().min(0).max(99),
   leechAction: z.enum(["tag", "suspend"]),
+  loadBalance: z.boolean(),
+  easyDays: easyDaysSchema,
+  speakFront: speechLangSchema,
+  speakBack: speechLangSchema,
+  speakAuto: speakAutoSchema,
+  audioAutoplay: z.boolean(),
 };
 // Stored own options: only valid keys are kept (an older or broken value
 // falls back to the deck's).
@@ -130,7 +168,21 @@ export function ownOptions(raw: unknown): Partial<DeckOptions> {
   return out as Partial<DeckOptions>;
 }
 // The options that apply to a person: their own, else the deck's.
-export const DEFAULT_DECK_OPTIONS: DeckOptions = { learningSteps: [1, 10], relearningSteps: [10], maxInterval: 36500, buryNew: true, buryReviews: true, leechThreshold: 8, leechAction: "tag" };
+export const DEFAULT_DECK_OPTIONS: DeckOptions = {
+  learningSteps: [1, 10],
+  relearningSteps: [10],
+  maxInterval: 36500,
+  buryNew: true,
+  buryReviews: true,
+  leechThreshold: 8,
+  leechAction: "tag",
+  loadBalance: false,
+  easyDays: [],
+  speakFront: "",
+  speakBack: "",
+  speakAuto: "off",
+  audioAutoplay: false,
+};
 export function deckOptions(settings: Partial<StudySettings>, own: Partial<DeckOptions> = {}): DeckOptions {
   const pick = <K extends DeckOptionKey>(key: K): DeckOptions[K] => (own[key] ?? settings[key] ?? DEFAULT_DECK_OPTIONS[key]) as DeckOptions[K];
   return {
@@ -141,6 +193,12 @@ export function deckOptions(settings: Partial<StudySettings>, own: Partial<DeckO
     buryReviews: pick("buryReviews"),
     leechThreshold: pick("leechThreshold"),
     leechAction: pick("leechAction"),
+    loadBalance: pick("loadBalance"),
+    easyDays: pick("easyDays"),
+    speakFront: pick("speakFront"),
+    speakBack: pick("speakBack"),
+    speakAuto: pick("speakAuto"),
+    audioAutoplay: pick("audioAutoplay"),
   };
 }
 
@@ -160,6 +218,12 @@ export const studyPrefsInput = z.object({
       buryReviews: optionShape.buryReviews.nullable().optional(),
       leechThreshold: optionShape.leechThreshold.nullable().optional(),
       leechAction: optionShape.leechAction.nullable().optional(),
+      loadBalance: optionShape.loadBalance.nullable().optional(),
+      easyDays: optionShape.easyDays.nullable().optional(),
+      speakFront: optionShape.speakFront.nullable().optional(),
+      speakBack: optionShape.speakBack.nullable().optional(),
+      speakAuto: optionShape.speakAuto.nullable().optional(),
+      audioAutoplay: optionShape.audioAutoplay.nullable().optional(),
     })
     .strict()
     .optional(),

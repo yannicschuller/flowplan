@@ -46,6 +46,7 @@ import {
 } from "ts-fsrs";
 import { FSRS6Model, FSRS6_DEFAULT_WEIGHTS, clipFSRS6Parameters } from "ts-fsrs/models/fsrs-6";
 import { DEFAULT_DAY_START, addDays, daysBetween, studyClock, studyDay, studyDayStart, virtualDay, virtualTime } from "../study-day";
+import { keepLoggedDue } from "./balance";
 
 export const ratings = [1, 2, 3, 4] as const;
 export type StudyRating = (typeof ratings)[number];
@@ -272,13 +273,15 @@ export function schedule(memory: Memory | null, rating: StudyRating, now: number
 export function preview(memory: Memory | null, now: number, params: FsrsParams, clock: StudyClockInput, cardId: string) {
   return Object.fromEntries(ratings.map((r) => [r, schedule(memory, r, now, params, clock, cardId)])) as Record<StudyRating, Scheduled>;
 }
-export type LoggedReview = { id: string; rating: StudyRating; reviewedAt: number; zone: string };
+// `due`: the due date the review logged (review_log.due) – a day load
+// balancing chose is kept by a replay (lib/fsrs/balance.ts keepLoggedDue).
+export type LoggedReview = { id: string; rating: StudyRating; reviewedAt: number; zone: string; due?: number | null };
 // The state of a card as the fold of its log (§6.4 undo, §10.4 offline):
 // the reviews in order of time, each scheduled in its own zone.
 export function replay(cardId: string, reviews: LoggedReview[], params: FsrsParams, dayStart = DEFAULT_DAY_START): Memory | null {
   let memory: Memory | null = null;
   const sorted = [...reviews].sort((a, b) => a.reviewedAt - b.reviewedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const r of sorted) memory = schedule(memory, r.rating, r.reviewedAt, params, { zone: r.zone, dayStart }, cardId).memory;
+  for (const r of sorted) memory = keepLoggedDue(schedule(memory, r.rating, r.reviewedAt, params, { zone: r.zone, dayStart }, cardId).memory, r.due, r.zone, dayStart);
   return memory;
 }
 // The probability of recalling a card in review now (FSRS-6 forgetting

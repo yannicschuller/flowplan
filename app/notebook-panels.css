@@ -769,6 +769,38 @@
 .paper-dialog-dot.is-dark {
   background: #1f2125;
 }
+.paper-dialog-dot.is-cream {
+  background: #fbf5e4;
+}
+.paper-dialog-dot.is-gray {
+  background: #eef0f2;
+}
+.paper-dialog-dot.is-blue {
+  background: #eaf2fb;
+}
+.paper-dialog-dot.is-green {
+  background: #ecf6ec;
+}
+/* Six paper colours: the dots alone (their names for screen readers and as tooltips). */
+.paper-dialog-colors label {
+  min-width: 34px;
+  justify-content: center;
+}
+.paper-dialog-colors .paper-dialog-dot {
+  width: 16px;
+  height: 16px;
+}
+.paper-dialog-size {
+  min-width: 170px;
+}
+.paper-dialog-custom-fields {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.paper-dialog-custom-fields input {
+  width: 78px;
+}
 /* "Anwenden auf": a list of options with their sentence … */
 .paper-dialog-scopes {
   display: grid;

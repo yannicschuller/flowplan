@@ -367,12 +367,14 @@ export async function studyCardUndo(user: Identity, raw: unknown) {
             rating: number;
             reviewed_at: number;
             zone: string;
-          }>("SELECT id,rating,reviewed_at,zone FROM review_log WHERE user_id=? AND row_id=? AND sub=? AND undone_at IS NULL", user.id, e.row_id, e.sub)
+            due: number | null;
+          }>("SELECT id,rating,reviewed_at,zone,due FROM review_log WHERE user_id=? AND row_id=? AND sub=? AND undone_at IS NULL", user.id, e.row_id, e.sub)
         ).map((l) => ({
           id: l.id,
           rating: Number(l.rating) as StudyRating,
           reviewedAt: Number(l.reviewed_at),
           zone: l.zone,
+          due: l.due == null ? null : Number(l.due),
         }));
         memory = foldCard(fsrsCardId(e.row_id, e.sub), history, await foldEvents(user.id, e.row_id, e.sub), await cardParams(deck.page.id, settings, mine, e.row_id, e.sub), clock.dayStart);
       }
