@@ -307,6 +307,7 @@ import { colorOptions } from "./option-colors";
 import { restoreVersionSettings } from "./database-version-settings";
 import { securityEvent } from "./security-events";
 import { noteDangerousHtml } from "./security-events";
+import { deleteGroup, groupUsage, renameGroup, spaceAccess } from "./workspace-groups";
 import { HttpError, acceptInvite, acceptPendingInvites, inviteToken, type Invite } from "./auth";
 import { createInviteLink, revokeInviteLink } from "./invite-links";
 import { documentRevision } from "./document-revision";
@@ -4297,6 +4298,20 @@ async function runCommand(
         result = { id: gid };
         break;
       }
+      // Rename and delete a group, where it is used, and who has access to
+      // a space (#816, lib/workspace-groups.ts).
+      case "group.rename":
+        result = await renameGroup(user, b);
+        break;
+      case "group.delete":
+        result = await deleteGroup(user, b);
+        break;
+      case "group.usage":
+        result = await groupUsage(user, b);
+        break;
+      case "space.access":
+        result = await spaceAccess(user, b);
+        break;
       case "group.member": {
         const gid = uuid.parse(b.groupId),
           g = await one<{ workspace_id: string }>(
@@ -4683,6 +4698,12 @@ async function runCommand(
         "admin.unconfirmedCancel",
         // Written per change (lib/limits-file.ts); a dry run changes nothing.
         "admin.limitsImport",
+        // Written with the names and what went (lib/workspace-groups.ts);
+        // the other two only read.
+        "group.rename",
+        "group.delete",
+        "group.usage",
+        "space.access",
         // Written once per import (lib/settings-file.ts); a dry run changes nothing.
         "admin.settingsImport",
         "document.sync",

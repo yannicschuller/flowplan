@@ -1613,6 +1613,64 @@ CommandPropertyScopeResult = TypedDict("CommandPropertyScopeResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
+# Rename a workspace group. Owners of the group's workspace. `name`: 1–200 characters without control characters, unique in the workspace (ignoring case; 409 otherwise). Everything that uses the group refers to its id – space and page shares, record grants, SSO group mappings, AI rules and limits per group, property rules – and keeps working. `limitsFile: true`: the group has limits or AI rules, and a limits file names a workspace group by its name – an exported file needs the new name. SCIM groups (`dir:<name>` or a SCIM group's id) are refused with 409: they belong to their SCIM client; LDAP and SSO groups to the directory. Audited with the old and new name.
+CommandGroupRename = TypedDict("CommandGroupRename", {
+    "action": Required[Literal["group.rename"]],
+    "groupId": Required[str],  # The workspace group's id
+    "name": Required[str],
+}, total=False)
+
+CommandGroupRenameResult = TypedDict("CommandGroupRenameResult", {
+    "ok": Required[Literal[True]],
+    "limitsFile": Required[bool],
+}, total=False)
+
+# Where a workspace group is used. Owners of the group's workspace, before group.delete. `spaces` and `pages`: the space access and page/database shares of the group with their role (`name`/`title` null for private content the caller cannot see); `records`: record grants; `fields`: databases whose property rules name the group; `sso`: SSO group mappings to the group (`scim`: the SSO group is a SCIM group); `aiQuota`, `aiModel`, `limits`: the instance's AI quota and model rule and the limits for the group. Changes nothing.
+CommandGroupUsage = TypedDict("CommandGroupUsage", {
+    "action": Required[Literal["group.usage"]],
+    "groupId": Required[str],  # The workspace group's id
+}, total=False)
+
+CommandGroupUsageResult = TypedDict("CommandGroupUsageResult", {
+    "group": Required[dict[str, Any]],
+    "spaces": Required[list[dict[str, Any]]],
+    "pages": Required[list[dict[str, Any]]],
+    "records": Required[int],
+    "fields": Required[int],
+    "sso": Required[list[dict[str, Any]]],
+    "aiQuota": Required[bool],
+    "aiModel": Required[bool],
+    "limits": Required[bool],
+}, total=False)
+
+# Delete a workspace group and what it granted. Owners of the group's workspace. Removes the group, its memberships, its space access, page/database shares and record grants, the SSO group mappings to it, and the instance's AI rules and limits for it – in one transaction. People keep the access they have otherwise. Property rules of databases that name the group stay; nobody matches them any more (only the database's owners pass). `confirmName`: the name the caller saw – 409 when the group was renamed meanwhile. SCIM groups are refused with 409 (their SCIM client would create them again), LDAP and SSO groups too. Audited with the name and the counts of `removed`.
+CommandGroupDelete = TypedDict("CommandGroupDelete", {
+    "action": Required[Literal["group.delete"]],
+    "groupId": Required[str],  # The workspace group's id
+    "confirmName": str,
+}, total=False)
+
+CommandGroupDeleteResult = TypedDict("CommandGroupDeleteResult", {
+    "ok": Required[Literal[True]],
+    "removed": Required[dict[str, Any]],
+}, total=False)
+
+# Who has access to a space. Workspace owners (as grant.set). The space's `visibility` and `owner`, the workspace's `groups` with their role in the space (null: no grant), the `people` with a grant of their own and the other `members` who could get one. `canGrant`: whether the caller may give rights with grant.set – only someone who can see the space; removing a grant is open to every owner. Changes nothing.
+CommandSpaceAccess = TypedDict("CommandSpaceAccess", {
+    "action": Required[Literal["space.access"]],
+    "spaceId": Required[str],
+}, total=False)
+
+CommandSpaceAccessResult = TypedDict("CommandSpaceAccessResult", {
+    "spaceId": Required[str],
+    "visibility": Required[Literal["team", "private"]],
+    "canGrant": Required[bool],
+    "owner": Required[Optional[dict[str, Any]]],
+    "groups": Required[list[dict[str, Any]]],
+    "people": Required[list[dict[str, Any]]],
+    "members": Required[list[dict[str, Any]]],
+}, total=False)
+
 # Where a tag or property is used outside a space. Workspace owners. Before tag.scope/property.scope: per other space the pages and records using it (`usage`), and same-named ones it would meet (`clashes`). Changes nothing.
 CommandMetaUsage = TypedDict("CommandMetaUsage", {
     "action": Required[Literal["meta.usage"]],
@@ -2472,7 +2530,7 @@ CommandHomeSaveResult = TypedDict("CommandHomeSaveResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
+Command = Union["CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
 
 # ---- Parameters of the operations ----
 

@@ -27,6 +27,13 @@
       "issues": [
         811
       ]
+    },
+    {
+      "de": "Gruppen umbenennen und löschen: Vor dem Löschen siehst du, wo die Gruppe verwendet wird – Bereiche, Freigaben, SSO-Zuordnungen, KI-Regeln. Im Dialog „Bereich verwalten“ zeigt „Wer hat Zugriff“ die Gruppen und Personen mit Rechten; du fügst sie dort hinzu, änderst oder entfernst sie.",
+      "en": "Rename and delete groups: before deleting you see where the group is used – spaces, shares, SSO mappings, AI rules. In “Manage space”, “Who has access” lists the groups and people with permissions, and you add, change or remove them right there.",
+      "issues": [
+        816
+      ]
     }
   ],
   "improvements": [],

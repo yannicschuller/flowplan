@@ -110,6 +110,7 @@ export default function SpacesSection() {
       {editingSpace && (
         <SpaceManager
           space={editingSpace}
+          manageAccess={owner}
           onClose={() => setEditingSpace(null)}
           onDone={async () => {
             await onRefresh();

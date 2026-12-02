@@ -60,6 +60,7 @@
     "components/saved-templates.tsx",
     "components/settings/admin/push.tsx",
     "components/settings/admin/users.tsx",
+    "components/settings/user/group-edit.tsx",
     "components/settings/user/groups.tsx",
     "components/settings/user/tags.tsx",
     "components/settings/user/workspace-library.tsx",

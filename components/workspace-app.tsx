@@ -6813,6 +6813,7 @@ export default function WorkspaceApp({
           space={spaceManager.space}
           purge={spaceManager.purge}
           counts={boot.pageCounts?.spaces[spaceManager.space.id] || (boot.pageCounts ? { pages: 0, days: 0 } : undefined)}
+          manageAccess={boot.workspace.role === "owner"}
           onClose={() => setSpaceManager(null)}
           onDone={refresh}
         />

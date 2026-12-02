@@ -49,6 +49,9 @@ const exact: Record<string, string> = {
   "Für Gruppen und Rollen gibt es kein eigenes „Standard der Instanz“ – entferne das Modell stattdessen.": "Groups and roles have no “instance default” of their own – remove the model instead.",
   "Bitte zuerst einen KI-Anbieter der Instanz einrichten (Einstellungen → Instanz → KI).": "Please set up an AI provider for the instance first (Settings → Instance → AI).",
   "Gruppe nicht gefunden.": "Group not found.",
+  // Rename and delete workspace groups (#816, lib/workspace-groups.ts).
+  "Eine Gruppe mit diesem Namen gibt es in diesem Arbeitsbereich schon.": "A group with this name already exists in this workspace.",
+  "Die Gruppe wurde inzwischen umbenannt. Bitte neu laden.": "The group was renamed meanwhile. Please reload.",
   // Directory groups by hand (lib/directory-groups.ts, #451).
   "Gruppenname fehlt.": "Group name missing.",
   "Der Gruppenname darf höchstens 200 Zeichen haben.": "The group name may have at most 200 characters.",
@@ -1754,6 +1757,9 @@ const exact: Record<string, string> = {
 const patterns: [RegExp, string][] = [
   // Directory groups by hand (lib/directory-groups.ts, #451).
   [/^Die Mitgliedschaft kommt aus (.+) – dort ändern\.$/, "The membership comes from $1 – change it there."],
+  // Workspace groups (#816, lib/workspace-groups.ts).
+  [/^Die Gruppe „(.+)“ wird von SCIM verwaltet \(zum Beispiel vom Abrechnungsdienst\)\. Ändere oder lösche sie dort – sonst legt SCIM sie gleich wieder an\.$/, "The group “$1” is managed by SCIM (for example by the billing service). Change or delete it there – otherwise SCIM creates it again right away."],
+  [/^Die Gruppe „(.+)“ kommt aus dem Verzeichnis \(LDAP oder SSO\)\. Ändere sie dort\.$/, "The group “$1” comes from the directory (LDAP or SSO). Change it there."],
   // The weekly error digest for administrators (lib/error-digest.ts digestText).
   [/^Wöchentliche Fehlerübersicht: 1 Fehlerart neu oder wieder aufgetreten – (.+)\.$/, "Weekly error summary: 1 kind of error new or back – $1."],
   [/^Wöchentliche Fehlerübersicht: (\d+) Fehlerarten neu oder wieder aufgetreten – (.+) und (\d+) weitere\.$/, "Weekly error summary: $1 kinds of errors new or back – $2 and $3 more."],

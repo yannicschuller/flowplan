@@ -12,11 +12,14 @@ import { SsoMappings } from "../../sso-mappings";
 import { CONTROL, EmptyState, SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { useSsoVia } from "./sso-via";
+import { GrantRoleOptions } from "../../grant-roles";
 import dynamic from "next/dynamic";
 
 // The group's AI (model and quota, lib/ai/model-policy.ts) – for the
 // instance's administrators only, loaded when the dialog opens.
 const AiRulePanel = dynamic(() => import("../admin/ai-rule").then((m) => m.AiRulePanel), { ssr: false });
+// Rename and delete a group (#816), loaded when the dialog opens.
+const GroupEdit = dynamic(() => import("./group-edit"), { ssr: false });
 
 function SpaceAccess({ space: s }: { space: Space }) {
   const t = useT();
@@ -73,9 +76,7 @@ function SpaceAccess({ space: s }: { space: Space }) {
               value={settings?.grants.find((x) => x.resource_id === s.id && x.group_id === g.id)?.role || "remove"}
               onChange={(e) => void save({ action: "grant.set", resourceId: s.id, groupId: g.id, role: e.target.value })}
             >
-              <option value="remove">{t("Keine zusätzlichen Rechte", "No additional permissions")}</option>
-              <option value="viewer">{t("Ansehen", "View||role")}</option>
-              <option value="editor">{t("Bearbeiten", "Edit")}</option>
+              <GrantRoleOptions />
             </Select>
           </div>
         </div>
@@ -197,6 +198,16 @@ export default function GroupsSection() {
         }}
         title={groups.find((g) => g.id === groupId)?.name || t("Gruppe", "Group")}
       >
+        {groupId && (
+          <GroupEdit
+            key={groupId}
+            group={groups.find((g) => g.id === groupId) || { id: groupId, name: "" }}
+            onDeleted={() => {
+              setGroupId(null);
+              setFilter("");
+            }}
+          />
+        )}
         {boot.members.length > 6 && (
           <label className="ws-search">
             <MagnifyingGlass size={16} aria-hidden />

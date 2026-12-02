@@ -1,0 +1,116 @@
+/* Workspace groups and space access (#816): rename and delete a group in
+   its dialog (components/settings/user/group-edit.tsx) and "Wer hat
+   Zugriff" in the space dialog (components/space-access.tsx). */
+
+.group-edit {
+  margin: 0 0 14px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.group-edit-rename label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.group-edit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.group-edit-row input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.group-edit-row .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.group-edit-used {
+  margin: 12px 0 6px;
+  font-weight: 600;
+}
+.group-edit-usage {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.group-edit-usage li + li {
+  margin-top: 4px;
+}
+
+.space-access {
+  margin: 4px 0 16px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+}
+.space-access-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.space-access-note,
+.space-access-empty {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.space-access-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.space-access-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 0;
+}
+.space-access-row + .space-access-row {
+  border-top: 1px dashed var(--border);
+}
+.space-access-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+.space-access-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.space-access-name small {
+  color: var(--secondary);
+  font-size: 12px;
+}
+.space-access .space-access-role {
+  flex: none;
+  width: auto;
+  min-width: 120px;
+}
+.space-access-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.space-access-add .space-access-who {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .space-access-row .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .space-access-add :is(.fp-select, .button) {
+    min-height: 44px;
+  }
+  .space-access-add .button {
+    flex: 1 1 100%;
+  }
+}

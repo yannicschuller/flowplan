@@ -141,7 +141,7 @@ export const commandActionNames = [
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
   "time.start", "time.stop", "time.add", "time.delete", "ticket.reply",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest",
-  "sso.mapping.add", "sso.mapping.delete", "grant.set", "group.create", "group.member",
+  "sso.mapping.add", "sso.mapping.delete", "grant.set", "group.create", "group.member", "group.rename", "group.delete", "group.usage", "space.access",
   "template.save", "template.update", "template.delete", "template.restore", "template.purge", "template.apply", "template.copy", "template.dependencies", "template.draft", "template.draft.discard", "template.content",
   "capture.record", "capture.target", "bookmarks.import",
   "calendar.feed", "calendar.feed.revoke", "calendar.caldav", "calendar.caldav.revoke",
@@ -906,6 +906,59 @@ export const commandActions: ActionDoc[] = [
       mergeSameName: z.boolean().optional(),
     }),
     result: idResult.extend({ ok: z.literal(true) }),
+  },
+  {
+    action: "group.rename",
+    summary: "Rename a workspace group",
+    description:
+      "Owners of the group's workspace. `name`: 1–200 characters without control characters, unique in the workspace (ignoring case; 409 otherwise). Everything that uses the group refers to its id – space and page shares, record grants, SSO group mappings, AI rules and limits per group, property rules – and keeps working. `limitsFile: true`: the group has limits or AI rules, and a limits file names a workspace group by its name – an exported file needs the new name. SCIM groups (`dir:<name>` or a SCIM group's id) are refused with 409: they belong to their SCIM client; LDAP and SSO groups to the directory. Audited with the old and new name.",
+    input: z.object({ action: z.literal("group.rename"), groupId: z.string().describe("The workspace group's id"), name: z.string().min(1).max(200) }),
+    result: z.object({ ok: z.literal(true), limitsFile: z.boolean() }),
+  },
+  {
+    action: "group.usage",
+    summary: "Where a workspace group is used",
+    description:
+      "Owners of the group's workspace, before group.delete. `spaces` and `pages`: the space access and page/database shares of the group with their role (`name`/`title` null for private content the caller cannot see); `records`: record grants; `fields`: databases whose property rules name the group; `sso`: SSO group mappings to the group (`scim`: the SSO group is a SCIM group); `aiQuota`, `aiModel`, `limits`: the instance's AI quota and model rule and the limits for the group. Changes nothing.",
+    input: z.object({ action: z.literal("group.usage"), groupId: z.string().describe("The workspace group's id") }),
+    result: z.object({
+      group: z.object({ id: uuid, name: z.string(), members: z.number().int() }),
+      spaces: z.array(z.object({ id: uuid, name: z.string().nullable(), role: z.enum(["viewer", "editor"]) })),
+      pages: z.array(z.object({ id: uuid, title: z.string().nullable(), kind: z.string(), role: z.enum(["viewer", "editor"]) })),
+      records: z.number().int(),
+      fields: z.number().int(),
+      sso: z.array(z.object({ id: uuid, ssoGroup: z.string(), role: z.enum(["owner", "editor", "viewer"]).nullable(), scim: z.boolean() })),
+      aiQuota: z.boolean(),
+      aiModel: z.boolean(),
+      limits: z.boolean(),
+    }),
+  },
+  {
+    action: "group.delete",
+    summary: "Delete a workspace group and what it granted",
+    description:
+      "Owners of the group's workspace. Removes the group, its memberships, its space access, page/database shares and record grants, the SSO group mappings to it, and the instance's AI rules and limits for it – in one transaction. People keep the access they have otherwise. Property rules of databases that name the group stay; nobody matches them any more (only the database's owners pass). `confirmName`: the name the caller saw – 409 when the group was renamed meanwhile. SCIM groups are refused with 409 (their SCIM client would create them again), LDAP and SSO groups too. Audited with the name and the counts of `removed`.",
+    input: z.object({ action: z.literal("group.delete"), groupId: z.string().describe("The workspace group's id"), confirmName: z.string().max(500).optional() }),
+    result: z.object({
+      ok: z.literal(true),
+      removed: z.object({ members: z.number().int(), spaces: z.number().int(), pages: z.number().int(), records: z.number().int(), sso: z.number().int(), aiRules: z.number().int(), limits: z.number().int() }),
+    }),
+  },
+  {
+    action: "space.access",
+    summary: "Who has access to a space",
+    description:
+      "Workspace owners (as grant.set). The space's `visibility` and `owner`, the workspace's `groups` with their role in the space (null: no grant), the `people` with a grant of their own and the other `members` who could get one. `canGrant`: whether the caller may give rights with grant.set – only someone who can see the space; removing a grant is open to every owner. Changes nothing.",
+    input: z.object({ action: z.literal("space.access"), spaceId: uuid }),
+    result: z.object({
+      spaceId: uuid,
+      visibility: z.enum(["team", "private"]),
+      canGrant: z.boolean(),
+      owner: z.object({ id: uuid, name: z.string() }).nullable(),
+      groups: z.array(z.object({ id: uuid, name: z.string(), members: z.number().int(), role: z.enum(["viewer", "editor"]).nullable() })),
+      people: z.array(z.object({ id: uuid, name: z.string(), email: z.string(), role: z.enum(["viewer", "editor"]) })),
+      members: z.array(z.object({ id: uuid, name: z.string(), email: z.string() })),
+    }),
   },
   {
     action: "meta.usage",

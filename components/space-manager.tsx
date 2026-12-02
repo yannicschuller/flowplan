@@ -5,18 +5,25 @@ import { Select } from "./select";
 import { SpaceAppearance } from "./space-appearance";
 import { SpaceGitExport } from "./space-git-export";
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import type { Space } from "@/lib/types";
 import { ownLibrary } from "@/lib/workspace-navigation";
 import { api, Modal } from "./ui";
+// "Wer hat Zugriff" (#816), for workspace owners: loaded with the dialog.
+const SpaceAccess = dynamic(() => import("./space-access"), { ssr: false });
 export function SpaceManager({
   space,
   purge = false,
   counts,
+  manageAccess = false,
   onClose,
   onDone,
 }: {
   space: Space;
+  // Whether the caller may change who has access (workspace owners,
+  // grant.set): shows "Wer hat Zugriff".
+  manageAccess?: boolean;
   purge?: boolean;
   // Pages and journal days of the space (bootstrap pageCounts).
   counts?: { pages: number; days: number };
@@ -149,6 +156,7 @@ export function SpaceManager({
                 <option value="private">{t("Nur Berechtigte", "Only people with access")}</option>
               </Select>
             </label>
+            {!duplicating && manageAccess && <SpaceAccess spaceId={space.id} spaceName={space.name} visibility={visibility === "private" ? "private" : "team"} onError={setError} />}
             {!duplicating && (
               <SpaceAppearance
                 icon={icon}
