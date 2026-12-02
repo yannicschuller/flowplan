@@ -33,7 +33,7 @@ import { useT } from "./i18n";
 import { NotificationText } from "./notification-text";
 import { relativeTime } from "./home/format";
 import { serverMessage } from "@/lib/server-message";
-import { categoryLabel, notificationActionLabel, notificationLine, similarKey, type NotificationLine } from "@/lib/notification-display";
+import { categoryLabel, notificationActionLabel, notificationLine, notificationParams, similarKey, type NotificationLine } from "@/lib/notification-display";
 import { notificationCategories, type NotificationCategory } from "@/lib/notification-kinds";
 import type { Locale } from "@/lib/i18n";
 import type { Bootstrap } from "@/lib/types";
@@ -178,6 +178,10 @@ export function Inbox(props: InboxProps) {
     // Filled only where something waits for you: an approval, an incident.
     const added = /^workspace:([0-9a-f-]{36})$/i.exec(i.n.link || "")?.[1];
     const workspace = added ? props.workspaces.find((w) => w.id === added) : undefined;
+    // Someone asks for access for a person (#528): decided right here.
+    const request = i.line.subtype === "share_request" && i.n.page_id ? notificationParams(i.n).email : undefined;
+    const decide = (decision: "approve" | "decline") =>
+      void props.act({ action: "share.request.decide", pageId: i.n.page_id, email: request, decision }).then((done) => done && patchOlder(new Set([i.n.id]), "delete"));
     const face = (
       <span className="inbox-face" data-category={i.line.category} data-severity={i.line.severity}>
         {i.line.actor ? <Avatar name={i.line.actor.name} userId={i.line.actor.id} /> : <Glyph size={17} weight="bold" aria-hidden />}
@@ -256,7 +260,16 @@ export function Inbox(props: InboxProps) {
             {time}
           </button>
         )}
-        {(action || workspace) && (
+        {request ? (
+          <span className="inbox-cta" data-urgent="">
+            <button type="button" className={`button compact${i.unread ? " primary" : ""}`} data-share-request="approve" aria-label={t(`Zugang für ${request} genehmigen`, `Approve access for ${request}`)} onClick={() => decide("approve")}>
+              {t("Genehmigen", "Approve")}
+            </button>
+            <button type="button" className="button compact" data-share-request="decline" aria-label={t(`Anfrage für ${request} ablehnen`, `Decline the request for ${request}`)} onClick={() => decide("decline")}>
+              {t("Ablehnen", "Decline")}
+            </button>
+          </span>
+        ) : (action || workspace) && (
           // On a phone only what waits for you keeps its button; the row and its ⋯ menu open the rest.
           <span className="inbox-cta" data-urgent={workspace || i.line.subtype === "approval" || i.line.subtype === "incident" ? "" : undefined}>
             {workspace ? (

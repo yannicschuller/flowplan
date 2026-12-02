@@ -246,6 +246,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Reports of public content (lib/content-reports.ts): who made it public, who decided.
   "content_reports.published_by": "move",
   "content_reports.decided_by": "move",
+  // Requests for someone (#528, lib/share-requests.ts): the merged account asks.
+  "access_requests.requested_by": "move",
   // Workflows (#168): who runs, paused, edited, activated, decided.
   "workflows.runner_id": "move",
   "workflows.paused_by": "move",

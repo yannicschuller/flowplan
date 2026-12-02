@@ -77,6 +77,14 @@ export function notificationLine(
       return by(t("hat dir eine Aufgabe gegeben", "gave you a task"), { detail: p.task });
     case "share":
       return by(t("hat eine Seite mit dir geteilt", "shared a page with you"));
+    // "Zugang für jemanden anfragen" (#528): the request to those who may
+    // share the page (the address and the message), and its outcome.
+    case "share_request":
+      return by(t("bittet um Zugang für jemanden", "asks for access for someone"), { detail: [p.email, excerpt].filter(Boolean).join(" · ") || undefined });
+    case "share_request_approved":
+      return by(t("hat deine Zugangsanfrage genehmigt", "approved your access request"), { detail: p.email || undefined });
+    case "share_request_declined":
+      return by(t("hat deine Zugangsanfrage abgelehnt", "declined your access request"), { detail: p.email || undefined });
     case "workspace_added":
       return by(t("hat dich zu einem Arbeitsbereich hinzugefügt", "added you to a workspace"), { place: p.workspace || undefined });
     case "change":
@@ -156,7 +164,7 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
 // comments, changes … on one page. Others stand alone (their id).
 export function similarKey(n: Note, line: NotificationLine): string {
   if (line.subtype === "incident") return `incident:${notificationParams(n).rule}`;
-  if (line.subtype && line.actor && n.page_id && line.subtype !== "assignment" && line.subtype !== "approval")
+  if (line.subtype && line.actor && n.page_id && line.subtype !== "assignment" && line.subtype !== "approval" && line.subtype !== "share_request")
     return `${line.subtype}:${line.actor.id || line.actor.name}:${n.page_id}`;
   return n.id;
 }

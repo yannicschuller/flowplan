@@ -469,6 +469,7 @@ export async function setMessengerSettings(user: Identity, input: unknown) {
 const kindTitles: Record<NotificationKind, [string, string]> = {
   mention: ["Erwähnung", "Mention"],
   share: ["Geteilt", "Shared"],
+  share_request: ["Zugangsanfrage", "Access request"],
   comment: ["Kommentar", "Comment"],
   reminder: ["Erinnerung", "Reminder"],
   guest: ["Gast", "Guest"],

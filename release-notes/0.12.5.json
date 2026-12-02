@@ -38,6 +38,13 @@
       "issues": [
         799
       ]
+    },
+    {
+      "de": "Zugang für jemanden anfragen: Wer eine Seite nur lesen darf, bittet unter Teilen → Personen darum, dass jemand anderes sie ansehen darf – mit optionaler Nachricht. Wer die Seite teilen darf, genehmigt oder lehnt im Posteingang oder im Teilen-Dialog ab; Genehmigen fügt die Person mit „Ansehen“ hinzu.",
+      "en": "Request access for someone: people who may only read a page ask under Share → People for someone else to be able to view it – with an optional message. Those who may share the page approve or decline right in the inbox or the Share dialog; approving adds the person with “View” as usual.",
+      "issues": [
+        528
+      ]
     }
   ]
 }

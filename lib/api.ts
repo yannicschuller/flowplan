@@ -225,6 +225,7 @@ import { setWeeklyDigest, weeklyDigestPrefs } from "./weekly-digest";
 import { saveShortcuts, userShortcuts } from "./user-shortcuts";
 import { homeLayout, resetHomeLayout, saveHomeConfig, saveHomeLayout, saveHomeNote, setTeamDefault } from "./home-layout";
 import { sharePage, updatePageShare } from "./page-share";
+import { decideShareRequest, requestShare, withdrawShareRequest } from "./share-requests";
 import { limitInviter, mailAllowed } from "./action-limits";
 import { templateCategoryIds } from "./template-categories";
 import {
@@ -1061,6 +1062,20 @@ async function runCommand(
   };
   // Work that must only happen once the transaction is committed.
   const afterCommit: (() => unknown)[] = [];
+  // A page shared with a person (page.share, an approved request): the
+  // invitation or the e-mail goes out once committed.
+  const sharedWithMail = (shared: Awaited<ReturnType<typeof sharePage>>) => {
+    if (shared.status === "invited") {
+      const { mail, send, ...rest } = shared;
+      if (send)
+        afterCommit.push(async () => {
+          if (await queueInviteMail(mail)) void dispatchMail();
+        });
+      return rest;
+    }
+    if (shared.mailed) afterCommit.push(() => void dispatchMail());
+    return shared;
+  };
   // Workflow events of a move, once the page is in its new place.
   const afterMove: (() => Promise<unknown>)[] = [];
   const execute = async () => {
@@ -4128,24 +4143,26 @@ async function runCommand(
         break;
       }
       // One page with a person, without the whole workspace (lib/page-share.ts).
-      case "page.share": {
-        const shared = await sharePage(user, b);
-        if (shared.status === "invited") {
-          const { mail, send, ...rest } = shared;
-          if (send)
-            afterCommit.push(async () => {
-              if (await queueInviteMail(mail)) void dispatchMail();
-            });
-          result = rest;
-        } else {
-          if (shared.mailed) afterCommit.push(() => void dispatchMail());
-          result = shared;
-        }
+      case "page.share":
+        result = sharedWithMail(await sharePage(user, b));
         break;
-      }
       case "page.shareUpdate":
         result = await updatePageShare(user, b);
         break;
+      // "Zugang für jemanden anfragen" (#528, lib/share-requests.ts): a
+      // reader asks, those who may share decide – approving is page.share.
+      case "share.request":
+        result = await requestShare(user, b);
+        break;
+      case "share.request.withdraw":
+        result = await withdrawShareRequest(user, b);
+        break;
+      case "share.request.decide": {
+        const { shared, ...decided } = await decideShareRequest(user, b);
+        if (shared) sharedWithMail(shared);
+        result = decided;
+        break;
+      }
       case "grant.set": {
         const resource = uuid.parse(b.resourceId);
         const p = await one<Page>("SELECT * FROM pages WHERE id=?", resource),
@@ -4584,6 +4601,8 @@ async function runCommand(
         "admin.changeEmail",
         // Written with the new account and its address (lib/account-create.ts).
         "admin.createAccount",
+        // Written as approved or declined (lib/share-requests.ts).
+        "share.request.decide",
         // Written per account with the address and the day (lib/unconfirmed-deletion.ts).
         "admin.unconfirmedPlan",
         "admin.unconfirmedMark",

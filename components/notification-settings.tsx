@@ -25,6 +25,10 @@ import { SaveState, SettingGroup, Switch, useSaveState } from "./settings-ui";
 const kindHints: Record<NotificationKind, [string, string]> = {
   mention: ["Jemand erwähnt dich mit @ oder weist dir eine Aufgabe zu.", "Someone @mentions you or assigns you a task."],
   share: ["Eine Seite oder ein Arbeitsbereich wurde mit dir geteilt.", "A page or workspace was shared with you."],
+  share_request: [
+    "Jemand bittet dich, einer weiteren Person Lesezugriff auf eine Seite zu geben, die du teilen darfst – und ob deine eigene Anfrage genehmigt wurde.",
+    "Someone asks you to give another person read access to a page you may share – and whether your own request was approved.",
+  ],
   comment: ["Kommentare und Antworten in deinen Unterhaltungen.", "Comments and replies in your conversations."],
   reminder: ["Fällige Aufgaben und Datums-Erinnerungen.", "Due tasks and date reminders."],
   guest: ["Kommentare und Einträge über Freigabelinks und Formulare.", "Comments and records through share links and forms."],

@@ -7,12 +7,18 @@ import type { Role } from "@/lib/types";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { Hint } from "./share-hint";
+import { ShareRequestForm, ShareRequests, type MyShareRequest, type ShareRequestEntry } from "./share-request";
 import { Avatar, api } from "./ui";
 
 export type Shares = {
   manage: boolean;
   people: { id: string; name: string; email: string; role: "editor" | "viewer"; guest: boolean }[];
   pending: { email: string; role: "editor" | "viewer" }[];
+  // Requests for someone (#528): all open ones for those who manage, the
+  // own ones for someone who may ask.
+  requests?: ShareRequestEntry[];
+  mayRequest?: boolean;
+  mine?: MyShareRequest[];
 };
 
 export function PagePeople({
@@ -145,6 +151,7 @@ export function PagePeople({
           {note}
         </p>
       )}
+      {shares?.manage && <ShareRequests requests={shares.requests || []} busy={busy} command={command} />}
       <ul className="sh-list sh-people" aria-labelledby="page-people-title">
         {shares && !listed && (
           <li className="sh-row">
@@ -190,7 +197,8 @@ export function PagePeople({
       {shares && !shares.people.length && !shares.pending.length && (
         <p className="sh-empty">{t("Noch niemand eigens hinzugefügt.", "Nobody added specifically yet.")}</p>
       )}
-      {shares && !shares.manage && (
+      {shares?.mayRequest && <ShareRequestForm mine={shares.mine || []} members={members} busy={busy} command={command} />}
+      {shares && !shares.manage && !shares.mayRequest && (
         <p className="sh-note">
           {t("Personen hinzufügen können Eigentümer des Arbeitsbereichs und des Bereichs.", "Owners of the workspace and of the space can add people.")}
         </p>

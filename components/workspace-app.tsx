@@ -4551,7 +4551,9 @@ export default function WorkspaceApp({
         ? bySelector(`[data-comment-thread="${CSS.escape(target.threadId)}"]`)
         : bySelector(`[data-mention="${CSS.escape(boot.user.id)}"]`),
     );
-    void openPage(target.pageId, target);
+    // A request for someone (#528): its page with the Share dialog.
+    const opened = openPage(target.pageId, target);
+    if (n.subtype === "share_request") void opened.then(() => setShare(true), () => {});
   };
   // Added to a workspace (#320): open it, or leave it with the
   // confirmation of Settings → Allgemein.
