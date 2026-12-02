@@ -193,6 +193,8 @@ test("PDF viewer: ⌘/Ctrl+S without changes saves nothing; pages follow their a
   await area.evaluate((el) => {
     el.style.width = "560px";
     el.style.alignSelf = "flex-start";
+    // Beside the contents list (#813) the area is a flex item that grows.
+    el.style.flex = "none";
   });
   const narrow = await fit();
   expect(narrow).toBeLessThan(560);

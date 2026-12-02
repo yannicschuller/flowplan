@@ -541,7 +541,7 @@ test("pictures and stickers: upload, frame (resize, front/back), sticker panel, 
   const pictures = sheet(page, 0).locator(".ink-strokes [data-image] image");
   await expect(pictures).toHaveCount(1);
   // In its frame: the bar offers crop, order, opacity, duplicate, delete.
-  await expect(page.getByRole("button", { name: "Zuschneiden" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zuschneiden", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Duplizieren" }).click();
   await expect(pictures).toHaveCount(2);
   await page.keyboard.press("Delete");

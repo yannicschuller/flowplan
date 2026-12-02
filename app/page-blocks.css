@@ -105,8 +105,9 @@ div.page-list-block:empty {
   width: 160px;
 }
 
-/* The status badge: an option chip inside the text. */
-.status-badge {
+/* The status badge: an option chip inside the text (by its attribute –
+   .status-badge is also the settings' badge class). */
+span[data-status-badge] {
   vertical-align: baseline;
   font-size: 0.8em;
   font-weight: 600;
@@ -116,7 +117,7 @@ div.page-list-block:empty {
 .status-badge-wrap {
   position: relative;
 }
-.status-badge-wrap .status-badge[role="button"] {
+.status-badge-wrap [data-status-badge][role="button"] {
   cursor: pointer;
 }
 .status-popover {
