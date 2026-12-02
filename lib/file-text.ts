@@ -1,4 +1,5 @@
 import { ensureLocal } from "./storage";
+import { isPagesName } from "./office-files";
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { all, run } from "./db";
@@ -57,7 +58,7 @@ async function extract(file: { id: string; name: string; mime: string }) {
   }
   // Apple Pages (#799): the body text, read like the Office preview
   // (lib/pages-reader.ts, with its caps).
-  if (/\.pages$/i.test(file.name.trim())) {
+  if (isPagesName(file.name)) {
     if (size > MAX_PDF_BYTES) return { text: "", status: "too-large" };
     const { pagesText } = await import("./pages-reader");
     return { text: await withTimeout(pagesText(readFileSync(path), MAX_PDF_TEXT)), status: "ok" };

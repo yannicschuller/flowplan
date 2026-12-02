@@ -31,9 +31,14 @@ export type OfficeKind = "pptx" | "odp" | "docx" | "odt" | "pages" | "ppt" | "do
 // By the name only, as for spreadsheets (lib/sheet-files.ts): browsers send
 // differing types for Office files, and the preview reads the content.
 export function officeKindOf(name: string): OfficeKind | null {
+  // A Pages document that is a package (a folder on the Mac) arrives zipped
+  // from Safari's upload as "Name.pages.zip" (#799); the reader takes it.
+  if (isZippedPages(name)) return "pages";
   const ext = /\.(pptx|odp|docx|odt|pages|ppt|doc)$/i.exec(name.trim())?.[1]?.toLowerCase();
   return (ext as OfficeKind | undefined) ?? null;
 }
+export const isZippedPages = (name: string) => /\.pages\.zip$/i.test(name.trim());
+export const isPagesName = (name: string) => /\.pages$/i.test(name.trim()) || isZippedPages(name);
 export const isOfficeName = (name: string) => officeKindOf(name) !== null;
 // The files the viewer shows (a .ppt or .doc is only downloaded).
 export const isPreviewableOffice = (name: string) => {
