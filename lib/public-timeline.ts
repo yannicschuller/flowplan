@@ -20,7 +20,7 @@ import {
 } from "./database-timeline";
 import { publicHiddenFieldIds, readRestricted } from "./field-access";
 import { publicFieldIds } from "./shared-content";
-import { cellText } from "./cell-text";
+import { cellLabel } from "./cell-label";
 import { timelineSettings } from "./timeline-plan";
 import { barColor, timelineColorField, timelineGroupField, timelineGroups } from "./timeline-groups";
 import type { Field, Row, View } from "./types";
@@ -36,7 +36,7 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
   // Milestones and the properties beside the title: only public ones.
   const publicIds = publicFieldIds(fields);
   const milestone = fields.find((f) => f.id === config.milestoneField && f.type === "checkbox" && publicIds.has(f.id));
-  const labels = (config.labelFields || []).filter((id) => publicIds.has(id));
+  const labels = (config.labelFields || []).filter((id) => publicIds.has(id)).map((id) => fields.find((f) => f.id === id)).filter((f): f is Field => !!f);
   const groupField = timelineGroupField(fields, view.groupBy),
     grouping = groupField && publicIds.has(groupField.id) ? timelineGroups(records, groupField, t) : null;
   const colorField = timelineColorField(fields, config.colorField),
@@ -55,7 +55,8 @@ export function publicTimelineData(pageId: string, records: Row[], fields: Field
         row,
         milestone: !!milestone && row.cells[milestone.id] === true,
         detail: labels
-          .map((id) => cellText(row.cells[id]))
+          // Formatted like the published cards (dates, numbers in UTC).
+          .map((f) => cellLabel(f, row.cells[f.id], { fields, zone: "UTC", t }))
           .filter(Boolean)
           .join(" · "),
         ...(parent ? { parent } : {}),

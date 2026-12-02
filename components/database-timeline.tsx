@@ -107,7 +107,14 @@ export default function DatabaseTimeline({
   onSchedule,
   onView,
   onSchema,
+  valueText,
+  titleText,
 }: {
+  // A property's value and a record's title as text (lib/cell-label.ts):
+  // people by name, related records by title – the timeline itself has no
+  // members or related records.
+  valueText?: (row: Row, field: Field) => string;
+  titleText?: (row: Row) => string;
   // Changes properties and this view together (absent where properties
   // cannot be changed, e.g. in linked views).
   onSchema?: (fields: Field[], patch: Partial<View>) => Promise<unknown>;
@@ -190,7 +197,7 @@ export default function DatabaseTimeline({
     labelFields = (config.labelFields || []).map((id) => fields.find((f) => f.id === id)).filter((f): f is Field => !!f);
   const detail = (row: Row) =>
     labelFields
-      .map((f) => cellText(row.cells[f.id]))
+      .map((f) => (valueText ? valueText(row, f) : cellText(row.cells[f.id])))
       .filter(Boolean)
       .join(" · ");
   const helpText = [
@@ -388,7 +395,7 @@ export default function DatabaseTimeline({
     if (key) setHoverLink(key);
     else linkTimer.current = window.setTimeout(() => setHoverLink(null), 300);
   }
-  const title = (row: Row) => cellText(row.cells[fields[0]?.id]) || t("Unbenannt", "Untitled");
+  const title = (row: Row) => (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Unbenannt", "Untitled");
   const titleOf = (id: string) => {
     const row = rows.find((r) => r.id === id);
     return row ? title(row) : "";

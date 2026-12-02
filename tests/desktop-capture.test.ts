@@ -142,6 +142,26 @@ test("as a task: the parsed day and person, otherwise today and the person captu
   assert.ok((await all("SELECT 1 FROM doc_tasks WHERE page_id=?", notes)).length >= 1, "counts under My tasks at once");
 });
 
+test("into the own task page (My tasks): always a task, with \"As a task\" ticked or not", async () => {
+  const own = ((await en(async () => await command(O, { action: "task.add", workspaceId: wid, text: "Erste", today: TODAY }))) as { pageId: string }).pageId;
+  const preview = await en(async () => await D.capturePreview(O, { targetId: own, text: "Steuer übermorgen", today: TODAY }));
+  assert.equal(preview.task, true);
+  assert.equal(preview.title, "Steuer");
+  assert.equal(preview.chips[0].field?.id, "task", "the date is the task's due date");
+  const saved = await save(O, { targetId: own, text: "Steuer übermorgen\r\nBelege suchen" });
+  assert.equal(saved.kind, "append");
+  const content = await html(own);
+  assert.match(content, new RegExp(`<li data-checked="false" data-due="${shift(2)}" data-type="taskItem">[\\s\\S]*?<p>Steuer</p>`));
+  assert.match(content, /<\/ul><p>Belege suchen<\/p>/, "the rest as text below the task");
+  const tasks = await all<{ text: string; due: string }>("SELECT text,due FROM doc_tasks WHERE page_id=? ORDER BY idx", own);
+  assert.deepEqual(tasks.map((t) => [t.text, t.due]), [["Erste", null], ["Steuer", shift(2)]], "counts under My tasks at once");
+  // Another page stays a paragraph without "As a task".
+  const plainPage = await save(O, { targetId: notes, text: "Nur eine Notiz" });
+  assert.equal(plainPage.kind, "append");
+  assert.match(await html(notes), /<p>Nur eine Notiz<\/p>/);
+  assert.equal((await en(async () => await D.capturePreview(O, { targetId: notes, text: "x", today: TODAY }))).task, false);
+});
+
 test("a link with its preview, files, text files and a voice note", async () => {
   const link = await save(O, { text: "", url: "https://example.org/a", linkTitle: "Ein Artikel", linkDescription: "Worum es geht", linkProvider: "Example" });
   assert.equal((await cells(link.rowId!)).title, "Ein Artikel");
