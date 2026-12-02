@@ -48,7 +48,7 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const create = async (title: string, kind = "notebook") =>
   ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
-type Sheets = { sheets: { id: string; position: number; paper: Record<string, string>; background: unknown }[]; created?: string[] };
+type Sheets = { sheets: { id: string; position: number; paper: Record<string, string>; background: unknown }[]; created?: string[]; outline?: unknown[] };
 const nb = async (user: Identity, data: Record<string, unknown>) => (await command(user, data)) as Sheets;
 const pen = (n: number, extra: Partial<{ color: string }> = {}) => ({
   id: `s${n}`,

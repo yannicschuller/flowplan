@@ -24,7 +24,7 @@ import { mergePdfOutline, type OutlineEntry } from "../lib/notebook-organize-mod
 
 async function open(data: Uint8Array): Promise<PdfDocLike & { destroy(): Promise<void> }> {
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const task = pdfjs.getDocument({ data, isEvalSupported: false, verbosity: 0 });
+  const task = pdfjs.getDocument({ data, verbosity: 0 });
   const doc = (await task.promise) as unknown as PdfDocLike;
   return Object.assign(Object.create(doc), { destroy: () => task.destroy() }) as never;
 }
