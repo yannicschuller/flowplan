@@ -20,6 +20,7 @@
 //
 // #457: the person may send these tasks to a task database instead
 // (lib/my-task-target.ts); then the task is a record – see addToDatabase.
+// #803: or into today's day of a journal – see addToJournal.
 import { z } from "zod";
 import { all, lockFor, one, run } from "./db";
 import { pageRole, requireMember } from "./permissions";
@@ -27,6 +28,7 @@ import { ct } from "./content-locale";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { isEncryptedPage } from "./e2ee-server";
 import { journalLocked } from "./journal-extras";
+import { validZone } from "./date-values";
 import { findMember, parseCapture, type CaptureMember } from "./capture-parse";
 import { syncDocTasks } from "./doc-tasks";
 import { TASK_TEXT_MAX } from "./task-text-max";
@@ -116,6 +118,9 @@ export const personalTaskInput = z.object({
   locale: z.enum(["de", "en", "fr"]).optional(),
   // A date picked next to the field wins over one in the text.
   due: z.string().regex(DAY).nullable().optional(),
+  // The person's time zone (IANA): which day is today for a journal
+  // target (#803); without one, `today`.
+  zone: z.string().max(100).optional(),
 });
 
 type TaskInput = z.infer<typeof personalTaskInput>;
@@ -129,7 +134,66 @@ export async function addPersonalTask(user: Identity, raw: unknown, afterCommit:
   await requireMember(user, input.workspaceId, "editor");
   const target = await myTaskTarget(user, input.workspaceId);
   if (target.kind === "database" && !target.problem) return await addToDatabase(user, target.id, input);
-  return { ...(await addToPage(user, input, afterCommit)), fallback: target.kind === "database" ? target.problem : null };
+  if (target.kind === "journal" && !target.problem) return await addToJournal(user, target.id, input, afterCommit);
+  return { ...(await addToPage(user, input, afterCommit)), fallback: target.kind === "page" ? null : target.problem };
+}
+
+// Today's day of the journal (#803), in the person's time zone: made the way
+// opening the journal makes it (journal.roll – template, the tasks handed
+// over; a journal set to "beim ersten Schreiben" gets the day now, with
+// `write`, as the first keystroke would), also when today's day is in the
+// trash (a fresh one; the old one stays there). The task as quick capture
+// writes it into a journal: the shorthand applies, its date – else today –
+// is the due date, "@name" only for someone who may open the day. In a
+// journal and a day somebody else made, a task without "@name" is given to
+// the person adding it, so it shows in their My tasks.
+async function addToJournal(user: Identity, journalId: string, input: TaskInput, afterCommit: (() => unknown)[]) {
+  const { command } = await api;
+  const zone = input.zone && validZone(input.zone) ? input.zone : undefined;
+  const today = zone ? new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()) : input.today;
+  const journal = (await one<Page>("SELECT * FROM pages WHERE id=?", journalId))!;
+  type Rolled = { dayId: string; changed: boolean; trashed?: boolean };
+  const roll = (recreate: boolean) => command(user, { action: "journal.roll", pageId: journal.id, date: today, write: true, recreate, ...(zone ? { zone } : {}) }, true) as Promise<Rolled>;
+  let rolled = await roll(false);
+  if (rolled.trashed) rolled = await roll(true);
+  const day = (await one<Page>("SELECT * FROM pages WHERE id=?", rolled.dayId))!;
+  const people = await members(input.workspaceId);
+  const context = { today, locale: input.locale, task: true, members: people };
+  let parsed = parseCapture(input.text, context);
+  let unassigned: string | null = null;
+  let assignee: CaptureMember | null = null;
+  if (parsed.assignee && parsed.assignee !== user.id) {
+    const person = people.find((m) => m.id === parsed.assignee)!;
+    if (await pageRole(asIdentity(person), day)) assignee = person;
+    else {
+      const chip = parsed.chips.find((c) => c.kind === "person" && c.field);
+      parsed = parseCapture(input.text, { ...context, literal: chip ? [chip.id] : [] });
+      unassigned = person.name || person.email;
+    }
+  } else if (journal.created_by !== user.id && day.created_by !== user.id) {
+    assignee = people.find((m) => m.id === user.id) || null;
+  }
+  const text = (parsed.title || input.text).slice(0, TASK_TEXT_MAX);
+  const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : today;
+  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null });
+  const changed = (await rewriteDocument(day.id, null, user.id, (doc) => appendTask(doc, rewriteSchema(), item)))!;
+  await syncDocTasks(user, day, null, changed.ydoc);
+  await recordPageEdit(user, day.id);
+  afterCommit.push(changed.publish);
+  return {
+    pageId: day.id,
+    title: journal.title,
+    created: rolled.changed,
+    spaceCreated: false,
+    target: "journal" as const,
+    rowId: null,
+    journalId: journal.id,
+    date: today,
+    task: { text, due, assignee: assignee?.id ?? null },
+    unassigned,
+    unassignedReason: unassigned ? ("access" as const) : null,
+    fallback: null as TaskTargetProblem | null,
+  };
 }
 
 // A record of the task database, mapped like "Aufgaben in Datenbank

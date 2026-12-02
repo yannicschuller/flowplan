@@ -17,6 +17,10 @@
 // record of it; when that database can no longer take tasks they go to the
 // own page and a line below the field says why.
 //
+// #803: the chip offers the journals the person may write in as well
+// ("Journal · heute"): then the task goes into today's day of the journal,
+// in this device's time zone (sent along as `zone`).
+//
 // #314: the two tabs ("Aufgaben aus Dokumenten", "Einträge aus
 // Datenbanken") became this one list. The filter row – Quelle, Person, the
 // date range and "Erledigte zeigen" – applies to both sources and is
@@ -98,7 +102,7 @@ type Others = { workspaceId: string; name: string; tasks: Task[] }[];
 type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
 type TargetDatabase = { id: string; title: string; icon: string; space: string };
 type AddResult = {
-  target?: "page" | "database";
+  target?: "page" | "database" | "journal";
   title?: string;
   unassigned?: string | null;
   unassignedReason?: "access" | "property" | null;
@@ -242,6 +246,7 @@ export function MyTasks({
   // The target chip: its panel and the databases it offers (loaded on opening).
   const [targetOpen, setTargetOpen] = useState(false);
   const [targetDatabases, setTargetDatabases] = useState<TargetDatabase[] | null>(null);
+  const [targetJournals, setTargetJournals] = useState<TargetDatabase[]>([]);
   const [targetBusy, setTargetBusy] = useState(false);
   // "Neu" stays on the tasks that were new when the list opened, while it is open.
   const [fresh, setFresh] = useState<Set<string>>(new Set());
@@ -410,21 +415,35 @@ export function MyTasks({
     return () => clearTimeout(timer);
   }, [everywhere, loadRecords, query]);
   const currentTarget = () => personal.target;
-  const targetName = (target: TaskTarget | undefined) => (target?.kind === "database" ? target.title || t("Ohne Titel", "Untitled") : t("Aufgaben", "Tasks"));
-  // Why a chosen database takes no tasks now.
+  const journalName = (title: string) => title || t("Journal", "Journal");
+  const targetName = (target: TaskTarget | undefined) =>
+    target?.kind === "journal"
+      ? t(`${journalName(target.title)} · heute`, `${journalName(target.title)} · today`)
+      : target?.kind === "database"
+        ? target.title || t("Ohne Titel", "Untitled")
+        : t("Aufgaben", "Tasks");
+  // Why a chosen database or journal takes no tasks now.
   const fallbackText = (problem: TaskTargetProblem, target: TaskTarget | undefined) => {
-    const name = targetName(target);
+    const name = target?.kind === "journal" ? journalName(target.title) : targetName(target);
     const why =
-      problem === "missing"
-        ? t(`Die Datenbank „${name}“ gibt es nicht mehr`, `The database “${name}” no longer exists`)
-        : problem === "readonly"
-          ? t(`In „${name}“ darfst du keine Einträge mehr anlegen`, `You can no longer add records to “${name}”`)
-          : t(`„${name}“ hat keinen Status und kein Erledigt-Häkchen mehr`, `“${name}” no longer has a status or a done checkbox`);
+      target?.kind === "journal"
+        ? problem === "locked"
+          ? t(`Das Journal „${name}“ ist gesperrt – gib zuerst seine PIN ein`, `The journal “${name}” is locked – enter its PIN first`)
+          : problem === "encrypted"
+            ? t(`Das Journal „${name}“ liegt in einem verschlüsselten Bereich`, `The journal “${name}” is in an encrypted space`)
+            : problem === "readonly"
+              ? t(`In das Journal „${name}“ darfst du nicht mehr schreiben`, `You can no longer write in the journal “${name}”`)
+              : t(`Das Journal „${name}“ ist im Papierkorb oder gelöscht`, `The journal “${name}” is in the trash or deleted`)
+        : problem === "missing"
+          ? t(`Die Datenbank „${name}“ gibt es nicht mehr`, `The database “${name}” no longer exists`)
+          : problem === "readonly"
+            ? t(`In „${name}“ darfst du keine Einträge mehr anlegen`, `You can no longer add records to “${name}”`)
+            : t(`„${name}“ hat keinen Status und kein Erledigt-Häkchen mehr`, `“${name}” no longer has a status or a done checkbox`);
     return t(`${why} – neue Aufgaben landen auf deiner Seite „Aufgaben“.`, `${why} – new tasks go to your page “Tasks”.`);
   };
   const unassignedText = (result: AddResult) => {
     const who = result.unassigned!;
-    if (result.target !== "database")
+    if (result.target !== "database" && result.target !== "journal")
       return t(
         `${who} kann deine Seite „Aufgaben“ nicht öffnen, der Name bleibt im Text. Aufgaben für andere schreibst du in ein Dokument, das ihr beide seht.`,
         `${who} cannot open your page “Tasks”, so the name stays in the text. Write tasks for others in a document you both can see.`,
@@ -438,10 +457,11 @@ export function MyTasks({
   useEffect(() => {
     if (!targetOpen) return;
     let active = true;
-    api<{ databases: TargetDatabase[]; target: TaskTarget }>(`/api/tasks/targets?workspace=${workspaceId}`)
+    api<{ databases: TargetDatabase[]; journals?: TargetDatabase[]; target: TaskTarget }>(`/api/tasks/targets?workspace=${workspaceId}`)
       .then((r) => {
         if (!active) return;
         setTargetDatabases(r.databases);
+        setTargetJournals(r.journals || []);
         setPersonal((p) => ({ ...p, target: r.target }));
       })
       .catch((e) => active && onError((e as Error).message));
@@ -449,10 +469,10 @@ export function MyTasks({
       active = false;
     };
   }, [targetOpen, workspaceId, onError]);
-  const chooseTarget = async (databaseId: string | null) => {
+  const chooseTarget = async (databaseId: string | null, journalId: string | null = null) => {
     setTargetBusy(true);
     try {
-      const r = await api<{ target: TaskTarget }>("/api/command", { action: "task.target", workspaceId, databaseId });
+      const r = await api<{ target: TaskTarget }>("/api/command", { action: "task.target", workspaceId, databaseId, journalId });
       setPersonal((p) => ({ ...p, target: r.target }));
       setNotice("");
       setTargetOpen(false);
@@ -474,6 +494,8 @@ export function MyTasks({
         workspaceId,
         text,
         today: today(),
+        // Which day is today for a journal (#803).
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...(locale === "de" || locale === "en" || locale === "fr" ? { locale } : {}),
       });
       setDraft("");
@@ -488,7 +510,11 @@ export function MyTasks({
         if (source === "documents") setFilters({ source: "all" }, true);
         if (person === "own") setFilters({ person: "mine" }, true);
         if (!everywhere) void loadRecords();
-      } else if (source === "databases") setFilters({ source: "all" }, true);
+      } else {
+        if (source === "databases") setFilters({ source: "all" }, true);
+        // Today's journal day is not the own page: "Eigene" would hide it.
+        if (result.target === "journal" && person === "own") setFilters({ person: "mine" }, true);
+      }
       await reloadTasks();
       onChanged();
     } catch (e) {
@@ -874,13 +900,17 @@ export function MyTasks({
 
   const target = personal.target;
   const intoDatabase = target?.kind === "database" && !target.problem;
+  const intoJournal = target?.kind === "journal" && !target.problem;
+  // "Journal · heute" – with the journal's name when there are several (#803).
+  const journalChoice = (title: string) =>
+    targetJournals.length > 1 ? t(`${journalName(title)} · heute`, `${journalName(title)} · today`) : t("Journal · heute", "Journal · today");
   // Where "Aufgabe hinzufügen" writes: the own page or a task database.
   const targetChip = () => (
     <ChipPopover
       icon={<Tray size={15} />}
       label={targetName(target)}
       name={t(`Ziel: ${targetName(target)}`, `Goes to: ${targetName(target)}`)}
-      active={target?.kind === "database"}
+      active={!!target && target.kind !== "page"}
       panelLabel={t("Neue Aufgaben landen in", "New tasks go to")}
       className="my-tasks-target"
       panelClassName="my-tasks-target-panel"
@@ -894,19 +924,25 @@ export function MyTasks({
         onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
       >
         <legend className="sr-only">{t("Neue Aufgaben landen in", "New tasks go to")}</legend>
-        <label data-active={target?.kind !== "database"}>
-          <input type="radio" name="my-tasks-target" checked={target?.kind !== "database"} onChange={() => void chooseTarget(null)} />
+        <label data-active={!target || target.kind === "page"}>
+          <input type="radio" name="my-tasks-target" checked={!target || target.kind === "page"} onChange={() => void chooseTarget(null)} />
           <span>
             {t("Meine Seite „Aufgaben“", "My page “Tasks”")}
             <small>{t("Ein Dokument in deinem privaten Bereich", "A document in your private space")}</small>
           </span>
         </label>
-        {target?.kind === "database" && !targetDatabases?.some((d) => d.id === target.id) && (
+        {target && target.kind !== "page" && !(target.kind === "database" ? targetDatabases : targetDatabases && targetJournals)?.some((d) => d.id === target.id) && (
           <label data-active="true">
             <input type="radio" name="my-tasks-target" checked readOnly />
             <span>
               {targetName(target)}
-              <small>{target.problem ? t("Nimmt gerade keine Aufgaben an", "Takes no tasks right now") : t("Datenbank", "Database")}</small>
+              <small>
+                {target.problem
+                  ? t("Nimmt gerade keine Aufgaben an", "Takes no tasks right now")
+                  : target.kind === "journal"
+                    ? t("Seite von heute", "Today's page")
+                    : t("Datenbank", "Database")}
+              </small>
             </span>
           </label>
         )}
@@ -926,6 +962,24 @@ export function MyTasks({
             </label>
           ))
         )}
+        {targetDatabases &&
+          targetJournals.map((j) => (
+            <label key={j.id} data-active={target?.kind === "journal" && target.id === j.id}>
+              <input
+                type="radio"
+                name="my-tasks-target"
+                checked={target?.kind === "journal" && target.id === j.id}
+                onChange={() => void chooseTarget(null, j.id)}
+              />
+              <span>
+                <span className="my-tasks-target-name">
+                  <PageIcon name={j.icon} size={14} />
+                  {journalChoice(j.title)}
+                </span>
+                <small>{[t("Seite von heute", "Today's page"), j.space].filter(Boolean).join(" · ")}</small>
+              </span>
+            </label>
+          ))}
         {targetDatabases && !targetDatabases.length && (
           <p className="muted my-tasks-targets-note">
             {t(
@@ -981,9 +1035,10 @@ export function MyTasks({
       {t("Auch Aufgaben ohne Person aus meinen Seiten", "Also unassigned tasks from my pages")}
     </label>
   );
-  const pageLink = intoDatabase ? (
-    <button type="button" className="text-button my-tasks-page-link" onClick={() => onOpen(target.id, null)}>
-      {t(`„${targetName(target)}“ öffnen`, `Open “${targetName(target)}”`)}
+  const linkName = target?.kind === "journal" ? journalName(target.title) : targetName(target);
+  const pageLink = intoDatabase || intoJournal ? (
+    <button type="button" className="text-button my-tasks-page-link" onClick={() => onOpen(target!.id, null)}>
+      {t(`„${linkName}“ öffnen`, `Open “${linkName}”`)}
     </button>
   ) : (
     personal.pageId && (
@@ -1147,16 +1202,21 @@ export function MyTasks({
           />
           {targetChip()}
           <small id="my-tasks-add-hint" className="my-tasks-add-hint">
-            {intoDatabase
+            {intoJournal
               ? t(
-                  `Enter legt sie als Eintrag in „${targetName(target)}“ an – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
-                  `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
+                  `Enter legt sie im heutigen Tag von „${linkName}“ an – „morgen“ oder „Freitag“ setzen das Datum.`,
+                  `Enter adds it to today in “${linkName}” – “tomorrow” or “Friday” set the date.`,
                 )
-              : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}
+              : intoDatabase
+                ? t(
+                    `Enter legt sie als Eintrag in „${targetName(target)}“ an – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
+                    `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
+                  )
+                : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}
           </small>
         </form>
       )}
-      {personal.canAdd && target?.kind === "database" && target.problem && !notice && (
+      {personal.canAdd && target && target.kind !== "page" && target.problem && !notice && (
         <p className="my-tasks-notice my-tasks-target-problem" role="status">
           {fallbackText(target.problem, target)}
         </p>

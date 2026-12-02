@@ -1336,6 +1336,10 @@ const exact: Record<string, string> = {
   "In dieser Datenbank darfst du keine Einträge anlegen.": "You may not add records to this database.",
   "Diese Datenbank zählt nicht für Meine Aufgaben: Sie braucht einen Status oder ein Erledigt-Häkchen.":
     "This database does not count for My tasks: it needs a status or a done checkbox.",
+  // … or a journal's today (#803)
+  "Journal nicht gefunden.": "Journal not found.",
+  "In dieses Journal darfst du nicht schreiben.": "You may not write in this journal.",
+  "Entweder eine Datenbank oder ein Journal.": "Either a database or a journal.",
   // Page owners and reviews, scheduled rules, repeating records
   "Besitzer muss Mitglied des Arbeitsbereichs sein.": "The owner must be a member of the workspace.",
   "Der Besitzer hat keinen Zugriff auf diese Seite.": "The owner has no access to this page.",

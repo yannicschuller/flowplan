@@ -143,7 +143,7 @@ import { myTasks, otherWorkspaceTasks } from "@/lib/doc-tasks";
 import { allWorkspaceTasks } from "@/lib/all-workspace-tasks";
 import { userUnassignedTasks } from "@/lib/unassigned-tasks-pref";
 import { canAddPersonalTask, personalTaskPage } from "@/lib/personal-tasks";
-import { myTaskTarget, taskTargetDatabases } from "@/lib/my-task-target";
+import { myTaskTarget, taskTargetDatabases, taskTargetJournals } from "@/lib/my-task-target";
 import { homeAction, homeData, homeOptions } from "@/lib/home-widgets";
 import { localAccountInfo, localLoginEnabled } from "@/lib/local-auth";
 import { unconfirmedOverview } from "@/lib/unconfirmed-deletion";
@@ -737,12 +737,13 @@ async function handleGET(
         { headers: { "Cache-Control": "no-store" } },
       );
     }
-    // The task databases "Aufgabe hinzufügen" can write into (#457).
+    // The task databases "Aufgabe hinzufügen" can write into (#457), and
+    // the journals whose today it can write into (#803).
     if (path.length === 2 && path[0] === "tasks" && path[1] === "targets") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));
       await requireMember(user, wid, "editor");
       return NextResponse.json(
-        { databases: await taskTargetDatabases(user, wid), target: await myTaskTarget(user, wid) },
+        { databases: await taskTargetDatabases(user, wid), journals: await taskTargetJournals(user, wid), target: await myTaskTarget(user, wid) },
         { headers: { "Cache-Control": "no-store" } },
       );
     }

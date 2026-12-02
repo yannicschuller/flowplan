@@ -1864,7 +1864,7 @@ CommandSidebarStateResult = TypedDict("CommandSidebarStateResult", {
     "updatedAt": Required[int],
 }, total=False)
 
-# Add a task to your own task page or your task database ("Add a task" in My tasks). Writes an open task where you chose with `task.target`: by default into your own page "Aufgaben"/"Tasks" of the workspace, a normal document made on first use in your first private space (a new private space when you have none; not an encrypted one). The page is remembered by id; when it was deleted or you can no longer edit it, the next task makes a new one. The shorthand of quick capture applies to `text`: a date ("tomorrow", "Friday", "24.12." – relative to `today`, read in `locale`) becomes the due date, `@name` gives the task to that member only when they may open the page (otherwise the name stays in the text and `unassigned` names them). `due` wins over a date in the text. With a task database chosen the task becomes a record of it (`target: "database"`, `pageId` the database, `rowId` the record): the text without the shorthand is its title, the date goes into its due date property, `@name` into its person property (only someone who may open the database), #tag and !priority into their properties; without `@name` the person property gets you. A select status gets the database's first "open" option unless a default value or the default record template sets one; default values, the default record template and the database's automations apply. When the chosen database can no longer take tasks (`fallback`: `missing` – deleted, `readonly` – you may no longer add records, `untracked` – it has no status or done checkbox any more) the task goes to your own page instead. Needs full membership with edit rights (not guests or readers).
+# Add a task to your own task page, your task database or today's journal day ("Add a task" in My tasks). Writes an open task where you chose with `task.target`: by default into your own page "Aufgaben"/"Tasks" of the workspace, a normal document made on first use in your first private space (a new private space when you have none; not an encrypted one). The page is remembered by id; when it was deleted or you can no longer edit it, the next task makes a new one. The shorthand of quick capture applies to `text`: a date ("tomorrow", "Friday", "24.12." – relative to `today`, read in `locale`) becomes the due date, `@name` gives the task to that member only when they may open the page (otherwise the name stays in the text and `unassigned` names them). `due` wins over a date in the text. With a task database chosen the task becomes a record of it (`target: "database"`, `pageId` the database, `rowId` the record): the text without the shorthand is its title, the date goes into its due date property, `@name` into its person property (only someone who may open the database), #tag and !priority into their properties; without `@name` the person property gets you. A select status gets the database's first "open" option unless a default value or the default record template sets one; default values, the default record template and the database's automations apply. When the chosen database can no longer take tasks (`fallback`: `missing` – deleted, `readonly` – you may no longer add records, `untracked` – it has no status or done checkbox any more) the task goes to your own page instead. With a journal chosen (`target: "journal"`, `pageId` today's day, `journalId` the journal, `date` the day) the task is written into today's day of that journal – today in `zone` (an IANA time zone; without it `today`) –, the day made as opening the journal makes it (template, tasks handed over; also in journals that create a day only on the first write) when there is none yet, or anew when today's day is in the trash; the task's due date is the date in the text, else that day; `@name` only for someone who may open the day; in a journal and day someone else made, a task without `@name` is given to you. When the chosen journal can no longer take tasks (`fallback`: `missing` – in the trash or deleted, `readonly`, `locked` – behind a PIN not entered in this session, `encrypted` – in an end-to-end encrypted space) the task goes to your own page instead. Needs full membership with edit rights (not guests or readers).
 CommandTaskAdd = TypedDict("CommandTaskAdd", {
     "action": Required[Literal["task.add"]],
     "workspaceId": Required[str],
@@ -1872,26 +1872,30 @@ CommandTaskAdd = TypedDict("CommandTaskAdd", {
     "today": Required[str],
     "locale": Literal["de", "en", "fr"],
     "due": Optional[str],
+    "zone": str,  # Your IANA time zone: which day is today for a journal target
 }, total=False)
 
 CommandTaskAddResult = TypedDict("CommandTaskAddResult", {
-    "pageId": Required[str],  # Your own task page, or the task database
+    "pageId": Required[str],  # Your own task page, the task database, or today's journal day
     "title": Required[str],
     "created": Required[bool],  # Whether the page was made now
     "spaceCreated": Required[bool],  # Whether a private space was made for it
-    "target": Required[Literal["page", "database"]],  # Where the task went
+    "target": Required[Literal["page", "database", "journal"]],  # Where the task went
     "rowId": Required[Optional[str]],  # The new record in the task database; null for the page
+    "journalId": str,  # With `target: "journal"`: the journal
+    "date": str,  # With `target: "journal"`: the day (YYYY-MM-DD)
     "task": Required[dict[str, Any]],
     "unassigned": Required[Optional[str]],  # The member `@name` named who did not get the task: the name stays in the text
     "unassignedReason": Required[Optional[Literal["access", "property"]]],  # `access`: they cannot open the page or database; `property`: the database has no person property you may fill
-    "fallback": Required[Optional[Literal["missing", "readonly", "untracked"]]],  # Your chosen task database could not take the task, so it went to your own page
+    "fallback": Required[Optional[Literal["missing", "readonly", "untracked", "locked", "encrypted"]]],  # Your chosen task database or journal could not take the task, so it went to your own page
 }, total=False)
 
-# Choose where "Add a task" in My tasks writes. Per workspace: `databaseId` null for your own page "Aufgaben"/"Tasks" (the default), or a task database you may add records to that counts for My tasks – one with a status or a done checkbox you can see, outside end-to-end encrypted spaces (GET /api/tasks/targets lists them). `task.add` follows the choice. Only for you; the answer is the choice as it is now.
+# Choose where "Add a task" in My tasks writes. Per workspace: `databaseId` null for your own page "Aufgaben"/"Tasks" (the default), or a task database you may add records to that counts for My tasks – one with a status or a done checkbox you can see, outside end-to-end encrypted spaces (GET /api/tasks/targets lists them) – or, with `journalId` instead, a journal you may write in (outside end-to-end encrypted spaces, its PIN entered if it has one): then tasks go into its day of today. `task.add` follows the choice. Only for you; the answer is the choice as it is now.
 CommandTaskTarget = TypedDict("CommandTaskTarget", {
     "action": Required[Literal["task.target"]],
     "workspaceId": Required[str],
-    "databaseId": Required[Optional[str]],
+    "databaseId": Optional[str],  # A task database; null or left out (and no `journalId`): your own page
+    "journalId": Optional[str],  # A journal: its day of today (#803); not together with `databaseId`
 }, total=False)
 
 CommandTaskTargetResult = TypedDict("CommandTaskTargetResult", {
@@ -3139,11 +3143,11 @@ class FlowplanClient:
         return self._json("GET", "/api/notifications/inbox", query=dict(query) if query else None, headers=headers)
 
     def tasks(self, query: "TasksQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """My tasks — Tasks in documents assigned to you, your own dated ones, those of your journals and of your own task page (`tasks`, command `task.add`), and yours in your other workspaces (`others`). `own` marks tasks of your own task page, `fromMyPages` unassigned tasks without a date from pages you created (listed only with command `tasks.unassigned` on, returned as `unassigned`), `fresh` tasks given to you by others since you last opened My tasks (command `tasks.seen`). `personal` says which page is your own task page (null until the first task), whether you may add tasks here and where `task.add` writes (`target`: `{ kind: "page" }` or `{ kind: "database", id, title, icon, problem }`, command `task.target`). (GET /api/tasks)"""
+        """My tasks — Tasks in documents assigned to you, your own dated ones, those of your journals and of your own task page (`tasks`, command `task.add`), and yours in your other workspaces (`others`). `own` marks tasks of your own task page, `fromMyPages` unassigned tasks without a date from pages you created (listed only with command `tasks.unassigned` on, returned as `unassigned`), `fresh` tasks given to you by others since you last opened My tasks (command `tasks.seen`). `personal` says which page is your own task page (null until the first task), whether you may add tasks here and where `task.add` writes (`target`: `{ kind: "page" }`, `{ kind: "database", id, title, icon, problem }` or `{ kind: "journal", id, title, icon, problem }`, command `task.target`). (GET /api/tasks)"""
         return self._json("GET", "/api/tasks", query=dict(query) if query else None, headers=headers)
 
     def task_targets(self, query: "TaskTargetsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Task databases for "Add a task" — The databases `task.target` accepts: those you may add records to that count for My tasks (a status or done checkbox you can see), outside end-to-end encrypted spaces – `databases` (id, title, icon, space) – and the current choice (`target`, as in GET /api/tasks). Full members with edit rights only. (GET /api/tasks/targets)"""
+        """Task databases and journals for "Add a task" — The databases `task.target` accepts: those you may add records to that count for My tasks (a status or done checkbox you can see), outside end-to-end encrypted spaces – `databases` (id, title, icon, space) –, the journals it accepts (you may write in them, not end-to-end encrypted, not behind a PIN still to be entered) – `journals` (id, title, icon, space) – and the current choice (`target`, as in GET /api/tasks). Full members with edit rights only. (GET /api/tasks/targets)"""
         return self._json("GET", "/api/tasks/targets", query=dict(query) if query else None, headers=headers)
 
     def tasks_all_workspaces(self, query: "TasksAllWorkspacesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 146;
+export const SCHEMA_VERSION = 147;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1732,6 +1732,9 @@ function migrate(d: DatabaseSync) {
   migratePersonalLook(d);
   // Schema 146 – "Zugang für jemanden anfragen" (#528, lib/share-requests.ts).
   migrateShareRequests(d);
+  // Schema 147 – a journal as the target of "Aufgabe hinzufügen" in My
+  // tasks (#803, lib/my-task-target.ts).
+  migrateMyTaskTargetKind(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1752,6 +1755,17 @@ function migrate(d: DatabaseSync) {
 function migrateErrorDigest(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS error_digest_state(signature TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,last_digest_at INTEGER,reported_at INTEGER,issue_url TEXT,muted_until INTEGER);
     CREATE INDEX IF NOT EXISTS error_digest_state_last ON error_digest_state(last_seen);`);
+}
+// Schema 147 – my_task_targets.kind (#803, lib/my-task-target.ts): what
+// database_id names – 'database' (every row before, #457) or 'journal':
+// "Aufgabe hinzufügen" in My tasks then writes into today's day of that
+// journal. The column keeps its name (the foreign key with ON DELETE
+// CASCADE works for both: a journal purged from the trash takes the choice
+// with it). An older version would take a journal for a database that no
+// longer qualifies and fall back to the own page, hence the number.
+function migrateMyTaskTargetKind(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(my_task_targets)").all() as { name: string }[]).some((c) => c.name === "kind"))
+    d.exec("ALTER TABLE my_task_targets ADD COLUMN kind TEXT NOT NULL DEFAULT 'database'");
 }
 // Schema 146 – access_requests (#528, lib/share-requests.ts): a reader of a
 // page asks the people who may share it to give someone else read access
