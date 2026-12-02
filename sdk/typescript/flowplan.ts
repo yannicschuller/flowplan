@@ -1366,7 +1366,7 @@ export type WorkflowExport = {
   [key: string]: unknown;
 };
 
-/** Turn a database into a flashcard deck (card mapping and defaults). Needs editor rights. `settings` is stored as the database's `settings.study`: `front` and `back` each a property (`{ field }`, text-like properties) or the record's document (`front: { document: "above" }` – above its first horizontal rule; `back: { document: "all" | "below" }`), optional `hint` and `extra` properties, `reverse` (a second card back → front), and the deck's defaults `newPerDay` (20), `reviewsPerDay` (200), `retention` (0.7–0.99, 0.9), `learningSteps` ([1, 10] minutes), `relearningSteps` ([10]), `maxInterval` (days), `buryNew`/`buryReviews`. `type`: `{ fixed: "basic" | "cloze" | "typed" | "choice" | "occlusion" }` for all records, or `{ field, map? }` – a select property whose options name the type (unmapped options by their name: "Lückentext"/"Cloze", "Eintippen"/"Typed", "Multiple Choice", "Bildverdeckung"/"Image occlusion"; else basic). Basic records whose sides hold clozes (`{{c1::answer::hint}}` or the editor's mark) give one cloze card per number (`sub` "c1" …). Image occlusion records give one card per mask or group of the pictures in their document (`<img data-occlusion>`, JSON `{ v: 1, mode: "hide-all" | "hide-one", masks: [{ id, shape: "rect" | "ellipse" | "polygon", x, y, w, h, points?, group?, label? }] }` in proportions 0–1; `sub` "o:<mask id>" or "g:<group id>"). `choices`: a property with the wrong options of multiple choice cards (else they come from the backs of other cards the person may see), `tags`: a tags property (preferred for those). `typedCompare`: `{ ignoreCase, ignoreAccents, ignorePunctuation }` for typed answers. `settings: null` removes the mapping; everyone's learning state rests and returns with it. Views of type `study` learn the cards their filters select. */
+/** Turn a database into a flashcard deck (card mapping and defaults). Needs editor rights. `settings` is stored as the database's `settings.study`: `front` and `back` each a property (`{ field }`, text-like properties) or the record's document (`front: { document: "above" }` – above its first horizontal rule; `back: { document: "all" | "below" }`), optional `hint` and `extra` properties, `reverse` (a second card back → front), and the deck's defaults `newPerDay` (20), `reviewsPerDay` (200), `retention` (0.7–0.99, 0.9), `learningSteps` ([1, 10] minutes), `relearningSteps` ([10]), `maxInterval` (days), `buryNew`/`buryReviews`, `leechThreshold` (lapses that make a card a leech, 8; 0 off) and `leechAction` (`tag`: only marked, or `suspend`: marked and suspended). `type`: `{ fixed: "basic" | "cloze" | "typed" | "choice" | "occlusion" }` for all records, or `{ field, map? }` – a select property whose options name the type (unmapped options by their name: "Lückentext"/"Cloze", "Eintippen"/"Typed", "Multiple Choice", "Bildverdeckung"/"Image occlusion"; else basic). Basic records whose sides hold clozes (`{{c1::answer::hint}}` or the editor's mark) give one cloze card per number (`sub` "c1" …). Image occlusion records give one card per mask or group of the pictures in their document (`<img data-occlusion>`, JSON `{ v: 1, mode: "hide-all" | "hide-one", masks: [{ id, shape: "rect" | "ellipse" | "polygon", x, y, w, h, points?, group?, label? }] }` in proportions 0–1; `sub` "o:<mask id>" or "g:<group id>"). `choices`: a property with the wrong options of multiple choice cards (else they come from the backs of other cards the person may see), `tags`: a tags property (preferred for those). `typedCompare`: `{ ignoreCase, ignoreAccents, ignorePunctuation }` for typed answers. `settings: null` removes the mapping; everyone's learning state rests and returns with it. Views of type `study` learn the cards their filters select. */
 export type CommandStudySettings = {
   action: "study.settings";
   pageId: string;
@@ -1412,6 +1412,8 @@ export type CommandStudySettings = {
     maxInterval?: number;
     buryNew?: boolean;
     buryReviews?: boolean;
+    leechThreshold?: number;
+    leechAction?: "tag" | "suspend";
     typedCompare?: {
       ignoreCase?: boolean;
       ignoreAccents?: boolean;
@@ -1463,6 +1465,8 @@ export type CommandStudySettingsResult = {
     maxInterval?: number;
     buryNew?: boolean;
     buryReviews?: boolean;
+    leechThreshold?: number;
+    leechAction?: "tag" | "suspend";
     typedCompare?: {
       ignoreCase?: boolean;
       ignoreAccents?: boolean;
@@ -1555,7 +1559,7 @@ export type CommandStudyUndoResult = {
   [key: string]: unknown;
 };
 
-/** Your own limits and retention for a deck; study more today. Read access is enough. `newPerDay`, `reviewsPerDay`, `retention` override the deck's defaults for you (`null`: the deck's again). `more: { new?, review? }` adds to today's limits only ("Study more today"); it lapses with the study day. */
+/** Your own limits and retention for a deck; study more today. Read access is enough. `newPerDay`, `reviewsPerDay`, `retention` override the deck's defaults for you (`null`: the deck's again). `options` overrides the deck options for you – `learningSteps`, `relearningSteps` (minutes), `maxInterval` (days), `buryNew`, `buryReviews`, `leechThreshold`, `leechAction` – each `null` for the deck's again, a missing key stays. `more: { new?, review? }` adds to today's limits only ("Study more today"); it lapses with the study day. The answer (like study.queue) has `options` (what applies to you), `prefs.options` (your own) and `deckDefaults.options` (the deck's). */
 export type CommandStudyPrefs = {
   action: "study.prefs";
   pageId: string;
@@ -1563,6 +1567,15 @@ export type CommandStudyPrefs = {
   newPerDay?: number | null;
   reviewsPerDay?: number | null;
   retention?: number | null;
+  options?: {
+    learningSteps?: number[] | null;
+    relearningSteps?: number[] | null;
+    maxInterval?: number | null;
+    buryNew?: boolean | null;
+    buryReviews?: boolean | null;
+    leechThreshold?: number | null;
+    leechAction?: "tag" | "suspend" | null;
+  };
   more?: {
     new?: number;
     review?: number;
@@ -1570,6 +1583,75 @@ export type CommandStudyPrefs = {
 };
 
 export type CommandStudyPrefsResult = {
+  [key: string]: unknown;
+};
+
+/** The cards of a deck with your own learning state. Read access is enough; your own state only. Every card you may study in the deck (with `viewId` the view's filters), suspended ones too, at most 5,000 (`truncated`): `rowId`, `sub`, `kind`, `front` and `back` as plain text (up to 160 characters), `state` (new, learning, review, relearning), `due` (a study day for a card in review, else ms; null for a new card), `interval` (days until due), `stability`, `difficulty`, `reps`, `lapses`, `suspended`, `buried` (until the next study day), `flag` (0 none, 1 red, 2 orange, 3 green, 4 blue) and `leech`. */
+export type CommandStudyCards = {
+  action: "study.cards";
+  pageId: string;
+  viewId?: string;
+  zone?: string;
+};
+
+export type CommandStudyCardsResult = {
+  pageId: string;
+  day: string;
+  zone: string;
+  total: number;
+  truncated: boolean;
+  cards: {
+    [key: string]: unknown;
+  }[];
+  [key: string]: unknown;
+};
+
+/** Suspend, bury, flag, reset or reschedule your cards. Read access is enough: it changes only your own learning state, never the record. `op` on up to 500 `cards`: `suspend`/`unsuspend` (a suspended card never comes), `bury`/`unbury` (the card waits until the next study day in your zone – 04:00 local), `flag` with `flag` 0–4 (0 removes it), `reset` (the card is new again; its log stays for the statistics), `due` with `due: { days }` (0 today) or `due: { date: 'YYYY-MM-DD' }` (a study day, today or later; a card in learning becomes a card in review; new cards are skipped). Cards it does not change are counted in `skipped`. Answers the deck's overview like study.queue (limit 0) and `action` (`id` for study.card.undo – null when nothing changed –, `op`, `changed`, `skipped`). */
+export type CommandStudyCard = {
+  action: "study.card";
+  pageId: string;
+  op: "suspend" | "unsuspend" | "bury" | "unbury" | "flag" | "reset" | "due";
+  cards: {
+    rowId: string;
+    sub: string;
+  }[];
+  flag?: number;
+  due?: {
+    days: number;
+  } | {
+    date: string;
+  };
+  zone?: string;
+  viewId?: string;
+};
+
+export type CommandStudyCardResult = {
+  [key: string]: unknown;
+};
+
+/** Undo a card action. Takes back one study.card action (its `action.id`) on all its cards, within 24 hours: suspensions, burials and flags return to what they were; a reset or due date gives the card its state before – or, when it was rated since, the state its log gives without the change. Answers the deck's overview and the `cards` changed. */
+export type CommandStudyCardUndo = {
+  action: "study.card.undo";
+  pageId: string;
+  id: string;
+  zone?: string;
+  viewId?: string;
+};
+
+export type CommandStudyCardUndoResult = {
+  [key: string]: unknown;
+};
+
+/** The information and history of one of your cards. Read access is enough; your own state only. The card's `front` and `back` (plain text), `added`, `state`, `memory`, `due`, `interval` (days), `retrievability` (now, for a card in review), `suspended`, `buried`, `flag`, `leech`, its `reviews` (newest first, undone ones left out: `at`, `day`, `rating` 1–4, `stateBefore`, `interval` in days, `stability`, `difficulty`, `durationMs`, `source`) and the manual changes (`events`: `kind` suspend, unsuspend, bury, unbury, flag, reset, due, leech; `at`; `value`). */
+export type CommandStudyInfo = {
+  action: "study.info";
+  pageId: string;
+  rowId: string;
+  sub: string;
+  zone?: string;
+};
+
+export type CommandStudyInfoResult = {
   [key: string]: unknown;
 };
 
@@ -2298,7 +2380,7 @@ export type CommandPageOwnerResult = {
   ok: true;
 };
 
-/** Plan, change or complete the review of a page. Needs editor rights. `reviewAt` is the next review date, `everyDays` repeats it; an interval without a date starts from today. `done: true` marks the page as reviewed: the date moves to today plus the interval, a one-off date is cleared. `null` removes a value. */
+/** Plan, change or complete the review of a page. Needs editor rights. `reviewAt` is the next review date, `everyDays` repeats it; an interval without a date starts from today. `done: true` marks the page as reviewed: the date moves to today plus the interval, a one-off date is cleared. Marked by the page's owner, the review also verifies the page (`verified` is the day; readers see "Verified until" the next review date); marked by someone else, or with a changed date, the page is no longer verified. `null` removes a value. */
 export type CommandPageReview = {
   action: "page.review";
   pageId: string;
@@ -2311,6 +2393,7 @@ export type CommandPageReviewResult = {
   ok: true;
   reviewAt: string | null;
   everyDays: number | null;
+  verified: string | null;
 };
 
 /** Set the aliases of a page. Needs editor rights. Other names of the page (at most 10, each at most 100 characters; trimmed, duplicates ignoring case removed). @ mentions, the search and unlinked mentions find the page by them like by its title. An empty list removes them. Records keep their aliases in a property of type `aliases`. */
@@ -2712,6 +2795,29 @@ export type CommandPageDelete = {
 
 export type CommandPageDeleteResult = {
   ok: true;
+};
+
+/** Archive a page and its sub-pages. Needs editor rights on the page and every sub-page (as moving or deleting it; a locked page too). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already. */
+export type CommandPageArchive = {
+  action: "page.archive";
+  pageId: string;
+};
+
+export type CommandPageArchiveResult = {
+  ok: true;
+  archived: string[];
+  archivedAt: string;
+};
+
+/** Restore an archived page. Needs editor rights on the page and the sub-pages archived with it, which come back with it (sub-pages archived on their own before stay archived). The page goes back where it was, or to the top of its space when the parent is gone meanwhile (in the trash, archived, or a record no longer there). 409 when it is not archived. */
+export type CommandPageUnarchive = {
+  action: "page.unarchive";
+  pageId: string;
+};
+
+export type CommandPageUnarchiveResult = {
+  ok: true;
+  restored: string[];
 };
 
 /** Restore a page from the trash */
@@ -4034,10 +4140,10 @@ export type CommandHomeSaveResult = {
 };
 
 /** One action of the interface, as sent by POST /api/command. */
-export type Command = CommandStudySettings | CommandStudyQueue | CommandStudyReview | CommandStudyReviews | CommandStudyReminder | CommandStudyUndo | CommandStudyPrefs | CommandStudyHistory | CommandStudyParams | CommandStudyOptimize | CommandStudyDue | CommandStudyStats | CommandWorkspaceCreate | CommandWorkspaceUpdate | CommandWorkspaceTheme | CommandWorkspaceLinkRules | CommandWorkspacePrintPresets | CommandProfilePrint | CommandProfilePlainLook | CommandProfilePersonalLook | CommandProfileFont | CommandProfileSidebarTools | CommandProfileTextMenu | CommandProfilePageIcon | CommandProfileExternalLinkIcon | CommandProfileQuoteShortcut | CommandProfileFormattingToolbar | CommandProfileToolbarLayout | CommandProfileMotion | CommandProfileFullWidthPages | CommandProfileCommentMargin | CommandProfileStrikeDoneTasks | CommandProfileWhiteboardCanvas | CommandProfileNotificationSound | CommandProfileStartScreen | CommandProfileUpdateNotes | CommandProfileSettingsLevel | CommandProfileModules | CommandProfileHtmlScripts | CommandProfileHtmlScriptsClear | CommandReleaseNotesList | CommandSpaceCreate | CommandSpaceUpdate | CommandSpaceReorder | CommandPageCreate | CommandBlockIds | CommandPageUpdate | CommandE2eeAppend | CommandPageOwner | CommandPageReview | CommandPageAliases | CommandPageProperties | CommandPagesTag | CommandTagSave | CommandCollectionCreate | CommandCollectionUpdate | CommandPropertySave | CommandTagScope | CommandPropertyScope | CommandMetaUsage | CommandPageMoveCheck | CommandTemplateCopy | CommandTemplateDependencies | CommandRowRepeat | CommandDatabaseSettings | CommandPageMove | CommandPageDelete | CommandPageRestore | CommandPagePurge | CommandFileDelete | CommandFilesDeleteUnused | CommandFileRestore | CommandFilePurge | CommandTemplatePurge | CommandTemplateDraft | CommandTemplateDraftDiscard | CommandTemplateContent | CommandTrashEmpty | CommandPageDuplicate | CommandPageFollow | CommandPageCollapseProperties | CommandDatabaseCollapseRecordProperties | CommandDatabaseCollapseRelated | CommandJournalCompletedMine | CommandSidebarState | CommandTaskAdd | CommandTaskTarget | CommandTasksUnassigned | CommandTasksSeen | CommandFavorite | CommandFavoriteToday | CommandDatabaseUpdate | CommandRowCreate | CommandRowUpdate | CommandRowDelete | CommandWhiteboardToRecords | CommandPageTasksToDatabase | CommandPageTasksToDatabaseUndo | CommandRowsImport | CommandCommentCreate | CommandCommentResolve | CommandCommentEdit | CommandCommentDelete | CommandMemberInvite | CommandInviteLinkCreate | CommandInviteLinkRevoke | CommandCalendarFeed | CommandCalendarFeedRevoke | CommandDashboardSave | CommandNotebookSheetAdd | CommandWebhookDelete | CommandInboundSave | CommandInboundRotate | CommandInboundDelete | CommandIssueSyncConnect | CommandIssueSyncDisconnect | CommandIssueSyncMap | CommandIssueSyncUnmap | CommandCalendarSyncMap | CommandCalendarSyncUnmap | CommandCalendarSyncDisconnect | CommandMeetingNote | CommandNotificationWeekly | CommandShortcutsSave | CommandHomeSave | CommandOther;
+export type Command = CommandStudySettings | CommandStudyQueue | CommandStudyReview | CommandStudyReviews | CommandStudyReminder | CommandStudyUndo | CommandStudyPrefs | CommandStudyCards | CommandStudyCard | CommandStudyCardUndo | CommandStudyInfo | CommandStudyHistory | CommandStudyParams | CommandStudyOptimize | CommandStudyDue | CommandStudyStats | CommandWorkspaceCreate | CommandWorkspaceUpdate | CommandWorkspaceTheme | CommandWorkspaceLinkRules | CommandWorkspacePrintPresets | CommandProfilePrint | CommandProfilePlainLook | CommandProfilePersonalLook | CommandProfileFont | CommandProfileSidebarTools | CommandProfileTextMenu | CommandProfilePageIcon | CommandProfileExternalLinkIcon | CommandProfileQuoteShortcut | CommandProfileFormattingToolbar | CommandProfileToolbarLayout | CommandProfileMotion | CommandProfileFullWidthPages | CommandProfileCommentMargin | CommandProfileStrikeDoneTasks | CommandProfileWhiteboardCanvas | CommandProfileNotificationSound | CommandProfileStartScreen | CommandProfileUpdateNotes | CommandProfileSettingsLevel | CommandProfileModules | CommandProfileHtmlScripts | CommandProfileHtmlScriptsClear | CommandReleaseNotesList | CommandSpaceCreate | CommandSpaceUpdate | CommandSpaceReorder | CommandPageCreate | CommandBlockIds | CommandPageUpdate | CommandE2eeAppend | CommandPageOwner | CommandPageReview | CommandPageAliases | CommandPageProperties | CommandPagesTag | CommandTagSave | CommandCollectionCreate | CommandCollectionUpdate | CommandPropertySave | CommandTagScope | CommandPropertyScope | CommandMetaUsage | CommandPageMoveCheck | CommandTemplateCopy | CommandTemplateDependencies | CommandRowRepeat | CommandDatabaseSettings | CommandPageMove | CommandPageDelete | CommandPageArchive | CommandPageUnarchive | CommandPageRestore | CommandPagePurge | CommandFileDelete | CommandFilesDeleteUnused | CommandFileRestore | CommandFilePurge | CommandTemplatePurge | CommandTemplateDraft | CommandTemplateDraftDiscard | CommandTemplateContent | CommandTrashEmpty | CommandPageDuplicate | CommandPageFollow | CommandPageCollapseProperties | CommandDatabaseCollapseRecordProperties | CommandDatabaseCollapseRelated | CommandJournalCompletedMine | CommandSidebarState | CommandTaskAdd | CommandTaskTarget | CommandTasksUnassigned | CommandTasksSeen | CommandFavorite | CommandFavoriteToday | CommandDatabaseUpdate | CommandRowCreate | CommandRowUpdate | CommandRowDelete | CommandWhiteboardToRecords | CommandPageTasksToDatabase | CommandPageTasksToDatabaseUndo | CommandRowsImport | CommandCommentCreate | CommandCommentResolve | CommandCommentEdit | CommandCommentDelete | CommandMemberInvite | CommandInviteLinkCreate | CommandInviteLinkRevoke | CommandCalendarFeed | CommandCalendarFeedRevoke | CommandDashboardSave | CommandNotebookSheetAdd | CommandWebhookDelete | CommandInboundSave | CommandInboundRotate | CommandInboundDelete | CommandIssueSyncConnect | CommandIssueSyncDisconnect | CommandIssueSyncMap | CommandIssueSyncUnmap | CommandCalendarSyncMap | CommandCalendarSyncUnmap | CommandCalendarSyncDisconnect | CommandMeetingNote | CommandNotificationWeekly | CommandShortcutsSave | CommandHomeSave | CommandOther;
 
 /** The result of a command action, by the action sent. */
-export type CommandResultOf<A extends Command> = A extends { action: "study.settings" } ? CommandStudySettingsResult : A extends { action: "study.queue" } ? CommandStudyQueueResult : A extends { action: "study.review" } ? CommandStudyReviewResult : A extends { action: "study.reviews" } ? CommandStudyReviewsResult : A extends { action: "study.reminder" } ? CommandStudyReminderResult : A extends { action: "study.undo" } ? CommandStudyUndoResult : A extends { action: "study.prefs" } ? CommandStudyPrefsResult : A extends { action: "study.history" } ? CommandStudyHistoryResult : A extends { action: "study.params" } ? CommandStudyParamsResult : A extends { action: "study.optimize" } ? CommandStudyOptimizeResult : A extends { action: "study.due" } ? CommandStudyDueResult : A extends { action: "study.stats" } ? CommandStudyStatsResult : A extends { action: "workspace.create" } ? CommandWorkspaceCreateResult : A extends { action: "workspace.update" } ? CommandWorkspaceUpdateResult : A extends { action: "workspace.theme" } ? CommandWorkspaceThemeResult : A extends { action: "workspace.linkRules" } ? CommandWorkspaceLinkRulesResult : A extends { action: "workspace.printPresets" } ? CommandWorkspacePrintPresetsResult : A extends { action: "profile.print" } ? CommandProfilePrintResult : A extends { action: "profile.plainLook" } ? CommandProfilePlainLookResult : A extends { action: "profile.personalLook" } ? CommandProfilePersonalLookResult : A extends { action: "profile.font" } ? CommandProfileFontResult : A extends { action: "profile.sidebarTools" } ? CommandProfileSidebarToolsResult : A extends { action: "profile.textMenu" } ? CommandProfileTextMenuResult : A extends { action: "profile.pageIcon" } ? CommandProfilePageIconResult : A extends { action: "profile.externalLinkIcon" } ? CommandProfileExternalLinkIconResult : A extends { action: "profile.quoteShortcut" } ? CommandProfileQuoteShortcutResult : A extends { action: "profile.formattingToolbar" } ? CommandProfileFormattingToolbarResult : A extends { action: "profile.toolbarLayout" } ? CommandProfileToolbarLayoutResult : A extends { action: "profile.motion" } ? CommandProfileMotionResult : A extends { action: "profile.fullWidthPages" } ? CommandProfileFullWidthPagesResult : A extends { action: "profile.commentMargin" } ? CommandProfileCommentMarginResult : A extends { action: "profile.strikeDoneTasks" } ? CommandProfileStrikeDoneTasksResult : A extends { action: "profile.whiteboardCanvas" } ? CommandProfileWhiteboardCanvasResult : A extends { action: "profile.notificationSound" } ? CommandProfileNotificationSoundResult : A extends { action: "profile.startScreen" } ? CommandProfileStartScreenResult : A extends { action: "profile.updateNotes" } ? CommandProfileUpdateNotesResult : A extends { action: "profile.settingsLevel" } ? CommandProfileSettingsLevelResult : A extends { action: "profile.modules" } ? CommandProfileModulesResult : A extends { action: "profile.htmlScripts" } ? CommandProfileHtmlScriptsResult : A extends { action: "profile.htmlScriptsClear" } ? CommandProfileHtmlScriptsClearResult : A extends { action: "releaseNotes.list" } ? CommandReleaseNotesListResult : A extends { action: "space.create" } ? CommandSpaceCreateResult : A extends { action: "space.update" } ? CommandSpaceUpdateResult : A extends { action: "space.reorder" } ? CommandSpaceReorderResult : A extends { action: "page.create" } ? CommandPageCreateResult : A extends { action: "block.ids" } ? CommandBlockIdsResult : A extends { action: "page.update" } ? CommandPageUpdateResult : A extends { action: "e2ee.append" } ? CommandE2eeAppendResult : A extends { action: "page.owner" } ? CommandPageOwnerResult : A extends { action: "page.review" } ? CommandPageReviewResult : A extends { action: "page.aliases" } ? CommandPageAliasesResult : A extends { action: "page.properties" } ? CommandPagePropertiesResult : A extends { action: "pages.tag" } ? CommandPagesTagResult : A extends { action: "tag.save" } ? CommandTagSaveResult : A extends { action: "collection.create" } ? CommandCollectionCreateResult : A extends { action: "collection.update" } ? CommandCollectionUpdateResult : A extends { action: "property.save" } ? CommandPropertySaveResult : A extends { action: "tag.scope" } ? CommandTagScopeResult : A extends { action: "property.scope" } ? CommandPropertyScopeResult : A extends { action: "meta.usage" } ? CommandMetaUsageResult : A extends { action: "page.moveCheck" } ? CommandPageMoveCheckResult : A extends { action: "template.copy" } ? CommandTemplateCopyResult : A extends { action: "template.dependencies" } ? CommandTemplateDependenciesResult : A extends { action: "row.repeat" } ? CommandRowRepeatResult : A extends { action: "page.move" } ? CommandPageMoveResult : A extends { action: "page.delete" } ? CommandPageDeleteResult : A extends { action: "page.restore" } ? CommandPageRestoreResult : A extends { action: "page.purge" } ? CommandPagePurgeResult : A extends { action: "file.delete" } ? CommandFileDeleteResult : A extends { action: "files.deleteUnused" } ? CommandFilesDeleteUnusedResult : A extends { action: "file.restore" } ? CommandFileRestoreResult : A extends { action: "file.purge" } ? CommandFilePurgeResult : A extends { action: "template.purge" } ? CommandTemplatePurgeResult : A extends { action: "template.draft" } ? CommandTemplateDraftResult : A extends { action: "template.draft.discard" } ? CommandTemplateDraftDiscardResult : A extends { action: "template.content" } ? CommandTemplateContentResult : A extends { action: "trash.empty" } ? CommandTrashEmptyResult : A extends { action: "page.follow" } ? CommandPageFollowResult : A extends { action: "page.collapseProperties" } ? CommandPageCollapsePropertiesResult : A extends { action: "database.collapseRecordProperties" } ? CommandDatabaseCollapseRecordPropertiesResult : A extends { action: "database.collapseRelated" } ? CommandDatabaseCollapseRelatedResult : A extends { action: "journal.completedMine" } ? CommandJournalCompletedMineResult : A extends { action: "sidebar.state" } ? CommandSidebarStateResult : A extends { action: "task.add" } ? CommandTaskAddResult : A extends { action: "task.target" } ? CommandTaskTargetResult : A extends { action: "tasks.unassigned" } ? CommandTasksUnassignedResult : A extends { action: "tasks.seen" } ? CommandTasksSeenResult : A extends { action: "favorite" } ? CommandFavoriteResult : A extends { action: "favorite.today" } ? CommandFavoriteTodayResult : A extends { action: "database.update" } ? CommandDatabaseUpdateResult : A extends { action: "row.create" } ? CommandRowCreateResult : A extends { action: "row.update" } ? CommandRowUpdateResult : A extends { action: "row.delete" } ? CommandRowDeleteResult : A extends { action: "whiteboard.toRecords" } ? CommandWhiteboardToRecordsResult : A extends { action: "page.tasksToDatabase" } ? CommandPageTasksToDatabaseResult : A extends { action: "page.tasksToDatabase.undo" } ? CommandPageTasksToDatabaseUndoResult : A extends { action: "rows.import" } ? CommandRowsImportResult : A extends { action: "comment.create" } ? CommandCommentCreateResult : A extends { action: "comment.resolve" } ? CommandCommentResolveResult : A extends { action: "comment.edit" } ? CommandCommentEditResult : A extends { action: "comment.delete" } ? CommandCommentDeleteResult : A extends { action: "inviteLink.create" } ? CommandInviteLinkCreateResult : A extends { action: "inviteLink.revoke" } ? CommandInviteLinkRevokeResult : A extends { action: "calendar.feed.revoke" } ? CommandCalendarFeedRevokeResult : A extends { action: "dashboard.save" } ? CommandDashboardSaveResult : A extends { action: "notebook.sheet.add" } ? CommandNotebookSheetAddResult : A extends { action: "webhook.delete" } ? CommandWebhookDeleteResult : A extends { action: "inbound.save" } ? CommandInboundSaveResult : A extends { action: "inbound.rotate" } ? CommandInboundRotateResult : A extends { action: "inbound.delete" } ? CommandInboundDeleteResult : A extends { action: "issueSync.connect" } ? CommandIssueSyncConnectResult : A extends { action: "issueSync.disconnect" } ? CommandIssueSyncDisconnectResult : A extends { action: "issueSync.map" } ? CommandIssueSyncMapResult : A extends { action: "issueSync.unmap" } ? CommandIssueSyncUnmapResult : A extends { action: "calendarSync.map" } ? CommandCalendarSyncMapResult : A extends { action: "calendarSync.unmap" } ? CommandCalendarSyncUnmapResult : A extends { action: "calendarSync.disconnect" } ? CommandCalendarSyncDisconnectResult : A extends { action: "meeting.note" } ? CommandMeetingNoteResult : A extends { action: "notification.weekly" } ? CommandNotificationWeeklyResult : A extends { action: "shortcuts.save" } ? CommandShortcutsSaveResult : A extends { action: "home.save" } ? CommandHomeSaveResult : CommandResult;
+export type CommandResultOf<A extends Command> = A extends { action: "study.settings" } ? CommandStudySettingsResult : A extends { action: "study.queue" } ? CommandStudyQueueResult : A extends { action: "study.review" } ? CommandStudyReviewResult : A extends { action: "study.reviews" } ? CommandStudyReviewsResult : A extends { action: "study.reminder" } ? CommandStudyReminderResult : A extends { action: "study.undo" } ? CommandStudyUndoResult : A extends { action: "study.prefs" } ? CommandStudyPrefsResult : A extends { action: "study.cards" } ? CommandStudyCardsResult : A extends { action: "study.card" } ? CommandStudyCardResult : A extends { action: "study.card.undo" } ? CommandStudyCardUndoResult : A extends { action: "study.info" } ? CommandStudyInfoResult : A extends { action: "study.history" } ? CommandStudyHistoryResult : A extends { action: "study.params" } ? CommandStudyParamsResult : A extends { action: "study.optimize" } ? CommandStudyOptimizeResult : A extends { action: "study.due" } ? CommandStudyDueResult : A extends { action: "study.stats" } ? CommandStudyStatsResult : A extends { action: "workspace.create" } ? CommandWorkspaceCreateResult : A extends { action: "workspace.update" } ? CommandWorkspaceUpdateResult : A extends { action: "workspace.theme" } ? CommandWorkspaceThemeResult : A extends { action: "workspace.linkRules" } ? CommandWorkspaceLinkRulesResult : A extends { action: "workspace.printPresets" } ? CommandWorkspacePrintPresetsResult : A extends { action: "profile.print" } ? CommandProfilePrintResult : A extends { action: "profile.plainLook" } ? CommandProfilePlainLookResult : A extends { action: "profile.personalLook" } ? CommandProfilePersonalLookResult : A extends { action: "profile.font" } ? CommandProfileFontResult : A extends { action: "profile.sidebarTools" } ? CommandProfileSidebarToolsResult : A extends { action: "profile.textMenu" } ? CommandProfileTextMenuResult : A extends { action: "profile.pageIcon" } ? CommandProfilePageIconResult : A extends { action: "profile.externalLinkIcon" } ? CommandProfileExternalLinkIconResult : A extends { action: "profile.quoteShortcut" } ? CommandProfileQuoteShortcutResult : A extends { action: "profile.formattingToolbar" } ? CommandProfileFormattingToolbarResult : A extends { action: "profile.toolbarLayout" } ? CommandProfileToolbarLayoutResult : A extends { action: "profile.motion" } ? CommandProfileMotionResult : A extends { action: "profile.fullWidthPages" } ? CommandProfileFullWidthPagesResult : A extends { action: "profile.commentMargin" } ? CommandProfileCommentMarginResult : A extends { action: "profile.strikeDoneTasks" } ? CommandProfileStrikeDoneTasksResult : A extends { action: "profile.whiteboardCanvas" } ? CommandProfileWhiteboardCanvasResult : A extends { action: "profile.notificationSound" } ? CommandProfileNotificationSoundResult : A extends { action: "profile.startScreen" } ? CommandProfileStartScreenResult : A extends { action: "profile.updateNotes" } ? CommandProfileUpdateNotesResult : A extends { action: "profile.settingsLevel" } ? CommandProfileSettingsLevelResult : A extends { action: "profile.modules" } ? CommandProfileModulesResult : A extends { action: "profile.htmlScripts" } ? CommandProfileHtmlScriptsResult : A extends { action: "profile.htmlScriptsClear" } ? CommandProfileHtmlScriptsClearResult : A extends { action: "releaseNotes.list" } ? CommandReleaseNotesListResult : A extends { action: "space.create" } ? CommandSpaceCreateResult : A extends { action: "space.update" } ? CommandSpaceUpdateResult : A extends { action: "space.reorder" } ? CommandSpaceReorderResult : A extends { action: "page.create" } ? CommandPageCreateResult : A extends { action: "block.ids" } ? CommandBlockIdsResult : A extends { action: "page.update" } ? CommandPageUpdateResult : A extends { action: "e2ee.append" } ? CommandE2eeAppendResult : A extends { action: "page.owner" } ? CommandPageOwnerResult : A extends { action: "page.review" } ? CommandPageReviewResult : A extends { action: "page.aliases" } ? CommandPageAliasesResult : A extends { action: "page.properties" } ? CommandPagePropertiesResult : A extends { action: "pages.tag" } ? CommandPagesTagResult : A extends { action: "tag.save" } ? CommandTagSaveResult : A extends { action: "collection.create" } ? CommandCollectionCreateResult : A extends { action: "collection.update" } ? CommandCollectionUpdateResult : A extends { action: "property.save" } ? CommandPropertySaveResult : A extends { action: "tag.scope" } ? CommandTagScopeResult : A extends { action: "property.scope" } ? CommandPropertyScopeResult : A extends { action: "meta.usage" } ? CommandMetaUsageResult : A extends { action: "page.moveCheck" } ? CommandPageMoveCheckResult : A extends { action: "template.copy" } ? CommandTemplateCopyResult : A extends { action: "template.dependencies" } ? CommandTemplateDependenciesResult : A extends { action: "row.repeat" } ? CommandRowRepeatResult : A extends { action: "page.move" } ? CommandPageMoveResult : A extends { action: "page.delete" } ? CommandPageDeleteResult : A extends { action: "page.archive" } ? CommandPageArchiveResult : A extends { action: "page.unarchive" } ? CommandPageUnarchiveResult : A extends { action: "page.restore" } ? CommandPageRestoreResult : A extends { action: "page.purge" } ? CommandPagePurgeResult : A extends { action: "file.delete" } ? CommandFileDeleteResult : A extends { action: "files.deleteUnused" } ? CommandFilesDeleteUnusedResult : A extends { action: "file.restore" } ? CommandFileRestoreResult : A extends { action: "file.purge" } ? CommandFilePurgeResult : A extends { action: "template.purge" } ? CommandTemplatePurgeResult : A extends { action: "template.draft" } ? CommandTemplateDraftResult : A extends { action: "template.draft.discard" } ? CommandTemplateDraftDiscardResult : A extends { action: "template.content" } ? CommandTemplateContentResult : A extends { action: "trash.empty" } ? CommandTrashEmptyResult : A extends { action: "page.follow" } ? CommandPageFollowResult : A extends { action: "page.collapseProperties" } ? CommandPageCollapsePropertiesResult : A extends { action: "database.collapseRecordProperties" } ? CommandDatabaseCollapseRecordPropertiesResult : A extends { action: "database.collapseRelated" } ? CommandDatabaseCollapseRelatedResult : A extends { action: "journal.completedMine" } ? CommandJournalCompletedMineResult : A extends { action: "sidebar.state" } ? CommandSidebarStateResult : A extends { action: "task.add" } ? CommandTaskAddResult : A extends { action: "task.target" } ? CommandTaskTargetResult : A extends { action: "tasks.unassigned" } ? CommandTasksUnassignedResult : A extends { action: "tasks.seen" } ? CommandTasksSeenResult : A extends { action: "favorite" } ? CommandFavoriteResult : A extends { action: "favorite.today" } ? CommandFavoriteTodayResult : A extends { action: "database.update" } ? CommandDatabaseUpdateResult : A extends { action: "row.create" } ? CommandRowCreateResult : A extends { action: "row.update" } ? CommandRowUpdateResult : A extends { action: "row.delete" } ? CommandRowDeleteResult : A extends { action: "whiteboard.toRecords" } ? CommandWhiteboardToRecordsResult : A extends { action: "page.tasksToDatabase" } ? CommandPageTasksToDatabaseResult : A extends { action: "page.tasksToDatabase.undo" } ? CommandPageTasksToDatabaseUndoResult : A extends { action: "rows.import" } ? CommandRowsImportResult : A extends { action: "comment.create" } ? CommandCommentCreateResult : A extends { action: "comment.resolve" } ? CommandCommentResolveResult : A extends { action: "comment.edit" } ? CommandCommentEditResult : A extends { action: "comment.delete" } ? CommandCommentDeleteResult : A extends { action: "inviteLink.create" } ? CommandInviteLinkCreateResult : A extends { action: "inviteLink.revoke" } ? CommandInviteLinkRevokeResult : A extends { action: "calendar.feed.revoke" } ? CommandCalendarFeedRevokeResult : A extends { action: "dashboard.save" } ? CommandDashboardSaveResult : A extends { action: "notebook.sheet.add" } ? CommandNotebookSheetAddResult : A extends { action: "webhook.delete" } ? CommandWebhookDeleteResult : A extends { action: "inbound.save" } ? CommandInboundSaveResult : A extends { action: "inbound.rotate" } ? CommandInboundRotateResult : A extends { action: "inbound.delete" } ? CommandInboundDeleteResult : A extends { action: "issueSync.connect" } ? CommandIssueSyncConnectResult : A extends { action: "issueSync.disconnect" } ? CommandIssueSyncDisconnectResult : A extends { action: "issueSync.map" } ? CommandIssueSyncMapResult : A extends { action: "issueSync.unmap" } ? CommandIssueSyncUnmapResult : A extends { action: "calendarSync.map" } ? CommandCalendarSyncMapResult : A extends { action: "calendarSync.unmap" } ? CommandCalendarSyncUnmapResult : A extends { action: "calendarSync.disconnect" } ? CommandCalendarSyncDisconnectResult : A extends { action: "meeting.note" } ? CommandMeetingNoteResult : A extends { action: "notification.weekly" } ? CommandNotificationWeeklyResult : A extends { action: "shortcuts.save" } ? CommandShortcutsSaveResult : A extends { action: "home.save" } ? CommandHomeSaveResult : CommandResult;
 
 // ---- Client ----
 
@@ -4202,8 +4308,65 @@ export class FlowplanClient {
   }
 
   /** Full-text search — Pages, records, comments and file contents of a workspace. In `q`, `#tag` (or `#"two words"`) keeps pages with that tag, `-#tag` leaves them out, and `name:value` compares a page property (text contains; select and multiselect equal an option; numbers and dates also `>`, `<`, `>=`, `<=`, `a..b`; checkboxes yes/no; people by name or `me`; `name:*` set, `name:-` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also `OR` (or `|`), `AND` (implicit), `NOT` or `-` before any term or group, parentheses (NOT binds tightest, then AND, then OR), `created_by:`/`creator:` and `updated_by:`/`editor:` (a name or `me`), `created:` and `updated:` (`2026-03`, `>2026-01-01`, `a..b`, `-7d`, `-2w`, `-3m`, `-1y`, `today`, `yesterday`, `this-week`, `last-week`, `this-month`, `last-month`, `this-year`, `last-year`), `type:document|database|whiteboard|record`, `in:"Space name"` and `title:`; such queries list the matching pages and records (without snippets) by last change. Answered with `Cache-Control: no-store`. (GET /api/search) */
-  async search(query: { workspace: string; q: string; kind?: "all" | "document" | "database" | "whiteboard" | "row" | "comment" | "file"; space?: string; days?: "0" | "1"; tz?: string; sort?: "relevance" | "edited" | "created" }, options?: RequestOptions): Promise<SearchResult[]> {
+  async search(query: { workspace: string; q: string; kind?: "all" | "document" | "database" | "whiteboard" | "row" | "comment" | "file"; space?: string; days?: "0" | "1"; tz?: string; sort?: "relevance" | "edited" | "created"; archived?: "0" | "1" }, options?: RequestOptions): Promise<SearchResult[]> {
     return this.json<SearchResult[]>("GET", `/api/search`, { query }, options);
+  }
+
+  /** Pages that need upkeep (content manager) — One filter at a time: `stale` – not edited for `months` months; `unowned` – no owner, or the owner left the workspace or was disabled; `overdue` – the review date has come; `archived` – archived pages (each once, with `subPages` archived with it). Journal days are left out of `stale` and `unowned`. With `space` the list of one space: its managers (workspace owners, the space's owner) see every filter, every member its archive. Without `space` the whole workspace, for its owners. Lists only pages you may read; `editable` says whether you may change one. Bulk actions: `pages.bulk` with `operation` `archive`, `unarchive`, `owner` (`ownerId`) or `review` (`reviewAt`, `everyDays`) via POST /api/command – pages you may not change are skipped and counted. Answered with `Cache-Control: no-store`. (GET /api/content) */
+  async contentManager(query: { workspace: string; space?: string; filter?: "stale" | "unowned" | "overdue" | "archived"; months?: number; offset?: number; limit?: number }, options?: RequestOptions): Promise<{
+    filter: string;
+    items: ({
+      id: string;
+      title: string;
+      icon?: string;
+      kind?: string;
+      spaceId: string;
+      path?: string[];
+      updatedAt?: string;
+      ownerId?: string | null;
+      ownerName?: string | null;
+      ownerGone?: boolean;
+      reviewAt?: string | null;
+      reviewEveryDays?: number | null;
+      verifiedAt?: string | null;
+      archivedAt?: string | null;
+      archivedBy?: string | null;
+      subPages?: number;
+      editable: boolean;
+    })[];
+    total: number;
+    /** The offset of the next page, null at the end */
+    next: number | null;
+    /** More candidates than the 5000 looked at: total is a lower bound */
+    capped?: boolean;
+  }> {
+    return this.json<{
+    filter: string;
+    items: ({
+      id: string;
+      title: string;
+      icon?: string;
+      kind?: string;
+      spaceId: string;
+      path?: string[];
+      updatedAt?: string;
+      ownerId?: string | null;
+      ownerName?: string | null;
+      ownerGone?: boolean;
+      reviewAt?: string | null;
+      reviewEveryDays?: number | null;
+      verifiedAt?: string | null;
+      archivedAt?: string | null;
+      archivedBy?: string | null;
+      subPages?: number;
+      editable: boolean;
+    })[];
+    total: number;
+    /** The offset of the next page, null at the end */
+    next: number | null;
+    /** More candidates than the 5000 looked at: total is a lower bound */
+    capped?: boolean;
+  }>("GET", `/api/content`, { query }, options);
   }
 
   /** The workspace's library — Every space shown as a library (“Show as library”, `library` of `space.update`) is a shelf; its top-level pages are the books. `personal` are your own private spaces, `shared` the team's spaces and private spaces shared with you, in the sidebar's order. A book lists its pages (its own page included), the number of chapters and its latest change; `GET /api/spaces/{spaceId}/library` has the chapters and pages. `continueReading`: per book the page you visited last, most recent first (at most 6). Only pages you may read – permissions are those of the spaces and pages (space access per person and group, “Share” of a page), there is no separate library permission; `canManage` says whether you may change who can see a shelf (`space.update`, `grant.set`). Answered with `Cache-Control: no-store`. (GET /api/library) */

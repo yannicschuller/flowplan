@@ -42,7 +42,7 @@ import { buildInfo } from "./build-info";
 import { disclosedVersion } from "./instance-disclosure";
 import { repeatSchema } from "./recurrence";
 import { settingsSchema } from "./database-settings-schema";
-import { studySettingsSchema } from "./study-schema";
+import { studyPrefsInput, studySettingsSchema } from "./study-schema";
 import { chatFormats, hookConfigSchema, noticeEvents, templatesSchema } from "./notification-templates";
 import { MAX_COMBOS, SHORTCUT_ACTIONS } from "./keymap";
 import { toRecordsInput } from "./whiteboard-ai";
@@ -110,7 +110,7 @@ export const commandActionNames = [
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder",
-  "page.create", "page.update", "page.delete", "page.restore", "page.purge", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
+  "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "record.toPage", "page.owner", "page.review", "page.aliases",
   "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.add", "task.target", "tasks.unassigned", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
@@ -137,7 +137,7 @@ export const commandActionNames = [
   "form.update", "form.submit", "survey.save",
   "sprint.setup", "sprint.create", "sprint.update", "sprint.start", "sprint.complete", "sprint.delete", "sprint.points",
   // Flashcards (docs/specs/flashcards.md, lib/study.ts).
-  "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.due", "study.stats",
+  "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.due", "study.stats",
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
   "time.start", "time.stop", "time.add", "time.delete", "ticket.reply",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest",
@@ -187,7 +187,7 @@ export const commandActions: ActionDoc[] = [
     action: "study.settings",
     summary: "Turn a database into a flashcard deck (card mapping and defaults)",
     description:
-      "Needs editor rights. `settings` is stored as the database's `settings.study`: `front` and `back` each a property (`{ field }`, text-like properties) or the record's document (`front: { document: \"above\" }` – above its first horizontal rule; `back: { document: \"all\" | \"below\" }`), optional `hint` and `extra` properties, `reverse` (a second card back → front), and the deck's defaults `newPerDay` (20), `reviewsPerDay` (200), `retention` (0.7–0.99, 0.9), `learningSteps` ([1, 10] minutes), `relearningSteps` ([10]), `maxInterval` (days), `buryNew`/`buryReviews`. `type`: `{ fixed: \"basic\" | \"cloze\" | \"typed\" | \"choice\" | \"occlusion\" }` for all records, or `{ field, map? }` – a select property whose options name the type (unmapped options by their name: \"Lückentext\"/\"Cloze\", \"Eintippen\"/\"Typed\", \"Multiple Choice\", \"Bildverdeckung\"/\"Image occlusion\"; else basic). Basic records whose sides hold clozes (`{{c1::answer::hint}}` or the editor's mark) give one cloze card per number (`sub` \"c1\" …). Image occlusion records give one card per mask or group of the pictures in their document (`<img data-occlusion>`, JSON `{ v: 1, mode: \"hide-all\" | \"hide-one\", masks: [{ id, shape: \"rect\" | \"ellipse\" | \"polygon\", x, y, w, h, points?, group?, label? }] }` in proportions 0–1; `sub` \"o:<mask id>\" or \"g:<group id>\"). `choices`: a property with the wrong options of multiple choice cards (else they come from the backs of other cards the person may see), `tags`: a tags property (preferred for those). `typedCompare`: `{ ignoreCase, ignoreAccents, ignorePunctuation }` for typed answers. `settings: null` removes the mapping; everyone's learning state rests and returns with it. Views of type `study` learn the cards their filters select.",
+      "Needs editor rights. `settings` is stored as the database's `settings.study`: `front` and `back` each a property (`{ field }`, text-like properties) or the record's document (`front: { document: \"above\" }` – above its first horizontal rule; `back: { document: \"all\" | \"below\" }`), optional `hint` and `extra` properties, `reverse` (a second card back → front), and the deck's defaults `newPerDay` (20), `reviewsPerDay` (200), `retention` (0.7–0.99, 0.9), `learningSteps` ([1, 10] minutes), `relearningSteps` ([10]), `maxInterval` (days), `buryNew`/`buryReviews`, `leechThreshold` (lapses that make a card a leech, 8; 0 off) and `leechAction` (`tag`: only marked, or `suspend`: marked and suspended). `type`: `{ fixed: \"basic\" | \"cloze\" | \"typed\" | \"choice\" | \"occlusion\" }` for all records, or `{ field, map? }` – a select property whose options name the type (unmapped options by their name: \"Lückentext\"/\"Cloze\", \"Eintippen\"/\"Typed\", \"Multiple Choice\", \"Bildverdeckung\"/\"Image occlusion\"; else basic). Basic records whose sides hold clozes (`{{c1::answer::hint}}` or the editor's mark) give one cloze card per number (`sub` \"c1\" …). Image occlusion records give one card per mask or group of the pictures in their document (`<img data-occlusion>`, JSON `{ v: 1, mode: \"hide-all\" | \"hide-one\", masks: [{ id, shape: \"rect\" | \"ellipse\" | \"polygon\", x, y, w, h, points?, group?, label? }] }` in proportions 0–1; `sub` \"o:<mask id>\" or \"g:<group id>\"). `choices`: a property with the wrong options of multiple choice cards (else they come from the backs of other cards the person may see), `tags`: a tags property (preferred for those). `typedCompare`: `{ ignoreCase, ignoreAccents, ignorePunctuation }` for typed answers. `settings: null` removes the mapping; everyone's learning state rests and returns with it. Views of type `study` learn the cards their filters select.",
     input: z.object({ action: z.literal("study.settings"), pageId: uuid, settings: studySettingsSchema.nullable() }),
     result: z.object({ settings: studySettingsSchema.nullable() }),
   },
@@ -270,7 +270,8 @@ export const commandActions: ActionDoc[] = [
   {
     action: "study.prefs",
     summary: "Your own limits and retention for a deck; study more today",
-    description: "Read access is enough. `newPerDay`, `reviewsPerDay`, `retention` override the deck's defaults for you (`null`: the deck's again). `more: { new?, review? }` adds to today's limits only (\"Study more today\"); it lapses with the study day.",
+    description:
+      "Read access is enough. `newPerDay`, `reviewsPerDay`, `retention` override the deck's defaults for you (`null`: the deck's again). `options` overrides the deck options for you – `learningSteps`, `relearningSteps` (minutes), `maxInterval` (days), `buryNew`, `buryReviews`, `leechThreshold`, `leechAction` – each `null` for the deck's again, a missing key stays. `more: { new?, review? }` adds to today's limits only (\"Study more today\"); it lapses with the study day. The answer (like study.queue) has `options` (what applies to you), `prefs.options` (your own) and `deckDefaults.options` (the deck's).",
     input: z.object({
       action: z.literal("study.prefs"),
       pageId: uuid,
@@ -278,8 +279,50 @@ export const commandActions: ActionDoc[] = [
       newPerDay: z.number().int().min(0).max(9999).nullable().optional(),
       reviewsPerDay: z.number().int().min(0).max(99999).nullable().optional(),
       retention: z.number().min(0.7).max(0.99).nullable().optional(),
+      options: studyPrefsInput.shape.options,
       more: z.object({ new: z.number().int().min(0).optional(), review: z.number().int().min(0).optional() }).optional(),
     }),
+    result: z.object({}).passthrough(),
+  },
+  {
+    action: "study.cards",
+    summary: "The cards of a deck with your own learning state",
+    description:
+      "Read access is enough; your own state only. Every card you may study in the deck (with `viewId` the view's filters), suspended ones too, at most 5,000 (`truncated`): `rowId`, `sub`, `kind`, `front` and `back` as plain text (up to 160 characters), `state` (new, learning, review, relearning), `due` (a study day for a card in review, else ms; null for a new card), `interval` (days until due), `stability`, `difficulty`, `reps`, `lapses`, `suspended`, `buried` (until the next study day), `flag` (0 none, 1 red, 2 orange, 3 green, 4 blue) and `leech`.",
+    input: z.object({ action: z.literal("study.cards"), pageId: uuid, viewId: z.string().max(100).optional(), zone: z.string().max(100).optional() }),
+    result: z.object({ pageId: uuid, day: z.string(), zone: z.string(), total: z.number(), truncated: z.boolean(), cards: z.array(z.object({}).passthrough()) }).passthrough(),
+  },
+  {
+    action: "study.card",
+    summary: "Suspend, bury, flag, reset or reschedule your cards",
+    description:
+      "Read access is enough: it changes only your own learning state, never the record. `op` on up to 500 `cards`: `suspend`/`unsuspend` (a suspended card never comes), `bury`/`unbury` (the card waits until the next study day in your zone – 04:00 local), `flag` with `flag` 0–4 (0 removes it), `reset` (the card is new again; its log stays for the statistics), `due` with `due: { days }` (0 today) or `due: { date: 'YYYY-MM-DD' }` (a study day, today or later; a card in learning becomes a card in review; new cards are skipped). Cards it does not change are counted in `skipped`. Answers the deck's overview like study.queue (limit 0) and `action` (`id` for study.card.undo – null when nothing changed –, `op`, `changed`, `skipped`).",
+    input: z.object({
+      action: z.literal("study.card"),
+      pageId: uuid,
+      op: z.enum(["suspend", "unsuspend", "bury", "unbury", "flag", "reset", "due"]),
+      cards: z.array(z.object({ rowId: uuid, sub: z.string().max(40) })).min(1).max(500),
+      flag: z.number().int().min(0).max(4).optional(),
+      due: z.union([z.object({ days: z.number().int().min(0).max(36500) }), z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })]).optional(),
+      zone: z.string().max(100).optional(),
+      viewId: z.string().max(100).optional(),
+    }),
+    result: z.object({}).passthrough(),
+  },
+  {
+    action: "study.card.undo",
+    summary: "Undo a card action",
+    description:
+      "Takes back one study.card action (its `action.id`) on all its cards, within 24 hours: suspensions, burials and flags return to what they were; a reset or due date gives the card its state before – or, when it was rated since, the state its log gives without the change. Answers the deck's overview and the `cards` changed.",
+    input: z.object({ action: z.literal("study.card.undo"), pageId: uuid, id: uuid, zone: z.string().max(100).optional(), viewId: z.string().max(100).optional() }),
+    result: z.object({}).passthrough(),
+  },
+  {
+    action: "study.info",
+    summary: "The information and history of one of your cards",
+    description:
+      "Read access is enough; your own state only. The card's `front` and `back` (plain text), `added`, `state`, `memory`, `due`, `interval` (days), `retrievability` (now, for a card in review), `suspended`, `buried`, `flag`, `leech`, its `reviews` (newest first, undone ones left out: `at`, `day`, `rating` 1–4, `stateBefore`, `interval` in days, `stability`, `difficulty`, `durationMs`, `source`) and the manual changes (`events`: `kind` suspend, unsuspend, bury, unbury, flag, reset, due, leech; `at`; `value`).",
+    input: z.object({ action: z.literal("study.info"), pageId: uuid, rowId: uuid, sub: z.string().max(40), zone: z.string().max(100).optional() }),
     result: z.object({}).passthrough(),
   },
   {
@@ -724,7 +767,7 @@ export const commandActions: ActionDoc[] = [
     action: "page.review",
     summary: "Plan, change or complete the review of a page",
     description:
-      "Needs editor rights. `reviewAt` is the next review date, `everyDays` repeats it; an interval without a date starts from today. `done: true` marks the page as reviewed: the date moves to today plus the interval, a one-off date is cleared. `null` removes a value.",
+      "Needs editor rights. `reviewAt` is the next review date, `everyDays` repeats it; an interval without a date starts from today. `done: true` marks the page as reviewed: the date moves to today plus the interval, a one-off date is cleared. Marked by the page's owner, the review also verifies the page (`verified` is the day; readers see \"Verified until\" the next review date); marked by someone else, or with a changed date, the page is no longer verified. `null` removes a value.",
     input: z.object({
       action: z.literal("page.review"),
       pageId: uuid,
@@ -732,7 +775,7 @@ export const commandActions: ActionDoc[] = [
       everyDays: z.number().int().min(1).max(3650).nullable().optional(),
       done: z.literal(true).optional(),
     }),
-    result: z.object({ ok: z.literal(true), reviewAt: z.string().nullable(), everyDays: z.number().nullable() }),
+    result: z.object({ ok: z.literal(true), reviewAt: z.string().nullable(), everyDays: z.number().nullable(), verified: z.string().nullable() }),
   },
   {
     action: "page.aliases",
@@ -970,6 +1013,22 @@ export const commandActions: ActionDoc[] = [
     summary: "Move a page and its sub-pages to the trash",
     input: z.object({ action: z.literal("page.delete"), pageId: uuid }),
     result: okResult,
+  },
+  {
+    action: "page.archive",
+    summary: "Archive a page and its sub-pages",
+    description:
+      "Needs editor rights on the page and every sub-page (as moving or deleting it; a locked page too). Archived pages leave the page tree, the default search (`archived=1` includes them), the quick search, My tasks, the graph, related pages and the AI's context, but stay readable and linkable. Not the trash: nothing is deleted after a while. The pages archived together share `archivedAt`. 409 when it is archived already.",
+    input: z.object({ action: z.literal("page.archive"), pageId: uuid }),
+    result: z.object({ ok: z.literal(true), archived: z.array(uuid), archivedAt: z.string() }),
+  },
+  {
+    action: "page.unarchive",
+    summary: "Restore an archived page",
+    description:
+      "Needs editor rights on the page and the sub-pages archived with it, which come back with it (sub-pages archived on their own before stay archived). The page goes back where it was, or to the top of its space when the parent is gone meanwhile (in the trash, archived, or a record no longer there). 409 when it is not archived.",
+    input: z.object({ action: z.literal("page.unarchive"), pageId: uuid }),
+    result: z.object({ ok: z.literal(true), restored: z.array(uuid) }),
   },
   {
     action: "page.restore",
@@ -2342,7 +2401,8 @@ const operations: { path: string; method: "get" | "post"; op: Op }[] = [
   { path: "/api/metrics", method: "get", op: { id: "metrics", tag: "Instance", summary: "Prometheus metrics", description: "Only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token. 404 when metrics are off.", security: "metrics", ok: { content: "text/plain", description: "Prometheus text format" }, errors: [401, 404] } },
   // Workspace
   { path: "/api/bootstrap", method: "get", op: { id: "bootstrap", tag: "Workspace", summary: "Workspaces, spaces, pages and members", description: "Without `workspace` the first workspace. Start here to find IDs.", params: [q("workspace", "Workspace ID (default: the first)", { type: "string", format: "uuid" })], ok: { schema: ref("Bootstrap"), description: "The workspace" }, errors: [401, 404] } },
-  { path: "/api/search", method: "get", op: { id: "search", tag: "Workspace", summary: "Full-text search", description: `Pages, records, comments and file contents of a workspace. In \`q\`, \`#tag\` (or \`#"two words"\`) keeps pages with that tag, \`-#tag\` leaves them out, and \`name:value\` compares a page property (text contains; select and multiselect equal an option; numbers and dates also \`>\`, \`<\`, \`>=\`, \`<=\`, \`a..b\`; checkboxes yes/no; people by name or \`me\`; \`name:*\` set, \`name:-\` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also \`OR\` (or \`|\`), \`AND\` (implicit), \`NOT\` or \`-\` before any term or group, parentheses (NOT binds tightest, then AND, then OR), \`created_by:\`/\`creator:\` and \`updated_by:\`/\`editor:\` (a name or \`me\`), \`created:\` and \`updated:\` (\`2026-03\`, \`>2026-01-01\`, \`a..b\`, \`-7d\`, \`-2w\`, \`-3m\`, \`-1y\`, \`today\`, \`yesterday\`, \`this-week\`, \`last-week\`, \`this-month\`, \`last-month\`, \`this-year\`, \`last-year\`), \`type:document|database|whiteboard|record\`, \`in:\"Space name\"\` and \`title:\`; such queries list the matching pages and records (without snippets) by last change. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true), q("kind", "Only this kind", { type: "string", enum: ["all", "document", "database", "whiteboard", "row", "comment", "file"], default: "all" }), q("space", "Only in this space", { type: "string", format: "uuid" }), q("days", "0: leave out journal days (they are ranked after other pages otherwise)", { type: "string", enum: ["0", "1"] }), q("tz", "IANA time zone for relative dates such as created:today (default UTC)"), q("sort", "`relevance`: the best match – text relevance (exact and prefix title matches first) plus your own visits, recent edits and favourites; `edited`/`created`: newest first", { type: "string", enum: ["relevance", "edited", "created"], default: "relevance" })], ok: { schema: { type: "array", items: ref("SearchResult") }, description: "Matches" }, errors: [400, 401, 403] } },
+  { path: "/api/search", method: "get", op: { id: "search", tag: "Workspace", summary: "Full-text search", description: `Pages, records, comments and file contents of a workspace. In \`q\`, \`#tag\` (or \`#"two words"\`) keeps pages with that tag, \`-#tag\` leaves them out, and \`name:value\` compares a page property (text contains; select and multiselect equal an option; numbers and dates also \`>\`, \`<\`, \`>=\`, \`<=\`, \`a..b\`; checkboxes yes/no; people by name or \`me\`; \`name:*\` set, \`name:-\` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also \`OR\` (or \`|\`), \`AND\` (implicit), \`NOT\` or \`-\` before any term or group, parentheses (NOT binds tightest, then AND, then OR), \`created_by:\`/\`creator:\` and \`updated_by:\`/\`editor:\` (a name or \`me\`), \`created:\` and \`updated:\` (\`2026-03\`, \`>2026-01-01\`, \`a..b\`, \`-7d\`, \`-2w\`, \`-3m\`, \`-1y\`, \`today\`, \`yesterday\`, \`this-week\`, \`last-week\`, \`this-month\`, \`last-month\`, \`this-year\`, \`last-year\`), \`type:document|database|whiteboard|record\`, \`in:\"Space name\"\` and \`title:\`; such queries list the matching pages and records (without snippets) by last change. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true), q("kind", "Only this kind", { type: "string", enum: ["all", "document", "database", "whiteboard", "row", "comment", "file"], default: "all" }), q("space", "Only in this space", { type: "string", format: "uuid" }), q("days", "0: leave out journal days (they are ranked after other pages otherwise)", { type: "string", enum: ["0", "1"] }), q("tz", "IANA time zone for relative dates such as created:today (default UTC)"), q("sort", "`relevance`: the best match – text relevance (exact and prefix title matches first) plus your own visits, recent edits and favourites; `edited`/`created`: newest first", { type: "string", enum: ["relevance", "edited", "created"], default: "relevance" }), q("archived", "1: include archived pages (left out by default)", { type: "string", enum: ["0", "1"] })], ok: { schema: { type: "array", items: ref("SearchResult") }, description: "Matches" }, errors: [400, 401, 403] } },
+  { path: "/api/content", method: "get", op: { id: "contentManager", tag: "Workspace", summary: "Pages that need upkeep (content manager)", description: `One filter at a time: \`stale\` – not edited for \`months\` months; \`unowned\` – no owner, or the owner left the workspace or was disabled; \`overdue\` – the review date has come; \`archived\` – archived pages (each once, with \`subPages\` archived with it). Journal days are left out of \`stale\` and \`unowned\`. With \`space\` the list of one space: its managers (workspace owners, the space's owner) see every filter, every member its archive. Without \`space\` the whole workspace, for its owners. Lists only pages you may read; \`editable\` says whether you may change one. Bulk actions: \`pages.bulk\` with \`operation\` \`archive\`, \`unarchive\`, \`owner\` (\`ownerId\`) or \`review\` (\`reviewAt\`, \`everyDays\`) via POST /api/command – pages you may not change are skipped and counted. ${noStore}`, params: [workspace, q("space", "Only this space", { type: "string", format: "uuid" }), q("filter", "Which pages", { type: "string", enum: ["stale", "unowned", "overdue", "archived"], default: "stale" }), q("months", "For `stale`: not edited for this many months (1–120)", { type: "integer", default: 6 }), q("offset", "Skip this many (pagination)", { type: "integer", default: 0 }), q("limit", "At most this many (1–200)", { type: "integer", default: 50 })], ok: { schema: { type: "object", properties: { filter: { type: "string" }, items: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, icon: { type: "string" }, kind: { type: "string" }, spaceId: { type: "string" }, path: { type: "array", items: { type: "string" } }, updatedAt: { type: "string" }, ownerId: { type: ["string", "null"] }, ownerName: { type: ["string", "null"] }, ownerGone: { type: "boolean" }, reviewAt: { type: ["string", "null"] }, reviewEveryDays: { type: ["integer", "null"] }, verifiedAt: { type: ["string", "null"] }, archivedAt: { type: ["string", "null"] }, archivedBy: { type: ["string", "null"] }, subPages: { type: "integer" }, editable: { type: "boolean" } }, required: ["id", "title", "spaceId", "editable"] } }, total: { type: "integer" }, next: { type: ["integer", "null"], description: "The offset of the next page, null at the end" }, capped: { type: "boolean", description: "More candidates than the 5000 looked at: total is a lower bound" } }, required: ["filter", "items", "total", "next"] }, description: "The pages of this filter" }, errors: [400, 401, 403, 404] } },
   { path: "/api/library", method: "get", op: { id: "library", tag: "Workspace", summary: "The workspace's library", description: `Every space shown as a library (“Show as library”, \`library\` of \`space.update\`) is a shelf; its top-level pages are the books. \`personal\` are your own private spaces, \`shared\` the team's spaces and private spaces shared with you, in the sidebar's order. A book lists its pages (its own page included), the number of chapters and its latest change; \`GET /api/spaces/{spaceId}/library\` has the chapters and pages. \`continueReading\`: per book the page you visited last, most recent first (at most 6). Only pages you may read – permissions are those of the spaces and pages (space access per person and group, “Share” of a page), there is no separate library permission; \`canManage\` says whether you may change who can see a shelf (\`space.update\`, \`grant.set\`). ${noStore}`, params: [workspace], ok: { schema: ref("LibraryOverview"), description: "Shelves with their books" }, errors: [401, 403] } },
   { path: "/api/library/search", method: "get", op: { id: "librarySearch", tag: "Workspace", summary: "Search the library", description: `Searches all shelves at once and groups the hits by level: \`shelves\` (space names), \`books\` and \`chapters\` (titles of top-level pages and their sub-pages) and \`pages\` – titles further down, then text, records, comments and files of any page of a book, with a snippet (matches between U+0002 and U+0003). Titles match the words of \`q\` (whole and leading matches first, then the tree's order); the content comes from the full-text search (\`GET /api/search\`, same query language, journal days left out) limited to the shelves. \`path\` leads from the shelf down to the hit's parent (for a record, comment or file: to its page). At most 50 hits per group; \`total\` counts them all. Same permissions as the search. ${noStore}`, params: [workspace, q("q", "Search words and filters", { type: "string" }, true), q("tz", "IANA time zone for relative dates such as created:today (default UTC)")], ok: { schema: ref("LibrarySearch"), description: "Hits grouped by level" }, errors: [400, 401, 403] } },
   { path: "/api/spaces/{spaceId}/library", method: "get", op: { id: "spaceLibrary", tag: "Workspace", summary: "A space as a library", description: `The space's top-level pages as books, their sub-pages as chapters and the chapters' sub-pages as pages, in the order of the page tree – only pages you may read (journals behind a PIN not entered, encrypted spaces and journal days left out). \`pages\` counts a book's pages including the book's own page, \`below\` the pages under a chapter or page, \`updatedAt\` of a book is the latest change in it. \`space.library\` says whether the space is shown as a library (“Show as library” in the space's settings; \`library\` of \`space.update\`); the answer is the same either way. ${noStore}`, params: [p("spaceId", "Space ID")], ok: { schema: ref("Library"), description: "Books with chapters and pages" }, errors: [401, 403, 404] } },

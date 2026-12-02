@@ -58,6 +58,7 @@ import { Footnote } from "./footnotes";
 import { BlockDirectionExtension } from "./text-direction";
 import { BlockColorAttribute } from "./block-colors";
 import { ListTidy, TabStaysInText } from "./list-tidy";
+import { LISTS, MAX_INDENT, NO_INDENT_IN, indentableList, shiftList } from "./list-indent";
 import { calloutColor, calloutIcon } from "./callout-types";
 import { blockFigcaption, captionAttribute, captionText } from "./block-captions";
 import { Tab, Tabs } from "./tabs-block";
@@ -817,8 +818,9 @@ export const Spoiler = Mark.create({
 });
 // Indenting paragraphs and headings with Tab / Shift+Tab (lists, tasks,
 // tables and code keep their own Tab). Backspace at the start of an indented
-// line first moves it back out.
-export const MAX_INDENT = 8;
+// line first moves it back out. A list or task list takes the same indent as
+// a whole where its item cannot nest (lib/list-indent.ts).
+export { MAX_INDENT };
 export const Indent = Extension.create({
   name: "indent",
   // Before the default Backspace; inside lists, tables and code the
@@ -827,12 +829,16 @@ export const Indent = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ["paragraph", "heading"],
+        types: ["paragraph", "heading", ...LISTS],
         attributes: {
           indent: {
             default: 0,
+            // A list within an item or a cell is a level of its own there
+            // (as the plugin below has it in the editor).
             parseHTML: (element) =>
-              Math.min(MAX_INDENT, Math.max(0, Number(element.getAttribute("data-indent")) || 0)),
+              /^(UL|OL)$/i.test(element.tagName) && element.parentElement?.closest("li, td, th")
+                ? 0
+                : Math.min(MAX_INDENT, Math.max(0, Number(element.getAttribute("data-indent")) || 0)),
             renderHTML: (attributes) =>
               attributes.indent ? { "data-indent": attributes.indent } : {},
           },
@@ -840,9 +846,9 @@ export const Indent = Extension.create({
       },
     ];
   },
-  // Lists, tasks and tables indent by nesting: a paragraph that ends up
-  // inside one (Enter after an indented line, "- " at its start, pasting)
-  // drops its own indent, or the item would be indented twice.
+  // Lists, tasks and tables indent by nesting: a paragraph or a list that
+  // ends up inside one (Enter after an indented line, "- " at its start,
+  // pasting) drops its own indent, or the item would be indented twice.
   addProseMirrorPlugins() {
     return [
       new Plugin({
@@ -868,10 +874,10 @@ export const Indent = Extension.create({
           const size = state.doc.content.size;
           for (const [from, to] of ranges)
             state.doc.nodesBetween(Math.max(0, from - 1), Math.min(size, to + 1), (node, pos, parent) => {
-              if (!node.isTextblock) return true;
-              if (node.attrs.indent && parent && ["listItem", "taskItem", "tableCell", "tableHeader"].includes(parent.type.name))
+              const indented = node.isTextblock || LISTS.includes(node.type.name);
+              if (indented && node.attrs.indent && parent && NO_INDENT_IN.includes(parent.type.name))
                 tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent: 0 });
-              return false;
+              return !node.isTextblock;
             });
           return tr.docChanged ? tr : null;
         },
@@ -886,6 +892,8 @@ export const Indent = Extension.create({
         this.editor.view as unknown as { domObserver?: { flush?: () => void } }
       ).domObserver?.flush?.();
     const shift = (by: number) => () => {
+      // Read-only text moves nothing: Tab goes on to the next control.
+      if (!this.editor.isEditable) return false;
       syncSelection();
       const { state, view } = this.editor;
       const { from, to, $from } = state.selection;
@@ -899,14 +907,23 @@ export const Indent = Extension.create({
         view.dispatch(nested.scrollIntoView());
         return true;
       }
+      // A list or task item that cannot nest: its whole list moves (and
+      // back out first on Shift+Tab, lib/list-indent.ts).
+      const list = shiftList(state, by < 0);
+      if (list) {
+        view.dispatch(list.scrollIntoView());
+        return true;
+      }
       // Inside lists, tasks, tables and code the other handlers decide.
       for (let d = $from.depth; d > 0; d--)
         if (["listItem", "taskItem", "tableCell", "tableHeader"].includes($from.node(d).type.name))
           return false;
       if ($from.parent.type.name === "codeBlock") return false;
       const tr = state.tr;
-      state.doc.nodesBetween(from, to, (node, pos) => {
-        if (node.type.name !== "paragraph" && node.type.name !== "heading") return true;
+      state.doc.nodesBetween(from, to, (node, pos, parent) => {
+        // A selection from text into a list moves the list as a block.
+        const list = indentableList(node, parent);
+        if (!list && node.type.name !== "paragraph" && node.type.name !== "heading") return true;
         const indent = Math.min(MAX_INDENT, Math.max(0, (node.attrs.indent || 0) + by));
         if (indent !== (node.attrs.indent || 0))
           tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent });

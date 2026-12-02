@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 147;
+export const SCHEMA_VERSION = 149;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1735,6 +1735,13 @@ function migrate(d: DatabaseSync) {
   // Schema 147 – a journal as the target of "Aufgabe hinzufügen" in My
   // tasks (#803, lib/my-task-target.ts).
   migrateMyTaskTargetKind(d);
+  // Schema 148 – archived and verified pages (#806, lib/page-archive.ts,
+  // lib/page-review.ts).
+  migratePageArchive(d);
+  // Schema 149 – card actions and deck options of flashcards (#811,
+  // lib/study-cards.ts): flags and leeches per person, the log of manual
+  // changes (bury, suspend, reset, due date) and own deck options.
+  migrateCardActions(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1756,6 +1763,23 @@ function migrateErrorDigest(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS error_digest_state(signature TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,last_digest_at INTEGER,reported_at INTEGER,issue_url TEXT,muted_until INTEGER);
     CREATE INDEX IF NOT EXISTS error_digest_state_last ON error_digest_state(last_seen);`);
 }
+// Schema 148 – pages.archived_at/archived_by (#806, lib/page-archive.ts):
+// a page taken out of the tree, the default search and the AI context but
+// kept readable and linkable – a page with its sub-pages share one
+// archived_at, so restoring brings them back together (as the trash does
+// with deleted_at). No retention: nothing is ever deleted for being
+// archived. pages.verified_at/verified_by (lib/page-review.ts): the day the
+// owner confirmed a review ("Als geprüft markieren"); readers see "Geprüft
+// bis <review_at>" until the review date passes. An older version would
+// show archived pages in its tree, hence the number.
+function migratePageArchive(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("archived_at")) d.exec("ALTER TABLE pages ADD COLUMN archived_at TEXT");
+  if (!columns.includes("archived_by")) d.exec("ALTER TABLE pages ADD COLUMN archived_by TEXT");
+  if (!columns.includes("verified_at")) d.exec("ALTER TABLE pages ADD COLUMN verified_at TEXT");
+  if (!columns.includes("verified_by")) d.exec("ALTER TABLE pages ADD COLUMN verified_by TEXT");
+  d.exec("CREATE INDEX IF NOT EXISTS pages_archived ON pages(workspace_id,archived_at) WHERE archived_at IS NOT NULL");
+}
 // Schema 147 – my_task_targets.kind (#803, lib/my-task-target.ts): what
 // database_id names – 'database' (every row before, #457) or 'journal':
 // "Aufgabe hinzufügen" in My tasks then writes into today's day of that
@@ -1763,6 +1787,30 @@ function migrateErrorDigest(d: DatabaseSync) {
 // CASCADE works for both: a journal purged from the trash takes the choice
 // with it). An older version would take a journal for a database that no
 // longer qualifies and fall back to the own page, hence the number.
+// Schema 149 – card actions of flashcards (#811, lib/study-cards.ts):
+// - card_states.flag (0 none, 1–4 a colour) and card_states.leech (marked a
+//   leech after too many lapses) – per person, like the whole state. A new
+//   card with a flag, a burial or the leech mark has a row of state 0, as a
+//   suspended new card has (schema 105).
+// - card_events: the person's manual changes of a card – suspend, bury,
+//   flag, reset ("forget"), due date, leech – each with the state before it
+//   (`before`, JSON) so it can be undone, grouped by `batch` (one action on
+//   many cards is undone at once). A reset or due date is part of the
+//   card's fold (lib/study-actions.ts foldCard), so replaying the log keeps
+//   it. Never read for anyone but the person.
+// - study_prefs.options: the person's own deck options (learning and
+//   relearning steps, maximum interval, burying siblings, leeches) as JSON;
+//   a missing key keeps the deck's.
+function migrateCardActions(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(card_states)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("flag")) d.exec("ALTER TABLE card_states ADD COLUMN flag INTEGER NOT NULL DEFAULT 0");
+  if (!columns.includes("leech")) d.exec("ALTER TABLE card_states ADD COLUMN leech INTEGER NOT NULL DEFAULT 0");
+  if (!(d.prepare("PRAGMA table_info(study_prefs)").all() as { name: string }[]).some((c) => c.name === "options")) d.exec("ALTER TABLE study_prefs ADD COLUMN options TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS card_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT NOT NULL,row_id TEXT NOT NULL,sub TEXT NOT NULL,batch TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('suspend','unsuspend','bury','unbury','flag','reset','due','leech')),value TEXT,before TEXT NOT NULL,at INTEGER NOT NULL,day TEXT NOT NULL,undone_at INTEGER);
+    CREATE INDEX IF NOT EXISTS card_events_card ON card_events(user_id,row_id,sub,at);
+    CREATE INDEX IF NOT EXISTS card_events_batch ON card_events(batch);
+    CREATE INDEX IF NOT EXISTS card_events_workspace ON card_events(workspace_id);`);
+}
 function migrateMyTaskTargetKind(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(my_task_targets)").all() as { name: string }[]).some((c) => c.name === "kind"))
     d.exec("ALTER TABLE my_task_targets ADD COLUMN kind TEXT NOT NULL DEFAULT 'database'");

@@ -55,7 +55,7 @@ test("without any provider and with the server's AI off, the light features may 
   const status = await aiStatus(ben, wid, visible);
   assert.equal(status.enabled, false);
   assert.equal(status.features.write.ok, false);
-  assert.deepEqual(status.device, { mode: "prefer", features: { write: true, summarize: true }, excludedPages: [] });
+  assert.deepEqual(status.device, { mode: "prefer", features: { write: true, summarize: true, titles: true }, excludedPages: [] });
   // The server's AI is not opened by it.
   assert.deepEqual(await resolveAi(ben, "write", { workspaceId: wid }), { ok: false, reason: "off" });
   // Heavy features never on the device.
@@ -86,9 +86,9 @@ test("the administration switches it off for the instance, the feature switches 
   assert.equal(await deviceGate(ben, "write", { workspaceId: wid }), "off");
   await setAi({ device: true });
   await setAi({ features: { summarize: false } });
-  assert.deepEqual((await device(ben))?.features, { write: true, summarize: false });
+  assert.deepEqual((await device(ben))?.features, { write: true, summarize: false, titles: true });
   await setAi({ features: { summarize: true, write: false } });
-  assert.deepEqual((await device(ben))?.features, { write: false, summarize: true });
+  assert.deepEqual((await device(ben))?.features, { write: false, summarize: true, titles: false });
   await setAi({ features: { write: true } });
   // Only selected people.
   await setAi({ access: "selected" });
@@ -119,7 +119,7 @@ test("each person switches it off, or wants it only without server AI", async ()
   await command(ben, { action: "ai.settings", enabled: true });
   // One feature off.
   await command(ben, { action: "ai.settings", features: { write: false } });
-  assert.deepEqual((await device(ben))?.features, { write: false, summarize: true });
+  assert.deepEqual((await device(ben))?.features, { write: false, summarize: true, titles: false });
   await command(ben, { action: "ai.settings", features: { write: true } });
   await assert.rejects(async () => await command(ben, { action: "ai.settings", device: "always" }));
   assert.equal((await userAiSettings(ben.id)).device, "prefer");
@@ -131,7 +131,7 @@ test("never with an API token; in the demo with the defaults (nothing reaches th
   assert.equal(await device(viaToken), null);
   const demo = { ...(await person("Demo")), demo: true };
   await run("INSERT INTO members VALUES(?,?,?)", wid, demo.id, "editor");
-  assert.deepEqual((await device(demo))?.features, { write: true, summarize: true });
+  assert.deepEqual((await device(demo))?.features, { write: true, summarize: true, titles: true });
   assert.deepEqual(await resolveAi(demo, "write"), { ok: false, reason: "demo" });
   await assert.rejects(async () => await command(demo, { action: "ai.settings", device: "off" }), /Demo/);
 });

@@ -56,10 +56,10 @@ const WORDS = ["one", "two", "deep", "taskA", "taskB", "plain", "title", "deepes
 test("the check says exactly when Tab / Shift+Tab move something, at every kind of block", () => {
   const expected: Record<string, [boolean, boolean]> = {
     // [indent, outdent]
-    one: [false, true], // the first item cannot sink; a top-level item lifts out of its list
+    one: [true, true], // the first item cannot sink: its whole list moves in; a top-level item lifts out of its list
     two: [true, true],
-    deep: [false, true],
-    taskA: [false, true],
+    deep: [false, true], // first of a sub-list: a level of its outer list, which does not move
+    taskA: [true, true],
     taskB: [true, true],
     plain: [true, false],
     title: [true, false],
@@ -116,7 +116,7 @@ test("chosen blocks: the check covers their text, as Tab on chosen blocks does",
   const editor = editorWith("<ul><li><p>a</p></li><li><p>b</p></li><li><p>c</p></li></ul><pre><code>x</code></pre><p>p</p>");
   const blocks = documentBlocks(editor.state.doc);
   const pos = (text: string) => blocks.find((b) => b.node.firstChild?.textContent === text && b.node.type.name === "listItem")!.pos;
-  assert.equal(canShiftBlocks(editor.state, [pos("a")], false), false, "the first item cannot sink");
+  assert.equal(canShiftBlocks(editor.state, [pos("a")], false), true, "the first item cannot sink: its list moves in");
   assert.equal(canShiftBlocks(editor.state, [pos("b"), pos("c")], false), true);
   assert.equal(canShiftBlocks(editor.state, [pos("a"), pos("b")], true), true, "top-level items lift out of the list");
   const code = blocks.find((b) => b.node.type.name === "codeBlock")!.pos;
@@ -135,5 +135,103 @@ test("chosen blocks are found again where the keys moved them", () => {
   assert.ok(after.every((pos) => editor.state.doc.resolve(pos).depth === 3), "one level deeper");
   const back = followBlocks(editor, after, () => pressTab(editor.view, true));
   assert.deepEqual(back, [item("b"), item("c")]);
+  editor.destroy();
+});
+
+// The list a word is in, with its indent.
+function listOf(editor: InstanceType<typeof Editor>, word: string) {
+  const $pos = editor.state.doc.resolve(at(editor.state.doc, word));
+  for (let d = $pos.depth; d > 0; d--)
+    if (["bulletList", "orderedList", "taskList"].includes($pos.node(d).type.name)) return { node: $pos.node(d), depth: d };
+  throw new Error(`no list around ${word}`);
+}
+
+test("Tab on an item that cannot nest moves its whole list in from the margin, Shift+Tab back", () => {
+  for (const html of [
+    "<ul><li><p>first</p></li><li><p>second</p></li></ul>",
+    "<ol><li><p>first</p></li><li><p>second</p></li></ol>",
+    '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>first</p></li><li data-type="taskItem" data-checked="false"><p>second</p></li></ul>',
+  ]) {
+    const editor = editorWith(html);
+    editor.commands.setTextSelection(at(editor.state.doc, "first", 2));
+    assert.ok(canShiftText(editor.state, false));
+    assert.ok(pressTab(editor.view, false));
+    assert.equal(listOf(editor, "first").node.attrs.indent, 1, html);
+    assert.equal(listOf(editor, "first").node.childCount, 2, "the items stay together");
+    assert.equal(editor.state.selection.from, at(editor.state.doc, "first", 2), "the caret stays");
+    assert.match(editor.getHTML(), /<(ul|ol)[^>]*data-indent="1"/);
+    // The second item still nests under the first.
+    editor.commands.setTextSelection(at(editor.state.doc, "second"));
+    pressTab(editor.view, false);
+    assert.equal(listOf(editor, "second").depth, 3, "nested under first");
+    assert.equal(listOf(editor, "first").node.attrs.indent, 1);
+    // A nested item lifts a level; the list keeps its indent.
+    pressTab(editor.view, true);
+    assert.equal(listOf(editor, "second").depth, 1);
+    assert.equal(listOf(editor, "first").node.attrs.indent, 1);
+    // Shift+Tab on any item of the indented list moves the list back out first …
+    pressTab(editor.view, true);
+    assert.equal(listOf(editor, "second").node.attrs.indent, 0);
+    assert.equal(listOf(editor, "second").node.childCount, 2);
+    // … then the item lifts out into text as before.
+    editor.commands.setTextSelection(at(editor.state.doc, "first"));
+    assert.ok(canShiftText(editor.state, true));
+    pressTab(editor.view, true);
+    assert.equal(editor.state.doc.firstChild?.type.name, "paragraph");
+    editor.destroy();
+  }
+});
+
+test("a list moves in up to the deepest indent, a single item too", () => {
+  const editor = editorWith("<ul><li><p>only</p></li></ul>");
+  editor.commands.setTextSelection(at(editor.state.doc, "only"));
+  for (let i = 0; i < 12; i++) pressTab(editor.view, false);
+  assert.equal(listOf(editor, "only").node.attrs.indent, 8);
+  assert.ok(!canShiftText(editor.state, false), "greyed out at the deepest indent");
+  assert.ok(canShiftText(editor.state, true));
+  editor.destroy();
+});
+
+test("a selection from the first item, from text into a list, and nested lists", () => {
+  const editor = editorWith("<p>intro</p><ul><li><p>xa</p></li><li><p>yb</p><ul><li><p>sub</p></li></ul></li></ul>");
+  // From the first item over the second: the items cannot nest, the list moves.
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at(editor.state.doc, "xa"), at(editor.state.doc, "yb"))));
+  assert.ok(canShiftText(editor.state, false));
+  pressTab(editor.view, false);
+  assert.equal(listOf(editor, "xa").node.attrs.indent, 1);
+  assert.equal(listOf(editor, "sub").node.attrs.indent, 0, "the sub-list is a level of its list");
+  // The first item of a sub-list does not move the outer list.
+  editor.commands.setTextSelection(at(editor.state.doc, "sub"));
+  assert.ok(!canShiftText(editor.state, false));
+  // A selection from a paragraph into the list: both move, as blocks.
+  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, at(editor.state.doc, "intro"), at(editor.state.doc, "xa"))));
+  pressTab(editor.view, false);
+  assert.equal(editor.state.doc.firstChild?.attrs.indent, 1);
+  assert.equal(listOf(editor, "xa").node.attrs.indent, 2);
+  assert.equal(listOf(editor, "xa").node.firstChild?.firstChild?.attrs.indent, 0, "the item's paragraph keeps no indent of its own");
+  editor.destroy();
+});
+
+test("an indented list keeps its indent through HTML; inside an item or a cell it drops it", () => {
+  const editor = editorWith('<ul data-indent="2"><li><p>x</p></li></ul><ol data-indent="9"><li><p>y</p></li></ol>');
+  assert.equal(listOf(editor, "x").node.attrs.indent, 2);
+  assert.equal(listOf(editor, "y").node.attrs.indent, 8, "at most the deepest indent");
+  editor.commands.setContent('<ul><li><p>outer</p></li></ul><p>z</p>');
+  // Pasting an indented list into an item: it nests there without its own indent.
+  editor.commands.setTextSelection(at(editor.state.doc, "outer", 5));
+  editor.commands.insertContent('<ul data-indent="3"><li><p>pasted</p></li></ul>');
+  const pasted = listOf(editor, "pasted");
+  assert.ok(pasted.depth > 1);
+  assert.equal(pasted.node.attrs.indent, 0);
+  editor.destroy();
+});
+
+test("code inside the first item keeps its own Tab", () => {
+  const editor = editorWith("<ul><li><p>item</p><pre><code>codeLine</code></pre></li></ul>");
+  editor.commands.setTextSelection(at(editor.state.doc, "codeLine", 0));
+  assert.ok(!canShiftText(editor.state, false));
+  pressTab(editor.view, false);
+  assert.equal(listOf(editor, "item").node.attrs.indent, 0);
+  assert.match(editor.state.doc.textContent, /\s+codeLine/);
   editor.destroy();
 });

@@ -126,17 +126,25 @@ async function tapAndCheck(page: Page, target: Locator, pressedClass: string) {
   await record(page);
   await page.waitForTimeout(50);
   const cdp = await page.context().newCDPSession(page);
+  // The finger rests just past the press delay (PRESS_DELAY_MS, 60 ms) and
+  // well below a long press (LONG_PRESS_MS, 300 ms): held longer, the row
+  // lifts for dragging, the tap opens nothing and the drawer stays open.
+  // So no polling while the finger is down – one fixed wait, one read.
   await touch(cdp, "touchStart", at);
-  await expect.poll(() => target.getAttribute("data-pressing")).toBe("row");
+  await page.waitForTimeout(140);
   // The dim is there at once: nothing animates (no layer of its own in WebKit).
   const dim = await target.evaluate((el) => {
     const s = getComputedStyle(el);
-    return { opacity: s.opacity, running: el.getAnimations().map((a) => (a as CSSTransition).transitionProperty ?? a.constructor.name) };
+    return {
+      pressing: el.getAttribute("data-pressing"),
+      opacity: s.opacity,
+      running: el.getAnimations().map((a) => (a as CSSTransition).transitionProperty ?? a.constructor.name),
+    };
   });
+  await touch(cdp, "touchEnd");
+  expect(dim.pressing).toBe("row");
   expect(dim.opacity).toBe("0.75");
   expect(dim.running).toEqual([]);
-  await page.waitForTimeout(120);
-  await touch(cdp, "touchEnd");
   await cdp.detach();
   // The way back does not animate either.
   await expect.poll(() => target.evaluate((el) => (el.isConnected ? getComputedStyle(el).opacity : "1"))).toBe("1");

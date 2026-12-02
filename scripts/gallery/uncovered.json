@@ -4,6 +4,7 @@
     "components/ai-actions.tsx",
     "components/ai-database.tsx",
     "components/ai-summary.tsx",
+    "components/ai-title-suggest.tsx",
     "components/ai-writer.tsx",
     "components/app-promo.tsx",
     "components/apply-template.tsx",

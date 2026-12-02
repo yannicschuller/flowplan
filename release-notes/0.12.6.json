@@ -6,6 +6,34 @@
       "issues": [
         804
       ]
+    },
+    {
+      "de": "Seiten archivieren: Sie verschwinden samt Unterseiten aus Seitenleiste, Suche und KI, bleiben aber lesbar; jeder Bereich hat ein Archiv. Die Inhaltspflege zeigt veraltete Seiten, Seiten ohne Besitzer und überfällige Prüfungen. Bestätigt der Besitzer eine Prüfung, sehen alle „Geprüft bis …“.",
+      "en": "Archive pages: they leave the sidebar, the search and the AI with their sub-pages but stay readable; every space has an archive. Content upkeep lists stale pages, pages without an owner and overdue reviews. When the owner confirms a review, everyone sees “Verified until …”.",
+      "issues": [
+        806
+      ]
+    },
+    {
+      "de": "Titel mit KI vorschlagen: Im Seitenmenü und bei Einträgen schlägt die KI aus dem Inhalt – auch aus PDFs und Scans – kurze, sachliche Titel vor; du wählst, änderst und übernimmst. Bei Dateinamen wie „Scan 2026-12-02.pdf“ bietet ein Hinweis das an, gesendet wird erst auf Tippen.",
+      "en": "Suggest a title with AI: in the page menu and on records, the AI proposes short, neutral titles from the content – PDFs and scans too; you pick, edit and apply one. Next to file names like “Scan 2026-12-02.pdf” a hint offers it, and nothing is sent until you tap it.",
+      "issues": [
+        805
+      ]
+    },
+    {
+      "de": "Lernkarten wie in Anki: Im Fokusmodus und in der neuen Kartenliste kannst du Karten zurückstellen, aussetzen, farbig markieren, zurücksetzen, ihr Fälligkeitsdatum setzen und Karteninfo mit Verlauf sehen. Lernschritte, Höchstintervall, Geschwister und Lernbremsen stellst du je Stapel ein.",
+      "en": "Flashcards like in Anki: in focus mode and the new card list you can bury, suspend, flag, reset and reschedule cards and see their info and history. Learning steps, maximum interval, siblings and leeches are set per deck – for everyone or just for you.",
+      "issues": [
+        811
+      ]
+    }
+  ],
+  "improvements": [],
+  "fixes": [
+    {
+      "de": "Listen und Aufgabenlisten lassen sich jetzt vom linken Rand wegrücken: Tab oder Einrücken im ersten Punkt rückt die ganze Liste ein, Umschalt+Tab oder Ausrücken wieder aus. Weitere Punkte verschachteln sich wie bisher unter dem Punkt davor.",
+      "en": "Lists and task lists can now move in from the left edge: Tab or Indent in the first item indents the whole list, Shift+Tab or Outdent moves it back. Further items still nest under the item before."
     }
   ]
 }

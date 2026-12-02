@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 // Tab and Enter in lists (#254, as in Notion): Tab in an item that cannot be
-// indented keeps the caret in it (the browser does not move the focus to
+// indented (nor its list moved in) keeps the caret in it (the browser does not move the focus to
 // the next list or a toggle's title); Enter in an empty sub-item moves only
 // that item one level up per Enter and finally ends the list.
 async function fixture(page: Page, title: string, html: string) {
@@ -55,7 +55,8 @@ test("Tab in an item that cannot be indented keeps the caret there (#254)", asyn
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor.getByText("Drin")).toBeAttached({ timeout: 20_000 });
   const before = await outline(page);
-  for (const text of ["Erstes", "Unteraufgabe", "Punkt A"]) {
+  // The first item of a sub-list is a level of its outer list: nothing moves.
+  for (const text of ["Erstes", "Unteraufgabe"]) {
     await editor.getByText(text, { exact: true }).click();
     await page.keyboard.press("End");
     await page.keyboard.press("Tab");
@@ -64,6 +65,19 @@ test("Tab in an item that cannot be indented keeps the caret there (#254)", asyn
     await page.keyboard.press("Backspace");
     expect(await outline(page)).toBe(before);
   }
+  // The first item of a list at the margin: Tab moves the whole list in,
+  // Shift+Tab back; the caret stays in the item.
+  const first = editor.locator(":scope > ul").first();
+  await editor.getByText("Punkt A", { exact: true }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Tab");
+  await expect(first).toHaveAttribute("data-indent", "1");
+  await page.keyboard.type("X");
+  await expect(editor.getByText("Punkt AX", { exact: true })).toBeVisible();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Shift+Tab");
+  await expect(first).not.toHaveAttribute("data-indent", /./);
+  expect(await outline(page)).toContain("UL[li(Punkt A, UL[li(Erstes)])");
   expect(errors).toEqual([]);
 });
 

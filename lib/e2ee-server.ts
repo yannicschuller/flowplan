@@ -112,6 +112,8 @@ const ALLOWED = new Set([
   "page.update",
   "page.delete",
   "page.restore",
+  "page.archive",
+  "page.unarchive",
   "page.purge",
   "page.move",
   "pages.bulk",

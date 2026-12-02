@@ -4,10 +4,13 @@
 // checks here only say beforehand whether the keys would move anything, in
 // the order the handlers take them:
 //   1. into the toggle before / out of the one around (lib/toggle-nesting.ts),
-//   2. list and task items sink into the item before or lift out of their
+//   2. an item that cannot sink (the first, or a list of one) indents its
+//      whole list from the margin; Shift+Tab in an indented list moves the
+//      list back first (lib/list-indent.ts),
+//   3. list and task items sink into the item before or lift out of their
 //      list (a top-level item becomes text),
-//   3. paragraphs and headings take a visual indent (lib/document-schema.ts,
-//      `Indent`, up to MAX_INDENT).
+//   4. paragraphs and headings take a visual indent (lib/document-schema.ts,
+//      `Indent`, up to MAX_INDENT), lists in the selection with them.
 // Code (Tab indents its lines) and tables (Tab goes to the next cell) keep
 // their own Tab: nothing to indent there as a block.
 import { Selection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
@@ -18,7 +21,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { nestBlocks, nestSelection } from "./toggle-nesting";
 import { blockRange, documentBlocks } from "./document-blocks";
-import { MAX_INDENT } from "./document-schema";
+import { MAX_INDENT, indentableList, shiftList } from "./list-indent";
 
 const ITEMS = ["listItem", "taskItem"];
 const CELLS = ["tableCell", "tableHeader"];
@@ -26,7 +29,7 @@ const CELLS = ["tableCell", "tableHeader"];
 // Whether Tab (`out` false) or ⇧Tab (`out` true) would indent or outdent
 // something at the text selection of `state`.
 export function canShiftText(state: EditorState, out: boolean): boolean {
-  if (nestSelection(state, out)) return true;
+  if (nestSelection(state, out) || shiftList(state, out)) return true;
   const { $from, from, to } = state.selection;
   if ($from.parent.type.name === "codeBlock") return false;
   for (let d = $from.depth; d > 0; d--) {
@@ -41,7 +44,8 @@ export function canShiftText(state: EditorState, out: boolean): boolean {
   let can = false;
   state.doc.nodesBetween(from, to, (node, _pos, parent) => {
     if (can) return false;
-    if (node.type.name !== "paragraph" && node.type.name !== "heading") return true;
+    const list = indentableList(node, parent);
+    if (!list && node.type.name !== "paragraph" && node.type.name !== "heading") return true;
     // Lists, tasks and tables drop a paragraph's own indent again.
     if (parent && [...ITEMS, ...CELLS].includes(parent.type.name)) return false;
     const indent = Number(node.attrs.indent) || 0;

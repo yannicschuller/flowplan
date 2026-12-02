@@ -1,0 +1,402 @@
+"use client";
+// "Kartenliste" (#811, docs/specs/flashcards.md §6.6): the cards of a deck
+// (or of the study view's filters) with the person's own state – loaded
+// when opened from the view "Lernen". Filter by state or mark, search the
+// front and back, and act on one card (its menu: edit, card info, bury,
+// suspend, flags, due date, reset) or on the selected ones at once; the
+// last action can be undone. A table on wide screens, a list of cards on
+// a phone (app/study.css).
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { CaretDown, DotsThree, Flag } from "@phosphor-icons/react";
+import { useT } from "../i18n";
+import { Modal, api } from "../ui";
+import { Select } from "../select";
+import { safeCollisionPadding } from "../safe-area";
+import { FLAGS, FLAG_NAMES } from "@/lib/study-actions";
+import { CardMenuItems, type CardOpRequest } from "./card-menu";
+import { CardInfoDialog, DueDateDialog, dueText, useStateNames } from "./card-dialogs";
+import { studyZoneNow, type StudyOverview } from "./focus-core";
+
+type ListedCard = {
+  rowId: string;
+  sub: string;
+  kind: string;
+  front: string;
+  back: string;
+  state: "new" | "learning" | "review" | "relearning";
+  due: string | number | null;
+  interval: number | null;
+  stability: number | null;
+  difficulty: number | null;
+  reps: number;
+  lapses: number;
+  suspended: boolean;
+  buried: boolean;
+  flag: number;
+  leech: boolean;
+};
+type Listing = {
+  day: string;
+  total: number;
+  truncated: boolean;
+  cards: ListedCard[];
+};
+type Filter = "all" | "new" | "learning" | "review" | "suspended" | "buried" | "flagged" | "leech";
+const PAGE = 200;
+const keyOf = (c: { rowId: string; sub: string }) => `${c.rowId}\u0000${c.sub}`;
+
+export default function StudyCardList({
+  pageId,
+  viewId,
+  onClose,
+  onEdit,
+  onChanged,
+}: {
+  pageId: string;
+  viewId?: string;
+  onClose: () => void;
+  onEdit?: (rowId: string) => void;
+  onChanged: (overview: StudyOverview) => void;
+}) {
+  const t = useT();
+  const states = useStateNames();
+  const [listing, setListing] = useState<Listing | null>(null),
+    [error, setError] = useState(""),
+    [filter, setFilter] = useState<Filter>("all"),
+    [search, setSearch] = useState(""),
+    [selected, setSelected] = useState<Set<string>>(new Set()),
+    [shownCount, setShownCount] = useState(PAGE),
+    [info, setInfo] = useState<ListedCard | null>(null),
+    [due, setDue] = useState<ListedCard[] | null>(null),
+    [last, setLast] = useState<{ id: string; text: string } | null>(null),
+    [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      setListing(
+        await api<Listing>("/api/command", {
+          action: "study.cards",
+          pageId,
+          zone: studyZoneNow(),
+          ...(viewId ? { viewId } : {}),
+        }),
+      );
+      setError("");
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, [pageId, viewId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const visible = useMemo(() => {
+    const words = search.trim().toLocaleLowerCase();
+    return (listing?.cards ?? []).filter((c) => {
+      if (words && !`${c.front} ${c.back}`.toLocaleLowerCase().includes(words)) return false;
+      switch (filter) {
+        case "all":
+          return true;
+        case "learning":
+          return !c.suspended && (c.state === "learning" || c.state === "relearning");
+        case "new":
+        case "review":
+          return !c.suspended && c.state === filter;
+        case "suspended":
+          return c.suspended;
+        case "buried":
+          return c.buried;
+        case "flagged":
+          return c.flag > 0;
+        case "leech":
+          return c.leech;
+      }
+    });
+  }, [listing, filter, search]);
+  const chosen = visible.filter((c) => selected.has(keyOf(c)));
+  const allChosen = visible.length > 0 && chosen.length === visible.length;
+  const said = (request: CardOpRequest, n: number) => {
+    const cards = n === 1 ? t("1 Karte", "1 card") : t(`${n} Karten`, `${n} cards`);
+    switch (request.op) {
+      case "suspend":
+        return t(`${cards} ausgesetzt.`, `${cards} suspended.`);
+      case "unsuspend":
+        return t(`${cards} wieder aufgenommen.`, `${cards} unsuspended.`);
+      case "bury":
+        return t(`${cards} bis morgen zurückgestellt.`, `${cards} buried until tomorrow.`);
+      case "unbury":
+        return t(`${cards} zurückgeholt.`, `${cards} unburied.`);
+      case "flag":
+        return request.flag ? t(`${cards} markiert.`, `${cards} flagged.`) : t(`Markierung von ${cards} entfernt.`, `Flag removed from ${cards}.`);
+      case "reset":
+        return t(`${cards} zurückgesetzt.`, `${cards} reset.`);
+      case "due":
+        return t(`Fälligkeit von ${cards} festgelegt.`, `Due date of ${cards} set.`);
+    }
+  };
+  const run = async (cards: ListedCard[], request: CardOpRequest) => {
+    if (!cards.length || busy) return;
+    setBusy(true);
+    try {
+      const answer = await api<
+        StudyOverview & {
+          action: { id: string | null; changed: number; skipped: number };
+        }
+      >("/api/command", {
+        action: "study.card",
+        pageId,
+        op: request.op,
+        cards: cards.slice(0, 500).map((c) => ({ rowId: c.rowId, sub: c.sub })),
+        ...(request.flag !== undefined ? { flag: request.flag } : {}),
+        ...(request.due ? { due: request.due } : {}),
+        zone: studyZoneNow(),
+        ...(viewId ? { viewId } : {}),
+      });
+      onChanged(answer);
+      setLast(answer.action.id ? { id: answer.action.id, text: said(request, answer.action.changed) } : { id: "", text: t("Nichts geändert.", "Nothing changed.") });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const undo = async () => {
+    if (!last?.id || busy) return;
+    setBusy(true);
+    try {
+      onChanged(
+        await api<StudyOverview>("/api/command", {
+          action: "study.card.undo",
+          pageId,
+          id: last.id,
+          zone: studyZoneNow(),
+          ...(viewId ? { viewId } : {}),
+        }),
+      );
+      setLast({ id: "", text: t("Rückgängig gemacht.", "Undone.") });
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggle = (c: ListedCard) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(keyOf(c))) next.delete(keyOf(c));
+      else next.add(keyOf(c));
+      return next;
+    });
+  const filters: [Filter, string][] = [
+    ["all", t("Alle Karten", "All cards")],
+    ["new", t("Neu", "New")],
+    ["learning", t("Lernphase", "Learning")],
+    ["review", t("Wiederholung", "Review")],
+    ["suspended", t("Ausgesetzt", "Suspended")],
+    ["buried", t("Zurückgestellt", "Buried")],
+    ["flagged", t("Markiert", "Flagged")],
+    ["leech", t("Lernbremsen", "Leeches")],
+  ];
+  const cardName = (c: ListedCard) => (c.sub === "r" ? t(`${c.front} (umgekehrt)`, `${c.front} (reverse)`) : /^c\d+$/.test(c.sub) ? `${c.front} (${c.sub})` : c.front);
+  const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : t(`${n} Tage`, `${n} days`));
+  return (
+    <Modal open onClose={onClose} title={t("Kartenliste", "Card list")} wide sheet className="study-card-list">
+      <div className="study-list-tools">
+        <label className="study-list-filter">
+          <span className="sr-only">{t("Zeigen", "Show")}</span>
+          <Select aria-label={t("Zeigen", "Show")} value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
+            {filters.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <input
+          type="search"
+          className="study-list-search"
+          placeholder={t("Karten durchsuchen …", "Search cards …")}
+          aria-label={t("Karten durchsuchen", "Search cards")}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      {error && (
+        <p className="study-error" role="alert">
+          {error}
+        </p>
+      )}
+      {last && (
+        <p className="study-notice study-list-notice" role="status">
+          {last.text}{" "}
+          {last.id && (
+            <button className="button compact" onClick={() => void undo()} disabled={busy}>
+              {t("Rückgängig", "Undo")}
+            </button>
+          )}
+        </p>
+      )}
+      {chosen.length > 0 && (
+        <div className="study-list-bulk" role="toolbar" aria-label={t("Ausgewählte Karten", "Selected cards")}>
+          <span className="study-list-count">{chosen.length === 1 ? t("1 ausgewählt", "1 selected") : t(`${chosen.length} ausgewählt`, `${chosen.length} selected`)}</span>
+          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "suspend" })}>
+            {t("Aussetzen", "Suspend")}
+          </button>
+          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "unsuspend" })}>
+            {t("Wieder aufnehmen", "Unsuspend")}
+          </button>
+          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "bury" })}>
+            {t("Zurückstellen", "Bury")}
+          </button>
+          <Dropdown.Root>
+            <Dropdown.Trigger asChild>
+              <button className="button compact" disabled={busy}>
+                {t("Markieren", "Flag")} <CaretDown aria-hidden />
+              </button>
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="start" sideOffset={4}>
+                {FLAGS.map((flag) => (
+                  <Dropdown.Item key={flag} className="dropdown-item" onSelect={() => void run(chosen, { op: "flag", flag })}>
+                    <Flag aria-hidden weight="fill" className={`study-flag flag-${flag}`} /> <span>{t(FLAG_NAMES[flag].de, FLAG_NAMES[flag].en)}</span>
+                  </Dropdown.Item>
+                ))}
+                <Dropdown.Item className="dropdown-item" onSelect={() => void run(chosen, { op: "flag", flag: 0 })}>
+                  <Flag aria-hidden /> <span>{t("Markierung entfernen", "Remove flag")}</span>
+                </Dropdown.Item>
+              </Dropdown.Content>
+            </Dropdown.Portal>
+          </Dropdown.Root>
+          <button className="button compact" disabled={busy} onClick={() => setDue(chosen)}>
+            {t("Fälligkeit …", "Due date …")}
+          </button>
+          <button className="button compact" disabled={busy} onClick={() => void run(chosen, { op: "reset" })}>
+            {t("Zurücksetzen", "Reset")}
+          </button>
+          <button className="button compact" onClick={() => setSelected(new Set())}>
+            {t("Auswahl aufheben", "Clear selection")}
+          </button>
+        </div>
+      )}
+      {!listing && !error && <p className="muted">{t("Wird geladen …", "Loading …")}</p>}
+      {listing && (
+        <>
+          <div className="study-list-summary">
+            {/* Above the table, so a phone (no table head) has it too. */}
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                aria-label={t("Alle gezeigten auswählen", "Select all shown")}
+                checked={allChosen}
+                disabled={!visible.length}
+                onChange={() => setSelected(allChosen ? new Set() : new Set(visible.map(keyOf)))}
+              />
+              <span className="muted">
+                {visible.length === listing.cards.length
+                  ? t(`${listing.cards.length} Karten`, `${listing.cards.length} cards`)
+                  : t(`${visible.length} von ${listing.cards.length} Karten`, `${visible.length} of ${listing.cards.length} cards`)}
+                {listing.truncated && t(" · die ersten 5.000", " · the first 5,000")}
+              </span>
+            </label>
+          </div>
+          <div className="study-list-scroll">
+            <table className="study-list-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="study-list-check">
+                    <span className="sr-only">{t("Auswahl", "Selection")}</span>
+                  </th>
+                  <th scope="col">{t("Karte", "Card")}</th>
+                  <th scope="col">{t("Zustand", "State")}</th>
+                  <th scope="col">{t("Fällig", "Due")}</th>
+                  <th scope="col">{t("Intervall", "Interval")}</th>
+                  <th scope="col">{t("Vergessen", "Lapses")}</th>
+                  <th scope="col">
+                    <span className="sr-only">{t("Aktionen", "Actions")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {visible.slice(0, shownCount).map((c) => (
+                  <tr key={keyOf(c)} className={c.suspended ? "is-suspended" : undefined}>
+                    <td className="study-list-check">
+                      <input type="checkbox" aria-label={t(`„${cardName(c)}“ auswählen`, `Select “${cardName(c)}”`)} checked={selected.has(keyOf(c))} onChange={() => toggle(c)} />
+                    </td>
+                    <td className="study-list-card">
+                      <span className="study-list-front">
+                        {c.flag > 0 && (
+                          <Flag
+                            weight="fill"
+                            className={`study-flag flag-${c.flag}`}
+                            aria-label={t(`Markiert: ${t(FLAG_NAMES[c.flag as 1].de, FLAG_NAMES[c.flag as 1].en)}`, `Flagged: ${t(FLAG_NAMES[c.flag as 1].de, FLAG_NAMES[c.flag as 1].en)}`)}
+                          />
+                        )}{" "}
+                        {cardName(c) || "–"}
+                      </span>
+                      {c.back && <span className="muted study-list-back">{c.back}</span>}
+                      {(c.suspended || c.buried || c.leech) && (
+                        <span className="study-marks">
+                          {c.suspended && <span className="study-badge">{t("Ausgesetzt", "Suspended")}</span>}
+                          {c.buried && <span className="study-badge">{t("Zurückgestellt", "Buried")}</span>}
+                          {c.leech && <span className="study-badge leech">{t("Lernbremse", "Leech")}</span>}
+                        </span>
+                      )}
+                    </td>
+                    <td data-label={t("Zustand", "State")}>{states[c.state]}</td>
+                    <td data-label={t("Fällig", "Due")}>{dueText(c.due)}</td>
+                    <td data-label={t("Intervall", "Interval")}>{c.interval === null ? "–" : days(c.interval)}</td>
+                    <td data-label={t("Vergessen", "Lapses")}>{c.lapses}</td>
+                    <td className="study-list-actions">
+                      <Dropdown.Root>
+                        <Dropdown.Trigger asChild>
+                          <button className="icon-button" aria-label={t(`Aktionen für „${cardName(c)}“`, `Actions for “${cardName(c)}”`)}>
+                            <DotsThree size={18} weight="bold" />
+                          </button>
+                        </Dropdown.Trigger>
+                        <Dropdown.Portal>
+                          <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+                            <CardMenuItems
+                              card={{
+                                studied: c.state !== "new",
+                                flag: c.flag,
+                                suspended: c.suspended,
+                                buried: c.buried,
+                              }}
+                              run={(request) => void run([c], request)}
+                              onInfo={() => setInfo(c)}
+                              onEdit={onEdit ? () => onEdit(c.rowId) : undefined}
+                              onDue={() => setDue([c])}
+                            />
+                          </Dropdown.Content>
+                        </Dropdown.Portal>
+                      </Dropdown.Root>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {visible.length > shownCount && (
+            <button className="button compact study-list-more" onClick={() => setShownCount((n) => n + PAGE)}>
+              {t(`${Math.min(PAGE, visible.length - shownCount)} weitere zeigen`, `Show ${Math.min(PAGE, visible.length - shownCount)} more`)}
+            </button>
+          )}
+        </>
+      )}
+      {info && <CardInfoDialog pageId={pageId} rowId={info.rowId} sub={info.sub} onClose={() => setInfo(null)} />}
+      {due && listing && (
+        <DueDateDialog
+          count={due.filter((c) => c.state !== "new").length}
+          today={listing.day}
+          onClose={() => setDue(null)}
+          onSubmit={async (value) => {
+            const cards = due;
+            setDue(null);
+            await run(cards, { op: "due", due: value });
+          }}
+        />
+      )}
+    </Modal>
+  );
+}

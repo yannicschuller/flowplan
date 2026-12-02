@@ -285,7 +285,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
        AND t.row_id='' AND (j.created_by=? OR p.created_by=?)
      LEFT JOIN personal_task_pages o ON o.page_id=t.page_id AND o.user_id=? AND t.row_id=''
      WHERE ${where}
-       AND p.deleted_at IS NULL
+       AND p.deleted_at IS NULL AND p.archived_at IS NULL
        AND (t.row_id='' OR EXISTS (SELECT 1 FROM rows r WHERE r.id=t.row_id AND r.page_id=t.page_id))
        AND (t.assignee=?
          OR (t.assignee IS NULL AND p.created_by=?${undated ? "" : " AND t.due IS NOT NULL"})

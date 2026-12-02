@@ -2,7 +2,10 @@
 // it and a date by which it should be checked again ("Prüfdatum"), either
 // once or every N days. Once the date has passed, the page shows a hint and
 // its owner gets one reminder per due date; "Geprüft" moves the date on by
-// the interval (from today) or clears a one-off date.
+// the interval (from today) or clears a one-off date. Marked by the owner,
+// the review also verifies the page ("Geprüft bis …", #806,
+// lib/page-verification.ts). Archived pages (lib/page-archive.ts) are out
+// of the upkeep: no hint in "waiting for review", no reminders.
 import { z } from "zod";
 import { all, id, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
@@ -41,7 +44,14 @@ export async function setPageOwner(user: Identity, input: unknown) {
   const b = z.object({ pageId: z.string().uuid(), ownerId: z.string().min(1).max(60).nullable() }).parse(input);
   const page = await requirePage(user, b.pageId, true);
   if (b.ownerId) await checkOwner(page, b.ownerId);
-  await run("UPDATE pages SET owner_id=?,review_notified=NULL WHERE id=?", b.ownerId, page.id);
+  // Another owner has not confirmed anything yet: the badge goes.
+  await run(
+    "UPDATE pages SET owner_id=?,review_notified=NULL,verified_at=CASE WHEN owner_id IS NOT DISTINCT FROM ? THEN verified_at ELSE NULL END,verified_by=CASE WHEN owner_id IS NOT DISTINCT FROM ? THEN verified_by ELSE NULL END WHERE id=?",
+    b.ownerId,
+    b.ownerId,
+    b.ownerId,
+    page.id,
+  );
   return { ok: true };
 }
 
@@ -64,14 +74,21 @@ export async function setPageReview(user: Identity, input: unknown) {
     if (!page.review_at) throw new HttpError(400, "Für diese Seite ist keine Prüfung geplant.");
     at = every ? addDays(today(), every) : null;
   } else if (!at && every) at = addDays(today(), every);
+  // Verified (#806): a review the owner marks confirms the page until the
+  // next date. Marked by someone else, or a date changed by hand, it is
+  // no longer confirmed by the owner.
+  const verified = !!b.done && !!page.owner_id && page.owner_id === user.id;
   await run(
-    "UPDATE pages SET review_at=?,review_every_days=?,review_notified=CASE WHEN review_at IS NOT DISTINCT FROM ? THEN review_notified ELSE NULL END WHERE id=?",
+    `UPDATE pages SET review_at=?,review_every_days=?,review_notified=CASE WHEN review_at IS NOT DISTINCT FROM ? THEN review_notified ELSE NULL END,
+       verified_at=${verified ? "?" : b.done ? "NULL" : "CASE WHEN review_at IS NOT DISTINCT FROM ? THEN verified_at ELSE NULL END"},
+       verified_by=${verified ? "?" : b.done ? "NULL" : "CASE WHEN review_at IS NOT DISTINCT FROM ? THEN verified_by ELSE NULL END"} WHERE id=?`,
     at,
     every,
     at,
+    ...(verified ? [today(), user.id] : b.done ? [] : [at, at]),
     page.id,
   );
-  return { ok: true, reviewAt: at, everyDays: every };
+  return { ok: true, reviewAt: at, everyDays: every, verified: verified ? today() : null };
 }
 
 type Due = { id: string; title: string; review_at: string; owner_id: string; review_notified: string | null };
@@ -81,7 +98,7 @@ type Due = { id: string; title: string; review_at: string; owner_id: string; rev
 export function reviewsDue(user: Identity, pages: (Page & { owner_id?: string | null; review_at?: string | null })[]) {
   const day = today();
   return pages
-    .filter((p) => !p.deleted_at && p.owner_id === user.id && p.review_at && p.review_at <= day)
+    .filter((p) => !p.deleted_at && !p.archived_at && p.owner_id === user.id && p.review_at && p.review_at <= day)
     .map((p) => ({ pageId: p.id, title: p.title, reviewAt: p.review_at! }))
     .sort((a, b) => a.reviewAt.localeCompare(b.reviewAt));
 }
@@ -92,7 +109,7 @@ export async function processPageReviews(now = Date.now()) {
   let sent = 0;
   const due = await all<Due>(
     `SELECT id,title,review_at,owner_id,review_notified FROM pages
-     WHERE review_at IS NOT NULL AND review_at<=? AND owner_id IS NOT NULL AND deleted_at IS NULL
+     WHERE review_at IS NOT NULL AND review_at<=? AND owner_id IS NOT NULL AND deleted_at IS NULL AND archived_at IS NULL
        AND review_notified IS DISTINCT FROM review_at`,
     today(now),
   );

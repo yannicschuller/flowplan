@@ -78,6 +78,14 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
         ...(openPageId && subtree(pages, pageId).has(openPageId) ? { reopen: openPageId } : {}),
       };
     }
+    // Archived (#806): back with "Rückgängig".
+    case "page.archive": {
+      if (!pageId) return null;
+      return {
+        message: tr(`„${title(pages.find((p) => p.id === pageId))}“ archiviert`, `“${title(pages.find((p) => p.id === pageId))}” archived`),
+        commands: () => [{ action: "page.unarchive", pageId }],
+      };
+    }
     case "page.move": {
       if (!pageId) return null;
       // Into another workspace: the page is no longer here to move back.
@@ -98,6 +106,15 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
           commands: () => topmost(pages, ids).map((id) => ({ action: "page.restore", pageId: id })),
           ...(openPageId && ids.some((id) => subtree(pages, id).has(openPageId)) ? { reopen: openPageId } : {}),
         };
+      if (b.operation === "archive") {
+        const archived = new Set(pages.filter((p) => p.archived_at).map((p) => p.id));
+        const roots = topmost(pages, ids).filter((id) => !archived.has(id));
+        if (!roots.length) return null;
+        return {
+          message: tr(`${pagesLabel(roots.length)} archiviert`, `${pagesLabel(roots.length)} archived`),
+          commands: () => roots.map((id) => ({ action: "page.unarchive", pageId: id })),
+        };
+      }
       if (b.operation === "move") {
         const backs = ids.map((id) => placeOf(pages, id)).filter((c): c is Command => !!c);
         if (!backs.length) return null;

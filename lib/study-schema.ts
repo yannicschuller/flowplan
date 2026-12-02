@@ -61,6 +61,11 @@ export const studySettingsSchema = z.object({
   // one card of the record was studied (§4.7).
   buryNew: z.boolean().default(true),
   buryReviews: z.boolean().default(true),
+  // Leeches (#811): a card forgotten this often (lapses; 0 never) is marked
+  // a leech for the person – and suspended with "suspend" – again every
+  // half as many lapses after (Anki's rule, lib/study-actions.ts isLeech).
+  leechThreshold: z.number().int().min(0).max(99).default(8),
+  leechAction: z.enum(["tag", "suspend"]).default("tag"),
   typedCompare: typedCompareSchema.default({ ignoreCase: true, ignoreAccents: false, ignorePunctuation: true }),
 });
 export type StudySettings = z.infer<typeof studySettingsSchema>;
@@ -91,12 +96,94 @@ export const studyViewSchema = z.object({
 });
 export type StudyViewConfig = z.infer<typeof studyViewSchema>;
 
+// The deck options (#811) – the deck's in its settings, each of them a
+// person may set for themselves (study_prefs.options, study.prefs).
+export const DECK_OPTION_KEYS = ["learningSteps", "relearningSteps", "maxInterval", "buryNew", "buryReviews", "leechThreshold", "leechAction"] as const;
+export type DeckOptionKey = (typeof DECK_OPTION_KEYS)[number];
+export type DeckOptions = Pick<StudySettings, DeckOptionKey>;
+const optionShape = {
+  learningSteps: z.array(stepMinutes).max(10),
+  relearningSteps: z.array(stepMinutes).max(10),
+  maxInterval: z.number().int().min(1).max(36500),
+  buryNew: z.boolean(),
+  buryReviews: z.boolean(),
+  leechThreshold: z.number().int().min(0).max(99),
+  leechAction: z.enum(["tag", "suspend"]),
+};
+// Stored own options: only valid keys are kept (an older or broken value
+// falls back to the deck's).
+export function ownOptions(raw: unknown): Partial<DeckOptions> {
+  let value = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const out: Record<string, unknown> = {};
+  for (const key of DECK_OPTION_KEYS) {
+    const parsed = optionShape[key].safeParse((value as Record<string, unknown>)[key]);
+    if (parsed.success) out[key] = parsed.data;
+  }
+  return out as Partial<DeckOptions>;
+}
+// The options that apply to a person: their own, else the deck's.
+export const DEFAULT_DECK_OPTIONS: DeckOptions = { learningSteps: [1, 10], relearningSteps: [10], maxInterval: 36500, buryNew: true, buryReviews: true, leechThreshold: 8, leechAction: "tag" };
+export function deckOptions(settings: Partial<StudySettings>, own: Partial<DeckOptions> = {}): DeckOptions {
+  const pick = <K extends DeckOptionKey>(key: K): DeckOptions[K] => (own[key] ?? settings[key] ?? DEFAULT_DECK_OPTIONS[key]) as DeckOptions[K];
+  return {
+    learningSteps: pick("learningSteps"),
+    relearningSteps: pick("relearningSteps"),
+    maxInterval: pick("maxInterval"),
+    buryNew: pick("buryNew"),
+    buryReviews: pick("buryReviews"),
+    leechThreshold: pick("leechThreshold"),
+    leechAction: pick("leechAction"),
+  };
+}
+
 // A person's own settings for a deck (study.prefs): null keeps the deck's.
 export const studyPrefsInput = z.object({
   newPerDay: z.number().int().min(0).max(9999).nullable().optional(),
   reviewsPerDay: z.number().int().min(0).max(99999).nullable().optional(),
   retention: z.number().min(0.7).max(0.99).nullable().optional(),
+  // Own deck options (#811): a value overrides the deck's, null returns
+  // to it, a missing key stays as it is.
+  options: z
+    .object({
+      learningSteps: optionShape.learningSteps.nullable().optional(),
+      relearningSteps: optionShape.relearningSteps.nullable().optional(),
+      maxInterval: optionShape.maxInterval.nullable().optional(),
+      buryNew: optionShape.buryNew.nullable().optional(),
+      buryReviews: optionShape.buryReviews.nullable().optional(),
+      leechThreshold: optionShape.leechThreshold.nullable().optional(),
+      leechAction: optionShape.leechAction.nullable().optional(),
+    })
+    .strict()
+    .optional(),
 });
+
+// Learning steps as written in the deck options: "1m 10m 1h 1d" (minutes
+// without a unit). Null: not readable.
+export function parseSteps(text: string): number[] | null {
+  const parts = text.trim().split(/[\s,;]+/).filter(Boolean);
+  if (parts.length > 10) return null;
+  const out: number[] = [];
+  for (const part of parts) {
+    const m = /^(\d+(?:[.,]\d+)?)\s*(m|min|h|std|d|t)?$/i.exec(part);
+    if (!m) return null;
+    const n = Number(m[1].replace(",", "."));
+    const unit = (m[2] || "m").toLowerCase();
+    const minutes = Math.round(unit === "h" || unit === "std" ? n * 60 : unit === "d" || unit === "t" ? n * 1440 : n);
+    if (!(minutes > 0) || minutes > 60 * 24 * 7) return null;
+    out.push(minutes);
+  }
+  return out;
+}
+export const formatSteps = (minutes: readonly number[]) =>
+  minutes.map((m) => (m % 1440 === 0 ? `${m / 1440}d` : m % 60 === 0 && m >= 60 ? `${m / 60}h` : `${m}m`)).join(" ");
 
 // A mapping that came with a template, a package or a copy: kept only when
 // it still fits the properties (each one there and of a type a side may

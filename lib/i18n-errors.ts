@@ -84,6 +84,13 @@ const exact: Record<string, string> = {
   "Nur Wertungen der letzten 24 Stunden lassen sich rückgängig machen.": "Only ratings of the last 24 hours can be undone.",
   "Nur die letzte Wertung einer Karte lässt sich rückgängig machen.": "Only the last rating of a card can be undone.",
   "Vorder- und Rückseite brauchen verschiedene Inhalte.": "Front and back need different content.",
+  // Card actions (#811, lib/study-cards.ts).
+  "Welche Markierung? Gib eine Farbe an.": "Which flag? Give a colour.",
+  "Gib ein Datum oder eine Zahl von Tagen an.": "Give a date or a number of days.",
+  "Das Fälligkeitsdatum muss heute oder später liegen.": "The due date must be today or later.",
+  "Aktion nicht gefunden.": "Action not found.",
+  "Diese Aktion ist schon rückgängig gemacht.": "This action has already been undone.",
+  "Nur Aktionen der letzten 24 Stunden lassen sich rückgängig machen.": "Only actions of the last 24 hours can be undone.",
   // FSRS parameters per part of a deck and on the server (#344).
   "Unterstapel brauchen eine Auswahl-Eigenschaft.": "Sub-decks need a select property.",
   "Diesen Teil des Stapels gibt es nicht.": "This part of the deck does not exist.",
@@ -1344,6 +1351,12 @@ const exact: Record<string, string> = {
   "Besitzer muss Mitglied des Arbeitsbereichs sein.": "The owner must be a member of the workspace.",
   "Der Besitzer hat keinen Zugriff auf diese Seite.": "The owner has no access to this page.",
   "Für diese Seite ist keine Prüfung geplant.": "No review is planned for this page.",
+  // Archived pages and the content manager (#806, lib/page-archive.ts, lib/content-manager.ts).
+  "Die Seite ist schon archiviert.": "The page is archived already.",
+  "Die Seite ist nicht archiviert.": "The page is not archived.",
+  "Entwürfe von Vorlagen lassen sich nicht archivieren.": "Drafts of templates cannot be archived.",
+  "Nur wer den Bereich verwaltet, sieht seine Inhaltspflege.": "Only those who manage the space see its content upkeep.",
+  "Nur Besitzer des Arbeitsbereichs sehen die Inhaltspflege des ganzen Arbeitsbereichs.": "Only owners of the workspace see the content upkeep of the whole workspace.",
   "Geplante Regeln haben keine Bedingungen.": "Scheduled rules have no conditions.",
   "Geplante Regeln legen nur Datensätze an; Datensätze anlegen nur geplante Regeln.": "Scheduled rules only create records; only scheduled rules create records.",
   "Geplante Regeln legen nur Datensätze oder Aufgaben an; Datensätze anlegen nur geplante Regeln.": "Scheduled rules only create records or tasks; only scheduled rules create records.",

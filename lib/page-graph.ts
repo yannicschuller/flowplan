@@ -32,7 +32,7 @@ async function readableRecords(user: Identity, workspaceId: string, readable: (p
   for (const row of await all<RecordSource>(
     `SELECT r.id,r.page_id,r.cells,r.access,r.created_by,COALESCE(d.html,r.content,'') html
      FROM rows r JOIN pages p ON p.id=r.page_id LEFT JOIN row_documents d ON d.row_id=r.id
-     WHERE p.workspace_id=? AND p.deleted_at IS NULL`,
+     WHERE p.workspace_id=? AND p.deleted_at IS NULL AND p.archived_at IS NULL`,
     workspaceId,
   )) {
     if (!databases.has(row.page_id)) {
@@ -77,7 +77,7 @@ export async function pageGraph(user: Identity, workspaceId: string, options: { 
   const readable = async (page: Page) => !locked.has(page.id) && !!(await pageRole(user, page));
   const pages = await filterAsync(await all<Page & { html: string | null }>(
     `SELECT p.*,d.html FROM pages p LEFT JOIN documents d ON d.page_id=p.id
-     WHERE p.workspace_id=? AND p.deleted_at IS NULL`,
+     WHERE p.workspace_id=? AND p.deleted_at IS NULL AND p.archived_at IS NULL`,
     workspaceId,
   ), readable);
   const visible = new Map(pages.map((page) => [page.id, page]));

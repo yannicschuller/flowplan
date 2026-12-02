@@ -1259,6 +1259,45 @@ const databaseScenes: Scene[] = [
       await page.locator(".study-ratings").waitFor();
     },
   },
+  // Card actions (#811): the card list with a flagged, a suspended and a
+  // studied card, and the card info with its history.
+  {
+    id: "study-card-list",
+    group: "Databases",
+    title: "Flashcards: card list",
+    covers: ["components/study/card-list.tsx"],
+    steps: async (page, ctx) => {
+      const db = await studyDeck(ctx, "Spanish A1", { leechThreshold: 4 });
+      const rows: string[] = [];
+      for (const [title, back] of [["el perro", "the dog"], ["la ventana", "the window"], ["el gato", "the cat"], ["la casa", "the house"]])
+        rows.push((await ctx.command({ action: "row.create", pageId: db, cells: { title, back } })).id);
+      const zone = "Europe/Berlin";
+      await ctx.command({ action: "study.review", pageId: db, rowId: rows[0], sub: "", rating: 4, id: crypto.randomUUID(), zone });
+      await ctx.command({ action: "study.card", pageId: db, op: "flag", flag: 1, cards: [{ rowId: rows[0], sub: "" }], zone });
+      await ctx.command({ action: "study.card", pageId: db, op: "suspend", cards: [{ rowId: rows[2], sub: "" }], zone });
+      await ctx.open(`#page=${db}`);
+      await button(page, "Card list").click();
+      await dialog(page, "Card list").locator(".study-list-table tbody tr").first().waitFor();
+    },
+  },
+  {
+    id: "study-card-info",
+    group: "Databases",
+    title: "Flashcards: card info",
+    covers: ["components/study/card-dialogs.tsx"],
+    steps: async (page, ctx) => {
+      const db = await studyDeck(ctx, "Spanish A1");
+      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "¿Dónde está la estación?", back: "Where is the station?" } })).id;
+      const zone = "Europe/Berlin";
+      for (const rating of [3, 3]) await ctx.command({ action: "study.review", pageId: db, rowId: row, sub: "", rating, id: crypto.randomUUID(), zone });
+      await ctx.open(`#page=${db}`);
+      await button(page, "Card list").click();
+      const list = dialog(page, "Card list");
+      await button(list, /^Actions for /).first().click();
+      await page.getByRole("menuitem", { name: "Card info" }).click();
+      await dialog(page, "Card info").locator(".study-info-table").waitFor();
+    },
+  },
   // Flashcards phase 2/3a: cloze, typed and multiple choice cards, the wait
   // screen, the import wizard, the statistics, #study and the widget.
   {
@@ -2008,6 +2047,21 @@ const dialogScenes: Scene[] = [
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Edit space …" }).click();
       await waitDialog(page, "Manage space");
+    },
+  },
+  {
+    // The content manager of a space (#806): pages that need upkeep.
+    id: "content-manager",
+    group: "Dialogs",
+    title: "Content upkeep",
+    path: "#home",
+    covers: ["components/content-manager.tsx"],
+    steps: async (page, ctx) => {
+      if (ctx.phone) await openDrawer(page);
+      await button(page, "Manage space Teamspace").click();
+      await page.getByRole("menuitem", { name: "Content upkeep …" }).click();
+      await waitDialog(page, "Content upkeep");
+      await page.getByRole("dialog").last().getByRole("button", { name: "No owner" }).click();
     },
   },
   {

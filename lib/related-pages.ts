@@ -59,7 +59,7 @@ function visibility(user: Identity) {
   const page = async (id: string) => {
     if (!pages.has(id)) {
       const p = await one<Page>("SELECT * FROM pages WHERE id=?", id) || null;
-      pages.set(id, p && !p.deleted_at && !p.synced && await pageRole(user, p) && !(await journalLocked(user, p)) ? p : null);
+      pages.set(id, p && !p.deleted_at && !p.archived_at && !p.synced && await pageRole(user, p) && !(await journalLocked(user, p)) ? p : null);
     }
     return pages.get(id) || null;
   };

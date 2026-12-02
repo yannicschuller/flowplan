@@ -145,7 +145,7 @@ import {
   hasRelativeFilters,
 } from "@/lib/database-filters";
 import RowDocument from "./row-document";
-import { useAi, useAiAvailability, useAiBlockedHint } from "./ai-context";
+import { useAi, useAiAvailability, useAiBlockedHint, useAiRoute } from "./ai-context";
 import { moduleShownIn, VIEW_MODULE } from "@/lib/feature-modules";
 import { moduleOffHere, useHiddenModules } from "@/lib/feature-modules-client";
 import type { AiSummaryTarget } from "./ai-summary";
@@ -287,6 +287,8 @@ const AiSummaryDialog = dynamic(() => loadView(() => import("./ai-summary").then
 const DatabaseForm = dynamic(() => loadView(() => import("./database-form")), { ssr: false, loading: () => <ViewSkeleton type="form" /> });
 // A record's QR code and the QR label sheets (#448): loaded on first use.
 const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: false });
+// "Titel mit KI vorschlagen" for a record (#805), below its title.
+const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 const QrLabelsDialog = dynamic(() => loadView(() => import("./qr-labels")), { ssr: false });
 import { cellText, computedCells, queryRows } from "@/lib/database";
 import { parseTitleInput, titleDisplayText, titleEditText, titleMode, titlePlaceholder } from "@/lib/title-input";
@@ -561,6 +563,11 @@ function DatabaseViewBody({
   );
   // "Mit KI zusammenfassen" for the view's records or one record.
   const aiSummarize = useAiAvailability("summarize", page.id);
+  // "Titel mit KI vorschlagen" (#805): the record whose popover is open, and
+  // a title applied from it (the title field shows it at once).
+  const aiTitles = useAiRoute("titles", page.id);
+  const [titleSuggest, setTitleSuggest] = useState<string | null>(null);
+  const [titleApplied, setTitleApplied] = useState(0);
   const aiBlockedHint = useAiBlockedHint();
   // Record backlinks, unlinked mentions and related pages (#191).
   const discoveryPanels = useDiscoveryPanelsShown();
@@ -1299,6 +1306,11 @@ function DatabaseViewBody({
           onToPage={editable && row.role !== "viewer" ? () => setToPage(row.id) : undefined}
           onApplyTemplate={editable && row.role !== "viewer" && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined}
           onQr={() => setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") })}
+          onSuggestTitle={
+            editable && row.role !== "viewer" && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
+              ? () => setTitleSuggest(row.id)
+              : undefined
+          }
         />
         {canManageAccess(row) && (
           <button
@@ -7086,7 +7098,7 @@ function DatabaseViewBody({
                 </span>
               ) : selectedEditable && titleMode(fields[0]) === "text" ? (
                 <RowTitle
-                  key={selected.id}
+                  key={`${selected.id}-${titleApplied}`}
                   value={cellText(selected.cells[fields[0].id])}
                   focus={freshRowId === selected.id}
                   onSave={(title) => updateCell(selected, fields[0], title)}
@@ -7127,6 +7139,21 @@ function DatabaseViewBody({
                 </span>
               )}
             </h2>
+            {titleSuggest === selected.id && selectedEditable && titleMode(fields[0]) === "text" && (
+              <div className="record-title-suggest">
+                <AiTitleSuggest
+                  pageId={page.id}
+                  rowId={selected.id}
+                  title={cellText(selected.cells[fields[0].id])}
+                  route={aiTitles}
+                  onApply={async (title) => {
+                    await updateCell(selected, fields[0], title);
+                    setTitleApplied((n) => n + 1);
+                  }}
+                  onClose={() => setTitleSuggest(null)}
+                />
+              </div>
+            )}
             {freshRowId === selected.id && <DuplicateHint workspaceId={page.workspace_id} title={cellText(selected.cells[fields[0].id])} databaseId={page.id} excludeRowId={selected.id} />}
             {recordLayout.card === "contact" && (
               <ContactCard row={selected} fields={fields} pageId={page.id} contacts={data.contacts} onError={onError} />
@@ -7390,6 +7417,12 @@ function DatabaseViewBody({
       <Modal
         open={!!selected && !pageRecord}
         onClose={closeRecord}
+        // Escape closes the title suggestions first (#805), not the record.
+        onEscapeKeyDown={(event) => {
+          if (!titleSuggest) return;
+          event.preventDefault();
+          setTitleSuggest(null);
+        }}
         // Back to the record's row or card, so the keyboard stays in the view.
         onCloseAutoFocus={(event) => {
           const row = lastOpened.current && boardRef.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(lastOpened.current)}"]`);

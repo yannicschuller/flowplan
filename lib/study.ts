@@ -25,12 +25,13 @@ import { hiddenFileIds } from "./row-files";
 import { cleanHtml, escaped } from "./document-server";
 import { effectiveFilterGroup, filterCount, matchesFilterGroup } from "./database-filters";
 import { allow } from "./action-limits";
-import { clipWeights, fsrsCardId, schedule, replay, type FsrsParams, type Memory, type StudyRating } from "./fsrs";
+import { clipWeights, fsrsCardId, schedule, type FsrsParams, type Memory, type StudyRating } from "./fsrs";
 import { DEFAULT_DAY_START, REMIND_AT, daysBetween, reminderMoment, studyClock, studyDay, studyZone } from "./study-day";
 import { buildQueue, seededRank, sessionOrder, type QueueCard } from "./study-queue";
 import { MAX_CHOICES, deriveCards, foldChoice, needsDocument, sideIsEmpty, sidePlain, studyFieldIds, typedAnswer, type CardSide, type DerivedCard, type OcclusionCard } from "./study-content";
 import { clozeHtml } from "./study-cloze";
-import { STUDY_DEFAULTS, STUDY_FIELD_TYPES, studyPrefsInput, studySettingsSchema, type StudySettings } from "./study-schema";
+import { DECK_OPTION_KEYS, STUDY_DEFAULTS, STUDY_FIELD_TYPES, deckOptions, ownOptions, studyPrefsInput, studySettingsSchema, type DeckOptions, type StudySettings } from "./study-schema";
+import { foldCard, isBuried, type FoldEvent } from "./study-actions";
 import { GROUP_KEY, MAX_GROUPS, decksWithWeights, groupOf, groupParams, parseGroups, personalWeights, storedWeights, subdeckValue, type ParamsScope } from "./study-params";
 import { DEFAULT_WEIGHTS, MIN_REVIEWS, DEFAULT_COSTS, OptimizeTimeout, clampWeights, evaluate, memoryOf as foldMemory, optimizeAsync, pause, workload, type ReviewCosts, type TrainingCard } from "./fsrs/optimize";
 import { htmlToMarkdown, type MarkdownContext } from "./markdown";
@@ -45,10 +46,10 @@ const uuid = z.string().uuid();
 const zoneInput = z.string().max(100).optional();
 const MAX_BATCH = 50;
 // Undo reaches back this far (§6.4).
-const UNDO_WINDOW = 24 * 3_600_000;
+export const UNDO_WINDOW = 24 * 3_600_000;
 
-type Deck = { page: Page; fields: Field[]; views: View[]; settings: StudySettings | undefined };
-async function deckOf(user: Identity, pageId: string): Promise<Deck> {
+export type Deck = { page: Page; fields: Field[]; views: View[]; settings: StudySettings | undefined };
+export async function deckOf(user: Identity, pageId: string): Promise<Deck> {
   const page = await requirePage(user, pageId);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   await requireUnlocked(user, page);
@@ -56,7 +57,7 @@ async function deckOf(user: Identity, pageId: string): Promise<Deck> {
   if (!raw) throw new HttpError(404, "Datenbank nicht gefunden.");
   return { page, fields: JSON.parse(raw.fields), views: JSON.parse(raw.views), settings: (await databaseSettings(pageId)).study };
 }
-const requireDeck = (deck: Deck) => {
+export const requireDeck = (deck: Deck) => {
   if (!deck.settings) throw new HttpError(409, "Für diese Datenbank sind noch keine Lernkarten eingerichtet.");
   return deck.settings;
 };
@@ -94,7 +95,7 @@ async function documentsOf(rows: Pick<StoredRow, "id">[]) {
   }
   return out;
 }
-async function rowsOf(pageId: string, ids?: string[]) {
+export async function rowsOf(pageId: string, ids?: string[]) {
   if (!ids) return await all<StoredRow>("SELECT id,page_id,cells,content,position FROM rows WHERE page_id=?", pageId);
   const out: StoredRow[] = [];
   for (let i = 0; i < ids.length; i += 500) {
@@ -105,7 +106,7 @@ async function rowsOf(pageId: string, ids?: string[]) {
 }
 // Documents are read only for the records whose cards need them (document
 // sides, image occlusion records).
-async function cardsOfRows(settings: StudySettings, fields: Field[], rows: StoredRow[]) {
+export async function cardsOfRows(settings: StudySettings, fields: Field[], rows: StoredRow[]) {
   const parsed = rows.map((r) => ({ row: r, cells: JSON.parse(r.cells || "{}") as Record<string, unknown> }));
   const needing = parsed.filter((p) => needsDocument(settings, p.cells));
   const docs = needing.length ? await documentsOf(needing.map((p) => p.row)) : new Map<string, string>();
@@ -182,13 +183,13 @@ const chunks = <T>(list: T[], size: number) => Array.from({ length: Math.ceil(li
 
 // ---- Personal settings ----
 
-type PrefsRow = { new_per_day: number | null; reviews_per_day: number | null; retention: number | null; extra: string; time_zone: string | null; day_start: number };
+type PrefsRow = { new_per_day: number | null; reviews_per_day: number | null; retention: number | null; extra: string; time_zone: string | null; day_start: number; options: string | null };
 async function prefsOf(userId: string, pageId: string) {
-  return await one<PrefsRow>("SELECT new_per_day,reviews_per_day,retention,extra,time_zone,day_start FROM study_prefs WHERE user_id=? AND page_id=?", userId, pageId);
+  return await one<PrefsRow>("SELECT new_per_day,reviews_per_day,retention,extra,time_zone,day_start,options FROM study_prefs WHERE user_id=? AND page_id=?", userId, pageId);
 }
 // The zone of the request, remembered for work without a browser (later:
 // reminders); invalid or missing: the remembered one, else UTC.
-async function zoneFor(user: Identity, zone: unknown) {
+export async function zoneFor(user: Identity, zone: unknown) {
   const global = await prefsOf(user.id, "");
   const chosen = studyZone(zone, global?.time_zone);
   if (chosen !== global?.time_zone && typeof zone === "string" && chosen === zone)
@@ -210,8 +211,11 @@ const extraOf = (raw: string | undefined): Extra => {
   }
 };
 // The limits and retention that apply to a person, and where they come from.
-async function effective(user: Identity, pageId: string, settings: StudySettings, day: string) {
+export async function effective(user: Identity, pageId: string, settings: StudySettings, day: string) {
   const own = await prefsOf(user.id, pageId);
+  // The deck options (#811): the person's own, else the deck's.
+  const mineOptions = ownOptions(own?.options);
+  const options = deckOptions(settings, mineOptions);
   const more = extraOf(own?.extra)[day] || {};
   const newPerDay = own?.new_per_day ?? settings.newPerDay ?? STUDY_DEFAULTS.newPerDay;
   const reviewsPerDay = own?.reviews_per_day ?? settings.reviewsPerDay ?? STUDY_DEFAULTS.reviewsPerDay;
@@ -224,9 +228,9 @@ async function effective(user: Identity, pageId: string, settings: StudySettings
   const model = { ...deckModel, groups: groups.size };
   const params: FsrsParams = {
     retention,
-    learningSteps: settings.learningSteps,
-    relearningSteps: settings.relearningSteps,
-    maxInterval: settings.maxInterval,
+    learningSteps: options.learningSteps,
+    relearningSteps: options.relearningSteps,
+    maxInterval: options.maxInterval,
     ...(weights ? { weights } : {}),
   };
   return {
@@ -239,8 +243,10 @@ async function effective(user: Identity, pageId: string, settings: StudySettings
       reviewsPerDay: own?.reviews_per_day ?? null,
       retention: own?.retention ?? null,
       moreToday: { new: more.new || 0, review: more.review || 0 },
+      options: mineOptions,
     },
-    deck: { newPerDay: settings.newPerDay, reviewsPerDay: settings.reviewsPerDay, retention: settings.retention },
+    options,
+    deck: { newPerDay: settings.newPerDay, reviewsPerDay: settings.reviewsPerDay, retention: settings.retention, options: deckOptions(settings) },
   };
 }
 
@@ -264,7 +270,7 @@ async function cardGroups(pageId: string, settings: StudySettings, groups: { rea
   }
   return out;
 }
-async function cardParams(pageId: string, settings: StudySettings, mine: Mine, rowId: string, sub: string) {
+export async function cardParams(pageId: string, settings: StudySettings, mine: Mine, rowId: string, sub: string) {
   if (!mine.groups.size) return mine.params;
   return paramsWith(mine, (await cardGroups(pageId, settings, mine.groups, [rowId])).get(`${rowId}\u0000${sub}`) ?? null);
 }
@@ -285,8 +291,11 @@ type StateRow = {
   lapses: number | null;
   last_review: number | null;
   suspended: number | null;
+  buried_day?: string | null;
+  flag?: number | null;
+  leech?: number | null;
 };
-const memoryOf = (s: Omit<StateRow, "row_id" | "sub" | "position">): Memory | null =>
+export const memoryOf = (s: Omit<StateRow, "row_id" | "sub" | "position">): Memory | null =>
   s.state
     ? {
         state: s.state as Memory["state"],
@@ -301,17 +310,19 @@ const memoryOf = (s: Omit<StateRow, "row_id" | "sub" | "position">): Memory | nu
       }
     : null;
 // Records of the deck hidden from the person (others' private records).
-async function invisibleRows(user: Identity, deck: Deck) {
+export async function invisibleRows(user: Identity, deck: Deck) {
   const resolve = await rowRoleResolver(user, deck.page);
   const restricted = await all<{ id: string; access: string; created_by: string | null }>("SELECT id,access,created_by FROM rows WHERE page_id=? AND access='private'", deck.page.id);
   return new Set(restricted.filter((r) => !resolve(r)).map((r) => r.id));
 }
 // Cards the person may study in this deck (and view): readable records,
-// the view's filters (sub-decks), not suspended.
-async function studyable(user: Identity, deck: Deck, settings: StudySettings, viewId?: string, withSuspended = false) {
+// the view's filters (sub-decks), not suspended. Each with its marks
+// (#811): suspended, the study day it was buried on, its flag, leech.
+export type StudyableCard = QueueCard & { suspended: boolean; buried: string | null; flag: number; leech: boolean };
+export async function studyable(user: Identity, deck: Deck, settings: StudySettings, viewId?: string, withSuspended = false) {
   const hidden = await hiddenFieldsFor(user, deck.page, deck.fields);
   // A side the person may not read: no cards at all (rather none than half).
-  if (studyFieldIds(settings).some((id) => hidden.has(id) || !deck.fields.some((f) => f.id === id))) return { cards: [] as QueueCard[], blocked: "hidden" as const };
+  if (studyFieldIds(settings).some((id) => hidden.has(id) || !deck.fields.some((f) => f.id === id))) return { cards: [] as StudyableCard[], blocked: "hidden" as const };
   const invisible = await invisibleRows(user, deck);
   const view = viewId ? deck.views.find((v) => v.id === viewId) : undefined;
   const group = view ? effectiveFilterGroup(view) : null;
@@ -323,7 +334,7 @@ async function studyable(user: Identity, deck: Deck, settings: StudySettings, vi
       if (matchesFilterGroup(JSON.parse(r.cells || "{}"), group, deck.fields, now)) matching.add(r.id);
   }
   const rows = await all<StateRow>(
-    `SELECT c.row_id,c.sub,c.position,s.state,s.step,s.due,s.due_day,s.stability,s.difficulty,s.reps,s.lapses,s.last_review,s.suspended
+    `SELECT c.row_id,c.sub,c.position,s.state,s.step,s.due,s.due_day,s.stability,s.difficulty,s.reps,s.lapses,s.last_review,s.suspended,s.buried_day,s.flag,s.leech
        FROM study_cards c LEFT JOIN card_states s ON s.user_id=? AND s.row_id=c.row_id AND s.sub=c.sub
       WHERE c.page_id=?`,
     user.id,
@@ -331,10 +342,21 @@ async function studyable(user: Identity, deck: Deck, settings: StudySettings, vi
   );
   const cards = rows
     .filter((r) => !invisible.has(r.row_id) && (!matching || matching.has(r.row_id)) && (withSuspended || !Number(r.suspended)))
-    .map((r) => ({ rowId: r.row_id, sub: r.sub, position: Number(r.position), memory: memoryOf(r) }));
+    .map(
+      (r): StudyableCard => ({
+        rowId: r.row_id,
+        sub: r.sub,
+        position: Number(r.position),
+        memory: memoryOf(r),
+        suspended: !!Number(r.suspended),
+        buried: r.buried_day ?? null,
+        flag: Number(r.flag || 0),
+        leech: !!Number(r.leech),
+      }),
+    );
   return { cards, blocked: null };
 }
-async function todayOf(userId: string, pageId: string, day: string) {
+export async function todayOf(userId: string, pageId: string, day: string) {
   const logs = await all<{ row_id: string; state_before: number }>(
     "SELECT row_id,state_before FROM review_log WHERE user_id=? AND page_id=? AND day=? AND undone_at IS NULL",
     userId,
@@ -376,6 +398,8 @@ export type ShownCard = {
   // The weights of the card's part of the deck (#344), when it has its own.
   weights?: number[];
   group?: string;
+  flag?: number;
+  leech?: boolean;
 };
 const clean = (side: CardSide | undefined): CardSide | undefined => (side && "html" in side ? { html: cleanHtml(side.html) } : side);
 const POOL_ROWS = 80;
@@ -457,7 +481,7 @@ export function present(card: DerivedCard, c: Pick<QueueCard, "rowId" | "sub" | 
 }
 // `groups`: the person's weights of parts of the deck – a card in one
 // carries its weights (the buttons' intervals, the offline copy).
-async function contentOf(deck: Deck, settings: StudySettings, cards: QueueCard[], pool: QueueCard[], day: string, groups?: ReadonlyMap<string, number[]>): Promise<ShownCard[]> {
+export async function contentOf(deck: Deck, settings: StudySettings, cards: QueueCard[], pool: QueueCard[], day: string, groups?: ReadonlyMap<string, number[]>): Promise<ShownCard[]> {
   const rows = await rowsOf(deck.page.id, [...new Set(cards.map((c) => c.rowId))]);
   const cellsOf = new Map(rows.map((r) => [r.id, r.cells]));
   const derived = await cardsOfRows(settings, deck.fields, rows);
@@ -469,7 +493,9 @@ async function contentOf(deck: Deck, settings: StudySettings, cards: QueueCard[]
   return cards.flatMap((c) => {
     const card = derived.get(c.rowId)?.find((d) => d.sub === c.sub);
     if (!card) return [];
-    const shown = present(card, c, candidates);
+    // The person's flag and leech mark (#811) come with the card.
+    const marks = c as Partial<StudyableCard>;
+    const shown: ShownCard = { ...present(card, c, candidates), ...(marks.flag ? { flag: marks.flag } : {}), ...(marks.leech ? { leech: true } : {}) };
     if (!groups?.size) return [shown];
     let cells: Record<string, unknown> = {};
     try {
@@ -503,24 +529,30 @@ export async function studyQueue(user: Identity, raw: unknown) {
   if (!deck.settings) return { ...base, configured: false as const };
   const settings = deck.settings;
   const mine = await effective(user, deck.page.id, settings, today.day);
-  const { cards, blocked } = await studyable(user, deck, settings, input.viewId);
+  const { cards: withSuspended, blocked } = await studyable(user, deck, settings, input.viewId, true);
+  const cards = withSuspended.filter((c) => !c.suspended);
   const { done, studiedRows } = await todayOf(user.id, deck.page.id, today.day);
   const view = input.viewId ? deck.views.find((v) => v.id === input.viewId)?.study : undefined;
   const queue = buildQueue({
-    cards,
+    // Cards buried today wait for the next study day (#811).
+    cards: cards.filter((c) => !isBuried(c.buried, today.day)),
     now,
     day: today.day,
     dayEnd: today.end,
     done,
     limits: mine.limits,
     studiedRows,
-    bury: { new: settings.buryNew, review: settings.buryReviews },
+    bury: { new: mine.options.buryNew, review: mine.options.buryReviews },
     view,
     ...(input.ahead ? { learnAhead: Math.max(0, today.end - now) } : {}),
   });
   const batch = sessionOrder(queue, view?.mixNew).slice(0, input.limit ?? MAX_BATCH);
-  const states = { new: 0, learning: 0, review: 0, suspended: 0 };
-  for (const c of cards) states[!c.memory ? "new" : c.memory.state === 2 ? "review" : "learning"]++;
+  const states = { new: 0, learning: 0, review: 0, suspended: 0, buried: 0 };
+  for (const c of cards) {
+    states[!c.memory ? "new" : c.memory.state === 2 ? "review" : "learning"]++;
+    if (isBuried(c.buried, today.day)) states.buried++;
+  }
+  states.suspended = withSuspended.length - cards.length;
   return {
     ...base,
     configured: true as const,
@@ -533,6 +565,8 @@ export async function studyQueue(user: Identity, raw: unknown) {
     limits: mine.limits,
     prefs: mine.prefs,
     deckDefaults: mine.deck,
+    // The deck options that apply to the person (#811).
+    options: mine.options,
     done,
     counts: queue.counts,
     nextDue: queue.nextDue,
@@ -584,6 +618,9 @@ export async function studyOffline(user: Identity, raw: unknown) {
   const kept = [...cards]
     .sort((a, b) => (a.memory ? a.memory.due : Infinity) - (b.memory ? b.memory.due : Infinity) || a.position - b.position || (a.rowId < b.rowId ? -1 : a.rowId > b.rowId ? 1 : 0))
     .slice(0, OFFLINE_CARDS);
+  // Cards buried today or later carry that day: the device leaves them out
+  // while it lasts (lib/study-offline.ts).
+  const buried = new Map(kept.filter((c) => isBuried(c.buried, today.day)).map((c) => [`${c.rowId}\u0000${c.sub}`, c.buried!]));
   return {
     ...base,
     configured: true as const,
@@ -596,12 +633,18 @@ export async function studyOffline(user: Identity, raw: unknown) {
     baseLimits: { new: mine.limits.new - mine.prefs.moreToday.new, review: mine.limits.review - mine.prefs.moreToday.review },
     prefs: mine.prefs,
     deckDefaults: mine.deck,
+    options: mine.options,
     done,
     studiedRows: [...studiedRows],
     views,
     total: cards.length,
     truncated: kept.length < cards.length,
-    cards: kept.length ? await contentOf(deck, settings, kept, cards, today.day, mine.groups) : [],
+    cards: kept.length
+      ? (await contentOf(deck, settings, kept, cards, today.day, mine.groups)).map((c) => {
+          const day = buried.get(`${c.rowId}\u0000${c.sub}`);
+          return day ? { ...c, buried: day } : c;
+        })
+      : [],
   };
 }
 
@@ -622,18 +665,20 @@ const reviewInput = z.object({
   reviewedAt: z.number().int().positive().optional(),
 });
 type LogRow = { id: string; user_id: string; page_id: string; row_id: string; sub: string; rating: number; reviewed_at: number; zone: string; undone_at: number | null; received_at: number; state_before: number };
-// No memory: the card is new again – a suspended one stays as a suspended
-// new card (state 0, schema 105), any other loses its row.
-async function storeState(user: Identity, page: Page, rowId: string, sub: string, memory: Memory | null) {
+// No memory: the card is new again – one with a mark (suspended, buried, a
+// flag, a leech; schema 105, 148) stays as a new card with that mark
+// (state 0), any other loses its row.
+const MARKED = "(suspended=1 OR flag<>0 OR leech<>0 OR buried_day IS NOT NULL)";
+export async function storeState(user: Identity, page: Page, rowId: string, sub: string, memory: Memory | null) {
   if (!memory) {
     await run(
-      "UPDATE card_states SET state=0,step=0,due=0,due_day=NULL,stability=0,difficulty=0,reps=0,lapses=0,last_review=0,orphaned_at=NULL,version=version+1,updated_at=? WHERE user_id=? AND row_id=? AND sub=? AND suspended=1",
+      `UPDATE card_states SET state=0,step=0,due=0,due_day=NULL,stability=0,difficulty=0,reps=0,lapses=0,last_review=0,orphaned_at=NULL,version=version+1,updated_at=? WHERE user_id=? AND row_id=? AND sub=? AND ${MARKED}`,
       Date.now(),
       user.id,
       rowId,
       sub,
     );
-    await run("DELETE FROM card_states WHERE user_id=? AND row_id=? AND sub=? AND suspended=0", user.id, rowId, sub);
+    await run(`DELETE FROM card_states WHERE user_id=? AND row_id=? AND sub=? AND NOT ${MARKED}`, user.id, rowId, sub);
     return;
   }
   await run(
@@ -730,7 +775,7 @@ export async function importStudyHistory(user: Identity, pageId: string, cards: 
 
 // A suspended card that was never studied: a row of state 0, so the
 // suspension has a place (a person's own state of the card is kept).
-async function suspendNew(user: Identity, page: Page, rowId: string, sub: string) {
+export async function suspendNew(user: Identity, page: Page, rowId: string, sub: string) {
   await run(
     `INSERT INTO card_states(user_id,workspace_id,page_id,row_id,sub,state,step,due,due_day,stability,difficulty,reps,lapses,last_review,suspended,updated_at)
      VALUES(?,?,?,?,?,0,0,0,NULL,0,0,0,0,0,1,?) ON CONFLICT(user_id,row_id,sub) DO NOTHING`,
@@ -743,7 +788,7 @@ async function suspendNew(user: Identity, page: Page, rowId: string, sub: string
   );
 }
 // The card must be one the person may study now.
-async function requireCard(user: Identity, deck: Deck, settings: StudySettings, rowId: string, sub: string) {
+export async function requireCard(user: Identity, deck: Deck, settings: StudySettings, rowId: string, sub: string) {
   await drainStudyCards(deck.page.id);
   if (!(await one("SELECT 1 FROM study_cards WHERE page_id=? AND row_id=? AND sub=?", deck.page.id, rowId, sub))) throw new HttpError(404, "Karte nicht gefunden.");
   const hidden = await hiddenFieldsFor(user, deck.page, deck.fields);
@@ -797,8 +842,35 @@ export async function studyReview(user: Identity, raw: unknown) {
     now,
   );
   await storeState(user, deck.page, input.rowId, input.sub, next.memory);
+  // Forgotten once too often: a leech (#811).
+  const leech = await leechAfter(user, deck.page, input.rowId, input.sub, before, next.memory, mine.options, input.id, day);
   const overview = await studyQueue(user, { pageId: input.pageId, viewId: input.viewId, zone: input.zone, limit: 0 });
-  return { ...overview, review: { id: input.id, rowId: input.rowId, sub: input.sub, memory: next.memory } };
+  return { ...overview, review: { id: input.id, rowId: input.rowId, sub: input.sub, memory: next.memory, ...(leech ? { leech } : {}) } };
+}
+// A lapse (Again on a card in review) that makes the card a leech: marked,
+// and suspended when the options say so – undone with the rating.
+async function leechAfter(user: Identity, page: Page, rowId: string, sub: string, before: Memory | null, after: Memory, options: DeckOptions, reviewId: string, day: string) {
+  if (!before || before.state !== 2 || after.lapses <= before.lapses) return null;
+  return await (await import("./study-cards")).markLeech(user, page, rowId, sub, after.lapses, options, reviewId, day);
+}
+// The fold of a card (lib/study-actions.ts foldCard): its ratings with its
+// resets and due dates (not undone).
+export async function foldEvents(userId: string, rowId: string, sub: string): Promise<FoldEvent[]> {
+  const rows = await all<{ id: string; kind: "reset" | "due"; at: number; value: string | null }>(
+    "SELECT id,kind,at,value FROM card_events WHERE user_id=? AND row_id=? AND sub=? AND kind IN ('reset','due') AND undone_at IS NULL",
+    userId,
+    rowId,
+    sub,
+  );
+  return rows.map((r) => {
+      let value: { day?: string; zone?: string } = {};
+      try {
+        value = r.value ? JSON.parse(r.value) : {};
+      } catch {
+        value = {};
+      }
+      return { id: r.id, kind: r.kind, at: Number(r.at), day: value.day, zone: value.zone };
+    });
 }
 // Ratings made without a connection (§10.4), sent by the device's own
 // queue (lib/study-offline.ts) once it is back – up to 500 at a time, in
@@ -899,7 +971,12 @@ export async function studyReviews(user: Identity, raw: unknown) {
     const replayed = usable && history.some(later);
     // The state before this rating: the card's now, or the fold of the
     // ratings before it.
-    const before = replayed ? replay(fsrsCardId(r.rowId, r.sub), history.filter((h) => !later(h)), params, dayStart) : state ? memoryOf(state) : null;
+    const events = replayed ? await foldEvents(user.id, r.rowId, r.sub) : [];
+    const before = replayed
+      ? foldCard(fsrsCardId(r.rowId, r.sub), history.filter((h) => !later(h)), events.filter((e) => e.at <= reviewedAt), params, dayStart)
+      : state
+        ? memoryOf(state)
+        : null;
     const next = schedule(before, r.rating as StudyRating, reviewedAt, params, clock, fsrsCardId(r.rowId, r.sub));
     await run(
       `INSERT INTO review_log(id,user_id,workspace_id,page_id,row_id,sub,rating,state_before,reviewed_at,day,zone,elapsed_days,scheduled_days,duration_ms,stability,difficulty,due,source,received_at)
@@ -928,7 +1005,9 @@ export async function studyReviews(user: Identity, raw: unknown) {
       results.push({ id: r.id, status: "orphaned" });
       continue;
     }
-    await storeState(user, page, r.rowId, r.sub, replayed ? replay(fsrsCardId(r.rowId, r.sub), [...history, { id: r.id, rating: r.rating as StudyRating, reviewedAt, zone }], params, dayStart) : next.memory);
+    const after = replayed ? foldCard(fsrsCardId(r.rowId, r.sub), [...history, { id: r.id, rating: r.rating as StudyRating, reviewedAt, zone }], events, params, dayStart) : next.memory;
+    await storeState(user, page, r.rowId, r.sub, after);
+    if (settings && after) await leechAfter(user, page, r.rowId, r.sub, before, next.memory, (await effective(user, page.id, settings, day)).options, r.id, day);
     touched.add(page.id);
     results.push({ id: r.id, status: replayed ? "replayed" : "ok" });
   }
@@ -958,16 +1037,27 @@ export async function studyUndo(user: Identity, raw: unknown) {
   await run("UPDATE review_log SET undone_at=? WHERE id=?", Date.now(), log.id);
   const clock = await zoneFor(user, input.zone);
   const mine = await effective(user, deck.page.id, settings, studyDay(Date.now(), clock.zone, clock.dayStart));
-  const memory = replay(
+  const memory = foldCard(
     fsrsCardId(log.row_id, log.sub),
     history.filter((h) => h.id !== log.id),
+    await foldEvents(user.id, log.row_id, log.sub),
     await cardParams(deck.page.id, settings, mine, log.row_id, log.sub),
     clock.dayStart,
   );
   await storeState(user, deck.page, log.row_id, log.sub, memory);
+  // A leech the rating made goes with it (#811).
+  await (await import("./study-cards")).undoLeech(user, log.id);
   const overview = await studyQueue(user, { pageId: input.pageId, viewId: input.viewId, zone: input.zone, limit: 0 });
+  const marks = await one<{ flag: number; leech: number }>("SELECT flag,leech FROM card_states WHERE user_id=? AND row_id=? AND sub=?", user.id, log.row_id, log.sub);
   const [card] = (await one("SELECT 1 FROM study_cards WHERE page_id=? AND row_id=? AND sub=?", deck.page.id, log.row_id, log.sub))
-    ? await contentOf(deck, settings, [{ rowId: log.row_id, sub: log.sub, position: 0, memory }], (await studyable(user, deck, settings, input.viewId)).cards, overview.day, mine.groups)
+    ? await contentOf(
+        deck,
+        settings,
+        [{ rowId: log.row_id, sub: log.sub, position: 0, memory, flag: Number(marks?.flag || 0), leech: !!Number(marks?.leech || 0) } as StudyableCard],
+        (await studyable(user, deck, settings, input.viewId)).cards,
+        overview.day,
+        mine.groups,
+      )
     : [];
   return { ...overview, undone: log.id, card: card ?? null };
 }
@@ -1431,9 +1521,16 @@ export async function studyPrefs(user: Identity, raw: unknown) {
   const today = { ...(extra[day] || {}) };
   if (input.more?.new) today.new = Math.min(9999, (today.new || 0) + input.more.new);
   if (input.more?.review) today.review = Math.min(99999, (today.review || 0) + input.more.review);
+  // Own deck options (#811): set, returned to the deck's (null) or kept.
+  const options: Record<string, unknown> = { ...ownOptions(own?.options) };
+  for (const key of DECK_OPTION_KEYS) {
+    const v = input.options?.[key];
+    if (v === null) delete options[key];
+    else if (v !== undefined) options[key] = v;
+  }
   await run(
-    `INSERT INTO study_prefs(user_id,page_id,new_per_day,reviews_per_day,retention,extra,updated_at) VALUES(?,?,?,?,?,?,?)
-     ON CONFLICT(user_id,page_id) DO UPDATE SET new_per_day=excluded.new_per_day,reviews_per_day=excluded.reviews_per_day,retention=excluded.retention,extra=excluded.extra,updated_at=excluded.updated_at`,
+    `INSERT INTO study_prefs(user_id,page_id,new_per_day,reviews_per_day,retention,extra,options,updated_at) VALUES(?,?,?,?,?,?,?,?)
+     ON CONFLICT(user_id,page_id) DO UPDATE SET new_per_day=excluded.new_per_day,reviews_per_day=excluded.reviews_per_day,retention=excluded.retention,extra=excluded.extra,options=excluded.options,updated_at=excluded.updated_at`,
     user.id,
     input.pageId,
     value("newPerDay", "new_per_day"),
@@ -1441,6 +1538,7 @@ export async function studyPrefs(user: Identity, raw: unknown) {
     value("retention", "retention"),
     // Only today's extra: it lapses with the study day.
     JSON.stringify(today.new || today.review ? { [day]: today } : {}),
+    Object.keys(options).length ? JSON.stringify(options) : null,
     Date.now(),
   );
   return await studyQueue(user, { pageId: input.pageId, zone: input.zone, limit: 0 });
@@ -1691,6 +1789,14 @@ export async function studyCommand(user: Identity, action: string, b: Record<str
       return await studyParams(user, b);
     case "study.optimize":
       return await studyOptimize(user, b);
+    case "study.cards":
+      return await (await import("./study-cards")).studyCards(user, b);
+    case "study.card":
+      return await (await import("./study-cards")).studyCardAction(user, b);
+    case "study.card.undo":
+      return await (await import("./study-cards")).studyCardUndo(user, b);
+    case "study.info":
+      return await (await import("./study-cards")).studyCardInfo(user, b);
     case "study.due":
       return await (await import("./study-stats")).studyDue(user, b);
     case "study.stats":

@@ -252,12 +252,13 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
         const title = String(node.attrs.title || node.attrs.url || "");
         return `<p class="link-card">${url ? `<a href="${xml(url)}">${xml(title)}</a>` : xml(title)}${node.attrs.description ? ` – ${xml(String(node.attrs.description))}` : ""}</p>`;
       }
+      // An indented list (lib/list-indent.ts) as an indented paragraph.
       case "bulletList":
-        return `<ul>${children(node)}</ul>`;
+        return `<ul${blockAttrs(node)}>${children(node)}</ul>`;
       case "orderedList":
-        return `<ol${Number(node.attrs.start) > 1 ? ` start="${Number(node.attrs.start)}"` : ""}>${children(node)}</ol>`;
+        return `<ol${Number(node.attrs.start) > 1 ? ` start="${Number(node.attrs.start)}"` : ""}${blockAttrs(node)}>${children(node)}</ol>`;
       case "taskList":
-        return `<ul class="task-list">${children(node)}</ul>`;
+        return `<ul class="task-list"${blockAttrs(node)}>${children(node)}</ul>`;
       case "listItem":
         return `<li>${children(node)}</li>`;
       case "taskItem": {

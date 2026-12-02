@@ -7,8 +7,9 @@
 // sub-pages. What only the main frame has (the page menu in the top bar,
 // the breadcrumbs, the icon and cover pickers) stays there and comes in
 // through the callbacks.
-import { ArrowUpRight, Lock, Plus } from "@phosphor-icons/react";
-import type { ReactNode } from "react";
+import { ArrowUpRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
+import { useEffect, useState, type ReactNode } from "react";
 import { CoverFrame } from "./cover-frame";
 import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
@@ -18,14 +19,19 @@ import { PageTitleField } from "./page-title-field";
 import { RelatedPages } from "./related-pages";
 import { PageIcon } from "./ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
+import { loadView } from "./view-fallback";
 import { useDiscoveryPanelsShown } from "@/lib/discovery-panels-prefs";
 import { iconPixels, imageFileId } from "@/lib/page-appearance";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import type { PageMeta } from "@/lib/page-properties";
+import type { AiRoute } from "@/lib/ai/device";
+import { dismissTitleHint, looksLikeFileName, titleHintDismissed } from "@/lib/title-hint";
 import type { Page } from "@/lib/types";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
+// "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
+const AiTitleSuggest = dynamic(() => loadView(() => import("./ai-title-suggest").then((m) => ({ default: m.AiTitleSuggest }))), { ssr: false });
 type Member = Parameters<typeof PagePropertyBar>[0]["members"][number];
 
 // The classes of the page's <article class="page-content …">.
@@ -72,6 +78,7 @@ export function PageHeader({
   onAddCover,
   onTitle,
   title,
+  aiTitle,
 }: {
   page: Page;
   readOnly: boolean;
@@ -84,9 +91,31 @@ export function PageHeader({
   onTitle: (title: string) => void;
   // Instead of the title field (an encrypted title, components/e2ee.tsx).
   title?: ReactNode;
+  // "Titel mit KI vorschlagen" (#805): where it runs, and whether the page
+  // has content – then a file-like title gets the chip "Besseren Titel
+  // vorschlagen?". The page menu opens it with the event
+  // "flowplan:suggest-title" (detail: the page's id).
+  aiTitle?: { route: AiRoute; hasContent: boolean };
 }) {
   const t = useT();
   const iconPlace = usePageIconPref();
+  const [suggest, setSuggest] = useState(false);
+  const [dismissed, setDismissed] = useState(true);
+  // A title applied from the popover: the field shows it at once.
+  const [applied, setApplied] = useState<{ pageId: string; title: string; n: number } | null>(null);
+  const titles = !!aiTitle && !readOnly && !title;
+  useEffect(() => {
+    setSuggest(false);
+    setDismissed(titleHintDismissed(page.id));
+  }, [page.id]);
+  useEffect(() => {
+    if (!titles) return;
+    const open = (e: Event) => (e as CustomEvent<string>).detail === page.id && setSuggest(true);
+    window.addEventListener("flowplan:suggest-title", open);
+    return () => window.removeEventListener("flowplan:suggest-title", open);
+  }, [titles, page.id]);
+  const shownTitle = applied?.pageId === page.id ? applied.title : page.title;
+  const chip = titles && !!aiTitle?.hasContent && !suggest && !dismissed && !page.journal_date && looksLikeFileName(shownTitle);
   return (
     <div className={`document-header${iconPlace === "inline" ? " icon-inline" : ""}`}>
       <button className="large-page-icon" title={t("Seiten-Icon ändern", "Change page icon")} onClick={() => onIcon?.()}>
@@ -99,14 +128,47 @@ export function PageHeader({
       )}
       {title ?? (
         <PageTitleField
-          key={`${page.id}-title`}
+          key={`${page.id}-title-${applied?.pageId === page.id ? applied.n : 0}`}
           className="page-title"
           aria-label={t("Seitentitel", "Page title")}
-          defaultValue={page.title}
+          defaultValue={shownTitle}
           readOnly={readOnly}
           onBlur={(e) => {
             if (e.target.value.trim() && e.target.value !== page.title) onTitle(e.target.value);
           }}
+        />
+      )}
+      {chip && (
+        // Nothing goes to the AI until the chip is tapped.
+        <div className="title-hint">
+          <button type="button" className="title-hint-chip" onClick={() => setSuggest(true)}>
+            <Sparkle size={13} weight="fill" aria-hidden />
+            {t("Besseren Titel vorschlagen?", "Suggest a better title?")}
+          </button>
+          <button
+            type="button"
+            className="title-hint-close"
+            aria-label={t("Hinweis ausblenden", "Hide this hint")}
+            title={t("Hinweis ausblenden", "Hide this hint")}
+            onClick={() => {
+              dismissTitleHint(page.id);
+              setDismissed(true);
+            }}
+          >
+            <X size={12} />
+          </button>
+        </div>
+      )}
+      {titles && suggest && (
+        <AiTitleSuggest
+          pageId={page.id}
+          title={shownTitle}
+          route={aiTitle!.route}
+          onApply={(next) => {
+            onTitle(next);
+            setApplied((a) => ({ pageId: page.id, title: next, n: (a?.n || 0) + 1 }));
+          }}
+          onClose={() => setSuggest(false)}
         />
       )}
       {page.locked === 1 && (
@@ -135,11 +197,13 @@ export function PageMetaBar(props: {
   meta: PageMeta | undefined;
   collapsedChoice?: boolean | null;
   spaces?: { id: string; name: string }[];
+  // The reader: the owner may mark the review as done ("Als geprüft markieren").
+  userId?: string;
 }) {
   const { page, members, editable, act } = props;
   return (
     <>
-      <PageReview page={page} members={members} editable={editable} act={act} />
+      <PageReview page={page} members={members} editable={editable} act={act} userId={props.userId} />
       <PagePropertyBar page={page} taxonomy={props.taxonomy} meta={props.meta} collapsedChoice={props.collapsedChoice} members={members} editable={editable} act={act} spaces={props.spaces} />
     </>
   );

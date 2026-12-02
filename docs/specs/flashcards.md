@@ -872,6 +872,45 @@ greifen nur Enter und Esc. Persönliche Tastenbelegung über
   (in der Statistik abschaltbar).
 - Vollständig mit Tastatur, Schaltersteuerung (iOS) und TalkBack testbar.
 
+### 6.6 Kartenaktionen und Stapeloptionen (#811)
+
+- **Kartenaktionen** (`study.card`, `lib/study-cards.ts`): aussetzen/wieder
+  aufnehmen, bis zum nächsten Lerntag zurückstellen (`card_states.buried_day`
+  = der Lerntag in der Zone der Person; die Karte wartet, solange er dauert),
+  markieren (`flag` 0–4: keine, rot, orange, grün, blau), zurücksetzen (wieder
+  neu, das Log bleibt) und Fälligkeit festlegen (Datum oder „in N Tagen“; nur
+  Karten mit Gedächtnis, eine Lernkarte wird zur Wiederholung). Bis zu 500
+  Karten je Aufruf. Alles ist Lernstand der Person – Lesen genügt, der
+  Eintrag ändert sich nie, kein Audit.
+- Eine neue Karte mit Markierung (ausgesetzt, zurückgestellt, Flag,
+  Lernbremse) hat eine Zeile mit Zustand 0; ohne Markierung keine („keine
+  Zeile = neu“). Zähler (Warteschlange, `study.due`, Statistik) zählen sie als
+  neu, außer ausgesetzt oder heute zurückgestellt.
+- **Log und Rückgängig**: jede Änderung steht in `card_events` mit dem Zustand
+  davor (`before`), eine Aktion auf viele Karten ist ein `batch`;
+  `study.card.undo` nimmt sie binnen 24 Stunden zurück. Zurücksetzen und
+  Fälligkeit gehören zur Faltung der Karte (`lib/study-actions.ts foldCard`):
+  ein Replay (Rückgängig einer Wertung, eine ältere Offline-Wertung) behält sie
+  an ihrem Platz in der Zeit.
+- **Lernbremsen**: ein Vergessen (Nochmal auf einer Wiederholung), das
+  `leechThreshold` erreicht (und danach jede halbe Schwelle, wie Anki), setzt
+  `leech` – mit `leechAction: "suspend"` auch ausgesetzt; Rückgängig der
+  Wertung nimmt beides zurück. „Markiert“ heißt hier: im Lernstand der Person,
+  nicht als Tag am Eintrag (der gehört allen).
+- **Fokusmodus**: Menü „…“ und Tasten wie in Anki – <kbd>-</kbd> zurückstellen,
+  <kbd>@</kbd> aussetzen, ⌘/Strg+1–4 Flag, <kbd>I</kbd> Karteninfo,
+  <kbd>E</kbd> Eintrag öffnen (beendet die Sitzung); <kbd>Z</kbd> macht auch
+  Aktionen rückgängig. Offline sind die Aktionen aus; die Offline-Kopie trägt
+  `buried` je Karte und `options`, damit das Gerät dieselbe Warteschlange baut.
+- **Kartenliste** (`study.cards`, höchstens 5000) und **Karteninfo**
+  (`study.info`: Zustand, Fälligkeit, Intervall, Stabilität, Schwierigkeit,
+  Abrufwahrscheinlichkeit, Vergessen, Wertungen und Änderungen).
+- **Stapeloptionen**: Lernschritte, Wiederlernschritte, maximales Intervall,
+  Geschwister zurückstellen (neu/Wiederholungen), Lernbremse (Schwelle,
+  Aktion) – die des Stapels in `settings.study` („Karten einrichten“,
+  Schreibrecht), eigene je Person in `study_prefs.options` („Meine
+  Einstellungen“, `study.prefs` mit `options`, `null` = wie im Stapel).
+
 ---
 
 ## 7. Berechtigungen, Teilen, öffentlicher Link

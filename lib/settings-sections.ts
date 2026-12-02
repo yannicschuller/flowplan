@@ -413,6 +413,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         },
         anchor: "library-mode",
       },
+      {
+        title: { de: "Inhaltspflege", en: "Content upkeep" },
+        keywords: {
+          de: "inhaltspflege archiv archivieren veraltet besitzer prüfung überfällig geprüft wissensbasis",
+          en: "content manager upkeep archive stale owner review overdue verified knowledge base",
+        },
+        anchor: "content-upkeep",
+      },
       { title: { de: "E-Mail-Eingang", en: "Inbound e-mail" }, keywords: { de: "weiterleiten mailgun postmark", en: "forward mailgun postmark" }, anchor: "inbound-mail", level: "expert" },
       { title: { de: "Arbeitsbereich verlassen", en: "Leave workspace" }, anchor: "danger" },
       { title: { de: "Arbeitsbereich löschen", en: "Delete workspace" }, anchor: "danger" },

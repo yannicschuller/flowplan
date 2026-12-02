@@ -44,6 +44,7 @@ import "./side-panel.css";
 import "./inbox.css";
 import "./confirm-dialog.css";
 import "./content-reports.css";
+import "./content-manager.css";
 import { requestLocale } from "@/lib/i18n-server";
 import { localeTag, translate } from "@/lib/i18n";
 import { siteUrl } from "@/lib/seo";
