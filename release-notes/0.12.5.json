@@ -66,8 +66,8 @@
       ]
     },
     {
-      "de": "Meine Aufgaben: „Aufgabe hinzufügen …“ schreibt auf Wunsch direkt in den heutigen Tag eines Journals – wähle es im Ziel-Chip am Feld („Journal · heute“). Fehlt der Tag noch, entsteht er wie beim Öffnen des Journals, mit Vorlage und übernommenen Aufgaben; die Aufgabe bekommt das Datum aus dem Text, sonst heute, und steht sofort in der Liste. Ist das Journal gesperrt, schreibgeschützt, im Papierkorb oder verschlüsselt, landet sie auf deiner Seite „Aufgaben“ und ein Hinweis sagt, warum. Schnellerfassung und Widgets der Apps, die über „Aufgabe hinzufügen“ schreiben, folgen der Wahl.",
-      "en": "My tasks: “Add a task …” can now write straight into today's day of a journal – choose it in the target chip of the field (“Journal · today”). If the day doesn't exist yet, it is made as opening the journal makes it, with the template and the tasks carried over; the task gets the date from its text, else today, and shows in the list at once. If the journal is locked, read-only, in the trash or encrypted, the task goes to your page “Tasks” and a note says why. The apps' quick capture and widgets that write through “Add a task” follow the choice.",
+      "de": "Meine Aufgaben: „Aufgabe hinzufügen …“ schreibt auf Wunsch direkt in den heutigen Tag eines Journals – wähle es im Ziel-Chip am Feld („Journal · heute“). Fehlt der Tag, entsteht er wie beim Öffnen des Journals. Ist das Journal gesperrt oder schreibgeschützt, landet die Aufgabe auf deiner Seite „Aufgaben“.",
+      "en": "My tasks: “Add a task …” can now write straight into today's day of a journal – choose it in the field's target chip (“Journal · today”). A missing day is made as opening the journal makes it. If the journal is locked or read-only, the task goes to your page “Tasks”.",
       "issues": [
         803
       ]
