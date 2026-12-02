@@ -85,12 +85,17 @@ async function slowServer(page: Page, pageId: string) {
   };
 }
 
-// The app's own reload after the change of `cell` was answered.
+// The change of `cell` was answered, and the app's own reload after it
+// came back – if it starts one: while the held stale reload is still on its
+// way the app may fold the two into that one, which only answers on
+// release(). So the reload is waited for briefly, never for the whole test.
 function reloadedAfter(page: Page, pageId: string, cell: string) {
   return page
     .waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes(`"${cell}"`))
     .then(() =>
-      page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${pageId}` && r.request().method() === "GET"),
+      page
+        .waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${pageId}` && r.request().method() === "GET", { timeout: 3000 })
+        .catch(() => null),
     );
 }
 
