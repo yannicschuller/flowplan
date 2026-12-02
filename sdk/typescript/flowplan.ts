@@ -1421,6 +1421,12 @@ export type CommandStudySettings = {
       ignoreAccents?: boolean;
       ignorePunctuation?: boolean;
     };
+    loadBalance?: boolean;
+    easyDays?: number[];
+    speakFront?: string;
+    speakBack?: string;
+    speakAuto?: "off" | "front" | "back" | "both";
+    audioAutoplay?: boolean;
   } | null;
 };
 
@@ -1474,6 +1480,12 @@ export type CommandStudySettingsResult = {
       ignoreAccents?: boolean;
       ignorePunctuation?: boolean;
     };
+    loadBalance?: boolean;
+    easyDays?: number[];
+    speakFront?: string;
+    speakBack?: string;
+    speakAuto?: "off" | "front" | "back" | "both";
+    audioAutoplay?: boolean;
   } | null;
 };
 
@@ -1577,6 +1589,12 @@ export type CommandStudyPrefs = {
     buryReviews?: boolean | null;
     leechThreshold?: number | null;
     leechAction?: "tag" | "suspend" | null;
+    loadBalance?: boolean | null;
+    easyDays?: number[] | null;
+    speakFront?: string | null;
+    speakBack?: string | null;
+    speakAuto?: "off" | "front" | "back" | "both" | null;
+    audioAutoplay?: boolean | null;
   };
   more?: {
     new?: number;
@@ -3901,7 +3919,7 @@ export type CommandDashboardSaveResult = {
   }[];
 };
 
-/** Add sheets to a notebook page. Needs editor rights. Adds `count` (default 1) empty sheets after the sheet `after` (null or missing: at the end; `at` = start: before the first sheet), optionally with their own `paper` (template blank, lined-college, lined-wide, grid, dotted, cornell, music; size a4 or letter; orientation portrait or landscape; color light or dark). The ink of a sheet is read and written with GET/POST /api/pages/{id}/ink?surface={sheetId}. Other notebook actions: notebook.sheet.duplicate {sheetId}, notebook.sheet.delete {sheetId}, notebook.sheet.move {order}, notebook.sheet.paper {sheetIds, paper|null}, notebook.paper {paper, all?}, notebook.import {fileId (a PDF attached to the page), pages: [{width, height}] (at most 500), after? or at = start, replaceEmpty?, outline?: [{title, level, page, y?}] (the PDF's outline, at most 1000 items, joins the table of contents on the sheets made from its pages)} – each PDF page becomes a sheet with that page as background; notebook.attach {fileId (a PDF attached to the page)} keeps the PDF whole as an attachment beside the sheets (moved to the end when attached again, at most 50), notebook.detach {fileId} takes it off the list (the file stays). Organising: notebook.sheet.meta {sheetIds, title? (one sheet), bookmark?}, notebook.sheet.links {sheetId, links: [{id, x, y, w, h, label?, target: {sheet} | {page}}]}, notebook.sheet.tapes {sheetId, tapes: [{id, x, y, w, h, color?}]} (tape strips covering parts of the sheet, at most 200; color blue, yellow, green, pink or grey; whether one is revealed is each viewer's own), notebook.outline {outline: [{id, sheet, title, level 0–2, y?}]} (the table of contents), notebook.outline.add {sheetId, title, level?, y?}, notebook.sheets.duplicate {sheetIds}, notebook.sheets.delete {sheetIds} (into the notebook's trash, kept 30 days; answers `trashed`), notebook.trash.restore {trashIds}, notebook.sheets.transfer {sheetIds, targetPageId, mode copy|move, after? or at = start} (editor rights on the target, and on the source to move). All answer with the notebook's paper, sheets (with title, bookmark, links, tapes where set), outline and attachments ([{id, name}]). */
+/** Add sheets to a notebook page. Needs editor rights. Adds `count` (default 1) empty sheets after the sheet `after` (null or missing: at the end; `at` = start: before the first sheet), optionally with their own `paper` (template blank, lined-college, lined-wide, grid, dotted, cornell, music; size a4, letter, a5, b5, square, widescreen or custom – custom with `custom: {width, height}` in points, 72–2880, upright; orientation portrait or landscape; color light, cream, gray, blue, green or dark). The ink of a sheet is read and written with GET/POST /api/pages/{id}/ink?surface={sheetId}. Other notebook actions: notebook.sheet.duplicate {sheetId}, notebook.sheet.delete {sheetId}, notebook.sheet.move {order}, notebook.sheet.paper {sheetIds, paper|null}, notebook.paper {paper, all?}, notebook.import {fileId (a PDF attached to the page), pages: [{width, height}] (at most 500), after? or at = start, replaceEmpty?, outline?: [{title, level, page, y?}] (the PDF's outline, at most 1000 items, joins the table of contents on the sheets made from its pages)} – each PDF page becomes a sheet with that page as background; notebook.attach {fileId (a PDF attached to the page)} keeps the PDF whole as an attachment beside the sheets (moved to the end when attached again, at most 50), notebook.detach {fileId} takes it off the list (the file stays). Organising: notebook.sheet.meta {sheetIds, title? (one sheet), bookmark?}, notebook.sheet.links {sheetId, links: [{id, x, y, w, h, label?, target: {sheet} | {page}}]}, notebook.sheet.tapes {sheetId, tapes: [{id, x, y, w, h, color?}]} (tape strips covering parts of the sheet, at most 200; color blue, yellow, green, pink or grey; whether one is revealed is each viewer's own), notebook.outline {outline: [{id, sheet, title, level 0–2, y?}]} (the table of contents), notebook.outline.add {sheetId, title, level?, y?}, notebook.sheets.duplicate {sheetIds}, notebook.sheets.delete {sheetIds} (into the notebook's trash, kept 30 days; answers `trashed`), notebook.trash.restore {trashIds}, notebook.sheets.transfer {sheetIds, targetPageId, mode copy|move, after? or at = start} (editor rights on the target, and on the source to move). All answer with the notebook's paper, sheets (with title, bookmark, links, tapes where set), outline and attachments ([{id, name}]). */
 export type CommandNotebookSheetAdd = {
   action: "notebook.sheet.add";
   pageId: string;
@@ -3910,9 +3928,13 @@ export type CommandNotebookSheetAdd = {
   count?: number;
   paper?: {
     template?: "blank" | "lined-college" | "lined-wide" | "grid" | "dotted" | "cornell" | "music";
-    size?: "a4" | "letter";
+    size?: "a4" | "letter" | "a5" | "b5" | "square" | "widescreen" | "custom";
     orientation?: "portrait" | "landscape";
-    color?: "light" | "dark";
+    color?: "light" | "cream" | "gray" | "blue" | "green" | "dark";
+    custom?: {
+      width: number;
+      height: number;
+    };
   };
 };
 
@@ -3923,6 +3945,10 @@ export type CommandNotebookSheetAddResult = {
     size: string;
     orientation: string;
     color: string;
+    custom?: {
+      width: number;
+      height: number;
+    };
   };
   sheets: ({
     id: string;
