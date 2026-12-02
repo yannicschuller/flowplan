@@ -78,6 +78,8 @@ jobs:
       # robots.txt. Failed scenes do not fail the run: they show as red
       # cards on the site.
       - name: Gallery
+        # Normally ~20 min; a lost runner then fails here clearly.
+        timeout-minutes: 40
         run: npm run gallery -- --out "$RUNNER_TEMP/site" --webp --compare https://gallery.flowplan.org --cname gallery.flowplan.org
       - name: Summary
         run: |
