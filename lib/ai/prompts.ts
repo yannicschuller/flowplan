@@ -64,7 +64,7 @@ export const WRITE_LANGUAGES = [
   ["zh", "Chinesisch", "Chinese"],
 ] as const;
 export type WriteLanguage = (typeof WRITE_LANGUAGES)[number][0];
-const languageName = (code: string) => WRITE_LANGUAGES.find((l) => l[0] === code)?.[2] || "English";
+export const languageName = (code: string) => WRITE_LANGUAGES.find((l) => l[0] === code)?.[2] || "English";
 
 // ---- Which language a text is in ----
 

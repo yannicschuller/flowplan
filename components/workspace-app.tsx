@@ -310,6 +310,7 @@ import {
   type DatabaseChoice,
 } from "./database-kind-picker";
 import { OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass } from "./page-chrome";
+import { htmlHasContent } from "@/lib/title-hint";
 import { NewPageDialog } from "./new-page-dialog";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
@@ -840,6 +841,10 @@ export default function WorkspaceApp({
   // "Mit KI zusammenfassen" in the page menu: on the server, or in the apps
   // on Apple devices on the device – there also in encrypted spaces.
   const summaryRoute = useAiRoute("summarize", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
+  // "Titel mit KI vorschlagen" (#805): the page menu and the chip next to a
+  // file-like title (components/page-chrome.tsx). Not for encrypted pages:
+  // the server builds the prompt from the stored content.
+  const titleRoute = useAiRoute("titles", data?.page.id, { status: uiAi || null, encrypted: !!data?.encrypted });
   // The drop target of a page or record dragged over the tree: in a store
   // the rows read themselves, so a new target re-renders two rows, not the
   // workspace (#777, components/page-tree-row.tsx).
@@ -5902,6 +5907,19 @@ export default function WorkspaceApp({
                           )}
                         </PageMenu.Item>
                       )}
+                      {data.page.kind === "document" && editable && !data.locked && !data.draft && !data.encrypted && titleRoute.availability !== "hidden" && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          disabled={titleRoute.availability === "blocked"}
+                          onSelect={() => window.dispatchEvent(new CustomEvent("flowplan:suggest-title", { detail: data.page.id }))}
+                        >
+                          <Sparkle />
+                          {t("Titel mit KI vorschlagen", "Suggest a title with AI")}
+                          {titleRoute.availability === "blocked" && (
+                            <small className="dropdown-hint">{t("KI hat keinen Zugriff auf diese Seite", "The AI has no access to this page")}</small>
+                          )}
+                        </PageMenu.Item>
+                      )}
                     </PageMenu.Section>
                     <PageMenu.Section label={t("Verwaltung", "Manage")}>
                       <PageMenu.Item className="dropdown-item" onSelect={() => openPageReview(data.page.id)}>
@@ -6112,6 +6130,11 @@ export default function WorkspaceApp({
                     onIcon={editable && !data.draft ? () => setIconPicker(true) : undefined}
                     onAddCover={editable && !data.encrypted && !data.draft && !data.offlineNew ? () => setCoverPicker(true) : undefined}
                     onTitle={(title) => void act({ action: "page.update", pageId, patch: { title } })}
+                    aiTitle={
+                      data.page.kind === "document" && !data.locked && !data.encrypted && titleRoute.availability === "ok"
+                        ? { route: titleRoute, hasContent: htmlHasContent(data.html || "") }
+                        : undefined
+                    }
                     title={
                       data.encrypted?.encryptTitles ? (
                         <EncryptedTitleInput

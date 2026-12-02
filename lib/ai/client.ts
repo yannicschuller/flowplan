@@ -311,3 +311,11 @@ export async function runAiPlan(workspaceId: string, steps: { index: number; ste
 export async function undoAiPlan(workspaceId: string, undo: { index: number; undo: PlanUndo }[]) {
   return (await postJson<{ results: PlanUndoResult[] }>("/api/ai/plan/undo", { workspaceId, undo })).results;
 }
+
+// ---- Titles (#805, POST /api/ai/titles, lib/ai/titles.ts) ----
+
+// Up to three titles from the instance's AI – or, with device: true, the
+// prompt for Apple's model in the apps. Nothing is renamed.
+export async function suggestTitlesAi(body: { pageId: string; rowId?: string; locale: string; device?: boolean }, signal?: AbortSignal) {
+  return await postJson<{ titles?: string[]; device?: import("./device-prompts").DevicePrompt }>("/api/ai/titles", body, signal);
+}

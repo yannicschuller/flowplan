@@ -30445,6 +30445,151 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .ai-writer-job .ai-device-chip {
   margin-left: auto;
 }
+/* "Besseren Titel vorschlagen?" next to a file-like title and the popover
+   of "Titel mit KI vorschlagen" below it (#805, components/page-chrome.tsx,
+   components/ai-title-suggest.tsx). */
+.title-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 2px 0 6px;
+}
+.title-hint-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.title-hint-chip svg {
+  color: var(--blue);
+}
+.title-hint-chip:hover {
+  background: var(--hover);
+}
+.title-hint-close {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.title-hint-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ai-title-popover {
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  top: 100%;
+  display: grid;
+  gap: 10px;
+  width: min(440px, 100%);
+  margin-top: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 14px;
+}
+.ai-title-popover:focus {
+  outline: none;
+}
+/* A record's: below its title in the dialog, the dock or as a page. */
+.record-title-suggest {
+  position: relative;
+}
+.record-title-suggest .ai-title-popover {
+  top: 0;
+  margin-top: -8px;
+}
+.ai-title-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-title-head > svg {
+  color: var(--blue);
+}
+.ai-title-head .icon-button {
+  margin-left: auto;
+}
+.ai-title-status {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+}
+.ai-title-status [role="alert"] {
+  margin: 0;
+  color: var(--text);
+}
+.ai-title-popover form {
+  display: grid;
+  gap: 10px;
+}
+.ai-title-options {
+  display: grid;
+  gap: 4px;
+}
+.ai-title-option {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ai-title-option:hover {
+  background: var(--hover);
+}
+.ai-title-option.active {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.ai-title-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ai-title-field input {
+  width: 100%;
+  min-height: 34px;
+  font-size: 14px;
+}
+.ai-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+@media (max-width: 640px) {
+  .ai-title-popover {
+    width: 100%;
+  }
+  .ai-title-option,
+  .ai-title-field input {
+    min-height: 40px;
+  }
+}
 /* "Text verbessern" in quick capture (components/quick-capture.tsx): the
    button under the text, the answer as a preview in the writing
    assistant's style – as plain text, the way it is captured. */

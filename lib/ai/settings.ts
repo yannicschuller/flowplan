@@ -26,7 +26,7 @@ import { HttpError } from "../auth";
 import { all, audit, one, run } from "../db";
 import { requireAdmin } from "../permissions";
 import type { Identity } from "../types";
-import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, DEVICE_AI_MODES, type AiFeature, type AiProviderKind } from "./features";
+import { AI_DEFAULTS, AI_FEATURE_IDS, AI_PROVIDER_KINDS, DEVICE_AI_MODES, FEATURE_DEFAULTS, withFeatureDefaults, withoutDerivedFeatures, type AiFeature, type AiProviderKind } from "./features";
 import { keyHint, openSecret, sealSecret, secretsKeySource } from "./secrets";
 import { checkAiUrl } from "./transport";
 
@@ -129,7 +129,8 @@ function envDefaults(): AiInstanceSettings {
     semanticSearch: on(process.env.FLOWPLAN_AI_SEMANTIC_SEARCH),
     device: !/^(0|off|false|no)$/i.test(process.env.FLOWPLAN_AI_DEVICE?.trim() || ""),
     tokens: !/^(0|off|false|no)$/i.test(process.env.FLOWPLAN_AI_TOKENS?.trim() || ""),
-    features: Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, features.includes(id)])) as Record<AiFeature, boolean>,
+    // A listed older feature brings its newer ones along (FEATURE_DEFAULTS).
+    features: Object.fromEntries(AI_FEATURE_IDS.map((id) => [id, features.includes(id) || (!!FEATURE_DEFAULTS[id] && features.includes(FEATURE_DEFAULTS[id]!))])) as Record<AiFeature, boolean>,
     prices: [],
     currency: "EUR",
   };
@@ -146,10 +147,22 @@ export async function instanceAiSettings(): Promise<AiInstanceSettings> {
   try {
     stored = JSON.parse((await instanceRow())?.config || "{}");
   } catch {}
-  const parsed = aiInstanceSchema.safeParse({ ...defaults, ...stored, features: { ...defaults.features, ...((stored.features as object) || {}) } });
+  // Features the environment lists count as set (FLOWPLAN_AI_FEATURES).
+  const listed = process.env.FLOWPLAN_AI_FEATURES?.trim() ? defaults.features : {};
+  const features = withFeatureDefaults({ ...defaults.features, ...((stored.features as object) || {}) }, { ...listed, ...((stored.features as object) || {}) });
+  const parsed = aiInstanceSchema.safeParse({ ...defaults, ...stored, features });
   return parsed.success ? parsed.data : defaults;
 }
 export const featureAllowed = (settings: AiInstanceSettings, feature: AiFeature) => settings.features[feature] !== false;
+// The feature switches as saved (without those that only follow another).
+function storedFeatures(config: string | undefined): object | undefined {
+  try {
+    const features = JSON.parse(config || "{}").features;
+    return features && typeof features === "object" ? features : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 // The instance key: stored (sealed) or from the environment while the
 // provider is the environment's one.
@@ -190,13 +203,13 @@ export async function saveInstanceAi(user: Identity, raw: unknown) {
   const b = adminInput.parse(raw);
   const current = await instanceAiSettings();
   const incoming = (b.settings && typeof b.settings === "object" ? b.settings : {}) as Record<string, unknown>;
+  const row = await instanceRow();
   const next = aiInstanceSchema.parse({
     ...current,
     ...incoming,
-    features: { ...current.features, ...((incoming.features as object) || {}) },
+    features: withoutDerivedFeatures({ ...current.features, ...((incoming.features as object) || {}) }, storedFeatures(row?.config), incoming.features as object | undefined),
   });
   if (next.provider?.baseUrl) checkAiUrl(next.provider.baseUrl, true);
-  const row = await instanceRow();
   let cipher = row?.key_cipher ?? null,
     hint = row?.key_hint ?? "";
   // Another kind or address: the stored key is gone.
@@ -269,7 +282,7 @@ export async function userAiSettings(userId: string): Promise<AiUserSettings> {
   try {
     stored = JSON.parse((await userRow(userId))?.config || "{}");
   } catch {}
-  const parsed = userSchema.safeParse({ ...defaultUser(), ...stored });
+  const parsed = userSchema.safeParse({ ...defaultUser(), ...stored, features: withFeatureDefaults({ ...((stored.features as object) || {}) }, stored.features as object | undefined) });
   return parsed.success ? parsed.data : defaultUser();
 }
 export const userAiKeyAad = (userId: string) => `ai-key:user:${userId}`;
@@ -326,7 +339,7 @@ export async function saveUserAiPrefs(user: Identity, raw: unknown) {
   const next = userSchema.parse({
     ...current,
     ...Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined)),
-    features: { ...current.features, ...(b.features || {}) },
+    features: withoutDerivedFeatures({ ...current.features, ...(b.features || {}) }, storedFeatures(row?.config), b.features),
   });
   await saveUserRow(user.id, next, row?.key_cipher ?? null, row?.key_hint ?? "");
   return { ok: true };

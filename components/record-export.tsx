@@ -4,7 +4,7 @@
 // record also Print / PDF.
 import { safeCollisionPadding } from "./safe-area";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, SquaresFour } from "@phosphor-icons/react";
+import { DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
 import { useState } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { flushOpenDocuments } from "@/lib/document-flush";
@@ -101,6 +101,7 @@ export function RecordExportMenu({
   onToPage,
   onApplyTemplate,
   onQr,
+  onSuggestTitle,
 }: {
   pageId: string;
   rowId: string;
@@ -112,6 +113,8 @@ export function RecordExportMenu({
   onApplyTemplate?: () => void;
   // The record's QR code (components/item-qr.tsx, #448).
   onQr?: () => void;
+  // "Titel mit KI vorschlagen" (#805, components/ai-title-suggest.tsx).
+  onSuggestTitle?: () => void;
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
@@ -154,7 +157,13 @@ export function RecordExportMenu({
               {t("QR-Code", "QR code")}
             </Dropdown.Item>
           )}
-          {(onToPage || onApplyTemplate) && <Dropdown.Separator className="dropdown-separator" />}
+          {(onToPage || onApplyTemplate || onSuggestTitle) && <Dropdown.Separator className="dropdown-separator" />}
+          {onSuggestTitle && (
+            <Dropdown.Item className="dropdown-item" onSelect={onSuggestTitle}>
+              <Sparkle />
+              {t("Titel mit KI vorschlagen", "Suggest a title with AI")}
+            </Dropdown.Item>
+          )}
           {onApplyTemplate && (
             <Dropdown.Item className="dropdown-item" onSelect={onApplyTemplate}>
               <SquaresFour />
