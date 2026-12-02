@@ -19,6 +19,7 @@ import { parseTaskRepeat } from "./task-repeat";
 import { repeatPhrase } from "./task-repeat-parse";
 import { blockColorComment, cellColorsComment } from "./block-colors";
 import { toggleHeading } from "./document-schema";
+import { badgeText } from "./page-blocks-node";
 // Captions (lib/block-captions.ts) in Markdown: an image's as its title,
 // ![Alt](<file.png> "Caption"); a table's as Pandoc writes it, a line
 // "Table: Caption" right below; a code block's likewise "Listing: Caption".
@@ -248,6 +249,9 @@ const blockLabels: Record<string, () => string> = {
   linkCard: () => tr("Linkvorschau", "Link preview"),
   functionPlot: () => tr("Funktionsgraph", "Function graph"),
   metricBlock: () => tr("Kennzahl", "Metric"),
+  tocBlock: () => tr("Inhaltsverzeichnis", "Table of contents"),
+  subPages: () => tr("Unterseiten", "Sub-pages"),
+  recentPages: () => tr("Zuletzt geändert", "Recently updated"),
   pluginBlock: () => tr("Erweiterung", "Extension"),
   workflowButton: () => tr("Workflow-Knopf", "Workflow button"),
   columns: () => tr("Spalten", "Columns"),
@@ -382,6 +386,13 @@ export function htmlToMarkdown(
     }
     if (node.type.name === "mention")
       return markdownText("@" + String(node.attrs.label || ""));
+    // A status badge (#807): as HTML in the source view (applying keeps it),
+    // else its text in bold brackets.
+    if (node.type.name === "statusBadge") {
+      const spec = source && node.type.spec.toDOM?.(node);
+      const html = spec && specHtml(spec);
+      return html || `**[${markdownText(badgeText(node.attrs.text))}]**`;
+    }
     // A citation chip of a meeting summary (#199): its segment's time, like
     // the transcript's lines.
     if (node.type.name === "meetingCite") {
@@ -703,6 +714,12 @@ export function htmlToMarkdown(
         const head = plugin ? markdownLink(label, plugin.url) : `*${markdownText(label)}*`;
         return text ? `${head}\n\n${markdownText(text)}` : head;
       }
+      // Knowledge-base blocks (#807) not turned into lists before
+      // (lib/page-blocks-server.ts does it for the download): a note.
+      case "tocBlock":
+      case "subPages":
+      case "recentPages":
+        return `*${markdownText(`${blockLabels[node.type.name]()} (${ct("nur in Flowplan", "only in Flowplan")})`)}*`;
       // The button cannot work in Markdown: its label as a note.
       case "workflowButton":
         return `*${markdownText(`${ct("Workflow-Knopf", "Workflow button")}: ${String(node.attrs.label || "")}`.trim())}*`;

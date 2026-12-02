@@ -41,6 +41,13 @@
       "issues": [
         810
       ]
+    },
+    {
+      "de": "Wissensdatenbank-Blöcke: Inhaltsverzeichnis, Unterseiten (bis 3 Ebenen) und „Zuletzt geändert“ bleiben live und zeigen nur, was du öffnen darfst; dazu farbige Status-Badges im Text. Der Confluence-Import übernimmt damit auch Inhaltsverzeichnis, Kinder, Status, Auszüge und Seiteneigenschaften.",
+      "en": "Knowledge-base blocks: a table of contents, sub-pages (up to 3 levels) and “Recently updated” stay live and show only what you may open, plus coloured status badges in the text. The Confluence import now keeps tables of contents, children, status, excerpts and page properties.",
+      "issues": [
+        807
+      ]
     }
   ],
   "improvements": [],

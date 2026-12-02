@@ -4,6 +4,8 @@
 // tables, pictures as media parts, callouts as shaded paragraphs, code in
 // a monospace style and footnotes as real footnotes – packed as a ZIP
 // (lib/archive.ts).
+import { statusColor, statusText } from "./page-blocks";
+import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
 import { columnShares } from "./columns-block";
 import type { Node } from "@tiptap/pm/model";
@@ -258,6 +260,8 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
       return `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${id}"/></w:r>`;
     }
     if (node.type.name === "mention") return run({ text: `@${String(node.attrs.label || "")}`, props: base });
+    // A status badge (#807): its text bold in its colour.
+    if (node.type.name === "statusBadge") return run({ text: statusText(node.attrs.text), props: { ...base, b: true, color: STATUS_HEX[statusColor(node.attrs.color)] } });
     // A meeting summary's citation chip (#199): its segment's time.
     if (node.type.name === "meetingCite") return run({ text: cites.label(node.attrs), props: base });
     if (node.type.name === "mathInline") return run({ text: String(node.attrs.expression || ""), props: { ...base, rStyle: "CodeChar" } });
@@ -513,6 +517,11 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
         return paragraph(run({ text: ct("draw.io-Diagramm (in Word nicht als Bild enthalten)", "draw.io diagram (not included as a picture in Word)"), props: { i: true } }), paragraphProps(null, block));
       case "metricBlock":
         return paragraph(run({ text: ct("Kennzahl (nur in Flowplan)", "Metric (only in Flowplan)"), props: { i: true } }), paragraphProps(null, block));
+      // Knowledge-base blocks (#807) not turned into lists before.
+      case "tocBlock":
+      case "subPages":
+      case "recentPages":
+        return paragraph(run({ text: blockOnly(node.type.name), props: { i: true } }), paragraphProps(null, block));
       case "bibliography": {
         paragraph(run({ text: String(node.attrs.title || ct("Literaturverzeichnis", "References")) }), paragraphProps(null, block, "Heading2"));
         for (const item of citedWorks(cited))

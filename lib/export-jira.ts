@@ -10,6 +10,8 @@
 // as {panel}, ----.
 // Text is escaped so that it shows as typed. Links and pictures keep
 // absolute addresses of this instance (Jira cannot reach the files).
+import { statusColor, statusText } from "./page-blocks";
+import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
 import type { Node } from "@tiptap/pm/model";
 import { audit } from "./db";
@@ -186,6 +188,9 @@ export function documentJira(html: string, context: TextExportContext): string {
         return `^${notes.length}^`;
       case "mention":
         return jiraText(`@${String(node.attrs.label || "")}`);
+      // A status badge (#807): its text bold in its colour.
+      case "statusBadge":
+        return `{color:#${STATUS_HEX[statusColor(node.attrs.color)]}}*${jiraText(statusText(node.attrs.text))}*{color}`;
       case "meetingCite":
         return jiraText(cites.label(node.attrs));
       case "mathInline":
@@ -326,6 +331,10 @@ export function documentJira(html: string, context: TextExportContext): string {
         return placeholder(ct("Funktionsgraph (nur in Flowplan)", "Function plot (only in Flowplan)"));
       case "metricBlock":
         return placeholder(ct("Kennzahl (nur in Flowplan)", "Metric (only in Flowplan)"));
+      case "tocBlock":
+      case "subPages":
+      case "recentPages":
+        return placeholder(blockOnly(node.type.name));
       case "drawioBlock":
         return placeholder(ct("draw.io-Diagramm (nur in Flowplan)", "draw.io diagram (only in Flowplan)"));
       case "bibliography":

@@ -4725,6 +4725,11 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/tags`, { query }, options);
   }
 
+  /** Pages of a sub-page list or “recently updated” block — Needs read rights on `page`. `kind=sub-pages`: the sub-pages of the page (`config` JSON: `depth` 1–3, `sort` tree/title/updated, optional `tag` – only pages with that tag, as one flat list); `kind=recent`: the pages of its space (`config.scope` space or workspace) changed last, `config.limit` 5/10/20/50, journal days only with `config.journal: true`, each with `editor` (who changed it last). Each item has `id`, `title`, `icon`, `kind`, `depth` and `updatedAt`. Only pages the reader may open; no pages in the trash, archived pages, synced blocks' pages, template drafts, journals behind a PIN not entered or end-to-end encrypted pages. Answered with `Cache-Control: no-store`. (GET /api/page-list) */
+  async pageList(query: { page: string; kind: "sub-pages" | "recent"; config?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/page-list`, { query }, options);
+  }
+
   /** Collections of a workspace — The person's own collections and those shared with the workspace (not for guests), in their order: `id`, `name`, `icon`, `query`, `shared`, `mine`, `canEdit`, `ownerName`. Change them with the command actions collection.*. Answered with `Cache-Control: no-store`. (GET /api/collections) */
   async collections(query: { workspace: string }, options?: RequestOptions): Promise<Record<string, unknown>[]> {
     return this.json<Record<string, unknown>[]>("GET", `/api/collections`, { query }, options);

@@ -49,6 +49,7 @@ import { DrawioBlock } from "./drawio-node";
 import { FunctionPlot } from "./function-plot-node";
 import { FlowDiagram } from "./flow-diagram-node";
 import { MetricBlock } from "./metric-node";
+import { RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock } from "./page-blocks-node";
 import { PluginBlock } from "./plugin-node";
 import { WorkflowButton } from "./workflow-button-node";
 import { PageBreak } from "./page-break-node";
@@ -990,6 +991,11 @@ export const documentExtensions = [
   FunctionPlot,
   FlowDiagram,
   MetricBlock,
+  // Knowledge-base blocks (#807, lib/page-blocks-node.ts).
+  TocBlock,
+  SubPagesBlock,
+  RecentPagesBlock,
+  StatusBadge,
   PluginBlock,
   WorkflowButton,
   PageBreak,

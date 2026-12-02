@@ -1,3 +1,4 @@
+import { expandPageBlocks } from "./page-blocks-server";
 import { pageFileIds, serverImageLoader } from "./notebook-library";
 import { withLookups, type Awaitable } from "./resolve-ahead";
 import { workflowExportGraph } from "./workflows/archive";
@@ -83,6 +84,10 @@ export type MarkdownExportOptions = {
   // the AI) and no entry of the holder's in the activity log (the contact's
   // own is written by the caller).
   emergency?: { spaceIds: string[] };
+  // The table of contents, sub-page and "recently updated" blocks (#807)
+  // as static lists for this person (the download; backups and Git syncs
+  // keep a note, their lists would change with every edit elsewhere).
+  pageBlocks?: boolean;
 };
 const unavailable = () => ct("Nicht verfügbar", "Not available"),
   recordWord = () => ct("Eintrag", "Record");
@@ -479,7 +484,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     return svg ? path : null;
   }
   // The context's lookups await the database; the conversion is synchronous.
-  async function render(html: string, ctx: AsyncMarkdownContext) {
+  async function render(html: string, ctx: AsyncMarkdownContext, host?: Page) {
+    if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
     try {
       return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups));
     } catch (error) {
@@ -830,6 +836,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           page.id,
         ))?.html || "",
         ctx,
+        page,
       ));
     else {
       const data = dbs.get(page.id)!,
@@ -904,7 +911,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
                 "\n# " +
                 markdownText(title) +
                 "\n\n" +
-                (content.trimStart().startsWith("<") ? (await render(content, recordContext)) : markdownText(content) + "\n"),
+                (content.trimStart().startsWith("<") ? (await render(content, recordContext, page)) : markdownText(content) + "\n"),
             ),
             true,
           );
@@ -931,7 +938,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           row.content ??
           "";
         document += content.trimStart().startsWith("<")
-          ? (await render(content, recordContext))
+          ? (await render(content, recordContext, page))
           : markdownText(content) + "\n";
         // The record's own sub-pages (#231).
         const subPages = visible.filter((child) => child.parent_id === page.id && child.parent_row_id === row.id);

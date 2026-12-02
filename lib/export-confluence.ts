@@ -7,6 +7,7 @@
 // toggles, panel for meetings, <ac:task-list> for tasks, <ac:image> with an
 // <ri:url> for pictures, tables in a <tbody>. Links and pictures keep
 // absolute addresses of this instance.
+import { recentConfig, statusColor, statusText, subPagesConfig, tocLevel } from "./page-blocks";
 import { tabTitle } from "./tabs-commands";
 import type { Node } from "@tiptap/pm/model";
 import { calloutType } from "./document-schema";
@@ -27,6 +28,8 @@ const macro = (name: string, params: string, body: string) => `<ac:structured-ma
 const richBody = (body: string) => `<ac:rich-text-body>${body || "<p></p>"}</ac:rich-text-body>`;
 export const codeMacro = (text: string, language: string | null) =>
   macro("code", language ? parameter("language", language) : "", `<ac:plain-text-body>${cdata(text)}</ac:plain-text-body>`);
+// The lozenge colours Confluence knows; the others come closest.
+const CONFLUENCE_COLOURS: Record<string, string> = { gray: "Grey", blue: "Blue", green: "Green", red: "Red", yellow: "Yellow", orange: "Yellow", purple: "Purple", pink: "Red", teal: "Green" };
 const placeholder = (text: string) => `<p><em>${xml(text)}</em></p>`;
 
 export function documentConfluence(html: string, context: TextExportContext): string {
@@ -85,6 +88,17 @@ export function documentConfluence(html: string, context: TextExportContext): st
           node.forEach((tab) => (result += `<h4>${xml(tabTitle(tab.attrs.title))}</h4>${render.children(tab)}`));
           return result;
         }
+        // Knowledge-base blocks (#807) as the macros they came from on import.
+        case "tocBlock":
+          return macro("toc", parameter("maxLevel", String(tocLevel(node.attrs.config))), "");
+        case "subPages": {
+          const config = subPagesConfig(node.attrs.config);
+          return macro("children", parameter("depth", String(config.depth)) + (config.sort === "title" ? parameter("sort", "title") : config.sort === "updated" ? parameter("sort", "modified") : ""), "");
+        }
+        case "recentPages": {
+          const config = recentConfig(node.attrs.config);
+          return macro("recently-updated", parameter("max", String(config.limit)) + (config.scope === "workspace" ? parameter("spaces", "@all") : ""), "");
+        }
         case "taskList":
           return `<ac:task-list>${render.children(node)}</ac:task-list>`;
         case "taskItem": {
@@ -116,6 +130,11 @@ export function documentConfluence(html: string, context: TextExportContext): st
       }
       return null;
     },
+    // A status badge (#807): Confluence's status lozenge.
+    inline: (node) =>
+      node.type.name === "statusBadge"
+        ? macro("status", parameter("colour", CONFLUENCE_COLOURS[statusColor(node.attrs.color)]) + parameter("title", statusText(node.attrs.text)), "")
+        : null,
     footnotes: (notes) =>
       `<hr /><p><strong>${xml(ct("Fußnoten", "Footnotes"))}</strong></p><ol>${notes
         .map((note) => `<li>${noteHtml(note, xml)}</li>`)
