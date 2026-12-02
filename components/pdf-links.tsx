@@ -8,11 +8,10 @@
 // example.com?") and opens in a new tab without the opener or referrer.
 // Loaded with the viewer, the side panel and the notebook view.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { ArrowSquareOut } from "@phosphor-icons/react";
 import "@/app/pdf-links.css";
 import { useT } from "./i18n";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
+import { LinkQuestion } from "./link-question";
 import { isPlace, linkLabel, pageLinks, pdfOutline, type PdfDocLike, type PdfLink, type PdfOutlineItem, type PdfPlace } from "@/lib/pdf-links";
 
 const asDoc = (doc: PdfDocument) => doc as unknown as PdfDocLike;
@@ -52,52 +51,6 @@ export function usePdfOutline(doc: PdfDocument | null): PdfOutlineItem[] {
     };
   }, [doc]);
   return outline && outline.doc === doc ? outline.items : [];
-}
-
-// The question before an external link opens. Over everything (also the
-// viewer); Escape and a click beside it cancel, the focus starts on
-// "Abbrechen".
-export function LinkQuestion({ url, onClose }: { url: string; onClose: () => void }) {
-  const t = useT();
-  const cancel = useRef<HTMLButtonElement>(null);
-  const returnTo = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    returnTo.current = document.activeElement as HTMLElement | null;
-    cancel.current?.focus({ preventScroll: true });
-    const key = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    window.addEventListener("keydown", key, true);
-    return () => {
-      window.removeEventListener("keydown", key, true);
-      if (returnTo.current?.isConnected) returnTo.current.focus({ preventScroll: true });
-    };
-  }, [onClose]);
-  const label = linkLabel(url);
-  const mail = url.startsWith("mailto:");
-  return createPortal(
-    <div className="pdf-link-question-scrim" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="pdf-link-question" role="alertdialog" aria-modal="true" aria-labelledby="pdf-link-question-text">
-        <p id="pdf-link-question-text" className="pdf-link-question-text">
-          {mail ? t(`E-Mail schreiben an ${label}?`, `Write an email to ${label}?`) : t(`Link öffnen: ${label}?`, `Open link: ${label}?`)}
-        </p>
-        <p className="pdf-link-question-url">{url}</p>
-        <div className="modal-actions">
-          <button ref={cancel} type="button" className="button" onClick={onClose}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-          <a className="button primary" href={url} target={mail ? undefined : "_blank"} rel="noopener noreferrer" referrerPolicy="no-referrer" onClick={() => setTimeout(onClose)}>
-            <ArrowSquareOut size={16} aria-hidden="true" />
-            {t("Öffnen", "Open")}
-          </a>
-        </div>
-      </div>
-    </div>,
-    document.body,
-  );
 }
 
 // Places a link area: fractions of the page as custom properties (the

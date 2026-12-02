@@ -1,3 +1,4 @@
+import { assertMayPublish } from "./public-sharing";
 import { publicHiddenFieldIds, stripCells } from "./field-access";
 import { embedPageId } from "./page-embed";
 import { whiteboardSnapshotItems } from "./whiteboard";
@@ -124,6 +125,9 @@ export async function publishPage(
   const belowPrivate = includeChildren ? await privateRecordPageIds(pages.filter((p) => p.id !== page.id)) : new Set<string>();
   if (belowPrivate.size) pages.splice(0, pages.length, ...pages.filter((p) => !belowPrivate.has(p.id)));
   if (enabled) {
+    // A new publication counts against who may share publicly (#819); a
+    // change to a page that stays published does not.
+    if (!page.public_token) await assertMayPublish(user);
     // Like share links: nothing below a journal whose PIN the person has not entered.
     const locked = await lockedPageIds(user, page.workspace_id);
     for (const p of pages) {

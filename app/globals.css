@@ -24045,6 +24045,17 @@ h3 .block-reactions {
 .login footer .legal-footer {
   padding: 0;
 }
+/* "Inhalt von Nutzer:innen erstellt …" under public pages (#819): on a line
+   of its own above the links. */
+.legal-footer:has(.legal-footer-note) {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.legal-footer-note {
+  flex-basis: 100%;
+  text-align: center;
+  color: var(--muted);
+}
 .login-confirm {
   display: grid;
   justify-items: center;

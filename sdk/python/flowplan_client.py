@@ -3496,6 +3496,10 @@ class FlowplanClient:
         """Saved page templates of a workspace (GET /api/templates)"""
         return self._json("GET", "/api/templates", query=dict(query) if query else None, headers=headers)
 
+    def public_sharing(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """May I share publicly now? — Whether you may create a new publication, public share link or public form right now (#819). `allowed: false` with `reason`: `age` – the account is younger than the instance's minimum age for public sharing (`days`; allowed from `until`, ms), `email` – the e-mail address is not confirmed yet, `daily` – the daily limit of new public links (`daily`) is used up until `until`. Administrators are never limited. Answered with `Cache-Control: no-store`. (GET /api/public-sharing)"""
+        return self._json("GET", "/api/public-sharing", headers=headers)
+
     def media(self, query: "MediaQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Media library — Files of the pages you may read, 60 per call. (GET /api/media)"""
         return self._json("GET", "/api/media", query=dict(query) if query else None, headers=headers)

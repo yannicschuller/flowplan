@@ -40,6 +40,7 @@ import { avatarFor, deleteAvatar, uploadAvatar } from "@/lib/avatars";
 import { mediaLibrary } from "@/lib/media-library";
 import { resolveEmbed } from "@/lib/oembed";
 import { instanceSettings } from "@/lib/instance-settings";
+import { publicSharingStatus } from "@/lib/public-sharing";
 import { pendingRestore } from "@/lib/instance-backup";
 import { linkedDatabaseData } from "@/lib/linked-databases";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
@@ -1206,6 +1207,10 @@ async function handleGET(
       await requireMember(user, wid);
       return NextResponse.json(await metricSources(user, wid), { headers: { "Cache-Control": "no-store" } });
     }
+    // Whether this person may make something public right now (#819,
+    // lib/public-sharing.ts), for the share dialogs.
+    if (path.length === 1 && path[0] === "public-sharing")
+      return NextResponse.json(await publicSharingStatus(user), { headers: { "Cache-Control": "no-store" } });
     if (path[0] === "media") {
       const wid = url.searchParams.get("workspace") || "";
       return NextResponse.json(

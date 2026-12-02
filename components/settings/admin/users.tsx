@@ -1161,6 +1161,9 @@ function UserDrawer({
     transcription: td?.transcriptionMinutes ? t(`${td.transcriptionMinutes} Min.`, `${td.transcriptionMinutes} min`) : t("unbegrenzt", "unlimited"),
     recording: t(`${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} Min.`, `${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} min`),
     live: td?.liveTranscription === false ? t("aus", "off") : t("an", "on"),
+    // Public sharing (#819).
+    publicAge: data.settings.publicMinAgeDays ? t(`${data.settings.publicMinAgeDays} Tage`, `${data.settings.publicMinAgeDays} days`) : t("sofort", "right away"),
+    publicDaily: data.settings.publicDailyLimit ? String(data.settings.publicDailyLimit) : t("unbegrenzt", "unlimited"),
   };
   // Without an own value: what applies instead – a group's value (with the
   // group, lib/user-limits.ts) or the instance's default.
@@ -1168,7 +1171,7 @@ function UserDrawer({
     const g = key ? data.groupLimits?.groups.find((x) => x.id === key) : null;
     return g ? groupLabel(g, t) : t("Gelöschte Gruppe", "Deleted group");
   };
-  type Field = "storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription";
+  type Field = "storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription" | "publicMinAgeDays" | "publicDaily";
   const fieldText = (field: Field, value: number | boolean | undefined) =>
     typeof value === "boolean" || value === undefined
       ? value
@@ -1176,11 +1179,15 @@ function UserDrawer({
         : t("aus", "off")
       : field === "uploadMb"
         ? `${value} MB`
+        : field === "publicMinAgeDays" && value === 0
+          ? t("sofort", "right away")
         : value === 0
           ? t("unbegrenzt", "unlimited")
           : field === "storageMb"
             ? `${value} MB`
-            : field === "transcriptionMinutes" || field === "recordingMaxMinutes"
+            : field === "publicMinAgeDays"
+              ? t(`${value} Tage`, `${value} days`)
+              : field === "transcriptionMinutes" || field === "recordingMaxMinutes"
               ? t(`${value} Min.`, `${value} min`)
               : String(value);
   const inheritedHint = (field: Field, fallback: string) => {
@@ -1564,6 +1571,28 @@ function UserDrawer({
               </PanelRow>
             </>
           )}
+          {/* Who may share publicly (#819, lib/public-sharing.ts). */}
+          <PanelRow label={t("Öffentlich teilen ab", "Public sharing after")} htmlFor={`limit-public-age-${u.id}`} hint={inheritedHint("publicMinAgeDays", defaults.publicAge) ?? t(`Standard: ${defaults.publicAge}`, `Default: ${defaults.publicAge}`)}>
+            <NumberField
+              id={`limit-public-age-${u.id}`}
+              label={t(`Öffentlich teilen ab Tagen nach dem Anlegen für ${u.name}`, `Public sharing from days after sign-up for ${u.name}`)}
+              value={limits.publicMinAgeDays}
+              max={3650}
+              unit={t("Tage", "days")}
+              placeholder={String(data.settings.publicMinAgeDays ?? 0)}
+              onChange={(publicMinAgeDays) => setLimits({ ...limits, publicMinAgeDays })}
+            />
+          </PanelRow>
+          <PanelRow label={t("Öffentliche Links pro Tag", "Public links per day")} htmlFor={`limit-public-daily-${u.id}`} hint={inheritedHint("publicDaily", defaults.publicDaily) ?? t(`Standard: ${defaults.publicDaily}`, `Default: ${defaults.publicDaily}`)}>
+            <NumberField
+              id={`limit-public-daily-${u.id}`}
+              label={t(`Neue öffentliche Links pro Tag für ${u.name}`, `New public links per day for ${u.name}`)}
+              value={limits.publicDaily}
+              max={10_000}
+              placeholder={defaults.publicDaily}
+              onChange={(publicDaily) => setLimits({ ...limits, publicDaily })}
+            />
+          </PanelRow>
           <p className="ux-more-note muted">{t("Leer = Wert der Gruppen oder Standard der Instanz, 0 = unbegrenzt. Für Admins gelten keine Grenzen.", "Empty = the groups' value or the instance default, 0 = unlimited. Admins are not limited.")}</p>
           <PanelRow
             label={t("Neuigkeiten nach Updates", "What’s new after updates")}

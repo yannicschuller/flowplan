@@ -97,6 +97,13 @@
       "issues": [
         817
       ]
+    },
+    {
+      "de": "Schutz öffentlicher Seiten: Admins legen fest, ab welchem Kontoalter (mit bestätigter E-Mail) und wie oft am Tag jemand veröffentlicht oder öffentliche Links anlegt – je Gruppe änderbar. Links zu fremden Seiten fragen vorher nach, und öffentliche Seiten können eine eigene Adresse bekommen.",
+      "en": "Safer public pages: admins set the account age (with a confirmed e-mail) and how many public links or publications a day people may create – per group too. Links to other sites ask before opening, and public pages can get an address of their own.",
+      "issues": [
+        819
+      ]
     }
   ],
   "improvements": [],

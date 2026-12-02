@@ -1,6 +1,7 @@
 import { serverT } from "@/lib/i18n-server";
 import { moduleOff } from "@/lib/instance-modules";
 import { PublicLegalFooter } from "@/components/legal-footer-server";
+import { ExternalLinkGuard } from "@/components/external-link-guard";
 import { activeUser, HttpError } from "@/lib/auth";
 import { getForm } from "@/lib/forms";
 import FormClient from "@/components/form-client";
@@ -8,6 +9,9 @@ import { surveyClosed } from "@/lib/survey";
 import { one } from "@/lib/db";
 import { workspaceLook } from "@/lib/workspace-fonts";
 import { WorkspaceThemeStyle } from "@/components/workspace-theme-style";
+import { redirect } from "next/navigation";
+import { appOrigin, publicPagesOrigin } from "@/lib/public-pages";
+import { servedOnPublicHost } from "@/lib/public-pages-server";
 export const dynamic = "force-dynamic";
 export default async function FormPage({
   params,
@@ -16,6 +20,16 @@ export default async function FormPage({
 }) {
   const t = await serverT();
   const { token } = await params;
+  // With an address for public pages (PUBLIC_PAGES_URL, #819): public forms
+  // there, members-only forms on the app's address, which has the session.
+  // Temporary redirects: a form can switch between the two.
+  const publicPages = publicPagesOrigin();
+  if (publicPages) {
+    const stored = await one<{ internal: number }>("SELECT internal FROM forms WHERE token=?", token);
+    const onPublic = await servedOnPublicHost();
+    if (stored && stored.internal && onPublic) redirect(`${appOrigin()}/forms/${encodeURIComponent(token)}`);
+    if (stored && !stored.internal && !onPublic) redirect(`${publicPages}/forms/${encodeURIComponent(token)}`);
+  }
   // Forms switched off for the instance (#386): closed, with a message.
   if (await moduleOff("forms"))
     return (
@@ -46,8 +60,10 @@ export default async function FormPage({
         members={form.members}
         related={form.related}
       />
+      {/* Links to other sites ask first on public forms (#819). */}
+      {!form.internal && <ExternalLinkGuard />}
       {/* "Inhalt melden" (lib/content-reports.ts): public forms only. */}
-      <PublicLegalFooter report={form.internal ? undefined : { form: token }} />
+      <PublicLegalFooter report={form.internal ? undefined : { form: token }} userContent={!form.internal} />
       </>
     );
   } catch (e) {

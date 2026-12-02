@@ -11,6 +11,8 @@ import { useT } from "./i18n";
 import { ExpiryEditor, PasswordEditor, formatExpiry } from "./link-protection";
 import { Hint } from "./share-hint";
 import { ShareLinks } from "./share-links";
+import { clientPublicBase } from "@/lib/public-pages";
+import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
 import { Modal } from "./ui";
 
 type Tab = "links" | "web" | "fields";
@@ -40,6 +42,8 @@ export function RecordShareDialog({
     [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
+  // Who may share publicly (#819): asked once per opening.
+  const sharing = usePublicSharing(open);
   const act = async (input: Record<string, unknown>) => {
     try {
       const result = (await mutate({ ...input, pageId, rowId })) as RecordShares | null;
@@ -61,7 +65,7 @@ export function RecordShareDialog({
     void actRef.current({ action: "record.shares" });
   }, [open, pageId, rowId]);
   const publication = shares?.publication || null;
-  const publicUrl = publication && typeof location !== "undefined" ? `${location.origin}/share/${publication.token}` : "";
+  const publicUrl = publication && typeof location !== "undefined" ? `${clientPublicBase()}/share/${publication.token}` : "";
   const list: { key: Tab; label: string; icon: React.ReactNode; count?: number; dot?: boolean }[] = [
     { key: "links", label: t("Links", "Links"), icon: <LinkIcon aria-hidden />, count: shares?.links.length ?? 0 },
     { key: "web", label: t("Web", "Web"), icon: <Globe aria-hidden />, dot: !!publication },
@@ -148,7 +152,7 @@ export function RecordShareDialog({
         </div>
 
         <section {...panel("links")}>
-          {shares && (locked && !shares.links.length ? null : <ShareLinks pageId={pageId} rowId={rowId} links={shares.links} act={act} />)}
+          {shares && (locked && !shares.links.length ? null : <ShareLinks pageId={pageId} rowId={rowId} links={shares.links} act={act} sharing={sharing} />)}
         </section>
 
         <section {...panel("web")}>
@@ -169,12 +173,13 @@ export function RecordShareDialog({
               aria-checked={!!publication}
               aria-labelledby={`${id}-publish`}
               aria-describedby={`${id}-publish-note`}
-              disabled={!shares || (locked && !publication)}
+              disabled={!shares || (locked && !publication) || (!publication && !!sharing && !sharing.allowed)}
               onClick={() => void act({ action: "record.publish", enabled: !publication })}
             >
               <span />
             </button>
           </div>
+          {!publication && !locked && <PublicSharingNote status={sharing} />}
           {publication && (
           <div className="sh-opt sh-record-children">
             <span className="sh-opt-label">

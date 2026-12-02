@@ -134,6 +134,14 @@ export const instanceSettingsSchema = z.object({
   // named in the notices as where to turn to ('' = the administration of
   // the instance). Plain text, e.g. an address or a page.
   contentReportsContact: z.string().trim().max(300).default(""),
+  // Who may make something public (#819, lib/public-sharing.ts): accounts
+  // only this many days after they were created and with a confirmed
+  // e-mail address (0 = off; hosted instances use 7), and at most this many
+  // new public links and publications per person within 24 hours
+  // (0 = unlimited). Both can differ per group and account
+  // (lib/user-limits.ts); admins are exempt.
+  publicMinAgeDays: z.number().int().min(0).max(3650).default(0),
+  publicDailyLimit: z.number().int().min(0).max(10_000).default(0),
 });
 export type InstanceSettings = z.infer<typeof instanceSettingsSchema>;
 const defaults: InstanceSettings = {
@@ -178,6 +186,8 @@ const defaults: InstanceSettings = {
   modulesOff: [],
   contentReports: true,
   contentReportsContact: "",
+  publicMinAgeDays: 0,
+  publicDailyLimit: 0,
 };
 // Read on every use: route handlers and pages run as separate module
 // instances, so an in-memory cache would go stale.

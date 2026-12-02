@@ -73,6 +73,8 @@ import { PublicRecordPeek } from "./public-record-peek";
 import { sharedStudyCards } from "@/lib/shared-study";
 import { PublicStudy } from "./public-study";
 import { activeUser } from "@/lib/auth";
+import { appOrigin } from "@/lib/public-pages";
+import { servedOnPublicHost } from "@/lib/public-pages-server";
 import { pageRole } from "@/lib/permissions";
 
 // A property value on a published page; formatted text (#126) with its
@@ -165,6 +167,8 @@ async function renderPublishedPage({
   query,
 }: PublishedPageProps) {
   const t = await serverT();
+  // On the address for public pages (#819): no session of the app.
+  const publicHost = await servedOnPublicHost();
   let context;
   try {
     context = await publicPage(token, pageId);
@@ -353,7 +357,11 @@ async function renderPublishedPage({
               t(`Veröffentlicht am ${date(publication.published_at)} · `, `Published on ${date(publication.published_at)} · `)}
             {t("Zuletzt geändert am", "Last changed on")}{" "}{date(page.updated_at)}
           </span>
-          {!!publication.allow_copy && !customHost && <PublicationCopy token={token} />}
+          {/* On the address for public pages (#819) there is no session: the
+              copy happens on the app's address. */}
+          {!!publication.allow_copy && !customHost && (
+            <PublicationCopy token={token} appHref={publicHost ? `${appOrigin()}/share/${token}?copy=1` : undefined} autoOpen={query?.copy === "1"} />
+          )}
         </div>
       )}
       {fromView && (
@@ -454,7 +462,7 @@ async function renderPublishedPage({
           view: activeView,
           part: cardsParam,
           link: (part) => `${href(page.id)}?view=${encodeURIComponent(activeView.id)}${part > 1 ? `&cards=${part}` : ""}`,
-          member: !customHost,
+          member: !customHost && !publicHost,
         })
       ) : d && !record && activeView?.type === "calendar" ? (
         <PublicCalendar

@@ -8,6 +8,7 @@ import {
 import { upgradeInsecureRequests } from "./lib/instance-https";
 import { BUILD_HEADER } from "./lib/stale-copy";
 import { drawioServerConfig } from "./lib/drawio-bundle";
+import { appHostRedirect, appOrigin, onPublicHost, PUBLIC_HOST_HEADER, publicHostCookies, publicHostRoute, publicPagesHost } from "./lib/public-pages";
 
 // Content Security Policy for every page. Scripts run only with the nonce
 // of this request (Next.js adds it to its own scripts), so an injected
@@ -86,6 +87,8 @@ function candidateHost(host: string) {
   try {
     if (host === new URL(process.env.APP_URL || "http://localhost:3000").hostname.toLowerCase()) return false;
   } catch {}
+  // Nor the address for public pages (#819).
+  if (host === publicPagesHost()) return false;
   return true;
 }
 async function customHostState(host: string): Promise<HostState> {
@@ -152,8 +155,15 @@ export async function proxy(request: NextRequest) {
   // nothing else; its requests never carry the app's cookies or tokens.
   const custom = await customHostState(host);
   if (custom.status !== "none") return customHostResponse(request, custom, host);
-  // The custom domain marker is set here only; nobody brings their own.
-  const forged = request.headers.has(CUSTOM_HOST_HEADER);
+  // The address for public pages (PUBLIC_PAGES_URL, #819, lib/public-pages.ts):
+  // only the public pages, without the app's session.
+  if (onPublicHost(host)) return publicHostResponse(request, path);
+  // On the app's address, public pages move there.
+  const moved = appHostRedirect(path, request.nextUrl.search, request.method);
+  if (moved) return NextResponse.redirect(moved, 308);
+  // The custom domain and public host markers are set here only; nobody
+  // brings their own.
+  const forged = request.headers.has(CUSTOM_HOST_HEADER) || request.headers.has(PUBLIC_HOST_HEADER);
   // CalDAV speaks PROPFIND and REPORT, which route handlers do not accept.
   if (path.startsWith("/api/caldav") || path.startsWith("/.well-known/caldav")) {
     const { handleCalDav } = await import("./lib/caldav");
@@ -171,6 +181,7 @@ export async function proxy(request: NextRequest) {
     if (!forged && !auth) return withBuild(NextResponse.next());
     const headers = new Headers(request.headers);
     headers.delete(CUSTOM_HOST_HEADER);
+    headers.delete(PUBLIC_HOST_HEADER);
     auth?.request(headers);
     const response = NextResponse.next({ request: { headers } });
     auth?.response(response);
@@ -189,6 +200,7 @@ export async function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), servedOverHttps(request), editorFrameOrigins(path));
   const headers = new Headers(request.headers);
   headers.delete(CUSTOM_HOST_HEADER);
+  headers.delete(PUBLIC_HOST_HEADER);
   if (nonce) headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);
   auth?.request(headers);
@@ -211,6 +223,46 @@ async function proxySignIn(request: NextRequest, path: string) {
     console.error("Sign-in through the reverse proxy failed:", e instanceof Error ? e.message : e);
     return null;
   }
+}
+
+// The address for public pages (PUBLIC_PAGES_URL, #819): the public pages,
+// their APIs and the build's files; the rest of the app is on APP_URL. No
+// cookie but the unlock of protected links and the language reaches the
+// app here, nor an Authorization header: the app's session never applies.
+async function publicHostResponse(request: NextRequest, path: string) {
+  const route = publicHostRoute(path, request.method);
+  if (route.kind === "notFound")
+    return new NextResponse("Not found", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'" },
+    });
+  // Shared pages stay out of search engines, as on the app's address.
+  if (route.kind === "robots")
+    return new NextResponse("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+  if (route.kind === "app") return NextResponse.redirect(`${appOrigin()}${path}${request.nextUrl.search}`, 308);
+  if (path.length > 1 && path.endsWith("/")) {
+    const url = request.nextUrl.clone();
+    url.pathname = path.replace(/\/+$/, "");
+    return NextResponse.redirect(url, 308);
+  }
+  const headers = new Headers(request.headers);
+  const kept = publicHostCookies(request.headers.get("cookie"));
+  if (kept) headers.set("cookie", kept);
+  else headers.delete("cookie");
+  headers.delete("authorization");
+  headers.delete(CUSTOM_HOST_HEADER);
+  headers.set(PUBLIC_HOST_HEADER, "1");
+  const page = !POLICY_EXCLUDED.test(path) && !prefetch(request);
+  let policy = "";
+  if (page) {
+    const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+    policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request));
+    headers.set("x-nonce", nonce);
+    headers.set("Content-Security-Policy", policy);
+  }
+  const response = NextResponse.next({ request: { headers } });
+  if (policy) response.headers.set("Content-Security-Policy", policy);
+  return withBuild(response);
 }
 
 async function customHostResponse(request: NextRequest, state: HostState, host: string) {

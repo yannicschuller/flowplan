@@ -29,6 +29,13 @@
 // TRANSCRIBE_DEFAULT_MAX_MINUTES (unset or 0: unlimited) and
 // TRANSCRIBE_DEFAULT_LIVE (default on). MEETING_LIVE_TRANSCRIPTION=off
 // still switches live transcription off for everyone. No add-on mode.
+//
+// Public sharing (#819, lib/public-sharing.ts), with the same precedence:
+// `publicMinAgeDays` – days after an account was created before it may make
+// anything public, with a confirmed address (0 = no wait; fewer days are
+// more generous) – and `publicDaily`, new public links and publications per
+// 24 hours (0 = unlimited). Instance defaults: publicMinAgeDays and
+// publicDailyLimit in the instance settings. No add-on mode.
 import { z } from "zod";
 import { all, audit, lockFor, one, run } from "./db";
 import { HttpError } from "./auth";
@@ -48,6 +55,8 @@ export const userLimitsSchema = z.object({
   transcriptionMinutes: z.number().int().min(0).max(1_000_000).nullable().optional(),
   recordingMaxMinutes: z.number().int().min(0).max(MAX_RECORDING_MINUTES).nullable().optional(),
   liveTranscription: z.boolean().nullable().optional(),
+  publicMinAgeDays: z.number().int().min(0).max(3650).nullable().optional(),
+  publicDaily: z.number().int().min(0).max(10_000).nullable().optional(),
 });
 export type UserLimits = z.infer<typeof userLimitsSchema>;
 // A group's limits: the same fields, plus whether its storage is a limit
@@ -66,7 +75,7 @@ export async function storedUserLimits(userId: string): Promise<UserLimits> {
     return {};
   }
 }
-export const USER_LIMIT_FIELDS = ["storageMb", "workspaces", "uploadMb", "transcriptionMinutes", "recordingMaxMinutes", "liveTranscription"] as const;
+export const USER_LIMIT_FIELDS = ["storageMb", "workspaces", "uploadMb", "transcriptionMinutes", "recordingMaxMinutes", "liveTranscription", "publicMinAgeDays", "publicDaily"] as const;
 export type UserLimitField = (typeof USER_LIMIT_FIELDS)[number];
 export type EffectiveLimits = Record<Exclude<UserLimitField, "liveTranscription">, number> & { liveTranscription: boolean };
 export type TranscriptionDefaults = Pick<EffectiveLimits, "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription">;
@@ -119,20 +128,25 @@ export async function groupLimitRules(): Promise<GroupLimitRule[]> {
     return [];
   }
 }
-// More is more generous; 0 (storage, workspaces, transcription) is
-// unlimited; for live transcription "on" is more generous.
+// More is more generous; 0 (storage, workspaces, transcription, public
+// links per day) is unlimited; for live transcription "on" is more
+// generous; for the wait before sharing publicly fewer days are.
 const generous = (a: number, b: number) => (a === 0 || b === 0 ? 0 : Math.max(a, b));
-const moreGenerous = (best: number | boolean, v: number | boolean) =>
-  typeof best === "boolean" || typeof v === "boolean" ? v === true && best !== true : generous(best, v) === v && v !== best;
+const moreGenerous = (best: number | boolean, v: number | boolean, field?: UserLimitField) =>
+  typeof best === "boolean" || typeof v === "boolean"
+    ? v === true && best !== true
+    : field === "publicMinAgeDays"
+      ? v < best
+      : generous(best, v) === v && v !== best;
 // Pure: what applies, with where each value comes from.
 export function resolveUserLimits(
   own: UserLimits,
   rules: GroupLimitRule[],
   groups: string[],
-  settings: Pick<InstanceSettings, "defaultUserStorageMb" | "defaultUserWorkspaces" | "maxUploadMb">,
+  settings: Pick<InstanceSettings, "defaultUserStorageMb" | "defaultUserWorkspaces" | "maxUploadMb"> & Partial<Pick<InstanceSettings, "publicMinAgeDays" | "publicDailyLimit">>,
   transcription: TranscriptionDefaults = transcriptionDefaults(),
 ) {
-  const fallback: EffectiveLimits = { storageMb: settings.defaultUserStorageMb ?? 0, workspaces: settings.defaultUserWorkspaces ?? 0, uploadMb: settings.maxUploadMb, ...transcription };
+  const fallback: EffectiveLimits = { storageMb: settings.defaultUserStorageMb ?? 0, workspaces: settings.defaultUserWorkspaces ?? 0, uploadMb: settings.maxUploadMb, ...transcription, publicMinAgeDays: settings.publicMinAgeDays ?? 0, publicDaily: settings.publicDailyLimit ?? 0 };
   // In a fixed order: among equal values the first key decides.
   const mine = rules.filter((r) => groups.includes(r.target)).sort((a, b) => a.target.localeCompare(b.target));
   const addons: LimitAddon[] = mine.filter((r) => isAddon(r.limits)).map((r) => ({ group: r.target, mb: r.limits.storageMb! }));
@@ -153,7 +167,7 @@ export function resolveUserLimits(
       if (field === "storageMb" && r.limits.storageMode === "add") continue;
       const v = r.limits[field];
       if (typeof v !== "number" && typeof v !== "boolean") continue;
-      if (!best || moreGenerous(best.value, v)) best = { value: v, group: r.target };
+      if (!best || moreGenerous(best.value, v, field)) best = { value: v, group: r.target };
     }
     values[field] = best ? best.value : fallback[field];
     sources[field] = best ? { from: "group", group: best.group } : { from: "default", group: null };

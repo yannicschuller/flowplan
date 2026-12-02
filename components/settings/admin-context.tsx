@@ -49,10 +49,13 @@ export type AdminData = {
       transcriptionMinutes?: number | null;
       recordingMaxMinutes?: number | null;
       liveTranscription?: boolean | null;
+      // Public sharing (#819).
+      publicMinAgeDays?: number | null;
+      publicDaily?: number | null;
     };
-    effective: { storageMb: number; workspaces: number; uploadMb: number; transcriptionMinutes?: number; recordingMaxMinutes?: number; liveTranscription?: boolean };
+    effective: { storageMb: number; workspaces: number; uploadMb: number; transcriptionMinutes?: number; recordingMaxMinutes?: number; liveTranscription?: boolean; publicMinAgeDays?: number; publicDaily?: number };
     // Where each effective value comes from (lib/user-limits.ts).
-    sources?: Partial<Record<"storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription", LimitSource>>;
+    sources?: Partial<Record<"storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription" | "publicMinAgeDays" | "publicDaily", LimitSource>>;
     // Seconds of audio transcribed this calendar month (UTC, #817).
     transcriptionSeconds?: number;
   }[];

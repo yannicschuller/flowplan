@@ -11,7 +11,7 @@ import { imageFileId } from "./page-appearance";
 import { publicFile, publicPage, publishedHtml } from "./publication";
 import { recordScope, recordTitle } from "./record-share";
 import { htmlText } from "./search-index";
-import { siteUrl } from "./seo";
+import { publicBase } from "./public-pages";
 
 // How long the excerpt of a link preview may be (#531): about what
 // messengers and social networks show under the title.
@@ -43,7 +43,8 @@ export async function publicationPreview(
   if (coverId)
     try {
       await publicFile(token, coverId);
-      image = `${siteUrl()}/api/share/${token}/files/${coverId}`;
+      // On the address for public pages when the instance has one (#819).
+      image = `${publicBase()}/api/share/${token}/files/${coverId}`;
     } catch {}
   return { ...(description ? { description } : {}), ...(image ? { image } : {}) };
 }

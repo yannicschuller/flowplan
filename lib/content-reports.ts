@@ -19,7 +19,8 @@
 // deleted after REPORT_KEEP_DAYS; open ones stay until decided.
 import { z } from "zod";
 import { all, audit, id, one, run } from "./db";
-import { appUrl, hash, HttpError } from "./auth";
+import { hash, HttpError } from "./auth";
+import { publicBase } from "./public-pages";
 import { allow } from "./action-limits";
 import { clientAddress } from "./client-address";
 import { instanceSettings } from "./instance-settings";
@@ -73,7 +74,9 @@ export type ResolvedTarget = {
   url: string;
 };
 
-const base = () => appUrl().replace(/\/$/, "");
+// Public pages and the report form live on the address for public pages
+// when the instance has one (PUBLIC_PAGES_URL, #819), else on the app.
+const base = () => publicBase();
 // The report form's address for a public page. On a custom domain it
 // points to the instance itself (the domain serves the publication only).
 export function reportHref(input: ReportTargetInput, absolute = false) {

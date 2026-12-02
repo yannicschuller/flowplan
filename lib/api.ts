@@ -274,6 +274,7 @@ import { publicAppearanceSchema } from "./public-appearance";
 import { protectionChanges } from "./share-access";
 import { adminResetTwoFactor } from "./two-factor";
 import { manageShareLink, listShareLinks } from "./share-links";
+import { assertMayPublish } from "./public-sharing";
 import { recordShareCommand, recordShares } from "./record-share";
 import { relatedForView, validateDatabaseRelations } from "./related-data";
 import { configureRelation } from "./two-way-relations";
@@ -397,7 +398,7 @@ async function myLimits(user: Identity, memberOf: { id: string; name: string }[]
     transcription: transcriptionEnabled() ? await transcriptionQuota(user) : null,
   };
   if (user.isAdmin)
-    return { storageMb: 0, workspaces: 0, uploadMb: settings.maxUploadMb, transcriptionMinutes: 0, recordingMaxMinutes: MAX_RECORDING_MINUTES, liveTranscription: true, admin: true, groupNames: {}, ...usage };
+    return { storageMb: 0, workspaces: 0, uploadMb: settings.maxUploadMb, transcriptionMinutes: 0, recordingMaxMinutes: MAX_RECORDING_MINUTES, liveTranscription: true, publicMinAgeDays: 0, publicDaily: 0, admin: true, groupNames: {}, ...usage };
   const { values, sources } = await userLimitDetails(user.id);
   const groups = Object.values(sources).flatMap((s) => [...(s.group ? [s.group] : []), ...(s.addons || []).map((a) => a.group)]);
   return { ...values, sources, groupNames: groups.length ? await limitGroupNames(groups) : {}, ...usage };
@@ -3948,6 +3949,9 @@ async function runCommand(
           internal = b.internal === undefined ? (previous?.internal ?? 1) : b.internal ? 1 : 0;
         // No public form in a journal with a PIN (lib/journal-extras.ts).
         if (enabled && !internal && await inPinJournal({ id: pid() })) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
+        // A form that becomes public counts against who may share publicly
+        // (#819, lib/public-sharing.ts); one that stays public does not.
+        if (enabled && !internal && !(previous?.enabled && !previous.internal)) await assertMayPublish(user);
         await run(
           "INSERT INTO forms(page_id,token,enabled,internal,anonymous,config) VALUES(?,?,?,?,?,?) ON CONFLICT(page_id) DO UPDATE SET enabled=excluded.enabled,internal=excluded.internal,anonymous=excluded.anonymous,config=excluded.config",
           pid(),

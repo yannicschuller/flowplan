@@ -18,6 +18,7 @@ import { embedFromUrl } from "@/lib/embed-providers";
 import { keptLinks, soleUrl, tablePageLinks, type LinkPreview } from "@/lib/whiteboard-tables";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import type { BoardApi } from "./board-extras";
+import { askBeforeOpening } from "@/lib/external-links";
 
 // What the server found in this tab, by board and address (failures as null).
 const found = new Map<string, Promise<FoundLink>>();
@@ -94,7 +95,8 @@ export function useBoardLinks(
   const openCard = (item: WhiteboardItem | undefined) => {
     const embed = item ? boardEmbed(item) : null;
     if (embed?.kind !== "link") return false;
-    window.open(embed.url, "_blank", "noopener,noreferrer");
+    // On a public page the guard asks first (#819, lib/external-links.ts).
+    if (!askBeforeOpening(embed.url)) window.open(embed.url, "_blank", "noopener,noreferrer");
     return true;
   };
 

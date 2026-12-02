@@ -49,6 +49,8 @@ const PERSONAL = [
   // Transcription minutes and running reservations (#817).
   "transcription_usage",
   "transcription_reservations",
+  // New public links of the last day (#819).
+  "public_share_events",
   "caldav_accesses",
   "carddav_accesses",
   "calendar_feeds",

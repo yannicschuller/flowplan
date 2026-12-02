@@ -5,6 +5,8 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
 import { formSuggestSource } from "./form-suggest-input";
 import { Article, ChartBar, Copy, Info, ListBullets, QrCode, Rows, SlidersHorizontal, Trash } from "@phosphor-icons/react";
 import { FormQrDialog } from "./form-qr";
+import { clientPublicBase } from "@/lib/public-pages";
+import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
 import { Modal, requireConnection } from "./ui";
 import { FormFlow, FormThanks } from "./form-flow";
 import { FormConditionEditor, FormFollowUpSettings, fieldTarget, type ConditionTarget } from "./form-logic-editor";
@@ -78,6 +80,9 @@ export default function DatabaseForm({
   const [sharingPending, setSharingPending] = useState<Partial<
     Record<"enabled" | "internal" | "anonymous", boolean>
   > | null>(null);
+  // Who may share publicly (#819): a form not public yet says when it can be.
+  const publicNow = !!form?.enabled && form.internal === 0;
+  const sharing = usePublicSharing(editable && !publicNow);
   async function updateSharing(
     key: "enabled" | "internal" | "anonymous",
     value: boolean,
@@ -276,6 +281,7 @@ export default function DatabaseForm({
             />
             {t("Nur für Mitglieder", "Members only")}
           </label>
+          {!publicNow && <PublicSharingNote status={sharing} />}
           <label className="checkbox-label">
             <input
               type="checkbox"
@@ -328,7 +334,7 @@ export default function DatabaseForm({
                 className="button"
                 onClick={() =>
                   navigator.clipboard.writeText(
-                    `${location.origin}/forms/${form.token}`,
+                    `${form.internal ? location.origin : clientPublicBase()}/forms/${form.token}`,
                   )
                 }
               >
@@ -343,7 +349,7 @@ export default function DatabaseForm({
                 <FormQrDialog
                   open
                   onClose={() => setQr(false)}
-                  url={`${location.origin}/forms/${form.token}`}
+                  url={`${form.internal ? location.origin : clientPublicBase()}/forms/${form.token}`}
                   title={config.title || page.title}
                 />
               )}

@@ -21,6 +21,8 @@ import { PublicationDomain } from "./publication-domain";
 import { Hint } from "./share-hint";
 import { ShareLinks } from "./share-links";
 import { Modal } from "./ui";
+import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
+import { clientPublicBase } from "@/lib/public-pages";
 
 type Tab = "people" | "links" | "web";
 export type SharePublication = {
@@ -90,6 +92,9 @@ export function ShareDialog({
     [status, setStatus] = useState(""),
     [protection, setProtection] = useState<"password" | "expiry" | null>(null);
   const tabs = useRef<HTMLDivElement>(null);
+  // Who may share publicly (#819): asked once per opening.
+  const sharing = usePublicSharing(open);
+  const mayShare = !sharing || sharing.allowed;
   // Every opening starts on "Personen".
   useEffect(() => {
     if (!open) return;
@@ -101,7 +106,7 @@ export function ShareDialog({
   const pageId = page?.id;
   const links = role !== "viewer";
   const published = !!page?.public_token;
-  const publicUrl = page?.public_token ? `${location.origin}/share/${page.public_token}` : "";
+  const publicUrl = page?.public_token ? `${clientPublicBase()}/share/${page.public_token}` : "";
   const list: { key: Tab; label: string; icon: React.ReactNode; count?: number | null; dot?: boolean }[] = [
     { key: "people", label: t("Personen", "People"), icon: <Users aria-hidden />, count: people },
     ...(links ? [{ key: "links" as Tab, label: t("Links", "Links"), icon: <LinkIcon aria-hidden />, count: shareLinks?.length ?? 0 }] : []),
@@ -242,7 +247,7 @@ export function ShareDialog({
 
           {links && (
             <section {...panel("links")}>
-              <ShareLinks pageId={page.id} links={shareLinks || []} act={act} />
+              <ShareLinks pageId={page.id} links={shareLinks || []} act={act} sharing={sharing} />
             </section>
           )}
 
@@ -262,7 +267,7 @@ export function ShareDialog({
                 aria-checked={published}
                 aria-labelledby={`${id}-publish`}
                 aria-describedby={`${id}-publish-note`}
-                disabled={!editable}
+                disabled={!editable || (!published && !mayShare)}
                 onClick={() => void publish({ enabled: !published })}
               >
                 <span />
@@ -277,6 +282,7 @@ export function ShareDialog({
                     : t("Zum Veröffentlichen brauchst du Bearbeitungsrechte auf dieser Seite.", "Publishing needs edit rights on this page.")}
               </p>
             )}
+            {!published && editable && <PublicSharingNote status={sharing} />}
             {published && (
               <>
                 <div className="sh-url">

@@ -1,5 +1,6 @@
 import { PublishedPage } from "@/components/public-page";
 import { PublicLegalFooter } from "@/components/legal-footer-server";
+import { ExternalLinkGuard } from "@/components/external-link-guard";
 import { publicationMetadata, requestCustomHost } from "@/lib/publication-meta";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ token: string; pageId: string }> }) {
@@ -29,8 +30,10 @@ export default async function Page({
         cards={cards}
         query={query}
       />
+      {/* Links to other sites ask first (#819). */}
+      <ExternalLinkGuard />
       {/* "Inhalt melden" for this page (lib/content-reports.ts). */}
-      <PublicLegalFooter report={{ share: token, page: pageId, row: typeof row === "string" ? row : undefined }} customHost={customHost} />
+      <PublicLegalFooter report={{ share: token, page: pageId, row: typeof row === "string" ? row : undefined }} customHost={customHost} userContent />
     </>
   );
 }

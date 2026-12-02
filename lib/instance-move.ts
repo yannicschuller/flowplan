@@ -385,6 +385,8 @@ export function serveMoveFile(source: string | { fd: number; size: number }, ran
 // carries other variables).
 const NAMES = [
   "APP_URL",
+  // The address for public pages (#819, lib/public-pages.ts).
+  "PUBLIC_PAGES_URL",
   "FLOWPLAN_ENCRYPTION_KEY",
   "FLOWPLAN_ENCRYPTION_KEY_FILE",
   "FLOWPLAN_ENCRYPTION_KEY_PREVIOUS",
