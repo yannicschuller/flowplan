@@ -5,8 +5,9 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 // button with a menu of the three lists (the task list button of its own
 // moved into it), its icon the list at the caret; "Einrücken" and
 // "Ausrücken" right after it, always (what Tab / Shift+Tab do at the caret:
-// a list item nests, text takes a block indent), disabled where nothing
-// would move – the toolbar keeps its layout in and out of lists.
+// a list item nests, the first item moves its whole list in, text takes a
+// block indent), disabled where nothing would move – the toolbar keeps its
+// layout in and out of lists.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
 async function openDocument(page: Page, html: string) {
@@ -73,9 +74,16 @@ test("one list button with a menu, indent and outdent next to it (#785)", async 
     await expect(list).toHaveAttribute("aria-label", "Liste: Aufzählung");
     await expect(indent).toBeVisible();
     await expect(outdent).toBeVisible();
-    // The first item has nothing to nest into.
-    await expect(indent).toBeDisabled();
+    // The first item has nothing to nest into: the whole list moves in from
+    // the margin, and back out.
+    await expect(indent).toBeEnabled();
     await expect(outdent).toBeEnabled();
+    await press(indent);
+    await expect(editor.locator("ul:not([data-type])")).toHaveAttribute("data-indent", "1");
+    await expect(editor.locator("ul:not([data-type]) > li", { hasText: "Eins" })).toHaveCount(1);
+    await press(outdent);
+    await expect(editor.locator("ul:not([data-type])")).not.toHaveAttribute("data-indent", /./);
+    await expect(editor.locator("ul:not([data-type]) > li", { hasText: "Eins" })).toHaveCount(1);
     // Right after the list button, as outside the list.
     expect(atList(await names())).toEqual(["Liste: Aufzählung", "Einrücken", "Ausrücken"]);
     expect((await names()).length).toBe(outside);
@@ -106,6 +114,19 @@ test("one list button with a menu, indent and outdent next to it (#785)", async 
     await expect(editor.locator('ul[data-type="taskList"] > li', { hasText: "Zwei" })).toHaveCount(1);
     await expect(list).toHaveAttribute("aria-label", "Liste: Aufgabenliste");
     await expect(indent).toBeVisible();
+    // The first task: the task list moves in and back; the second still nests.
+    const tasks = editor.locator('ul[data-type="taskList"]').first();
+    await press(editor.locator("li", { hasText: "Eins" }).locator("p"));
+    await expect(indent).toBeEnabled();
+    await press(indent);
+    await expect(tasks).toHaveAttribute("data-indent", "1");
+    await press(outdent);
+    await expect(tasks).not.toHaveAttribute("data-indent", /./);
+    await press(editor.locator("li", { hasText: "Zwei" }).locator("p"));
+    await press(indent);
+    await expect(editor.locator("li li", { hasText: "Zwei" })).toHaveCount(1);
+    await press(outdent);
+    await expect(editor.locator("li li")).toHaveCount(0);
     // The list at the caret chosen again: back to text.
     await choose("Aufgabenliste");
     await expect(editor.locator("li", { hasText: "Zwei" })).toHaveCount(0);

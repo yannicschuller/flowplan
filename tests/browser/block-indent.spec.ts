@@ -38,7 +38,9 @@ async function setup(page: Page, html: string) {
   await expect(editor.getByText("Ende")).toBeVisible({ timeout: 30_000 });
   return { editor, command };
 }
-const HTML = "<ul><li><p>Eins</p><ul><li><p>Zwei</p></li></ul></li><li><p>Drei</p></li><li><p>Vier</p></li></ul><p>Ende</p>";
+const HTML =
+  "<ul><li><p>Eins</p><ul><li><p>Zwei</p></li></ul></li><li><p>Drei</p></li><li><p>Vier</p></li></ul><p>Ende</p>" +
+  '<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Aufgabe</p></li></ul>';
 // How deep a list item's text is: the number of list items around it.
 const depth = (page: Page, text: string) =>
   page.getByLabel("Dokumentinhalt", { exact: true }).evaluate((root, text) => {
@@ -84,12 +86,22 @@ test("the handle menu outdents and indents a nested list item (#302)", async ({ 
   await press(page.getByRole("menuitem", { name: "Einrücken", exact: true }));
   await expect.poll(() => depth(page, "Zwei")).toBe(2);
 
-  // The first item cannot go deeper; a top-level item outdents out of its
-  // list, as Shift+Tab does.
-  await openHandleMenu(page, "Eins", mobile);
-  await expect(page.getByRole("menuitem", { name: "Einrücken", exact: true })).toBeDisabled();
-  await press(page.getByRole("menuitem", { name: "Ausrücken", exact: true }));
+  // The first item cannot nest: its whole list moves in from the margin,
+  // and back out; then a top-level item outdents out of its list, as
+  // Shift+Tab does.
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
+  const list = editor.locator(":scope > ul").first();
+  await openHandleMenu(page, "Eins", mobile);
+  await expect(page.getByRole("menuitem", { name: "Einrücken", exact: true })).toBeEnabled();
+  await press(page.getByRole("menuitem", { name: "Einrücken", exact: true }));
+  await expect(list).toHaveAttribute("data-indent", "1");
+  expect(await depth(page, "Eins")).toBe(1);
+  expect(await depth(page, "Zwei")).toBe(2);
+  await openHandleMenu(page, "Eins", mobile);
+  await press(page.getByRole("menuitem", { name: "Ausrücken", exact: true }));
+  await expect(list).not.toHaveAttribute("data-indent", /./);
+  await openHandleMenu(page, "Eins", mobile);
+  await press(page.getByRole("menuitem", { name: "Ausrücken", exact: true }));
   await expect(editor.locator(":scope > p").first()).toHaveText("Eins");
   expect(errors).toEqual([]);
 });
@@ -131,6 +143,29 @@ test("toolbar buttons: indent and outdent at the caret, in lists and text, disab
   await press(outdent);
   await expect(ende).not.toHaveAttribute("data-indent", /./);
   await expect(outdent).toBeDisabled();
+
+  // The first item (and the first task): the whole list moves in from the
+  // margin and back; the item stays where it is in its list.
+  for (const [text, selector] of [["Eins", ":scope > ul:not([data-type])"], ["Aufgabe", ':scope > ul[data-type="taskList"]']] as const) {
+    const list = editor.locator(selector).first();
+    await press(editor.getByText(text, { exact: true }));
+    await expect(indent).toBeEnabled();
+    const left = await list.evaluate((el) => el.getBoundingClientRect().left);
+    await press(indent);
+    await expect(list).toHaveAttribute("data-indent", "1");
+    expect(await list.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThan(left + 20);
+    await expect(outdent).toBeEnabled();
+    await press(indent);
+    await expect(list).toHaveAttribute("data-indent", "2");
+    await press(outdent);
+    await press(outdent);
+    await expect(list).not.toHaveAttribute("data-indent", /./);
+    expect(await list.evaluate((el) => el.getBoundingClientRect().left)).toBeCloseTo(left, 0);
+    // The caret stayed in the item.
+    await expect(editor.getByText(text, { exact: true })).toBeVisible();
+  }
+  // Nested items still nest.
+  expect(await depth(page, "Zwei")).toBe(2);
 
   // Hidden (as "Formatierungsleiste anpassen" saves it): gone in lists too.
   await command({ action: "profile.toolbarLayout", toolbarLayout: { order: L.DEFAULT_TOOLBAR_ORDER, hidden: ["bulletList", "orderedList", "taskList", "indent", "outdent"] } });

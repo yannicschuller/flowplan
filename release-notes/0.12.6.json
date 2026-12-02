@@ -1,0 +1,10 @@
+{
+  "improvements": [],
+  "fixes": [
+    {
+      "de": "Listen und Aufgabenlisten lassen sich jetzt vom linken Rand wegrücken: Tab oder Einrücken im ersten Punkt rückt die ganze Liste ein, Umschalt+Tab oder Ausrücken wieder aus. Weitere Punkte verschachteln sich wie bisher unter dem Punkt davor.",
+      "en": "Lists and task lists can now move in from the left edge: Tab or Indent in the first item indents the whole list, Shift+Tab or Outdent moves it back. Further items still nest under the item before."
+    }
+  ],
+  "features": []
+}

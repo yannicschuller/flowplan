@@ -20819,6 +20819,34 @@ label.task-due {
 [data-indent="8"] {
   padding-inline-start: 14.0em;
 }
+/* Indented lists and task lists: the whole list by the same step, as a
+   margin – the list keeps its own padding for the bullets, numbers and
+   boxes. The repeated :is() outweighs the editor's ".document-editor ul"
+   margin. */
+:is(ul, ol)[data-indent="1"]:is(ul, ol) {
+  margin-inline-start: 1.75em;
+}
+:is(ul, ol)[data-indent="2"]:is(ul, ol) {
+  margin-inline-start: 3.5em;
+}
+:is(ul, ol)[data-indent="3"]:is(ul, ol) {
+  margin-inline-start: 5.25em;
+}
+:is(ul, ol)[data-indent="4"]:is(ul, ol) {
+  margin-inline-start: 7.0em;
+}
+:is(ul, ol)[data-indent="5"]:is(ul, ol) {
+  margin-inline-start: 8.75em;
+}
+:is(ul, ol)[data-indent="6"]:is(ul, ol) {
+  margin-inline-start: 10.5em;
+}
+:is(ul, ol)[data-indent="7"]:is(ul, ol) {
+  margin-inline-start: 12.25em;
+}
+:is(ul, ol)[data-indent="8"]:is(ul, ol) {
+  margin-inline-start: 14.0em;
+}
 
 /* Move page dialog */
 .move-page-dialog {

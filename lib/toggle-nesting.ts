@@ -10,6 +10,7 @@
 // visual indent of paragraphs and headings (lib/document-schema.ts, Indent).
 import { Fragment, type Node as PMNode, type ResolvedPos } from "@tiptap/pm/model";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
+import { shiftList } from "./list-indent";
 
 const LIST_ITEMS = ["listItem", "taskItem"];
 const LISTS = ["bulletList", "orderedList", "taskList"];
@@ -250,14 +251,14 @@ function keepSelection(state: EditorState, nested: Nested) {
   return nested;
 }
 
-// Whether a run's text blocks within the selection are indented
+// Whether a run's text blocks (or lists) within the selection are indented
 // visually (Shift+Tab then takes that back first).
 function indentedIn(state: EditorState) {
   const { from, to } = state.selection;
   let found = false;
   state.doc.nodesBetween(from, to, (node) => {
     if (found) return false;
-    if ((node.type.name === "paragraph" || node.type.name === "heading") && node.attrs.indent) found = true;
+    if ((node.type.name === "paragraph" || node.type.name === "heading" || LISTS.includes(node.type.name)) && node.attrs.indent) found = true;
     return !node.isTextblock;
   });
   return found;
@@ -276,6 +277,8 @@ export function nestSelection(state: EditorState, out: boolean): Transaction | n
   // toggle. Its later blocks (a toggle in the item, what follows it) nest
   // as anywhere.
   if (LIST_ITEMS.includes($from.node($from.depth - 1)?.type.name ?? "") && $from.index($from.depth - 1) === 0) {
+    // An indented list moves back to the margin first (lib/list-indent.ts).
+    if (out && shiftList(state, true)) return null;
     const items = nestItems(state, out);
     return items ? keepSelection(state, items).tr : null;
   }
