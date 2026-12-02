@@ -74,7 +74,9 @@ jobs:
           if-no-files-found: error
 
   browser:
-    # Desktop and phone, split over 4 runners. On each runner Playwright
+    # Desktop and phone, split over 8 runners (public repository: GitHub's
+    # runners cost nothing; 4 took up to 30 min, the slowest shard deciding).
+    # On each runner Playwright
     # starts 2 servers of the build, one per worker, each with its own port
     # (3000, 3001) and data directory (/tmp/flowplan-inline-e2e.ciw0, …w1): the
     # specs share the demo account and instance settings of their server,
@@ -86,7 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       # Two workers on the runner's four cores: a third one made the specs
       # faster again locally, but tripled the flaky ones (busy CPU).
@@ -144,7 +146,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/browser-results.json
         run: |
           npx playwright test $(ls tests/browser/*.spec.ts | grep -v '/e2ee\.spec\.ts$') \
-            --shard=${{ matrix.shard }}/4 --retries=1 --trace=retain-on-failure --reporter=list,json
+            --shard=${{ matrix.shard }}/8 --retries=1 --trace=retain-on-failure --reporter=list,json
       # The end-to-end encryption spec on a server of its own: its own data
       # directory (/tmp/flowplan-e2ee-e2e.*).
       - name: E2EE spec
@@ -160,7 +162,7 @@ jobs:
       - name: Failed specs in the summary
         if: failure()
         run: |
-          node scripts/playwright-summary.mjs "$RUNNER_TEMP/browser-results.json" "Browser specs, shard ${{ matrix.shard }}/4" >> "$GITHUB_STEP_SUMMARY"
+          node scripts/playwright-summary.mjs "$RUNNER_TEMP/browser-results.json" "Browser specs, shard ${{ matrix.shard }}/8" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ matrix.shard }}" = 1 ]; then node scripts/playwright-summary.mjs "$RUNNER_TEMP/e2ee-results.json" "E2EE spec" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Server logs
         if: failure()
