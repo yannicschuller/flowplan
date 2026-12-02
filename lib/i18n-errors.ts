@@ -1344,6 +1344,12 @@ const exact: Record<string, string> = {
   "Besitzer muss Mitglied des Arbeitsbereichs sein.": "The owner must be a member of the workspace.",
   "Der Besitzer hat keinen Zugriff auf diese Seite.": "The owner has no access to this page.",
   "Für diese Seite ist keine Prüfung geplant.": "No review is planned for this page.",
+  // Archived pages and the content manager (#806, lib/page-archive.ts, lib/content-manager.ts).
+  "Die Seite ist schon archiviert.": "The page is archived already.",
+  "Die Seite ist nicht archiviert.": "The page is not archived.",
+  "Entwürfe von Vorlagen lassen sich nicht archivieren.": "Drafts of templates cannot be archived.",
+  "Nur wer den Bereich verwaltet, sieht seine Inhaltspflege.": "Only those who manage the space see its content upkeep.",
+  "Nur Besitzer des Arbeitsbereichs sehen die Inhaltspflege des ganzen Arbeitsbereichs.": "Only owners of the workspace see the content upkeep of the whole workspace.",
   "Geplante Regeln haben keine Bedingungen.": "Scheduled rules have no conditions.",
   "Geplante Regeln legen nur Datensätze an; Datensätze anlegen nur geplante Regeln.": "Scheduled rules only create records; only scheduled rules create records.",
   "Geplante Regeln legen nur Datensätze oder Aufgaben an; Datensätze anlegen nur geplante Regeln.": "Scheduled rules only create records or tasks; only scheduled rules create records.",

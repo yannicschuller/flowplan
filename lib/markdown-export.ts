@@ -690,9 +690,16 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
       ...(aliases.length ? { aliases } : {}),
       // Tags and property values (#70), read back by the import.
       ...(await metaFrontmatter(page.id, (uid) => members.get(uid))),
-      // A day's page and date; numbered captions (#84).
-      ...(day || page.caption_numbers
-        ? { flowplan: { ...(day ? { id: page.id, date: day } : {}), ...(page.caption_numbers ? { captions: "numbered" } : {}) } }
+      // A day's page and date; numbered captions (#84); archived pages
+      // (#806) are exported like the others, marked with the day.
+      ...(day || page.caption_numbers || page.archived_at
+        ? {
+            flowplan: {
+              ...(day ? { id: page.id, date: day } : {}),
+              ...(page.caption_numbers ? { captions: "numbered" } : {}),
+              ...(page.archived_at ? { archived: page.archived_at.slice(0, 10) } : {}),
+            },
+          }
         : {}),
     };
     // A day's own title in the language of the export (it was named in the
@@ -940,7 +947,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     );
   const record = options.rowId ? dbs.get(root!.id)!.rows[0] : null;
   const name = record ? cellText(record.cells[dbs.get(root!.id)!.schema.fields[0].id]) || recordWord() : space ? space.name : root!.title;
-  return { entries, root, space, name, pending };
+  return { entries, root, space, name, pending, archived: selected.some((page) => !!page.archived_at) };
 }
 // In a worker thread (lib/worker-pool.ts): converting every page's HTML
 // held the request thread for seconds (a space of 120 pages: 16 s). There
@@ -953,7 +960,7 @@ async function markdownHere(
   user: Identity,
   options: MarkdownExportOptions,
 ) {
-  const { entries, root, space, name, pending } = await transaction(async () => await collect(user, options));
+  const { entries, root, space, name, pending, archived } = await transaction(async () => await collect(user, options));
   // Notebooks as PDF (built outside the transaction).
   if (options.format !== "markdown")
     for (const item of pending) {
@@ -992,6 +999,13 @@ async function markdownHere(
           "Öffne index.md. Unterseiten liegen unter pages/, die Tage eines Journals in seinem Ordner unter <Jahr>/<Monat>/<Datum>.md, Datensatzdokumente unter records/, Tabellen zusätzlich als CSV unter tables/ und lokale Anhänge unter assets/ – dort liegen auch Whiteboards als SVG-Bild. Links innerhalb dieses Exports sind relativ. Andere Seitenlinks benötigen weiterhin eine Anmeldung bei Flowplan. Externe Medien werden als Links exportiert und nicht heruntergeladen.\n\nJeder Datensatz unter records/ beginnt mit seinen Eigenschaften als YAML-Frontmatter (wie in Obsidian); berechnete Werte wie Formeln und Zeitstempel stehen unter \"flowplan:\". Eine Datenbank liest solche Dateien über „Markdown importieren“ wieder ein.\n\nDie Datenbankausgabe enthält alle Datensätze und Eigenschaften, unabhängig von Ansichtfiltern. Markdown stellt Spalten nacheinander dar und normalisiert verbundene Tabellenzellen. Formeln verwenden math-Codezäune, Diagramme mermaid-Codezäune. Textwerte in CSV, die wie Tabellenkalkulationsformeln beginnen, erhalten ein führendes Apostroph.\n\nDies ist ein portables Inhaltsformat, kein Flowplan-Wiederherstellungsarchiv. ",
           "Open index.md. Sub-pages are in pages/, the days of a journal in its folder under <year>/<month>/<date>.md, record documents in records/, tables also as CSV in tables/ and local attachments in assets/ – where whiteboards are too, as SVG images. Links within this export are relative. Other page links still need a Flowplan sign-in. External media are exported as links and not downloaded.\n\nEvery record in records/ starts with its properties as YAML frontmatter (as in Obsidian); computed values such as formulas and timestamps are below \"flowplan:\". A database reads such files back with \"Import Markdown\".\n\nThe database output contains all records and properties, regardless of view filters. Markdown shows columns one after another and normalises merged table cells. Formulas use math code fences, diagrams mermaid code fences. Text values in CSV that start like spreadsheet formulas get a leading apostrophe.\n\nThis is a portable content format, not a Flowplan restore archive. ",
         ) +
+        // Archived pages (#806) come along, marked.
+        (archived
+          ? ct(
+              "Archivierte Seiten sind enthalten; ihr Frontmatter nennt den Tag unter „flowplan: archived:“. ",
+              "Archived pages are included; their frontmatter gives the day under \"flowplan: archived:\". ",
+            )
+          : "") +
         historyNote,
     ),
   );

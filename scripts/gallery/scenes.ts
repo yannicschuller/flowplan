@@ -1990,6 +1990,21 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // The content manager of a space (#806): pages that need upkeep.
+    id: "content-manager",
+    group: "Dialogs",
+    title: "Content upkeep",
+    path: "#home",
+    covers: ["components/content-manager.tsx"],
+    steps: async (page, ctx) => {
+      if (ctx.phone) await openDrawer(page);
+      await button(page, "Manage space Teamspace").click();
+      await page.getByRole("menuitem", { name: "Content upkeep …" }).click();
+      await waitDialog(page, "Content upkeep");
+      await page.getByRole("dialog").last().getByRole("button", { name: "No owner" }).click();
+    },
+  },
+  {
     id: "add-space",
     group: "Dialogs",
     title: "Add a space",

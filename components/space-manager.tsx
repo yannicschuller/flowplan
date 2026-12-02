@@ -187,6 +187,18 @@ export function SpaceManager({
             {!duplicating && <SpaceGitExport spaceId={space.id} onError={setError} />}
             {!duplicating && (
               <div className="lifecycle-buttons ws-modal-more" role="group" aria-label={t("Weitere Aktionen", "More actions")}>
+                {/* The space's content upkeep (#806, components/content-manager.tsx). */}
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy}
+                  onClick={() => {
+                    onClose();
+                    window.dispatchEvent(new CustomEvent("flowplan:content-manager", { detail: { spaceId: space.id } }));
+                  }}
+                >
+                  {t("Inhaltspflege …", "Content upkeep …")}
+                </button>
                 <button
                   type="button"
                   className="button"

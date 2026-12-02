@@ -408,6 +408,7 @@ export function SplitPane({
                   editable={editable}
                   act={act}
                   spaces={spaces}
+                  userId={userId}
                 />
               )}
               <ViewBoundary key={pageId}>{body}</ViewBoundary>

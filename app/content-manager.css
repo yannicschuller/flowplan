@@ -1,0 +1,129 @@
+/* The content manager and the archive of a space (#806,
+   components/content-manager.tsx). */
+
+.content-manager-intro {
+  margin: 0 0 12px;
+}
+.content-manager-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.content-manager-filters .chip[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--accent-strong);
+}
+.content-manager-months {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.content-manager-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 13px;
+}
+.content-manager-bulk .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.content-manager-set {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.content-manager-set select,
+.content-manager-set input {
+  max-width: 100%;
+}
+.content-manager-status {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+.content-manager-count,
+.content-manager-empty {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.content-manager-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.content-manager-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.content-manager-item > input[type="checkbox"] {
+  flex: none;
+}
+.content-manager-main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-width: 0;
+}
+.content-manager-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.content-manager-title > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.content-manager-title:hover > span,
+.content-manager-title:focus-visible > span {
+  text-decoration: underline;
+}
+.content-manager-meta {
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+.content-manager-verified {
+  flex: none;
+  color: var(--ok);
+}
+.content-manager-more {
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  .content-manager-bulk {
+    align-items: stretch;
+  }
+  .content-manager-set {
+    flex: 1 1 100%;
+  }
+}

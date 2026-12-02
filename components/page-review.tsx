@@ -2,9 +2,14 @@
 // Page owner and review date ("Prüfdatum"): a quiet hint on pages whose
 // review is due, with "Geprüft", and the dialog to set owner and date. The
 // page menu opens the dialog with the event "flowplan:page-review".
+// Verified pages (#806, lib/page-verification.ts): the badge "Geprüft bis …"
+// once the owner confirmed the review. Archived pages (lib/page-archive.ts):
+// the banner "Archiviert – Wiederherstellen".
 import { useEffect, useState } from "react";
-import { SealCheck, UserCircle } from "@phosphor-icons/react";
-import { useT } from "./i18n";
+import { Archive, SealCheck, SealWarning, UserCircle } from "@phosphor-icons/react";
+import { useLocale, useT } from "./i18n";
+import { localeTag } from "@/lib/i18n";
+import { dayLabel, verificationOf } from "@/lib/page-verification";
 import { Select } from "./select";
 import { Modal } from "./ui";
 import { PageAliases } from "./page-aliases";
@@ -19,18 +24,65 @@ const todayLocal = () => {
 };
 export const openPageReview = (pageId: string) => window.dispatchEvent(new CustomEvent("flowplan:page-review", { detail: pageId }));
 
-export function PageReview({ page, members, editable, act }: { page: Page; members: Member[]; editable: boolean; act: Act }) {
+export function PageReview({ page, members, editable, act, userId }: { page: Page; members: Member[]; editable: boolean; act: Act; userId?: string }) {
   const t = useT();
+  const tag = localeTag(useLocale());
   const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     const listen = (e: Event) => (e as CustomEvent<string>).detail === page.id && setOpen(true);
     window.addEventListener("flowplan:page-review", listen);
     return () => window.removeEventListener("flowplan:page-review", listen);
   }, [page.id]);
   const owner = members.find((m) => m.id === page.owner_id);
-  const due = !!page.review_at && page.review_at <= todayLocal();
+  const today = todayLocal();
+  const due = !!page.review_at && page.review_at <= today;
+  const verification = verificationOf(page, today);
+  const isOwner = !!userId && page.owner_id === userId;
+  const restore = async () => {
+    setBusy(true);
+    try {
+      await act({ action: "page.unarchive", pageId: page.id });
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <>
+      {page.archived_at && (
+        <div className="page-archived-banner" role="status">
+          <Archive size={16} aria-hidden />
+          <span>
+            {t(`Archiviert am ${dayLabel(page.archived_at, tag)}.`, `Archived on ${dayLabel(page.archived_at, tag)}.`)}{" "}
+            {t(
+              "Die Seite fehlt in der Seitenleiste und in der Suche, Links führen weiter hierher.",
+              "The page is left out of the sidebar and the search; links still lead here.",
+            )}
+          </span>
+          {editable && (
+            <button type="button" className="button compact" disabled={busy} onClick={() => void restore()}>
+              {t("Wiederherstellen", "Restore")}
+            </button>
+          )}
+        </div>
+      )}
+      {verification.state !== "none" && !due && (
+        <p className="page-verified-badge" data-state={verification.state}>
+          <SealCheck size={15} weight="fill" aria-hidden />
+          <span>
+            {verification.until
+              ? t(`Geprüft bis ${dayLabel(verification.until, tag)}`, `Verified until ${dayLabel(verification.until, tag)}`)
+              : t(`Geprüft am ${dayLabel(verification.at, tag)}`, `Verified on ${dayLabel(verification.at, tag)}`)}
+            {owner && <span className="muted"> · {owner.name}</span>}
+          </span>
+        </p>
+      )}
+      {verification.state === "expired" && (
+        <p className="page-verified-badge" data-state="expired">
+          <SealWarning size={15} aria-hidden />
+          <span>{t("Überprüfung fällig", "Review due")}</span>
+        </p>
+      )}
       {due && (
         <div className="page-review-banner" role="status">
           <SealCheck size={16} aria-hidden />
@@ -45,19 +97,19 @@ export function PageReview({ page, members, editable, act }: { page: Page; membe
                 {t("Ändern", "Change")}
               </button>
               <button type="button" className="button compact" onClick={() => void act({ action: "page.review", pageId: page.id, done: true })}>
-                {t("Geprüft", "Reviewed")}
+                {isOwner ? t("Als geprüft markieren", "Mark as verified") : t("Geprüft", "Reviewed")}
               </button>
             </>
           )}
         </div>
       )}
-      {open && <PageReviewDialog page={page} members={members} editable={editable} act={act} onClose={() => setOpen(false)} />}
+      {open && <PageReviewDialog page={page} members={members} editable={editable} act={act} isOwner={isOwner} onClose={() => setOpen(false)} />}
       <PageAliases page={page} editable={editable} act={act} />
     </>
   );
 }
 
-function PageReviewDialog({ page, members, editable, act, onClose }: { page: Page; members: Member[]; editable: boolean; act: Act; onClose: () => void }) {
+function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { page: Page; members: Member[]; editable: boolean; act: Act; onClose: () => void; isOwner: boolean }) {
   const t = useT();
   const [ownerId, setOwnerId] = useState(page.owner_id || "");
   const [reviewAt, setReviewAt] = useState(page.review_at || "");
@@ -129,6 +181,29 @@ function PageReviewDialog({ page, members, editable, act, onClose }: { page: Pag
             </button>
           ))}
         </div>
+        {/* The owner confirms the review whenever they checked the page (#806). */}
+        {editable && isOwner && page.review_at && (
+          <p className="page-review-verify">
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  if (await act({ action: "page.review", pageId: page.id, done: true })) onClose();
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <SealCheck size={15} aria-hidden /> {t("Als geprüft markieren", "Mark as verified")}
+            </button>
+            <span className="muted">
+              {t("Leser sehen dann „Geprüft bis …“ mit dem nächsten Prüfdatum.", "Readers then see “Verified until …” with the next review date.")}
+            </span>
+          </p>
+        )}
         {editable && (
           <div className="modal-actions">
             {(page.owner_id || page.review_at || page.review_every_days) && (
