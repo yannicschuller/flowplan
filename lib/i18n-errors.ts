@@ -1911,6 +1911,10 @@ const patterns: [RegExp, string][] = [
   [/^(.+) hat dich in einem Eintrag von „(.+)“ erwähnt$/, "$1 mentioned you in a record of “$2”"],
   [/^(.+) hat dich in „(.+)“ erwähnt$/, "$1 mentioned you in “$2”"],
   [/^(.+) hat „(.+)“ mit dir geteilt$/, "$1 shared “$2” with you"],
+  // Requests for someone (#528, lib/share-requests.ts).
+  [/^(.+) bittet um Zugang zu „(.+)“ für (.+)$/, "$1 asks for access to “$2” for $3"],
+  [/^Zugang zu „(.+)“ für (.+) genehmigt$/, "Access to “$1” for $2 approved"],
+  [/^Zugang zu „(.+)“ für (.+) abgelehnt$/, "Access to “$1” for $2 declined"],
   [/^(.+) hat dich zum Arbeitsbereich „(.*)“ hinzugefügt$/, "$1 added you to the workspace “$2”"],
   [/^(.+) hat dich zu „(.*)“ hinzugefügt$/, "$1 added you to “$2”"],
   [/^(.+) kommentiert eine Textstelle in „(.+)“$/, "$1 commented on a passage in “$2”"],

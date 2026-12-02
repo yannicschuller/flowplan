@@ -37,13 +37,17 @@ async function requireSharer(user: Identity, pageId: string) {
   return page;
 }
 
-// People and pending invitations with access to exactly this page.
+// People and pending invitations with access to exactly this page, and
+// the requests for someone (#528, lib/share-requests.ts): all open ones for
+// those who manage it, their own for someone who may ask.
 export async function pageShares(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId);
   const manage = await canSharePage(user, page);
+  // Loaded when needed: lib/share-requests.ts builds on this module.
+  const requests = await (await import("./share-requests")).shareRequestsFor(user, page, manage);
   // Who else has access is for those who manage it; members see names,
   // guests see nobody else.
-  if (!manage && await isGuest(user, page.workspace_id)) return { manage, people: [], pending: [] };
+  if (!manage && await isGuest(user, page.workspace_id)) return { manage, people: [], pending: [], ...requests };
   const people = (await all<{ id: string; name: string; email: string; role: Role; guest: number }>(
     `SELECT u.id,u.name,u.email,g.role,EXISTS(SELECT 1 FROM workspace_guests w WHERE w.workspace_id=? AND w.user_id=u.id) guest
      FROM grants g JOIN users u ON u.id=g.user_id WHERE g.resource_id=? AND g.resource_kind='page' AND g.workspace_id=? AND g.user_id<>'' ORDER BY u.name`,
@@ -54,7 +58,7 @@ export async function pageShares(user: Identity, pageId: string) {
   const pending = manage
     ? (await all<{ email: string; role: Role }>("SELECT email,role FROM invite_grants WHERE resource_id=? ORDER BY email", page.id))
     : [];
-  return { manage, people, pending };
+  return { manage, people, pending, ...requests };
 }
 
 export async function sharePage(user: Identity, raw: unknown) {

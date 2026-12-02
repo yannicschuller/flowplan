@@ -211,6 +211,30 @@
   display: flex;
   align-items: center;
 }
+/* "Zugang für jemanden anfragen" (#528): the message spans the form. */
+.page-people-add .sh-request-text {
+  grid-column: 1 / -1;
+}
+.sh-request-ask {
+  margin-top: 18px;
+}
+.sh-requests {
+  margin: 14px 0;
+}
+.sh-requests + .sh-people {
+  margin-top: 0;
+}
+.sh-who small.sh-request-message {
+  font-style: italic;
+  white-space: normal;
+}
+.sh-request-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
 .sh-list {
   list-style: none;
   margin: 12px 0 0;
@@ -727,6 +751,19 @@ button.sh-value:hover {
   }
   .page-people-add input {
     grid-column: 1 / -1;
+  }
+  .sh-request {
+    flex-wrap: wrap;
+  }
+  .sh-request .sh-who {
+    flex-basis: calc(100% - 50px);
+  }
+  .sh-request-actions {
+    width: 100%;
+  }
+  .sh-request-actions .button {
+    flex: 1;
+    min-height: 40px;
   }
   .page-people-add input,
   .page-people-add .fp-select,

@@ -30,6 +30,8 @@ const BLOCKED = new Set([
   "member.invite",
   "page.share",
   "page.shareUpdate",
+  "share.request",
+  "share.request.decide",
   "invite.resend",
   "invite.cancel",
   "inviteLink.create",

@@ -2,6 +2,9 @@
 export const notificationKinds = {
   mention: "Erwähnungen",
   share: "Mit dir geteilte Seiten",
+  // "Zugang für jemanden anfragen" (#528, lib/share-requests.ts): a request
+  // to those who may share a page, and its outcome to who asked.
+  share_request: "Zugangsanfragen für andere",
   comment: "Kommentare und Antworten",
   reminder: "Datums-Erinnerungen",
   guest: "Gastkommentare und Gasteinträge",
@@ -49,6 +52,7 @@ export type NotificationChannels = Record<NotificationChannel, boolean>;
 export const notificationDefaults: Record<NotificationKind, NotificationChannels> = {
   mention: { inbox: true, push: true, email: true, messenger: true },
   share: { inbox: true, push: true, email: true, messenger: true },
+  share_request: { inbox: true, push: true, email: true, messenger: true },
   comment: { inbox: true, push: true, email: true, messenger: true },
   reminder: { inbox: true, push: true, email: true, messenger: true },
   guest: { inbox: true, push: true, email: false, messenger: false },
@@ -99,6 +103,9 @@ export const notificationSubtypes = [
   "task_due", // a task due today
   "share", // a page shared with you
   "workspace_added", // added to a workspace
+  "share_request", // someone asks you to give a person access (#528)
+  "share_request_approved", // your request for someone was approved
+  "share_request_declined", // … or declined
   "date_reminder", // a date property's reminder
   "approval", // a workflow asks for approval
   "incident", // a security incident of the instance
@@ -125,6 +132,7 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
     case "reminder":
       return "task";
     case "share":
+    case "share_request":
       return "share";
     case "security":
     case "incident":

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 145;
+export const SCHEMA_VERSION = 146;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1730,6 +1730,8 @@ function migrate(d: DatabaseSync) {
   // Schema 145 – a person's own accent and background (#796,
   // lib/workspace-theme.ts shownLook).
   migratePersonalLook(d);
+  // Schema 146 – "Zugang für jemanden anfragen" (#528, lib/share-requests.ts).
+  migrateShareRequests(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1750,6 +1752,19 @@ function migrate(d: DatabaseSync) {
 function migrateErrorDigest(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS error_digest_state(signature TEXT PRIMARY KEY,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,last_digest_at INTEGER,reported_at INTEGER,issue_url TEXT,muted_until INTEGER);
     CREATE INDEX IF NOT EXISTS error_digest_state_last ON error_digest_state(last_seen);`);
+}
+// Schema 146 – access_requests (#528, lib/share-requests.ts): a reader of a
+// page asks the people who may share it to give someone else read access
+// ("Zugang für jemanden anfragen"). One row per page, address and person
+// asking; the rows of one page and address are one request for those who
+// decide. Only open requests are kept: a decision, a withdrawal or the
+// expiry (expires_at, 30 days) deletes them. `email` is lowercase, `role`
+// only ever 'viewer' (never more than the person asking has).
+function migrateShareRequests(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS access_requests(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,email TEXT NOT NULL,role TEXT NOT NULL DEFAULT 'viewer' CHECK(role IN ('viewer')),message TEXT NOT NULL DEFAULT '',requested_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS access_requests_page ON access_requests(page_id,email);
+    CREATE INDEX IF NOT EXISTS access_requests_requester ON access_requests(requested_by,created_at);
+    CREATE INDEX IF NOT EXISTS access_requests_expires ON access_requests(expires_at);`);
 }
 // Schema 145 – users.personal_look (#796, lib/workspace-theme.ts): this
 // person's own accent and background tint as JSON { accent, background }

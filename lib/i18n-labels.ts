@@ -105,6 +105,7 @@ const labels: Record<string, string> = {
   "Fehler, Pausen und Freigaben von Workflows": "Errors, pauses and approvals of workflows",
   "Gastkommentare und Gasteinträge": "Guest comments and guest records",
   "Mit dir geteilte Seiten": "Pages shared with you",
+  "Zugangsanfragen für andere": "Access requests for others",
   "Änderungen an Seiten, denen du folgst": "Changes to pages you follow",
   "Sicherheitshinweise zu deinem Konto und deinen Seiten": "Security notices about your account and pages",
   "Sicherheitsvorfälle der Instanz": "Security incidents of the instance",

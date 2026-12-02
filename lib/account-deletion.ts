@@ -324,6 +324,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   // Own collections (#86), shared ones too: they are queries of this person.
   await run("DELETE FROM collections WHERE owner_id=?", userId);
   await run("DELETE FROM grants WHERE user_id=?", userId);
+  // Open requests for someone (#528): nobody asks any more.
+  await run("DELETE FROM access_requests WHERE requested_by=?", userId);
   // Emergency access (#281): of and for this account – also when the
   // account stays as an empty shell below.
   await run("DELETE FROM emergency_contacts WHERE holder_id=? OR contact_id=?", userId, userId);
