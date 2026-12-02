@@ -2,6 +2,58 @@
 
 All releases of Flowplan, newest first. Written by the release workflow: the curated notes of release-notes/ where a release has them, and its commits.
 
+## v0.12.5 – 2026-12-02
+
+### New
+
+- Apple Pages documents (.pages) now work like Word: the preview in a document, the Microsoft Word import and search. Paragraphs, headings, lists and pictures come along – not the layout and no tables ([#799](https://github.com/yannicschuller/flowplan/issues/799)).
+- Request access for someone: people who may only read a page ask under Share → People for someone else to be able to view it – with an optional message. Those who may share the page approve or decline right in the inbox or the Share dialog; approving adds the person with “View” as usual ([#528](https://github.com/yannicschuller/flowplan/issues/528)).
+- My tasks: “Add a task …” can now write straight into today's day of a journal – choose it in the field's target chip (“Journal · today”). A missing day is made as opening the journal makes it. If the journal is locked or read-only, the task goes to your page “Tasks” ([#803](https://github.com/yannicschuller/flowplan/issues/803)).
+
+### Improved
+
+- Indent and Outdent now always sit next to “List” in the formatting toolbar and do what Tab and Shift+Tab do there: nest in lists, indent the paragraph elsewhere. Where nothing would move they are greyed out – the toolbar no longer jumps ([#785](https://github.com/yannicschuller/flowplan/issues/785)).
+- Writing together now takes about half as many requests: when you type while others are in the document, your cursor goes along with the save instead of in a request of its own next to it – for guests on edit links too. The others see it as quickly as before ([#418](https://github.com/yannicschuller/flowplan/issues/418)).
+
+### Bug fixes
+
+- Empty journal days now go away even when nobody opens the journal: once a day the server moves the empty days of the last week to the trash – by the same rules as when opening it. Today and yesterday stay, and so do days someone restored ([#547](https://github.com/yannicschuller/flowplan/issues/547)).
+- Formatting toolbar: the text style button's caret sits centred on the right again like the list's and alignment's, and the colour button shows a caret as the menu it is ([#798](https://github.com/yannicschuller/flowplan/issues/798)).
+- iPhone and iPad: tapping a page or a favourite in the sidebar now only dims that row briefly – it and the other rows no longer slip down a little ([#801](https://github.com/yannicschuller/flowplan/issues/801)).
+- Desktop app quick capture: what you capture into your “Tasks” page becomes a real task with a checkbox again and shows up under My tasks – even without “As a task for today”.
+- Timeline: people beside a bar's title show by name instead of as an id; created by, dates, numbers and checkboxes read as on cards. A person title reads as a name in the timeline, calendar, board and gallery too.
+- Timeline: dragging a bar's start or end down to a single day now sticks – by mouse, finger and keyboard. Until now the drag broke off there and you had to change the end date in the menu. Dragging past the other edge stops the bar at one day.
+
+<details>
+<summary>All commits</summary>
+
+- Release notes 0.12.5: the #803 line within 300 characters in German too ([fad7bdf](https://github.com/yannicschuller/flowplan/commit/fad7bdfe8fc75cf878b0eab6dbc2fb2c13d68c63))
+- Release notes 0.12.5: shorten the #803 line to the 300-character limit ([b5b4180](https://github.com/yannicschuller/flowplan/commit/b5b41806fa28458e09a1967aab4186f9b1ce63d0))
+- Help docs: regenerate for #803 ([213502e](https://github.com/yannicschuller/flowplan/commit/213502e9291e24f72974189de15d1db5cf817b1c))
+- My tasks: add a task straight into today's journal day (#803) ([1f40615](https://github.com/yannicschuller/flowplan/commit/1f40615e6f8eab16932d4e7dff0ed909acbb7164))
+- Timeline: an edge dragged onto the other one leaves a one-day bar ([f35678a](https://github.com/yannicschuller/flowplan/commit/f35678af03337738810b21057c0a78fa43c06b41))
+- Quick capture into the own task page is a task again; timeline labels show people by name ([3498e29](https://github.com/yannicschuller/flowplan/commit/3498e295e2da616606e42a096a29d60eff865586))
+- Help docs: regenerate for #802 ([9334da6](https://github.com/yannicschuller/flowplan/commit/9334da6cb0096ce52fc721712644dac07beefb4f))
+- Meeting notes: a clear notice when Linux has no sound server for system audio (#802) ([0926c7f](https://github.com/yannicschuller/flowplan/commit/0926c7fcd887459c90eb0f2398eb31b8faaa8cc4))
+- Sidebar: a tapped row only dims, no row shifts under a tap (#801) ([6216354](https://github.com/yannicschuller/flowplan/commit/62163547c2ecafd91b8b96a088590b2f33446ecc))
+- Help docs: regenerate for #528 ([4859300](https://github.com/yannicschuller/flowplan/commit/48593005320a13e7e01eb41128590e138029ad62))
+- Request access for someone from the Share dialog (#528) ([4a8328f](https://github.com/yannicschuller/flowplan/commit/4a8328f0871edea49effc0f935e6dc990f96f81c))
+- Editor: carry the cursor inside document.sync while typing with others (#418) ([3d6362a](https://github.com/yannicschuller/flowplan/commit/3d6362a0a8788bc58f16091baa9fdca1e4582de6))
+- Tests: check the hidden salary as a value, not as digits anywhere in the prompt ([352a372](https://github.com/yannicschuller/flowplan/commit/352a37278a0995d3b6466a620de35f24301695e8))
+- Build(deps): Bump ws from 8.22.0 to 8.23.1 ([901a157](https://github.com/yannicschuller/flowplan/commit/901a157c3589b0a89f0be453d587750860240c1b))
+- UI gallery: a 40-minute limit on the Gallery step ([cb0a4f5](https://github.com/yannicschuller/flowplan/commit/cb0a4f5dae46953b1ab2c39626faed19bf80b71a))
+- UI gallery: bound every step of a scene and restart a crashed browser ([ab61cab](https://github.com/yannicschuller/flowplan/commit/ab61cabe30dd4db1a65aad8b75b1f73526549679))
+- Help docs: regenerate for #799 ([3a8eef2](https://github.com/yannicschuller/flowplan/commit/3a8eef21e340e2933e99e2b7bd056ebf7be76198))
+- Office preview and Word import: Apple Pages documents (#799) ([4efd445](https://github.com/yannicschuller/flowplan/commit/4efd445f697c37a36d014410bc77cddcd3f6cb23))
+- Help docs: regenerate for #547 ([3e46940](https://github.com/yannicschuller/flowplan/commit/3e469409db28b1cc2416262acf41299341ff386e))
+- Journal: tidy empty days once a day, also when nobody opens the journal (#547) ([b788e02](https://github.com/yannicschuller/flowplan/commit/b788e02ba5590bf36b3a70c1a42a89897185a660))
+- Help docs: regenerate for #785 ([da86acd](https://github.com/yannicschuller/flowplan/commit/da86acdb7fa38e57794c0200b7ae28008b11e942))
+- Toolbar: indent and outdent always next to List, as Tab / Shift+Tab (#785) ([67c020c](https://github.com/yannicschuller/flowplan/commit/67c020c88ab1b3580ef9b7448770ec305b2bd893))
+- Toolbar: the text style's caret centred on the right, a caret on the colour menu (#798) ([01dabe8](https://github.com/yannicschuller/flowplan/commit/01dabe81e066b36c1e5f6fd2b2fd4da2987c357b))
+- Bump golang from 1.26.11-trixie to 1.27.3-trixie ([35b806b](https://github.com/yannicschuller/flowplan/commit/35b806bdac880d49f196543d7f5f692b30d573a1))
+
+</details>
+
 ## v0.12.4 – 2026-12-01
 
 ### New
