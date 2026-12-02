@@ -34,7 +34,8 @@ type Bridge = {
 const bridge = () => (typeof window === "undefined" ? null : ((window as unknown as { FlowplanDesktop?: Bridge }).FlowplanDesktop ?? null));
 
 // "browser": no desktop app; "update": an older desktop app; "permission",
-// "os-version", "platform" and others from the desktop app.
+// "os-version", "platform", "no-sound-server" (Linux without PulseAudio or
+// PipeWire) and others from the desktop app.
 export type SystemAudio = { supported: boolean; reason?: string; browser?: BrowserCapture };
 export function systemAudioSupport(): SystemAudio {
   const d = bridge();

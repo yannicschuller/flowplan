@@ -8422,6 +8422,7 @@
   "No SMTP set up – invitations and e-mail notifications are not sent.": "Brak skonfigurowanego SMTP – zaproszenia i powiadomienia e-mail nie są wysyłane.",
   "No SMTP: invitations, password resets and summaries are not sent by e-mail.": "Brak SMTP: zaproszenia, resety haseł i podsumowania nie są wysyłane e-mailem.",
   "No sorting yet – the records keep their order.": "Nie ma jeszcze sortowania – zapisy zachowują swoją kolejność.",
+  "No sound server found for the system sound (PulseAudio or PipeWire) – only the microphone is recorded.": "Nie znaleziono serwera dźwięku dla dźwięku systemowego (PulseAudio lub PipeWire) – nagrywany jest tylko dźwięk z mikrofonu.",
   "No spaces you can manage": "Brak przestrzeni, którymi możesz zarządzać",
   "No speech was recognised in the recording.": "Na nagraniu nie rozpoznano żadnej mowy.",
   "No SSO": "Żadnego logowania jednokrotnego",

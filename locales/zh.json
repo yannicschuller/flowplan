@@ -8422,6 +8422,7 @@
   "No SMTP set up – invitations and e-mail notifications are not sent.": "未设置 SMTP——不会发送邀请和电子邮件通知。",
   "No SMTP: invitations, password resets and summaries are not sent by e-mail.": "未配置 SMTP：邀请、密码重置和摘要都不会通过邮件发送。",
   "No sorting yet – the records keep their order.": "还没有排序——记录保持原有顺序。",
+  "No sound server found for the system sound (PulseAudio or PipeWire) – only the microphone is recorded.": "未找到系统声音所需的声音服务器（PulseAudio 或 PipeWire）——仅录制麦克风。",
   "No spaces you can manage": "没有你可以管理的空间",
   "No speech was recognised in the recording.": "录音中没有识别到语音。",
   "No SSO": "无 SSO",

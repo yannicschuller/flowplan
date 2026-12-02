@@ -431,7 +431,12 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                 "Die Freigabe hat keinen Ton – beim nächsten Mal „Tab-Audio teilen“ bzw. „Systemaudio teilen“ ankreuzen. Es wird nur das Mikrofon aufgenommen.",
                 "The sharing has no sound – next time tick “Share tab audio” or “Share system audio”. Only the microphone is recorded.",
               )
-            : t("Systemton ist auf diesem System nicht verfügbar – es wird nur das Mikrofon aufgenommen.", "System sound is not available on this system – only the microphone is recorded.");
+            : reason === "no-sound-server"
+              ? t(
+                  "Kein Soundserver für den Systemton gefunden (PulseAudio oder PipeWire) – es wird nur das Mikrofon aufgenommen.",
+                  "No sound server found for the system sound (PulseAudio or PipeWire) – only the microphone is recorded.",
+                )
+              : t("Systemton ist auf diesem System nicht verfügbar – es wird nur das Mikrofon aufgenommen.", "System sound is not available on this system – only the microphone is recorded.");
   const stop = async () => {
     if (!recorder) return;
     // Ending means: transcribe, summarise, done – asked once.
