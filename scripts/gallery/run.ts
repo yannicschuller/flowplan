@@ -111,7 +111,21 @@ const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
 
 type Session = { origin: string; ids: Ids; storageState: Awaited<ReturnType<BrowserContext["storageState"]>> };
 
+// A scene's steps; the whole job – its own browser context, the steps, the
+// screenshot (15 s) – gets a little more. Past JOB_TIMEOUT the job is given
+// up as failed, whatever hangs.
 const SCENE_TIMEOUT = 45_000;
+const JOB_TIMEOUT = SCENE_TIMEOUT + 45_000;
+const MAX_RELAUNCHES = 3;
+
+// `work`, or an error after `ms` – the timer does not outlive it.
+function withDeadline<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
 
 // The gallery is recorded in English only (#438) – the interface and the
 // seeded example content (seed.ts): it is read by people who do not speak
@@ -243,9 +257,27 @@ async function main() {
     // navigator.language and Accept-Language, but Chromium draws native
     // fields (the "mm/dd/yyyy" of <input type="date">) in the language of
     // the browser itself, which on Linux comes from the process locale.
-    const launched = await launchChromium({ env: { ...process.env, ...LANGUAGE.processEnv } });
-    if (!launched.browser) throw new Error(`No Chromium starts: ${launched.error}. Run \`npx playwright install chromium\`.`);
-    browser = launched.browser as Browser;
+    const launch = async () => {
+      const launched = await launchChromium({ env: { ...process.env, ...LANGUAGE.processEnv } });
+      if (!launched.browser) throw new Error(`No Chromium starts: ${launched.error}. Run \`npx playwright install chromium\`.`);
+      return launched.browser as Browser;
+    };
+    browser = await launch();
+    // A browser that crashed (out of memory, a killed process) is started
+    // again for the scenes still to come – a few times at most – instead of
+    // failing every scene after it or ending the run.
+    let relaunches = 0;
+    let relaunching: Promise<Browser> | null = null;
+    const liveBrowser = async () => {
+      if (browser!.isConnected()) return browser!;
+      if (!relaunching) {
+        if (relaunches >= MAX_RELAUNCHES) throw new Error(`Chromium stopped and was restarted ${MAX_RELAUNCHES} times already`);
+        relaunches++;
+        console.warn(`Chromium stopped – starting it again (${relaunches}/${MAX_RELAUNCHES}) …`);
+        relaunching = launch().then((b) => (browser = b)).finally(() => (relaunching = null));
+      }
+      return await relaunching;
+    };
 
     const jobs: { scene: Scene; variant: Variant }[] = [];
     for (const scene of scenes)
@@ -254,10 +286,14 @@ async function main() {
 
     const shots: Shot[] = [];
     let done = 0;
-    const runJob = async ({ scene, variant }: (typeof jobs)[number]) => {
-      const t0 = Date.now();
+    // One screenshot: a context of its own, the scene's steps (at most
+    // SCENE_TIMEOUT), the screenshot of whatever is on screen then.
+    // `result` is filled as it goes, so a job cut off by JOB_TIMEOUT still
+    // reports what it got to.
+    type Result = { error?: string; pageErrors: string[]; path: string; context?: BrowserContext; givenUp?: boolean };
+    const shoot = async ({ scene, variant }: (typeof jobs)[number], file: string, result: Result) => {
       const phone = variant.device === "phone";
-      const context: BrowserContext = await browser!.newContext({
+      const context = await (await liveBrowser()).newContext({
         ...(phone ? PHONE : DESKTOP),
         ...(scene.viewport ? { viewport: scene.viewport } : {}),
         colorScheme: variant.theme,
@@ -267,10 +303,12 @@ async function main() {
         extraHTTPHeaders: { "Accept-Language": LANGUAGE.acceptLanguage },
         storageState: scene.signedOut ? { cookies: [], origins: [] } : storageState,
       });
+      result.context = context;
+      // Started only after the job was given up: nobody closes it otherwise.
+      if (result.givenUp) return void (await context.close().catch(() => {}));
       context.setDefaultTimeout(10_000);
       const page = await context.newPage();
-      const pageErrors: string[] = [];
-      page.on("pageerror", (e) => pageErrors.push(e.message.split("\n")[0]));
+      page.on("pageerror", (e) => result.pageErrors.push(e.message.split("\n")[0]));
       const ctx: SceneContext = {
         origin: origin!,
         ids,
@@ -287,44 +325,61 @@ async function main() {
           await settlePage(page);
         },
       };
-      const file = `${scene.id}--${variant.id}.png`;
-      let error: string | undefined;
+      if (typeof scene.path === "function") result.path = scene.path(ctx);
       try {
-        await Promise.race([
+        await withDeadline(
           (async () => {
-            if (scene.path) await ctx.open(typeof scene.path === "function" ? scene.path(ctx) : scene.path);
+            if (scene.path) await ctx.open(result.path);
             else if (!scene.realTime) await page.clock.setFixedTime(FIXED_TIME);
             await scene.steps?.(page, ctx);
             // Popovers place themselves a frame after they open.
             await settlePage(page, scene.steps ? 1000 : 0);
             await page.waitForTimeout(200);
           })(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error(`Scene timed out after ${SCENE_TIMEOUT / 1000}s`)), SCENE_TIMEOUT)),
-        ]);
+          SCENE_TIMEOUT,
+          `Scene timed out after ${SCENE_TIMEOUT / 1000}s`,
+        );
       } catch (e) {
-        error = shortError(e);
+        result.error = shortError(e);
       }
       try {
         await page.screenshot({ path: join(shotsDir, file), animations: "disabled", caret: "hide", fullPage: !!scene.fullPage, timeout: 15_000 });
       } catch (e) {
-        error ??= `Screenshot failed: ${shortError(e)}`;
+        result.error ??= `Screenshot failed: ${shortError(e)}`;
       }
-      await context.close().catch(() => {});
+    };
+    const runJob = async (job: (typeof jobs)[number]) => {
+      const { scene, variant } = job;
+      const t0 = Date.now();
+      const file = `${scene.id}--${variant.id}.png`;
+      const result: Result = { pageErrors: [], path: typeof scene.path === "string" ? scene.path : "" };
+      // Every step of a job is bounded – starting the context, the steps, the
+      // screenshot, closing – so one that never returns (a stuck browser, a
+      // request without an answer) shows as a red card and the run goes on
+      // instead of waiting until the CI job is killed.
+      try {
+        await withDeadline(shoot(job, file, result), JOB_TIMEOUT, `Scene did not finish within ${JOB_TIMEOUT / 1000}s`);
+      } catch (e) {
+        result.givenUp = true;
+        result.error ??= shortError(e);
+      }
+      // Closing also stops what a timed-out scene still had running.
+      if (result.context) await withDeadline(result.context.close(), 10_000, "close").catch(() => {});
       const shot: Shot = {
         scene: scene.id,
         group: scene.group,
         title: scene.title,
-        path: typeof scene.path === "function" ? scene.path(ctx) : scene.path || "",
+        path: result.path,
         variant: variant.id,
         file: existsSync(join(shotsDir, file)) ? `shots/${file}` : "",
-        error,
-        pageErrors: [...new Set(pageErrors)].slice(0, 5),
+        error: result.error,
+        pageErrors: [...new Set(result.pageErrors)].slice(0, 5),
         ms: Date.now() - t0,
       };
       shots.push(shot);
       done++;
-      const mark = error ? "✗" : "✓";
-      console.log(`${mark} [${done}/${jobs.length}] ${scene.id} (${variant.id}) ${((Date.now() - t0) / 1000).toFixed(1)}s${error ? ` – ${error}` : ""}`);
+      const mark = shot.error ? "✗" : "✓";
+      console.log(`${mark} [${done}/${jobs.length}] ${scene.id} (${variant.id}) ${((Date.now() - t0) / 1000).toFixed(1)}s${shot.error ? ` – ${shot.error}` : ""}`);
     };
     const queue = [...jobs];
     await Promise.all(
