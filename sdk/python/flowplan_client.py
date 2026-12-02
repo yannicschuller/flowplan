@@ -3219,11 +3219,11 @@ class FlowplanClient:
         return self._json("GET", "/api/capture/targets", headers=headers)
 
     def capture_preview(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch` (German, English, French) for a target: a due date with time, tags, a person and a priority – each mapped to a property the target database has, or left as text. Chip ids in `literal` stay text. Nothing is saved. (POST /api/capture/preview)"""
+        """Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch` (German, English, French) for a target: a due date with time, tags, a person and a priority – each mapped to a property the target database has, or left as text. Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. Nothing is saved. (POST /api/capture/preview)"""
         return self._json("POST", "/api/capture/preview", json_body=body, headers=headers)
 
     def capture_save(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`), appended to a page, or to today's journal entry (a journal's id). Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save)"""
+        """Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save)"""
         return self._json("POST", "/api/capture/save", json_body=body, headers=headers)
 
     def capture_undo(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

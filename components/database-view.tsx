@@ -238,6 +238,7 @@ import { InlineText } from "./inline-text";
 import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportError, requireConnection } from "./ui";
 import { CoverPicker } from "./cover-picker";
 import { fileLabel, fileUrls } from "@/lib/file-cells";
+import { cellLabel } from "@/lib/cell-label";
 import type { Backlink } from "@/lib/relation-backlinks";
 import {
   parseRecurrence,
@@ -1118,6 +1119,10 @@ function DatabaseViewBody({
     const v = row.cells[fields[0]?.id || "title"];
     return mode === "text" ? cellText(v) : titleDisplayText(fields[0], v, { members });
   }
+  // A property as one line of text (timeline labels): people by name,
+  // related records by title, as the cards show them.
+  const valueText = (row: Row, f: Field) =>
+    cellLabel(f, row.cells[f.id], { fields, members, related, sprints: data.database.settings?.sprints, files: data.files, t });
   // A title of another type than text (#529) reads as in the table.
   const recordTitle = selected ? recordTitleText(selected) || t("Ohne Titel", "Untitled") : "";
   const reportRecord = useRef(onRecordView);
@@ -2999,7 +3004,7 @@ function DatabaseViewBody({
           )}
           <strong>
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
-            {cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}
+            {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </strong>
           <div className="card-properties">
             {/* Every visible property with a value; the card's date sits
@@ -3884,7 +3889,7 @@ function DatabaseViewBody({
         <button onClick={() => setRowId(r.id)}>
           <span>
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
-            {cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}
+            {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </span>
           <span>
             {/* Compact: up to three properties with a value (#130). */}
@@ -4971,11 +4976,14 @@ function DatabaseViewBody({
           onCreate={createRow}
           onView={updateView}
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}
+          titleText={recordTitleText}
         />
       )}
       {view.type === "timeline" && (
         <DatabaseTimeline
           key={view.id}
+          valueText={valueText}
+          titleText={recordTitleText}
           pageId={page.id}
           rows={shown}
           fields={fields}
@@ -5827,7 +5835,7 @@ function DatabaseViewBody({
               .filter((r) => r.id !== moveRow?.id)
               .map((r) => (
                 <option key={r.id} value={r.id}>
-                  {cellText(r.cells[fields[0].id]) || t("Ohne Titel", "Untitled")}
+                  {recordTitleText(r) || t("Ohne Titel", "Untitled")}
                 </option>
               ))}
           </Select>

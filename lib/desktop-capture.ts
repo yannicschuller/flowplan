@@ -138,6 +138,13 @@ async function resolveTarget(user: Identity, targetId: string, today: string, cr
   return { page, journal: null, properties: page.kind === "database" ? (await captureProperties(user, page)) : [] };
 }
 
+// The person's own page "Aufgaben" of My tasks (lib/personal-tasks.ts,
+// personal_task_pages): a capture into it is always a task, with "As a
+// task" ticked or not – a plain paragraph there never shows under My tasks.
+async function ownTaskPage(user: Identity, page: Page) {
+  return page.kind === "document" && !!(await one("SELECT 1 FROM personal_task_pages WHERE user_id=? AND page_id=?", user.id, page.id));
+}
+
 // ---- Preview ----
 
 const literalSchema = z.array(z.string().max(300)).max(50).default([]);
@@ -153,16 +160,19 @@ export const previewSchema = z.object({
 export async function capturePreview(user: Identity, raw: unknown) {
   const input = previewSchema.parse(raw);
   const { page, properties } = await resolveTarget(user, input.targetId, input.today, false);
+  const task = input.task || (await ownTaskPage(user, page));
   const parsed = parseCapture(input.text, {
     today: input.today,
     locale: input.locale,
     literal: input.literal,
     properties,
     members: await members(page.workspace_id),
-    task: input.task,
+    task,
   });
   return {
     target: { id: page.id, kind: page.kind },
+    // Whether it is saved as a task (the own task page: always).
+    task,
     title: parsed.title,
     text: parsed.text,
     chips: parsed.chips.map((c) => ({ id: c.id, kind: c.kind, raw: c.raw, start: c.start, end: c.end, label: c.label, field: c.field, applies: !!c.field })),
@@ -272,12 +282,13 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
   let publish: () => void = () => {};
   const result = await transaction(async () => {
     const { page, journal, properties } = await resolveTarget(user, input.targetId, input.today, true);
+    const task = input.task || (await ownTaskPage(user, page));
     if (size) {
       await enforceQuota(page.workspace_id, size);
       await enforceUserStorage(user, size);
     }
     const parsed = input.parse
-      ? parseCapture(text, { today: input.today, locale: input.locale, literal: input.literal, properties, members: await members(page.workspace_id), task: input.task })
+      ? parseCapture(text, { today: input.today, locale: input.locale, literal: input.literal, properties, members: await members(page.workspace_id), task })
       : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined };
     // Times as the instant they mean in the capturing computer's zone.
     const zone = input.timeZone && validZone(input.timeZone) ? input.timeZone : null;
@@ -316,8 +327,8 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     if (page.kind === "database") {
       await storeCaptureFiles(user, prepared, page.id);
       const article = [
-        input.task ? taskHtml(title, due, assignee || (me ? { id: me.id, name: me.name } : null)) : "",
-        input.task ? paragraphs(body) : "",
+        task ? taskHtml(title, due, assignee || (me ? { id: me.id, name: me.name } : null)) : "",
+        task ? paragraphs(body) : "",
         card,
         extraHtml,
         mediaHtml(prepared),
@@ -328,7 +339,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
           action: "capture.record",
           pageId: page.id,
           title,
-          text: input.task ? "" : body,
+          text: task ? "" : body,
           url: link || undefined,
           article: article || undefined,
           ...(input.templateId ? { templateId: input.templateId === "none" ? null : input.templateId } : {}),
@@ -351,8 +362,8 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     const schema = rewriteSchema();
     const html = cleanHtml(
       [
-        input.task ? taskHtml(title, due, assignee) : paragraphs([title, body].filter(Boolean).join("\n\n")),
-        input.task ? paragraphs(body) : "",
+        task ? taskHtml(title, due, assignee) : paragraphs([title, body].filter(Boolean).join("\n\n")),
+        task ? paragraphs(body) : "",
         card,
         !card && link ? `<p><a href="${escaped(link)}">${escaped(link)}</a></p>` : "",
         extraHtml,
@@ -362,7 +373,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     const changed = await rewriteDocument(page.id, null, writer.id, (doc) => doc.type.create(doc.attrs, doc.content.append(Fragment.fromArray(nodes)), doc.marks));
     if (changed) {
       publish = changed.publish;
-      if (input.task) await syncDocTasks(writer, page, null, changed.ydoc);
+      if (task) await syncDocTasks(writer, page, null, changed.ydoc);
     }
     await recordPageEdit(writer, page.id);
     return {

@@ -88,7 +88,10 @@ export default function DatabaseCalendar({
   onCreate,
   onSchedule,
   onView,
+  titleText,
 }: {
+  // The title as text (a person or date title by name or formatted, #529).
+  titleText?: (row: Row) => string;
   rows: Row[];
   fields: Field[];
   view: View;
@@ -212,7 +215,7 @@ export default function DatabaseCalendar({
     suppressed = useRef(false),
     scroller = useRef<HTMLDivElement>(null);
   const title = (row: Row) =>
-    cellText(row.cells[fields[0]?.id]) || t("Ohne Titel", "Untitled");
+    (titleText ? titleText(row) : cellText(row.cells[fields[0]?.id])) || t("Ohne Titel", "Untitled");
   // While an entry is dragged the cursor is the closed hand everywhere, and
   // Escape puts it back (#100).
   const dragged = drag !== null;
