@@ -43340,32 +43340,60 @@ html.native-app body {
 }
 /* Settings → Besprechungen → Sprachen (#778): a checkbox per language, in
    columns as wide as the names need. */
-.meeting-languages {
+.setting-control > .meeting-languages {
+  flex: 1 1 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.meeting-languages label {
-  display: flex;
+.meeting-languages li > label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  column-gap: 10px;
   min-width: 0;
+  min-height: 44px;
   margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
   font-weight: 400;
+  text-align: start;
+  cursor: pointer;
+}
+.meeting-languages li > label:hover {
+  background: var(--hover);
+}
+.meeting-languages li > label:has(input:checked) {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.meeting-languages li > label:has(input:disabled) {
+  cursor: default;
+}
+.meeting-languages label:has(.meeting-languages-code) input[type="checkbox"] {
+  grid-row: span 2;
 }
 .meeting-languages input[type="checkbox"] {
-  flex: none;
   width: 16px;
+  height: 16px;
+  margin: 0;
 }
-.meeting-languages span {
+.meeting-languages li > label > span {
+  min-width: 0;
   overflow-wrap: anywhere;
+  line-height: 1.3;
 }
-.meeting-languages-code {
+.meeting-languages .meeting-languages-code {
+  grid-column: 2;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--text-sm, 12px);
 }
 .meeting-settings label {
   display: grid;
