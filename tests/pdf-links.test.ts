@@ -197,4 +197,18 @@ test("the PDF's outline joins the contents in sheet order, without doubles", () 
     ],
   );
   assert.deepEqual(mergePdfOutline(manual, "nonsense", ["p1"], order, newId), manual);
+  // Among themselves the PDF's items keep its order (and nesting), even
+  // where a later chapter starts higher up on the same sheet.
+  const pdfOrder = mergePdfOutline(
+    [],
+    [
+      { title: "Kapitel 1", level: 0, page: 1 },
+      { title: "Abschnitt 1.1", level: 1, page: 2, y: 400 },
+      { title: "Kapitel 2", level: 0, page: 2 },
+    ],
+    ["p1", "p2"],
+    ["p1", "p2"],
+    newId,
+  );
+  assert.deepEqual(pdfOrder.map((e) => [e.title, e.level]), [["Kapitel 1", 0], ["Abschnitt 1.1", 1], ["Kapitel 2", 0]]);
 });

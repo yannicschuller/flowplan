@@ -116,6 +116,11 @@ export function parseOutline(stored: string | null | undefined, sheets?: Set<str
 // Where a new heading goes: after the last entry on an earlier sheet (or
 // higher up on the same sheet), so the contents follow the sheets.
 export function outlineInsert(outline: OutlineEntry[], entry: OutlineEntry, order: string[]): OutlineEntry[] {
+  const position = outlinePosition(outline, entry, order);
+  return [...outline.slice(0, position), entry, ...outline.slice(position)];
+}
+// The index outlineInsert puts `entry` at.
+function outlinePosition(outline: OutlineEntry[], entry: OutlineEntry, order: string[]): number {
   const index = new Map(order.map((sid, i) => [sid, i]));
   const at = index.get(entry.sheet) ?? order.length;
   const before = (e: OutlineEntry) => {
@@ -126,12 +131,13 @@ export function outlineInsert(outline: OutlineEntry[], entry: OutlineEntry, orde
   outline.forEach((e, i) => {
     if (before(e)) position = i + 1;
   });
-  return [...outline.slice(0, position), entry, ...outline.slice(position)];
+  return position;
 }
 // The outline of an imported PDF (lib/pdf-links.ts pdfOutline, #813) into
 // the contents: each item on the sheet made from its page (`sheets[page -
 // 1]`, the sheets the import created), placed among the entries there
-// already in sheet order (outlineInsert). Items of pages that were not
+// already in sheet order (outlineInsert) – among themselves they keep the
+// PDF's order, so its nesting holds. Items of pages that were not
 // imported, and those the contents have already (same sheet, same title),
 // are left out; levels deeper than the contents have are cut to its last.
 export function mergePdfOutline(
@@ -144,9 +150,9 @@ export function mergePdfOutline(
   if (!Array.isArray(items)) return outline;
   const key = (sheet: string, title: string) => `${sheet}\n${searchKey(title)}`;
   const known = new Set(outline.map((e) => key(e.sheet, e.title)));
-  let next = outline;
+  const added: { entry: OutlineEntry; at: number }[] = [];
   for (const raw of items.slice(0, MAX_OUTLINE)) {
-    if (next.length >= MAX_OUTLINE) break;
+    if (outline.length + added.length >= MAX_OUTLINE) break;
     const item = raw as { title?: unknown; level?: unknown; page?: unknown; y?: unknown } | null;
     if (!item || typeof item !== "object") continue;
     const page = item.page;
@@ -156,7 +162,16 @@ export function mergePdfOutline(
     known.add(key(sheets[page - 1], title));
     const level = typeof item.level === "number" && Number.isFinite(item.level) ? Math.max(0, Math.min(OUTLINE_LEVELS - 1, Math.round(item.level))) : 0;
     const y = typeof item.y === "number" && Number.isFinite(item.y) && item.y > 0 && item.y <= 20000 ? round(item.y) : undefined;
-    next = outlineInsert(next, { id: newId(), sheet: sheets[page - 1], title, level, ...(y !== undefined ? { y } : {}) }, order);
+    const entry = { id: newId(), sheet: sheets[page - 1], title, level, ...(y !== undefined ? { y } : {}) };
+    added.push({ entry, at: outlinePosition(outline, entry, order) });
+  }
+  if (!added.length) return outline;
+  // Each item where it goes among the entries there were; items going to
+  // the same place in the PDF's order.
+  const next: OutlineEntry[] = [];
+  for (let i = 0; i <= outline.length; i++) {
+    for (const a of added) if (a.at === i) next.push(a.entry);
+    if (i < outline.length) next.push(outline[i]);
   }
   return cleanOutline(next);
 }

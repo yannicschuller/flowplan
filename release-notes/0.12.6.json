@@ -34,6 +34,13 @@
       "issues": [
         816
       ]
+    },
+    {
+      "de": "Links und Inhaltsverzeichnis in PDFs: Interne Links importierter PDFs – digitale Planer, Lehrbücher – springen zur Seite, im Notizbuch zum Blatt dieser Seite; externe Links öffnen nach einer Rückfrage. Das Inhaltsverzeichnis des PDFs erscheint im PDF-Viewer und im Notizbuch unter „Inhalt“.",
+      "en": "Links and contents in PDFs: internal links in imported PDFs – digital planners, textbooks – jump to their page, in a notebook to the sheet of that page; external links open after asking. The PDF's outline shows in the PDF viewer and in the notebook's “Contents”.",
+      "issues": [
+        813
+      ]
     }
   ],
   "improvements": [],
