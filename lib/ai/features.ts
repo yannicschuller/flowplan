@@ -19,6 +19,17 @@ export const AI_FEATURES = [
     description: ["Zusammenfassungen und Aufgaben aus Seiten, Datenbanken und Einträgen.", "Summaries and action items of pages, databases and records."],
   },
   {
+    // "Titel mit KI vorschlagen" (#805, lib/ai/titles.ts): titles from a
+    // page's content, applied only on a click. Unset, it follows "write"
+    // (FEATURE_DEFAULTS below).
+    id: "titles",
+    label: ["Titel vorschlagen", "Suggest titles"],
+    description: [
+      "Kurze, sachliche, gut auffindbare Titel aus dem Inhalt einer Seite vorschlagen – übernommen wird erst nach deinem Klick.",
+      "Suggest short, neutral, easy-to-find titles from a page's content – nothing changes until you click.",
+    ],
+  },
+  {
     // Not a request of its own: the writing assistant and voice-note
     // summaries get relevant pages as context and link them (lib/ai/links.ts).
     id: "links",
@@ -86,6 +97,26 @@ export const AI_FEATURES = [
 
 export type AiFeature = (typeof AI_FEATURES)[number]["id"];
 export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id) as AiFeature[];
+// Features newer than a stored choice: while not set themselves, they take
+// the switch of an older one – who turned the writing assistant off has
+// title suggestions off too.
+export const FEATURE_DEFAULTS: Partial<Record<AiFeature, AiFeature>> = { titles: "write" };
+export function withFeatureDefaults<T extends Partial<Record<AiFeature, boolean>>>(features: T, stored: object | null | undefined): T {
+  const next = { ...features };
+  for (const [id, from] of Object.entries(FEATURE_DEFAULTS) as [AiFeature, AiFeature][])
+    if (!stored || !(id in stored)) {
+      if (features[from] === undefined) delete next[id];
+      else (next as Record<AiFeature, boolean>)[id] = features[from] as boolean;
+    }
+  return next;
+}
+// What is saved: such a feature stays unset until it is set itself (stored
+// before or in this change), so it keeps following the older one.
+export function withoutDerivedFeatures<T extends Partial<Record<AiFeature, boolean>>>(features: T, ...explicit: (object | null | undefined)[]): T {
+  const next = { ...features };
+  for (const id of Object.keys(FEATURE_DEFAULTS) as AiFeature[]) if (!explicit.some((e) => !!e && id in e)) delete next[id];
+  return next;
+}
 export const isAiFeature = (value: unknown): value is AiFeature =>
   typeof value === "string" && (AI_FEATURE_IDS as string[]).includes(value);
 
@@ -193,7 +224,7 @@ export type AiStatus = {
 export const DEVICE_AI_MODES = ["prefer", "fallback", "off"] as const;
 export type DeviceAiMode = (typeof DEVICE_AI_MODES)[number];
 // The features with a path on the device (light actions on an open page).
-export const DEVICE_AI_FEATURES: readonly AiFeature[] = ["write", "summarize"];
+export const DEVICE_AI_FEATURES: readonly AiFeature[] = ["write", "summarize", "titles"];
 
 // "Ollama · llama3.1 (lokal)" / "OpenAI-kompatibel · gpt-4.1 (api.openai.com)"
 export function aiProviderLabel(

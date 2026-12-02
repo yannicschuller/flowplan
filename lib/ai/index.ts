@@ -8,7 +8,7 @@
 // can turn features off for themselves (Settings → KI) and decide what the
 // AI may read.
 //
-// FEATURE IDS (lib/ai/features.ts): "write" | "summarize" | "ask" | "database"
+// FEATURE IDS (lib/ai/features.ts): "write" | "summarize" | "titles" | "ask" | "database"
 // | "actions" | "whiteboard" | "workflows" | "handwriting" | "flashcards".
 // Add new ones there; administration and settings pick them up.
 //

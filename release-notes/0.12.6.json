@@ -13,6 +13,13 @@
       "issues": [
         806
       ]
+    },
+    {
+      "de": "Titel mit KI vorschlagen: Im Seitenmenü und bei Einträgen schlägt die KI aus dem Inhalt – auch aus PDFs und Scans – kurze, sachliche Titel vor; du wählst, änderst und übernimmst. Bei Dateinamen wie „Scan 2026-12-02.pdf“ bietet ein Hinweis das an, gesendet wird erst auf Tippen.",
+      "en": "Suggest a title with AI: in the page menu and on records, the AI proposes short, neutral titles from the content – PDFs and scans too; you pick, edit and apply one. Next to file names like “Scan 2026-12-02.pdf” a hint offers it, and nothing is sent until you tap it.",
+      "issues": [
+        805
+      ]
     }
   ]
 }
