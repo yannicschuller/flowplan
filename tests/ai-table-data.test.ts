@@ -64,6 +64,7 @@ const salaries = await database("Gehälter", [
   { id: "amount", name: "Betrag", type: "number" },
 ]);
 await row(admin, salaries, { title: "Gehalt Ben", amount: 4242 });
+const SALARY = /(?<![0-9a-z.-])4\.?242(?![0-9a-z-])/i;
 await command(admin, { action: "ai.block", targetId: salaries, kind: "page", blocked: true });
 
 const journal = await createPage(wid, space, admin.id, "Tagebuch", "journal");
@@ -120,8 +121,11 @@ test("an AI action naming a database gets its real records – nothing hidden", 
   assert.match(sent.prompt, /Eigenschaften: Servernamen, IP, URL\n/);
   assert.match(sent.prompt, /- Servernamen: web01 \| IP: 10\.0\.0\.1 \| URL: https:\/\/web01\.example\.test/);
   assert.match(sent.prompt, /- Servernamen: db02 \| IP: 10\.0\.0\.2/);
-  for (const word of ["hunter2", "swordfish", "Root-Passwort", "privat03", "10.9.9.9", "alt04", "10.8.8.8", "Gehalt Ben", "4242", "Tagebuchgeheimnis"])
+  for (const word of ["hunter2", "swordfish", "Root-Passwort", "privat03", "10.9.9.9", "alt04", "10.8.8.8", "Gehalt Ben", "Tagebuchgeheimnis"])
     assert.ok(!sent.prompt.includes(word), `${word} must not reach the model`);
+  // The salary as a value of its own – not the same digits inside a random
+  // id or timestamp of the prompt.
+  assert.ok(!SALARY.test(sent.prompt), "4242 must not reach the model");
   assert.deepEqual(result.databases, [{ pageId: server, title: "Server", included: 2, total: 2 }]);
   // Ada (owner, author of the private record) sees all of it.
   await proposeActions(admin, { workspaceId: wid, instruction: "Dokumentation aus Server" });
@@ -211,7 +215,7 @@ test("Ask answers from a named database's records as one source", async () => {
   assert.equal(prepared.maxTokens, 4000);
   // Blocked databases stay out even when named.
   const blocked = await prepareAsk(ben, { workspaceId: wid, question: "Was steht in Gehälter?" });
-  assert.ok(!blocked.messages.map((m) => m.content).join("\n").includes("4242"));
+  assert.ok(!SALARY.test(blocked.messages.map((m) => m.content).join("\n")));
   // Limited to another page: a named database outside it is not read.
   const scoped = await prepareAsk(ben, { workspaceId: wid, question: "Welche Server gibt es?", scope: { kind: "page", pageId: doc } });
   assert.ok(!scoped.messages.map((m) => m.content).join("\n").includes("10.0.0.1"));
