@@ -51,6 +51,7 @@ import { FlowDiagram } from "./flow-diagram-node";
 import { MetricBlock } from "./metric-node";
 import { QueryBlock } from "./query-block-node";
 import { RecentPagesBlock, StatusBadge, SubPagesBlock, TocBlock } from "./page-blocks-node";
+import { PageEmbed } from "./page-embed-node";
 import { PluginBlock } from "./plugin-node";
 import { WorkflowButton } from "./workflow-button-node";
 import { PageBreak } from "./page-break-node";
@@ -998,6 +999,7 @@ export const documentExtensions = [
   SubPagesBlock,
   RecentPagesBlock,
   StatusBadge,
+  PageEmbed,
   PluginBlock,
   WorkflowButton,
   PageBreak,

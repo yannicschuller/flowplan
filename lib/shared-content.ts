@@ -1,4 +1,5 @@
 import { isTagField } from "./page-properties";
+import { embedPageId } from "./page-embed";
 import { parseAliases } from "./page-aliases";
 import {
   applyHtml,
@@ -472,6 +473,23 @@ async function writableHtml(
       if (hidden.has(board)) attrs["data-whiteboard"] = hidden.get(board)!;
       else if (!pages.some((p) => p.id === board))
         throw new HttpError(403, "Whiteboard nicht freigegeben.");
+    }
+    // A live embed (#809): one the guest cannot see keeps its source; a
+    // guest embeds only pages this link shares.
+    if ("data-page-embed" in attrs) {
+      let restored = false;
+      for (const attr of ["data-page-embed", "data-embed-block", "data-embed-heading"]) {
+        const value = attrs[attr];
+        if (value && hidden.has(value)) {
+          attrs[attr] = hidden.get(value)!;
+          restored = true;
+        }
+      }
+      if (!restored && attrs["data-page-embed"] && !pages.some((p) => p.id === embedPageId(attrs["data-page-embed"]))) {
+        delete attrs["data-page-embed"];
+        delete attrs["data-embed-block"];
+        delete attrs["data-embed-heading"];
+      }
     }
     // Guests keep existing mentions but cannot mention anyone new.
     if (attrs["data-mention"] && !mentions.has(attrs["data-mention"]))

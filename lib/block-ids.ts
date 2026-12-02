@@ -41,6 +41,8 @@ export const BLOCK_ID_TYPES = [
   "tocBlock",
   "subPages",
   "recentPages",
+  // The live embed of a page or section (#809).
+  "pageEmbed",
   "pluginBlock",
   "workflowButton",
   "horizontalRule",

@@ -130,65 +130,65 @@ const embedVault = {
   "B.md": "# B\nErster Satz. ^satz\n\n## Teil zwei\nZweiter Teil, siehe [[#Teil zwei]].\n\n### Unterteil\nTiefer\n\n## Teil drei\nNicht dabei\n\n- Punkt eins ^liste\n  - darunter\n- Punkt zwei\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n^tabelle\n",
 };
 
-test("embeds: off by default – links as before, counted for the preview", () => {
+const live = (key: string, heading = "") => `<div data-page-embed="fp-import://page/${key}"${heading ? ` data-embed-heading="${heading}"` : ""}></div>`;
+
+test("embeds: notes and sections on a line of their own become live embeds (#809), blocks links – counted for the preview", () => {
   const tree = parseObsidian(vault(embedVault));
   const a = tree.pages.find((p) => p.key === "A.md")!;
   assert.ok(!a.html.includes("<aside"));
-  assert.ok(a.html.includes('href="fp-import://page/B.md"'));
+  // The whole note and the sections: live embeds, also of a heading B lacks.
+  assert.ok(a.html.includes(live("B.md")), a.html);
+  assert.ok(a.html.includes(live("B.md", "Teil zwei")));
+  assert.ok(a.html.includes(live("B.md", "Fehlt")));
+  assert.equal(a.html.split("data-page-embed").length - 1, 3);
+  // In the middle of a line and blocks: links as before.
+  assert.match(a.html, /Text mit <a href="fp-import:\/\/page\/B\.md">B<\/a> mitten drin/);
+  assert.ok(a.html.includes('href="fp-import://page/B.md#%5Esatz"') || a.html.includes('href="fp-import://page/B.md#^satz"'), a.html);
+  assert.match(a.html, /<code>!\[\[B\]\]/);
   assert.equal(tree.noteEmbeds, 7, "the one in the code block does not count");
   assert.ok(tree.report!.entries.some((e) => e.kind === "embed" && e.page === "A.md"));
 });
 
-test("embeds: whole notes, sections and blocks inserted as content with a link to the source", () => {
+test("embeds: blocks inserted as content with a link to the source; notes and sections stay live", () => {
   const tree = parseObsidian(vault(embedVault), "Tresor", { embeds: true });
   const html = tree.pages.find((p) => p.key === "A.md")!.html;
   const asides = html.split("<aside").slice(1);
-  assert.equal(asides.length, 5, "whole note, heading and three blocks");
-  // The whole note, with a link to its source and its own links pointing at it.
-  assert.match(asides[0], /^ data-callout="note"><p>Aus <a href="fp-import:\/\/page\/B\.md">B<\/a><\/p>/);
-  assert.match(asides[0], /Erster Satz\./);
-  assert.match(asides[0], /<a href="fp-import:\/\/page\/B\.md#Teil%20zwei">Teil zwei<\/a>/);
-  assert.ok(!asides[0].includes("^satz") && !asides[0].includes("data-block-id"), "block ids stay with the original");
-  // The section up to the next heading of the same level, its subheadings included.
-  assert.match(asides[1], /href="fp-import:\/\/page\/B\.md#Teil%20zwei">B › Teil zwei</);
-  assert.match(asides[1], /Zweiter Teil/);
-  assert.match(asides[1], /Unterteil/);
-  assert.ok(!asides[1].includes("Nicht dabei"));
-  assert.ok(!asides[1].includes("Erster Satz"));
+  assert.equal(asides.length, 3, "three blocks");
+  assert.ok(html.includes(live("B.md")) && html.includes(live("B.md", "Teil zwei")) && html.includes(live("B.md", "Fehlt")));
   // Blocks: a paragraph, a list item with the items below it, a table.
-  assert.match(asides[2], /<p>Erster Satz\.<\/p>\s*<\/aside>/);
-  assert.match(asides[3], /Punkt eins/);
-  assert.match(asides[3], /darunter/);
-  assert.ok(!asides[3].includes("Punkt zwei"));
-  assert.match(asides[4], /<table>/);
-  // In the middle of a line, a missing section and code: links or text.
+  assert.match(asides[0], /^ data-callout="note"><p>Aus <a href="fp-import:\/\/page\/B\.md#%5Esatz">B › satz<\/a><\/p>/);
+  assert.match(asides[0], /<p>Erster Satz\.<\/p>\s*<\/aside>/);
+  assert.match(asides[1], /Punkt eins/);
+  assert.match(asides[1], /darunter/);
+  assert.ok(!asides[1].includes("Punkt zwei"));
+  assert.match(asides[2], /<table>/);
+  // In the middle of a line and code: links or text.
   assert.match(html, /Text mit <a href="fp-import:\/\/page\/B\.md">B<\/a> mitten drin/);
-  assert.match(html, /<a href="fp-import:\/\/page\/B\.md#Fehlt">B<\/a>/);
   assert.match(html, /<code>!\[\[B\]\]/);
   const report = tree.report!.entries.filter((e) => e.page === "A.md");
-  assert.equal(report.filter((e) => e.kind === "synced").length, 5);
-  assert.ok(report.some((e) => e.kind === "embed" && e.detail.includes("B › Fehlt") && e.detail.includes("nicht gefunden")));
+  assert.equal(report.filter((e) => e.kind === "synced").length, 3);
   assert.equal(tree.pages.find((p) => p.key === "B.md")!.html.includes('data-block-id="satz"'), true, "the source keeps its ids");
 });
 
-test("embeds: cycles and nesting deeper than three levels fall back to links", () => {
+test("embeds: notes embedding each other stay live embeds (the reader's view limits the depth); a section of the note itself is copied once", () => {
   const tree = parseObsidian(vault({ "A.md": "a\n\n![[B]]", "B.md": "b\n\n![[A]]", "Self.md": "## H\nx\n\n![[#H]]" }), "Tresor", { embeds: true });
   const a = tree.pages.find((p) => p.key === "A.md")!.html;
-  assert.equal(a.split("<aside").length - 1, 1, "B inserted once, A not again");
-  assert.match(a, /<aside data-callout="note"><p>Aus <a href="fp-import:\/\/page\/B\.md">B<\/a><\/p>\s*<p>b<\/p>\s*<p><a href="fp-import:\/\/page\/A\.md">A<\/a><\/p>/);
-  assert.ok(tree.report!.entries.some((e) => e.page === "A.md" && e.kind === "embed" && e.detail.includes("bettet sich selbst ein")));
+  const b = tree.pages.find((p) => p.key === "B.md")!.html;
+  assert.ok(a.includes(live("B.md")) && b.includes(live("A.md")));
+  assert.ok(!a.includes("<aside"));
   // A section that embeds itself.
   const self = tree.pages.find((p) => p.key === "Self.md")!.html;
   assert.equal(self.split("<aside").length - 1, 1);
   assert.ok(tree.warnings.some((w) => w.startsWith("Einige eingebettete Notizen bleiben Links")));
-  // A chain of five: three levels inserted, the fourth a link.
+  // A chain of five: each note embeds the next live.
   const chain = parseObsidian(vault({ "N1.md": "1\n\n![[N2]]", "N2.md": "2\n\n![[N3]]", "N3.md": "3\n\n![[N4]]", "N4.md": "4\n\n![[N5]]", "N5.md": "5" }), "T", { embeds: true });
   const n1 = chain.pages.find((p) => p.key === "N1.md")!.html;
-  assert.equal(n1.split("<aside").length - 1, 3);
-  assert.match(n1, /<p>4<\/p>/);
-  assert.ok(!n1.includes("<p>5</p>"));
-  assert.match(n1, /href="fp-import:\/\/page\/N5\.md"/);
-  assert.ok(chain.report!.entries.some((e) => e.page === "N1.md" && e.detail.includes("tiefer als 3 Ebenen")));
+  assert.ok(n1.includes(live("N2.md")));
+  assert.ok(!n1.includes("<p>3</p>"));
+  // An embed inside a quote is not on a line of its own: a link.
+  const nested = parseObsidian(vault({ "A.md": "![[B#^x]]", "B.md": "> zitat\n> ![[C]]\n\n^x", "C.md": "c" }), "T", { embeds: true });
+  const nestedA = nested.pages.find((p) => p.key === "A.md")!.html;
+  assert.ok(nestedA.includes("<aside") && nestedA.includes('<a href="fp-import://page/C.md">C</a>'), nestedA);
 });
 
 test("embeds: the budget per page and per import bounds the work, however the notes multiply", () => {
@@ -229,7 +229,7 @@ async function account(name: string) {
   return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
 }
 
-test("import: daily notes into the journal, templates saved, embeds as content – and the preview's switches", async () => {
+test("import: daily notes into the journal, templates saved, embeds live – and the preview's switches", async () => {
   const owner = await account("obsidian-daily-owner");
   const wid = await createWorkspace(owner.id, "Obsidian");
   const space = (await bootstrap(owner, wid)).spaces[0].id;
@@ -255,7 +255,11 @@ test("import: daily notes into the journal, templates saved, embeds as content �
   assert.ok(day, "the day is in the journal");
   const dayHtml = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", day.id))!.html;
   assert.match(dayHtml, /Tagesnotiz/);
-  assert.match(dayHtml, /Alles gut/, "the section is inserted");
+  // The section is a live embed of the project page's heading (#809).
+  const projectId = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Projekt' AND deleted_at IS NULL", wid))!.id;
+  const heading = /<h2 data-block-id="([\w-]+)">Stand<\/h2>/.exec((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", projectId))!.html)?.[1];
+  assert.ok(heading, "the heading has a block id");
+  assert.ok(dayHtml.includes(`<div data-page-embed="/#page=${projectId}" data-embed-block="${heading}" data-embed-heading="Stand" data-embed-v="1"></div>`), dayHtml);
   const project = (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Projekt' AND deleted_at IS NULL", wid))!;
   const projectHtml = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", project.id))!.html;
   assert.ok(projectHtml.includes(day.id), "links to the daily note lead to the journal day");

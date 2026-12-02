@@ -45,6 +45,7 @@ const names: Record<string, string> = {
   tocBlock: tr("Inhaltsverzeichnis", "Table of contents"),
   subPages: tr("Unterseiten", "Sub-pages"),
   recentPages: tr("Zuletzt geändert", "Recently updated"),
+  pageEmbed: tr("Eingebettete Seite", "Embedded page"),
   horizontalRule: tr("Trennlinie", "Divider"),
   pageBreak: tr("Seitenumbruch", "Page break"),
   meeting: tr("Besprechung", "Meeting"),

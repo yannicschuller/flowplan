@@ -1,4 +1,5 @@
 import { ct } from "./content-locale";
+import { embedPageId } from "./page-embed";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { quotaCheckpoint } from "./instance-ops";
 import { resolve } from "node:path";
@@ -106,6 +107,16 @@ export async function copyPublication(user: Identity, input: unknown) {
         delete attrs["data-linked-source"];
         delete attrs["data-linked-views"];
         delete attrs["data-linked-version"];
+      }
+      // A live embed (#809): of a copied page, the copy; else nothing.
+      if (attrs["data-page-embed"]) {
+        const source = embedPageId(attrs["data-page-embed"]);
+        if (pageIds.has(source)) attrs["data-page-embed"] = `/#page=${pageIds.get(source)}`;
+        else {
+          delete attrs["data-page-embed"];
+          delete attrs["data-embed-block"];
+          delete attrs["data-embed-heading"];
+        }
       }
       for (const key of ["src", "href", "data-pdf", "data-model"]) {
         if (!attrs[key]) continue;

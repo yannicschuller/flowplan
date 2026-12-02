@@ -20,6 +20,7 @@ import { repeatPhrase } from "./task-repeat-parse";
 import { blockColorComment, cellColorsComment } from "./block-colors";
 import { toggleHeading } from "./document-schema";
 import { badgeText } from "./page-blocks-node";
+import { embedSyntax } from "./page-embed";
 // Captions (lib/block-captions.ts) in Markdown: an image's as its title,
 // ![Alt](<file.png> "Caption"); a table's as Pandoc writes it, a line
 // "Table: Caption" right below; a code block's likewise "Listing: Caption".
@@ -49,6 +50,8 @@ export type MarkdownContext = {
   // other block is followed by a line "^id"; lib/markdown-import.ts reads
   // both back.
   blockIds?: (blockId: string) => boolean;
+  // Live embeds (#809): the embedded page's title, when the reader may read it.
+  embed?: (pageId: string) => { title: string } | null;
 };
 const MARKER_ID = /^[A-Za-z0-9-]{1,64}$/;
 // Text blocks carry the marker at the end of their (last) line.
@@ -253,6 +256,7 @@ const blockLabels: Record<string, () => string> = {
   tocBlock: () => tr("Inhaltsverzeichnis", "Table of contents"),
   subPages: () => tr("Unterseiten", "Sub-pages"),
   recentPages: () => tr("Zuletzt geändert", "Recently updated"),
+  pageEmbed: () => tr("Eingebettete Seite", "Embedded page"),
   pluginBlock: () => tr("Erweiterung", "Extension"),
   workflowButton: () => tr("Workflow-Knopf", "Workflow button"),
   columns: () => tr("Spalten", "Columns"),
@@ -726,6 +730,15 @@ export function htmlToMarkdown(
         return `*${markdownText(`${ct("Workflow-Knopf", "Workflow button")}: ${String(node.attrs.label || "")}`.trim())}*`;
       // A query block not resolved before (lib/query-block-export.ts does
       // it for the exports): a note.
+      // A live embed (#809): Obsidian's ![[Title#Section]], which the
+      // Obsidian import turns into an embed again; the content stays at its
+      // source. Without the page's title (not readable): a note.
+      case "pageEmbed": {
+        const source = context.embed?.(String(node.attrs.pageId || ""));
+        return source
+          ? embedSyntax(source.title, String(node.attrs.heading || ""))
+          : `*${markdownText(ct("Eingebettete Seite (nur in Flowplan)", "Embedded page (only in Flowplan)"))}*`;
+      }
       case "queryBlock":
         return `*${markdownText(ct("Abfrage (nur in Flowplan)", "Query (only in Flowplan)"))}*`;
       case "linkedDatabase": {

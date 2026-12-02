@@ -424,6 +424,14 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         }
         return url.href;
       },
+      // A live embed (#809): the page's name as Obsidian links it – its file
+      // in the ZIP (without ".md"), else its title.
+      async embed(pageId) {
+        const page = await readable(pageId);
+        if (!page) return null;
+        const path = zip ? paths.get(page.id) : undefined;
+        return { title: path ? posix.basename(path).replace(/\.md$/i, "") : page.title };
+      },
       async linked(source) {
         const page = await readable(source);
         return page && page.kind === "database"

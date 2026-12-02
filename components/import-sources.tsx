@@ -476,17 +476,21 @@ export function ImportSources({
           {!!preview.noteEmbeds && (
             <div className="import-sources-option">
               <span className="import-sources-option-text">
-                <span>{t("Eingebettete Notizen als Inhalt einfügen", "Insert embedded notes as content")}</span>
+                <span>{t("Eingebettete Blöcke als Inhalt einfügen", "Insert embedded blocks as content")}</span>
                 <small>
+                  {t(
+                    `${preview.noteEmbeds} eingebettete Notizen (![[…]]): Notizen und Abschnitte auf einer eigenen Zeile werden Live-Einbettungen, die immer den aktuellen Inhalt zeigen.`,
+                    `${preview.noteEmbeds} embedded notes (![[…]]): notes and sections on a line of their own become live embeds that always show the current content.`,
+                  )}{" "}
                   {embedNotes
                     ? t(
-                        `${preview.noteEmbeds} eingebettete Notizen (![[…]]) werden als Kopie mit Link zur Quelle eingefügt – höchstens drei Ebenen tief.`,
-                        `${preview.noteEmbeds} embedded notes (![[…]]) are inserted as a copy with a link to the source – at most three levels deep.`,
+                        "Eingebettete Blöcke (#^…) werden als Kopie mit Link zur Quelle eingefügt – höchstens drei Ebenen tief.",
+                        "Embedded blocks (#^…) are inserted as a copy with a link to the source – at most three levels deep.",
                       )
-                    : t(`${preview.noteEmbeds} eingebettete Notizen (![[…]]) werden Links.`, `${preview.noteEmbeds} embedded notes (![[…]]) become links.`)}
+                    : t("Eingebettete Blöcke (#^…) werden Links.", "Embedded blocks (#^…) become links.")}
                 </small>
               </span>
-              <Switch checked={embedNotes} onChange={setEmbedNotes} label={t("Eingebettete Notizen als Inhalt einfügen", "Insert embedded notes as content")} />
+              <Switch checked={embedNotes} onChange={setEmbedNotes} label={t("Eingebettete Blöcke als Inhalt einfügen", "Insert embedded blocks as content")} />
             </div>
           )}
           {preview.warnings.length > 0 && (

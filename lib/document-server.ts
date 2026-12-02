@@ -13,6 +13,7 @@ import { sanitizeDrawioSvg } from "./drawio-svg";
 import { MAX_DRAWIO_XML } from "./drawio";
 import { cleanFlowSource, cleanFlowUnit } from "./flow-diagram";
 import { cleanQueryAttribute } from "./query-block";
+import { cleanEmbedBlock, cleanEmbedHeading, embedPageId, PAGE_EMBED_VERSION } from "./page-embed";
 import { isPageBreakStyle } from "./page-break-node";
 import { occlusionAttribute } from "./study-occlusion";
 import { MEETING_LANGUAGES } from "./meeting-core";
@@ -72,6 +73,26 @@ function pageBlockAttributes(tagName: string, attribs: sanitize.Attributes) {
     next = { ...rest, [name]: value, class: tag === "span" ? `status-badge tag tag-colored opt-${value}` : "page-list-block" };
   }
   return next;
+}
+// A live embed (#809) only on a div, with its source as Flowplan writes it
+// (lib/page-embed.ts); a share link's stable placeholder for an embed the
+// guest cannot see (lib/publication.ts hiddenPlaceholder) stays as it is.
+const HIDDEN_REF = /^\/share\/[\w-]+\/hidden\/[0-9a-f]{24}$/;
+function embedAttributesOf(result: { tagName: string; attribs: Record<string, string> }) {
+  const { "data-page-embed": source, "data-embed-block": block, "data-embed-heading": heading, "data-embed-v": _version, ...rest } = result.attribs;
+  void _version;
+  if (result.tagName !== "div" || source === undefined) return rest;
+  const keep = (value: string | undefined, clean: (value: string) => string) => (value && HIDDEN_REF.test(value) ? value : clean(value || ""));
+  const pageId = embedPageId(source);
+  const cleanBlock = keep(block, cleanEmbedBlock),
+    cleanHeading = keep(heading, cleanEmbedHeading);
+  return {
+    ...rest,
+    "data-page-embed": HIDDEN_REF.test(source) ? source : pageId ? `/#page=${pageId}` : "",
+    ...(cleanBlock ? { "data-embed-block": cleanBlock } : {}),
+    ...(cleanHeading ? { "data-embed-heading": cleanHeading } : {}),
+    "data-embed-v": String(PAGE_EMBED_VERSION),
+  };
 }
 export function cleanHtml(html: string, transform?: sanitize.Transformer) {
   return sanitize(html, {
@@ -145,6 +166,11 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-sub-pages",
         "data-recent-pages",
         "data-status-badge",
+        // A live embed of a page or section (#809), cleaned below.
+        "data-page-embed",
+        "data-embed-block",
+        "data-embed-heading",
+        "data-embed-v",
         "data-plugin",
         "data-plugin-type",
         "data-plugin-label",
@@ -286,6 +312,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           result.attribs = result.tagName === "div" ? { ...rest, "data-query-block": cleanQueryAttribute(config) } : rest;
         }
         result.attribs = pageBlockAttributes(result.tagName, result.attribs);
+        if ("data-page-embed" in result.attribs || "data-embed-block" in result.attribs || "data-embed-heading" in result.attribs || "data-embed-v" in result.attribs)
+          result.attribs = embedAttributesOf(result);
         return "data-drawio" in result.attribs || "data-drawio-svg" in result.attribs ? drawioAttributes(result) : result;
       },
       // Only the known providers' player URLs survive, not any page on

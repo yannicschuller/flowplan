@@ -1,4 +1,5 @@
 import { publicHiddenFieldIds, stripCells } from "./field-access";
+import { embedPageId } from "./page-embed";
 import { whiteboardSnapshotItems } from "./whiteboard";
 import { createHash } from "node:crypto";
 import { imageFileId } from "./page-appearance";
@@ -471,6 +472,10 @@ export function publishedHtml(
     // Boards outside the share are not named.
     if (attrs["data-whiteboard"] && !pageIds.has(attrs["data-whiteboard"]))
       hide(attrs, "data-whiteboard");
+    // A live embed (#809) shows its source only when the same link shares
+    // it too; otherwise neither the page nor its section is named.
+    if ("data-page-embed" in attrs && !pageIds.has(embedPageId(attrs["data-page-embed"])))
+      for (const attr of ["data-page-embed", "data-embed-block", "data-embed-heading"]) if (attrs[attr]) hide(attrs, attr);
     for (const attr of ["src", "href", "data-pdf", "data-model"]) {
       const file = /^\/api\/files\/([\w-]+)$/.exec(attrs[attr] || "");
       if (file) {

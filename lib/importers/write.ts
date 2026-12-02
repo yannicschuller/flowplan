@@ -344,6 +344,25 @@ export async function writeImport(
       .replace(/<div data-synced-block="fp-import:\/\/page\/([^"]*)"><\/div>/g, (_, key: string) =>
         pageIds.has(decodeKey(key)) ? `<div data-synced-block="${pageIds.get(decodeKey(key))}"></div>` : sources.get(decodeKey(key))?.html || "",
       )
+      // Live embeds of imported pages and sections (#809, the Obsidian
+      // import): the page by id, the heading by the block id it got here.
+      // A page this import did not make as a page (a record) is a link.
+      .replace(/<div data-page-embed="fp-import:\/\/page\/([^"#]*)"(?: data-embed-heading="([^"]*)")?><\/div>/g, (_, key: string, heading?: string) => {
+        const target = decodeKey(key);
+        const text = (heading || "").replace(/&(quot|amp|lt|gt);/g, (_e: string, e: string) => ({ quot: '"', amp: "&", lt: "<", gt: ">" })[e] ?? "");
+        const id = databaseId ? undefined : pageIds.get(target);
+        if (!id) {
+          const url = pageUrl(target);
+          const title = sources.get(target)?.title || target;
+          return url ? `<p><a href="${esc(url)}">${esc(text ? `${title} › ${text}` : title)}</a></p>` : "";
+        }
+        let blockId: string | null = null;
+        if (text && sources.has(target))
+          try {
+            blockId = findAnchor(prepared(target).anchors, encodeURIComponent(text));
+          } catch {}
+        return `<div data-page-embed="/#page=${id}"${blockId ? ` data-embed-block="${blockId}"` : ""}${heading ? ` data-embed-heading="${heading}"` : ""}></div>`;
+      })
       .replace(/(data-linked-source|data-whiteboard)="fp-import:\/\/page\/([^"]*)"/g, (_, name: string, key: string) =>
         pageIds.has(decodeKey(key)) ? `${name}="${pageIds.get(decodeKey(key))}"` : `${name}=""`,
       )

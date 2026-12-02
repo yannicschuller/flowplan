@@ -1,0 +1,212 @@
+/* ---------- Live embeds of pages and sections (#809, components/page-embed-view.tsx) ---------- */
+.page-embed {
+  margin: 12px 0;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--blue);
+  border-radius: 10px;
+  background: var(--bg);
+}
+.page-embed-loading {
+  min-height: 56px;
+}
+.page-embed-inner {
+  padding: 8px 14px 10px;
+  min-width: 0;
+}
+.page-embed-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.page-embed-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  color: var(--secondary);
+  text-decoration: none;
+}
+a.page-embed-source:hover .page-embed-title {
+  text-decoration: underline;
+}
+.page-embed-title {
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-embed-section {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-embed-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  text-decoration: none;
+}
+.page-embed-refresh,
+.page-embed-gear {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  color: var(--muted);
+  opacity: 0.55;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.page-embed:hover .page-embed-refresh,
+.page-embed:hover .page-embed-gear,
+.page-embed-refresh:focus-visible,
+.page-embed-gear:focus-visible,
+.page-embed-gear.active,
+.ProseMirror-selectednode .page-embed-gear {
+  opacity: 1;
+}
+.page-embed-refresh:hover,
+.page-embed-gear:hover,
+.page-embed-gear.active {
+  background: var(--hover);
+  color: var(--text);
+}
+@media (hover: none) {
+  .page-embed-refresh,
+  .page-embed-gear {
+    opacity: 1;
+  }
+}
+.page-embed-body {
+  margin-top: 4px;
+  min-width: 0;
+}
+.page-embed-body[aria-busy] {
+  opacity: 0.8;
+}
+/* The embedded document: the read-only renderer's look, without its page
+   margins. */
+.page-embed-document.document-editor {
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  max-width: none;
+}
+.page-embed-document > :first-child {
+  margin-top: 0;
+}
+.page-embed-document > :last-child {
+  margin-bottom: 0;
+}
+.page-embed .page-embed {
+  margin: 8px 0;
+}
+.page-embed-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.page-embed-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.ProseMirror-selectednode .page-embed-hint,
+.page-embed:focus-within .page-embed-hint {
+  opacity: 1;
+}
+
+/* The page picker */
+.page-embed-picker {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  font-family: var(--font-ui);
+  font-size: 14px;
+}
+.page-embed-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.page-embed-label {
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.page-embed-hits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.page-embed-hit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.page-embed-hit span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.page-embed-hit:hover,
+.page-embed-hit:focus-visible,
+.page-embed-hit.active {
+  background: var(--hover);
+}
+.page-embed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .page-embed-inner {
+    padding: 8px 10px 10px;
+  }
+  .page-embed-open {
+    padding-inline: 8px;
+  }
+}
+@media print {
+  .page-embed {
+    break-inside: auto;
+  }
+  .page-embed-open,
+  .page-embed-refresh,
+  .page-embed-gear,
+  .page-embed-hint,
+  .page-embed-picker {
+    display: none;
+  }
+}
