@@ -56,6 +56,7 @@ import { activityState, type UserActivity } from "@/lib/user-activity-state";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { explainStorage } from "@/lib/limit-explain";
 import { MAX_UPLOAD_MB } from "@/lib/upload-limit";
+import { MAX_RECORDING_MINUTES } from "@/lib/transcription-quota-text";
 
 type Local = {
   admin: boolean;
@@ -1151,10 +1152,15 @@ function UserDrawer({
         .sort(),
     );
   const limitsChanged = clean(limits) !== clean(usage?.limits || {});
+  const td = data.groupLimits?.transcriptionDefaults;
   const defaults = {
     storage: data.settings.defaultUserStorageMb ? `${data.settings.defaultUserStorageMb} MB` : t("unbegrenzt", "unlimited"),
     workspaces: data.settings.defaultUserWorkspaces ? String(data.settings.defaultUserWorkspaces) : t("unbegrenzt", "unlimited"),
     upload: `${data.settings.maxUploadMb} MB`,
+    // Transcription (#817): the instance's defaults from the environment.
+    transcription: td?.transcriptionMinutes ? t(`${td.transcriptionMinutes} Min.`, `${td.transcriptionMinutes} min`) : t("unbegrenzt", "unlimited"),
+    recording: t(`${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} Min.`, `${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} min`),
+    live: td?.liveTranscription === false ? t("aus", "off") : t("an", "on"),
   };
   // Without an own value: what applies instead – a group's value (with the
   // group, lib/user-limits.ts) or the instance's default.
@@ -1162,9 +1168,22 @@ function UserDrawer({
     const g = key ? data.groupLimits?.groups.find((x) => x.id === key) : null;
     return g ? groupLabel(g, t) : t("Gelöschte Gruppe", "Deleted group");
   };
-  const fieldText = (field: "storageMb" | "workspaces" | "uploadMb", value: number) =>
-    field === "uploadMb" ? `${value} MB` : value === 0 ? t("unbegrenzt", "unlimited") : field === "storageMb" ? `${value} MB` : String(value);
-  const inheritedHint = (field: "storageMb" | "workspaces" | "uploadMb", fallback: string) => {
+  type Field = "storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription";
+  const fieldText = (field: Field, value: number | boolean | undefined) =>
+    typeof value === "boolean" || value === undefined
+      ? value
+        ? t("an", "on")
+        : t("aus", "off")
+      : field === "uploadMb"
+        ? `${value} MB`
+        : value === 0
+          ? t("unbegrenzt", "unlimited")
+          : field === "storageMb"
+            ? `${value} MB`
+            : field === "transcriptionMinutes" || field === "recordingMaxMinutes"
+              ? t(`${value} Min.`, `${value} min`)
+              : String(value);
+  const inheritedHint = (field: Field, fallback: string) => {
     const source = usage?.sources?.[field];
     const sum = explainStorage(source, t, groupName, LOCALE_TAG);
     if (sum) return t(`${sum} (Standard: ${fallback})`, `${sum} (default: ${fallback})`);
@@ -1500,6 +1519,51 @@ function UserDrawer({
               onChange={(uploadMb) => setLimits({ ...limits, uploadMb })}
             />
           </PanelRow>
+          {data.groupLimits?.transcription && (
+            <>
+              <PanelRow
+                label={t("Transkription je Monat", "Transcription per month")}
+                htmlFor={`limit-transcription-${u.id}`}
+                hint={
+                  (inheritedHint("transcriptionMinutes", defaults.transcription) ?? t(`Standard: ${defaults.transcription}`, `Default: ${defaults.transcription}`)) +
+                  t(` · diesen Monat ${Math.floor((usage?.transcriptionSeconds ?? 0) / 60)} Min. genutzt`, ` · ${Math.floor((usage?.transcriptionSeconds ?? 0) / 60)} min used this month`)
+                }
+              >
+                <NumberField
+                  id={`limit-transcription-${u.id}`}
+                  label={t(`Transkriptionsminuten je Monat für ${u.name}`, `Transcription minutes per month for ${u.name}`)}
+                  value={limits.transcriptionMinutes}
+                  max={1_000_000}
+                  unit={t("Min.", "min")}
+                  placeholder={defaults.transcription}
+                  onChange={(transcriptionMinutes) => setLimits({ ...limits, transcriptionMinutes })}
+                />
+              </PanelRow>
+              <PanelRow label={t("Längste Aufnahme", "Longest recording")} htmlFor={`limit-recording-${u.id}`} hint={inheritedHint("recordingMaxMinutes", defaults.recording) ?? t(`Standard: ${defaults.recording}`, `Default: ${defaults.recording}`)}>
+                <NumberField
+                  id={`limit-recording-${u.id}`}
+                  label={t(`Längste Aufnahme für ${u.name}`, `Longest recording for ${u.name}`)}
+                  value={limits.recordingMaxMinutes}
+                  max={MAX_RECORDING_MINUTES}
+                  unit={t("Min.", "min")}
+                  placeholder={defaults.recording}
+                  onChange={(recordingMaxMinutes) => setLimits({ ...limits, recordingMaxMinutes })}
+                />
+              </PanelRow>
+              <PanelRow label={t("Live-Transkription", "Live transcription")} htmlFor={`limit-live-${u.id}`} hint={inheritedHint("liveTranscription", defaults.live) ?? t(`Standard: ${defaults.live}`, `Default: ${defaults.live}`)}>
+                <Select
+                  id={`limit-live-${u.id}`}
+                  className="ux-select"
+                  value={limits.liveTranscription === true ? "on" : limits.liveTranscription === false ? "off" : ""}
+                  onChange={(e) => setLimits({ ...limits, liveTranscription: e.target.value === "on" ? true : e.target.value === "off" ? false : null })}
+                >
+                  <option value="">{t(`Gruppe oder Standard (${defaults.live})`, `Group or default (${defaults.live})`)}</option>
+                  <option value="on">{t("An", "On")}</option>
+                  <option value="off">{t("Aus", "Off")}</option>
+                </Select>
+              </PanelRow>
+            </>
+          )}
           <p className="ux-more-note muted">{t("Leer = Wert der Gruppen oder Standard der Instanz, 0 = unbegrenzt. Für Admins gelten keine Grenzen.", "Empty = the groups' value or the instance default, 0 = unlimited. Admins are not limited.")}</p>
           <PanelRow
             label={t("Neuigkeiten nach Updates", "What’s new after updates")}

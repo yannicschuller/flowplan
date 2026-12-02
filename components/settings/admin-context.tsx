@@ -41,10 +41,20 @@ export type AdminData = {
     // Own workspaces (owner role) and every workspace the person is in.
     workspaces: number;
     memberOf?: string[];
-    limits: { storageMb?: number | null; workspaces?: number | null; uploadMb?: number | null };
-    effective: { storageMb: number; workspaces: number; uploadMb: number };
+    limits: {
+      storageMb?: number | null;
+      workspaces?: number | null;
+      uploadMb?: number | null;
+      // Transcription (#817).
+      transcriptionMinutes?: number | null;
+      recordingMaxMinutes?: number | null;
+      liveTranscription?: boolean | null;
+    };
+    effective: { storageMb: number; workspaces: number; uploadMb: number; transcriptionMinutes?: number; recordingMaxMinutes?: number; liveTranscription?: boolean };
     // Where each effective value comes from (lib/user-limits.ts).
-    sources?: Record<"storageMb" | "workspaces" | "uploadMb", LimitSource>;
+    sources?: Partial<Record<"storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription", LimitSource>>;
+    // Seconds of audio transcribed this calendar month (UTC, #817).
+    transcriptionSeconds?: number;
   }[];
   // Limits per group (lib/user-limits.ts): the rules and the groups to choose from.
   groupLimits?: GroupLimitsView;

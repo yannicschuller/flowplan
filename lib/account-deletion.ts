@@ -46,6 +46,9 @@ const PERSONAL = [
   "auth_challenges",
   // Uploads in flight (#493–#495, lib/staging-quota.ts).
   "staged_uploads",
+  // Transcription minutes and running reservations (#817).
+  "transcription_usage",
+  "transcription_reservations",
   "caldav_accesses",
   "carddav_accesses",
   "calendar_feeds",

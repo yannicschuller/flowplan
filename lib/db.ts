@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 152;
+export const SCHEMA_VERSION = 153;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1750,6 +1750,9 @@ function migrate(d: DatabaseSync) {
   migrateRecordInk(d);
   // Schema 152 – tape on notebook sheets (#814, lib/notebook-organize-model.ts).
   migrateSheetTapes(d);
+  // Schema 153 – transcription minutes per person and month, and the
+  // reservations of running transcriptions (#817, lib/transcription-quota.ts).
+  migrateTranscriptionUsage(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1847,6 +1850,16 @@ function migrateRecordInk(d: DatabaseSync) {
     CREATE TRIGGER search_page_ink_insert AFTER INSERT ON page_ink BEGIN INSERT INTO search_dirty SELECT NEW.page_id,NEW.row_id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id=NEW.row_id); END;
     CREATE TRIGGER search_page_ink_update AFTER UPDATE OF text,recognized ON page_ink BEGIN INSERT INTO search_dirty SELECT NEW.page_id,NEW.row_id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id=NEW.row_id); END;
     CREATE TRIGGER search_page_ink_delete AFTER DELETE ON page_ink BEGIN INSERT INTO search_dirty SELECT OLD.page_id,OLD.row_id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=OLD.page_id AND row_id=OLD.row_id); END;`);
+}
+// Schema 153 (#817): transcription_usage – the seconds of audio transcribed
+// per person and calendar month (UTC, "YYYY-MM"), settled after each
+// request; transcription_reservations – what running requests reserved
+// before they were sent (released or settled afterwards; a reservation older
+// than its `expires` no longer counts and is swept).
+function migrateTranscriptionUsage(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS transcription_usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL DEFAULT 0,requests INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,month));
+    CREATE TABLE IF NOT EXISTS transcription_reservations(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL,at INTEGER NOT NULL,expires INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS transcription_reservations_user ON transcription_reservations(user_id,month);`);
 }
 // Schema 152 (#814): notebook_sheets.tapes – the tape strips on a sheet
 // (JSON [{ id, x, y, w, h, color? }] in the sheet's points), kept beside

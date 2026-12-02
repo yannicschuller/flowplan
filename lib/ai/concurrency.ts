@@ -1,4 +1,5 @@
-// Parallel AI answers per person (AI_LIMITS.concurrent, lib/ai/run.ts).
+// Parallel AI answers per person (AI_LIMITS.concurrent, lib/ai/run.ts), and
+// other slots shared across instances (takeSlot: the transcription queue).
 //
 // A single container counts in memory. In cluster mode a person's requests
 // reach different instances, so the count is shared through Redis: one
@@ -46,7 +47,7 @@ return 1`;
 type State = { local: Map<string, number>; redisDown: boolean; downAt: number };
 const holder = globalThis as unknown as { flowplanAiSlots?: State };
 const state = (): State => (holder.flowplanAiSlots ??= { local: new Map(), redisDown: false, downAt: 0 });
-const keyOf = (userId: string) => `${redisPrefix()}ai-running:${userId}`;
+const keyOf = (name: string) => `${redisPrefix()}${name}`;
 
 function takeLocal(userId: string, max: number): (() => void) | null {
   const s = state();
@@ -75,6 +76,11 @@ function redisFailed(error: unknown) {
 // The function returned gives it back (call it once the answer ended;
 // further calls do nothing).
 export async function takeAiSlot(userId: string, max: number, now = Date.now()): Promise<(() => void) | null> {
+  return await takeSlot(`ai-running:${userId}`, max, now);
+}
+// The same for any named set of slots (the instance-wide transcription
+// queue, lib/transcribe.ts WHISPER_CONCURRENCY): `userId` is then its name.
+export async function takeSlot(userId: string, max: number, now = Date.now()): Promise<(() => void) | null> {
   if (!clusterMode()) return multiProcess() ? await takeShared(userId, max) : takeLocal(userId, max);
   const s = state();
   if (s.redisDown && Date.now() - s.downAt < DOWN_MS) return takeLocal(userId, max);

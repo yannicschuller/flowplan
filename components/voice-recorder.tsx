@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { Microphone, Stop, Trash } from "@phosphor-icons/react";
 import { Modal } from "./ui";
 import type { AiAvailability } from "./ai-context";
+import { transcriptionQuota } from "@/lib/transcribe-client";
+import { minutesLeftText, minutesUsedUp, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 
 // Meetings up to two hours; long recordings are uploaded in chunks.
 const MAX_SECONDS = 2 * 60 * 60;
@@ -30,7 +32,7 @@ export function VoiceRecorder({
   open: boolean;
   transcription: boolean;
   onClose: () => void;
-  onInsert: (file: File, transcribe: boolean, summarize: boolean, actions: boolean) => void;
+  onInsert: (file: File, transcribe: boolean, summarize: boolean, actions: boolean, seconds: number) => void;
   // A summary of the transcript by the AI ("summarize"), below it.
   summarize?: AiAvailability;
   summarizeHint?: string;
@@ -49,6 +51,22 @@ export function VoiceRecorder({
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  // The person's transcription minutes and longest recording (#817).
+  const [quota, setQuota] = useState<TranscriptionQuotaInfo | null>(null);
+  useEffect(() => {
+    if (!open || !transcription) return;
+    let live = true;
+    void transcriptionQuota().then((q) => live && setQuota(q));
+    return () => {
+      live = false;
+    };
+  }, [open, transcription]);
+  const usedUp = transcription && minutesUsedUp(quota);
+  // The recording stops at the longest recording the person may make.
+  const maxSeconds = transcription && quota ? Math.max(1, Math.min(MAX_SECONDS, quota.recordingMaxSeconds || MAX_SECONDS)) : MAX_SECONDS;
+  const maxRef = useRef(maxSeconds);
+  maxRef.current = maxSeconds;
+  const leftText = transcription && quota ? minutesLeftText(quota, t) : null;
   const stopAll = () => {
     if (timer.current) clearInterval(timer.current);
     timer.current = null;
@@ -109,7 +127,7 @@ export function VoiceRecorder({
     setState("recording");
     timer.current = setInterval(() => {
       setSeconds((s) => {
-        if (s + 1 >= MAX_SECONDS) rec.stop();
+        if (s + 1 >= maxRef.current) rec.stop();
         return s + 1;
       });
     }, 1000);
@@ -121,7 +139,10 @@ export function VoiceRecorder({
           <>
             <span className="voice-live" aria-hidden="true" />
             <strong className="voice-time" aria-live="polite">{formatTimestamp(seconds)}</strong>
-            <small>{t("Höchstens", "At most")}{" "}{MAX_SECONDS / 60} {t("Minuten", "minutes")}</small>
+            <small>{t("Höchstens", "At most")}{" "}{Math.floor(maxSeconds / 60)} {t("Minuten", "minutes")}</small>
+            {quota && transcription && quota.leftSeconds !== null && quota.leftSeconds < maxSeconds && seconds >= quota.leftSeconds && (
+              <small className="voice-quota warn" role="status">{t("Länger als deine übrigen Transkriptionsminuten – die Aufnahme wird nur als Audio eingefügt werden können.", "Longer than your remaining transcription minutes – the recording can only be inserted as audio.")}</small>
+            )}
             <button type="button" className="button primary voice-button" onClick={() => recorder.current?.stop()}>
               <Stop size={18} weight="fill" /> {t("Aufnahme beenden", "Stop recording")}
             </button>
@@ -132,10 +153,11 @@ export function VoiceRecorder({
             <small>{formatTimestamp(seconds)} · {(file.size / 1024 / 1024).toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} MB</small>
             {transcription ? (
               <label className="voice-option">
-                <input type="checkbox" checked={toText} onChange={(e) => setToText(e.target.checked)} />
+                <input type="checkbox" checked={toText && !usedUp} disabled={usedUp} onChange={(e) => setToText(e.target.checked)} />
                 {t("Gesprochenes als Text einfügen", "Insert the spoken words as text")}
               </label>
             ) : null}
+            {usedUp && <small className="voice-quota warn" role="status">{t("Deine Transkriptionsminuten für diesen Monat sind aufgebraucht.", "Your transcription minutes for this month are used up.")}</small>}
             {transcription && summarize !== "hidden" && (
               <label className="voice-option" title={summarize === "blocked" ? summarizeHint : undefined}>
                 <input
@@ -168,7 +190,7 @@ export function VoiceRecorder({
                 <Trash size={16} /> {t("Verwerfen", "Discard")}
               </button>
               <button type="button" className="button primary" onClick={() =>
-                  onInsert(file, transcription && toText, transcription && toText && summary && summarize === "ok", transcription && toText && tasks && actions === "ok")
+                  onInsert(file, transcription && toText && !usedUp, transcription && toText && !usedUp && summary && summarize === "ok", transcription && toText && !usedUp && tasks && actions === "ok", seconds)
                 }>
                 {t("Einfügen", "Insert")}
               </button>
@@ -180,6 +202,7 @@ export function VoiceRecorder({
               <Microphone size={34} />
             </button>
             <small>{t("Tippen, um die Aufnahme zu starten", "Tap to start recording")}</small>
+            {leftText && <small className={`voice-quota${usedUp ? " warn" : ""}`}>{leftText}</small>}
           </>
         )}
         {error && <p className="error" role="alert">{error}</p>}

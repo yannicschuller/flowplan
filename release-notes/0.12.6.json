@@ -90,6 +90,13 @@
       "issues": [
         815
       ]
+    },
+    {
+      "de": "Transkriptionsminuten je Konto und Gruppe: Minuten pro Monat, längste Aufnahme und Live-Transkription legst du bei den Grenzen fest; alle sehen, was übrig ist. Dazu eine Warteschlange für den Dienst, Mistral als Anbieter und das Aufteilen langer Aufnahmen für OpenAI.",
+      "en": "Transcription minutes per account and group: minutes per month, the longest recording and live transcription are set with the other limits, and everyone sees what is left. Plus a queue for the service, Mistral as a provider and splitting long recordings for OpenAI.",
+      "issues": [
+        817
+      ]
     }
   ],
   "improvements": [],

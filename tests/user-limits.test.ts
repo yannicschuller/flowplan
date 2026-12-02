@@ -26,13 +26,17 @@ const file = async (userId: string, size: number) => {
   await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,'f','text/plain',?,?)", randomUUID(), pageId, size, userId);
 };
 
+// The storage, workspace and upload limits only (the transcription limits of
+// #817 are tested in tests/transcription-quota.test.ts).
+const three = <T extends Record<string, unknown>>(v: T) => ({ storageMb: v.storageMb, workspaces: v.workspaces, uploadMb: v.uploadMb });
+
 test("own limits win over the defaults; empty means the default, 0 unlimited", async () => {
   const user = await person();
-  assert.deepEqual(await limits.effectiveUserLimits(user.id), { storageMb: 0, workspaces: 0, uploadMb: (await instanceSettings()).maxUploadMb });
+  assert.deepEqual(three(await limits.effectiveUserLimits(user.id)), { storageMb: 0, workspaces: 0, uploadMb: (await instanceSettings()).maxUploadMb });
   await saveInstanceSettings({ ...(await instanceSettings()), defaultUserStorageMb: 50, defaultUserWorkspaces: 2 });
   assert.equal((await limits.effectiveUserLimits(user.id)).storageMb, 50);
   await limits.setUserLimits(user.id, { storageMb: 5, uploadMb: 3 });
-  assert.deepEqual(await limits.effectiveUserLimits(user.id), { storageMb: 5, workspaces: 2, uploadMb: 3 });
+  assert.deepEqual(three(await limits.effectiveUserLimits(user.id)), { storageMb: 5, workspaces: 2, uploadMb: 3 });
   await limits.setUserLimits(user.id, { storageMb: null, uploadMb: null });
   assert.equal((await limits.effectiveUserLimits(user.id)).storageMb, 50);
   assert.deepEqual(await limits.storedUserLimits(user.id), {});

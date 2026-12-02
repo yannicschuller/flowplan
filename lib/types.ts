@@ -464,10 +464,15 @@ export type Bootstrap = {
     storageMb: number;
     workspaces: number;
     uploadMb: number;
+    // Transcription (#817): minutes per month (0 = unlimited), the longest
+    // recording in minutes, live transcription.
+    transcriptionMinutes?: number;
+    recordingMaxMinutes?: number;
+    liveTranscription?: boolean;
     // Administrators are not limited: no sources.
     admin?: boolean;
     // Where each comes from (lib/user-limits.ts) and the names of the groups.
-    sources?: Record<"storageMb" | "workspaces" | "uploadMb", import("./user-limits").LimitSource>;
+    sources?: Partial<Record<import("./user-limits").UserLimitField, import("./user-limits").LimitSource>>;
     groupNames?: Record<string, string>;
     // The instance's "Link für mehr Speicher oder KI" (null: none).
     moreUrl?: string | null;
@@ -476,6 +481,8 @@ export type Bootstrap = {
     // The person's files per workspace they belong to, largest first; empty
     // unless files lie in more than one.
     byWorkspace?: { id: string; name: string; bytes: number }[];
+    // This month's transcription minutes (lib/transcription-quota.ts); null: no service.
+    transcription?: import("./transcription-quota").TranscriptionQuotaView | null;
   } | null;
   // The language chosen in the profile (null = from the browser).
   language?: Locale | null;

@@ -17,6 +17,8 @@ import { QuotaBarList } from "../../ai-quota-bars";
 import { upToLabel } from "../../ai-model-choice";
 import { refreshAiQuota, resetText, useAiQuota } from "../../ai-quota";
 import { useUserSettings } from "../user-context";
+import type { UserLimitField } from "@/lib/user-limits";
+import { minutesShare, usedMinutesText, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 import { UsageOverview } from "../previews";
 
 export default function UsageSection() {
@@ -29,6 +31,7 @@ export default function UsageSection() {
     <>
       <UsageOverview quota={quota} />
       {boot.myLimits && <StorageCard limits={boot.myLimits} />}
+      {boot.myLimits?.transcription && <TranscriptionCard limits={boot.myLimits} quota={boot.myLimits.transcription} />}
       <AiCard ai={boot.ai} quota={quota} />
       {boot.myLimits?.moreUrl && (
         <div className="usage-more" id="more">
@@ -44,7 +47,7 @@ export default function UsageSection() {
 
 // "aus Gruppe Flowplan Plus", "25 GB aus Gruppe Flowplan Plus + 50 GB aus
 // Gruppe Flowplan +50 GB", "für dich festgelegt" or null (the default).
-function sourceText(limits: MyLimits, field: "storageMb" | "workspaces" | "uploadMb", t: T) {
+function sourceText(limits: MyLimits, field: UserLimitField, t: T) {
   const source = limits.sources?.[field];
   const groupName = (group: string | null) => (group && limits.groupNames?.[group]) || t("einer deiner Gruppen", "one of your groups");
   const sum = explainStorage(source, t, groupName, LOCALE_TAG);
@@ -115,6 +118,37 @@ function StorageCard({ limits }: { limits: MyLimits }) {
         <strong className="setting-value">
           {limits.workspaces ? t(`${limits.ownedWorkspaces} von ${limits.workspaces}`, `${limits.ownedWorkspaces} of ${limits.workspaces}`) : t(`${limits.ownedWorkspaces} · unbegrenzt`, `${limits.ownedWorkspaces} · unlimited`)}
         </strong>
+      </SettingRow>
+    </SettingGroup>
+  );
+}
+
+// Transcription minutes this month (#817, lib/transcription-quota.ts).
+function TranscriptionCard({ limits, quota }: { limits: MyLimits; quota: TranscriptionQuotaInfo }) {
+  const t = useT();
+  const share = minutesShare(quota);
+  const reset = new Date(quota.resetAt).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "long", timeZone: "UTC" });
+  const source = limits.admin ? t("Als Administrator hast du keine Grenzen.", "As an administrator you have no limits.") : sourceText(limits, "transcriptionMinutes", t) || t("Standard dieser Instanz", "This instance's default");
+  return (
+    <SettingGroup
+      id="transcription"
+      title={t("Transkription", "Transcription")}
+      description={t(
+        `Sprachnotizen und Besprechungen zählen nach Länge der Aufnahme, je Kalendermonat (UTC). Neu ab ${reset}.`,
+        `Voice notes and meetings count by the length of the recording, per calendar month (UTC). Resets on ${reset}.`,
+      )}
+    >
+      <div className="setting-row wide">
+        <UsageBar label={t("Transkriptionsminuten", "Transcription minutes")} text={usedMinutesText(quota, t)} share={share} note={source} />
+        {share !== null && share >= 1 && (
+          <p className="usage-warn">{t("Deine Transkriptionsminuten für diesen Monat sind aufgebraucht.", "Your transcription minutes for this month are used up.")}</p>
+        )}
+      </div>
+      <SettingRow anchor="recording-length" label={t("Längste Aufnahme", "Longest recording")} description={sourceText(limits, "recordingMaxMinutes", t) ?? undefined}>
+        <strong className="setting-value">{t(`${Math.round(quota.recordingMaxSeconds / 60)} Minuten`, `${Math.round(quota.recordingMaxSeconds / 60)} minutes`)}</strong>
+      </SettingRow>
+      <SettingRow anchor="live-transcription" label={t("Live-Transkription", "Live transcription")} description={sourceText(limits, "liveTranscription", t) ?? undefined}>
+        <strong className="setting-value">{quota.live ? t("an", "on") : t("aus", "off")}</strong>
       </SettingRow>
     </SettingGroup>
   );

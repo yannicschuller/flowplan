@@ -4932,6 +4932,33 @@ export class FlowplanClient {
   }>("GET", `/api/ai/quota`, {}, options);
   }
 
+  /** What is left of your transcription minutes — Your transcription minutes (#817): voice notes, meeting recordings and live transcription count the seconds of audio sent to the transcription service, per calendar month in UTC. `minutes` is your limit per month (0: unlimited), `usedSeconds` what is used and reserved by running requests, `leftSeconds` what is left (null: unlimited), `recordingMaxSeconds` the longest single recording, `live` whether meetings are transcribed while recording, `resetAt` when the month ends (ms). Administrators are not limited. `enabled: false`: no transcription service on this instance. Tokens need the permission “AI and transcription”. Answered with `Cache-Control: no-store`. (GET /api/transcribe/quota) */
+  async transcriptionQuota(options?: RequestOptions): Promise<{
+    enabled: boolean;
+    /** YYYY-MM (UTC) */
+    month: string;
+    minutes: number;
+    usedSeconds: number;
+    leftSeconds: number | null;
+    recordingMaxSeconds: number;
+    live: boolean;
+    admin: boolean;
+    resetAt: number;
+  }> {
+    return this.json<{
+    enabled: boolean;
+    /** YYYY-MM (UTC) */
+    month: string;
+    minutes: number;
+    usedSeconds: number;
+    leftSeconds: number | null;
+    recordingMaxSeconds: number;
+    live: boolean;
+    admin: boolean;
+    resetAt: number;
+  }>("GET", `/api/transcribe/quota`, {}, options);
+  }
+
   /** Where quick capture can save — For the desktop app's quick capture: the inbox (null when none is set), every database and document you may add to and the journals you may write in (today's entry), with what the shorthand fills in a database and its record templates. Pages of end-to-end encrypted spaces are never targets (`encryptedExcluded` counts them). `voice`: the instance transcribes voice notes; `suggest`: AI suggestions on the server and/or the device. Answered with `Cache-Control: no-store`. (GET /api/capture/targets) */
   async desktopCaptureTargets(options?: RequestOptions): Promise<{
     inbox: Record<string, unknown> | null;
@@ -5433,7 +5460,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/whiteboards/${encodeURIComponent(pageId)}/cards`, { query }, options);
   }
 
-  /** Create a meeting note from audio or a transcript — Creates a meeting block (title, date, attendees, summary, agenda, transcript) at the end of the document `pageId`, or a new record in the database `databaseId` with the block as its document (its date, attendees (person), duration (number, minutes) and status properties are filled when present). `audio` is one file with everyone; `me` and `others` are the microphone and the call as separate tracks (with loudspeakers, echoes of the call in `me` are dropped). M4A, MP3, WAV, AAC, OGG and WebM; each track at most WHISPER_MAX_MB (default 200 MB). Alternatively `transcript` as text (one passage per line, optionally `Name: text`). Transcription (the instance's Whisper service) and the summary (the instance's AI: action items with owner and due date as tasks – owners who are members become mentions and see them in My tasks –, topics and open points, each with numbered citations of transcript segments; at least one minute of audio) run in the background: answers 202 with the meeting's id; poll `statusUrl`. Needs a write token with the permission “AI and transcription”; `consent: true` when the workspace requires consent (428 otherwise). The audio is deleted after the transcript unless the workspace keeps it. (POST /api/meetings) */
+  /** Create a meeting note from audio or a transcript — Creates a meeting block (title, date, attendees, summary, agenda, transcript) at the end of the document `pageId`, or a new record in the database `databaseId` with the block as its document (its date, attendees (person), duration (number, minutes) and status properties are filled when present). `audio` is one file with everyone; `me` and `others` are the microphone and the call as separate tracks (with loudspeakers, echoes of the call in `me` are dropped). M4A, MP3, WAV, AAC, OGG and WebM; each track at most WHISPER_MAX_MB (default 200 MB). Alternatively `transcript` as text (one passage per line, optionally `Name: text`). Transcription (the instance's Whisper service) and the summary (the instance's AI: action items with owner and due date as tasks – owners who are members become mentions and see them in My tasks –, topics and open points, each with numbered citations of transcript segments; at least one minute of audio) run in the background: answers 202 with the meeting's id; poll `statusUrl`. Needs a write token with the permission “AI and transcription”; `consent: true` when the workspace requires consent (428 otherwise). The audio is deleted after the transcript unless the workspace keeps it. The audio counts against your transcription minutes per calendar month (UTC) and your longest recording (GET /api/transcribe/quota): 429 when the minutes are used up, 413 when a recording is longer than allowed. (POST /api/meetings) */
   async createMeeting(form: {
     pageId?: string;
     databaseId?: string;
@@ -5478,7 +5505,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/meetings/${encodeURIComponent(meetingId)}/summarize`, { json: body }, options);
   }
 
-  /** Transcribe the kept audio again — For sessions whose audio the workspace keeps: transcribes it again (e.g. with a better glossary or model) and writes the summary anew; the earlier summary stays in the page's versions. Transcript passages people corrected stay and new segments at their time are left out, unless `force: true`. `dryRun: true` changes nothing and only answers how many corrected passages there are (`edited`). Answers the meeting with `edited`, `keepsEdited` and `started`; poll the status. 409 when no audio is kept or the meeting is being processed. Needs edit rights and “AI and transcription” for tokens. (POST /api/meetings/{meetingId}/retranscribe) */
+  /** Transcribe the kept audio again — Counts against your transcription minutes (429 when they are used up, GET /api/transcribe/quota). For sessions whose audio the workspace keeps: transcribes it again (e.g. with a better glossary or model) and writes the summary anew; the earlier summary stays in the page's versions. Transcript passages people corrected stay and new segments at their time are left out, unless `force: true`. `dryRun: true` changes nothing and only answers how many corrected passages there are (`edited`). Answers the meeting with `edited`, `keepsEdited` and `started`; poll the status. 409 when no audio is kept or the meeting is being processed. Needs edit rights and “AI and transcription” for tokens. (POST /api/meetings/{meetingId}/retranscribe) */
   async retranscribeMeeting(meetingId: string, body: {
     /** Replace corrected passages too */
     force?: boolean;

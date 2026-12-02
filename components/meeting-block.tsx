@@ -82,6 +82,7 @@ import {
   transcriptMatches,
   transcriptUnlocked,
 } from "@/lib/meeting-transcript-edit";
+import { minutesLeftText, minutesUsedUp, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 import { formatTimestamp } from "@/lib/transcript";
 import { tr } from "@/lib/locale-tag";
 import { localeTag, textLocale } from "@/lib/i18n";
@@ -118,7 +119,16 @@ type Status = {
   transcription: boolean;
   [key: string]: unknown;
 };
-type Settings = { consentRequired: boolean; consentText: string; defaultConsentText: string; transcription: boolean; languages?: MeetingLanguage[]; [key: string]: unknown };
+type Settings = {
+  consentRequired: boolean;
+  consentText: string;
+  defaultConsentText: string;
+  transcription: boolean;
+  languages?: MeetingLanguage[];
+  // The reader's transcription minutes (#817).
+  transcriptionQuota?: TranscriptionQuotaInfo;
+  [key: string]: unknown;
+};
 type Attendee = { id?: string; name: string };
 type Tab = "summary" | "agenda" | "transcript";
 type DayEvent = {
@@ -437,10 +447,11 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                   "No sound server found for the system sound (PulseAudio or PipeWire) – only the microphone is recorded.",
                 )
               : t("Systemton ist auf diesem System nicht verfügbar – es wird nur das Mikrofon aufgenommen.", "System sound is not available on this system – only the microphone is recorded.");
-  const stop = async () => {
+  const stop = async (atLimit = false) => {
     if (!recorder) return;
-    // Ending means: transcribe, summarise, done – asked once.
-    if (!(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End")))) return;
+    // Ending means: transcribe, summarise, done – asked once (not when the
+    // longest recording is reached, #817).
+    if (!atLimit && !(await confirmDanger(t("Besprechung beenden? Danach wird transkribiert und zusammengefasst.", "End the meeting? It is then transcribed and summarised."), t("Beenden", "End")))) return;
     try {
       await recorder.stop(spoken);
     } catch (error) {
@@ -453,6 +464,18 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
     await load();
     setTab("transcript");
   };
+  // The longest recording reached (#817): ended without asking.
+  const ending = useRef(false);
+  useEffect(() => {
+    if (!recording || recording.phase !== "recording" || !recording.limitMs || recording.elapsedMs < recording.limitMs || ending.current) return;
+    ending.current = true;
+    context.onError(t("Die längste mögliche Aufnahme ist erreicht – die Besprechung wird beendet.", "The longest possible recording is reached – the meeting is being ended."));
+    void stop(true).finally(() => (ending.current = false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording]);
+  const quota = settings?.transcriptionQuota;
+  const quotaText = quota ? minutesLeftText(quota, t) : null;
+  const quotaUsedUp = minutesUsedUp(quota);
   const uploadFiles = async (list: FileList | null) => {
     const picked = [...(list || [])].slice(0, 2);
     if (!picked.length) return;
@@ -893,6 +916,9 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                       ? t("Mikrofon und Systemton", "Microphone and system sound")
                       : t("Mikrofon", "Microphone")}
                 {recording.offline ? ` · ${t("Keine Verbindung – Teile werden nachgereicht", "No connection – pieces will be sent later")}` : ""}
+                {recording.limitMs && recording.limitMs < 2 * 60 * 60_000
+                  ? ` · ${t(`höchstens ${Math.floor(recording.limitMs / 60_000)} Min.`, `at most ${Math.floor(recording.limitMs / 60_000)} min`)}`
+                  : ""}
               </span>
               {levelTracks.length > 0 && recording.phase === "recording" && (
                 <span className="meeting-levels">
@@ -974,9 +1000,14 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
             </span>
           ) : canEdit && transcription ? (
             <>
-              <button type="button" className="button primary meeting-start" onClick={() => void begin(false)}>
+              <button type="button" className="button primary meeting-start" onClick={() => void begin(false)} disabled={quotaUsedUp}>
                 <Microphone size={14} /> {t("Aufnahme starten", "Start recording")}
               </button>
+              {quotaText && (
+                <span className={`meeting-capture-hint meeting-quota${quotaUsedUp ? " warn" : " muted"}`}>
+                  {quotaUsedUp ? t("Deine Transkriptionsminuten für diesen Monat sind aufgebraucht.", "Your transcription minutes for this month are used up.") : quotaText}
+                </span>
+              )}
               {browserAll ? (
                 <>
                   <button type="button" className="button meeting-start-all" onClick={() => void begin(true)} title={t("Chrome oder Edge fragen nach einem Tab oder dem Bildschirm – dort „Tab-Audio teilen“ ankreuzen.", "Chrome or Edge ask for a tab or the screen – tick “Share tab audio” there.")}>

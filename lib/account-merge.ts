@@ -52,6 +52,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "ai_quota_usage.user_id": "custom",
   // The continuation after the quota (schema 122): forgotten with the person.
   "ai_quota_after_usage.user_id": "custom",
+  // Transcription minutes per month (#817, lib/transcription-quota.ts): the
+  // source's are added to the target's, so a merge frees no minutes.
+  "transcription_usage.user_id": "custom",
   "user_totp.user_id": "custom",
   "recovery_codes.user_id": "custom",
   "e2ee_identities.user_id": "custom",
@@ -72,6 +75,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Uploads in flight (#493–#495, lib/staging-quota.ts): their staging
   // names the source and is swept.
   "staged_uploads.user_id": "drop",
+  // Reservations of running transcriptions (#817): settled or released
+  // against the source, which is gone.
+  "transcription_reservations.user_id": "drop",
   "idempotency_keys.user_id": "drop",
   "mobile_devices.user_id": "drop",
   // Device keys of the apps (lib/app-devices.ts): registered again at the next sign-in.
@@ -454,6 +460,13 @@ async function mergeSingles(from: string, to: string) {
     await run("UPDATE ai_user_settings SET user_id=?,key_cipher=?,key_hint=CASE WHEN ? IS NULL THEN '' ELSE key_hint END WHERE user_id=?", to, cipher, cipher, from);
   }
   await run("DELETE FROM ai_user_settings WHERE user_id=?", from);
+  // Transcription minutes (#817): summed per month into the target.
+  await run(
+    "INSERT INTO transcription_usage(user_id,month,seconds,requests) SELECT ?,month,seconds,requests FROM transcription_usage WHERE user_id=? ON CONFLICT(user_id,month) DO UPDATE SET seconds=transcription_usage.seconds+excluded.seconds,requests=transcription_usage.requests+excluded.requests",
+    to,
+    from,
+  );
+  await run("DELETE FROM transcription_usage WHERE user_id=?", from);
 }
 
 // Account ids inside content: person properties, view filters, comments.

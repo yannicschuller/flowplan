@@ -1901,7 +1901,11 @@ async function handlePOST(
       const file = data.get("file");
       if (!(file instanceof Blob) || !file.type.startsWith("audio/"))
         throw new HttpError(400, "Keine Aufnahme.");
-      return NextResponse.json(await transcribe(file, file instanceof File ? file.name : undefined));
+      // Counted against the person's minutes (#817); the browser's length as a hint.
+      const seconds = Number(data.get("seconds"));
+      return NextResponse.json(
+        await transcribe(file, file instanceof File ? file.name : undefined, { user, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) }),
+      );
     }
     // Web clipper: the readable text of an article (server-side, SSRF-safe).
     if (path.length === 1 && path[0] === "clip") {

@@ -1495,6 +1495,10 @@ const exact: Record<string, string> = {
   "Aufnahme nicht gefunden.": "Recording not found.",
   "Die Aufnahme ist unvollständig.": "The recording is incomplete.",
   "Transkription fehlgeschlagen.": "Transcription failed.",
+  // Transcription minutes, the queue, parts for cloud services (#817).
+  "Deine Transkriptionsminuten für diesen Monat sind aufgebraucht.": "Your transcription minutes for this month are used up.",
+  "Der Transkriptionsdienst ist gerade ausgelastet. Bitte versuche es später noch einmal.": "The transcription service is busy right now. Please try again later.",
+  "Die Aufnahme ist zu groß für den Transkriptionsdienst und lässt sich in diesem Format nicht aufteilen.": "The recording is too large for the transcription service and cannot be split in this format.",
   "Die Anfrage konnte nicht verarbeitet werden.": "The request could not be processed.",
   // User provisioning (SCIM/LDAP)
   "Aktion fehlgeschlagen.": "Action failed.",
@@ -1932,6 +1936,11 @@ const patterns: [RegExp, string][] = [
   [/^Dein Speicher reicht dafür nicht \((.+) von (\d+) MB belegt, benötigt zusätzlich (.+)\)\.$/, "Your storage is not enough for this ($1 of $2 MB used, $3 more needed)."],
   [/^Du kannst höchstens (\d+) eigene Arbeitsbereiche anlegen\.$/, "You can create at most $1 workspaces of your own."],
   [/^Die Datei ist zu groß: Du kannst Dateien bis (\d+) MB hochladen\.$/, "The file is too large: you can upload files up to $1 MB."],
+  [/^Die Aufnahme ist zu lang: höchstens (\d+) Minuten je Aufnahme\.$/, "The recording is too long: at most $1 minutes per recording."],
+  [
+    /^Deine Transkriptionsminuten reichen für diese Aufnahme nicht \(noch (\d+) von (\d+) Minuten in diesem Monat, benötigt (\d+)\)\.$/,
+    "Your transcription minutes are not enough for this recording ($1 of $2 minutes left this month, $3 needed).",
+  ],
   [/^Maximal (\d+) MB pro Datei\.$/, "At most $1 MB per file."],
   [/^Von „(.+)“ nach „(.+)“ ist im Workflow nicht vorgesehen\.$/, "Changing from “$1” to “$2” is not part of the workflow."],
   [/^„(.+)“ braucht: (.+)\.$/, "“$1” needs: $2."],

@@ -126,7 +126,9 @@ const active = new Map<string, MeetingRecorder>();
 export const activeRecorder = (meetingId: string) => active.get(meetingId) || null;
 
 type Piece = { track: MeetingTrack; index: number; blob: Blob };
-export type RecorderState = { phase: "starting" | "recording" | "paused" | "stopping" | "uploading" | "done"; elapsedMs: number; pending: number; offline: boolean };
+// `limitMs`: the longest this recording may be (the person's limit, #817,
+// and what is left of the meeting's two hours); the block ends it there.
+export type RecorderState = { phase: "starting" | "recording" | "paused" | "stopping" | "uploading" | "done"; elapsedMs: number; pending: number; offline: boolean; limitMs: number };
 
 export class MeetingRecorder {
   private recorders = new Map<MeetingTrack, MediaRecorder>();
@@ -135,6 +137,7 @@ export class MeetingRecorder {
   private queue: Piece[] = [];
   private pumping = false;
   private session = 0;
+  private limitMs = 0;
   private startedAt = 0;
   private pausedAt = 0;
   private pausedMs = 0;
@@ -175,7 +178,7 @@ export class MeetingRecorder {
     return () => void this.listeners.delete(listener);
   }
   state(): RecorderState {
-    return { phase: this.phase, elapsedMs: this.elapsed(), pending: this.queue.length, offline: this.offline };
+    return { phase: this.phase, elapsedMs: this.elapsed(), pending: this.queue.length, offline: this.offline, limitMs: this.limitMs };
   }
   private emit() {
     const state = this.state();
@@ -215,7 +218,7 @@ export class MeetingRecorder {
     }
     this.tracks = mixed ? ["mixed"] : system ? ["me", "others"] : ["me"];
     try {
-      const started = await postJson<{ session: number; offsetMs: number }>(`/api/meetings/${this.options.meetingId}/start`, {
+      const started = await postJson<{ session: number; offsetMs: number; maxMs?: number }>(`/api/meetings/${this.options.meetingId}/start`, {
         pageId: this.options.pageId,
         rowId: this.options.rowId || null,
         tracks: this.tracks,
@@ -225,6 +228,7 @@ export class MeetingRecorder {
         live: true,
       });
       this.session = started.session;
+      this.limitMs = started.maxMs || 0;
     } catch (error) {
       this.release();
       throw error;

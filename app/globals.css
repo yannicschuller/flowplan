@@ -22004,6 +22004,15 @@ h3 .block-reactions {
 .voice-recorder .modal-actions {
   width: 100%;
 }
+/* Transcription minutes left (#817). */
+.voice-quota {
+  color: var(--muted);
+  text-align: center;
+}
+.voice-quota.warn,
+.meeting-quota.warn {
+  color: var(--danger);
+}
 
 /* Notebook audio (components/notebook/notebook-audio.tsx): the recording
    and player bars under the notebook bar, the list of recordings, and the

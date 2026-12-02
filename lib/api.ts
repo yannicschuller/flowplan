@@ -55,7 +55,8 @@ import { mergeAccounts, mergePreview } from "./account-merge";
 import { confirmAddress } from "./local-auth";
 import { cancelUnconfirmed, markUnconfirmed, pendingDeletionOf, resendKeepLink, unconfirmedPlan } from "./unconfirmed-deletion";
 import { addToDirectoryGroup, directoryGroupMembers, directoryGroupNames, personDirectoryGroups, removeFromDirectoryGroup } from "./directory-groups";
-import { assertMayCreateWorkspace, limitGroupNames, ownedWorkspaces, setGroupLimits, setUserLimits, userBytes, userLimitDetails, userStorageCheckpoint } from "./user-limits";
+import { transcriptionQuota } from "./transcription-quota";
+import { assertMayCreateWorkspace, MAX_RECORDING_MINUTES, limitGroupNames, ownedWorkspaces, setGroupLimits, setUserLimits, userBytes, userLimitDetails, userStorageCheckpoint } from "./user-limits";
 import { exportLimitsFile, importLimitsFile } from "./limits-file";
 import { exportSettingsFile, importSettingsFile } from "./settings-file";
 import { instanceSettingsChanged } from "./instance-settings-events";
@@ -387,8 +388,16 @@ export async function publicRows(pid: string): Promise<Row[]> {
 // upload, no sources.
 async function myLimits(user: Identity, memberOf: { id: string; name: string }[]) {
   const settings = await instanceSettings();
-  const usage = { moreUrl: settings.moreLimitsUrl || null, usedBytes: await userBytes(user.id), ownedWorkspaces: await ownedWorkspaces(user.id), byWorkspace: await bytesPerWorkspace(user.id, memberOf) };
-  if (user.isAdmin) return { storageMb: 0, workspaces: 0, uploadMb: settings.maxUploadMb, admin: true, groupNames: {}, ...usage };
+  const usage = {
+    moreUrl: settings.moreLimitsUrl || null,
+    usedBytes: await userBytes(user.id),
+    ownedWorkspaces: await ownedWorkspaces(user.id),
+    byWorkspace: await bytesPerWorkspace(user.id, memberOf),
+    // Transcription minutes this month (#817); null without a service.
+    transcription: transcriptionEnabled() ? await transcriptionQuota(user) : null,
+  };
+  if (user.isAdmin)
+    return { storageMb: 0, workspaces: 0, uploadMb: settings.maxUploadMb, transcriptionMinutes: 0, recordingMaxMinutes: MAX_RECORDING_MINUTES, liveTranscription: true, admin: true, groupNames: {}, ...usage };
   const { values, sources } = await userLimitDetails(user.id);
   const groups = Object.values(sources).flatMap((s) => [...(s.group ? [s.group] : []), ...(s.addons || []).map((a) => a.group)]);
   return { ...values, sources, groupNames: groups.length ? await limitGroupNames(groups) : {}, ...usage };

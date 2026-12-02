@@ -268,7 +268,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
   const recording = prepared.find((f) => f.audio);
   if (recording && input.transcribe && transcriptionEnabled()) {
     try {
-      const transcript = (await transcribe(new Blob([new Uint8Array(recording.content)], { type: recording.mime }), recording.name)).text.trim();
+      const transcript = (await transcribe(new Blob([new Uint8Array(recording.content)], { type: recording.mime }), recording.name, { user })).text.trim();
       if (transcript) text = text.trim() ? `${text.trim()}\n\n${transcript}` : transcript;
       transcribed = true;
     } catch {
