@@ -106,6 +106,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "passkeys.user_id": "move",
   "pages.owner_id": "move",
   "pages.created_by": "move",
+  // Who archived a page and who confirmed its review (#806).
+  "pages.archived_by": "move",
+  "pages.verified_by": "move",
   "spaces.owner_id": "move",
   "workspaces.created_by": "move",
   // Who created an invitation link (#320).

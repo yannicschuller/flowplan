@@ -6,6 +6,8 @@
 // Random ids (pages, files, blocks) are replaced by stable names first.
 // Regenerated for #598: `status` (three short values, each on many notes)
 // is now a select instead of text – nothing else changed.
+// Regenerated after indenting whole lists (list nodes carry an `indent`
+// attribute, 0 by default): only the Yjs states changed, the HTML did not.
 // After an intended change of the import's output:
 //   UPDATE_IMPORT_SNAPSHOT=1 node --import tsx --test tests/import-snapshot.test.ts
 import { test } from "node:test";
