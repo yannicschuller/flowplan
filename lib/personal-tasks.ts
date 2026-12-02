@@ -21,6 +21,12 @@
 // #457: the person may send these tasks to a task database instead
 // (lib/my-task-target.ts); then the task is a record – see addToDatabase.
 // #803: or into today's day of a journal – see addToJournal.
+//
+// #810: a repeat in the text ("jeden Montag", "every 2 weeks", "monatlich
+// am letzten Tag", lib/task-repeat-parse.ts) makes it a recurring task: the
+// phrase leaves the text, the task gets the rule and – without a date of
+// its own – the rule's first day as its due date. Into a task database the
+// record gets the repeat rule of records (row.repeat) instead.
 import { z } from "zod";
 import { all, lockFor, one, run } from "./db";
 import { pageRole, requireMember } from "./permissions";
@@ -30,6 +36,8 @@ import { isEncryptedPage } from "./e2ee-server";
 import { journalLocked } from "./journal-extras";
 import { validZone } from "./date-values";
 import { findMember, parseCapture, type CaptureMember } from "./capture-parse";
+import { findRepeatPhrase, withoutPhrase } from "./task-repeat-parse";
+import { firstTaskDue, formatTaskRepeat, type TaskRepeat } from "./task-repeat";
 import { syncDocTasks } from "./doc-tasks";
 import { TASK_TEXT_MAX } from "./task-text-max";
 import { recordPageEdit } from "./page-activity";
@@ -124,6 +132,14 @@ export const personalTaskInput = z.object({
 });
 
 type TaskInput = z.infer<typeof personalTaskInput>;
+// The repeat the text names (#810), and the text without it.
+function repeatIn(text: string): { text: string; rule: TaskRepeat | null } {
+  const phrase = findRepeatPhrase(text);
+  if (!phrase) return { text, rule: null };
+  const rest = withoutPhrase(text, phrase);
+  // Only a repeat: it stays the task's text.
+  return rest ? { text: rest, rule: phrase.rule } : { text, rule: null };
+}
 const asIdentity = (person: CaptureMember) => ({ id: person.id, name: person.name, groups: [], isAdmin: false }) as unknown as Identity;
 
 // The command `task.add`: into the chosen task database (#457), else – also
@@ -159,7 +175,8 @@ async function addToJournal(user: Identity, journalId: string, input: TaskInput,
   const day = (await one<Page>("SELECT * FROM pages WHERE id=?", rolled.dayId))!;
   const people = await members(input.workspaceId);
   const context = { today, locale: input.locale, task: true, members: people };
-  let parsed = parseCapture(input.text, context);
+  const { text: written, rule } = repeatIn(input.text);
+  let parsed = parseCapture(written, context);
   let unassigned: string | null = null;
   let assignee: CaptureMember | null = null;
   if (parsed.assignee && parsed.assignee !== user.id) {
@@ -167,15 +184,16 @@ async function addToJournal(user: Identity, journalId: string, input: TaskInput,
     if (await pageRole(asIdentity(person), day)) assignee = person;
     else {
       const chip = parsed.chips.find((c) => c.kind === "person" && c.field);
-      parsed = parseCapture(input.text, { ...context, literal: chip ? [chip.id] : [] });
+      parsed = parseCapture(written, { ...context, literal: chip ? [chip.id] : [] });
       unassigned = person.name || person.email;
     }
   } else if (journal.created_by !== user.id && day.created_by !== user.id) {
     assignee = people.find((m) => m.id === user.id) || null;
   }
-  const text = (parsed.title || input.text).slice(0, TASK_TEXT_MAX);
-  const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : today;
-  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null });
+  const text = (parsed.title || written).slice(0, TASK_TEXT_MAX);
+  const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : rule ? firstTaskDue(rule, today) : today;
+  const repeat = rule ? formatTaskRepeat(rule) : null;
+  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, repeat, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null });
   const changed = (await rewriteDocument(day.id, null, user.id, (doc) => appendTask(doc, rewriteSchema(), item)))!;
   await syncDocTasks(user, day, null, changed.ydoc);
   await recordPageEdit(user, day.id);
@@ -189,7 +207,7 @@ async function addToJournal(user: Identity, journalId: string, input: TaskInput,
     rowId: null,
     journalId: journal.id,
     date: today,
-    task: { text, due, assignee: assignee?.id ?? null },
+    task: { text, due, assignee: assignee?.id ?? null, ...(repeat ? { repeat } : {}) },
     unassigned,
     unassignedReason: unassigned ? ("access" as const) : null,
     fallback: null as TaskTargetProblem | null,
@@ -214,7 +232,8 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
   const properties = await captureProperties(user, db);
   const people = await members(input.workspaceId);
   const context = { today: input.today, locale: input.locale, properties, members: people };
-  let parsed = parseCapture(input.text, context);
+  const { text: written, rule } = repeatIn(input.text);
+  let parsed = parseCapture(written, context);
   let unassigned: string | null = null;
   let unassignedReason: "access" | "property" | null = null;
   const personToken = parsed.chips.find((c) => c.kind === "person");
@@ -224,7 +243,7 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
     const person = people.find((m) => m.id === personToken.cell)!;
     if (!(await pageRole(asIdentity(person), db))) {
       // The name stays as typed: the record would be invisible to them.
-      parsed = parseCapture(input.text, { ...context, literal: [personToken.id] });
+      parsed = parseCapture(written, { ...context, literal: [personToken.id] });
       unassigned = person.name || person.email;
       unassignedReason = "access";
     }
@@ -243,6 +262,8 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
     if (input.due) cells[due.id] = input.due;
     else delete cells[due.id];
   }
+  // A recurring task without a date starts on the rule's first day.
+  if (due && rule && cells[due.id] === undefined) cells[due.id] = firstTaskDue(rule, input.today);
   const found = taskFields(fields, await databaseSettings(db.id), db.id);
   const status = found.status;
   if (status?.type === "select" && found.openValue && cells[status.id] === undefined && status.defaultValue === undefined && properties.some((p) => p.id === status.id)) {
@@ -250,9 +271,19 @@ async function addToDatabase(user: Identity, databaseId: string, input: TaskInpu
     const preset = template ? (JSON.parse(template.cells) as Record<string, unknown>)[status.id] : undefined;
     if (preset === undefined || preset === null || preset === "") cells[status.id] = found.openValue;
   }
-  const text = (parsed.title || input.text).slice(0, TASK_TEXT_MAX);
+  const text = (parsed.title || written).slice(0, TASK_TEXT_MAX);
   if (fields[0]) cells[fields[0].id] = text;
   const row = (await command(user, { action: "row.create", pageId: db.id, cells }, true)) as { id: string };
+  // The repeat as the record's rule (records count from their date).
+  if (due && rule) {
+    const version = Number((await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row.id))?.version || 1);
+    const zone = input.zone && validZone(input.zone) ? input.zone : undefined;
+    await command(
+      user,
+      { action: "row.repeat", pageId: db.id, rowId: row.id, version, repeat: { freq: rule.freq, interval: rule.interval, weekdays: rule.weekdays, day: rule.day, field: due.id, ...(zone ? { timeZone: zone } : {}) } },
+      true,
+    );
+  }
   const assignee = personField && typeof cells[personField.id] === "string" ? (cells[personField.id] as string) : null;
   const dueValue = due && typeof cells[due.id] === "string" ? String(cells[due.id]).slice(0, 10) : null;
   return {
@@ -274,7 +305,8 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
   const { page, created, spaceCreated } = await ensurePersonalTaskPage(user, input.workspaceId);
   const people = await members(input.workspaceId);
   const context = { today: input.today, locale: input.locale, task: true, members: people };
-  let parsed = parseCapture(input.text, context);
+  const { text: written, rule } = repeatIn(input.text);
+  let parsed = parseCapture(written, context);
   // The member "@name" could not be given the task to (the client says why).
   let unassigned: string | null = null;
   let assignee: CaptureMember | null = null;
@@ -284,13 +316,14 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
     else {
       // The name stays as typed: the task would be invisible to them.
       const chip = parsed.chips.find((c) => c.kind === "person" && c.field);
-      parsed = parseCapture(input.text, { ...context, literal: chip ? [chip.id] : [] });
+      parsed = parseCapture(written, { ...context, literal: chip ? [chip.id] : [] });
       unassigned = person.name || person.email;
     }
   }
-  const text = (parsed.title || input.text).slice(0, TASK_TEXT_MAX);
-  const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : null;
-  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null });
+  const text = (parsed.title || written).slice(0, TASK_TEXT_MAX);
+  const due = input.due !== undefined ? input.due : parsed.due ? parsed.due.slice(0, 10) : rule ? firstTaskDue(rule, input.today) : null;
+  const repeat = rule ? formatTaskRepeat(rule) : null;
+  const item = taskItemJson(text ? [{ type: "text", text }] : [], { due, repeat, assignee: assignee ? { id: assignee.id, name: assignee.name || assignee.email } : null });
   const changed = (await rewriteDocument(page.id, null, user.id, (doc) => appendTask(doc, rewriteSchema(), item)))!;
   await syncDocTasks(user, page, null, changed.ydoc);
   await recordPageEdit(user, page.id);
@@ -302,7 +335,7 @@ async function addToPage(user: Identity, input: TaskInput, afterCommit: (() => u
     spaceCreated,
     target: "page" as const,
     rowId: null,
-    task: { text, due, assignee: assignee?.id ?? null },
+    task: { text, due, assignee: assignee?.id ?? null, ...(repeat ? { repeat } : {}) },
     unassigned,
     unassignedReason: unassigned ? ("access" as const) : null,
   };

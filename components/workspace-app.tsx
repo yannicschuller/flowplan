@@ -335,7 +335,8 @@ import { templateCategories } from "@/lib/template-categories";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers, EncryptedTitleInput, useDecryptedTitles } from "./e2ee";
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
-import { Archive, Books, Broom, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { Archive, BellRinging, Books, Broom, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "./page-reminder-open";
 import { queueDrawioOpen, setDrawioEditor } from "@/lib/drawio-prefs";
 import { PersonalFontStyle } from "./personal-font-style";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
@@ -400,6 +401,8 @@ const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loa
 const CollectionEditor = dynamic(() => loadView(() => import("./collection-editor")), { ssr: false });
 // The page's QR code (#448): loaded when opened.
 const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: false });
+// "Erinnern …" of a page or record (#810), loaded when opened.
+const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder")), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
 // The media library (#164): loaded when opened (#796: with its menus, not
 // with every page).
@@ -677,6 +680,7 @@ export default function WorkspaceApp({
       purge?: boolean;
     } | null>(null),
     [history, setHistory] = useState(false),
+    [reminderFor, setReminderFor] = useState<PageReminderTarget | null>(null),
     [comments, setComments] = useState(false),
     // "Mit KI zusammenfassen" of the open page (side panel).
     [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null),
@@ -816,6 +820,11 @@ export default function WorkspaceApp({
   useEffect(() => {
     if (share) setShareMounted(true);
   }, [share]);
+  useEffect(() => {
+    const listen = (e: Event) => setReminderFor((e as CustomEvent<PageReminderTarget>).detail);
+    window.addEventListener(PAGE_REMINDER_EVENT, listen);
+    return () => window.removeEventListener(PAGE_REMINDER_EVENT, listen);
+  }, []);
   // A document known from the page tree, or a record in the address (its
   // own document): the editor (with TipTap) starts loading together with
   // the page's data instead of after it; so does a database's code.
@@ -5961,6 +5970,10 @@ export default function WorkspaceApp({
                         <UserCheck />
                         {t("Besitzer und Prüfung …", "Owner and review …")}
                       </PageMenu.Item>
+                      <PageMenu.Item className="dropdown-item" onSelect={() => openPageReminder({ pageId: data.page.id, rowId: null, title: data.page.title })}>
+                        <BellRinging />
+                        {t("Erinnern …", "Remind me …")}
+                      </PageMenu.Item>
                       {!data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
@@ -7962,6 +7975,7 @@ export default function WorkspaceApp({
           return true;
         }}
       />
+      {reminderFor && <PageReminderDialog target={reminderFor} onClose={() => setReminderFor(null)} />}
       {pageQr && data && (
         <ItemQrDialog pageId={data.page.id} title={data.page.title || t("Ohne Titel", "Untitled")} onClose={() => setPageQr(false)} />
       )}

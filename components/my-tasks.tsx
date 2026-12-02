@@ -56,6 +56,11 @@
 // filters that differ from the default show as chips below the row
 // (lib/task-filter-count.ts), each removing its filter, with "Zurücksetzen"
 // when there are several.
+//
+// #810: a recurring task shows 🔁 (its rule as the title); ticking it off
+// adds the next one to its document (lib/doc-tasks.ts changeDocTask), which
+// the list shows after reloading. "Meine Erinnerungen" above the list are
+// the person's reminders of pages and records (components/my-reminders.tsx).
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -76,6 +81,8 @@ import { DUE_RANGES, inDueRange, type DueRange } from "@/lib/due-range";
 import { statusName, type TaskStatus } from "@/lib/task-status";
 import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
+import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
+import { MyReminders } from "./my-reminders";
 
 type Task = {
   pageId: string;
@@ -86,6 +93,8 @@ type Task = {
   // In progress, deferred, cancelled (#201); older servers send none.
   status?: TaskStatus;
   due: string | null;
+  // A recurring task's rule (#810, lib/task-repeat.ts).
+  repeat?: string;
   assigned: boolean;
   journal?: boolean;
   // In my own task page (#208).
@@ -575,6 +584,8 @@ export function MyTasks({
           index: task.index,
           text: task.text,
           ...patch,
+          // A task repeating "nach Erledigung" counts from my today.
+          ...(patch.checked && task.repeat ? { today: today() } : {}),
         }),
       rollback: () => {
         put({ checked: task.checked, due: task.due });
@@ -766,6 +777,10 @@ export function MyTasks({
       </span>
     );
   };
+  const repeatOf = (task: Task) => {
+    const rule = parseTaskRepeat(task.repeat);
+    return rule ? taskRepeatText(rule, t) : "";
+  };
   const taskItem = (task: Task) => {
     const key = taskKey(task);
     const checked = task.checked || settling.has(key);
@@ -783,6 +798,11 @@ export function MyTasks({
           {fresh.has(key) && !checked && (
             <span className="my-task-new" title={t("Dir gegeben seit deinem letzten Besuch hier", "Given to you since your last visit here")}>
               {t("Neu", "New||task")}
+            </span>
+          )}
+          {repeatOf(task) && (
+            <span className="my-task-repeat" role="img" aria-label={repeatOf(task)} title={repeatOf(task)}>
+              🔁
             </span>
           )}
           {workspaceLabel(task.workspaceId)}
@@ -1322,6 +1342,7 @@ export function MyTasks({
           <RecordViews views={records.views} active={view} onPick={pickView} onDelete={(v) => void deleteView(v)} />
         </div>
       )}
+      {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
       {loading ? (
         <ListSkeleton rows={4} label={t("Aufgaben werden geladen …", "Loading tasks …")} />
       ) : !entries.length ? (

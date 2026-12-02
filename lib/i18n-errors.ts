@@ -6,6 +6,13 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // "Erinnern …" (#810, lib/page-reminders.ts) and recurring tasks.
+  "Der Zeitpunkt liegt in der Vergangenheit.": "That time is in the past.",
+  "Der Zeitpunkt liegt zu weit in der Zukunft.": "That time is too far in the future.",
+  "Eine Notiz ist bei verschlüsselten Seiten nicht möglich.": "Encrypted pages cannot have a note.",
+  "Erinnerung nicht gefunden.": "Reminder not found.",
+  "Die Erinnerung gehört zu einer anderen Seite.": "The reminder belongs to another page.",
+  "Du hast schon zu viele offene Erinnerungen.": "You already have too many open reminders.",
   // "Inhalt melden" (lib/content-reports.ts).
   "Diese Seite ist nicht (mehr) öffentlich.": "This page is not (or no longer) public.",
   "Bitte beschreibe, was an dem Inhalt nicht in Ordnung ist.": "Please describe what is wrong with the content.",

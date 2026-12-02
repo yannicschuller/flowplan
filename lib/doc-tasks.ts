@@ -27,6 +27,8 @@ import { validBlockId } from "./block-ids";
 import { userUnassignedTasks } from "./unassigned-tasks-pref";
 import { TASK_STATUSES, isClosedStatus, isContinuedTask, isStoredStatus, taskStatusAttrs, taskStatusOf, type TaskStatus } from "./task-status";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
+import { taskRepeatValue } from "./task-repeat";
+import { nextRepeatTask } from "./task-repeat-node";
 
 // The state as doc_tasks keeps it: NULL for open and done (`checked` says which).
 const storedStatus = (status: TaskStatus) => (isStoredStatus(status) ? status : null);
@@ -50,6 +52,8 @@ export type DocTask = {
   // Its block id (lib/block-ids.ts), when it has one: its identity across
   // edits (#249).
   blockId: string | null;
+  // The repeat rule of a recurring task (#810, lib/task-repeat.ts).
+  repeat?: string | null;
   // A journal original copied on to a later day (#469, lib/task-status.ts
   // isContinuedTask): it keeps its position, but is not stored in
   // doc_tasks – not in My tasks, task counts or widgets (the copy is).
@@ -100,6 +104,7 @@ export function extractTasks(json: JsonNode): DocTask[] {
         assignees,
         due,
         blockId: validBlockId(node.attrs?.blockId),
+        repeat: taskRepeatValue(node.attrs?.repeat),
         ...(isContinuedTask(node.attrs) ? { continued: true } : {}),
       });
     }
@@ -166,7 +171,7 @@ export async function syncDocTasks(
       // notice below); "Neu" in My tasks until they open it.
       const assignedAt = known.has(key) ? known.get(key)! : notify && assignee && assignee !== user.id && !task.checked ? now : null;
       await run(
-        "INSERT INTO doc_tasks(id,page_id,row_id,idx,text,checked,status,assignee,due,workspace_id,updated_by,updated_at,assigned_at,block_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO doc_tasks(id,page_id,row_id,idx,text,checked,status,assignee,due,workspace_id,updated_by,updated_at,assigned_at,block_id,repeat) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         id(),
         page.id,
         rowId || "",
@@ -181,6 +186,7 @@ export async function syncDocTasks(
         now,
         assignedAt,
         task.blockId,
+        task.repeat ?? null,
       );
       if (
         notify &&
@@ -266,6 +272,7 @@ type TaskRow = {
   journal: number;
   own: number;
   assigned_at: number | null;
+  repeat: string | null;
 };
 // A list of ids: those of the person's workspaces among them (My tasks →
 // "Alle Arbeitsbereiche", #564), still in one query.
@@ -278,7 +285,7 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       : `t.workspace_id IN (SELECT workspace_id FROM members WHERE user_id=?)${some ? ` AND t.workspace_id IN (${some.map(() => "?").join(",")})` : ""}`;
   const undated = await userUnassignedTasks(user.id);
   const rows = await all<TaskRow>(
-    `SELECT t.page_id,t.row_id,t.idx,t.text,t.checked,t.status,t.assignee,t.due,t.updated_at,t.assigned_at,p.title,p.icon,t.workspace_id,
+    `SELECT t.page_id,t.row_id,t.idx,t.text,t.checked,t.status,t.assignee,t.due,t.updated_at,t.assigned_at,t.repeat,p.title,p.icon,t.workspace_id,
        (j.id IS NOT NULL) AS journal,(o.page_id IS NOT NULL) AS own
      FROM doc_tasks t JOIN pages p ON p.id=t.page_id
      LEFT JOIN pages j ON j.id=p.parent_id AND j.kind='journal' AND p.journal_date IS NOT NULL
@@ -325,6 +332,8 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       checked: !!row.checked,
       status: taskStatusOf({ checked: !!row.checked, status: row.status }),
       due: row.due,
+      // A recurring task (#810): its rule, for the 🔁 in My tasks.
+      ...(row.repeat ? { repeat: row.repeat } : {}),
       assigned: row.assignee === user.id,
       journal: !!row.journal,
       // In the person's own task page (#208): "Eigene" in My tasks.
@@ -386,6 +395,12 @@ export const taskChangeSchema = z
     // The person the task is given to (a member of the workspace), as the
     // one @mention in its line; null takes every mention out of the line.
     assignee: z.uuid().nullable().optional(),
+    // The repeat rule (#810, lib/task-repeat.ts: "weekly/1/d=1" or
+    // { freq, interval, weekdays, day, done }); null makes it a one-off.
+    repeat: z.union([z.string().max(60), z.object({}).passthrough()]).nullable().optional(),
+    // The person's today (YYYY-MM-DD) for the next occurrence of a task
+    // repeating "nach Erledigung"; without it the server's.
+    today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   })
   .refine((change) => change.text !== undefined || change.key !== undefined, { message: "text or key" });
 // The task's first paragraph with its mentions (its assignees) replaced by
@@ -437,7 +452,14 @@ export async function changeDocTask(user: Identity, input: unknown) {
       )
     : null;
   if (change.assignee && !assignee) throw new HttpError(400, "Die Person ist kein Mitglied dieses Arbeitsbereichs.");
+  const repeat = change.repeat === undefined || change.repeat === null ? change.repeat : taskRepeatValue(change.repeat);
+  if (change.repeat && !repeat) throw new HttpError(400, "Ungültige Wiederholung.");
+  const today = change.today || localToday();
   let found = false;
+  // Ticked off with a repeat rule (#810): the task itself, and the next
+  // one to put right after it.
+  let ticked: PMNode | null = null,
+    following: PMNode | null = null;
   const result = (await rewriteDocument(page.id, rowId, user.id, (doc) => {
     let index = -1;
     // Ticking a task off ticks off its subtasks too.
@@ -463,18 +485,31 @@ export async function changeDocTask(user: Identity, input: unknown) {
             ...node.attrs,
             ...(status !== undefined && status !== before ? taskStatusAttrs(node.attrs, status) : {}),
             ...(change.due !== undefined ? { due: change.due } : {}),
+            ...(repeat !== undefined ? { repeat } : {}),
           };
           if (status !== undefined && isClosedStatus(status)) tick = status === "cancelled" ? "cancelled" : true;
         }
       }
       const children: PMNode[] = [];
-      node.forEach((child) => children.push(edit(child, tick)));
+      node.forEach((child) => {
+        const edited = edit(child, tick);
+        children.push(edited);
+        if (edited === ticked && following) children.push(following);
+      });
       // The assignee is the mention in the task's own line (its first paragraph).
       if (target && change.assignee !== undefined) {
         const first = children.findIndex((child) => child.type.name === "paragraph");
         const mention = assignee ? node.type.schema.nodes.mention.create({ userId: assignee.id, label: assignee.name }) : null;
         if (first >= 0) children[first] = withAssignee(children[first], mention);
         else if (mention) children.unshift(node.type.schema.nodes.paragraph.create(null, mention));
+      }
+      if (target && attrs.repeat && taskStatusOf(attrs) === "done" && taskStatusOf(node.attrs) !== "done") {
+        following = nextRepeatTask(node.type.create(attrs, children, node.marks), today);
+        // The rule moves on to the next one.
+        if (following) {
+          ticked = node.type.create({ ...attrs, repeat: null }, children, node.marks);
+          return ticked;
+        }
       }
       return node.type.create(attrs, children, node.marks);
     };

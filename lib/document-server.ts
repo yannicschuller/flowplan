@@ -78,6 +78,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-journal-continued",
         "data-journal-was",
         "data-due",
+        // A recurring task's rule (#810, lib/task-repeat.ts).
+        "data-repeat",
         "data-reactions",
         "data-block-id",
         "data-synced-block",

@@ -4,7 +4,8 @@
 // record also Print / PDF.
 import { safeCollisionPadding } from "./safe-area";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
+import { BellRinging, DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
+import { openPageReminder } from "./page-reminder-open";
 import { useState } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { flushOpenDocuments } from "@/lib/document-flush";
@@ -157,6 +158,11 @@ export function RecordExportMenu({
               {t("QR-Code", "QR code")}
             </Dropdown.Item>
           )}
+          {/* A reminder of this record for oneself (#810). */}
+          <Dropdown.Item className="dropdown-item" onSelect={() => openPageReminder({ pageId, rowId, title })}>
+            <BellRinging />
+            {t("Erinnern …", "Remind me …")}
+          </Dropdown.Item>
           {(onToPage || onApplyTemplate || onSuggestTitle) && <Dropdown.Separator className="dropdown-separator" />}
           {onSuggestTitle && (
             <Dropdown.Item className="dropdown-item" onSelect={onSuggestTitle}>

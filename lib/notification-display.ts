@@ -99,6 +99,9 @@ export function notificationLine(
         detail: p.field && p.date ? `${p.field}: ${p.date}` : p.date || undefined,
         plain: false,
       };
+    // "Erinnern …" (#810, lib/page-reminders.ts): the page, and the note.
+    case "page_reminder":
+      return { category, subtype, title: t(`Erinnerung: ${p.page || untitled}`, `Reminder: ${p.page || untitled}`), detail: p.note || undefined, plain: false };
     case "approval":
       return {
         category,
@@ -150,6 +153,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
       return t("Zur Aufgabe", "Open task");
     case "date_reminder":
       return t("Zum Eintrag", "Open record");
+    case "page_reminder":
+      return t("Öffnen", "Open");
     case "comment_mention":
     case "comment":
     case "comment_text":

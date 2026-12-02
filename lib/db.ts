@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 149;
+export const SCHEMA_VERSION = 150;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1742,6 +1742,9 @@ function migrate(d: DatabaseSync) {
   // lib/study-cards.ts): flags and leeches per person, the log of manual
   // changes (bury, suspend, reset, due date) and own deck options.
   migrateCardActions(d);
+  // Schema 150 – recurring tasks in documents and page reminders (#810,
+  // lib/task-repeat.ts, lib/page-reminders.ts).
+  migrateTaskRepeatAndReminders(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1801,6 +1804,24 @@ function migratePageArchive(d: DatabaseSync) {
 // - study_prefs.options: the person's own deck options (learning and
 //   relearning steps, maximum interval, burying siblings, leeches) as JSON;
 //   a missing key keeps the deck's.
+// Schema 150 (#810):
+// - doc_tasks.repeat: the repeat rule of a recurring task in a document
+//   (lib/task-repeat.ts, e.g. "weekly/1/d=1"), NULL for a one-off; My tasks
+//   shows 🔁 with it.
+// - page_reminders: "Erinnern …" of a page or record (lib/page-reminders.ts),
+//   one row per reminder, private to its person. `at` is the minute it is
+//   due (epoch ms, whole minutes), `time_zone` the zone it was set in (for
+//   showing it). Delivered reminders are deleted in the same transaction as
+//   their notification, so each goes out once. Going with the page (purge,
+//   workspace deletion) and the person (account deletion).
+function migrateTaskRepeatAndReminders(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(doc_tasks)").all() as { name: string }[]).some((c) => c.name === "repeat"))
+    d.exec("ALTER TABLE doc_tasks ADD COLUMN repeat TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS page_reminders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT,at INTEGER NOT NULL,time_zone TEXT NOT NULL DEFAULT 'UTC',note TEXT NOT NULL DEFAULT '',created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS page_reminders_at ON page_reminders(at);
+    CREATE INDEX IF NOT EXISTS page_reminders_user ON page_reminders(user_id,at);
+    CREATE INDEX IF NOT EXISTS page_reminders_page ON page_reminders(page_id);`);
+}
 function migrateCardActions(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(card_states)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("flag")) d.exec("ALTER TABLE card_states ADD COLUMN flag INTEGER NOT NULL DEFAULT 0");

@@ -34,6 +34,13 @@
       "issues": [
         816
       ]
+    },
+    {
+      "de": "Wiederkehrende Aufgaben in Dokumenten: Im Datum einer Aufgabe wählst du täglich, werktags, wöchentlich an Tagen, monatlich oder jährlich – auch „jeden Montag“ beim Hinzufügen. Abgehakt folgt die nächste. Und „Erinnern …“ im Seitenmenü erinnert dich zur gewählten Uhrzeit an eine Seite.",
+      "en": "Recurring tasks in documents: in a task's date pick daily, weekdays, weekly on days, monthly or yearly – or type “every monday” when adding one. Tick it off and the next one follows. And “Remind me …” in the page menu reminds you of a page at the time you choose.",
+      "issues": [
+        810
+      ]
     }
   ],
   "improvements": [],

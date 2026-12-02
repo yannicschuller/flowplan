@@ -89,6 +89,9 @@ export async function register() {
     startStudyReminderWorker(() => void dispatchPush());
     const { startTaskWorker } = await import("./lib/doc-tasks");
     await startTaskWorker(() => void dispatchPush());
+    // "Erinnern …" of pages and records at their minute (#810).
+    const { startPageReminderWorker } = await import("./lib/page-reminders");
+    await startPageReminderWorker(() => void dispatchPush());
     const { startAutomationWorker } = await import("./lib/automations");
     startAutomationWorker(() => void dispatchPush());
     // Workflows (#168): the queue of steps, the event dispatcher, schedules.

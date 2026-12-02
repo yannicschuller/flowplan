@@ -9,12 +9,12 @@ import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string; marks?: unknown[] };
 
 // The task item: its line (text nodes, links), a person and a due date.
-export function taskItemJson(line: Json[], options: { due?: string | null; assignee?: { id: string; name: string } | null } = {}): Json {
+export function taskItemJson(line: Json[], options: { due?: string | null; assignee?: { id: string; name: string } | null; repeat?: string | null } = {}): Json {
   const content: Json[] = [...line];
   if (options.assignee) content.push({ type: "text", text: " " }, { type: "mention", attrs: { userId: options.assignee.id, label: options.assignee.name } });
   return {
     type: "taskItem",
-    attrs: { checked: false, ...(options.due ? { due: options.due } : {}) },
+    attrs: { checked: false, ...(options.due ? { due: options.due } : {}), ...(options.repeat ? { repeat: options.repeat } : {}) },
     content: [{ type: "paragraph", ...(content.length ? { content } : {}) }],
   };
 }
