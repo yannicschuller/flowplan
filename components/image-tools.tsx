@@ -9,14 +9,20 @@
 // (#241) and the image buttons of the formatting toolbar, so they stay
 // reachable with the toolbar hidden (#235). The resize handles stay.
 import { useEffect, useReducer, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import type { Editor } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
 import {
+  ArrowClockwise,
+  ArrowCounterClockwise,
   ArrowsOut,
   ChatCircle,
   CopySimple,
+  Crop,
   DotsThree,
   DownloadSimple,
+  FlipHorizontal,
+  FlipVertical,
   ImageSquare,
   LinkSimple,
   PencilSimpleLine,
@@ -32,6 +38,10 @@ import { BlockMenu, type BlockMenuClose, type BlockMenuItem } from "./block-menu
 import { editCaption } from "./block-captions-view";
 import { imageAlign } from "@/lib/document-schema";
 import { ImageViewer } from "./image-viewer";
+import { flipView, isPlainView, orientedSize, PLAIN_VIEW, rotateView, viewAspect, viewAttrs, viewOf, type ImageView } from "@/lib/image-view";
+
+// Cropping (#804): loaded when opened.
+const ImageCropDialog = dynamic(() => import("./image-crop").then((m) => m.ImageCropDialog), { ssr: false });
 
 type Shown = { pos: number; src: string; alt: string };
 // From this width of the image on, "Markieren" is spelled out in its bar.
@@ -53,10 +63,35 @@ function imageAtDom(editor: Editor, element: Element): Shown | null {
   }
   return null;
 }
+// What shows the image: its box when it is cropped or turned (#804).
 function imageElement(editor: Editor, pos: number): HTMLElement | null {
   const dom = editor.view.nodeDOM(pos);
   if (!(dom instanceof HTMLElement)) return null;
-  return dom.matches("img") ? dom : dom.querySelector("img");
+  return dom.matches("img") ? dom : dom.querySelector(".fp-view") || dom.querySelector("img");
+}
+// A new view of the image (#804) with the size it takes: the width shown
+// stays (after a quarter turn the height shown becomes the width, so the
+// picture keeps its size), the height follows the picture.
+export function setImageView(editor: Editor, pos: number, view: ImageView) {
+  const node = editor.state.doc.nodeAt(pos);
+  if (node?.type.name !== "image") return;
+  const shown = imageElement(editor, pos);
+  const img = shown?.matches("img") ? (shown as HTMLImageElement) : shown?.querySelector("img");
+  const box = shown?.getBoundingClientRect();
+  const before = viewOf(node.attrs);
+  let width = Number(node.attrs.width) || Math.round(box?.width || 0) || null;
+  const quarter = (before.rotate % 180 !== 0) !== (view.rotate % 180 !== 0);
+  if (quarter && box?.height) width = Math.round(Math.min(box.height, (editor.view.dom as HTMLElement).clientWidth || box.height));
+  const natural = img && img.naturalWidth > 0 ? { width: img.naturalWidth, height: img.naturalHeight } : null;
+  let height: number | null = null;
+  if (width && natural) height = Math.round(width / viewAspect(natural.width, natural.height, view));
+  else if (natural && !isPlainView(view)) {
+    // Never sized: as wide as the cut picture.
+    const o = orientedSize(natural.width, natural.height, view.rotate);
+    width = Math.round(o.width * (view.crop?.w ?? 1));
+    height = Math.round(width / viewAspect(natural.width, natural.height, view));
+  }
+  editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...viewAttrs(view), width, height }));
 }
 // A file name for the download: the alt text when it is one, else the address's.
 function fileName(image: Shown) {
@@ -94,8 +129,9 @@ export function ImageTools({
   const t = useT();
   const layer = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState<Shown | null>(null);
-  const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect; button: HTMLElement } | null>(null);
+  const [menu, setMenu] = useState<{ pos: number; anchor: DOMRect; button: HTMLElement; kind?: "rotate" } | null>(null);
   const [viewer, setViewer] = useState<Shown | null>(null);
+  const [cropping, setCropping] = useState<{ pos: number; src: string; view: ImageView } | null>(null);
   const annotating = useRef(false);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
@@ -215,6 +251,20 @@ export function ImageTools({
     },
   ];
 
+  // "Drehen" (#804): a quarter turn either way, mirrored, or back to the original.
+  const turn = (pos: number, change: (view: ImageView) => ImageView) => {
+    const current = editor.state.doc.nodeAt(pos);
+    if (current?.type.name === "image") setImageView(editor, pos, change(viewOf(current.attrs)));
+  };
+  const rotateItems = (pos: number): BlockMenuItem[] => [
+    { icon: <ArrowCounterClockwise />, label: t("90° nach links drehen", "Rotate 90° left"), run: () => turn(pos, (view) => rotateView(view, -1)) },
+    { icon: <ArrowClockwise />, label: t("90° nach rechts drehen", "Rotate 90° right"), run: () => turn(pos, (view) => rotateView(view, 1)) },
+    { icon: <FlipHorizontal />, label: t("Horizontal spiegeln", "Flip horizontally"), run: () => turn(pos, (view) => flipView(view, "h")) },
+    { icon: <FlipVertical />, label: t("Vertikal spiegeln", "Flip vertically"), run: () => turn(pos, (view) => flipView(view, "v")) },
+    ...(isPlainView(viewOf(editor.state.doc.nodeAt(pos)?.attrs))
+      ? []
+      : (["separator", { icon: <ImageSquare />, label: t("Zurücksetzen", "Reset"), run: () => turn(pos, () => PLAIN_VIEW) }] as BlockMenuItem[])),
+  ];
   const button = (label: string, icon: React.ReactNode, action: (e: React.MouseEvent<HTMLButtonElement>) => void, extra: Record<string, unknown> = {}) => (
     <button type="button" aria-label={label} title={label} onPointerDown={keep} onMouseDown={keep} onClick={action} {...extra}>
       {icon}
@@ -250,6 +300,21 @@ export function ImageTools({
               });
               input.click();
             })}
+          {editable &&
+            button(t("Zuschneiden", "Crop"), <Crop size={16} />, () => {
+              const current = editor.state.doc.nodeAt(shown.pos);
+              if (current?.type.name === "image") setCropping({ pos: shown.pos, src: shown.src, view: viewOf(current.attrs) });
+            })}
+          {editable &&
+            button(
+              t("Drehen", "Rotate"),
+              <ArrowClockwise size={16} />,
+              (e) => {
+                const target = e.currentTarget;
+                setMenu((open) => (open?.kind === "rotate" ? null : { pos: shown.pos, anchor: target.getBoundingClientRect(), button: target, kind: "rotate" }));
+              },
+              { "aria-haspopup": "menu", "aria-expanded": menu?.kind === "rotate" },
+            )}
           {button(t("Herunterladen", "Download"), <DownloadSimple size={16} />, () => download(shown))}
           {button(t("Vollbild", "Full screen"), <ArrowsOut size={16} />, () => setViewer(shown))}
           {editable && (
@@ -273,9 +338,9 @@ export function ImageTools({
               <DotsThree size={16} weight="bold" />,
               (e) => {
                 const target = e.currentTarget;
-                setMenu((open) => (open ? null : { pos: shown.pos, anchor: target.getBoundingClientRect(), button: target }));
+                setMenu((open) => (open && !open.kind ? null : { pos: shown.pos, anchor: target.getBoundingClientRect(), button: target }));
               },
-              { "aria-haspopup": "menu", "aria-expanded": !!menu },
+              { "aria-haspopup": "menu", "aria-expanded": !!menu && !menu.kind },
             )}
         </div>
       )}
@@ -284,8 +349,13 @@ export function ImageTools({
           anchor={menu.anchor}
           owner={menu.button}
           placement="below"
-          label={t("Bild", "Image")}
-          views={{ main: { title: t("Bild", "Image"), items: menuItems(menu.pos) } }}
+          label={menu.kind === "rotate" ? t("Drehen", "Rotate") : t("Bild", "Image")}
+          views={{
+            main:
+              menu.kind === "rotate"
+                ? { title: t("Drehen", "Rotate"), items: rotateItems(menu.pos) }
+                : { title: t("Bild", "Image"), items: menuItems(menu.pos) },
+          }}
           onClose={(reason?: BlockMenuClose) => {
             setMenu(null);
             if (reason !== "away" && !annotating.current) editor.view.focus();
@@ -294,6 +364,23 @@ export function ImageTools({
         />
       )}
       {viewer && <ImageViewer image={viewer} onClose={() => setViewer(null)} />}
+      {cropping && (
+        <ImageCropDialog
+          src={cropping.src}
+          view={cropping.view}
+          onClose={() => {
+            setCropping(null);
+            editor.view.focus();
+          }}
+          onApply={(view) => {
+            const current = editor.state.doc.nodeAt(cropping.pos);
+            if (current?.type.name === "image" && current.attrs.src === cropping.src) setImageView(editor, cropping.pos, view);
+            setCropping(null);
+            editor.commands.setNodeSelection(cropping.pos);
+            editor.view.focus();
+          }}
+        />
+      )}
     </div>
   );
 }

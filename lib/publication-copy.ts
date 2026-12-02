@@ -19,6 +19,7 @@ import { localUpload, publishUpload } from "./storage";
 import { pageModule, requireModule } from "./instance-modules";
 import { databaseSettings, storeSettings } from "./database-settings";
 import { fittingStudySettings } from "./study-schema";
+import { splitViewSource, viewSource } from "./image-view";
 
 // Visitors may copy a publication into their own workspace. Only what the
 // publication shows is copied: published pages, public properties, published
@@ -92,6 +93,11 @@ export async function copyPublication(user: Identity, input: unknown) {
     fileIds.set(fid, nid);
     return `/api/files/${nid}`;
   };
+  // A cover keeps its crop and turn (#804).
+  const copyCover = async (url: string) => {
+    const copied = await copyFile(url);
+    return copied ? viewSource(copied, splitViewSource(url).view, "#") : copied;
+  };
   const rewriteHtml = (html: string) =>
     cleanHtmlAsync(html, async (tagName, attribs) => {
       const attrs = { ...attribs };
@@ -145,7 +151,7 @@ export async function copyPublication(user: Identity, input: unknown) {
   for (const p of ordered) {
     const copy = pageIds.get(p.id)!;
     const icon = imageFileId(p.icon) ? (await copyFile(p.icon)) : p.icon;
-    const cover = imageFileId(p.cover) ? (await copyFile(p.cover)) : p.cover;
+    const cover = imageFileId(p.cover) ? (await copyCover(p.cover)) : p.cover;
     await run(
       "UPDATE pages SET icon=?,cover=?,cover_position=?,full_width=?,caption_numbers=?,font=?,position=? WHERE id=?",
       icon || "file",
@@ -228,7 +234,7 @@ export async function copyPublication(user: Identity, input: unknown) {
         user.id,
         content,
         imageFileId(row.icon || "") ? (await copyFile(row.icon!)) : row.icon || "",
-        imageFileId(row.cover || "") ? (await copyFile(row.cover!)) : row.cover || "",
+        imageFileId(row.cover || "") ? (await copyCover(row.cover!)) : row.cover || "",
       );
       await run(
         "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)",

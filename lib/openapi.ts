@@ -688,7 +688,7 @@ export const commandActions: ActionDoc[] = [
       patch: z.object({
         title: str.optional(),
         icon: pageIconSchema.optional().describe("Emoji, `icon:<name>` or `/api/files/<id>`"),
-        cover: coverSchema.optional().describe("`#rrggbb` or `/api/files/<id>`"),
+        cover: coverSchema.optional().describe("`#rrggbb` or `/api/files/<id>`, optionally with its crop, turn and mirroring as the fragment: `#crop=x,y,w,h&rotate=90&flip=h` (shares 0–1 of the turned picture)"),
         cover_position: z.number().min(0).max(100).optional(),
         locked: z.boolean().optional(),
         full_width: z.boolean().optional(),

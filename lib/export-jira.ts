@@ -27,6 +27,7 @@ import { exportName } from "./export-name";
 import { collectExportContent, documentNode, withExportLookups, type ExportContent, type ExportPage } from "./export-content";
 import { exportUrl } from "./export-docx";
 import type { Identity } from "./types";
+import { exportImageSource } from "./image-view";
 
 export type TextExportContext = {
   // The address a link keeps (absolute), null to keep only its text.
@@ -330,7 +331,7 @@ export function documentJira(html: string, context: TextExportContext): string {
       case "bibliography":
         return bibliography(String(node.attrs.title || ct("Literaturverzeichnis", "References")));
       case "image": {
-        const src = context.image(String(node.attrs.src || "")),
+        const src = context.image(exportImageSource(node.attrs)),
           alt = String(node.attrs.alt || ""),
           label = caption(node);
         if (!src) return placeholder(`${alt || ct("Bild", "Image")} ${ct("(nicht verfügbar)", "(not available)")}`) + (label ? ` – ${label}` : "");

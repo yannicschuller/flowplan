@@ -274,6 +274,7 @@ import { PageBreak } from "@/lib/page-break-node";
 import { compressImage } from "@/lib/image-compress";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
+import { viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
 import { boardFileName } from "@/lib/whiteboard-import";
 import { Authorship, authorshipKey, type AuthorShares } from "@/lib/authorship-plugin";
 import { authorColor } from "@/lib/authorship";
@@ -980,10 +981,15 @@ export default function DocumentEditor({
         TableHeader,
         // Images are resized by their side handles, keeping proportions.
         // Uploaded images show their blurred placeholder while they load.
+        // Cropped or turned images (#804) in a box of their own.
         AnnotatedImage.extend({
           addNodeView() {
             const render = this.parent?.();
-            return imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null);
+            const resize = this.options.resize && this.options.resize.enabled ? this.options.resize : false;
+            return viewedImageNodeViews(
+              imagePlaceholderView(render ? commentMarkedNodeView(render, "img") : null),
+              commentMarkedNodeView(viewedImageNodeView(resize && { directions: resize.directions as never, minWidth: resize.minWidth }, this.options.HTMLAttributes), "img"),
+            );
           },
         }).configure({
           allowBase64: false,
@@ -2886,7 +2892,7 @@ export default function DocumentEditor({
       const node = editor.state.doc.nodeAt(pos);
       if (node?.type.name !== "image") return;
       editor.view.dispatch(
-        editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: data.url, alt: original.name, original: null, annotations: null, occlusion: null, height: null }),
+        editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, src: data.url, alt: original.name, original: null, annotations: null, occlusion: null, height: null, crop: null, rotate: null, flip: null }),
       );
     } catch (e) {
       onError((e as Error).message);

@@ -1,9 +1,41 @@
 "use client";
 // A cover (page, record): a colour or an image filling the box; uploaded
 // images show their blurred placeholder until they have faded in
-// (components/image-placeholder.ts).
-import type { ReactNode } from "react";
+// (components/image-placeholder.ts). A cropped or turned cover (#804: the
+// view in the address's fragment, lib/image-view.ts) fills the box the
+// same way, cut and turned in the browser.
+import { useEffect, useRef, type ReactNode } from "react";
 import { useImagePlaceholder } from "./image-placeholder";
+import { isPlainView, splitViewSource, viewQuery, type ImageView } from "@/lib/image-view";
+import { showView } from "@/lib/image-view-dom";
+
+// The vertical position ("50% 30%" → 30).
+const coverY = (position?: string) => Number(/\s(\d+(?:\.\d+)?)%\s*$/.exec(position || "")?.[1] ?? 50);
+
+export function CoverView({ src, view, position, alt = "" }: { src: string; view: ImageView; position?: string; alt?: string }) {
+  const outer = useRef<HTMLSpanElement>(null),
+    box = useRef<HTMLSpanElement>(null),
+    img = useRef<HTMLImageElement>(null);
+  const query = viewQuery(view);
+  useEffect(() => {
+    if (!box.current || !img.current) return;
+    return showView(box.current, img.current, view);
+    // The view by its text: a new object with the same view changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src, query]);
+  const y = coverY(position);
+  useEffect(() => {
+    outer.current?.style.setProperty("--fp-cover-y", String(y));
+  }, [y]);
+  return (
+    <span ref={outer} className="fp-cover-view">
+      <span ref={box}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={img} src={src} alt={alt} />
+      </span>
+    </span>
+  );
+}
 
 export function CoverFrame({
   className,
@@ -14,7 +46,7 @@ export function CoverFrame({
   children,
 }: {
   className: string;
-  /** A colour ("#rrggbb") or an image URL. */
+  /** A colour ("#rrggbb") or an image URL (with its view, #804). */
   cover: string;
   /** Whether `cover` is an image to show. */
   image: boolean;
@@ -23,13 +55,18 @@ export function CoverFrame({
   position?: string;
   children?: ReactNode;
 }) {
-  const placeholder = useImagePlaceholder(image ? cover : null, { position });
+  const { src, view } = image ? splitViewSource(cover) : { src: cover, view: null };
+  const viewed = !!view && !isPlainView(view);
+  const placeholder = useImagePlaceholder(image && !viewed ? src : null, { position });
   return (
     <div className={className} style={cover.startsWith("#") ? { background: cover } : placeholder.frameStyle}>
-      {image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={cover} alt={alt} style={position ? { objectPosition: position } : undefined} {...placeholder.imgProps} />
-      )}
+      {image &&
+        (viewed ? (
+          <CoverView src={src} view={view} position={position} alt={alt} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={src} alt={alt} style={position ? { objectPosition: position } : undefined} {...placeholder.imgProps} />
+        ))}
       {children}
     </div>
   );

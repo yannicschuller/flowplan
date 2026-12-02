@@ -7,6 +7,8 @@ import { coloredChoices } from "./option-chips";
 import { requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
+import { isPlainView, splitViewSource } from "@/lib/image-view";
+import { CoverView } from "./cover-frame";
 import { ReadOnlyDocument } from "./read-only-document";
 import { PublicOutline } from "./document-outline";
 import { PageIcon } from "./ui";
@@ -133,10 +135,14 @@ export async function renderPublicRecord(scope: RecordScope) {
       </nav>
       {row.cover && (coverColor || coverUrl) && (
         <div className="public-cover" style={{ backgroundColor: coverColor }}>
-          {coverUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={coverUrl} alt={t("Cover des Eintrags", "Record cover")} />
-          )}
+          {coverUrl &&
+            (isPlainView(splitViewSource(row.cover || "").view) ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={coverUrl} alt={t("Cover des Eintrags", "Record cover")} />
+            ) : (
+              // Cropped or turned (#804).
+              <CoverView src={coverUrl} view={splitViewSource(row.cover || "").view} alt={t("Cover des Eintrags", "Record cover")} />
+            ))}
         </div>
       )}
       {iconUrl && look.pageIcon === "inline" ? (

@@ -34,6 +34,9 @@ import { markdownToHtml } from "./markdown-import";
 import type { Identity, Page, Row, Field, Space } from "./types";
 import { filterAsync, mapAsync } from "./each-async";
 import { uploadSource } from "./storage";
+import { createHash } from "node:crypto";
+import { isPlainView, splitViewSource, viewQuery, viewSource } from "./image-view";
+import { exportPicture } from "./image-view-render";
 
 export type ExportSelection = {
   pageId?: string;
@@ -187,14 +190,17 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   // A file comes along only if the person could download it: its page is
   // readable and unlocked, and it does not belong to a private record.
   const hiddenFiles = new Map<string, Set<string>>();
-  const infos = new Map<string, ExportFileInfo | null>();
+  const infos = new Map<string, Promise<ExportFileInfo | null>>();
   const files = new Map<string, ExportFile | null>();
   let total = 0;
+  // Once per file, also when asked for it several times at once.
   const fileInfo = async (raw: string) => {
     const id = fileId(raw);
     if (!id) return null;
-    if (infos.has(id)) return infos.get(id)!;
-    infos.set(id, null);
+    if (!infos.has(id)) infos.set(id, lookUpFile(id));
+    return await infos.get(id)!;
+  };
+  const lookUpFile = async (id: string): Promise<ExportFileInfo | null> => {
     const row = await one<{ id: string; page_id: string; name: string; mime: string }>("SELECT id,page_id,name,mime FROM files WHERE id=?", id);
     const owner = row ? (await readable(row.page_id)) : null;
     if (!row || !owner) return null;
@@ -206,11 +212,36 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     if (!hiddenFiles.has(owner.id)) hiddenFiles.set(owner.id, await hiddenFileIds(user, owner));
     if (hiddenFiles.get(owner.id)!.has(row.id)) return null;
     const mime = String(row.mime || "application/octet-stream");
-    const info: ExportFileInfo = { id: row.id, name: row.name, mime, ext: imageExtension(mime) || "bin" };
-    infos.set(id, info);
-    return info;
+    return { id: row.id, name: row.name, mime, ext: imageExtension(mime) || "bin" };
   };
-  const file = async (raw: string) => {
+  // A picture as shown (#804): cropped and turned as its address says, or
+  // upright when only its EXIF orientation turns it – drawn once per
+  // export, the stored file stays as it is (lib/image-view-render.ts).
+  // The renderers ask for several addresses of one file at once (a cover
+  // and a picture with different views): each file is read once.
+  const drawn = new Map<string, Promise<ExportFile | null>>();
+  const reading = new Map<string, Promise<ExportFile | null>>();
+  const file = async (raw: string): Promise<ExportFile | null> => {
+    const id = fileId(raw);
+    if (!id) return null;
+    if (!reading.has(id)) reading.set(id, storedFile(raw));
+    const original = await reading.get(id)!;
+    if (!original || !imageExtension(original.mime)) return original;
+    const view = splitViewSource(raw).view;
+    const key = `${original.id}?${viewQuery(view)}`;
+    if (!drawn.has(key))
+      drawn.set(
+        key,
+        exportPicture(original.bytes, original.mime, view).then((picture) => {
+          if (!picture) return original;
+          const suffix = isPlainView(view) ? "" : `-${createHash("sha256").update(viewQuery(view)).digest("hex").slice(0, 8)}`;
+          const ext = imageExtension(picture.mime)!;
+          return { id: `${original.id}${suffix}`, name: original.name.replace(/\.[a-z0-9]{2,5}$/i, "") + (suffix ? "-view" : "") + `.${ext}`, mime: picture.mime, ext, bytes: picture.bytes };
+        }),
+      );
+    return await drawn.get(key)!;
+  };
+  const storedFile = async (raw: string) => {
     const info = await fileInfo(raw);
     if (!info) return null;
     if (files.has(info.id)) return files.get(info.id)!;
@@ -279,7 +310,8 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   let rowCount = 0;
   let name = space ? space.name : root!.title;
   const pages = await mapAsync(selected, async ({ page, depth }): Promise<ExportPage> => {
-    const cover = page.cover.startsWith("/api/files/") && await fileInfo(page.cover) ? page.cover : null;
+    // A cropped or turned cover (#804) as the address the server draws.
+    const cover = page.cover.startsWith("/api/files/") && await fileInfo(page.cover) ? viewSource(page.cover, splitViewSource(page.cover).view, "?") : null;
     if (page.kind === "whiteboard") return { page, depth, title: page.title, html: "", svg: await boardSvg(page.id), cover };
     if (page.kind === "dashboard")
       return {

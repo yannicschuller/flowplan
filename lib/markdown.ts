@@ -175,6 +175,7 @@ export type MarkdownSource = {
 };
 export { BLOCK_MARKER } from "./markdown-html";
 import { flowFenceMeta } from "./flow-diagram";
+import { exportImageSource } from "./image-view";
 // Blocks Markdown holds completely (with their content).
 const MARKDOWN_BLOCKS = new Set([
   "paragraph",
@@ -339,7 +340,7 @@ export function htmlToMarkdown(
     const keep =
       !MARKDOWN_BLOCKS.has(node.type.name) ||
       (node.type.name === "table" && !plainTable(node)) ||
-      (node.type.name === "image" && !!(node.attrs.width || node.attrs.height || node.attrs.annotations || node.attrs.occlusion || node.attrs.title || node.attrs.align));
+      (node.type.name === "image" && !!(node.attrs.width || node.attrs.height || node.attrs.annotations || node.attrs.occlusion || node.attrs.title || node.attrs.align || node.attrs.crop || node.attrs.rotate || node.attrs.flip));
     if (!keep) return null;
     const index = source.blocks.length;
     const label = (blockLabels[node.type.name]?.() || node.type.name).replace(/-{2,}|>/g, " ");
@@ -547,7 +548,7 @@ export function htmlToMarkdown(
           ? inlineCode(String(node.attrs.source || ""), true)
           : fencedCode(String(node.attrs.source || ""), "flow", flowFenceMeta(String(node.attrs.unit || "")));
       case "image": {
-        const url = context.url(String(node.attrs.src || "")),
+        const url = context.url(exportImageSource(node.attrs)),
           alt = String(node.attrs.alt || ct("Bild", "Image"));
         const caption = captionText(node.attrs.caption);
         // An image without alt text keeps none (the label only stands in

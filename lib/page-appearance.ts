@@ -8,13 +8,15 @@ export const imageMimes = [
   "image/avif",
 ] as const;
 export const imageAccept = imageMimes.join(",");
+// An image of the page; a cover may carry its view (#804, lib/image-view.ts)
+// as the fragment: "/api/files/<id>#crop=…&rotate=90&flip=h".
 export const imageFileId = (url: string) =>
-  /^\/api\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.exec(
+  /^\/api\/files\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:#(?:crop=[\d.,]+|rotate=\d+|flip=[hv]+)(?:&(?:crop=[\d.,]+|rotate=\d+|flip=[hv]+))*)?$/i.exec(
     url,
   )?.[1];
 export const coverSchema = z
   .string()
-  .max(100)
+  .max(160)
   .refine(
     (value) =>
       value === "" || /^#[0-9a-f]{6}$/i.test(value) || !!imageFileId(value),

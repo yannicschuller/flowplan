@@ -24,6 +24,7 @@ import { CAPTION_KINDS, captionCounter, captionText, type CaptionKind } from "./
 import { collectExportContent, withExportLookups, documentNode, imageExtension, type ExportFile } from "./export-content";
 import type { Identity } from "./types";
 import { citeScope } from "./meeting-core";
+import { exportImageSource } from "./image-view";
 
 export type DocxSection = {
   title: string;
@@ -519,7 +520,7 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
         return;
       }
       case "image": {
-        const src = String(node.attrs.src || ""),
+        const src = exportImageSource(node.attrs),
           alt = String(node.attrs.alt || ""),
           entry = picture(src);
         if (!entry) {

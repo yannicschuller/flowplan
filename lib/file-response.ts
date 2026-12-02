@@ -1,5 +1,7 @@
 import { localUpload, uploadPath } from "./storage";
-import { open } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
+import { isPlainView, viewFromParams } from "./image-view";
+import { drawImageView, viewableMime } from "./image-view-render";
 import { Readable } from "node:stream";
 import { HttpError } from "./auth";
 
@@ -7,6 +9,32 @@ export async function fileResponse(
   req: Request,
   file: { id: string; name: string; mime: string },
 ) {
+  // A picture cropped or turned (#804, "?crop=…&rotate=90&flip=h"): drawn
+  // as shown, for the exports and print views; nothing of it is stored.
+  const view = viewFromParams(new URL(req.url, "http://localhost").searchParams);
+  if (!isPlainView(view) && viewableMime(file.mime)) {
+    let bytes: Buffer;
+    try {
+      bytes = await readFile((await localUpload(file.id)) ?? uploadPath(file.id));
+    } catch {
+      throw new HttpError(404, "Datei fehlt.");
+    }
+    const picture = await drawImageView(bytes, file.mime, view);
+    if (picture) {
+      const name = file.name.replace(/\.[a-z0-9]{2,5}$/i, "") + (picture.mime === "image/jpeg" ? ".jpg" : ".png");
+      return new Response(req.method === "HEAD" ? null : new Uint8Array(picture.bytes), {
+        headers: {
+          "Content-Type": picture.mime,
+          "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(name)}`,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+          "Cross-Origin-Resource-Policy": "same-origin",
+          "Content-Length": String(picture.bytes.length),
+        },
+      });
+    }
+  }
   let handle;
   // A new container (or another instance) may not have the file yet; the
   // bucket has it.

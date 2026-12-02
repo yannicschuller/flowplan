@@ -5,6 +5,8 @@ import { choiceChipClass } from "@/lib/option-colors";
 import { requestLocale, serverT } from "@/lib/i18n-server";
 import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
+import { isPlainView, splitViewSource } from "@/lib/image-view";
+import { CoverView } from "./cover-frame";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { pageLocationHash } from "@/lib/page-location";
 import { ReadOnlyDocument } from "./read-only-document";
@@ -247,6 +249,7 @@ async function renderPublishedPage({
     }
   }
   let coverUrl: string | undefined;
+  const coverView = splitViewSource(page.cover || "").view;
   const coverId = imageFileId(page.cover);
   if (coverId) {
     try {
@@ -386,13 +389,17 @@ async function renderPublishedPage({
               : undefined,
           }}
         >
-          {coverUrl && (
-            <img
-              src={coverUrl}
-              alt={t("Seiten-Cover", "Page cover")}
-              style={{ objectPosition: `50% ${page.cover_position ?? 50}%` }}
-            />
-          )}
+          {coverUrl &&
+            (isPlainView(coverView) ? (
+              <img
+                src={coverUrl}
+                alt={t("Seiten-Cover", "Page cover")}
+                style={{ objectPosition: `50% ${page.cover_position ?? 50}%` }}
+              />
+            ) : (
+              // Cropped or turned (#804).
+              <CoverView src={coverUrl} view={coverView} position={`50% ${page.cover_position ?? 50}%`} alt={t("Seiten-Cover", "Page cover")} />
+            ))}
         </div>
       )}
       {!record && look.pageIcon === "inline" ? (

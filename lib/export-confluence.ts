@@ -17,6 +17,7 @@ import { noteHtml } from "./footnote-format";
 import { CALLOUT_MACROS, calloutLabel, codeLanguage, exportText, taskDone, type TextExportContext } from "./export-jira";
 import type { Identity } from "./types";
 import { offThread, type PoolJobOptions } from "./worker-pool";
+import { exportImageSource } from "./image-view";
 
 // Text inside <![CDATA[ … ]]>: only "]]>" ends it, so it is split there.
 export const cdata = (text: string) =>
@@ -57,7 +58,7 @@ export function documentConfluence(html: string, context: TextExportContext): st
         case "drawioBlock":
           return placeholder(ct("draw.io-Diagramm (nur in Flowplan)", "draw.io diagram (only in Flowplan)"));
         case "image": {
-          const src = context.image(String(node.attrs.src || "")),
+          const src = context.image(exportImageSource(node.attrs)),
             alt = String(node.attrs.alt || ""),
             label = render.caption(node);
           if (!src) return placeholder(`${alt || ct("Bild", "Image")} ${ct("(nicht verfügbar)", "(not available)")}`);

@@ -715,6 +715,27 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #804: cropping a picture of a document, the right edge dragged in.
+    id: "image-crop",
+    group: "Documents & editor",
+    title: "Crop image",
+    covers: ["components/image-crop.tsx"],
+    steps: async (page, ctx) => {
+      const { diagramPng } = await import("../../tests/helpers/png");
+      const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "diagram.png", mimeType: "image/png", buffer: diagramPng() } } });
+      if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
+      const { url } = await upload.json();
+      await editorWith(page, ctx, `<p>The diagram:</p><img src="${url}" alt="diagram.png"><p>End</p>`);
+      const image = editor(page).locator("img").first();
+      await image.waitFor();
+      await image.click();
+      await button(page, "Crop").first().click();
+      const crop = dialog(page, "Crop image");
+      await crop.locator(".image-crop-box").waitFor();
+      await crop.getByRole("button", { name: "16:9", exact: true }).click();
+    },
+  },
+  {
     // "Draw" in the cover dialog (design review): the canvas with a stroke.
     id: "cover-draw",
     group: "Documents & editor",

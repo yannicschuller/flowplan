@@ -1,0 +1,11 @@
+{
+  "features": [
+    {
+      "de": "Bilder zuschneiden und drehen: In den Bildwerkzeugen schneidest du ein Bild frei oder auf 1:1, 4:3, 16:9 zu, drehst es um 90° oder spiegelst es – auch das Cover einer Seite. Die Datei bleibt unverändert, „Zurücksetzen“ holt das Original zurück; Exporte zeigen den Ausschnitt.",
+      "en": "Crop and rotate pictures: in the image tools you crop a picture freely or to 1:1, 4:3 or 16:9, turn it by 90° or flip it – a page's cover too. The file stays as it is, “Reset” brings the original back, and exports show the cropped picture.",
+      "issues": [
+        804
+      ]
+    }
+  ]
+}

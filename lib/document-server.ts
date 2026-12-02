@@ -16,6 +16,7 @@ import { isPageBreakStyle } from "./page-break-node";
 import { occlusionAttribute } from "./study-occlusion";
 import { MEETING_LANGUAGES } from "./meeting-core";
 import { COLUMN_WIDTH_VALUES } from "./columns-block";
+import { cropAttribute, parseCrop } from "./image-view";
 const dir = { name: "dir", multiple: false, values: ["ltr", "rtl", "auto"] };
 // Block and cell colours (#238, #240, lib/block-colors.ts) and toggle headings: only their names.
 const blockColorAttr = { name: "data-block-color", multiple: false, values: BLOCK_COLOR_VALUES };
@@ -188,7 +189,20 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
       aside: [dir, "data-callout-icon", "data-callout-color"],
       // data-page-link: a page link as a chip (#466, lib/page-chip.ts).
       a: ["href", "name", "target", "rel", { name: "data-page-link", multiple: false, values: [""] }],
-      img: ["src", "alt", "width", "height", "data-original", "data-annotations", "data-occlusion", { name: "data-align", multiple: false, values: ["center", "right"] }],
+      // A picture's crop, turn and mirroring (#804): checked in transformTags.
+      img: [
+        "src",
+        "alt",
+        "width",
+        "height",
+        "data-original",
+        "data-annotations",
+        "data-occlusion",
+        "data-crop",
+        { name: "data-align", multiple: false, values: ["center", "right"] },
+        { name: "data-rotate", multiple: false, values: ["90", "180", "270"] },
+        { name: "data-flip", multiple: false, values: ["h", "v", "hv"] },
+      ],
       input: ["type", "checked", "disabled"],
       ol: ["start", dir],
       // Cell colours (#240): only the names, like blocks.
@@ -225,6 +239,12 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
           const { "data-occlusion": raw, ...rest } = result.attribs;
           const masks = result.tagName === "img" ? occlusionAttribute(raw) : null;
           result.attribs = masks ? { ...rest, "data-occlusion": masks } : rest;
+        }
+        // A crop only as four shares within the picture (lib/image-view.ts).
+        if ("data-crop" in result.attribs) {
+          const { "data-crop": raw, ...rest } = result.attribs;
+          const crop = result.tagName === "img" ? cropAttribute(parseCrop(raw)) : null;
+          result.attribs = crop ? { ...rest, "data-crop": crop } : rest;
         }
         if ("data-flow-diagram" in result.attribs || "data-flow-unit" in result.attribs) result.attribs = flowAttributes(result);
         return "data-drawio" in result.attribs || "data-drawio-svg" in result.attribs ? drawioAttributes(result) : result;

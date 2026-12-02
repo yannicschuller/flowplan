@@ -19,6 +19,7 @@ import { captionCounter, captionText } from "./block-captions";
 import { sanitizeDrawioSvg } from "./drawio-svg";
 import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
+import { exportImageSource } from "./image-view";
 
 export type XhtmlContext = {
   // The address a link may keep (absolute, or relative within the export),
@@ -233,7 +234,7 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
       case "bibliography":
         return bibliography(String(node.attrs.title || ct("Literaturverzeichnis", "References")));
       case "image": {
-        const src = context.image(String(node.attrs.src || "")),
+        const src = context.image(exportImageSource(node.attrs)),
           alt = String(node.attrs.alt || ""),
           label = caption(node);
         if (!src) return `<p class="placeholder">${xml(alt || ct("Bild", "Image"))} ${xml(ct("(nicht verfügbar)", "(not available)"))}${label ? ` – ${label}` : ""}</p>`;

@@ -1,5 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { PLAIN_VIEW } from "./image-view";
+import { drawImageView, turnedJpeg } from "./image-view-render";
 
 // Text recognition for scanned PDFs and images. The language data ships
 // with the app and is never downloaded at runtime: German, English, French
@@ -81,8 +83,14 @@ async function worker() {
     throw error;
   }
 }
+// A phone photo is read upright (#804): Tesseract ignores the EXIF
+// orientation, so a turned JPEG is drawn upright first.
+export async function uprightImage(image: Buffer) {
+  if (!turnedJpeg(image)) return image;
+  return (await drawImageView(image, "image/jpeg", PLAIN_VIEW))?.bytes ?? image;
+}
 export async function ocrImage(image: Buffer) {
-  const { data } = await (await worker()).recognize(image);
+  const { data } = await (await worker()).recognize(await uprightImage(image));
   return data.text
     .replace(/[ \t]+/g, " ")
     .replace(/\n{3,}/g, "\n\n")

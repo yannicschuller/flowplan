@@ -58,6 +58,8 @@ import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { uploadSource } from "./storage";
 import { offThread, type PoolJobOptions } from "./worker-pool";
+import { splitViewSource, viewFromParams, viewQuery, viewSource } from "./image-view";
+import { drawImageView, viewableMime } from "./image-view-render";
 export type MarkdownExportOptions = {
   // One page (with its sub-pages) or a whole space: every top-level page
   // in a folder of its own, named like the scheduled export
@@ -201,6 +203,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
   }
   const entries = new Map<string, Buffer>();
   const pending: { path: string; build: () => Promise<Uint8Array> }[] = [];
+  // Cropped or turned pictures (#804) already planned.
+  const drawnPaths = new Set<string>();
   let total = 0,
     textBytes = 0;
   const add = (path: string, data: Buffer, text = false) => {
@@ -346,8 +350,31 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           if (fileMatch) {
             const file = await fileInfo(fileMatch[1]);
             if (!file) return null;
+            // A cropped or turned picture (#804): as shown, drawn for the
+            // export (the original file stays as it is).
+            const view = viewFromParams(url.searchParams);
+            const query = viewQuery(view);
             if (!zip)
-              return `${appUrl().replace(/\/$/, "")}/api/files/${file.id}`;
+              return `${appUrl().replace(/\/$/, "")}/api/files/${file.id}${query ? `?${query}` : ""}`;
+            const mime = query ? (await one<{ mime: string }>("SELECT mime FROM files WHERE id=?", file.id))?.mime || "" : "";
+            if (query && viewableMime(mime)) {
+              // Drawn after the transaction (sharp works in the background),
+              // with the notebooks.
+              const tag = createHash("sha256").update(query).digest("hex").slice(0, 8);
+              const path = `${prefixOfPath(from)}assets/${file.id}-${tag}-${exportName(file.name.replace(/\.[a-z0-9]{2,5}$/i, ""))}.${mime === "image/jpeg" ? "jpg" : "png"}`;
+              if (!drawnPaths.has(path)) {
+                drawnPaths.add(path);
+                const source = await uploadSource(file.id);
+                pending.push({
+                  path,
+                  build: async () => {
+                    const original = readFileSync(source);
+                    return (await drawImageView(original, mime, view))?.bytes ?? original;
+                  },
+                });
+              }
+              return relative(from, path);
+            }
             const path = `${prefixOfPath(from)}assets/${file.id}-${exportName(file.name)}`;
             if (!entries.has(path)) {
               const source = (await uploadSource(file.id));
@@ -704,7 +731,8 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     const heading = day && form ? localDayTitle(day, contentLocale(), form, pattern) : page.title;
     let markdown = (Object.keys(front).length ? toFrontmatter(front) + "\n" : "") + `# ${markdownText(heading)}\n\n`;
     if (page.cover.startsWith("/api/files/")) {
-      const cover = await ctx.url(page.cover);
+      // Cropped or turned (#804): drawn as shown.
+      const cover = await ctx.url(viewSource(page.cover, splitViewSource(page.cover).view, "?"));
       if (cover) markdown += `![Cover](<${markdownUrl(cover)}>)\n\n`;
     }
     if (page.kind === "document") await history(path, page.id, null, page.title);

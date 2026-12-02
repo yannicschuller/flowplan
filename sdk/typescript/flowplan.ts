@@ -2256,7 +2256,7 @@ export type CommandPageUpdate = {
     title?: string;
     /** Emoji, `icon:<name>` or `/api/files/<id>` */
     icon?: string;
-    /** `#rrggbb` or `/api/files/<id>` */
+    /** `#rrggbb` or `/api/files/<id>`, optionally with its crop, turn and mirroring as the fragment: `#crop=x,y,w,h&rotate=90&flip=h` (shares 0–1 of the turned picture) */
     cover?: string;
     cover_position?: number;
     locked?: boolean;

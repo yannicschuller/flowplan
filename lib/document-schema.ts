@@ -62,6 +62,7 @@ import { calloutColor, calloutIcon } from "./callout-types";
 import { blockFigcaption, captionAttribute, captionText } from "./block-captions";
 import { Tab, Tabs } from "./tabs-block";
 import { Column, Columns } from "./columns-block";
+import { PLAIN_VIEW, cropAttribute, parseCrop, parseFlip, parseRotation, viewAttrs } from "./image-view";
 export const IMAGE_ALIGNS = ["center", "right"] as const;
 export const imageAlign = (value: unknown): (typeof IMAGE_ALIGNS)[number] | null =>
   IMAGE_ALIGNS.includes(value as (typeof IMAGE_ALIGNS)[number]) ? (value as (typeof IMAGE_ALIGNS)[number]) : null;
@@ -90,6 +91,32 @@ export const AnnotatedImage = Image.extend({
         renderHTML: (attrs) => (attrs.occlusion ? { "data-occlusion": attrs.occlusion } : {}),
       },
       caption: captionAttribute(),
+      // Cropped, turned and mirrored as shown (#804, lib/image-view.ts):
+      // the file stays the original.
+      crop: {
+        default: null,
+        parseHTML: (el) => cropAttribute(parseCrop(el.getAttribute("data-crop"))),
+        renderHTML: (attrs) => {
+          const crop = cropAttribute(parseCrop(attrs.crop));
+          return crop ? { "data-crop": crop } : {};
+        },
+      },
+      rotate: {
+        default: null,
+        parseHTML: (el) => parseRotation(el.getAttribute("data-rotate")) || null,
+        renderHTML: (attrs) => {
+          const rotate = parseRotation(attrs.rotate);
+          return rotate ? { "data-rotate": String(rotate) } : {};
+        },
+      },
+      flip: {
+        default: null,
+        parseHTML: (el) => viewAttrs({ ...PLAIN_VIEW, ...parseFlip(el.getAttribute("data-flip")) }).flip,
+        renderHTML: (attrs) => {
+          const flip = viewAttrs({ ...PLAIN_VIEW, ...parseFlip(attrs.flip) }).flip;
+          return flip ? { "data-flip": flip } : {};
+        },
+      },
       // Where the image sits in the line (#240): centred or right, the
       // default on the left. Only these names.
       align: {

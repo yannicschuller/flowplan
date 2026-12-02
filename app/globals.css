@@ -11272,6 +11272,19 @@ tr.order-drop-after > td {
   place-items: center;
   margin-bottom: 16px;
 }
+/* Crop and turn of a cover picture (#804), below its preview. */
+.cover-view-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0 14px;
+}
+.cover-view-tools .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .cover-controls,
 .gallery-settings {
   border: 0;
@@ -14930,6 +14943,60 @@ textarea {
   max-width: 100%;
   line-height: 0;
   border-radius: 7px;
+}
+/* A cropped, turned or mirrored picture (#804, lib/image-view-dom.ts): a
+   box with the shown aspect; the image inside is placed by the custom
+   properties set from script – centre and size as shares of the box, then
+   turned and mirrored. The file itself stays the original. */
+.fp-view {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  width: var(--fp-view-width, 100%);
+  max-width: 100%;
+  height: auto !important;
+  aspect-ratio: var(--fp-view-aspect, auto);
+  line-height: 0;
+  border-radius: 7px;
+}
+.fp-view[data-align="center"] {
+  margin-inline: auto;
+}
+.fp-view[data-align="right"] {
+  margin-inline-start: auto;
+}
+.fp-view > img.fp-view-img,
+.document-editor [data-resize-wrapper] .fp-view > img.fp-view-img {
+  position: absolute;
+  left: calc(var(--fp-view-x, 0.5) * 100%);
+  top: calc(var(--fp-view-y, 0.5) * 100%);
+  width: calc(var(--fp-view-w, 1) * 100%);
+  height: calc(var(--fp-view-h, 1) * 100%);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+  object-fit: fill;
+  transform: translate(-50%, -50%) scale(var(--fp-view-sx, 1), var(--fp-view-sy, 1)) rotate(var(--fp-view-rotate, 0deg));
+}
+/* A cover with a view: the cut picture fills the cover's box like
+   object-fit: cover, at the chosen height (--fp-cover-y, 0–100). */
+.fp-cover-view {
+  container-type: size;
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.fp-cover-view > .fp-view {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--fp-cover-y, 50) * 1%);
+  width: max(100cqw, calc(100cqh * var(--fp-view-aspect, 1)));
+  max-width: none;
+  border-radius: 0;
+  transform: translate(-50%, calc(var(--fp-cover-y, 50) * -1%));
 }
 
 /* Switching database views cross-fades (React <ViewTransition>): the old

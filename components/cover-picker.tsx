@@ -2,8 +2,13 @@
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { useEffect, useId, useRef, useState } from "react";
-import { PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowCounterClockwise, Crop, PencilSimple, Trash, UploadSimple } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
+import { CoverView } from "./cover-frame";
+import { isPlainView, PLAIN_VIEW, rotateView, splitViewSource, viewSource, type ImageView } from "@/lib/image-view";
+
+// Cropping (#804), loaded when opened.
+const ImageCropDialog = dynamic(() => import("./image-crop").then((m) => m.ImageCropDialog), { ssr: false });
 import { Modal, needsConnection } from "./ui";
 import {
   imageAccept,
@@ -77,6 +82,10 @@ export function CoverPicker({
   const [fileName, setFileName] = useState("");
   const uploadId = useId();
   const image = !!imageFileId(cover);
+  // The picture and its crop and turn (#804, kept in the fragment).
+  const { src: coverSrc, view: coverView } = splitViewSource(cover);
+  const [cropping, setCropping] = useState(false);
+  const turnCover = (view: ImageView) => setCover(viewSource(coverSrc, view, "#"));
   const [usage, setUsage] = useState<Usage>(new Map()),
     [usageRound, setUsageRound] = useState(0),
     [removed, setRemoved] = useState<Set<string>>(new Set()),
@@ -179,7 +188,7 @@ export function CoverPicker({
   }
   // "Zeichnen": a new drawing, or the chosen drawn cover again with its ink
   // (kept inside its PNG, lib/cover-drawing.ts).
-  const chosenItem = image ? existing.find((item) => item.url === cover) : undefined;
+  const chosenItem = image ? existing.find((item) => item.url === coverSrc) : undefined;
   const redraw = isCoverDrawing(chosenItem?.name);
   async function startDrawing() {
     if (!redraw || !chosenItem) return setDrawing({ ink: null });
@@ -218,15 +227,64 @@ export function CoverPicker({
         style={{ backgroundColor: cover.startsWith("#") ? cover : undefined }}
       >
         {image ? (
-          <img
-            src={cover}
-            alt={t("Cover-Vorschau", "Cover preview")}
-            style={{ objectPosition: `50% ${position}%` }}
-          />
+          isPlainView(coverView) ? (
+            <img
+              src={coverSrc}
+              alt={t("Cover-Vorschau", "Cover preview")}
+              style={{ objectPosition: `50% ${position}%` }}
+            />
+          ) : (
+            <CoverView src={coverSrc} view={coverView} position={`50% ${position}%`} alt={t("Cover-Vorschau", "Cover preview")} />
+          )
         ) : (
           !cover && <span className="muted">{t("Kein Cover", "No cover")}</span>
         )}
       </div>
+      {/* Crop and turn the picture (#804); the file stays as it is. */}
+      {image && (
+        <div className="cover-view-tools" role="group" aria-label={t("Bild bearbeiten", "Edit image")}>
+          <button type="button" className="button" disabled={busy} onClick={() => setCropping(true)}>
+            <Crop size={16} aria-hidden />
+            {t("Zuschneiden", "Crop")}
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            disabled={busy}
+            aria-label={t("90° nach links drehen", "Rotate 90° left")}
+            title={t("90° nach links drehen", "Rotate 90° left")}
+            onClick={() => turnCover(rotateView(coverView, -1))}
+          >
+            <ArrowCounterClockwise size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            disabled={busy}
+            aria-label={t("90° nach rechts drehen", "Rotate 90° right")}
+            title={t("90° nach rechts drehen", "Rotate 90° right")}
+            onClick={() => turnCover(rotateView(coverView, 1))}
+          >
+            <ArrowClockwise size={16} aria-hidden />
+          </button>
+          {!isPlainView(coverView) && (
+            <button type="button" className="text-button" disabled={busy} onClick={() => turnCover(PLAIN_VIEW)}>
+              {t("Zurücksetzen", "Reset")}
+            </button>
+          )}
+        </div>
+      )}
+      {cropping && image && (
+        <ImageCropDialog
+          src={coverSrc}
+          view={coverView}
+          onClose={() => setCropping(false)}
+          onApply={(view) => {
+            turnCover(view);
+            setCropping(false);
+          }}
+        />
+      )}
       <fieldset disabled={busy} className="cover-controls">
         <div className="cover-colors">
           {[
@@ -284,7 +342,7 @@ export function CoverPicker({
             <legend>{t("Vorhandenes Bild", "Existing image")}</legend>
             <ul className="cover-image-list" ref={list} tabIndex={-1} aria-label={t("Vorhandene Bilder", "Existing images")}>
               {existing.map((item) => {
-                const selected = image && cover === item.url;
+                const selected = image && coverSrc === item.url;
                 const state = usage.get(item.id);
                 // The image chosen right now is about to be used: no mark.
                 const unused = !!state?.unused && !selected;
