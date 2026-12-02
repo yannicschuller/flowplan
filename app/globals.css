@@ -9652,11 +9652,14 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 /* A page dragged onto the tree (#637, #777): a flat line in the gap above
    or below the row to reorder, a tint with a thin inner ring to nest. Both
    fade in and out over 90 ms, so from row to row the hint glides rather
-   than jumps, like the editor's drop line. The lines are on every page row,
-   invisible until they mark one – only so can they fade out too. The tint
-   is an inner shadow over the row's own background (hover, selection),
-   which keeps its own timing. A box-shadow line would bend around the
-   row's rounded corners. */
+   than jumps, like the editor's drop line. A line exists only while it
+   marks its row and for its fade-out (display, allow-discrete): one on
+   every row at rest – positioned, transformed, in the 2 px gap between two
+   rows – bridged the rows for WebKit's compositing, so a tapped row's
+   press feedback lifted the rows below it into layers of their own and
+   they shifted a little (#801). The tint is an inner shadow over the row's
+   own background (hover, selection), which keeps its own timing. A
+   box-shadow line would bend around the row's rounded corners. */
 :root {
   --tree-drop-tint: color-mix(in srgb, var(--blue) 16%, transparent);
 }
@@ -9679,11 +9682,13 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
   border-radius: 2px;
   background: var(--blue);
   pointer-events: none;
+  display: none;
   opacity: 0;
   transform: scaleX(0.6);
   transition:
     opacity 0.09s var(--ease-out),
-    transform 0.09s var(--ease-out);
+    transform 0.09s var(--ease-out),
+    display 0.09s allow-discrete;
 }
 .page-nav[data-page-id]::before {
   top: -2px;
@@ -9693,8 +9698,16 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
 }
 .page-nav.drop-before::before,
 .page-nav.drop-after::after {
+  display: block;
   opacity: 1;
   transform: none;
+}
+@starting-style {
+  .page-nav.drop-before::before,
+  .page-nav.drop-after::after {
+    opacity: 0;
+    transform: scaleX(0.6);
+  }
 }
 .page-nav.drop-inside {
   box-shadow:
@@ -14515,7 +14528,13 @@ a {
    or wider than 60 % of the window, lib/touch-press.ts) only dim and never
    scale: scaled, a wide row moved its icon and title sideways (#377). A
    tap quicker than the delay flashes "row" whatever it pressed: that flash
-   comes after the finger lifted, when the control's box must stay put. */
+   comes after the finger lifted, when the control's box must stay put.
+   A row dims at once and comes back at once, without a transition (#801):
+   WebKit (iOS, the app's web view) gives an element whose opacity animates
+   a compositing layer of its own while it runs, snapped to the device's
+   pixels – the tapped sidebar row, and the rows that layer reached, moved
+   a little down and back. A dim that does not animate is painted in place,
+   as a native list's highlight appears under a finger. */
 @media (hover: none), (pointer: coarse) {
   [data-pressing="compact"]:not([data-drag-lifted]) {
     scale: 0.98;
@@ -14526,16 +14545,16 @@ a {
   }
   [data-pressing="row"] {
     opacity: 0.75;
-    transition: opacity 0.15s ease;
+    transition: none;
   }
-  /* The way back is eased as well. */
+  /* A compact control's way back is eased as well; a row's is not. */
   [data-pressed-out="compact"] {
     transition:
       scale 0.15s var(--ease-out),
       opacity 0.15s ease;
   }
   [data-pressed-out="row"] {
-    transition: opacity 0.15s ease;
+    transition: none;
   }
   /* "Animationen: Reduziert" or "Aus": nothing scales, compact controls dim
      like rows. */

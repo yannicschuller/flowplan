@@ -29,6 +29,13 @@
       "issues": [
         798
       ]
+    },
+    {
+      "de": "iPhone und iPad: Tippst du in der Seitenleiste auf eine Seite oder einen Favoriten, wird nur diese Zeile kurz blasser – sie und die anderen Zeilen rutschen nicht mehr ein Stück nach unten.",
+      "en": "iPhone and iPad: tapping a page or a favourite in the sidebar now only dims that row briefly – it and the other rows no longer slip down a little.",
+      "issues": [
+        801
+      ]
     }
   ],
   "features": [

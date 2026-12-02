@@ -9,7 +9,9 @@
 //   98 % around their own centre – a small box, its middle stays put;
 // - "row": full-width rows (sidebar pages, list rows, menu items, records,
 //   settings rows) only dim, they never scale: a row scaled around its
-//   middle moves its icon and title sideways (#377).
+//   middle moves its icon and title sideways (#377). The dim does not
+//   animate: in WebKit an animated opacity gave the row a layer of its own
+//   and the sidebar's rows shifted a little under a tap (#801).
 
 /** What a finger can press. */
 export const PRESSABLE =
