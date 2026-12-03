@@ -318,3 +318,89 @@
 .assistant-checklist legend + * {
   clear: left;
 }
+/* A setup link's proposal (#839): the banner over it, and the export of the
+   administrator's proposal ("Als Link kopieren", "Als Einstellungsdatei
+   herunterladen"). */
+.setup-link-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg));
+  line-height: 1.45;
+}
+.setup-link-banner > svg {
+  margin-top: 2px;
+  color: var(--warn);
+}
+.setup-link-banner p {
+  margin: 0;
+}
+.setup-link-banner p + p {
+  margin-top: 2px;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.setup-link-notes {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.assistant-export {
+  display: grid;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.assistant-export-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assistant-export-buttons .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.assistant-export .assistant-hint {
+  margin: 0;
+}
+.assistant-export-status:empty {
+  display: none;
+}
+.assistant-export-link {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+/* A setup link for someone who is no administrator. */
+.setup-link-person {
+  display: grid;
+  gap: 10px;
+  line-height: 1.5;
+}
+.setup-link-person p {
+  margin: 0;
+}
+.setup-link-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setup-link-blocks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: var(--text-sm-plus);
+}

@@ -434,6 +434,8 @@ const WorkflowView = dynamic(() => loadView(() => import("./workflow/workflow-vi
 // The introduction (with its import and admin steps) and the checklist
 // "Erste Schritte": loaded only for the people who see them.
 const Onboarding = dynamic(() => import("./onboarding").then((m) => m.Onboarding), { ssr: false });
+// A setup link (#839): only loaded when one is opened.
+const SetupLinkDialog = dynamic(() => import("./setup-link-dialog"), { ssr: false });
 const GettingStarted = dynamic(() => import("./getting-started"), { ssr: false });
 // Offline use offered once on a further device (#295, lib/offline-offer.ts).
 const OfflineOfferPrompt = dynamic(() => import("./offline-offer"), { ssr: false });
@@ -680,6 +682,8 @@ export default function WorkspaceApp({
     [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null),
     [onboarding, setOnboarding] = useState(!!initial.onboarding),
     [onboardingStep, setOnboardingStep] = useState<OnboardingStep | undefined>(undefined),
+    // The code of a setup link opened in this tab (#839), until its dialog closes.
+    [setupCode, setSetupCode] = useState<string | null>(null),
     // The first introduction of a new account (#838: only then "Was
     // brauchst du?"); over once it closed.
     [firstIntro, setFirstIntro] = useState(!!initial.onboarding),
@@ -2259,6 +2263,15 @@ export default function WorkspaceApp({
         const back =
           screenRef.current === "page" && currentId.current ? `page=${currentId.current}` : screenRef.current || "home";
         window.history.replaceState(null, "", `${location.pathname}#${back}`);
+      } else if (fragment === "setup" || fragment.startsWith("setup?")) {
+        // A setup link (#839): read once, then out of the address so it is
+        // neither bookmarked nor shared by accident; the dialog checks it
+        // (components/setup-link-dialog.tsx).
+        const code = new URLSearchParams(fragment.slice("setup?".length)).get("config") ?? "";
+        const back =
+          screenRef.current === "page" && currentId.current ? `page=${currentId.current}` : screenRef.current || "home";
+        window.history.replaceState(null, "", `${location.pathname}${location.search}#${back}`);
+        setSetupCode(code);
       } else if (fragment.startsWith("workspace=") || fragment.startsWith("search=")) {
         // From the mobile app (Focus filters, Siri "Search Flowplan"): the
         // workspace to switch to, or the search with its text.
@@ -6922,6 +6935,17 @@ export default function WorkspaceApp({
             setOnboardingStep(undefined);
             setFirstIntro(false);
           }}
+        />
+      )}
+      {setupCode !== null && (
+        <SetupLinkDialog
+          code={setupCode}
+          isAdmin={!!boot.user.isAdmin}
+          demo={!!boot.user.demo}
+          ai={boot.ai}
+          mutate={(b) => mutate({ workspaceId: boot.workspace.id, ...b })}
+          workspaceId={boot.workspace.id}
+          onClose={() => setSetupCode(null)}
         />
       )}
       {/* "Drucken / PDF" with options and presets (#215). */}

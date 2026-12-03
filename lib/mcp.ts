@@ -49,6 +49,7 @@ import { backendDiagnostics } from "./diagnostics";
 import type { Field, Identity, Page, Row, Space, View } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { workflowTools } from "./workflows/mcp-tools";
+import { featureTools } from "./feature-assistant/mcp-tools";
 import { offThread } from "./worker-pool";
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -1304,6 +1305,10 @@ const tools: Tool[] = [
   },
   // Workflows (#168, lib/workflows/mcp-tools.ts): no activation, no approvals.
   ...workflowTools,
+  // Building blocks (#839, lib/feature-assistant/mcp-tools.ts): the own
+  // switches; for the instance only a proposal an administrator confirms
+  // in the browser.
+  ...featureTools,
 ];
 
 async function createMeetingNote(

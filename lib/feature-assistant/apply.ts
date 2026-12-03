@@ -2,7 +2,9 @@ import { FEATURE_BLOCKS, withDependents, withRequirements } from "../feature-blo
 import { FEATURE_MODULES, type FeatureModule } from "../feature-modules";
 import { resolveLevels } from "../feature-levels";
 import type { QuestionId } from "./questions";
-import type { Proposal } from "./rules";
+import { proposeFeatures, type Proposal, type Reason } from "./rules";
+// Types only: ./setup-link.ts itself (it brings zod) loads on demand.
+import type { SetupConfig, SetupSettingKey } from "./setup-link";
 
 // Applying what the feature assistant proposes (#838): the onboarding step
 // "Was brauchst du?", Settings → Funktionen → "Assistent öffnen" and the
@@ -109,7 +111,10 @@ export function onCount(levels: { instanceOff?: readonly FeatureModule[]; worksp
 
 export const PROTECTIVE_KEYS = ["allowSignup", "publicMinAgeDays", "publicDailyLimit"] as const;
 export type ProtectiveKey = (typeof PROTECTIVE_KEYS)[number];
-export type ProtectiveItem = { key: ProtectiveKey; value: number | boolean; current: number | boolean; question: QuestionId; answer: string };
+// question/answer: the admin answer that proposed it – none for a setting
+// from a setup link (#839).
+export type ProtectiveItem = { key: ProtectiveKey; value: number | boolean; current: number | boolean; question?: QuestionId; answer?: string };
+export type ProposedSetting = { key: string; value: number | boolean; question?: QuestionId; answer?: string };
 
 // Whether a proposed value tightens the current one: a minimum age counts
 // when longer, a daily limit when lower (0 means none, so any limit is
@@ -125,7 +130,7 @@ function worthProposing(key: ProtectiveKey, value: number | boolean, current: nu
 
 // The checklist the administrator confirms: one line per setting the
 // answers propose and that would change something.
-export function protectiveChecklist(proposed: Proposal["settings"], current: Partial<Record<ProtectiveKey, unknown>>): ProtectiveItem[] {
+export function protectiveChecklist(proposed: readonly ProposedSetting[], current: Partial<Record<ProtectiveKey, unknown>>): ProtectiveItem[] {
   const items: ProtectiveItem[] = [];
   for (const s of proposed) {
     if (!(PROTECTIVE_KEYS as readonly string[]).includes(s.key)) continue;
@@ -141,4 +146,64 @@ export function protectiveChecklist(proposed: Proposal["settings"], current: Par
 export function confirmedSettings(items: readonly ProtectiveItem[], confirmed: Iterable<string>): Partial<Record<ProtectiveKey, number | boolean>> {
   const ticked = new Set(confirmed);
   return Object.fromEntries(items.filter((i) => ticked.has(i.key)).map((i) => [i.key, i.value]));
+}
+
+// ---- Setup links (#839, ./setup-link.ts)
+
+// What a link's proposal starts with in the administrator's assistant: its
+// blocks off (with what needs them), "Wie übernehmen?" from its level, the
+// protective settings as checklist lines (unticked – nothing is sent
+// before the administrator ticks them) and the reasons per card: the
+// reason from the link's answers where they agree with the link, else
+// "link" (the card says "Im Link ausgeschaltet" / "… eingeschaltet").
+export type LinkReason = Reason[] | { kind: "link"; on: boolean };
+export function linkStart(config: Pick<SetupConfig, "level" | "off" | "settings" | "answers">): {
+  off: FeatureModule[];
+  target: InstanceTarget;
+  settings: ProposedSetting[];
+  confirmed: string[];
+  reasons: Record<FeatureModule, LinkReason>;
+} {
+  const off = withDependents(config.off);
+  const fromAnswers = Object.keys(config.answers).length ? proposeFeatures(config.answers) : null;
+  const answersOff = fromAnswers ? proposalOff(fromAnswers) : [];
+  const reasons = Object.fromEntries(
+    FEATURE_MODULES.map((m) => {
+      const isOff = off.includes(m);
+      return [m, fromAnswers && answersOff.includes(m) === isOff ? fromAnswers.reasons[m] : { kind: "link", on: !isOff }];
+    }),
+  ) as Record<FeatureModule, LinkReason>;
+  return {
+    off,
+    target: config.level === "instance-off" ? "off" : "default",
+    settings: Object.entries(config.settings).map(([key, value]) => ({ key, value: value as number | boolean })),
+    confirmed: [],
+    reasons,
+  };
+}
+
+// The administrator's proposal as a link or settings file ("Als Link
+// kopieren", "Als Einstellungsdatei herunterladen"): the blocks as the
+// cards show them; of the protective settings what the instance would have
+// – the ticked lines and those already in effect here (they have no line);
+// the answers given.
+export function exportedConfig(input: {
+  off: readonly FeatureModule[];
+  target: InstanceTarget;
+  settings: readonly ProposedSetting[];
+  checklist: readonly ProtectiveItem[];
+  confirmed: readonly string[];
+  answers: Partial<Record<QuestionId, string[]>>;
+}): SetupConfig {
+  const lines = new Set<string>(input.checklist.map((i) => i.key));
+  const settings: SetupConfig["settings"] = {};
+  for (const s of input.settings)
+    if ((PROTECTIVE_KEYS as readonly string[]).includes(s.key) && (!lines.has(s.key) || input.confirmed.includes(s.key))) settings[s.key as SetupSettingKey] = s.value;
+  return {
+    level: input.target === "off" ? "instance-off" : "default-hidden",
+    off: withDependents(input.off),
+    settings,
+    answers: Object.fromEntries(Object.entries(input.answers).filter(([, v]) => v?.length)) as Partial<Record<QuestionId, string[]>>,
+    source: "app",
+  };
 }

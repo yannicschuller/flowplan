@@ -5,6 +5,7 @@ import { FEATURE_LEVELS } from "../feature-levels";
 import { MEDIA_LOCALES, featureMedia, featureStill, featureVideo } from "../feature-media";
 import { QUESTIONS } from "./questions";
 import { REASON_TEXTS, RULES, SETTING_RULES } from "./rules";
+import { setupLinkFormat } from "./setup-link";
 
 // The feature catalogue as one versioned JSON file (#836): the building
 // blocks, their groups, the assistant's questions and rules and the reason
@@ -31,6 +32,8 @@ import { REASON_TEXTS, RULES, SETTING_RULES } from "./rules";
 //   rules      [{ question, answer, on?, off?, force? }] (./rules.ts)
 //   settingRules [{ question, answer, settings }]
 //   reasons    the sentences of ./rules.ts REASON_TEXTS ({0}, {1})
+//   setupLink  the setup link's format (#839, ./setup-link.ts): how a
+//              static page builds "#setup?config=v1.…" from a proposal
 // A text is { de, en, fr, pl, pt, zh, ru }; a language without a
 // translation yet carries the English one.
 // A new version number only when a field changes meaning or goes; new
@@ -96,6 +99,7 @@ export function featureCatalog() {
     rules: RULES,
     settingRules: SETTING_RULES,
     reasons: Object.fromEntries(Object.entries(REASON_TEXTS).map(([k, v]) => [k, text(v)])),
+    setupLink: setupLinkFormat(),
   };
 }
 

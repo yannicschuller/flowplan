@@ -2012,5 +2012,43 @@
       "zh": "{0}：暂时关闭 – 可随时开启",
       "ru": "{0}: пока выключено – можно включить в любой момент"
     }
+  },
+  "setupLink": {
+    "format": "flowplan-setup-link",
+    "version": 1,
+    "hash": "#setup?config=<code>",
+    "code": "\"v1.\" + base64url(UTF-8 JSON), without padding",
+    "maxLength": 2048,
+    "levels": [
+      "instance-off",
+      "default-hidden"
+    ],
+    "sources": [
+      "website",
+      "mcp",
+      "app"
+    ],
+    "fields": {
+      "level": "required: instance-off (switched off for everyone) or default-hidden (hidden for new accounts)",
+      "off": "switchable block ids (blocks[].fixed false) switched off at that level; dependants go along",
+      "settings": {
+        "allowSignup": {
+          "type": "boolean"
+        },
+        "publicMinAgeDays": {
+          "type": "integer",
+          "min": 0,
+          "max": 3650
+        },
+        "publicDailyLimit": {
+          "type": "integer",
+          "min": 0,
+          "max": 10000
+        }
+      },
+      "answers": "{ questionId: [answerId, …] } – questions[].id and questions[].answers[].id",
+      "source": "website | mcp | app"
+    },
+    "rules": "Unknown fields at the top, wrong types or ranges, field names that look like secrets and codes over maxLength make the link invalid; unknown block, question, answer and setting ids are ignored with a note. Nothing applies until an administrator confirms it in the browser."
   }
 }

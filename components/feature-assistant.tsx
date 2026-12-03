@@ -23,6 +23,14 @@
 // the same cards, its reasons marked "Vorschlag der KI". Nothing is ever
 // applied without "Übernehmen".
 //
+// A setup link (#839, lib/feature-assistant/setup-link.ts,
+// components/setup-link-dialog.tsx) opens the administrator's assistant at
+// the proposal, pre-filled from the link (`preset`): the cards, "Wie
+// übernehmen?" and the protective settings as unticked checklist lines,
+// under a banner "Vorschlag aus einem Link – prüfe ihn …". The proposal of
+// the administrator's assistant goes out the same way: "Als Link kopieren"
+// and "Als Einstellungsdatei herunterladen" (lib/settings-file.ts format).
+//
 // Where it shows: the introduction (components/onboarding.tsx, steps
 // "features" and "instanceFeatures", whose footer drives it through
 // useFeatureAssistant), Settings → Funktionen and Administration → Instanz
@@ -31,6 +39,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowCounterClockwise,
+  DownloadSimple,
+  LinkSimple,
   Briefcase,
   CalendarBlank,
   CheckCircle,
@@ -63,8 +73,10 @@ import {
   QUESTIONS,
   TOTAL_BLOCKS,
   confirmedSettings,
+  exportedConfig,
   instanceChange,
   instanceNewlyOff,
+  linkStart,
   mergeAiBlocks,
   onCount,
   personChange,
@@ -75,7 +87,9 @@ import {
   type AiBlock,
   type AssistantMode,
   type InstanceTarget,
+  type LinkReason,
   type Proposal,
+  type ProposedSetting,
   type ProtectiveItem,
   type Question,
   type QuestionId,
@@ -83,6 +97,8 @@ import {
 import { saveFeatureModules, setFeatureModulesOff, setFeatureModulesStandard, useFeatureModules } from "@/lib/feature-modules-client";
 import { suggestFeaturesAi } from "@/lib/ai/client";
 import { serverMessage } from "@/lib/server-message";
+import type { SetupConfig, SetupNote } from "@/lib/feature-assistant/setup-link";
+import { copyToClipboard } from "./clipboard-fallback";
 import { useLocale, useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { FeatureCards, blockLabel, contentPhrase, contentWarning, useFeatureCounts, type CardNote } from "./feature-cards";
@@ -133,6 +149,22 @@ function instanceStateOf(settings: Record<string, unknown> | null | undefined): 
   };
 }
 
+type Proposed = { off: FeatureModule[]; notes: Partial<Record<BlockId, CardNote[]>>; settings: ProposedSetting[]; ai: boolean; link?: boolean };
+
+// A setup link's proposal (#839) as the cards' start (lib/feature-assistant/
+// apply.ts linkStart): a card says why – the reason from the link's answers
+// where they agree with the link, else "Im Link ausgeschaltet" / "Im Link
+// eingeschaltet".
+function linkProposal(t: T, config: SetupConfig): Proposed & { target: InstanceTarget } {
+  const start = linkStart(config);
+  const notes: Partial<Record<BlockId, CardNote[]>> = {};
+  for (const [m, reason] of Object.entries(start.reasons) as [FeatureModule, LinkReason][])
+    notes[m] = Array.isArray(reason)
+      ? reason.map((r) => ({ text: reasonText(t, m, r) }))
+      : [{ text: reason.on ? t("Im Link eingeschaltet", "On in the link") : t("Im Link ausgeschaltet", "Off in the link") }];
+  return { off: start.off, notes, settings: start.settings, ai: false, link: true, target: start.target };
+}
+
 // The reasons of a proposal as the cards' notes (not for the fixed blocks:
 // their card says "Immer an").
 function notesOf(t: T, proposal: Proposal): Partial<Record<BlockId, CardNote[]>> {
@@ -152,21 +184,26 @@ export type FeatureAssistantOptions = {
   // shown.
   active: boolean;
   onApplied?: () => void;
+  // A setup link's proposal (#839): starts at the proposal, pre-filled.
+  preset?: { config: SetupConfig; notes: SetupNote[] };
 };
 
-export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onApplied }: FeatureAssistantOptions) {
+export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onApplied, preset }: FeatureAssistantOptions) {
   const t = useT();
   const locale = useLocale();
   const questions = useMemo<readonly Question[]>(() => QUESTIONS.filter((q) => mode === "instance" || q.audience === "everyone"), [mode]);
   // 0 … questions.length - 1: a question; questions.length: the proposal.
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Answers>({});
-  const [off, setOff] = useState<FeatureModule[]>([]);
-  const [proposed, setProposed] = useState<{ off: FeatureModule[]; notes: Partial<Record<BlockId, CardNote[]>>; settings: Proposal["settings"]; ai: boolean } | null>(null);
+  // A setup link starts at its proposal; nothing is applied before
+  // "Übernehmen" either way.
+  const [start] = useState(() => (preset ? linkProposal(t, preset.config) : null));
+  const [index, setIndex] = useState(start ? questions.length : 0);
+  const [answers, setAnswers] = useState<Answers>(() => preset?.config.answers ?? {});
+  const [off, setOff] = useState<FeatureModule[]>(start?.off ?? []);
+  const [proposed, setProposed] = useState<Proposed | null>(start);
   const [aiText, setAiText] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
-  const [target, setTarget] = useState<InstanceTarget>("default");
+  const [target, setTarget] = useState<InstanceTarget>(start?.target ?? "default");
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [instance, setInstance] = useState<InstanceState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -330,6 +367,12 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
     return true;
   };
 
+  // The proposal as a setup link or settings file (#839): the blocks as the
+  // cards show them, the protective settings the instance would have – the
+  // ticked lines and those already in effect here (no line) – and the
+  // answers.
+  const exportConfig = (): SetupConfig => exportedConfig({ off, target, settings: proposed?.settings ?? [], checklist, confirmed, answers });
+
   const back = index > 0 ? () => setIndex((i) => i - 1) : null;
   const primary: { label: string; run: () => void | Promise<unknown>; disabled: boolean } = inProposal
     ? { label: t("Übernehmen", "Apply"), run: apply, disabled: busy || (mode === "instance" && !instance) }
@@ -358,6 +401,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
     target,
     setTarget,
     checklist,
+    exportConfig,
     confirmed,
     setConfirmed,
     instance,
@@ -542,7 +586,9 @@ function Checklist({ a }: { a: FeatureAssistantState }) {
     <fieldset className="assistant-checklist" aria-describedby={title}>
       <legend>{t("Schutz-Einstellungen", "Protective settings")}</legend>
       <p id={title} className="assistant-hint">
-        {t("Deine Antworten schlagen diese Einstellungen vor. Nur was du anhakst, wird geändert.", "Your answers propose these settings. Only what you tick is changed.")}
+        {a.proposed?.link
+          ? t("Der Link schlägt diese Einstellungen vor. Nur was du anhakst, wird geändert.", "The link proposes these settings. Only what you tick is changed.")
+          : t("Deine Antworten schlagen diese Einstellungen vor. Nur was du anhakst, wird geändert.", "Your answers propose these settings. Only what you tick is changed.")}
       </p>
       <ul>
         {a.checklist.map((item) => {
@@ -613,6 +659,134 @@ function ProposalView({ a }: { a: FeatureAssistantState }) {
       {a.mode === "instance" && <TargetChoice a={a} />}
       <FeatureCards level={view.level} off={a.off} resolved={view.resolved} onChange={a.setOff} notes={notes} disabled={a.busy || (a.mode === "instance" && !a.instance)} />
       {a.mode === "instance" && <Checklist a={a} />}
+      {a.mode === "instance" && <ProposalExport a={a} />}
+    </div>
+  );
+}
+
+// "Als Link kopieren" / "Als Einstellungsdatei herunterladen" (#839): the
+// administrator's proposal for another instance, a colleague or version
+// control. The link is shown as well (selected when copying did not work);
+// the codec loads on demand (it brings zod).
+const codec = () => import("@/lib/feature-assistant/setup-link");
+function ProposalExport({ a }: { a: FeatureAssistantState }) {
+  const t = useT();
+  const field = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [link, setLink] = useState("");
+  const [status, setStatus] = useState("");
+  // Loaded once the proposal shows, so copying stays within the click.
+  useEffect(() => {
+    void codec().catch(() => {});
+  }, []);
+  const copy = async () => {
+    const { encodeSetupConfig, setupHash } = await codec();
+    const next = `${location.origin}/${setupHash(encodeSetupConfig(a.exportConfig()))}`;
+    setLink(next);
+    const copied = await copyToClipboard(next);
+    setStatus(
+      copied
+        ? t("Link kopiert – wer ihn als Admin öffnet, sieht diesen Vorschlag zum Prüfen.", "Link copied – an administrator who opens it sees this proposal to check.")
+        : t("Kopieren ging nicht – der Link ist markiert, kopiere ihn selbst.", "Copying did not work – the link is selected, copy it yourself."),
+    );
+    if (!copied) requestAnimationFrame(() => input.current?.select());
+  };
+  const download = async () => {
+    const { setupSettingsFile } = await codec();
+    const json = JSON.stringify(setupSettingsFile(a.exportConfig()), null, 2);
+    const url = URL.createObjectURL(new Blob([json + "\n"], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `flowplan-settings-features-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus(
+      t(
+        "Einstellungsdatei gespeichert – importiere sie unter Administration → Instanz → Einstellungen exportieren / importieren.",
+        "Settings file saved – import it under Administration → Instance → Export / import settings.",
+      ),
+    );
+  };
+  return (
+    <div className="assistant-export">
+      <div className="assistant-export-buttons">
+        <button type="button" className="button compact" onClick={() => void copy()}>
+          <LinkSimple size={15} aria-hidden /> {t("Als Link kopieren", "Copy as link")}
+        </button>
+        <button type="button" className="button compact" onClick={() => void download()}>
+          <DownloadSimple size={15} aria-hidden /> {t("Als Einstellungsdatei herunterladen", "Download as settings file")}
+        </button>
+      </div>
+      <p className="assistant-hint">
+        {t(
+          "Zum Weitergeben: Link und Datei enthalten nur diesen Vorschlag, keine Geheimnisse. Geändert wird damit erst etwas, wenn eine Admin-Person ihn prüft und übernimmt.",
+          "To pass on: the link and the file hold only this proposal, no secrets. Nothing changes until an administrator checks and applies it.",
+        )}
+      </p>
+      {link && (
+        <>
+          <label className="sr-only" htmlFor={field}>
+            {t("Einrichtungslink", "Setup link")}
+          </label>
+          <input id={field} ref={input} className="assistant-export-link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+        </>
+      )}
+      <p className="assistant-hint assistant-export-status" role="status" aria-live="polite">
+        {status}
+      </p>
+    </div>
+  );
+}
+
+// The banner over a setup link's proposal (#839): where it came from and
+// what was left out.
+export function setupNoteText(t: T, note: SetupNote): string {
+  switch (note.kind) {
+    case "unknownBlock":
+      return t(`Unbekannte Funktion „${note.id}“ – ausgelassen`, `Unknown feature “${note.id}” – left out`);
+    case "fixedBlock":
+      return t(`${blockLabel(t, note.id)} ist immer an – ausgelassen`, `${blockLabel(t, note.id)} is always on – left out`);
+    case "unknownSetting":
+      return t(`Unbekannte Einstellung „${note.key}“ – ausgelassen`, `Unknown setting “${note.key}” – left out`);
+    case "unknownQuestion":
+      return t(`Unbekannte Frage „${note.id}“ – ausgelassen`, `Unknown question “${note.id}” – left out`);
+    case "unknownAnswer":
+      return t(`Unbekannte Antwort „${note.id}“ – ausgelassen`, `Unknown answer “${note.id}” – left out`);
+  }
+}
+export function setupSourceText(t: T, source: SetupConfig["source"]): string | null {
+  switch (source) {
+    case "website":
+      return t("Quelle: flowplan.org-Konfigurator", "Source: flowplan.org configurator");
+    case "mcp":
+      return t("Quelle: ein KI-Assistent über MCP", "Source: an AI assistant through MCP");
+    case "app":
+      return t("Quelle: der Funktionsassistent einer Flowplan-Instanz", "Source: the feature assistant of a Flowplan instance");
+    default:
+      return null;
+  }
+}
+export function SetupLinkBanner({ config, notes }: { config: SetupConfig; notes: SetupNote[] }) {
+  const t = useT();
+  const source = setupSourceText(t, config.source);
+  return (
+    <div className="setup-link-banner" role="note">
+      <LinkSimple size={18} aria-hidden />
+      <div>
+        <p>
+          <strong>{t("Vorschlag aus einem Link – prüfe ihn, bevor du ihn übernimmst.", "Proposal from a link – check it before you apply it.")}</strong>
+        </p>
+        {source && <p>{source}</p>}
+        <p>{t("Geändert wird erst mit „Übernehmen“, Schutz-Einstellungen nur, wenn du sie anhakst.", "Nothing changes until “Apply”, protective settings only when you tick them.")}</p>
+        {notes.length > 0 && (
+          <ul className="setup-link-notes">
+            {notes.slice(0, 8).map((note, i) => (
+              <li key={i}>{setupNoteText(t, note)}</li>
+            ))}
+            {notes.length > 8 && <li>{t(`… und ${notes.length - 8} weitere`, `… and ${notes.length - 8} more`)}</li>}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
@@ -667,7 +841,7 @@ export function FeatureAssistantActions({ a, leading, onBackOut, className = "" 
 
 // "Assistent öffnen" in Settings → Funktionen (person) and Administration →
 // Instanz (instance).
-export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose, onApplied }: Omit<FeatureAssistantOptions, "active"> & { onClose: () => void }) {
+export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose, onApplied, preset }: Omit<FeatureAssistantOptions, "active"> & { onClose: () => void }) {
   const t = useT();
   const a = useFeatureAssistant({
     mode,
@@ -675,6 +849,7 @@ export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose,
     ai,
     workspaceId,
     active: true,
+    preset,
     onApplied: () => {
       onApplied?.();
       onClose();
@@ -688,6 +863,9 @@ export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose,
       title={mode === "instance" ? t("Was braucht deine Instanz?", "What does your instance need?") : t("Was brauchst du?", "What do you need?")}
       onClose={onClose}
     >
+      {preset ? (
+        <SetupLinkBanner config={preset.config} notes={preset.notes} />
+      ) : (
       <p className="assistant-intro">
         {mode === "instance"
           ? t(
@@ -699,6 +877,7 @@ export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose,
               "A few questions, then a proposal of which features you see – with the reason for each. Hidden things are kept and one click away; nothing changes until “Apply”.",
             )}
       </p>
+      )}
       <FeatureAssistantView a={a} />
       <FeatureAssistantActions
         a={a}

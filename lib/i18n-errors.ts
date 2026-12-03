@@ -73,6 +73,10 @@ const exact: Record<string, string> = {
   "Die Zeiterfassung ist auf dieser Instanz ausgeschaltet.": "Time tracking is switched off on this instance.",
   "Veröffentlichen und öffentliche Links sind auf dieser Instanz ausgeschaltet.": "Publishing and public links are switched off on this instance.",
   "Marketplace und Block-Erweiterungen sind auf dieser Instanz ausgeschaltet.": "The marketplace and block extensions are switched off on this instance.",
+  // The MCP feature tools (#839, lib/feature-assistant/mcp-tools.ts).
+  "Gib hide, show oder useDefault an.": "Give hide, show or useDefault.",
+  "useDefault geht nur ohne hide und show.": "useDefault works only without hide and show.",
+  "Der Vorschlag ist ungültig.": "The proposal is invalid.",
   // Building blocks switched off for a workspace (lib/workspace-modules.ts, #836).
   "Lernkarten sind in diesem Arbeitsbereich ausgeschaltet.": "Flashcards are switched off in this workspace.",
   "Whiteboards sind in diesem Arbeitsbereich ausgeschaltet.": "Whiteboards are switched off in this workspace.",
@@ -1820,6 +1824,14 @@ const exact: Record<string, string> = {
   "Nicht erreichbar": "Not reachable",
 };
 const patterns: [RegExp, string][] = [
+  // The MCP feature tools (#839, lib/feature-assistant/mcp-tools.ts).
+  [/^„([\w-]+)“ ist immer an und lässt sich nicht ausblenden\.$/, "“$1” is always on and cannot be hidden."],
+  [/^„([\w-]+)“ steht bei hide und show\.$/, "“$1” is in both hide and show."],
+  [/^„([\w-]+)“ braucht „([\w-]+)“: „[\w-]+“ lässt sich nicht gleichzeitig ausblenden\.$/, "“$1” needs “$2”: “$2” cannot be hidden at the same time."],
+  [/^„([\w-]+)“ ist für die ganze Instanz ausgeschaltet – nur die Administration kann es einschalten\.$/, "“$1” is switched off for the whole instance – only an administrator can switch it on."],
+  [/^„([\w-]+)“ ist in diesem Arbeitsbereich ausgeschaltet – nur seine Eigentümer können es einschalten\.$/, "“$1” is switched off in this workspace – only its owners can switch it on."],
+  [/^Der Vorschlag ist ungültig \(Feld „(.+)“\)\.$/, "The proposal is invalid (field “$1”)."],
+  [/^Ein Vorschlag trägt nie Geheimnisse \(Feld „(.+)“\)\.$/, "A proposal never carries secrets (field “$1”)."],
   // The image library (#831): a photo larger than the person's upload limit.
   [/^Das Foto ist größer als deine Grenze für Uploads \((\d+) MB\)\.$/, "The photo is larger than your upload limit ($1 MB)."],
   // Directory groups by hand (lib/directory-groups.ts, #451).

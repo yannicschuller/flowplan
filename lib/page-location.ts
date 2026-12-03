@@ -111,6 +111,9 @@ const FORM_RETURN = /^\/forms\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[
 // The way back to a form after signing in: "/forms/<token>", or "" if the
 // value is no form token.
 export const formReturnPath = (token: unknown) => (typeof token === "string" && FORM_RETURN.test(`/forms/${token}`) ? `/forms/${token}` : "");
+// "/#setup?config=v1.…": the code's characters only (base64url; at most
+// MAX_SETUP_CODE = 2048 with the version in front).
+const SETUP_RETURN = /^\/#setup\?config=(?=.{4,2048}$)v\d{1,4}\.[A-Za-z0-9_-]+$/;
 export function loginReturnPath(value: unknown): string {
   if (value === "/#inbox") return value;
   // An invitation link for several people (#320, lib/invite-links.ts).
@@ -125,6 +128,9 @@ export function loginReturnPath(value: unknown): string {
   // A form that asks for a sign-in (app/forms/[token], #416).
   if (typeof value === "string" && FORM_RETURN.test(value)) return value;
   // Copying a publication into a workspace (components/publication-copy.tsx, #819).
+  // A setup link (#839, lib/feature-assistant/setup-link.ts): the proposal
+  // waits for the sign-in; it is only read (and checked) in the app.
+  if (typeof value === "string" && SETUP_RETURN.test(value)) return value;
   if (typeof value === "string" && /^\/share\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?copy=1$/.test(value)) return value;
   if (typeof value !== "string" || !value.startsWith("/#")) return "/";
   const target = parsePageLocation(value.slice(1));
