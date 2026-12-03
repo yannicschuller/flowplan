@@ -240,6 +240,13 @@
       "issues": [
         828
       ]
+    },
+    {
+      "de": "Formulare speichern zu einer Antwort nur noch einen Hash mit Geheimschlüssel, um Absender zu unterscheiden, statt eines einfachen Hashes der Adresse. Alte Werte werden beim Update gelöscht, außer bei Umfragen mit „eine Antwort pro Person“.",
+      "en": "Forms now store only a keyed hash to tell senders apart instead of a plain hash of the address. Old values are cleared on update, except in surveys with “one answer per person”.",
+      "issues": [
+        848
+      ]
     }
   ]
 }

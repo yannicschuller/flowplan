@@ -110,6 +110,9 @@ export function maskSubject(subject: string) {
   if (at > 0) return `${value.slice(0, Math.min(2, at))}***${value.slice(at)}`;
   return value.length > 2 ? `${value.slice(0, 2)}***` : "***";
 }
+// A keyed hash of an account id for one purpose (e.g. who answered a
+// form, #848) – like ipKey(), never the id itself.
+export const accountKey = async (purpose: string, accountId: string) => (accountId ? (await keyed(purpose, accountId)) : "");
 export const subjectHash = async (subject: string) => (subject.trim() ? (await keyed("subject", subject.trim().toLowerCase())) : "");
 
 // The country of the request, when the proxy in front says it

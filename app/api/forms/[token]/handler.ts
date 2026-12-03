@@ -16,6 +16,7 @@ import { enforceQuota } from "@/lib/instance-ops";
 import { takeAnonymousBudget } from "@/lib/anonymous-budget";
 import { enforceUserStorage } from "@/lib/user-limits";
 import { clientAddress } from "@/lib/client-address";
+import { accountKey, ipKey } from "@/lib/security-events";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { createTicket, mailTicketLink } from "@/lib/service-desk";
 import { surveyClosed } from "@/lib/survey";
@@ -102,7 +103,18 @@ async function handlePOST(
     // the daily upload budget still hold.
     const address = user ? "" : clientAddress(req.headers);
     const known = !!user || !!address;
-    const fingerprint = hash(`${token}|${user?.id || address || "?"}`);
+    // Who answered, for "one answer per person" and the hourly limit below:
+    // a keyed hash bound to the form (#848) – never the address or the
+    // account id. Answers stored before #848 carry a plain hash; it is
+    // computed here only to compare, never stored again.
+    const fingerprint = user
+      ? await accountKey(`form-answer:${token}`, user.id)
+      : address
+        ? await ipKey(`form-answer:${token}`, address)
+        : "";
+    const legacyFingerprint = known ? hash(`${token}|${user?.id || address}`) : "";
+    // An address that is no address (a broken proxy header) counts as unknown.
+    const counted = known && !!fingerprint;
     let guard: AnswerGuard | null = null;
     if (guarded) {
       guard = await checkAnonymousAnswer({
@@ -124,10 +136,10 @@ async function handlePOST(
         const total = (await one<{ n: number }>("SELECT count(*) n FROM form_submissions WHERE form_token=?", token))?.n || 0;
         const closed = surveyClosed(survey, total);
         if (closed) throw new HttpError(410, closed === "full" ? "Diese Umfrage hat genug Antworten." : "Diese Umfrage ist geschlossen.");
-        if (survey.onePerPerson && known && await one("SELECT 1 FROM form_submissions WHERE form_token=? AND fingerprint=?", token, fingerprint))
+        if (survey.onePerPerson && counted && await one("SELECT 1 FROM form_submissions WHERE form_token=? AND fingerprint IN (?,?)", token, fingerprint, legacyFingerprint))
           throw new HttpError(409, "Du hast an dieser Umfrage schon teilgenommen.");
       }
-      const count = known
+      const count = counted
         ? (await one<{ n: number }>(
             "SELECT count(*) n FROM form_submissions WHERE form_token=? AND fingerprint=? AND created_at>?",
             token,
