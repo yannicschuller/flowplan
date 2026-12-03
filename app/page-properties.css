@@ -977,3 +977,65 @@ button.page-tag:focus-visible,
   padding: 0;
   border: 0;
 }
+
+/* The type of a page property (#853): a search, the types as a list of
+   choices and, at the end, the note about the types of databases. */
+.property-type-field > span {
+  font-weight: 500;
+}
+.property-type-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px;
+  max-height: 232px;
+  overflow-y: auto;
+  font-weight: 400;
+}
+.property-type-list[hidden] {
+  display: none;
+}
+.property-type-list > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--secondary);
+  text-align: left;
+  font-size: var(--text-sm);
+}
+.property-type-list > button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.property-type-list > button.selected {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--text);
+}
+.property-type-empty {
+  margin: 0;
+  font-weight: 400;
+}
+.property-type-note {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.property-type-note p {
+  margin: 0;
+}
+/* Searched for a formula, relation or rollup: the note is the answer. */
+.property-type-note.found {
+  color: var(--text);
+  outline: 1px solid var(--blue);
+}

@@ -17,6 +17,11 @@ import { ViewSkeleton } from "./skeleton";
 import { useEditorEditable } from "./editor-editable";
 import { linkedDatabaseAccess } from "@/lib/embed-access";
 import { unresolvedThisRecord } from "@/lib/this-record";
+import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { ArrowSquareOut, Check, DotsThree, MagnifyingGlass, Trash } from "@phosphor-icons/react";
+import { safeCollisionPadding } from "./safe-area";
+import { registerLinkedDatabase } from "./linked-database-registry";
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), {
   ssr: false,
   loading: () => <ViewSkeleton />,
@@ -44,6 +49,7 @@ function LinkedDatabaseView({
   extension,
   deleteNode,
   editor,
+  updateAttributes,
 }: NodeViewProps) {
   const t = useT();
   const context = () =>
@@ -53,6 +59,20 @@ function LinkedDatabaseView({
     block = String(node.attrs.id);
   const [data, setData] = useState<LinkedData | null>(null),
     [error, setError] = useState("");
+  // Block options (#852): compact (no header, no toolbar) and full width.
+  const { compact, fullWidth } = linkedBlockOptions(node.attrs);
+  // "Suchen" from the block menu or the handle of a compact block: each
+  // request opens (and focuses) the view's search field.
+  const [searchRequest, setSearchRequest] = useState(0);
+  const searching = useRef(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = wrapper.current;
+    if (!el) return;
+    const ask = () => setSearchRequest((n) => n + 1);
+    el.addEventListener(LINKED_SEARCH_EVENT, ask);
+    return () => el.removeEventListener(LINKED_SEARCH_EVENT, ask);
+  }, []);
   // Reading mode makes the whole embed read-only (issue #67).
   const editorEditable = useEditorEditable(editor);
   const access = data
@@ -102,6 +122,14 @@ function LinkedDatabaseView({
       window.removeEventListener("focus", load);
     };
   }, [host, hostRow, block]);
+  // Shown in the page: its "+ Eigenschaft" can offer this database's
+  // properties for formulas, relations and rollups (#853).
+  const sourceId = data?.page.id,
+    sourceTitle = data?.page.title;
+  useEffect(() => {
+    if (!sourceId) return;
+    return registerLinkedDatabase({ block, host, hostRow, source: sourceId, title: sourceTitle || "" });
+  }, [block, host, hostRow, sourceId, sourceTitle]);
   async function mutate(mutation: Record<string, unknown>) {
     if (!data) throw new Error(t("Datenquelle wird geladen.", "Loading data source."));
     if (lockedRef.current)
@@ -133,13 +161,77 @@ function LinkedDatabaseView({
     }
   }
   const current = context();
+  const sourceLink = data ? `/#page=${data.page.id}` : undefined;
   return (
     <NodeViewWrapper
-      className={`linked-database${access?.reading ? " reading" : ""}`}
+      ref={wrapper}
+      className={`linked-database${access?.reading ? " reading" : ""}${compact ? " compact" : ""}${fullWidth ? " full-width" : ""}`}
       data-linked-view={block}
       data-reading={access?.reading ? "" : undefined}
       contentEditable={false}
     >
+      {/* Compact (#852): no header; editors reach the options through a
+          small handle that shows on hover and on keyboard focus. */}
+      {compact && editorEditable && (
+        <Dropdown.Root modal={false}>
+          <Dropdown.Trigger asChild>
+            <button
+              type="button"
+              className="icon-button linked-database-handle"
+              aria-label={t("Optionen der verknüpften Datenbank", "Linked database options")}
+              title={t("Optionen der verknüpften Datenbank", "Linked database options")}
+            >
+              <DotsThree size={18} weight="bold" aria-hidden />
+            </button>
+          </Dropdown.Trigger>
+          <Dropdown.Portal>
+            <Dropdown.Content
+              collisionPadding={safeCollisionPadding()}
+              className="dropdown"
+              align="end"
+              sideOffset={4}
+              onCloseAutoFocus={(e) => {
+                // "Suchen": the focus stays in the search field.
+                if (!searching.current) return;
+                searching.current = false;
+                e.preventDefault();
+              }}
+            >
+              <Dropdown.Item
+                className="dropdown-item"
+                onSelect={() => {
+                  searching.current = true;
+                  setSearchRequest((n) => n + 1);
+                }}
+              >
+                <MagnifyingGlass size={15} aria-hidden />
+                {t("Suchen", "Search")}
+              </Dropdown.Item>
+              {sourceLink && (
+                <Dropdown.Item className="dropdown-item" onSelect={() => (location.hash = sourceLink.slice(2))}>
+                  <ArrowSquareOut size={15} aria-hidden />
+                  {t("Datenquelle öffnen", "Open data source")}
+                </Dropdown.Item>
+              )}
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.CheckboxItem className="dropdown-item" checked onCheckedChange={() => updateAttributes({ compact: false })}>
+                <Check size={15} aria-hidden />
+                {t("Kompakt", "Compact")}
+              </Dropdown.CheckboxItem>
+              <Dropdown.CheckboxItem className="dropdown-item" checked={fullWidth} onCheckedChange={(on) => updateAttributes({ fullWidth: on === true })}>
+                <Check size={15} aria-hidden className={fullWidth ? undefined : "invisible-check"} />
+                {t("Volle Breite", "Full width")}
+              </Dropdown.CheckboxItem>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item className="dropdown-item danger" onSelect={deleteNode}>
+                <Trash size={15} aria-hidden />
+                {t("Entfernen", "Remove")}
+              </Dropdown.Item>
+            </Dropdown.Content>
+          </Dropdown.Portal>
+        </Dropdown.Root>
+      )}
+      {!compact && (
       <header className="linked-database-header">
         <span>{t("Verknüpfte Datenbank", "Linked database")}</span>
         {data && (
@@ -164,6 +256,7 @@ function LinkedDatabaseView({
           </button>
         )}
       </header>
+      )}
       {error && (
         <div className="linked-database-error" role="status">
           {error}
@@ -195,6 +288,8 @@ function LinkedDatabaseView({
             editable={access.editable}
             viewEditable={access.viewEditable}
             allowFieldChanges={false}
+            compact={compact}
+            searchRequest={searchRequest}
             mutate={mutate}
             onRefresh={load}
             onError={setError}
@@ -212,6 +307,14 @@ export function linkedDatabaseNode(context: () => LinkedEditorContext) {
     addNodeView() {
       return ReactNodeViewRenderer(LinkedDatabaseView, {
         stopEvent: () => true,
+        // On the block's outer element (a direct child of the editor for a
+        // block at the top level): "Volle Breite" leaves the text column
+        // there (app/globals.css). Always both values – the renderer only
+        // sets attributes, it never removes one.
+        attrs: ({ node }) => {
+          const options = linkedBlockOptions(node.attrs);
+          return { "data-full-width": String(options.fullWidth), "data-compact": String(options.compact) };
+        },
       });
     },
   });

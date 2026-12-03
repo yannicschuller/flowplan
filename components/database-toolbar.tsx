@@ -657,9 +657,25 @@ function PropertiesChipBody({
 }
 
 // Search within the view: a chip that turns into the search field.
-function SearchChip({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
+// `startOpen`: shown as the field right away and focused, `onFold` when it
+// folds back (a compact linked database's search, #852).
+export function SearchChip({
+  query,
+  onQuery,
+  startOpen = false,
+  onFold,
+}: {
+  query: string;
+  onQuery: (query: string) => void;
+  startOpen?: boolean;
+  onFold?: () => void;
+}) {
   const t = useT();
-  const [open, setOpen] = useState(!!query);
+  const [open, setOpen] = useState(!!query || startOpen);
+  const fold = () => {
+    setOpen(false);
+    onFold?.();
+  };
   const input = useRef<HTMLInputElement>(null);
   const expanded = open || !!query;
   useEffect(() => {
@@ -683,7 +699,7 @@ function SearchChip({ query, onQuery }: { query: string; onQuery: (query: string
       foldAfterPress.current = false;
       // After the click that belongs to this press.
       setTimeout(() => {
-        if (document.activeElement !== input.current && !input.current?.value) setOpen(false);
+        if (document.activeElement !== input.current && !input.current?.value) fold();
       });
     };
     document.addEventListener("pointerdown", down, true);
@@ -714,13 +730,13 @@ function SearchChip({ query, onQuery }: { query: string; onQuery: (query: string
         onBlur={() => {
           if (query) return;
           if (pressing.current) foldAfterPress.current = true;
-          else setOpen(false);
+          else fold();
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
             onQuery("");
-            setOpen(false);
+            fold();
           }
         }}
       />
@@ -730,7 +746,7 @@ function SearchChip({ query, onQuery }: { query: string; onQuery: (query: string
         aria-label={t("Suche leeren", "Clear search")}
         onClick={() => {
           onQuery("");
-          setOpen(false);
+          fold();
         }}
       >
         <X size={13} />
