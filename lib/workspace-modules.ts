@@ -132,6 +132,7 @@ export async function setWorkspaceModules(user: Identity, input: unknown) {
   const next = withDependents(b.off);
   await run("UPDATE workspaces SET modules_off=?,modules_off_by=? WHERE id=?", next.length ? JSON.stringify(next) : null, user.id, b.workspaceId);
   const change = modulesOffChange(before, next);
-  if (change) await audit(user.id, "workspace.modules", b.workspaceId, change);
+  // Besides the command's own entry: what changed (like admin.modulesOff).
+  if (change) await audit(user.id, "workspace.modulesOff", b.workspaceId, change);
   return { workspaceOff: next, workspaceOffBy: user.name };
 }
