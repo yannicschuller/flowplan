@@ -34,7 +34,7 @@ test("create a sub-space, its overview, own access and the settings", async ({ p
   await page.goto("/#home");
   if (mobile) await page.locator("button.mobile-menu").first().click();
   const section = page.locator(`[data-space-id="${f.spaceId}"]`);
-  await section.getByRole("button", { name: "Unterbereich hinzufügen" }).click();
+  await section.getByRole("treeitem", { name: "Unterbereich hinzufügen" }).click();
   const dialog = page.getByRole("dialog", { name: "Unterbereich hinzufügen" });
   await expect(dialog).toContainText(`In ${f.name}`, { timeout: 30_000 });
   await dialog.getByRole("textbox", { name: "Name" }).fill("Handbuch");

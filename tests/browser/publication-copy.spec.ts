@@ -40,7 +40,7 @@ test("published pages show metadata and can be copied into a workspace", async (
     guest.getByRole("link", { name: "Anmelden, um zu kopieren" }),
   ).toHaveAttribute(
     "href",
-    `/api/auth/login?returnTo=${encodeURIComponent(`/share/${token}`)}`,
+    `/api/auth/login?returnTo=${encodeURIComponent(`/share/${token}?copy=1`)}`,
   );
   await anonymous.close();
 

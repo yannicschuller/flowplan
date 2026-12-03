@@ -67,7 +67,7 @@ test("PDF viewer: internal links jump, external links ask, the contents list jum
   await expect(question).toBeVisible();
   const open = question.getByRole("link", { name: "Öffnen" });
   await expect(open).toHaveAttribute("href", "https://example.com/hilfe");
-  await expect(open).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(open).toHaveAttribute("rel", "noopener noreferrer nofollow");
   await expect(open).toHaveAttribute("target", "_blank");
   await expect(question.getByRole("button", { name: "Abbrechen" })).toBeFocused();
   // Escape cancels the question, the viewer stays.
@@ -150,7 +150,7 @@ test("notebook from a PDF: the outline becomes its contents, links jump to the s
   await page.locator(".notebook-scroll").evaluate((el) => el.scrollTo({ top: 0 }));
   await links.getByRole("button", { name: "Link öffnen: example.com" }).click();
   const question = page.getByRole("alertdialog", { name: "Link öffnen: example.com?" });
-  await expect(question.getByRole("link", { name: "Öffnen" })).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(question.getByRole("link", { name: "Öffnen" })).toHaveAttribute("rel", "noopener noreferrer nofollow");
   await question.getByRole("button", { name: "Abbrechen" }).click();
   await expect(question).toHaveCount(0);
   expect(errors).toEqual([]);
