@@ -21,6 +21,7 @@ import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-opti
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowSquareOut, Check, DotsThree, MagnifyingGlass, Trash } from "@phosphor-icons/react";
 import { safeCollisionPadding } from "./safe-area";
+import { registerLinkedDatabase } from "./linked-database-registry";
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), {
   ssr: false,
   loading: () => <ViewSkeleton />,
@@ -121,6 +122,14 @@ function LinkedDatabaseView({
       window.removeEventListener("focus", load);
     };
   }, [host, hostRow, block]);
+  // Shown in the page: its "+ Eigenschaft" can offer this database's
+  // properties for formulas, relations and rollups (#853).
+  const sourceId = data?.page.id,
+    sourceTitle = data?.page.title;
+  useEffect(() => {
+    if (!sourceId) return;
+    return registerLinkedDatabase({ block, host, hostRow, source: sourceId, title: sourceTitle || "" });
+  }, [block, host, hostRow, sourceId, sourceTitle]);
   async function mutate(mutation: Record<string, unknown>) {
     if (!data) throw new Error(t("Datenquelle wird geladen.", "Loading data source."));
     if (lockedRef.current)

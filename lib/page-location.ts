@@ -18,15 +18,19 @@ export type PageLocation = {
   // A book or chapter of a library opened in the editor to change its own
   // text ("&edit=1"), not as its overview (#329, lib/library.ts). Only alone.
   edit?: boolean;
+  // A database opened with its properties dialog ("&properties=1", #853:
+  // from a page's "+ Eigenschaft", where formulas, relations and rollups
+  // are not offered). Only alone; the database removes it once open.
+  properties?: boolean;
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parsePageLocation(hash: string): PageLocation | null {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   if (
-    [...params.keys()].some((key) => !["page", "row", "thread", "item", "block", "full", "view", "study", "edit"].includes(key))
+    [...params.keys()].some((key) => !["page", "row", "thread", "item", "block", "full", "view", "study", "edit", "properties"].includes(key))
   )
     return null;
-  if (["page", "row", "thread", "item", "block", "full", "view", "study", "edit"].some((key) => params.getAll(key).length > 1))
+  if (["page", "row", "thread", "item", "block", "full", "view", "study", "edit", "properties"].some((key) => params.getAll(key).length > 1))
     return null;
   const pageId = params.get("page"),
     rowId = params.get("row"),
@@ -36,7 +40,8 @@ export function parsePageLocation(hash: string): PageLocation | null {
     full = params.get("full"),
     viewId = params.get("view"),
     study = params.get("study"),
-    edit = params.get("edit");
+    edit = params.get("edit"),
+    properties = params.get("properties");
   if (
     !pageId ||
     !uuid.test(pageId) ||
@@ -47,7 +52,8 @@ export function parsePageLocation(hash: string): PageLocation | null {
     (full !== null && (full !== "1" || rowId === null)) ||
     (viewId !== null && (!/^[\w-]{1,64}$/.test(viewId) || rowId !== null)) ||
     (study !== null && (study !== "1" || viewId === null)) ||
-    (edit !== null && (edit !== "1" || [rowId, threadId, itemId, blockId, viewId].some((v) => v !== null)))
+    (edit !== null && (edit !== "1" || [rowId, threadId, itemId, blockId, viewId].some((v) => v !== null))) ||
+    (properties !== null && (properties !== "1" || [rowId, threadId, itemId, blockId, viewId, edit].some((v) => v !== null)))
   )
     return null;
   return {
@@ -60,6 +66,7 @@ export function parsePageLocation(hash: string): PageLocation | null {
     ...(viewId ? { viewId } : {}),
     ...(study ? { study: true } : {}),
     ...(edit ? { edit: true } : {}),
+    ...(properties ? { properties: true } : {}),
   };
 }
 export function pageLocationHash(target: PageLocation): string {
@@ -74,6 +81,7 @@ export function pageLocationHash(target: PageLocation): string {
     if (target.study) params.set("study", "1");
   }
   if (target.edit && [...params].length === 1) params.set("edit", "1");
+  if (target.properties && [...params].length === 1) params.set("properties", "1");
   const hash = `#${params}`;
   return parsePageLocation(hash) ? hash : "#inbox";
 }

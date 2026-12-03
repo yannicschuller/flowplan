@@ -694,10 +694,26 @@ function DatabaseViewBody({
   const viewsRef = useRef(data.database.views);
   viewsRef.current = data.database.views;
   const [studyRequest, setStudyRequest] = useState<string | null>(null);
+  // "&properties=1" (#853, from a page's "+ Eigenschaft"): the dialog for a
+  // new property where properties may be changed, else the view's settings
+  // with the list of properties. The parameter then leaves the address.
+  const openPropertiesRef = useRef(() => {});
+  openPropertiesRef.current = () => {
+    if (editable && allowFieldChanges) {
+      setFieldVersion(data.database.version);
+      setFieldError("");
+      setFieldDraft({ id: crypto.randomUUID(), name: "", type: "text" });
+      setNewField(true);
+    } else setConfig(true);
+  };
   useEffect(() => {
     if (!routeNavigation) return;
     const navigate = () => {
       const target = parsePageLocation(location.hash);
+      if (target?.pageId === page.id && target.properties) {
+        window.history.replaceState(null, "", `${location.pathname}${location.search}${pageLocationHash({ pageId: page.id })}`);
+        openPropertiesRef.current();
+      }
       if (target?.pageId === page.id && target.viewId) {
         const views = viewsRef.current;
         const wanted = views.find((v) => v.id === target.viewId);
@@ -4176,6 +4192,7 @@ function DatabaseViewBody({
                 {t("Neu", "New")}
               </button>{" "}
               <DatabaseTools
+                onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
                 page={page}
                 database={data.database}
                 members={members}

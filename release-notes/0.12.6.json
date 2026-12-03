@@ -220,6 +220,13 @@
       "issues": [
         847
       ]
+    },
+    {
+      "de": "Formeln finden: Sucht man bei „+ Eigenschaft“ einer Seite nach Formel, Relation oder Rollup, erklärt ein Hinweis, dass das Eigenschaften von Datenbanken sind – mit Link zur Anleitung und Knopf zur verknüpften Datenbank. In Datenbanken legt „⋯ → Eigenschaft hinzufügen …“ in jeder Ansicht eine an.",
+      "en": "Finding formulas: searching a page's “+ Property” types for formula, relation or rollup explains that these are properties of databases – with a link to the docs and a button to the linked database. In databases, “⋯ → Add property …” adds one in every view.",
+      "issues": [
+        853
+      ]
     }
   ],
   "fixes": [
