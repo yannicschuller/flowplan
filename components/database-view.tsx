@@ -147,7 +147,7 @@ import {
 } from "@/lib/database-filters";
 import RowDocument from "./row-document";
 import { useAi, useAiAvailability, useAiBlockedHint, useAiRoute } from "./ai-context";
-import { moduleShownIn, VIEW_MODULE } from "@/lib/feature-modules";
+import { FIELD_MODULE, moduleShownIn, VIEW_MODULE } from "@/lib/feature-modules";
 import { moduleOffHere, useHiddenModules } from "@/lib/feature-modules-client";
 import type { AiSummaryTarget } from "./ai-summary";
 import { UnlinkedMentions } from "./unlinked-mentions";
@@ -6055,7 +6055,8 @@ function DatabaseViewBody({
                 )
               }
             >
-              {Object.entries(fieldNames).map(([k, n]) => (
+              {/* A type of a hidden block (time tracking, #836) only for the field that has it. */}
+              {Object.entries(fieldNames).filter(([k]) => k === fieldDraft.type || moduleShownIn(hiddenModules, FIELD_MODULE[k])).map(([k, n]) => (
                 <option
                   key={k}
                   value={k}

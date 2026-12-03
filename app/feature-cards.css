@@ -131,7 +131,7 @@
   color: var(--secondary);
   font-size: var(--text-sm-plus);
 }
-.hidden-feature-hint .button {
+.hidden-feature-hint .text-button {
   margin-left: auto;
 }
 @media (max-width: 640px) {

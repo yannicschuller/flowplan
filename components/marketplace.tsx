@@ -44,6 +44,8 @@ import {
 } from "@/lib/marketplace-handover";
 import { armDesktopMarketplace, marketplacePublishWay, nativeSaveFile } from "@/lib/native-app";
 import type { MarketplaceClientConfig } from "@/lib/marketplace-config";
+import { moduleShownIn } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
 import type { Bootstrap } from "@/lib/types";
 
 // The configuration of the open app (set by MarketplaceReceiver), for the
@@ -80,6 +82,9 @@ function useInstanceOrigin() {
 // A plain link to the marketplace (new tab); nothing when it is off.
 export function MarketplaceLink({ config, path, className, children }: { config?: MarketplaceClientConfig | null; path?: string; className?: string; children: React.ReactNode }) {
   const href = browseAddress(config, useInstanceOrigin(), path);
+  // Hidden with the marketplace block (#836).
+  const shown = moduleShownIn(useHiddenModules(), "marketplace");
+  if (!shown) return null;
   if (!href) return null;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
@@ -136,7 +141,8 @@ type Sending = { step: "idle" } | { step: "building" } | { step: "waiting" } | {
 export function PublishButton({ config, source, className = "button compact", label }: { config?: MarketplaceClientConfig | null; source: PublishSource; className?: string; label?: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
-  if (!config) return null;
+  const shown = moduleShownIn(useHiddenModules(), "marketplace");
+  if (!config || !shown) return null;
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>

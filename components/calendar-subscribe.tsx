@@ -5,11 +5,19 @@ import { CalendarPlus, Copy } from "@phosphor-icons/react";
 import { Modal, api } from "./ui";
 import { canInstallProfile, installProfile } from "./caldav-profile";
 import { copyRefusedText, copyToClipboard } from "./clipboard-fallback";
+import { moduleShownIn } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
 
 // "Abonnieren": a personal secret link for Apple, Google or Outlook
 // calendars (lib/calendar-feed.ts). The link is shown once; a new one
 // replaces it, "Abo beenden" stops it.
-export function CalendarSubscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
+// Hidden with the calendar block (#836, lib/feature-blocks.ts).
+export function CalendarSubscribe(props: { pageId: string; viewId: string }) {
+  const hidden = useHiddenModules();
+  return moduleShownIn(hidden, "calendar") ? <Subscribe {...props} /> : null;
+}
+
+function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false),
     [active, setActive] = useState(false),

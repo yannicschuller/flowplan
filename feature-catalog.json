@@ -1,0 +1,1716 @@
+{
+  "format": "flowplan-feature-catalog",
+  "version": 1,
+  "since": "0.12.6",
+  "locales": [
+    "de",
+    "en",
+    "fr",
+    "pl",
+    "pt",
+    "zh",
+    "ru"
+  ],
+  "levels": [
+    "instance",
+    "workspace",
+    "person"
+  ],
+  "groups": [
+    {
+      "id": "writing",
+      "title": {
+        "de": "Schreiben",
+        "en": "Writing",
+        "fr": "Écrire",
+        "pl": "Pisanie",
+        "pt": "Escrever",
+        "zh": "书写",
+        "ru": "Письмо"
+      },
+      "description": {
+        "de": "Seiten, Handschrift, PDFs und Zeichnungen.",
+        "en": "Pages, handwriting, PDFs and drawings.",
+        "fr": "Pages, écriture manuscrite, PDF et dessins.",
+        "pl": "Strony, pismo odręczne, PDF-y i rysunki.",
+        "pt": "Páginas, escrita à mão, PDFs e desenhos.",
+        "zh": "页面、手写、PDF 和绘图。",
+        "ru": "Страницы, рукописный ввод, PDF и рисунки."
+      }
+    },
+    {
+      "id": "organising",
+      "title": {
+        "de": "Ordnen",
+        "en": "Organising",
+        "fr": "Organiser",
+        "pl": "Porządkowanie",
+        "pt": "Organizar",
+        "zh": "整理",
+        "ru": "Упорядочивание"
+      },
+      "description": {
+        "de": "Datenbanken, ihre Ansichten und was daraus entsteht.",
+        "en": "Databases, their views and what grows from them.",
+        "fr": "Les bases de données, leurs vues et ce qui en découle.",
+        "pl": "Bazy danych, ich widoki i to, co z nich wyrasta.",
+        "pt": "Bases de dados, as suas vistas e o que nasce delas.",
+        "zh": "数据库、它们的视图以及由此衍生的内容。",
+        "ru": "Базы данных, их представления и то, что из них вырастает."
+      }
+    },
+    {
+      "id": "planning",
+      "title": {
+        "de": "Planen & Team",
+        "en": "Planning & team",
+        "fr": "Planification et équipe",
+        "pl": "Planowanie i zespół",
+        "pt": "Planeamento e equipa",
+        "zh": "规划与团队",
+        "ru": "Планирование и команда"
+      },
+      "description": {
+        "de": "Aufgaben, Termine, Besprechungen und Zusammenarbeit.",
+        "en": "Tasks, dates, meetings and working together.",
+        "fr": "Tâches, rendez-vous, réunions et travail en commun.",
+        "pl": "Zadania, terminy, spotkania i współpraca.",
+        "pt": "Tarefas, datas, reuniões e trabalho em conjunto.",
+        "zh": "任务、日程、会议与协作。",
+        "ru": "Задачи, даты, встречи и совместная работа."
+      }
+    },
+    {
+      "id": "learning",
+      "title": {
+        "de": "Lernen",
+        "en": "Learning",
+        "fr": "Apprentissage",
+        "pl": "Nauka",
+        "pt": "Em aprendizagem",
+        "zh": "学习中",
+        "ru": "На этапе изучения"
+      },
+      "description": {
+        "de": "Wiederholen mit Lernkarten.",
+        "en": "Revising with flashcards.",
+        "fr": "Réviser avec des cartes mémoire.",
+        "pl": "Powtórki z fiszkami.",
+        "pt": "Rever com cartões de memorização.",
+        "zh": "用抽认卡复习。",
+        "ru": "Повторение с карточками."
+      }
+    },
+    {
+      "id": "sharing",
+      "title": {
+        "de": "Teilen & Erweitern",
+        "en": "Sharing & extending",
+        "fr": "Partager et étendre",
+        "pl": "Udostępnianie i rozszerzanie",
+        "pt": "Partilhar e expandir",
+        "zh": "分享与扩展",
+        "ru": "Публикация и расширение"
+      },
+      "description": {
+        "de": "Veröffentlichen, automatisieren, erweitern und KI.",
+        "en": "Publishing, automating, extending and AI.",
+        "fr": "Publier, automatiser, étendre et l’IA.",
+        "pl": "Publikowanie, automatyzacja, rozszerzenia i AI.",
+        "pt": "Publicar, automatizar, expandir e IA.",
+        "zh": "发布、自动化、扩展和 AI。",
+        "ru": "Публикация, автоматизация, расширения и ИИ."
+      }
+    }
+  ],
+  "blocks": [
+    {
+      "id": "documents",
+      "group": "writing",
+      "fixed": true,
+      "icon": "FileText",
+      "requires": [],
+      "label": {
+        "de": "Dokumente",
+        "en": "Documents",
+        "fr": "Documents",
+        "pl": "Dokumenty",
+        "pt": "Documentos",
+        "zh": "文档",
+        "ru": "Документы"
+      },
+      "description": {
+        "de": "Seiten mit Text, Listen, Tabellen, Bildern und Dateien – immer dabei.",
+        "en": "Pages with text, lists, tables, images and files – always there.",
+        "fr": "Des pages avec texte, listes, tableaux, images et fichiers – toujours là.",
+        "pl": "Strony z tekstem, listami, tabelami, obrazami i plikami – zawsze dostępne.",
+        "pt": "Páginas com texto, listas, tabelas, imagens e ficheiros – sempre disponíveis.",
+        "zh": "包含文字、列表、表格、图片和文件的页面 – 始终可用。",
+        "ru": "Страницы с текстом, списками, таблицами, изображениями и файлами – всегда доступны."
+      },
+      "media": {
+        "still": "/features/documents.webp",
+        "video": "/features/documents.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "notebooks",
+      "group": "writing",
+      "fixed": false,
+      "icon": "Notebook",
+      "requires": [],
+      "label": {
+        "de": "Notizbücher & Handschrift",
+        "en": "Notebooks & handwriting",
+        "fr": "Carnets et écriture manuscrite",
+        "pl": "Notatniki i pismo odręczne",
+        "pt": "Cadernos e escrita à mão",
+        "zh": "笔记本与手写",
+        "ru": "Блокноты и рукописный ввод"
+      },
+      "description": {
+        "de": "Mit Stift auf Papiervorlagen schreiben, Seiten ordnen und Handschrift erkennen.",
+        "en": "Write with a pen on paper templates, arrange sheets and recognise handwriting.",
+        "fr": "Écrire au stylet sur des modèles de papier, organiser les feuilles et reconnaître l’écriture.",
+        "pl": "Pisz rysikiem na szablonach papieru, układaj kartki i rozpoznawaj pismo odręczne.",
+        "pt": "Escrever com caneta em modelos de papel, organizar folhas e reconhecer a escrita à mão.",
+        "zh": "用笔在纸张模板上书写、整理页面并识别手写。",
+        "ru": "Пишите стилусом на шаблонах бумаги, упорядочивайте листы и распознавайте почерк."
+      },
+      "content": {
+        "one": {
+          "de": "Notizbuch",
+          "en": "notebook",
+          "fr": "carnet",
+          "pl": "notatnik",
+          "pt": "caderno",
+          "zh": "个笔记本",
+          "ru": "блокнот"
+        },
+        "other": {
+          "de": "Notizbücher",
+          "en": "notebooks",
+          "fr": "carnets",
+          "pl": "notatników",
+          "pt": "cadernos",
+          "zh": "个笔记本",
+          "ru": "блокнотов"
+        }
+      },
+      "media": {
+        "still": "/features/notebooks.webp",
+        "video": "/features/notebooks.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "pdf",
+      "group": "writing",
+      "fixed": false,
+      "icon": "FilePdf",
+      "requires": [],
+      "label": {
+        "de": "PDF-Anmerkungen",
+        "en": "PDF annotation",
+        "fr": "Annotation de PDF",
+        "pl": "Adnotacje PDF",
+        "pt": "Anotação de PDF",
+        "zh": "PDF 批注",
+        "ru": "Пометки в PDF"
+      },
+      "description": {
+        "de": "In PDFs zeichnen, markieren und Notizen schreiben; das PDF selbst bleibt unverändert.",
+        "en": "Draw, highlight and write notes on PDFs; the PDF itself stays unchanged.",
+        "fr": "Dessiner, surligner et écrire des notes sur des PDF ; le PDF lui-même reste inchangé.",
+        "pl": "Rysuj, zaznaczaj i pisz notatki na PDF-ach; sam PDF pozostaje bez zmian.",
+        "pt": "Desenhar, destacar e escrever notas em PDFs; o próprio PDF fica inalterado.",
+        "zh": "在 PDF 上绘画、标记和写笔记；PDF 本身保持不变。",
+        "ru": "Рисуйте, выделяйте и пишите заметки в PDF; сам PDF не меняется."
+      },
+      "content": {
+        "one": {
+          "de": "PDF mit Anmerkungen",
+          "en": "annotated PDF",
+          "fr": "PDF annoté",
+          "pl": "PDF z adnotacjami",
+          "pt": "PDF anotado",
+          "zh": "带批注的 PDF",
+          "ru": "PDF с пометками"
+        },
+        "other": {
+          "de": "PDFs mit Anmerkungen",
+          "en": "annotated PDFs",
+          "fr": "PDF annotés",
+          "pl": "PDF-y z adnotacjami",
+          "pt": "PDFs anotados",
+          "zh": "带批注的 PDF",
+          "ru": "PDF с пометками"
+        }
+      },
+      "media": {
+        "still": "/features/pdf.webp",
+        "video": "/features/pdf.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "whiteboards",
+      "group": "writing",
+      "fixed": false,
+      "icon": "ChalkboardSimple",
+      "requires": [],
+      "label": {
+        "de": "Whiteboards",
+        "en": "Whiteboards",
+        "fr": "Tableaux blancs",
+        "pl": "Tablice",
+        "pt": "Quadros brancos",
+        "zh": "白板",
+        "ru": "Интерактивные доски"
+      },
+      "description": {
+        "de": "Eine unendliche Fläche für Notizzettel, Formen, Pfeile und Workshops.",
+        "en": "An endless canvas for sticky notes, shapes, arrows and workshops.",
+        "fr": "Une toile infinie pour les notes adhésives, les formes, les flèches et les ateliers.",
+        "pl": "Nieskończone płótno na karteczki, kształty, strzałki i warsztaty.",
+        "pt": "Uma tela infinita para notas adesivas, formas, setas e workshops.",
+        "zh": "一块无限画布，用于便签、形状、箭头和工作坊。",
+        "ru": "Бесконечный холст для стикеров, фигур, стрелок и воркшопов."
+      },
+      "content": {
+        "one": {
+          "de": "Whiteboard",
+          "en": "whiteboard",
+          "fr": "tableau blanc",
+          "pl": "tablica",
+          "pt": "quadro branco",
+          "zh": "个白板",
+          "ru": "доска"
+        },
+        "other": {
+          "de": "Whiteboards",
+          "en": "whiteboards",
+          "fr": "tableaux blancs",
+          "pl": "tablic",
+          "pt": "quadros brancos",
+          "zh": "个白板",
+          "ru": "досок"
+        }
+      },
+      "media": {
+        "still": "/features/whiteboards.webp",
+        "video": "/features/whiteboards.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "drawio",
+      "group": "writing",
+      "fixed": false,
+      "icon": "TreeStructure",
+      "requires": [],
+      "label": {
+        "de": "draw.io-Diagramme",
+        "en": "draw.io diagrams",
+        "fr": "Diagrammes draw.io",
+        "pl": "Diagramy draw.io",
+        "pt": "Diagramas draw.io",
+        "zh": "draw.io 图表",
+        "ru": "Диаграммы draw.io"
+      },
+      "description": {
+        "de": "Ablaufpläne und Netzwerkdiagramme mit draw.io direkt in der Seite.",
+        "en": "Flowcharts and network diagrams with draw.io right in the page.",
+        "fr": "Organigrammes et schémas réseau avec draw.io directement dans la page.",
+        "pl": "Schematy blokowe i diagramy sieci z draw.io bezpośrednio na stronie.",
+        "pt": "Fluxogramas e diagramas de rede com draw.io diretamente na página.",
+        "zh": "在页面中直接用 draw.io 绘制流程图和网络图。",
+        "ru": "Блок-схемы и сетевые диаграммы с draw.io прямо на странице."
+      },
+      "media": {
+        "still": "/features/drawio.webp",
+        "video": "/features/drawio.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "databases",
+      "group": "organising",
+      "fixed": true,
+      "icon": "Table",
+      "requires": [],
+      "label": {
+        "de": "Datenbanken",
+        "en": "Databases",
+        "fr": "Bases de données",
+        "pl": "Bazy danych",
+        "pt": "Bases de dados",
+        "zh": "数据库",
+        "ru": "Базы данных"
+      },
+      "description": {
+        "de": "Einträge mit Eigenschaften als Tabelle oder Liste – immer dabei.",
+        "en": "Records with properties as a table or list – always there.",
+        "fr": "Des entrées avec des propriétés, en tableau ou en liste – toujours là.",
+        "pl": "Wpisy z właściwościami jako tabela lub lista – zawsze dostępne.",
+        "pt": "Registos com propriedades em tabela ou lista – sempre disponíveis.",
+        "zh": "带属性的记录，以表格或列表显示 – 始终可用。",
+        "ru": "Записи со свойствами в виде таблицы или списка – всегда доступны."
+      },
+      "media": {
+        "still": "/features/databases.webp",
+        "video": "/features/databases.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "views",
+      "group": "organising",
+      "fixed": false,
+      "icon": "Kanban",
+      "requires": [
+        "databases"
+      ],
+      "label": {
+        "de": "Weitere Ansichten",
+        "en": "More views",
+        "fr": "Autres vues",
+        "pl": "Więcej widoków",
+        "pt": "Mais vistas",
+        "zh": "更多视图",
+        "ru": "Другие представления"
+      },
+      "description": {
+        "de": "Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints für Datenbanken.",
+        "en": "Board, calendar, timeline, gallery, chart, feed and sprints for databases.",
+        "fr": "Tableau, calendrier, chronologie, galerie, graphique, fil et sprints pour les bases de données.",
+        "pl": "Tablica, kalendarz, oś czasu, galeria, wykres, kanał i sprinty dla baz danych.",
+        "pt": "Quadro, calendário, cronologia, galeria, gráfico, feed e sprints para bases de dados.",
+        "zh": "数据库的看板、日历、时间线、画廊、图表、动态和冲刺视图。",
+        "ru": "Доска, календарь, временная шкала, галерея, диаграмма, лента и спринты для баз данных."
+      },
+      "content": {
+        "one": {
+          "de": "Datenbank mit weiteren Ansichten",
+          "en": "database with more views",
+          "fr": "base de données avec d’autres vues",
+          "pl": "baza danych z dodatkowymi widokami",
+          "pt": "base de dados com mais vistas",
+          "zh": "个带更多视图的数据库",
+          "ru": "база данных с дополнительными представлениями"
+        },
+        "other": {
+          "de": "Datenbanken mit weiteren Ansichten",
+          "en": "databases with more views",
+          "fr": "bases de données avec d’autres vues",
+          "pl": "baz danych z dodatkowymi widokami",
+          "pt": "bases de dados com mais vistas",
+          "zh": "个带更多视图的数据库",
+          "ru": "баз данных с дополнительными представлениями"
+        }
+      },
+      "media": {
+        "still": "/features/views.webp",
+        "video": "/features/views.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "forms",
+      "group": "organising",
+      "fixed": false,
+      "icon": "ClipboardText",
+      "requires": [
+        "databases"
+      ],
+      "label": {
+        "de": "Formulare & Umfragen",
+        "en": "Forms & surveys",
+        "fr": "Formulaires et sondages",
+        "pl": "Formularze i ankiety",
+        "pt": "Formulários e inquéritos",
+        "zh": "表单与调查",
+        "ru": "Формы и опросы"
+      },
+      "description": {
+        "de": "Einträge über ein Formular sammeln, auch von Menschen ohne Konto.",
+        "en": "Collect records through a form, also from people without an account.",
+        "fr": "Recueillir des entrées via un formulaire, aussi auprès de personnes sans compte.",
+        "pl": "Zbieraj wpisy przez formularz, także od osób bez konta.",
+        "pt": "Recolher registos através de um formulário, também de pessoas sem conta.",
+        "zh": "通过表单收集记录，也可来自没有账户的人。",
+        "ru": "Собирайте записи через форму, в том числе от людей без учётной записи."
+      },
+      "content": {
+        "one": {
+          "de": "Formular",
+          "en": "form",
+          "fr": "formulaire",
+          "pl": "formularz",
+          "pt": "formulário",
+          "zh": "个表单",
+          "ru": "форма"
+        },
+        "other": {
+          "de": "Formulare",
+          "en": "forms",
+          "fr": "formulaires",
+          "pl": "formularzy",
+          "pt": "formulários",
+          "zh": "个表单",
+          "ru": "форм"
+        }
+      },
+      "media": {
+        "still": "/features/forms.webp",
+        "video": "/features/forms.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "dashboards",
+      "group": "organising",
+      "fixed": false,
+      "icon": "SquaresFour",
+      "requires": [
+        "databases"
+      ],
+      "label": {
+        "de": "Dashboards",
+        "en": "Dashboards",
+        "fr": "Tableaux de bord",
+        "pl": "Pulpity",
+        "pt": "Painéis",
+        "zh": "仪表板",
+        "ru": "Панели мониторинга"
+      },
+      "description": {
+        "de": "Kennzahlen, Diagramme und Listen aus Datenbanken auf einer Seite.",
+        "en": "Figures, charts and lists from databases on one page.",
+        "fr": "Chiffres, graphiques et listes issus des bases de données sur une seule page.",
+        "pl": "Liczby, wykresy i listy z baz danych na jednej stronie.",
+        "pt": "Números, gráficos e listas de bases de dados numa só página.",
+        "zh": "将数据库中的数字、图表和列表汇于一页。",
+        "ru": "Показатели, диаграммы и списки из баз данных на одной странице."
+      },
+      "content": {
+        "one": {
+          "de": "Dashboard",
+          "en": "dashboard",
+          "fr": "tableau de bord",
+          "pl": "pulpit",
+          "pt": "painel",
+          "zh": "个仪表板",
+          "ru": "дашборд"
+        },
+        "other": {
+          "de": "Dashboards",
+          "en": "dashboards",
+          "fr": "tableaux de bord",
+          "pl": "pulpitów",
+          "pt": "painéis",
+          "zh": "个仪表板",
+          "ru": "дашбордов"
+        }
+      },
+      "media": {
+        "still": "/features/dashboards.webp",
+        "video": "/features/dashboards.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "journal",
+      "group": "organising",
+      "fixed": false,
+      "icon": "BookOpen",
+      "requires": [],
+      "label": {
+        "de": "Journal",
+        "en": "Journal",
+        "fr": "Journal",
+        "pl": "Dziennik",
+        "pt": "Diário",
+        "zh": "日记",
+        "ru": "Дневник"
+      },
+      "description": {
+        "de": "Eine Seite pro Tag mit Vorlage, Rückblick und „Journal: Heute“.",
+        "en": "One page per day with a template, a look back and “Journal: Today”.",
+        "fr": "Une page par jour avec un modèle, une rétrospective et « Journal : aujourd’hui ».",
+        "pl": "Jedna strona dziennie z szablonem, podsumowaniem i „Dziennik: dziś”.",
+        "pt": "Uma página por dia com modelo, retrospetiva e «Diário: hoje».",
+        "zh": "每天一页，带模板、回顾和“日志：今天”。",
+        "ru": "Одна страница в день с шаблоном, обзором и «Журнал: сегодня»."
+      },
+      "content": {
+        "one": {
+          "de": "Journal",
+          "en": "journal",
+          "fr": "journal",
+          "pl": "dziennik",
+          "pt": "diário",
+          "zh": "个日志",
+          "ru": "журнал"
+        },
+        "other": {
+          "de": "Journale",
+          "en": "journals",
+          "fr": "journaux",
+          "pl": "dzienników",
+          "pt": "diários",
+          "zh": "个日志",
+          "ru": "журналов"
+        }
+      },
+      "media": {
+        "still": "/features/journal.webp",
+        "video": "/features/journal.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "tasks",
+      "group": "planning",
+      "fixed": true,
+      "icon": "CheckSquare",
+      "requires": [],
+      "label": {
+        "de": "Aufgaben & Erinnerungen",
+        "en": "Tasks & reminders",
+        "fr": "Tâches et rappels",
+        "pl": "Zadania i przypomnienia",
+        "pt": "Tarefas e lembretes",
+        "zh": "任务与提醒",
+        "ru": "Задачи и напоминания"
+      },
+      "description": {
+        "de": "Aufgaben mit Fälligkeit in Seiten und Datenbanken, „Meine Aufgaben“ und Erinnerungen – immer dabei.",
+        "en": "Tasks with due dates in pages and databases, “My tasks” and reminders – always there.",
+        "fr": "Des tâches avec échéance dans les pages et les bases de données, « Mes tâches » et rappels – toujours là.",
+        "pl": "Zadania z terminami na stronach i w bazach danych, „Moje zadania” i przypomnienia – zawsze dostępne.",
+        "pt": "Tarefas com prazo em páginas e bases de dados, «As minhas tarefas» e lembretes – sempre disponíveis.",
+        "zh": "页面和数据库中带截止日期的任务、“我的任务”和提醒 – 始终可用。",
+        "ru": "Задачи со сроками на страницах и в базах данных, «Мои задачи» и напоминания – всегда доступны."
+      },
+      "media": {
+        "still": "/features/tasks.webp",
+        "video": "/features/tasks.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "meetings",
+      "group": "planning",
+      "fixed": false,
+      "icon": "Microphone",
+      "requires": [],
+      "label": {
+        "de": "Besprechungen & Transkription",
+        "en": "Meetings & transcription",
+        "fr": "Réunions et transcription",
+        "pl": "Spotkania i transkrypcja",
+        "pt": "Reuniões e transcrição",
+        "zh": "会议与转写",
+        "ru": "Встречи и расшифровка"
+      },
+      "description": {
+        "de": "Besprechungen aufnehmen, abschreiben lassen und Aufgaben daraus übernehmen.",
+        "en": "Record meetings, have them transcribed and take the tasks from them.",
+        "fr": "Enregistrer des réunions, les faire transcrire et en reprendre les tâches.",
+        "pl": "Nagrywaj spotkania, zlecaj transkrypcję i przejmuj z nich zadania.",
+        "pt": "Gravar reuniões, transcrevê-las e retirar delas as tarefas.",
+        "zh": "录制会议、转写并从中提取任务。",
+        "ru": "Записывайте встречи, получайте расшифровку и забирайте из неё задачи."
+      },
+      "content": {
+        "one": {
+          "de": "Besprechung",
+          "en": "meeting",
+          "fr": "réunion",
+          "pl": "spotkanie",
+          "pt": "reunião",
+          "zh": "个会议",
+          "ru": "встреча"
+        },
+        "other": {
+          "de": "Besprechungen",
+          "en": "meetings",
+          "fr": "réunions",
+          "pl": "spotkań",
+          "pt": "reuniões",
+          "zh": "个会议",
+          "ru": "встреч"
+        }
+      },
+      "media": {
+        "still": "/features/meetings.webp",
+        "video": "/features/meetings.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "comments",
+      "group": "planning",
+      "fixed": false,
+      "icon": "ChatCircleDots",
+      "requires": [],
+      "label": {
+        "de": "Kommentare",
+        "en": "Comments",
+        "fr": "Commentaires",
+        "pl": "Komentarze",
+        "pt": "Comentários",
+        "zh": "评论",
+        "ru": "Комментарии"
+      },
+      "description": {
+        "de": "Zu Seiten, Textstellen und Einträgen kommentieren und antworten.",
+        "en": "Comment on pages, passages and records, and reply.",
+        "fr": "Commenter des pages, des passages et des entrées, et y répondre.",
+        "pl": "Komentuj strony, fragmenty i wpisy oraz odpowiadaj.",
+        "pt": "Comentar páginas, passagens e registos, e responder.",
+        "zh": "评论页面、段落和记录，并回复。",
+        "ru": "Комментируйте страницы, фрагменты и записи и отвечайте."
+      },
+      "content": {
+        "one": {
+          "de": "Kommentar",
+          "en": "comment",
+          "fr": "commenter",
+          "pl": "komentarz",
+          "pt": "comentário",
+          "zh": "评论",
+          "ru": "комментировать"
+        },
+        "other": {
+          "de": "Kommentare",
+          "en": "comments",
+          "fr": "commentaires",
+          "pl": "komentarzy",
+          "pt": "comentários",
+          "zh": "条评论",
+          "ru": "комментариев"
+        }
+      },
+      "media": {
+        "still": "/features/comments.webp",
+        "video": "/features/comments.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "calendar",
+      "group": "planning",
+      "fixed": false,
+      "icon": "CalendarBlank",
+      "requires": [
+        "views"
+      ],
+      "label": {
+        "de": "Kalender-Abgleich",
+        "en": "Calendar sync",
+        "fr": "Synchronisation du calendrier",
+        "pl": "Synchronizacja kalendarza",
+        "pt": "Sincronização de calendário",
+        "zh": "日历同步",
+        "ru": "Синхронизация календаря"
+      },
+      "description": {
+        "de": "Kalenderansichten mit Google, Microsoft 365 oder CalDAV abgleichen und als iCal-Link abonnieren.",
+        "en": "Sync calendar views with Google, Microsoft 365 or CalDAV and subscribe to them as an iCal link.",
+        "fr": "Synchroniser les vues calendrier avec Google, Microsoft 365 ou CalDAV et s’y abonner par un lien iCal.",
+        "pl": "Synchronizuj widoki kalendarza z Google, Microsoft 365 lub CalDAV i subskrybuj je jako link iCal.",
+        "pt": "Sincronizar vistas de calendário com Google, Microsoft 365 ou CalDAV e subscrevê-las como ligação iCal.",
+        "zh": "将日历视图与 Google、Microsoft 365 或 CalDAV 同步，并以 iCal 链接订阅。",
+        "ru": "Синхронизируйте представления календаря с Google, Microsoft 365 или CalDAV и подписывайтесь на них по ссылке iCal."
+      },
+      "content": {
+        "one": {
+          "de": "Kalenderverbindung",
+          "en": "calendar connection",
+          "fr": "connexion de calendrier",
+          "pl": "połączenie kalendarza",
+          "pt": "ligação de calendário",
+          "zh": "日历连接",
+          "ru": "подключение календаря"
+        },
+        "other": {
+          "de": "Kalenderverbindungen",
+          "en": "calendar connections",
+          "fr": "connexions de calendrier",
+          "pl": "połączenia kalendarza",
+          "pt": "ligações de calendário",
+          "zh": "日历连接",
+          "ru": "подключения календаря"
+        }
+      },
+      "media": {
+        "still": "/features/calendar.webp",
+        "video": "/features/calendar.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "timetracking",
+      "group": "planning",
+      "fixed": false,
+      "icon": "Timer",
+      "requires": [
+        "databases"
+      ],
+      "label": {
+        "de": "Zeiterfassung",
+        "en": "Time tracking",
+        "fr": "Suivi du temps",
+        "pl": "Śledzenie czasu",
+        "pt": "Controlo de tempo",
+        "zh": "时间跟踪",
+        "ru": "Учёт времени"
+      },
+      "description": {
+        "de": "Mit Stoppuhr oder von Hand erfassen, wie lange an Einträgen gearbeitet wurde.",
+        "en": "Track with a stopwatch or by hand how long was spent on records.",
+        "fr": "Mesurer au chronomètre ou à la main le temps passé sur des entrées.",
+        "pl": "Mierz stoperem lub ręcznie, ile czasu poświęcono na wpisy.",
+        "pt": "Registar com cronómetro ou à mão quanto tempo se trabalhou em registos.",
+        "zh": "用秒表或手动记录在各条记录上花费的时间。",
+        "ru": "Учитывайте секундомером или вручную, сколько времени ушло на записи."
+      },
+      "content": {
+        "one": {
+          "de": "Zeiteintrag",
+          "en": "time entry",
+          "fr": "saisie de temps",
+          "pl": "wpis czasu",
+          "pt": "registo de tempo",
+          "zh": "条时间记录",
+          "ru": "запись времени"
+        },
+        "other": {
+          "de": "Zeiteinträge",
+          "en": "time entries",
+          "fr": "saisies de temps",
+          "pl": "wpisów czasu",
+          "pt": "registos de tempo",
+          "zh": "条时间记录",
+          "ru": "записей времени"
+        }
+      },
+      "media": {
+        "still": "/features/timetracking.webp",
+        "video": "/features/timetracking.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "flashcards",
+      "group": "learning",
+      "fixed": false,
+      "icon": "Cards",
+      "requires": [
+        "databases"
+      ],
+      "label": {
+        "de": "Lernkarten",
+        "en": "Flashcards",
+        "fr": "Cartes mémoire",
+        "pl": "Fiszki",
+        "pt": "Cartões de memorização",
+        "zh": "抽认卡",
+        "ru": "Карточки"
+      },
+      "description": {
+        "de": "Karten mit Wiederholung nach Plan, Lücken im Text und Lernstatistik.",
+        "en": "Cards with spaced repetition, clozes in text and study statistics.",
+        "fr": "Cartes avec répétition espacée, textes à trous et statistiques d’apprentissage.",
+        "pl": "Karty z powtórkami w odstępach, luki w tekście i statystyki nauki.",
+        "pt": "Cartões com repetição espaçada, lacunas no texto e estatísticas de estudo.",
+        "zh": "间隔重复卡片、文本填空和学习统计。",
+        "ru": "Карточки с интервальным повторением, пропуски в тексте и статистика обучения."
+      },
+      "content": {
+        "one": {
+          "de": "Stapel",
+          "en": "deck",
+          "fr": "paquet",
+          "pl": "talia",
+          "pt": "baralho",
+          "zh": "个卡组",
+          "ru": "колода"
+        },
+        "other": {
+          "de": "Stapel",
+          "en": "decks",
+          "fr": "paquets",
+          "pl": "talii",
+          "pt": "baralhos",
+          "zh": "个卡组",
+          "ru": "колод"
+        }
+      },
+      "media": {
+        "still": "/features/flashcards.webp",
+        "video": "/features/flashcards.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "publishing",
+      "group": "sharing",
+      "fixed": false,
+      "icon": "Globe",
+      "requires": [],
+      "label": {
+        "de": "Veröffentlichen & öffentliche Links",
+        "en": "Publishing & public links",
+        "fr": "Publication et liens publics",
+        "pl": "Publikowanie i linki publiczne",
+        "pt": "Publicação e ligações públicas",
+        "zh": "发布与公开链接",
+        "ru": "Публикация и публичные ссылки"
+      },
+      "description": {
+        "de": "Seiten im Web veröffentlichen und Links für Menschen ohne Konto teilen.",
+        "en": "Publish pages on the web and share links with people without an account.",
+        "fr": "Publier des pages sur le Web et partager des liens avec des personnes sans compte.",
+        "pl": "Publikuj strony w sieci i udostępniaj linki osobom bez konta.",
+        "pt": "Publicar páginas na web e partilhar ligações com pessoas sem conta.",
+        "zh": "在网上发布页面，并与没有账户的人分享链接。",
+        "ru": "Публикуйте страницы в интернете и делитесь ссылками с людьми без учётной записи."
+      },
+      "content": {
+        "one": {
+          "de": "öffentlicher Link",
+          "en": "public link",
+          "fr": "lien public",
+          "pl": "łącze publiczne",
+          "pt": "ligação pública",
+          "zh": "公共链接",
+          "ru": "публичную ссылку"
+        },
+        "other": {
+          "de": "öffentliche Links",
+          "en": "public links",
+          "fr": "liens publics",
+          "pl": "linków publicznych",
+          "pt": "ligações públicas",
+          "zh": "个公开链接",
+          "ru": "публичных ссылок"
+        }
+      },
+      "media": {
+        "still": "/features/publishing.webp",
+        "video": "/features/publishing.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "workflows",
+      "group": "sharing",
+      "fixed": false,
+      "icon": "FlowArrow",
+      "requires": [],
+      "label": {
+        "de": "Workflows",
+        "en": "Workflows",
+        "fr": "Workflows",
+        "pl": "Przepływy pracy",
+        "pt": "Fluxos de trabalho",
+        "zh": "工作流",
+        "ru": "Рабочие процессы"
+      },
+      "description": {
+        "de": "Abläufe automatisieren: bei Ereignissen, nach Zeitplan oder per Knopf.",
+        "en": "Automate steps: on events, on a schedule or at the press of a button.",
+        "fr": "Automatiser des étapes : sur événement, selon un planning ou d’un clic sur un bouton.",
+        "pl": "Automatyzuj kroki: przy zdarzeniach, według harmonogramu lub po naciśnięciu przycisku.",
+        "pt": "Automatizar passos: em eventos, segundo um horário ou ao premir um botão.",
+        "zh": "自动化步骤：按事件、按计划或一键触发。",
+        "ru": "Автоматизируйте шаги: по событиям, по расписанию или по нажатию кнопки."
+      },
+      "content": {
+        "one": {
+          "de": "Workflow",
+          "en": "workflow",
+          "fr": "workflow",
+          "pl": "workflow",
+          "pt": "workflow",
+          "zh": "个工作流",
+          "ru": "рабочий процесс"
+        },
+        "other": {
+          "de": "Workflows",
+          "en": "workflows",
+          "fr": "workflows",
+          "pl": "workflowów",
+          "pt": "workflows",
+          "zh": "个工作流",
+          "ru": "рабочих процессов"
+        }
+      },
+      "media": {
+        "still": "/features/workflows.webp",
+        "video": "/features/workflows.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "marketplace",
+      "group": "sharing",
+      "fixed": false,
+      "icon": "Storefront",
+      "requires": [],
+      "label": {
+        "de": "Marketplace & Erweiterungen",
+        "en": "Marketplace & plugins",
+        "fr": "Marketplace et extensions",
+        "pl": "Marketplace i rozszerzenia",
+        "pt": "Marketplace e extensões",
+        "zh": "市场与扩展",
+        "ru": "Маркетплейс и расширения"
+      },
+      "description": {
+        "de": "Vorlagen aus dem Marketplace übernehmen und eigene Blocktypen einbinden.",
+        "en": "Take templates from the marketplace and add own block types.",
+        "fr": "Reprendre des modèles du marketplace et ajouter vos propres types de blocs.",
+        "pl": "Pobieraj szablony z marketplace i dodawaj własne typy bloków.",
+        "pt": "Usar modelos do marketplace e adicionar tipos de blocos próprios.",
+        "zh": "从市场获取模板，并添加自己的块类型。",
+        "ru": "Берите шаблоны из маркетплейса и добавляйте собственные типы блоков."
+      },
+      "content": {
+        "one": {
+          "de": "Block-Erweiterung",
+          "en": "plugin",
+          "fr": "extension de bloc",
+          "pl": "rozszerzenie bloku",
+          "pt": "extensão de bloco",
+          "zh": "个块扩展",
+          "ru": "расширение блоков"
+        },
+        "other": {
+          "de": "Block-Erweiterungen",
+          "en": "plugins",
+          "fr": "extensions de bloc",
+          "pl": "rozszerzeń bloków",
+          "pt": "extensões de bloco",
+          "zh": "个块扩展",
+          "ru": "расширений блоков"
+        }
+      },
+      "media": {
+        "still": "/features/marketplace.webp",
+        "video": "/features/marketplace.webm",
+        "made": false
+      }
+    },
+    {
+      "id": "ai",
+      "group": "sharing",
+      "fixed": false,
+      "icon": "Sparkle",
+      "requires": [],
+      "label": {
+        "de": "KI",
+        "en": "AI",
+        "fr": "IA",
+        "pl": "sztuczna inteligencja",
+        "pt": "IA",
+        "zh": "AI",
+        "ru": "ИИ"
+      },
+      "description": {
+        "de": "Assistent, „KI fragen“, Zusammenfassungen und mit KI erstellen – mit den KI-Funktionen der Administration.",
+        "en": "Assistant, “Ask AI”, summaries and create with AI – with the administration’s AI features.",
+        "fr": "Assistant, « Demander à l’IA », résumés et création avec l’IA – avec les fonctions IA de l’administration.",
+        "pl": "Asystent, „Zapytaj AI”, podsumowania i tworzenie z AI – z funkcjami AI administracji.",
+        "pt": "Assistente, «Perguntar à IA», resumos e criar com IA – com as funcionalidades de IA da administração.",
+        "zh": "助手、“询问 AI”、摘要和用 AI 创建 – 使用管理员提供的 AI 功能。",
+        "ru": "Ассистент, «Спросить ИИ», сводки и создание с ИИ – с функциями ИИ администрации."
+      },
+      "media": {
+        "still": "/features/ai.webp",
+        "video": "/features/ai.webm",
+        "made": false
+      }
+    }
+  ],
+  "questions": [
+    {
+      "id": "purpose",
+      "audience": "everyone",
+      "multiple": true,
+      "label": {
+        "de": "Wofür nutzt du Flowplan?",
+        "en": "What do you use Flowplan for?",
+        "fr": "Pour quoi utilisez-vous Flowplan ?",
+        "pl": "Do czego używasz Flowplan?",
+        "pt": "Para que usa o Flowplan?",
+        "zh": "你用 Flowplan 做什么？",
+        "ru": "Для чего вы используете Flowplan?"
+      },
+      "answers": [
+        {
+          "id": "personal",
+          "label": {
+            "de": "Persönliches",
+            "en": "Personal things",
+            "fr": "Usage personnel",
+            "pl": "Sprawy osobiste",
+            "pt": "Assuntos pessoais",
+            "zh": "个人事务",
+            "ru": "Личное"
+          }
+        },
+        {
+          "id": "work",
+          "label": {
+            "de": "Arbeit & Projekte",
+            "en": "Work & projects",
+            "fr": "Travail et projets",
+            "pl": "Praca i projekty",
+            "pt": "Trabalho e projetos",
+            "zh": "工作与项目",
+            "ru": "Работа и проекты"
+          }
+        },
+        {
+          "id": "study",
+          "label": {
+            "de": "Lernen",
+            "en": "Learning",
+            "fr": "Apprentissage",
+            "pl": "Nauka",
+            "pt": "Em aprendizagem",
+            "zh": "学习中",
+            "ru": "На этапе изучения"
+          }
+        },
+        {
+          "id": "club",
+          "label": {
+            "de": "Verein & Gemeinschaft",
+            "en": "Club & community",
+            "fr": "Association et communauté",
+            "pl": "Klub i społeczność",
+            "pt": "Associação e comunidade",
+            "zh": "社团与社区",
+            "ru": "Клуб и сообщество"
+          }
+        }
+      ]
+    },
+    {
+      "id": "team",
+      "audience": "everyone",
+      "multiple": false,
+      "label": {
+        "de": "Allein oder im Team?",
+        "en": "On your own or as a team?",
+        "fr": "Seul ou en équipe ?",
+        "pl": "Sam czy w zespole?",
+        "pt": "Sozinho ou em equipa?",
+        "zh": "独自还是团队？",
+        "ru": "Один или в команде?"
+      },
+      "answers": [
+        {
+          "id": "alone",
+          "label": {
+            "de": "Allein",
+            "en": "On my own",
+            "fr": "Seul",
+            "pl": "Sam",
+            "pt": "Sozinho",
+            "zh": "独自使用",
+            "ru": "Один"
+          }
+        },
+        {
+          "id": "small",
+          "label": {
+            "de": "Mit wenigen Leuten",
+            "en": "With a few people",
+            "fr": "Avec quelques personnes",
+            "pl": "Z kilkoma osobami",
+            "pt": "Com algumas pessoas",
+            "zh": "与少数人一起",
+            "ru": "С несколькими людьми"
+          }
+        },
+        {
+          "id": "team",
+          "label": {
+            "de": "Mit einem Team",
+            "en": "As a team",
+            "fr": "En équipe",
+            "pl": "W zespole",
+            "pt": "Em equipa",
+            "zh": "团队协作",
+            "ru": "В команде"
+          }
+        }
+      ]
+    },
+    {
+      "id": "writing",
+      "audience": "everyone",
+      "multiple": true,
+      "label": {
+        "de": "Wie schreibst du?",
+        "en": "How do you write?",
+        "fr": "Comment écrivez-vous ?",
+        "pl": "Jak piszesz?",
+        "pt": "Como escreve?",
+        "zh": "你如何书写？",
+        "ru": "Как вы пишете?"
+      },
+      "answers": [
+        {
+          "id": "typing",
+          "label": {
+            "de": "Tippen",
+            "en": "Typing",
+            "fr": "Au clavier",
+            "pl": "Pisanie na klawiaturze",
+            "pt": "Ao teclado",
+            "zh": "打字",
+            "ru": "На клавиатуре"
+          }
+        },
+        {
+          "id": "pen",
+          "label": {
+            "de": "Mit Stift",
+            "en": "With a pen",
+            "fr": "Au stylet",
+            "pl": "Rysikiem",
+            "pt": "Com caneta",
+            "zh": "用笔",
+            "ru": "Стилусом"
+          }
+        },
+        {
+          "id": "diagrams",
+          "label": {
+            "de": "Diagramme & Skizzen",
+            "en": "Diagrams & sketches",
+            "fr": "Diagrammes et croquis",
+            "pl": "Diagramy i szkice",
+            "pt": "Diagramas e esboços",
+            "zh": "图表与草图",
+            "ru": "Диаграммы и наброски"
+          }
+        },
+        {
+          "id": "pdfs",
+          "label": {
+            "de": "PDFs lesen und anmerken",
+            "en": "Reading and marking up PDFs",
+            "fr": "Lire et annoter des PDF",
+            "pl": "Czytanie i opisywanie PDF-ów",
+            "pt": "Ler e anotar PDFs",
+            "zh": "阅读和批注 PDF",
+            "ru": "Читать и размечать PDF"
+          }
+        }
+      ]
+    },
+    {
+      "id": "planning",
+      "audience": "everyone",
+      "multiple": true,
+      "label": {
+        "de": "Was planst du?",
+        "en": "What do you plan?",
+        "fr": "Que planifiez-vous ?",
+        "pl": "Co planujesz?",
+        "pt": "O que planeia?",
+        "zh": "你要规划什么？",
+        "ru": "Что вы планируете?"
+      },
+      "answers": [
+        {
+          "id": "little",
+          "label": {
+            "de": "Wenig",
+            "en": "Not much",
+            "fr": "Pas grand-chose",
+            "pl": "Niewiele",
+            "pt": "Pouco",
+            "zh": "不多",
+            "ru": "Немного"
+          }
+        },
+        {
+          "id": "tasks",
+          "label": {
+            "de": "Aufgaben",
+            "en": "Tasks",
+            "fr": "Tâches",
+            "pl": "Zadania",
+            "pt": "Tarefas",
+            "zh": "任务",
+            "ru": "Задачи"
+          }
+        },
+        {
+          "id": "projects",
+          "label": {
+            "de": "Projekte",
+            "en": "Projects",
+            "fr": "Projets",
+            "pl": "Projekty",
+            "pt": "Projetos",
+            "zh": "项目",
+            "ru": "Проекты"
+          }
+        },
+        {
+          "id": "dates",
+          "label": {
+            "de": "Termine",
+            "en": "Dates and events",
+            "fr": "Rendez-vous et événements",
+            "pl": "Terminy i wydarzenia",
+            "pt": "Datas e eventos",
+            "zh": "日程与活动",
+            "ru": "Даты и события"
+          }
+        },
+        {
+          "id": "hours",
+          "label": {
+            "de": "Arbeitszeit",
+            "en": "Working hours",
+            "fr": "Temps de travail",
+            "pl": "Czas pracy",
+            "pt": "Horas de trabalho",
+            "zh": "工作时间",
+            "ru": "Рабочее время"
+          }
+        }
+      ]
+    },
+    {
+      "id": "automation",
+      "audience": "everyone",
+      "multiple": false,
+      "label": {
+        "de": "Soll Flowplan Abläufe für dich erledigen?",
+        "en": "Should Flowplan run routines for you?",
+        "fr": "Flowplan doit-il exécuter des processus pour vous ?",
+        "pl": "Czy Flowplan ma wykonywać za ciebie procesy?",
+        "pt": "O Flowplan deve executar rotinas por si?",
+        "zh": "要让 Flowplan 为你执行流程吗？",
+        "ru": "Должен ли Flowplan выполнять процессы за вас?"
+      },
+      "answers": [
+        {
+          "id": "none",
+          "label": {
+            "de": "Nein",
+            "en": "No",
+            "fr": "Non",
+            "pl": "Nie",
+            "pt": "Não",
+            "zh": "否",
+            "ru": "Нет"
+          }
+        },
+        {
+          "id": "some",
+          "label": {
+            "de": "Ein paar",
+            "en": "A few",
+            "fr": "Quelques-unes",
+            "pl": "Kilka",
+            "pt": "Algumas",
+            "zh": "一些",
+            "ru": "Несколько"
+          }
+        },
+        {
+          "id": "lots",
+          "label": {
+            "de": "Möglichst viele",
+            "en": "As many as possible",
+            "fr": "Le plus possible",
+            "pl": "Jak najwięcej",
+            "pt": "O máximo possível",
+            "zh": "越多越好",
+            "ru": "Как можно больше"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai",
+      "audience": "everyone",
+      "multiple": false,
+      "label": {
+        "de": "Möchtest du KI nutzen?",
+        "en": "Do you want to use AI?",
+        "fr": "Voulez-vous utiliser l’IA ?",
+        "pl": "Czy chcesz korzystać z AI?",
+        "pt": "Quer usar IA?",
+        "zh": "你想使用 AI 吗？",
+        "ru": "Хотите использовать ИИ?"
+      },
+      "answers": [
+        {
+          "id": "yes",
+          "label": {
+            "de": "Ja",
+            "en": "Yes",
+            "fr": "Oui",
+            "pl": "Tak",
+            "pt": "Sim",
+            "zh": "是",
+            "ru": "Да"
+          }
+        },
+        {
+          "id": "no",
+          "label": {
+            "de": "Nein",
+            "en": "No",
+            "fr": "Non",
+            "pl": "Nie",
+            "pt": "Não",
+            "zh": "否",
+            "ru": "Нет"
+          }
+        }
+      ]
+    },
+    {
+      "id": "signup",
+      "audience": "admin",
+      "multiple": false,
+      "label": {
+        "de": "Wer kann sich auf deiner Instanz registrieren?",
+        "en": "Who can sign up on your instance?",
+        "fr": "Qui peut s’inscrire sur votre instance ?",
+        "pl": "Kto może się zarejestrować w twojej instancji?",
+        "pt": "Quem se pode registar na sua instância?",
+        "zh": "谁可以在你的实例上注册？",
+        "ru": "Кто может зарегистрироваться на вашем экземпляре?"
+      },
+      "answers": [
+        {
+          "id": "invited",
+          "label": {
+            "de": "Nur eingeladene Personen",
+            "en": "Invited people only",
+            "fr": "Seulement les personnes invitées",
+            "pl": "Tylko zaproszone osoby",
+            "pt": "Apenas pessoas convidadas",
+            "zh": "仅限受邀者",
+            "ru": "Только приглашённые"
+          }
+        },
+        {
+          "id": "open",
+          "label": {
+            "de": "Jeder",
+            "en": "Anyone",
+            "fr": "N’importe qui",
+            "pl": "Ktokolwiek",
+            "pt": "Qualquer pessoa",
+            "zh": "任何人",
+            "ru": "Кто угодно"
+          }
+        }
+      ]
+    },
+    {
+      "id": "users",
+      "audience": "admin",
+      "multiple": false,
+      "label": {
+        "de": "Wie viele Personen werden sie ungefähr nutzen?",
+        "en": "Roughly how many people will use it?",
+        "fr": "Combien de personnes l’utiliseront à peu près ?",
+        "pl": "Ile osób mniej więcej będzie z niej korzystać?",
+        "pt": "Quantas pessoas a vão usar, aproximadamente?",
+        "zh": "大约有多少人会使用？",
+        "ru": "Примерно сколько человек будет им пользоваться?"
+      },
+      "answers": [
+        {
+          "id": "few",
+          "label": {
+            "de": "Bis 10",
+            "en": "Up to 10",
+            "fr": "Jusqu’à 10",
+            "pl": "Do 10",
+            "pt": "Até 10",
+            "zh": "最多 10",
+            "ru": "До 10"
+          }
+        },
+        {
+          "id": "some",
+          "label": {
+            "de": "Bis 100",
+            "en": "Up to 100",
+            "fr": "Jusqu’à 100",
+            "pl": "Do 100",
+            "pt": "Até 100",
+            "zh": "最多 100",
+            "ru": "До 100"
+          }
+        },
+        {
+          "id": "many",
+          "label": {
+            "de": "Mehr als 100",
+            "en": "More than 100",
+            "fr": "Plus de 100",
+            "pl": "Ponad 100",
+            "pt": "Mais de 100",
+            "zh": "超过 100",
+            "ru": "Больше 100"
+          }
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "question": "purpose",
+      "answer": "personal",
+      "on": [
+        "journal",
+        "whiteboards"
+      ]
+    },
+    {
+      "question": "purpose",
+      "answer": "work",
+      "on": [
+        "views",
+        "dashboards",
+        "forms",
+        "meetings"
+      ]
+    },
+    {
+      "question": "purpose",
+      "answer": "study",
+      "on": [
+        "flashcards",
+        "notebooks",
+        "pdf"
+      ]
+    },
+    {
+      "question": "purpose",
+      "answer": "club",
+      "on": [
+        "forms",
+        "calendar",
+        "publishing"
+      ]
+    },
+    {
+      "question": "team",
+      "answer": "alone",
+      "off": [
+        "comments",
+        "meetings"
+      ]
+    },
+    {
+      "question": "team",
+      "answer": "small",
+      "on": [
+        "comments",
+        "meetings"
+      ]
+    },
+    {
+      "question": "team",
+      "answer": "team",
+      "on": [
+        "comments",
+        "meetings",
+        "views",
+        "calendar"
+      ]
+    },
+    {
+      "question": "writing",
+      "answer": "pen",
+      "on": [
+        "notebooks",
+        "pdf"
+      ]
+    },
+    {
+      "question": "writing",
+      "answer": "diagrams",
+      "on": [
+        "whiteboards",
+        "drawio"
+      ]
+    },
+    {
+      "question": "writing",
+      "answer": "pdfs",
+      "on": [
+        "pdf"
+      ]
+    },
+    {
+      "question": "planning",
+      "answer": "tasks",
+      "on": [
+        "views"
+      ]
+    },
+    {
+      "question": "planning",
+      "answer": "projects",
+      "on": [
+        "views",
+        "dashboards"
+      ]
+    },
+    {
+      "question": "planning",
+      "answer": "dates",
+      "on": [
+        "calendar"
+      ]
+    },
+    {
+      "question": "planning",
+      "answer": "hours",
+      "on": [
+        "timetracking"
+      ]
+    },
+    {
+      "question": "automation",
+      "answer": "none",
+      "off": [
+        "workflows"
+      ]
+    },
+    {
+      "question": "automation",
+      "answer": "some",
+      "on": [
+        "workflows"
+      ]
+    },
+    {
+      "question": "automation",
+      "answer": "lots",
+      "on": [
+        "workflows",
+        "marketplace"
+      ]
+    },
+    {
+      "question": "ai",
+      "answer": "yes",
+      "on": [
+        "ai"
+      ]
+    },
+    {
+      "question": "ai",
+      "answer": "no",
+      "off": [
+        "ai"
+      ],
+      "force": true
+    }
+  ],
+  "settingRules": [
+    {
+      "question": "signup",
+      "answer": "open",
+      "settings": {
+        "allowSignup": true,
+        "publicMinAgeDays": 7,
+        "publicDailyLimit": 20
+      }
+    },
+    {
+      "question": "signup",
+      "answer": "invited",
+      "settings": {
+        "allowSignup": false
+      }
+    },
+    {
+      "question": "users",
+      "answer": "many",
+      "settings": {
+        "publicDailyLimit": 10
+      }
+    }
+  ],
+  "reasons": {
+    "fixed": {
+      "de": "{0}: immer an",
+      "en": "{0}: always on",
+      "fr": "{0} : toujours activé",
+      "pl": "{0}: zawsze włączone",
+      "pt": "{0}: sempre ativado",
+      "zh": "{0}：始终开启",
+      "ru": "{0}: всегда включено"
+    },
+    "all": {
+      "de": "Keine Antwort dazu – {0} bleibt an",
+      "en": "No answer about it – {0} stays on",
+      "fr": "Pas de réponse à ce sujet – {0} reste activé",
+      "pl": "Brak odpowiedzi – {0} pozostaje włączone",
+      "pt": "Sem resposta sobre isto – {0} fica ativado",
+      "zh": "未作回答 – {0} 保持开启",
+      "ru": "Нет ответа – {0} остаётся включённым"
+    },
+    "chosenOn": {
+      "de": "Weil du „{0}“ gewählt hast: {1} an",
+      "en": "Because you chose “{0}”: {1} on",
+      "fr": "Parce que vous avez choisi « {0} » : {1} activé",
+      "pl": "Bo wybrano „{0}”: {1} włączone",
+      "pt": "Porque escolheu «{0}»: {1} ativado",
+      "zh": "因为你选择了“{0}”：{1} 开启",
+      "ru": "Потому что вы выбрали «{0}»: {1} включено"
+    },
+    "chosenOff": {
+      "de": "Weil du „{0}“ gewählt hast: {1} aus",
+      "en": "Because you chose “{0}”: {1} off",
+      "fr": "Parce que vous avez choisi « {0} » : {1} désactivé",
+      "pl": "Bo wybrano „{0}”: {1} wyłączone",
+      "pt": "Porque escolheu «{0}»: {1} desativado",
+      "zh": "因为你选择了“{0}”：{1} 关闭",
+      "ru": "Потому что вы выбрали «{0}»: {1} выключено"
+    },
+    "needed": {
+      "de": "{0} an, weil {1} es braucht",
+      "en": "{0} on, because {1} needs it",
+      "fr": "{0} activé, car {1} en a besoin",
+      "pl": "{0} włączone, bo potrzebuje tego {1}",
+      "pt": "{0} ativado, porque {1} precisa",
+      "zh": "{0} 已开启，因为 {1} 需要它",
+      "ru": "{0} включено, потому что это нужно для {1}"
+    },
+    "unused": {
+      "de": "{0}: vorerst aus – jederzeit einschaltbar",
+      "en": "{0}: off for now – you can switch it on any time",
+      "fr": "{0} : désactivé pour l’instant – vous pouvez l’activer à tout moment",
+      "pl": "{0}: na razie wyłączone – możesz to włączyć w każdej chwili",
+      "pt": "{0}: desativado por agora – pode ativá-lo a qualquer momento",
+      "zh": "{0}：暂时关闭 – 可随时开启",
+      "ru": "{0}: пока выключено – можно включить в любой момент"
+    }
+  }
+}

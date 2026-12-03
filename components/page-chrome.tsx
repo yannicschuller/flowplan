@@ -12,6 +12,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
 import { CoverFrame } from "./cover-frame";
 import { CoverCreditLine } from "./cover-credit";
+import { HiddenFeatureHint } from "./hidden-feature-hint";
 import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
 import { PageReview } from "./page-review";
@@ -30,6 +31,7 @@ import type { PageMeta } from "@/lib/page-properties";
 import type { AiRoute } from "@/lib/ai/device";
 import { dismissTitleHint, looksLikeFileName, titleHintDismissed } from "@/lib/title-hint";
 import type { Page } from "@/lib/types";
+import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
 // "Titel mit KI vorschlagen" (#805): the popover loads when it opens.
@@ -182,6 +184,8 @@ export function PageHeader({
           {t("Diese Seite ist gesperrt.", "This page is locked.")}
         </div>
       )}
+      {/* Hidden for this person or switched off in this workspace (#836). */}
+      {!kindOff && <HiddenFeatureHint module={page.journal_date ? "journal" : PAGE_KIND_MODULE[page.kind]} />}
       {kindOff && (
         <div className="locked-notice" role="note">
           <Lock size={14} />

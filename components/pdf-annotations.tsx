@@ -19,6 +19,7 @@ import { PDF_INK_EVENT, renderPage, type PdfDocument } from "./pdf-viewer";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { PageSize } from "@/lib/ink/coords";
 import { emptyInk, hasInk, parseInk, type InkDoc } from "@/lib/ink/model";
+import { moduleShown } from "@/lib/feature-modules-client";
 import { recognitionAvailable, recognitionId, recognitionRequest, recognizeInk } from "@/lib/ink/recognition";
 
 // What the pages need to show ink and, while annotating, to take it.
@@ -167,8 +168,11 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     api<{ doc: InkDoc; version: number; canEdit: boolean }>(inkUrl)
       .then((data) => {
         if (!alive) return;
-        reset(parseInk(data.doc));
-        setInk({ version: data.version, canEdit: data.canEdit });
+        // Hidden for this person (#836): no "Anmerken" for a PDF without
+        // annotations; ones that exist stay editable.
+        const doc = parseInk(data.doc);
+        reset(doc);
+        setInk({ version: data.version, canEdit: data.canEdit && (moduleShown("pdf") || hasInk(doc)) });
       })
       // Without ink (older server, no access to it) the PDF still shows.
       .catch(() => alive && setInk({ version: 0, canEdit: false }));

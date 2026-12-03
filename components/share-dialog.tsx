@@ -23,6 +23,9 @@ import { ShareLinks } from "./share-links";
 import { Modal } from "./ui";
 import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
 import { clientPublicBase } from "@/lib/public-pages";
+import { moduleShownIn } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
+import { HiddenFeatureHint } from "./hidden-feature-hint";
 
 type Tab = "people" | "links" | "web";
 export type SharePublication = {
@@ -85,6 +88,9 @@ export function ShareDialog({
   onError: (message: string) => void;
 }) {
   const t = useT();
+  // Publishing hidden or switched off in this workspace (#836): nothing new
+  // goes public; a published page can still be taken down.
+  const publishing = moduleShownIn(useHiddenModules(), "publishing");
   const id = useId();
   const [tab, setTab] = useState<Tab>("people"),
     [people, setPeople] = useState<number | null>(null),
@@ -267,7 +273,7 @@ export function ShareDialog({
                 aria-checked={published}
                 aria-labelledby={`${id}-publish`}
                 aria-describedby={`${id}-publish-note`}
-                disabled={!editable || (!published && !mayShare)}
+                disabled={!editable || (!published && (!mayShare || !publishing))}
                 onClick={() => void publish({ enabled: !published })}
               >
                 <span />
@@ -282,6 +288,7 @@ export function ShareDialog({
                     : t("Zum Veröffentlichen brauchst du Bearbeitungsrechte auf dieser Seite.", "Publishing needs edit rights on this page.")}
               </p>
             )}
+            {!published && !publishing && <HiddenFeatureHint module="publishing" />}
             {!published && editable && <PublicSharingNote status={sharing} />}
             {published && (
               <>

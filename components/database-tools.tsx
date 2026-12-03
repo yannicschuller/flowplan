@@ -7,6 +7,8 @@ import dynamic from "next/dynamic";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "./calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "./issue-sync-database";
 import { useT } from "./i18n";
+import { moduleShownIn } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
 import { loadView } from "./view-fallback";
 import type { Database, Page, User } from "@/lib/types";
 
@@ -44,6 +46,9 @@ export function DatabaseTools({
   // Mounted with the first dialog and kept (closing animations, state).
   const [used, setUsed] = useState(false);
   const [calendarSync, setCalendarSync] = useState(false);
+  // Calendar sync and the time report follow the blocks (#836).
+  const hiddenModules = useHiddenModules();
+  const moduleShown = (m: "calendar" | "timetracking") => moduleShownIn(hiddenModules, m);
   const setPanel = (next: ToolPanel | null) => {
     if (next) setUsed(true);
     setPanelState(next);
@@ -72,11 +77,11 @@ export function DatabaseTools({
             <Dropdown.Separator className="dropdown-separator" />
             {item(<Lightning />, t("Automationen", "Automations"), () => setPanel("automations"), rules ? String(rules) : undefined)}
             {item(<FlowArrow />, t("Statusregeln und Erledigt", "Status rules and done"), () => setPanel("workflow"), settings.workflow ? "✓" : undefined)}
-            {database.fields.some((f) => f.type === "time") && item(<Timer />, t("Zeiten auswerten", "Time report"), () => setPanel("time"))}
+            {moduleShown("timetracking") && database.fields.some((f) => f.type === "time") && item(<Timer />, t("Zeiten auswerten", "Time report"), () => setPanel("time"))}
             {editable && item(<GitBranch />, t("Git-Anbindung", "Git connection"), () => setPanel("git"), settings.git ? "✓" : undefined)}
             <IssueSyncMenuItem pageId={page.id} />
             {/* A setup step, rarely opened: here rather than as a button of its own (#605). */}
-            {calendarSyncAvailable(database.fields, editable) && item(<CalendarSyncIcon />, t("Kalender-Sync", "Calendar sync"), () => setCalendarSync(true))}
+            {moduleShown("calendar") && calendarSyncAvailable(database.fields, editable) && item(<CalendarSyncIcon />, t("Kalender-Sync", "Calendar sync"), () => setCalendarSync(true))}
           </Dropdown.Content>
         </Dropdown.Portal>
       </Dropdown.Root>

@@ -143,9 +143,11 @@ export const OTHER_ENTRY_POINTS: Partial<Record<FeatureModule, string[]>> = {
   // "Anmerken" in the PDF viewer and the PDF side panel.
   pdf: ["components/pdf-annotations.tsx"],
   // "Kalender abonnieren" and "Mit Kalender verbinden" of calendar views.
-  calendar: ["components/database-tools.tsx"],
+  calendar: ["components/database-tools.tsx", "components/calendar-subscribe.tsx"],
+  // "Zeiten auswerten" in the "…" menu of a database (the field type is FIELD_MODULE).
+  timetracking: ["components/database-tools.tsx"],
   // "Veröffentlichen" and the public links of the share dialog.
-  publishing: ["components/share-links.tsx"],
+  publishing: ["components/share-links.tsx", "components/share-dialog.tsx"],
   // Templates from the marketplace and the block extensions.
   marketplace: ["components/marketplace.tsx", "components/settings/user/extensions.tsx"],
 };

@@ -15,6 +15,8 @@ import { useFeatureModules } from "@/lib/feature-modules-client";
 import { clientPublicBase } from "@/lib/public-pages";
 import type { PublicSharingStatus } from "@/lib/public-sharing";
 import { PublicSharingNote } from "./public-sharing-note";
+import { HiddenFeatureHint } from "./hidden-feature-hint";
+import { moduleShownIn } from "@/lib/feature-modules";
 
 // On the instance's own address for public pages when it has one (#819).
 const linkUrl = (token: string) => `${clientPublicBase()}/share/${token}`;
@@ -55,6 +57,7 @@ export function ShareLinks({
   // for the instance, such links only read (lib/shared-content.ts).
   const { effective, off } = useFeatureModules();
   const commentsOff = off.includes("comments");
+  const publishing = moduleShownIn(effective, "publishing");
   const labels = {
     viewer: t("Lesen", "Read"),
     commenter: commentsOff ? t("Lesen", "Read") : t("Kommentieren", "Comment"),
@@ -318,8 +321,10 @@ export function ShareLinks({
         </form>
       ) : (
         <>
+          {/* Publishing hidden or switched off in this workspace (#836): no new public link. */}
+          {!publishing && <HiddenFeatureHint module="publishing" />}
           <PublicSharingNote status={sharing} />
-          <button type="button" className="button compact sh-new-link" disabled={!!sharing && !sharing.allowed} onClick={() => setAdding(true)}>
+          <button type="button" className="button compact sh-new-link" disabled={!publishing || (!!sharing && !sharing.allowed)} onClick={() => setAdding(true)}>
             <Plus />
             {t("Neuer Link", "New link")}
           </button>

@@ -1,0 +1,85 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { FEATURE_BLOCKS, GROUP_TEXTS, FEATURE_GROUPS, isFixedBlock, type Text } from "../feature-blocks";
+import { FEATURE_LEVELS } from "../feature-levels";
+import { featureMedia } from "../feature-media";
+import { QUESTIONS } from "./questions";
+import { REASON_TEXTS, RULES, SETTING_RULES } from "./rules";
+
+// The feature catalogue as one versioned JSON file (#836): the building
+// blocks, their groups, the assistant's questions and rules and the reason
+// sentences, every text in every language of the app. Written to
+// feature-catalog.json in the repository root by `npm run feature-catalog`
+// (scripts/feature-catalog.mjs); tests/feature-assistant.test.ts checks the
+// committed file is current. The website configurator (#840) and Frag Flo
+// (#841) read it, so they name and propose exactly what the app does.
+//
+// Format "flowplan-feature-catalog", version 1:
+//   since      the Flowplan version the catalogue first came with
+//   locales    the languages every text has
+//   levels     instance, workspace, person (lib/feature-levels.ts)
+//   groups     [{ id, title, description }]
+//   blocks     [{ id, group, fixed, icon, requires, label, description,
+//               content?, media: { still, video, made } }]
+//   questions  [{ id, audience, multiple, label, answers: [{ id, label }] }]
+//   rules      [{ question, answer, on?, off?, force? }] (./rules.ts)
+//   settingRules [{ question, answer, settings }]
+//   reasons    the sentences of ./rules.ts REASON_TEXTS ({0}, {1})
+// A text is { de, en, fr, pl, pt, zh, ru }; a language without a
+// translation yet carries the English one.
+// A new version number only when a field changes meaning or goes; new
+// fields and blocks keep version 1.
+
+export const CATALOG_FORMAT = "flowplan-feature-catalog";
+export const CATALOG_VERSION = 1;
+export const CATALOG_SINCE = "0.12.6";
+export const CATALOG_LOCALES = ["de", "en", "fr", "pl", "pt", "zh", "ru"] as const;
+type Locale = (typeof CATALOG_LOCALES)[number];
+export type CatalogText = Record<Locale, string>;
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+function loadCatalogs(): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  for (const code of CATALOG_LOCALES) {
+    if (code === "de" || code === "en") continue;
+    out[code] = JSON.parse(readFileSync(`${root}locales/${code}.json`, "utf8")) as Record<string, string>;
+  }
+  return out;
+}
+
+export function featureCatalog() {
+  const catalogs = loadCatalogs();
+  const text = (x: Text): CatalogText =>
+    Object.fromEntries(CATALOG_LOCALES.map((code) => [code, code === "de" ? x.de : code === "en" ? x.en : catalogs[code][x.en] || x.en])) as CatalogText;
+  return {
+    format: CATALOG_FORMAT,
+    version: CATALOG_VERSION,
+    since: CATALOG_SINCE,
+    locales: [...CATALOG_LOCALES],
+    levels: [...FEATURE_LEVELS],
+    groups: FEATURE_GROUPS.map((id) => ({ id, title: text(GROUP_TEXTS[id].title), description: text(GROUP_TEXTS[id].description) })),
+    blocks: FEATURE_BLOCKS.map((b) => ({
+      id: b.id,
+      group: b.group,
+      fixed: isFixedBlock(b.id),
+      icon: b.icon,
+      requires: b.requires,
+      label: text(b.label),
+      description: text(b.description),
+      ...(b.content ? { content: { one: text(b.content.one), other: text(b.content.other) } } : {}),
+      media: { still: `/features/${b.id}.webp`, video: `/features/${b.id}.webm`, made: !!featureMedia(b.id) },
+    })),
+    questions: QUESTIONS.map((q) => ({
+      id: q.id,
+      audience: q.audience,
+      multiple: q.multiple,
+      label: text(q.label),
+      answers: q.answers.map((a) => ({ id: a.id, label: text(a.label) })),
+    })),
+    rules: RULES,
+    settingRules: SETTING_RULES,
+    reasons: Object.fromEntries(Object.entries(REASON_TEXTS).map(([k, v]) => [k, text(v)])),
+  };
+}
+
+export const featureCatalogJson = () => `${JSON.stringify(featureCatalog(), null, 2)}\n`;
