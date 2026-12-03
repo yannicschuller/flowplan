@@ -504,6 +504,24 @@ const storedExpanded = () => {
   }
 };
 
+// The instance's state in one line: here and on the settings' start page
+// (the compact card, components/settings/start.tsx, #832).
+export function instanceState(problems: StripItem[], notices: StripItem[], loaded: boolean, t: T) {
+  const tone = problems.length ? "error" : notices.length ? "warn" : "ok";
+  const StateIcon = tone === "error" ? XCircle : tone === "warn" ? WarningCircle : CheckCircle;
+  const headline = !loaded
+    ? t("Zustand wird geladen …", "Loading state …")
+    : problems.length || notices.length
+      ? [
+          problems.length === 1 ? t("1 Störung", "1 problem") : problems.length ? t(`${problems.length} Störungen`, `${problems.length} problems`) : "",
+          notices.length === 1 ? t("1 Hinweis", "1 notice") : notices.length ? t(`${notices.length} Hinweise`, `${notices.length} notices`) : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : t("Alles in Ordnung", "All fine");
+  return { tone, StateIcon, headline };
+}
+
 export function InstanceLive({ problems, notices: tileNotices, version, uptimeSeconds, loaded }: { problems: StripItem[]; notices: StripItem[]; version?: string; uptimeSeconds?: number; loaded: boolean }) {
   const t = useT();
   const live = useLive<MonitoringStart>("/api/admin/monitoring?view=live&range=24h");
@@ -521,18 +539,7 @@ export function InstanceLive({ problems, notices: tileNotices, version, uptimeSe
     ...tileNotices,
     ...(live.data?.recommendations ?? []).map((r) => ({ id: `rec-${r.id}`, title: t(r.title[0], r.title[1]), href: settingsHash({ area: "admin", section: "monitoring", anchor: "recommendations" }) })),
   ];
-  const tone = problems.length ? "error" : notices.length ? "warn" : "ok";
-  const StateIcon = tone === "error" ? XCircle : tone === "warn" ? WarningCircle : CheckCircle;
-  const headline = !loaded
-    ? t("Zustand wird geladen …", "Loading state …")
-    : problems.length || notices.length
-      ? [
-          problems.length === 1 ? t("1 Störung", "1 problem") : problems.length ? t(`${problems.length} Störungen`, `${problems.length} problems`) : "",
-          notices.length === 1 ? t("1 Hinweis", "1 notice") : notices.length ? t(`${notices.length} Hinweise`, `${notices.length} notices`) : "",
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : t("Alles in Ordnung", "All fine");
+  const { tone, StateIcon, headline } = instanceState(problems, notices, loaded, t);
   const items = [...problems, ...notices];
   const panels = live.data ? livePanels(live.data, t) : [];
   return (

@@ -5,9 +5,12 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 // #532: one settings screen with one sidebar. The start page (#settings)
-// shows the person's storage and AI as rings and "Dein Setup"; admins see
-// "Instanz auf einen Blick" with live tiles that lead into the instance's
-// sections (#settings/instance/<id>). The administration's old addresses
+// shows "Konto & Sicherheit", "Dein Setup", the person's storage and AI as
+// rings and "Arbeitsbereich auf einen Blick" (#832); admins also see a
+// compact card of the instance's state that leads to "Instanz auf einen
+// Blick" (#settings/instance, the sidebar's "Übersicht" under "Instanz")
+// with live tiles that lead into the instance's sections
+// (#settings/instance/<id>). The administration's old addresses
 // (#admin/…) lead there without a history step of their own; for everyone
 // else the instance's sections do not exist. On phones the start page
 // stacks, the list of every section follows it and a section opens full
@@ -54,15 +57,33 @@ test("a member: the start page's tiles, no instance anywhere", async ({ page }) 
   await expect(setup.getByRole("link", { name: /^Benachrichtigungen/ })).toHaveAttribute("href", "#settings/notifications");
   await expect(setup.getByRole("link", { name: /^Dieses Gerät/ })).toHaveAttribute("href", "#settings/devices");
   await expect(page.getByRole("radiogroup", { name: "Einstellungsstufe" })).toBeVisible();
+  // Konto & Sicherheit (#832): the address and the kind of account, the
+  // sign-in methods; the security check only from "Normal" on.
+  const account = page.locator(".sv-start-account");
+  await expect(account.getByRole("heading", { name: "Konto & Sicherheit" })).toBeVisible();
+  await expect(account.getByRole("link", { name: /@example\.test/ })).toHaveAttribute("href", "#settings/account");
+  await expect(account.getByRole("link", { name: /^Anmeldung & Geräte/ })).toHaveAttribute("href", "#settings/account/sessions");
+  const check = account.getByRole("link", { name: /^Sicherheitscheck/ });
+  await page.getByRole("radiogroup", { name: "Einstellungsstufe" }).locator("label", { hasText: "Einsteiger" }).click();
+  await expect(check).toHaveCount(0);
+  await page.getByRole("radiogroup", { name: "Einstellungsstufe" }).locator("label", { hasText: "Normal" }).click();
+  await expect(check).toHaveAttribute("href", "#settings/security");
+  // Arbeitsbereich auf einen Blick (#832): one tile per section.
+  const workspace = page.getByRole("region", { name: "Arbeitsbereich auf einen Blick" });
+  for (const [id, href] of Object.entries({ workspace: "#settings/workspace", members: "#settings/members", spaces: "#settings/spaces", data: "#settings/data" }))
+    await expect(workspace.locator(`.sv-start-tile[data-tile="${id}"]`)).toHaveAttribute("href", href);
+  await expect(workspace.locator('[data-tile="workspace"]')).toContainText(/Deine Rolle in „.+“/);
+  await expect(workspace.locator('[data-tile="members"]')).toContainText(/\d+/);
   // No instance: neither on the start page nor in the sidebar.
   await expect(page.getByRole("heading", { name: "Instanz auf einen Blick" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Zur Instanz-Übersicht/ })).toHaveCount(0);
   await expect(nav(page).locator("a[data-area='admin']")).toHaveCount(0);
   await expect(nav(page).getByRole("heading", { name: /Instanz/ })).toHaveCount(0);
   // The search does not find the instance's sections either.
   await page.getByRole("searchbox", { name: "Einstellung suchen" }).fill("Überwachung");
   await expect(page.locator(".settings-results .settings-tile[href^='#settings/instance']")).toHaveCount(0);
   // An instance address (new or old) shows the start page.
-  for (const hash of ["#settings/instance/users", "#admin/users"]) {
+  for (const hash of ["#settings/instance/users", "#admin/users", "#settings/instance"]) {
     await open(page, hash);
     await expect(page.locator(".sv-start")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Benutzer", level: 1 })).toHaveCount(0);
@@ -73,8 +94,27 @@ test("a member: the start page's tiles, no instance anywhere", async ({ page }) 
 test("an admin: instance at a glance, its tiles lead into the sections, #admin redirects", async ({ page }, info) => {
   await signIn(page, true);
   await open(page, "#settings");
+  // The start page: only a compact card of the instance (#832).
+  const card = page.getByRole("region", { name: "Instanz", exact: true });
+  await expect(card.getByRole("status")).toHaveText(/Alles in Ordnung|Störung|Hinweis/, { timeout: 30_000 });
+  await expect(card).toContainText(/v\d+\.\d+\.\d+ · läuft seit/);
+  await expect(page.locator(".sv-glance-panel")).toHaveCount(0);
   const instance = page.getByRole("region", { name: "Instanz auf einen Blick" });
+  await expect(instance).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Arbeitsbereich auf einen Blick" })).toBeVisible();
+  // The card and the sidebar's "Übersicht" under "Instanz" lead there.
+  const overview = nav(page).locator("a[data-section='overview'][data-area='admin']");
+  await expect(overview).toHaveAttribute("href", "#settings/instance");
+  await expect(overview).toBeVisible();
+  await card.getByRole("link", { name: "Zur Instanz-Übersicht" }).click();
+  await expect(page).toHaveURL(/#settings\/instance$/);
+  await expect(page.getByRole("heading", { name: "Instanz auf einen Blick", level: 1 })).toBeVisible({ timeout: 30_000 });
   await expect(instance).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sv-start-you")).toHaveCount(0);
+  if (info.project.name === "desktop") {
+    await expect(overview).toHaveAttribute("aria-current", "page");
+    await expect(nav(page).locator(".sv-side-home a")).not.toHaveAttribute("aria-current", "page");
+  }
   // The state and the live panels on top (live-panels.tsx).
   await expect(instance.getByRole("region", { name: "Zustand der Instanz" })).toBeVisible();
   const tiles = instance.locator(".sv-start-tile");
@@ -152,18 +192,33 @@ test("phones: the start page stacks, the list follows, a section opens full scre
   test.skip(info.project.name !== "mobile", "The phone layout.");
   await signIn(page, true);
   await open(page, "#settings");
+  const account = page.locator(".sv-start-account");
   const rings = page.locator(".sv-start-usage");
-  const instance = page.getByRole("region", { name: "Instanz auf einen Blick" });
-  await expect(instance.locator(".sv-start-tile").first()).toBeVisible({ timeout: 30_000 });
-  // Rings first, then the instance, then the list of every section.
+  const workspace = page.getByRole("region", { name: "Arbeitsbereich auf einen Blick" });
+  const card = page.getByRole("region", { name: "Instanz", exact: true });
+  await expect(card.getByRole("link", { name: "Zur Instanz-Übersicht" })).toBeVisible({ timeout: 30_000 });
+  // The cards one under another, the workspace, the instance's card, then
+  // the list of every section.
   const y = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!.y;
-  expect(await y(rings)).toBeLessThan(await y(instance));
+  expect(await y(account)).toBeLessThan(await y(rings));
+  expect(await y(rings)).toBeLessThan(await y(workspace));
+  expect(await y(workspace)).toBeLessThan(await y(card));
   const list = nav(page);
-  expect(await y(instance)).toBeLessThan(await y(list));
+  expect(await y(card)).toBeLessThan(await y(list));
   // Two tiles a row, nothing wider than the screen.
-  const [a, b] = [await instance.locator(".sv-start-tile").nth(0).boundingBox(), await instance.locator(".sv-start-tile").nth(1).boundingBox()];
+  const [a, b] = [await workspace.locator(".sv-start-tile").nth(0).boundingBox(), await workspace.locator(".sv-start-tile").nth(1).boundingBox()];
   expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // The instance's overview: its tiles two a row as well, the list after it.
+  await open(page, "#settings/instance");
+  const instance = page.getByRole("region", { name: "Instanz auf einen Blick" });
+  await expect(instance.locator(".sv-start-tile").first()).toBeVisible({ timeout: 30_000 });
+  const [c, d] = [await instance.locator(".sv-start-tile").nth(0).boundingBox(), await instance.locator(".sv-start-tile").nth(1).boundingBox()];
+  expect(Math.abs(c!.y - d!.y)).toBeLessThan(2);
+  expect(await y(instance)).toBeLessThan(await y(list));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await open(page, "#settings");
+  await expect(page.locator(".sv-start-usage")).toBeVisible({ timeout: 30_000 });
   // "Alle Bereiche" leads to the list: grouped, with one line of facts.
   await page.getByRole("button", { name: "Alle Bereiche" }).tap();
   await expect(list.getByRole("heading", { name: "Persönlich" })).toBeInViewport();

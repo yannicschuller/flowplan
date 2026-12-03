@@ -1,18 +1,25 @@
 "use client";
 // The start page of the settings (#settings, #532): the search over every
-// area on top, then the person's own state – storage and AI as rings and a
-// compact "Dein Setup" (appearance with a small preview, notifications,
-// devices) – and for admins "Instanz auf einen Blick": on top the state of
-// the instance and the live panels (admin/live-panels.tsx: people,
-// requests, AI, storage, errors, server, accounts, sign-ins, backups,
-// background work – charts of real data, each linked to its section), then
-// one tile each for accounts, storage and backup, monitoring, failed
-// sign-ins, features and the version. Every tile is a link into its
-// section; numbers are live (/api/admin/summary, the panels'
-// /api/admin/monitoring?view=live), a trend only where a history exists.
-// Phones stack it (rings first, the instance after them) and the list of
-// all sections follows (components/settings/nav.tsx).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+// area on top, then the person's own state – "Konto & Sicherheit" (the
+// signed-in address, the kind of account, the way to the sign-in methods
+// and the security check), a compact "Dein Setup" (appearance with a small
+// preview, notifications, devices) and storage and AI as rings – and
+// "Arbeitsbereich auf einen Blick" (#832): one tile each for the workspace
+// and the person's role, members, spaces and import & export, all from the
+// bootstrap, each only up to the person's settings level. Admins also see
+// one compact card of the instance's state (problems and notices of the
+// sections, version and uptime from /api/admin/summary) that leads to
+// "Instanz auf einen Blick" (#settings/instance, the sidebar's "Übersicht"
+// under "Instanz"): on top the state of the instance and the live panels
+// (admin/live-panels.tsx: people, requests, AI, storage, errors, server,
+// accounts, sign-ins, backups, background work – charts of real data, each
+// linked to its section), then one tile each for accounts, storage and
+// backup, monitoring, failed sign-ins, features and the version. Every
+// tile is a link into its section; numbers are live (/api/admin/summary,
+// the panels' /api/admin/monitoring?view=live), a trend only where a
+// history exists. Phones stack it and the list of all sections follows
+// (components/settings/nav.tsx).
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import {
   ArrowDown,
@@ -26,10 +33,12 @@ import {
   MagnifyingGlass,
   Palette,
   Pulse,
+  ShieldCheck,
   ShieldWarning,
   SquaresFour,
   UsersThree,
   WarningCircle,
+  XCircle,
   type Icon,
 } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/lib/admin-summary";
@@ -40,14 +49,14 @@ import { aiSummary, storageSummary } from "@/lib/limits-summary";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { QuotaStatus } from "@/lib/ai/quota-shared";
 import { searchSettings, settingsHash, type SettingsSearchResult, type Text } from "@/lib/settings-sections";
-import { withinLevel, type SettingsLevel } from "@/lib/settings-level";
+import { sectionVisible, withinLevel, type SettingsLevel } from "@/lib/settings-level";
 import type { ThemeChoice } from "@/lib/theme";
 import type { Bootstrap } from "@/lib/types";
 import { useT } from "../i18n";
 import { LevelSwitch, useLevelName } from "../settings-level";
 import { StatusBadge, type Tone } from "../settings-ui";
 import { Sparkline } from "../sparkline";
-import { InstanceLive, type StripItem } from "./admin/live-panels";
+import { instanceState, InstanceLive, type StripItem } from "./admin/live-panels";
 import { num, uptime } from "./admin/monitoring-format";
 import { moduleTexts } from "./user/feature-modules";
 import { PagePreview, Ring, ringText, sizeText, StorageStack } from "./previews";
@@ -68,7 +77,7 @@ type StartProps = {
   level: { value: SettingsLevel; onChange: (level: SettingsLevel) => void };
   // Admins: the summary of the instance (null while it loads).
   admin: { summary: AdminSummary | null; tiles: Record<string, TileSummary>; sections: SectionDef[] } | null;
-  // #settings/instance: the start page opens at the instance's overview.
+  // #settings/instance: the instance's overview instead of the start page.
   atInstance: boolean;
   tx: (text: Text) => string;
 };
@@ -82,12 +91,29 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   const t = useT();
   const [query, setQuery] = useState("");
   const levelName = useLevelName();
-  const instance = useRef<HTMLElement>(null);
   const results = useMemo(() => (query.trim() ? searchSettings(searchable, query, tx) : null), [query, searchable, tx]);
-  // #settings/instance (the old #admin): the instance's overview in sight.
-  useEffect(() => {
-    if (atInstance && admin) instance.current?.scrollIntoView({ block: "start" });
-  }, [atInstance, admin]);
+  // #settings/instance (the old #admin): the instance's overview, a page of
+  // its own (the sidebar's "Übersicht" under "Instanz", #832).
+  if (atInstance && admin)
+    return (
+      <div className="settings-home sv-start">
+        <header className="settings-home-head">
+          <span className="settings-head-icon" aria-hidden>
+            <ShieldCheck size={26} />
+          </span>
+          <div>
+            <h1 id="settings-start-instance">{t("Instanz auf einen Blick", "Instance at a glance")}</h1>
+            <p>{`${t("Instanz", "Instance")} · ${t("nur für Admins", "admins only")}`}</p>
+          </div>
+        </header>
+        <section className="sv-start-block sv-start-instance" id="instance-overview" aria-labelledby="settings-start-instance">
+          <InstanceOverview {...admin} />
+        </section>
+        <AllSections />
+      </div>
+    );
+  // A personal section, if the settings level shows it.
+  const shown = (id: string) => searchable.find((s) => s.area === "settings" && s.id === id && sectionVisible(s, level.value));
   const above = (l: SettingsLevel | undefined) => (l && !withinLevel(l, level.value) ? l : undefined);
   const resultSummary = (r: SettingsSearchResult<SectionDef>): TileSummary | undefined => {
     if (r.section.area === "admin")
@@ -145,28 +171,14 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           <section className="sv-start-block" aria-labelledby="settings-start-you">
             <h2 id="settings-start-you">{t("Für dich", "For you")}</h2>
             <div className="sv-start-you">
-              <UsageCard boot={boot} quota={quota} />
+              <AccountCard boot={boot} shown={shown} />
               <SetupCard boot={boot} theme={theme} summaryOf={summaryOf} searchable={searchable} />
+              <UsageCard boot={boot} quota={quota} />
             </div>
           </section>
-          {admin && (
-            <section ref={instance} className="sv-start-block sv-start-instance" id="instance-overview" aria-labelledby="settings-start-instance">
-              <h2 id="settings-start-instance">{t("Instanz auf einen Blick", "Instance at a glance")}</h2>
-              <InstanceOverview {...admin} />
-            </section>
-          )}
-          <button
-            type="button"
-            className="button sv-start-all"
-            onClick={() => {
-              const nav = document.querySelector<HTMLElement>(".sv-side");
-              nav?.scrollIntoView({ block: "start" });
-              nav?.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
-            }}
-          >
-            <ArrowDown size={16} aria-hidden />
-            {t("Alle Bereiche", "All sections")}
-          </button>
+          <WorkspaceGlance boot={boot} shown={shown} summaryOf={summaryOf} />
+          {admin && <InstanceCard {...admin} />}
+          <AllSections />
         </>
       )}
     </div>
@@ -208,6 +220,68 @@ function UsageCard({ boot, quota }: { boot: Bootstrap; quota: QuotaStatus | null
   );
 }
 
+type StartTile = { id: string; section: string; anchor?: string; Icon: Icon; title: string; value?: string; line: string; tone?: Tone; badge?: string; visual?: ReactNode };
+
+// Tiles with a figure, each a link into its section.
+function StartTiles({ area, list }: { area: "settings" | "admin"; list: StartTile[] }) {
+  return (
+    <ul className="sv-start-tiles">
+      {list.map((tile) => (
+        <li key={tile.id}>
+          <a className={`sv-start-tile${tile.tone === "error" ? " alert" : ""}`} href={settingsHash({ area, section: tile.section, anchor: tile.anchor })} data-tile={tile.id} onClick={markOpenedFromHome}>
+            <span className="sv-start-tile-head">
+              <span className="sv-start-icon" aria-hidden>
+                <tile.Icon size={18} />
+              </span>
+              <strong>{tile.title}</strong>
+              {tile.tone === "ok" ? (
+                <CheckCircle size={16} weight="fill" className="sv-start-ok" aria-hidden />
+              ) : tile.tone === "warn" || tile.tone === "error" ? (
+                <WarningCircle size={16} weight="fill" className={`sv-start-warn tone-${tile.tone}`} aria-hidden />
+              ) : null}
+              <CaretRight size={14} className="sv-start-caret" aria-hidden />
+            </span>
+            {tile.value && <span className="sv-start-value">{tile.value}</span>}
+            <small className="sv-start-line">{tile.line}</small>
+            {tile.badge && <StatusBadge tone={tile.tone && tile.tone !== "ok" ? tile.tone : "info"}>{tile.badge}</StatusBadge>}
+            {tile.visual && <span className="sv-start-visual">{tile.visual}</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type StartRow = { id: string; anchor?: string; Icon: Icon; title: string; line: string; visual?: ReactNode };
+
+// A card of rows, each a link into a personal section ("Dein Setup",
+// "Konto & Sicherheit").
+function StartRows({ className, title, rows }: { className: string; title: string; rows: StartRow[] }) {
+  return (
+    <div className={`sv-start-card sv-start-setup ${className}`}>
+      <h3>{title}</h3>
+      <ul>
+        {rows.map((r) => (
+          <li key={`${r.id}-${r.anchor ?? ""}`}>
+            <a href={settingsHash({ area: "settings", section: r.id, anchor: r.anchor })} onClick={markOpenedFromHome}>
+              {r.visual ? <span className="sv-start-thumb">{r.visual}</span> : (
+                <span className="sv-start-icon" aria-hidden>
+                  <r.Icon size={18} />
+                </span>
+              )}
+              <span className="sv-side-text">
+                <span>{r.title}</span>
+                <small>{r.line}</small>
+              </span>
+              <CaretRight size={14} aria-hidden />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 // Offline use on this device (components/offline.ts), loaded on demand.
 function useOfflineState(userId: string) {
   const [state, setState] = useState<"on" | "off" | "unsupported" | null>(null);
@@ -235,7 +309,7 @@ function SetupCard({ boot, theme, summaryOf, searchable }: { boot: Bootstrap; th
   const notifications = section("notifications");
   const themeName = theme === "dark" ? t("Dunkel", "Dark") : theme === "light" ? t("Hell", "Light") : t("Hell/Dunkel automatisch", "Light/dark automatic");
   const language = boot.language ? LANGUAGES[boot.language].name : t("Sprache automatisch", "Language automatic");
-  const rows: { id: string; Icon: Icon; title: string; line: string; visual?: ReactNode }[] = [
+  const rows: StartRow[] = [
     { id: "appearance", Icon: Palette, title: t("Erscheinungsbild", "Look"), line: `${themeName} · ${language}`, visual: <PagePreview small /> },
     ...(notifications ? [{ id: "notifications", Icon: Bell, title: t("Benachrichtigungen", "Notifications"), line: summaryOf(notifications)?.line || "" }] : []),
     {
@@ -252,34 +326,127 @@ function SetupCard({ boot, theme, summaryOf, searchable }: { boot: Bootstrap; th
               : " ",
     },
   ];
+  return <StartRows className="sv-start-own" title={t("Dein Setup", "Your setup")} rows={rows} />;
+}
+
+// "Alle Bereiche" (phones): down to the list of every section.
+function AllSections() {
+  const t = useT();
   return (
-    <div className="sv-start-card sv-start-setup">
-      <h3>{t("Dein Setup", "Your setup")}</h3>
-      <ul>
-        {rows.map((r) => (
-          <li key={r.id}>
-            <a href={settingsHash({ area: "settings", section: r.id })} onClick={markOpenedFromHome}>
-              {r.visual ? <span className="sv-start-thumb">{r.visual}</span> : (
-                <span className="sv-start-icon" aria-hidden>
-                  <r.Icon size={18} />
-                </span>
-              )}
-              <span className="sv-side-text">
-                <span>{r.title}</span>
-                <small>{r.line}</small>
-              </span>
-              <CaretRight size={14} aria-hidden />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <button
+      type="button"
+      className="button sv-start-all"
+      onClick={() => {
+        const nav = document.querySelector<HTMLElement>(".sv-side");
+        nav?.scrollIntoView({ block: "start" });
+        nav?.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
+      }}
+    >
+      <ArrowDown size={16} aria-hidden />
+      {t("Alle Bereiche", "All sections")}
+    </button>
+  );
+}
+
+type Shown = (id: string) => SectionDef | undefined;
+
+// Konto & Sicherheit (#832): who is signed in and how, the way to the
+// sign-in methods and – from "Normal" on – the security check.
+function AccountCard({ boot, shown }: { boot: Bootstrap; shown: Shown }) {
+  const t = useT();
+  const account = shown("account");
+  const check = shown("security");
+  const kind = boot.ldapAccount ? "LDAP" : boot.localAccount ? (boot.ssoLinked ? t("E-Mail-Konto · SSO verbunden", "E-mail account · SSO linked") : t("E-Mail-Konto", "E-mail account")) : "SSO";
+  const rows: StartRow[] = [];
+  if (account)
+    rows.push(
+      { id: "account", Icon: account.Icon, title: boot.user.email || boot.user.name, line: kind },
+      { id: "account", anchor: "sessions", Icon: DeviceMobile, title: t("Anmeldung & Geräte", "Sign-in & devices"), line: t("Passkeys, Zwei-Faktor, angemeldete Geräte", "Passkeys, two-factor, signed-in devices") },
+    );
+  if (check) rows.push({ id: "security", Icon: check.Icon, title: t(check.title.de, check.title.en), line: t(check.description.de, check.description.en) });
+  if (!rows.length) return null;
+  return <StartRows className="sv-start-account" title={t("Konto & Sicherheit", "Account & security")} rows={rows} />;
+}
+
+// Arbeitsbereich auf einen Blick (#832): what the bootstrap says about the
+// workspace, one tile per section the settings level shows.
+function WorkspaceGlance({ boot, shown, summaryOf }: { boot: Bootstrap; shown: Shown; summaryOf: (s: SectionDef) => TileSummary | undefined }) {
+  const t = useT();
+  const guests = boot.members.filter((m) => m.guest).length;
+  const workspace = shown("workspace");
+  const role = (workspace && summaryOf(workspace)?.badge) || "";
+  const pages = boot.pageCounts?.pages ?? boot.pages.length;
+  const tile = (id: string, title: string, value: string | undefined, line?: string): StartTile[] => {
+    const s = shown(id);
+    return s ? [{ id, section: id, Icon: s.Icon, title, value, line: line ?? summaryOf(s)?.line ?? t(s.description.de, s.description.en) }] : [];
+  };
+  const list = [
+    ...tile("workspace", t("Arbeitsbereich", "Workspace"), role, t(`Deine Rolle in „${boot.workspace.name}“`, `Your role in “${boot.workspace.name}”`)),
+    ...tile("members", t("Mitglieder", "Members"), num(boot.members.length), guests ? (guests === 1 ? t("davon 1 Gast", "1 of them a guest") : t(`davon ${guests} Gäste`, `${guests} of them guests`)) : t("Keine Gäste", "No guests")),
+    ...tile("spaces", t("Bereiche", "Spaces"), num(boot.spaces.length)),
+    ...tile("data", t("Import & Export", "Import & export"), pages === 1 ? t("1 Seite", "1 page") : t(`${num(pages)} Seiten`, `${num(pages)} pages`)),
+  ];
+  if (!list.length) return null;
+  return (
+    <section className="sv-start-block sv-start-workspace" aria-labelledby="settings-start-workspace">
+      <h2 id="settings-start-workspace">{t("Arbeitsbereich auf einen Blick", "Workspace at a glance")}</h2>
+      <StartTiles area="settings" list={list} />
+    </section>
   );
 }
 
 // ------------------------------------------------------------------ admins
 
-type InstanceTile = { id: string; section: string; anchor?: string; Icon: Icon; title: string; value?: string; line: string; tone?: Tone; badge?: string; visual?: ReactNode };
+// The state line's problems and notices: the tiles' errors and warnings.
+function stripItems(sections: SectionDef[], tiles: Record<string, TileSummary>, t: (de: string, en: string) => string) {
+  const listed = (tone: string): StripItem[] =>
+    sections.filter((s) => tiles[s.id]?.tone === tone).map((s) => ({ id: s.id, title: t(s.title.de, s.title.en), badge: tiles[s.id].badge }));
+  return { problems: listed("error"), notices: listed("warn") };
+}
+
+// The start page's compact card of the instance (#832): its state, the
+// most severe problem or notice, version and uptime – the live panels and
+// tiles are on "Instanz auf einen Blick" (#settings/instance).
+function InstanceCard({ summary, tiles, sections }: { summary: AdminSummary | null; tiles: Record<string, TileSummary>; sections: SectionDef[] }) {
+  const t = useT();
+  const { problems, notices } = stripItems(sections, tiles, t);
+  const { tone, StateIcon, headline } = instanceState(problems, notices, !!summary, t);
+  const first = problems[0] ?? notices[0];
+  const g = summary?.general;
+  return (
+    <section className="sv-start-block" aria-labelledby="settings-start-instance-state">
+      <h2 id="settings-start-instance-state">{t("Instanz", "Instance")}</h2>
+      <div className="sv-start-card sv-start-state">
+        <div className={`live-strip-head ${tone}`}>
+          <span className="live-strip-icon" aria-hidden>
+            <StateIcon size={20} weight="bold" />
+          </span>
+          <div>
+            <strong role="status">{headline}</strong>
+            {first && (
+              <ul className="live-strip-items">
+                <li>
+                  <a href={settingsHash({ area: "admin", section: first.id })} onClick={markOpenedFromHome}>
+                    {first.badge ? `${first.title}: ${first.badge}` : first.title}
+                  </a>
+                </li>
+              </ul>
+            )}
+            <small className="muted">
+              {g
+                ? [`v${g.version}`, t(`läuft seit ${uptime(g.uptimeSeconds, t)}`, `running for ${uptime(g.uptimeSeconds, t)}`), summary.monitoring.errorsHour === 1 ? t("1 Fehler in der letzten Stunde", "1 error in the last hour") : t(`${num(summary.monitoring.errorsHour)} Fehler in der letzten Stunde`, `${num(summary.monitoring.errorsHour)} errors in the last hour`), g.update && t(`Update auf ${g.update} verfügbar`, `Update to ${g.update} available`)].filter(Boolean).join(" · ")
+                : " "}
+            </small>
+          </div>
+        </div>
+        <a className="button sv-start-state-link" href={settingsHash({ area: "admin" })} onClick={markOpenedFromHome}>
+          {t("Zur Instanz-Übersicht", "To the instance overview")}
+          <CaretRight size={14} aria-hidden />
+        </a>
+      </div>
+    </section>
+  );
+}
 
 function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary | null; tiles: Record<string, TileSummary>; sections: SectionDef[] }) {
   const t = useT();
@@ -287,11 +454,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
   const [laterHere, setLaterHere] = useState("");
   const { off } = useFeatureModules();
   const texts = moduleTexts(t);
-  // The state line's problems and notices: the tiles' errors and warnings.
-  const listed = (tone: string): StripItem[] =>
-    sections.filter((s) => tiles[s.id]?.tone === tone).map((s) => ({ id: s.id, title: t(s.title.de, s.title.en), badge: tiles[s.id].badge }));
-  const problems = listed("error"),
-    notices = listed("warn");
+  const { problems, notices } = stripItems(sections, tiles, t);
   // On top: a newer release, unless this administrator put it off
   // ("Später"), then the state and the live panels; the tiles below.
   const hint = summary?.general.updateHint;
@@ -329,7 +492,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
       : s.storage.backup.lastAt
         ? t(`Letzte Sicherung ${time(s.storage.backup.lastAt)}`, `Last backup ${time(s.storage.backup.lastAt)}`)
         : t("Noch keine Sicherung", "No backup yet");
-  const list: InstanceTile[] = [
+  const list: StartTile[] = [
     {
       id: "accounts",
       section: "users",
@@ -417,30 +580,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
   return (
     <>
       {live}
-      <ul className="sv-start-tiles">
-        {list.map((tile) => (
-          <li key={tile.id}>
-            <a className={`sv-start-tile${tile.tone === "error" ? " alert" : ""}`} href={settingsHash({ area: "admin", section: tile.section, anchor: tile.anchor })} data-tile={tile.id} onClick={markOpenedFromHome}>
-              <span className="sv-start-tile-head">
-                <span className="sv-start-icon" aria-hidden>
-                  <tile.Icon size={18} />
-                </span>
-                <strong>{tile.title}</strong>
-                {tile.tone === "ok" ? (
-                  <CheckCircle size={16} weight="fill" className="sv-start-ok" aria-hidden />
-                ) : tile.tone === "warn" || tile.tone === "error" ? (
-                  <WarningCircle size={16} weight="fill" className={`sv-start-warn tone-${tile.tone}`} aria-hidden />
-                ) : null}
-                <CaretRight size={14} className="sv-start-caret" aria-hidden />
-              </span>
-              {tile.value && <span className="sv-start-value">{tile.value}</span>}
-              <small className="sv-start-line">{tile.line}</small>
-              {tile.badge && <StatusBadge tone={tile.tone && tile.tone !== "ok" ? tile.tone : "info"}>{tile.badge}</StatusBadge>}
-              {tile.visual && <span className="sv-start-visual">{tile.visual}</span>}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <StartTiles area="admin" list={list} />
     </>
   );
 }

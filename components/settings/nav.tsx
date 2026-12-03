@@ -1,7 +1,8 @@
 "use client";
 // The sidebar of the settings (#532): "Übersicht" (the start page), the
 // personal groups – Persönlich, Verbindungen, Arbeitsbereich, Hilfe & Info –
-// and, for admins only, the instance's groups under the heading "Instanz".
+// and, for admins only, the instance's groups under the heading "Instanz",
+// led by its own "Übersicht" (#settings/instance, #832) outside the folds.
 // Wide screens: a sticky column next to the section, with a search while a
 // section is open (the start page has its own). Phones: the list under the
 // start page, one line of facts per section; a section opens full screen.
@@ -53,7 +54,8 @@ export function SettingsNav({
   groups: GroupMeta[];
   groupName: (g: GroupMeta) => string;
   current: SectionDef | null;
-  home: boolean;
+  // Which overview is open: the start page or the instance's.
+  home: "settings" | "admin" | null;
   summaryOf: (s: SectionDef) => TileSummary | undefined;
   tx: (text: Text) => string;
   // The search in the sidebar (wide screens, a section open).
@@ -129,7 +131,7 @@ export function SettingsNav({
                 page is above the list) and keep the button. */}
             <ul className="sv-side-list sv-side-home">
               <li>
-                <a href={settingsHash({ area: "settings" })} aria-current={home ? "page" : undefined}>
+                <a href={settingsHash({ area: "settings" })} aria-current={home === "settings" ? "page" : undefined}>
                   <SquaresFour size={17} aria-hidden />
                   <span className="sv-side-text">
                     <span>{t("Übersicht", "Overview")}</span>
@@ -152,11 +154,26 @@ export function SettingsNav({
               return (
                 <div key={key} className="sv-side-group" data-area={g.area} data-open={open ? "true" : "false"}>
                   {showInstance && (
-                    <h2 className="sv-side-scope" id="settings-nav-instance">
-                      <ShieldCheck size={14} aria-hidden />
-                      {t("Instanz", "Instance")}
-                      <span>{t("nur für Admins", "admins only")}</span>
-                    </h2>
+                    <>
+                      <h2 className="sv-side-scope" id="settings-nav-instance">
+                        <ShieldCheck size={14} aria-hidden />
+                        {t("Instanz", "Instance")}
+                        <span>{t("nur für Admins", "admins only")}</span>
+                      </h2>
+                      {/* The instance's overview (#832): outside the folds. */}
+                      <ul className="sv-side-list sv-side-instance-home" aria-labelledby="settings-nav-instance">
+                        <li>
+                          <a href={settingsHash({ area: "admin" })} data-area="admin" data-section="overview" aria-current={home === "admin" ? "page" : undefined}>
+                            <SquaresFour size={17} aria-hidden />
+                            <span className="sv-side-text">
+                              <span>{t("Übersicht", "Overview")}</span>
+                              <small>{t("Zustand und Live-Diagramme", "State and live charts")}</small>
+                            </span>
+                            <CaretRight size={14} className="sv-side-caret" aria-hidden />
+                          </a>
+                        </li>
+                      </ul>
+                    </>
                   )}
                   <h3 id={`settings-nav-${key}`}>
                     <button
