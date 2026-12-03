@@ -246,6 +246,9 @@ test("records: a new record with its id shows at once, with defaults", () => {
   assert.equal(create.page!(reloaded), reloaded);
   // Without an id of its own the record waits for the server.
   assert.equal(commandOverlay({ action: "row.create", pageId: "db", cells: {} }, ctx), null);
+  // The values of a filtered view (#828) show at once, under the given ones.
+  const filtered = commandOverlay<PageLike>({ action: "row.create", pageId: "db", rowId: "f", cells: { title: "X" }, filterCells: { title: "Y", status: "Erledigt" } }, ctx)!;
+  assert.deepEqual(filtered.page!(data).rows!.at(-1)!.cells, { title: "X", status: "Erledigt" });
 });
 
 test("board: a card dragged into another column changes its group and column order", () => {

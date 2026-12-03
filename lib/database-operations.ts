@@ -282,6 +282,27 @@ export async function validateCellPatch(
   if (before) assertRequiredKept(fields, result, before);
   return result;
 }
+// The values a filtered view asks a new record for (#828, lib/filter-cells.ts),
+// each checked like a change by this person (validateCellPatch: write
+// rights, options, members of the workspace, related records they may
+// read); a value that does not pass is left out instead of refusing the
+// record.
+export async function validFilterCells(
+  user: Identity,
+  page: Page,
+  fields: Field[],
+  candidate: Record<string, unknown>,
+) {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(candidate).slice(0, 100))
+    try {
+      Object.assign(out, await validateCellPatch(user, page, fields, { [key]: value }));
+    } catch (e) {
+      // Not this person's to set: the record is made without it.
+      if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) throw e;
+    }
+  return out;
+}
 // Clearing a required property (#443, lib/field-required.ts) is refused; a
 // value that was already empty may stay so. `before`: the stored cells.
 export function assertRequiredKept(fields: Field[], patch: Record<string, unknown>, before: Record<string, unknown>) {

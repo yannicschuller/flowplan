@@ -316,6 +316,7 @@ import { recordPart } from "@/lib/record-context-client";
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
+import { cellsFromFilters } from "@/lib/filter-cells";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
@@ -2495,6 +2496,12 @@ function DatabaseViewBody({
     // record is related to the record the view sits in – also when the
     // property is hidden in the view.
     cells = { ...cells, ...thisRecordCells(view, fields, data.thisRecord, cells, data.readOnlyFields) };
+    // In a filtered view the record gets the values the filters ask for
+    // (#828), so it does not vanish from the view; the server checks them
+    // and leaves out what this person may not set. What is given wins.
+    const filterCells = rawTemplate
+      ? {}
+      : Object.fromEntries(Object.entries(cellsFromFilters(fields, view, data.readOnlyFields)).filter(([key]) => !(key in cells)));
     const id = crypto.randomUUID();
     let refusal: unknown = null;
     const created = (rowChange({
@@ -2504,6 +2511,7 @@ function DatabaseViewBody({
       // starts empty and the record opens with it focused, #529); a
       // computed one takes no value.
       cells: withTemplate || titleMode(fields[0]) !== "text" ? cells : { [fields[0].id]: newRecordTitle, ...cells },
+      ...(Object.keys(filterCells).length ? { filterCells } : {}),
       templateId,
       // Dates of placeholders ({{Heute}}) and of "Heute" defaults (#411)
       // in the person's time zone.

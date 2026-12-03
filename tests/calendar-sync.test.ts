@@ -386,6 +386,31 @@ test("records the person may only read are not synced", async () => {
   assert.equal(google.events.size, 1);
 });
 
+test("an event that comes in takes the view's filter values and stays in the view (#828)", async () => {
+  const pageId = await calendarDatabase("Gefiltert");
+  const current = await database(pageId);
+  await act({
+    action: "database.update",
+    pageId,
+    version: current.version,
+    fields: current.fields,
+    views: current.views.map((v) => ({ ...v, filters: [], filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "people", op: "eq", value: owner.id }] } })),
+  });
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  const google = fakeGoogle();
+  handlers = [tokenEndpoint(() => ""), google.handler];
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary", calendarName: "Owner" })).id;
+  google.touch({ id: "f1", status: "confirmed", summary: "Workshop", start: { date: soon(8) }, end: { date: soon(9) } });
+  const result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.created, result.pushed], [1, 0]);
+  const rid = (await one<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE event_id='f1' AND mapping_id=?", mapping))!.row_id;
+  assert.deepEqual([(await cells(rid)).title, (await cells(rid)).people], ["Workshop", owner.id]);
+  const { queryRows } = await import("../lib/database");
+  const stored = await all<{ id: string; cells: string }>("SELECT * FROM rows WHERE page_id=?", pageId);
+  const view = (await database(pageId)).views.find((v) => v.id === "cal")!;
+  assert.ok(queryRows(stored.map((r) => ({ ...r, cells: JSON.parse(r.cells) })) as never[], (await database(pageId)).fields, view).some((r) => (r as { id: string }).id === rid));
+});
+
 /* ---------- Microsoft ---------- */
 
 test("Microsoft Graph: delta link, UTC times, all-day events and removals", async () => {

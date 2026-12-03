@@ -25,6 +25,8 @@ import { icsRecurrenceLines, localDay, parseRecurrence, recurrenceSchema, type R
 import { rowChanged, rowCreated } from "./automations";
 import { trashRow } from "./row-trash";
 import { maintainRowOrders } from "./row-order-server";
+import { cellsFromFilters } from "./filter-cells";
+import { validFilterCells } from "./database-operations";
 import type { Field, Identity, Page, Row, View } from "./types";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -403,6 +405,9 @@ export async function handleCalDav(request: Request): Promise<Response> {
       } catch {
         return new Response("Nur lesen", { status: 403 });
       }
+      // A new event takes the values the view's filters ask for (#828), so
+      // it stays in the calendar; the event's title and dates win.
+      const fromFilters = row ? {} : await validFilterCells(ctx.user, ctx.page, ctx.fields, cellsFromFilters(ctx.fields, ctx.view, Object.keys(patch)));
       const saved = await transaction(async () => {
         if (row) {
           const stored = (await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=?", row.id))!;
@@ -419,7 +424,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
           "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by,recurrence) VALUES(?,?,?,?,?,?,?)",
           rid,
           ctx.page.id,
-          JSON.stringify({ [ctx.fields[0].id]: event.title || "Termin", ...patch }),
+          JSON.stringify({ [ctx.fields[0].id]: event.title || "Termin", ...fromFilters, ...patch }),
           Date.now(),
           ctx.user.id,
           ctx.user.id,
