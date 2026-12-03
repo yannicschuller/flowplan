@@ -2232,6 +2232,18 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // A setup link (#839) that was cut off while copying: the dialog says
+    // what is wrong and nothing else happens.
+    id: "setup-link-damaged",
+    group: "Dialogs",
+    title: "Setup link: damaged",
+    path: "#setup?config=v1.eyJsZXZlbCI6",
+    covers: ["components/setup-link-dialog.tsx"],
+    steps: async (page) => {
+      await dialog(page, "Setup link").waitFor();
+    },
+  },
+  {
     id: "invite-member",
     group: "Dialogs",
     title: "Invite a member",
