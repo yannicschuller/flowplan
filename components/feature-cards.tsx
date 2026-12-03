@@ -14,10 +14,11 @@
 // documents, databases and tasks are always on. Switching off asks first
 // when something of it exists ("Du hast 3 Stapel – trotzdem ausblenden?")
 // or when other blocks go along; switching on brings what the block needs.
-// The picture is the gallery's still and loop (#837, lib/feature-media.ts)
-// once there, the block's icon until then. No inline styles (strict CSP):
+// The picture is the demo's still; its loop plays while the card is hovered
+// or focused, or after a tap (#837, lib/feature-media.ts); a block without
+// pictures shows its icon. No inline styles (strict CSP):
 // app/feature-cards.css.
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   BookOpen,
   CalendarBlank,
@@ -44,11 +45,13 @@ import {
 } from "@phosphor-icons/react";
 import { FEATURE_GROUPS, GROUP_TEXTS, blocksOfGroup, featureBlock, switchBlock, type BlockId, type FeatureBlock, type Text } from "@/lib/feature-blocks";
 import { cardState, type FeatureLevel, type ResolvedLevels } from "@/lib/feature-levels";
-import { featureMedia, featureStill, featureVideo } from "@/lib/feature-media";
+import { featureMedia, featureStill, featureVideo, mediaLocaleOf } from "@/lib/feature-media";
+import type { MotionPref } from "@/lib/motion-pref";
 import type { FeatureModule } from "@/lib/feature-modules";
 import { useMotionPref } from "@/lib/motion-pref-client";
 import { prefersReducedMotion } from "@/lib/motion";
-import { useT } from "./i18n";
+import { useDarkTheme } from "@/lib/whiteboard-canvas-pref-client";
+import { useLocale, useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { Switch } from "./settings-ui";
 
@@ -84,28 +87,94 @@ export function contentPhrase(t: T, block: FeatureBlock, n: number): string | nu
   return `${n} ${blockText(t, n === 1 ? block.content.one : block.content.other)}`;
 }
 
-// The picture of a block: its loop (with the still as poster) where the
-// gallery made one and motion is not reduced, its still, else its icon.
-export function FeatureMediaSlot({ id }: { id: BlockId }) {
+// Whether this browser should get only the still (#837): reduced motion
+// (the person's "Animationen" or the system's), Save-Data or a slow
+// connection, or no WebM/VP9 (older Safari).
+type NetworkInformation = { saveData?: boolean; effectiveType?: string };
+export function stillOnly(motion: MotionPref): boolean {
+  if (motion !== "normal" || prefersReducedMotion()) return true;
+  if (typeof navigator === "undefined" || typeof document === "undefined") return true;
+  const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
+  if (connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? "")) return true;
+  return !document.createElement("video").canPlayType('video/webm; codecs="vp9"');
+}
+
+// The picture of a block (#837, lib/feature-media.ts): the still of the
+// card's language and colour scheme (German or English; the other languages
+// show the English ones), with the alt text of the block's sentence. Its
+// loop starts only while `active` – the card hovered or focused (desktop),
+// or the picture tapped (touch) – muted, inline, looped, and stops when the
+// card leaves the screen. The video element is made at the first start
+// (nothing loads before) and lies over the still until it plays. Reduced
+// motion, Save-Data, a slow connection or no WebM: the still only. A block
+// without pictures shows its icon.
+export function FeatureMediaSlot({ id, active = false, onTap }: { id: BlockId; active?: boolean; onTap?: () => void }) {
+  const t = useT();
   const media = featureMedia(id);
   const motion = useMotionPref();
-  const Icon = FEATURE_ICONS[featureBlock(id).icon] ?? Sparkle;
-  if (media?.video && motion === "normal" && !prefersReducedMotion())
+  const locale = mediaLocaleOf(useLocale());
+  const theme = useDarkTheme() ? "dark" : "light";
+  const block = featureBlock(id);
+  const Icon = FEATURE_ICONS[block.icon] ?? Sparkle;
+  const frame = useRef<HTMLSpanElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [onScreen, setOnScreen] = useState(true);
+  const [started, setStarted] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [canMove, setCanMove] = useState(false);
+  const lastPointer = useRef("");
+  // Read in the browser only: the server renders the still.
+  useEffect(() => setCanMove(!!media?.video && !stillOnly(motion)), [media?.video, motion]);
+  const run = active && canMove && onScreen;
+  useEffect(() => {
+    if (run) setStarted(true);
+  }, [run]);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el || !started || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [started]);
+  useEffect(() => {
+    const el = video.current;
+    if (!el) return;
+    el.muted = true;
+    if (run) el.play().catch(() => setPlaying(false));
+    else el.pause();
+  }, [run, started]);
+  if (!media?.still)
     return (
-      <span className="feature-card-media">
-        <video src={featureVideo(id)} poster={media.still ? featureStill(id) : undefined} muted loop playsInline autoPlay preload="none" aria-hidden />
+      <span className="feature-card-media icon" aria-hidden>
+        <Icon size={30} weight="duotone" />
       </span>
     );
-  if (media?.still)
-    return (
-      <span className="feature-card-media">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={featureStill(id)} alt="" loading="lazy" decoding="async" />
-      </span>
-    );
+  const tappable = canMove && !!onTap;
   return (
-    <span className="feature-card-media icon" aria-hidden>
-      <Icon size={30} weight="duotone" />
+    <span
+      ref={frame}
+      className={`feature-card-media${playing && run ? " playing" : ""}`}
+      data-media={run ? "running" : "still"}
+      onPointerDown={tappable ? (e) => (lastPointer.current = e.pointerType) : undefined}
+      onClick={tappable ? () => lastPointer.current === "touch" && onTap!() : undefined}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={featureStill(id, locale, theme)} alt={blockText(t, block.description)} width={640} height={400} loading="lazy" decoding="async" />
+      {started && (
+        <video
+          ref={video}
+          src={featureVideo(id, locale, theme)}
+          muted
+          loop
+          playsInline
+          disablePictureInPicture
+          preload="auto"
+          aria-hidden
+          onPlaying={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onError={() => setCanMove(false)}
+        />
+      )}
     </span>
   );
 }
@@ -215,9 +284,22 @@ function FeatureCard({
           : t("In diesem Arbeitsbereich ausgeschaltet", "Switched off in this workspace")
         : null;
   const label = blockText(t, block.label);
+  // The loop plays while a mouse is over the card or something in it has
+  // the focus (the switch), or after a tap on the picture until the next.
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [tapped, setTapped] = useState(false);
   return (
-    <li className={`feature-card${on ? "" : " off"}${state.lockedBy ? " locked" : ""}${state.fixed ? " fixed" : ""}`} data-block={block.id}>
-      <FeatureMediaSlot id={block.id} />
+    <li
+      className={`feature-card${on ? "" : " off"}${state.lockedBy ? " locked" : ""}${state.fixed ? " fixed" : ""}`}
+      data-block={block.id}
+      onPointerEnter={(e) => e.pointerType !== "touch" && setHovered(true)}
+      onPointerLeave={(e) => e.pointerType !== "touch" && setHovered(false)}
+      // Focus on the card's controls (the switch) – not a tap on the picture.
+      onFocus={(e) => !(e.target as Element).closest(".feature-card-media") && setFocused(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setFocused(false)}
+    >
+      <FeatureMediaSlot id={block.id} active={hovered || focused || tapped} onTap={() => setTapped((v) => !v)} />
       <div className="feature-card-body">
         <div className="feature-card-head">
           <strong>{label}</strong>
