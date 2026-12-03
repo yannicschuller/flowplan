@@ -34,6 +34,9 @@ process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
 delete process.env.FLOWPLAN_AI;
 delete process.env.FLOWPLAN_AI_FEATURES;
 const { run, one, all } = await import("../lib/db");
+const { onPostgres } = await import("./helpers/backend");
+// Insertion order on both databases (as tests/dead-man-switch.test.ts).
+const INSERT_ORDER = onPostgres ? "xmin::text::bigint,ctid" : "rowid";
 const { id } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { identityFromToken } = await import("../lib/auth");
@@ -287,7 +290,7 @@ test("an administrator's proposal: modulesOff or modulesDefault, protective sett
   assert.equal(saved.allowSignup, false, "sign-up not ticked");
   assert.equal(saved.publicMinAgeDays, 7);
   assert.equal(saved.publicDailyLimit, 10);
-  const audits = await all<{ detail: string }>("SELECT detail FROM audit WHERE action='admin.modulesOff' ORDER BY rowid");
+  const audits = await all<{ detail: string }>(`SELECT detail FROM audit WHERE action='admin.modulesOff' ORDER BY created_at,${INSERT_ORDER}`);
   assert.equal(audits.length, auditBefore + 1, "the switch-off is in the activity log");
   assert.match(audits.at(-1)!.detail, /off: .*workflows/);
   assert.ok((await all("SELECT id FROM audit WHERE action='admin.settings'")).length >= 2, "every save as before");
