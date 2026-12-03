@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { FEATURE_BLOCKS, GROUP_TEXTS, FEATURE_GROUPS, isFixedBlock, type Text } from "../feature-blocks";
 import { FEATURE_LEVELS } from "../feature-levels";
-import { featureMedia } from "../feature-media";
+import { MEDIA_LOCALES, featureMedia, featureStill, featureVideo } from "../feature-media";
 import { QUESTIONS } from "./questions";
 import { REASON_TEXTS, RULES, SETTING_RULES } from "./rules";
 
@@ -20,7 +20,13 @@ import { REASON_TEXTS, RULES, SETTING_RULES } from "./rules";
 //   levels     instance, workspace, person (lib/feature-levels.ts)
 //   groups     [{ id, title, description }]
 //   blocks     [{ id, group, fixed, icon, requires, label, description,
-//               content?, media: { still, video, made } }]
+//               content?, media }]
+//   media      { still, video, made, fallback, files } (#837): the
+//              pictures, relative to the server (lib/feature-media.ts).
+//              still/video: English, light. files: per picture language
+//              (de, en) { still, video, stillDark, videoDark }; every
+//              other language shows `fallback`'s. made: false – no
+//              pictures yet, the icon instead.
 //   questions  [{ id, audience, multiple, label, answers: [{ id, label }] }]
 //   rules      [{ question, answer, on?, off?, force? }] (./rules.ts)
 //   settingRules [{ question, answer, settings }]
@@ -67,7 +73,18 @@ export function featureCatalog() {
       label: text(b.label),
       description: text(b.description),
       ...(b.content ? { content: { one: text(b.content.one), other: text(b.content.other) } } : {}),
-      media: { still: `/features/${b.id}.webp`, video: `/features/${b.id}.webm`, made: !!featureMedia(b.id) },
+      media: {
+        still: featureStill(b.id),
+        video: featureVideo(b.id),
+        made: !!featureMedia(b.id),
+        fallback: "en",
+        files: Object.fromEntries(
+          MEDIA_LOCALES.map((l) => [
+            l,
+            { still: featureStill(b.id, l), video: featureVideo(b.id, l), stillDark: featureStill(b.id, l, "dark"), videoDark: featureVideo(b.id, l, "dark") },
+          ]),
+        ),
+      },
     })),
     questions: QUESTIONS.map((q) => ({
       id: q.id,

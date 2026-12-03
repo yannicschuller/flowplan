@@ -67,6 +67,30 @@ The page uses the app's own colours and type (the tokens of `app/globals.css`, l
 
 **Changed since the night before.** Every screenshot gets a hash of its pixels in `manifest.json`. At the start the run fetches the published `manifest.json`; a screenshot with the same hash is unchanged. For the others it compares the thumbnails pixel by pixel (YIQ colour distance as in pixelmatch, threshold 0.1, so WebP noise and anti-aliasing do not count) and calls a screenshot changed when at least 12 pixels and more than 0.05 % of the thumbnail differ (`scripts/gallery/compare.ts`, tested in `tests/gallery-compare.test.ts`). The previous images of changed and removed screenshots are copied into the new site (`before/`), so the **Changed** tab still shows before and after – side by side, and in the viewer as a slider, before or after (B toggles) – once last night's site is replaced. New and removed scenes are listed there too. The first run, or one whose previous manifest cannot be read, says so and lists nothing. Locally: `npm run gallery -- --only settings --out /tmp/g1`, change something, then `npm run gallery -- --only settings --compare /tmp/g1 --out /tmp/g2`.
 
+## Feature media
+
+The cards in **Settings → Features** (and the website's configurator, through `feature-catalog.json`) show a picture of each building block: a still and a short silent loop that plays while the card is hovered or focused, or after a tap (#837). `npm run feature-media` makes them: for every block a scripted demo in `scripts/feature-media/demos.ts` runs on the production build with example content made for it, a fixed clock (Thursday, 15 October 2026, 09:30 in Berlin – the browser's through Playwright, the throwaway server's through `scripts/feature-media/server-clock.cjs`) and no network (the AI demo answers from a local stand-in). Chromium's frames become the loop with ffmpeg, the still with sharp:
+
+| | |
+| --- | --- |
+| Still | `public/features/<de\|en>/<id>[-dark].webp`, 1280×800 (an 832×520 window at 1.54×), at most 200 KB |
+| Loop | `public/features/<de\|en>/<id>[-dark].webm`, VP9, 960×600, 25 fps, 4–6 s plus a half-second fade back to the start, no audio track, at most 300 KB |
+| Languages | German and English; every other language shows the English pictures (`mediaLocaleOf`) – each further language would add about 4 MB to the image |
+| Budget | all files together at most 12 MB (what the Docker image grows by) |
+
+The script writes the files, then the list in `lib/feature-media.ts` (only blocks with every file; a card without shows its icon) and `feature-catalog.json`, and checks everything. Commit the three together. It needs a standalone build (`npm run build:e2e`, or `npm run build`; `--dist` picks one), ffmpeg with libvpx-vp9 on the PATH and Chromium (as the visual tests); a full run takes about 25 minutes.
+
+| Flag | |
+| --- | --- |
+| `--only <ids>` | Only these blocks (comma-separated), e.g. `--only flashcards,journal` |
+| `--lang de\|en`, `--theme light\|dark` | Only this language or theme |
+| `--check` | Only check: every block has all eight files, sizes and formats (read from the files' headers), list and catalogue match – exit 1 otherwise |
+| `--keep-frames` | Keep the recorded frames, each still as PNG and, for a demo that fails, a screenshot of where it stopped (in the system's temp folder) |
+| `--review <dir>` | Also a contact sheet of every still and three sample loops |
+| `--list` | List the demos |
+
+`tests/feature-media.test.ts` runs the same check in CI (`npm test`), so a missing or oversized file, a stray one or a list out of step fails the build. The release workflow does not regenerate the media (it would need ffmpeg and half an hour of recording for every release): regenerate them when a block's screen changes visibly, and before a release that changed many screens. To write or change a demo, run it alone with `--only <id> --lang en --theme light --keep-frames` and look at the frames; demos click by the accessible names in both languages (`ctx.tx("Deutsch", "English")`).
+
 ## Translations
 
 Every language beyond German and English is a JSON catalogue in `locales/`, keyed by the English text. To add one, run `npm run i18n -- --add it`, translate `locales/it.json` (by hand or with any tool that reads JSON key-value files, using `locales/en.json` as the source) and register the language in `lib/i18n.ts` and `lib/i18n-catalogs.ts`. Keep placeholders like `{0}` and HTML tags unchanged; `npm run i18n -- --check` reports progress and broken placeholders. Details: [Languages and translations](https://docs.flowplan.org/languages).

@@ -161,6 +161,11 @@ test("feature-catalog.json is current (run `npm run feature-catalog` after a cha
     }
   for (const b of catalog.blocks) {
     assert.ok(isBlockId(b.id));
-    assert.equal(b.media.still, `/features/${b.id}.webp`);
+    // #837: the English light pictures, and per picture language all four.
+    assert.equal(b.media.still, `/features/en/${b.id}.webp`);
+    assert.equal(b.media.video, `/features/en/${b.id}.webm`);
+    assert.equal(b.media.fallback, "en");
+    assert.deepEqual(Object.keys(b.media.files), ["de", "en"]);
+    assert.equal(b.media.files.de.videoDark, `/features/de/${b.id}-dark.webm`);
   }
 });

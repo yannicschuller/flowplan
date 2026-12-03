@@ -21,14 +21,16 @@ export const freePort = () =>
     });
   });
 
-export function hasBuild() {
-  return existsSync(join(root, ".next/standalone/server.js"));
+// `distDir`: the build's folder – ".next" (`npm run build`) or ".next-e2e"
+// (`npm run build:e2e`; scripts/feature-media takes either).
+export function hasBuild(distDir = ".next") {
+  return existsSync(join(root, distDir, "standalone/server.js"));
 }
 
 // The server with its own temporary data directory; stop() ends it and
 // removes both the copy of the server and the data.
-export async function startProductionServer({ env = {} } = {}) {
-  if (!hasBuild()) throw new Error("No standalone build – run `npm run build` first.");
+export async function startProductionServer({ env = {}, distDir = ".next" } = {}) {
+  if (!hasBuild(distDir)) throw new Error("No standalone build – run `npm run build` first.");
   const work = mkdtempSync(join(tmpdir(), "flowplan-prod-"));
   const app = join(work, "app");
   const data = join(work, "data");
@@ -36,12 +38,12 @@ export async function startProductionServer({ env = {} } = {}) {
   // server.js serves .next/static and public next to itself (the Docker
   // image copies them there); links are enough here.
   // The traced node_modules (most of the 300 MB) are only read: linked.
-  const standalone = join(root, ".next/standalone");
+  const standalone = join(root, distDir, "standalone");
   mkdirSync(app);
   for (const entry of readdirSync(standalone))
     if (entry === "node_modules") symlinkSync(join(standalone, entry), join(app, entry), "dir");
     else cpSync(join(standalone, entry), join(app, entry), { recursive: true });
-  for (const dir of [".next/static", "public"]) {
+  for (const dir of [`${distDir}/static`, "public"]) {
     rmSync(join(app, dir), { recursive: true, force: true });
     symlinkSync(join(root, dir), join(app, dir), "dir");
   }

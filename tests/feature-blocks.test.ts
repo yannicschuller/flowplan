@@ -10,7 +10,7 @@
 //   - the level matrix: instance → workspace → person, each only restricts;
 //     a card a level above switched off is locked and names that level;
 //     fixed blocks are always on;
-//   - the media slot (/features/<id>.webp and .webm, #837) and the stored
+//   - the media slot (/features/<language>/<id>.webp and .webm, #837) and the stored
 //     lists: a block a later version adds is in nobody's list, so it is on.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -126,9 +126,9 @@ test("the level matrix: instance → workspace → person, each only restricts",
   }
 });
 
-test("media slot: /features/<id>.webp and .webm, the icon until the gallery made them", () => {
-  assert.equal(featureStill("flashcards"), "/features/flashcards.webp");
-  assert.equal(featureVideo("flashcards"), "/features/flashcards.webm");
+test("media slot: /features/<language>/<id>[-dark].webp and .webm, the icon until the demos made them", () => {
+  assert.equal(featureStill("flashcards"), "/features/en/flashcards.webp");
+  assert.equal(featureVideo("flashcards", "de", "dark"), "/features/de/flashcards-dark.webm");
   for (const id of Object.keys(FEATURE_MEDIA)) assert.ok(isBlockId(id), id);
   for (const block of FEATURE_BLOCKS) {
     const media = featureMedia(block.id);

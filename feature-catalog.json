@@ -149,9 +149,24 @@
         "ru": "Страницы с текстом, списками, таблицами, изображениями и файлами – всегда доступны."
       },
       "media": {
-        "still": "/features/documents.webp",
-        "video": "/features/documents.webm",
-        "made": false
+        "still": "/features/en/documents.webp",
+        "video": "/features/en/documents.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/documents.webp",
+            "video": "/features/de/documents.webm",
+            "stillDark": "/features/de/documents-dark.webp",
+            "videoDark": "/features/de/documents-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/documents.webp",
+            "video": "/features/en/documents.webm",
+            "stillDark": "/features/en/documents-dark.webp",
+            "videoDark": "/features/en/documents-dark.webm"
+          }
+        }
       }
     },
     {
@@ -199,9 +214,24 @@
         }
       },
       "media": {
-        "still": "/features/notebooks.webp",
-        "video": "/features/notebooks.webm",
-        "made": false
+        "still": "/features/en/notebooks.webp",
+        "video": "/features/en/notebooks.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/notebooks.webp",
+            "video": "/features/de/notebooks.webm",
+            "stillDark": "/features/de/notebooks-dark.webp",
+            "videoDark": "/features/de/notebooks-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/notebooks.webp",
+            "video": "/features/en/notebooks.webm",
+            "stillDark": "/features/en/notebooks-dark.webp",
+            "videoDark": "/features/en/notebooks-dark.webm"
+          }
+        }
       }
     },
     {
@@ -249,9 +279,24 @@
         }
       },
       "media": {
-        "still": "/features/pdf.webp",
-        "video": "/features/pdf.webm",
-        "made": false
+        "still": "/features/en/pdf.webp",
+        "video": "/features/en/pdf.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/pdf.webp",
+            "video": "/features/de/pdf.webm",
+            "stillDark": "/features/de/pdf-dark.webp",
+            "videoDark": "/features/de/pdf-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/pdf.webp",
+            "video": "/features/en/pdf.webm",
+            "stillDark": "/features/en/pdf-dark.webp",
+            "videoDark": "/features/en/pdf-dark.webm"
+          }
+        }
       }
     },
     {
@@ -299,9 +344,24 @@
         }
       },
       "media": {
-        "still": "/features/whiteboards.webp",
-        "video": "/features/whiteboards.webm",
-        "made": false
+        "still": "/features/en/whiteboards.webp",
+        "video": "/features/en/whiteboards.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/whiteboards.webp",
+            "video": "/features/de/whiteboards.webm",
+            "stillDark": "/features/de/whiteboards-dark.webp",
+            "videoDark": "/features/de/whiteboards-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/whiteboards.webp",
+            "video": "/features/en/whiteboards.webm",
+            "stillDark": "/features/en/whiteboards-dark.webp",
+            "videoDark": "/features/en/whiteboards-dark.webm"
+          }
+        }
       }
     },
     {
@@ -329,9 +389,24 @@
         "ru": "Блок-схемы и сетевые диаграммы с draw.io прямо на странице."
       },
       "media": {
-        "still": "/features/drawio.webp",
-        "video": "/features/drawio.webm",
-        "made": false
+        "still": "/features/en/drawio.webp",
+        "video": "/features/en/drawio.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/drawio.webp",
+            "video": "/features/de/drawio.webm",
+            "stillDark": "/features/de/drawio-dark.webp",
+            "videoDark": "/features/de/drawio-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/drawio.webp",
+            "video": "/features/en/drawio.webm",
+            "stillDark": "/features/en/drawio-dark.webp",
+            "videoDark": "/features/en/drawio-dark.webm"
+          }
+        }
       }
     },
     {
@@ -359,9 +434,24 @@
         "ru": "Записи со свойствами в виде таблицы или списка – всегда доступны."
       },
       "media": {
-        "still": "/features/databases.webp",
-        "video": "/features/databases.webm",
-        "made": false
+        "still": "/features/en/databases.webp",
+        "video": "/features/en/databases.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/databases.webp",
+            "video": "/features/de/databases.webm",
+            "stillDark": "/features/de/databases-dark.webp",
+            "videoDark": "/features/de/databases-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/databases.webp",
+            "video": "/features/en/databases.webm",
+            "stillDark": "/features/en/databases-dark.webp",
+            "videoDark": "/features/en/databases-dark.webm"
+          }
+        }
       }
     },
     {
@@ -411,9 +501,24 @@
         }
       },
       "media": {
-        "still": "/features/views.webp",
-        "video": "/features/views.webm",
-        "made": false
+        "still": "/features/en/views.webp",
+        "video": "/features/en/views.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/views.webp",
+            "video": "/features/de/views.webm",
+            "stillDark": "/features/de/views-dark.webp",
+            "videoDark": "/features/de/views-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/views.webp",
+            "video": "/features/en/views.webm",
+            "stillDark": "/features/en/views-dark.webp",
+            "videoDark": "/features/en/views-dark.webm"
+          }
+        }
       }
     },
     {
@@ -463,9 +568,24 @@
         }
       },
       "media": {
-        "still": "/features/forms.webp",
-        "video": "/features/forms.webm",
-        "made": false
+        "still": "/features/en/forms.webp",
+        "video": "/features/en/forms.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/forms.webp",
+            "video": "/features/de/forms.webm",
+            "stillDark": "/features/de/forms-dark.webp",
+            "videoDark": "/features/de/forms-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/forms.webp",
+            "video": "/features/en/forms.webm",
+            "stillDark": "/features/en/forms-dark.webp",
+            "videoDark": "/features/en/forms-dark.webm"
+          }
+        }
       }
     },
     {
@@ -515,9 +635,24 @@
         }
       },
       "media": {
-        "still": "/features/dashboards.webp",
-        "video": "/features/dashboards.webm",
-        "made": false
+        "still": "/features/en/dashboards.webp",
+        "video": "/features/en/dashboards.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/dashboards.webp",
+            "video": "/features/de/dashboards.webm",
+            "stillDark": "/features/de/dashboards-dark.webp",
+            "videoDark": "/features/de/dashboards-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/dashboards.webp",
+            "video": "/features/en/dashboards.webm",
+            "stillDark": "/features/en/dashboards-dark.webp",
+            "videoDark": "/features/en/dashboards-dark.webm"
+          }
+        }
       }
     },
     {
@@ -565,9 +700,24 @@
         }
       },
       "media": {
-        "still": "/features/journal.webp",
-        "video": "/features/journal.webm",
-        "made": false
+        "still": "/features/en/journal.webp",
+        "video": "/features/en/journal.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/journal.webp",
+            "video": "/features/de/journal.webm",
+            "stillDark": "/features/de/journal-dark.webp",
+            "videoDark": "/features/de/journal-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/journal.webp",
+            "video": "/features/en/journal.webm",
+            "stillDark": "/features/en/journal-dark.webp",
+            "videoDark": "/features/en/journal-dark.webm"
+          }
+        }
       }
     },
     {
@@ -595,9 +745,24 @@
         "ru": "Задачи со сроками на страницах и в базах данных, «Мои задачи» и напоминания – всегда доступны."
       },
       "media": {
-        "still": "/features/tasks.webp",
-        "video": "/features/tasks.webm",
-        "made": false
+        "still": "/features/en/tasks.webp",
+        "video": "/features/en/tasks.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/tasks.webp",
+            "video": "/features/de/tasks.webm",
+            "stillDark": "/features/de/tasks-dark.webp",
+            "videoDark": "/features/de/tasks-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/tasks.webp",
+            "video": "/features/en/tasks.webm",
+            "stillDark": "/features/en/tasks-dark.webp",
+            "videoDark": "/features/en/tasks-dark.webm"
+          }
+        }
       }
     },
     {
@@ -645,9 +810,24 @@
         }
       },
       "media": {
-        "still": "/features/meetings.webp",
-        "video": "/features/meetings.webm",
-        "made": false
+        "still": "/features/en/meetings.webp",
+        "video": "/features/en/meetings.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/meetings.webp",
+            "video": "/features/de/meetings.webm",
+            "stillDark": "/features/de/meetings-dark.webp",
+            "videoDark": "/features/de/meetings-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/meetings.webp",
+            "video": "/features/en/meetings.webm",
+            "stillDark": "/features/en/meetings-dark.webp",
+            "videoDark": "/features/en/meetings-dark.webm"
+          }
+        }
       }
     },
     {
@@ -695,9 +875,24 @@
         }
       },
       "media": {
-        "still": "/features/comments.webp",
-        "video": "/features/comments.webm",
-        "made": false
+        "still": "/features/en/comments.webp",
+        "video": "/features/en/comments.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/comments.webp",
+            "video": "/features/de/comments.webm",
+            "stillDark": "/features/de/comments-dark.webp",
+            "videoDark": "/features/de/comments-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/comments.webp",
+            "video": "/features/en/comments.webm",
+            "stillDark": "/features/en/comments-dark.webp",
+            "videoDark": "/features/en/comments-dark.webm"
+          }
+        }
       }
     },
     {
@@ -747,9 +942,24 @@
         }
       },
       "media": {
-        "still": "/features/calendar.webp",
-        "video": "/features/calendar.webm",
-        "made": false
+        "still": "/features/en/calendar.webp",
+        "video": "/features/en/calendar.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/calendar.webp",
+            "video": "/features/de/calendar.webm",
+            "stillDark": "/features/de/calendar-dark.webp",
+            "videoDark": "/features/de/calendar-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/calendar.webp",
+            "video": "/features/en/calendar.webm",
+            "stillDark": "/features/en/calendar-dark.webp",
+            "videoDark": "/features/en/calendar-dark.webm"
+          }
+        }
       }
     },
     {
@@ -799,9 +1009,24 @@
         }
       },
       "media": {
-        "still": "/features/timetracking.webp",
-        "video": "/features/timetracking.webm",
-        "made": false
+        "still": "/features/en/timetracking.webp",
+        "video": "/features/en/timetracking.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/timetracking.webp",
+            "video": "/features/de/timetracking.webm",
+            "stillDark": "/features/de/timetracking-dark.webp",
+            "videoDark": "/features/de/timetracking-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/timetracking.webp",
+            "video": "/features/en/timetracking.webm",
+            "stillDark": "/features/en/timetracking-dark.webp",
+            "videoDark": "/features/en/timetracking-dark.webm"
+          }
+        }
       }
     },
     {
@@ -851,9 +1076,24 @@
         }
       },
       "media": {
-        "still": "/features/flashcards.webp",
-        "video": "/features/flashcards.webm",
-        "made": false
+        "still": "/features/en/flashcards.webp",
+        "video": "/features/en/flashcards.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/flashcards.webp",
+            "video": "/features/de/flashcards.webm",
+            "stillDark": "/features/de/flashcards-dark.webp",
+            "videoDark": "/features/de/flashcards-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/flashcards.webp",
+            "video": "/features/en/flashcards.webm",
+            "stillDark": "/features/en/flashcards-dark.webp",
+            "videoDark": "/features/en/flashcards-dark.webm"
+          }
+        }
       }
     },
     {
@@ -901,9 +1141,24 @@
         }
       },
       "media": {
-        "still": "/features/publishing.webp",
-        "video": "/features/publishing.webm",
-        "made": false
+        "still": "/features/en/publishing.webp",
+        "video": "/features/en/publishing.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/publishing.webp",
+            "video": "/features/de/publishing.webm",
+            "stillDark": "/features/de/publishing-dark.webp",
+            "videoDark": "/features/de/publishing-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/publishing.webp",
+            "video": "/features/en/publishing.webm",
+            "stillDark": "/features/en/publishing-dark.webp",
+            "videoDark": "/features/en/publishing-dark.webm"
+          }
+        }
       }
     },
     {
@@ -951,9 +1206,24 @@
         }
       },
       "media": {
-        "still": "/features/workflows.webp",
-        "video": "/features/workflows.webm",
-        "made": false
+        "still": "/features/en/workflows.webp",
+        "video": "/features/en/workflows.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/workflows.webp",
+            "video": "/features/de/workflows.webm",
+            "stillDark": "/features/de/workflows-dark.webp",
+            "videoDark": "/features/de/workflows-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/workflows.webp",
+            "video": "/features/en/workflows.webm",
+            "stillDark": "/features/en/workflows-dark.webp",
+            "videoDark": "/features/en/workflows-dark.webm"
+          }
+        }
       }
     },
     {
@@ -1001,9 +1271,24 @@
         }
       },
       "media": {
-        "still": "/features/marketplace.webp",
-        "video": "/features/marketplace.webm",
-        "made": false
+        "still": "/features/en/marketplace.webp",
+        "video": "/features/en/marketplace.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/marketplace.webp",
+            "video": "/features/de/marketplace.webm",
+            "stillDark": "/features/de/marketplace-dark.webp",
+            "videoDark": "/features/de/marketplace-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/marketplace.webp",
+            "video": "/features/en/marketplace.webm",
+            "stillDark": "/features/en/marketplace-dark.webp",
+            "videoDark": "/features/en/marketplace-dark.webm"
+          }
+        }
       }
     },
     {
@@ -1031,9 +1316,24 @@
         "ru": "Ассистент, «Спросить ИИ», сводки и создание с ИИ – с функциями ИИ администрации."
       },
       "media": {
-        "still": "/features/ai.webp",
-        "video": "/features/ai.webm",
-        "made": false
+        "still": "/features/en/ai.webp",
+        "video": "/features/en/ai.webm",
+        "made": true,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/ai.webp",
+            "video": "/features/de/ai.webm",
+            "stillDark": "/features/de/ai-dark.webp",
+            "videoDark": "/features/de/ai-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/ai.webp",
+            "video": "/features/en/ai.webm",
+            "stillDark": "/features/en/ai-dark.webp",
+            "videoDark": "/features/en/ai-dark.webm"
+          }
+        }
       }
     }
   ],
