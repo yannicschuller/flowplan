@@ -110,6 +110,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // choice (#778): measured document 1345.4 KB; document raised to 1349.
 // 2026-12-01: reporting content on public pages and the comments module
 // (#794): measured database 1004.3, workflow 1094.3 KB; both raised by 3 KB.
+// 2026-12-03: settings layout (#824–#826), journal sources (#830), workflow wait (#829): monitoring 928.3, push status 901.7, settings 893.2 KB.
 // 2026-12-03: record properties in My tasks (#820), capture fields (#821), timeline (#823): database 1012.6, document 1365.3, home 856.4, settings section 981.1, workflow 1099.8 KB.
 // 2026-12-03: sub-spaces in the sidebar (#818) and the public-sharing gate (#819) on every signed-in page: document 1363.4, workflow 1097.9, home 854.5, push status 899.0 KB.
 // 2026-12-02: knowledge-base blocks (#807) next to the query block (#808): document measured 1358.4 KB.
@@ -163,15 +164,15 @@ const PAGES = [
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, jsKb: 858, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, jsKb: 893, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings", name: "settings", signedIn: true, jsKb: 895, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
   { path: "/#settings/account", name: "settings section", signedIn: true, jsKb: 983, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, jsKb: 893, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, jsKb: 895, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, jsKb: 928, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, jsKb: 930, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, jsKb: 901, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, jsKb: 903, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 const LOCALE = "de-DE";
