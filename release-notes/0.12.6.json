@@ -254,6 +254,13 @@
       "issues": [
         849
       ]
+    },
+    {
+      "de": "Dashboards: Diagramm-Kacheln bieten kein „Diagramm konfigurieren“ mehr – eingestellt wird über „Bearbeiten“ und das Kachel-Menü –, und wer eine Datenbank nur lesen darf, sieht es auch dort nicht. „Auswertung als CSV“ bleibt wie der CSV-Export der Ansicht und enthält nur, was du lesen darfst.",
+      "en": "Dashboards: chart tiles no longer offer “Configure chart” – a tile is set up with “Edit” and its tile menu – and people who may only read a database no longer see it there either. “Results as CSV” stays, like the view's CSV export, and holds only what you may read.",
+      "issues": [
+        850
+      ]
     }
   ]
 }

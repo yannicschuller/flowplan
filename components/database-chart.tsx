@@ -19,6 +19,7 @@ import {
   chartPalettes,
   chartPoints,
   chartSeries,
+  chartCsvRows,
   canStack,
   defaultChart,
   type ChartConfig,
@@ -1232,33 +1233,21 @@ export default function DatabaseChart({
           </p>
         </div>
         <div className="chart-actions">
-          <button className="button compact" onClick={() => setSettings(true)}>
-            <SlidersHorizontal size={16} />
-            {t("Diagramm konfigurieren", "Configure chart")}
-          </button>
+          {/* Only with the right to change the view (#850): not for readers,
+              and not on a dashboard's tile, which has its own settings. */}
+          {editable && (
+            <button className="button compact" onClick={() => setSettings(true)}>
+              <SlidersHorizontal size={16} />
+              {t("Diagramm konfigurieren", "Configure chart")}
+            </button>
+          )}
           <button
             className="button compact"
             disabled={!!invalid || !points.length}
             onClick={() =>
               download(
                 t(`${view.name}-Auswertung.csv`, `${view.name}-chart.csv`),
-                Papa.unparse(
-                  points.map((p) => ({
-                    [t("Gruppe", "Group")]: p.label,
-                    ...(withSeries
-                      ? Object.fromEntries(
-                          series.map((x) => [
-                            x.label,
-                            values.get(p.key)?.get(x.key)?.value ?? null,
-                          ]),
-                        )
-                      : {}),
-                    // With further values the main value is already a column.
-                    ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
-                    [t("Einträge", "Records")]: p.rows.length,
-                  })),
-                  { escapeFormulae: true },
-                ),
+                Papa.unparse(chartCsvRows(points, series, values, { withSeries, measured }, t), { escapeFormulae: true }),
                 "text/csv;charset=utf-8",
               )
             }
@@ -1387,7 +1376,7 @@ export default function DatabaseChart({
           )}
         </>
       )}
-      {settings && (
+      {settings && editable && (
         <Modal
           open
           title={t("Diagramm konfigurieren", "Configure chart")}
