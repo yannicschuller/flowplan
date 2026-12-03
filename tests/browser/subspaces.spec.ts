@@ -65,9 +65,9 @@ test("create a sub-space, its overview, own access and the settings", async ({ p
   await expect(page.getByRole("heading", { name: "Zuletzt geändert" })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-wiki.png` });
   // Cards and list.
-  await page.getByRole("button", { name: "Karten" }).click();
+  await page.getByRole("button", { name: "Karten", exact: true }).click();
   await expect(page.locator(".subspace-tile")).toHaveCount(3);
-  await page.getByRole("button", { name: "Liste" }).click();
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
   await expect(page.getByRole("table")).toContainText("Onboarding");
   await expect(page.getByRole("table")).toContainText("Unterbereich");
   if (shots) await page.screenshot({ path: `${shots}/${info.project.name}-list.png` });

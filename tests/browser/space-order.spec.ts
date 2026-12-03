@@ -158,6 +158,8 @@ test("owners drag a space by its header above or below another", async ({ page }
   await page.mouse.move(gamma.x + 40, gamma.y + gamma.height / 2);
   await page.mouse.down();
   await page.mouse.move(alpha.x + 40, alpha.y + 6, { steps: 8 });
+  // Chromium fires dragover only on a second move within the same element.
+  await page.mouse.move(alpha.x + 44, alpha.y + 7);
   await expect(section("Alpha")).toHaveClass(/space-drop-before/);
   await page.mouse.up();
   await expect.poll(() => names(page)).toEqual(["Gamma", "Alpha", "Beta"]);
@@ -168,6 +170,7 @@ test("owners drag a space by its header above or below another", async ({ page }
   await page.mouse.move(alphaHead.x + 40, alphaHead.y + alphaHead.height / 2);
   await page.mouse.down();
   await page.mouse.move(beta.x + 40, beta.y + beta.height - 4, { steps: 8 });
+  await page.mouse.move(beta.x + 44, beta.y + beta.height - 5);
   await expect(section("Beta")).toHaveClass(/space-drop-after/);
   await page.mouse.up();
   await expect.poll(() => names(page)).toEqual(["Gamma", "Beta", "Alpha"]);
