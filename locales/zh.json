@@ -7450,6 +7450,7 @@
   "Linked block": "链接的区块",
   "Linked database": "关联数据库",
   "Linked database not available": "链接的数据库不可用",
+  "Linked database options": "关联数据库选项",
   "Linked databases can only be duplicated in the workspace.": "链接的数据库只能在工作区中创建副本。",
   "Linked databases cannot be duplicated via guest links.": "无法通过访客链接为链接的数据库创建副本。",
   "Linked from": "链接自",

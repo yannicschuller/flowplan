@@ -85,8 +85,11 @@ export function withPublicEmbeds(
         shown.length > MAX_EMBED_ROWS
           ? `<p>… und ${shown.length - MAX_EMBED_ROWS} weitere Einträge in <a href="${escaped(`/share/${token}/${source.id}`)}">${escaped(source.title)}</a></p>`
           : "";
+      // A compact block (#852) shows the table alone: no title line, and
+      // the page adds no search field (components/read-only-document.tsx).
+      const compact = attrs["data-linked-compact"] === "true";
       return cleanHtml(
-        `<div class="public-embed"><p class="public-embed-title"><a href="${escaped(`/share/${token}/${source.id}`)}">${escaped(source.title)}</a> · ${escaped(view.name)}</p><table><thead><tr>${fields
+        `<div class="public-embed"${compact ? ` data-linked-compact="true"` : ""}>${compact ? "" : `<p class="public-embed-title"><a href="${escaped(`/share/${token}/${source.id}`)}">${escaped(source.title)}</a> · ${escaped(view.name)}</p>`}<table><thead><tr>${fields
           .map((f) => `<th>${escaped(f.name)}</th>`)
           .join(
             "",

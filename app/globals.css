@@ -11677,6 +11677,92 @@ tr.order-drop-after > td {
     margin: 18px 0;
   }
 }
+/* "Kompakt" (#852): no header, no view tabs, no toolbar and no frame – the
+   view alone, as a clean list for everyone reading the page. Editors get a
+   small handle in the corner on hover and on keyboard focus (it stays in
+   the tab order, so it shows when focused). */
+.linked-database.compact {
+  position: relative;
+  border-color: transparent;
+  padding: 0;
+}
+.linked-database-handle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 3;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease;
+}
+.linked-database.compact:is(:hover, :focus-within) > .linked-database-handle,
+.linked-database-handle[data-state="open"] {
+  opacity: 1;
+}
+/* Touch screens have no hover: the handle stays visible there. */
+@media (hover: none) {
+  .linked-database-handle {
+    opacity: 1;
+  }
+}
+.dropdown-item svg.invisible-check {
+  visibility: hidden;
+}
+/* Its search, opened from the block menu or the handle. */
+.database-compact-search {
+  display: flex;
+  padding: 0 40px 10px 0;
+}
+.database-compact-search .toolbar-chip-search {
+  flex: 0 1 320px;
+}
+/* "Volle Breite" (#852): a block at the top level of the page leaves the
+   text column and spans the main area (100cqw, .main is the container),
+   less a margin of 40 px on each side – also on a page of normal width.
+   The text column is centred in that area, so 50% (half the column) less
+   half the area is its left edge. Beside comments the area is narrower
+   (--wide-aside); an open table of contents keeps its place at the right
+   (--wide-outline) and, where it pushes the text to the left, moves the
+   column's centre (--wide-shift). Phones and narrow panes keep the
+   block in the column. */
+.page-layout:has(> :is(.comments-panel, .link-preview)) {
+  --wide-aside: 300px;
+}
+.editor-wrapper.with-outline {
+  --wide-outline: 256px;
+}
+.page-layout:has(> .comments-panel) .editor-wrapper.with-outline,
+.page-content.full-width .editor-wrapper.with-outline {
+  --wide-shift: 236px;
+}
+@container main (max-width: 1193px) {
+  .editor-wrapper.with-outline {
+    --wide-shift: 236px;
+  }
+}
+@container main (max-width: 775px) {
+  .page-layout:has(> :is(.comments-panel, .link-preview)) {
+    --wide-aside: 270px;
+  }
+}
+.page-content .record-page .editor-wrapper.with-outline {
+  --wide-shift: 0px;
+}
+@container main (min-width: 700px) {
+  .page-content .ProseMirror > .node-linkedDatabase[data-full-width="true"] {
+    --wide-area: calc(100cqw - var(--wide-aside, 0px));
+    width: calc(var(--wide-area) - 80px - var(--wide-outline, 0px));
+    max-width: none;
+    margin-left: calc(50% - var(--wide-area) / 2 + 40px + var(--wide-shift, 0px) / 2);
+  }
+  /* An editable page moves its column in by the handles' inset (#603):
+     the column's centre lies half of it to the right. */
+  .page-content.with-block-room .ProseMirror > .node-linkedDatabase[data-full-width="true"] {
+    margin-left: calc(50% - var(--wide-area) / 2 + 40px + var(--wide-shift, 0px) / 2 - var(--block-editor-inset, 26px) / 2);
+  }
+}
 
 .code-block-view {
   margin: 18px 0;

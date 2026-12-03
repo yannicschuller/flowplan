@@ -7450,6 +7450,7 @@
   "Linked block": "Verlinkter Block",
   "Linked database": "Verknüpfte Datenbank",
   "Linked database not available": "Verknüpfte Datenbank nicht verfügbar",
+  "Linked database options": "Optionen der verknüpften Datenbank",
   "Linked databases can only be duplicated in the workspace.": "Verknüpfte Datenbanken lassen sich nur im Arbeitsbereich duplizieren.",
   "Linked databases cannot be duplicated via guest links.": "Verknüpfte Datenbanken können über Gastlinks nicht dupliziert werden.",
   "Linked from": "Verknüpft von",

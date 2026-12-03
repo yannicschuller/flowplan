@@ -7450,6 +7450,7 @@
   "Linked block": "Bloc lié",
   "Linked database": "Base de données liée",
   "Linked database not available": "Base de données liée indisponible",
+  "Linked database options": "Options de la base de données liée",
   "Linked databases can only be duplicated in the workspace.": "Les bases de données liées ne peuvent être dupliquées que dans l’espace de travail.",
   "Linked databases cannot be duplicated via guest links.": "Les bases de données liées ne peuvent pas être dupliquées via des liens d’invité.",
   "Linked from": "Lié depuis",

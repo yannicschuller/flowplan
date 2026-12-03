@@ -160,7 +160,8 @@ export function ReadOnlyDocument({
           row.hidden =
             !!term && !row.textContent?.toLocaleLowerCase("de").includes(term);
       });
-      table.before(search);
+      // A compact linked database (#852): no search field above the table.
+      if (embed.dataset.linkedCompact !== "true") table.before(search);
       table.querySelectorAll("th").forEach((th, column) => {
         const button = document.createElement("button");
         button.type = "button";

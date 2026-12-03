@@ -60,7 +60,7 @@ import {
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
 import { canHideField, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
-import { DatabaseToolbarChips } from "./database-toolbar";
+import { DatabaseToolbarChips, SearchChip } from "./database-toolbar";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
@@ -521,6 +521,8 @@ function DatabaseViewBody({
   viewEditable = editable,
   favoriteRows = [],
   allowFieldChanges = true,
+  compact = false,
+  searchRequest = 0,
   routeNavigation = false,
   mutate,
   onError,
@@ -548,6 +550,11 @@ function DatabaseViewBody({
   viewEditable?: boolean;
   favoriteRows?: { pageId: string; rowId: string; title: string }[];
   allowFieldChanges?: boolean;
+  // A compact linked database (#852, components/linked-database.tsx): no
+  // view tabs and no toolbar; each new searchRequest opens the search field
+  // on its own.
+  compact?: boolean;
+  searchRequest?: number;
   routeNavigation?: boolean;
   mutate: (b: Record<string, unknown>) => Promise<unknown>;
   // Failures only; confirmations go to showToast().
@@ -595,6 +602,11 @@ function DatabaseViewBody({
   // The databases a relation can link, grouped by space (#520).
   const linkableDatabases = useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]);
   const linkableGroups = useDatabaseGroups(linkableDatabases, { pages });
+  // A compact view's search field (#852): open from a request until it folds.
+  const [compactSearch, setCompactSearch] = useState(false);
+  useEffect(() => {
+    if (searchRequest) setCompactSearch(true);
+  }, [searchRequest]);
   const [viewId, setViewId] = useState((data.database.views.find((v) => v.default) || data.database.views[0]).id),
     [query, setQuery] = useState(""),
     // Large databases: rows are drawn in steps (see MoreRows).
@@ -3971,6 +3983,13 @@ function DatabaseViewBody({
       {/* A related record on top of another view: its dialog only (#192);
           a record as a page of its own (#231): only the record. */}
       {!record && !pageRecord && (<>
+      {/* Compact (#852): only a search field, while asked for or searching. */}
+      {compact && (compactSearch || !!query) && (
+        <div className="database-compact-search">
+          <SearchChip key={searchRequest} query={query} onQuery={setQuery} startOpen onFold={() => setCompactSearch(false)} />
+        </div>
+      )}
+      {!compact && (<>
       <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
         {viewTabs.shown.map((v) => {
           const Icon = viewIcons[v.type];
@@ -4170,6 +4189,7 @@ function DatabaseViewBody({
           )}
         </div>
       </div>
+      </>)}
       {editable && view.type === "table" && selectionRows.length > 0 && (
         <div
           className="bulk-toolbar"
@@ -4253,7 +4273,7 @@ function DatabaseViewBody({
         }}
         onError={onError}
       />
-      {grouped && (
+      {grouped && !compact && (
         <div className="group-view-toolbar">
           <span>
             {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}

@@ -7450,6 +7450,7 @@
   "Linked block": "Связанный блок",
   "Linked database": "Связанная база данных",
   "Linked database not available": "Связанная база данных недоступна",
+  "Linked database options": "Параметры связанной базы данных",
   "Linked databases can only be duplicated in the workspace.": "Связанные базы данных можно дублировать только в рабочем пространстве.",
   "Linked databases cannot be duplicated via guest links.": "Связанные базы данных нельзя дублировать по гостевым ссылкам.",
   "Linked from": "Ссылаются",
