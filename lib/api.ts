@@ -261,6 +261,7 @@ import {
   databaseSnapshot,
   autoDatabaseSnapshot,
   validateCellPatch,
+  validFilterCells,
   validateImportedCells,
   addImportedOptions,
   importNewFields,
@@ -3169,7 +3170,20 @@ async function runCommand(
           : {};
         // Properties still without a value get their default (#411); a
         // record made offline counts "Heute"/"Jetzt" from when it was made.
-        const withDefault = withDefaults((await database(pid())).fields, { ...fromTemplate, ...given }, {
+        // "+ Neu" in a filtered view (#828): the values its filters ask for
+        // (lib/filter-cells.ts, worked out by the app), each checked with
+        // this person's rights; one that does not pass is left out. Over the
+        // template's, under the ones given.
+        const fromFilters =
+          b.filterCells && typeof b.filterCells === "object" && !Array.isArray(b.filterCells)
+            ? await validFilterCells(
+                user,
+                await write(),
+                (await database(pid())).fields,
+                Object.fromEntries(Object.entries(b.filterCells as Record<string, unknown>).filter(([key]) => !(key in given))),
+              )
+            : {};
+        const withDefault = withDefaults((await database(pid())).fields, { ...fromTemplate, ...fromFilters, ...given }, {
           creator: user.id,
           timeZone: typeof b.timeZone === "string" ? b.timeZone : undefined,
           now: creationTime(b.createdAt),

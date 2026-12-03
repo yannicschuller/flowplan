@@ -388,6 +388,12 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
       const rowId = str(b.rowId);
       const given = b.cells ?? {};
       if (!pageId || !rowId || typeof given !== "object" || Array.isArray(given)) return null;
+      // The values of the view's filters (#828) under the given ones; the
+      // server may still leave one out.
+      const filterCells =
+        b.filterCells && typeof b.filterCells === "object" && !Array.isArray(b.filterCells)
+          ? (b.filterCells as Record<string, unknown>)
+          : {};
       const at = sqlNow(now);
       return {
         page: onPage((data) =>
@@ -400,7 +406,7 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
                   {
                     id: rowId,
                     page_id: pageId,
-                    cells: withDefaults(data.database?.fields || [], given as Record<string, unknown>, {
+                    cells: withDefaults(data.database?.fields || [], { ...filterCells, ...(given as Record<string, unknown>) }, {
                       creator: ctx.userId,
                       now: now.getTime(),
                       timeZone: str(b.timeZone),

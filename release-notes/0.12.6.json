@@ -153,6 +153,13 @@
       "issues": [
         822
       ]
+    },
+    {
+      "de": "Gefilterte Ansichten: Ein Termin, den du per CalDAV oder Kalender-Sync anlegst, und „+ Neu“ übernehmen die Werte der Filter, etwa „Zuständig ist Anna“ – der neue Eintrag verschwindet nicht mehr aus dem Kalender oder der Ansicht.",
+      "en": "Filtered views: an event created over CalDAV or the calendar sync, and “+ New”, take the filters' values, such as “Assignee is Anna” – the new record no longer vanishes from the calendar or the view.",
+      "issues": [
+        828
+      ]
     }
   ]
 }

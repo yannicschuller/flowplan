@@ -36,6 +36,8 @@ import { cellText } from "./cell-text";
 import { rowChanged, rowCreated } from "./automations";
 import { trashRow } from "./row-trash";
 import { maintainRowOrders } from "./row-order-server";
+import { cellsFromFilters } from "./filter-cells";
+import { validFilterCells } from "./database-operations";
 import { escaped } from "./document-server";
 import { replaceRowDocument } from "./row-documents";
 import { openSecret, sealSecret } from "./secret-box";
@@ -1362,13 +1364,16 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     }
     const patch = patchOf(ctx, event);
     await assertFieldsWritable(ctx.user, ctx.page, ctx.fields, Object.keys(patch));
+    // The values the view's filters ask for (#828), so the record shows in
+    // the view; the event's title and dates win.
+    const cells = { ...(await validFilterCells(ctx.user, ctx.page, ctx.fields, cellsFromFilters(ctx.fields, ctx.view, Object.keys(patch)))), ...patch };
     const rid = id();
     await transaction(async () => {
       await run(
         "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)",
         rid,
         ctx.page.id,
-        JSON.stringify(patch),
+        JSON.stringify(cells),
         Date.now(),
         ctx.user.id,
         ctx.user.id,
