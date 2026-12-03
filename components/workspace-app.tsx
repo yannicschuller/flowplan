@@ -4029,7 +4029,7 @@ export default function WorkspaceApp({
             );
           })}
         {canCreate && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
-          <button type="button" className="add-subspace" style={{ paddingLeft: 12 + level * 14 }} onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
+          <button type="button" role="treeitem" aria-selected={false} className="add-subspace" style={{ paddingLeft: 12 + level * 14 }} onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
             <Plus size={13} aria-hidden />
             {t("Unterbereich hinzufügen", "Add sub-space")}
           </button>
