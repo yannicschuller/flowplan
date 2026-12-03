@@ -55,8 +55,9 @@ test("workflows switched off for the instance: no workflow in new page, an exist
     await page.goto(`${origin}/#settings/instance/general`);
     const card = page.locator("#modules-off");
     await expect(card).toBeVisible({ timeout: 30_000 });
-    page.once("dialog", (d) => void d.accept());
     await card.getByRole("switch", { name: "Workflows" }).click();
+    // It asks first (what off means for everyone, what exists).
+    await page.getByRole("alertdialog").getByRole("button", { name: "Ausschalten" }).click();
     await expect.poll(async () => (await (await page.request.get(`${origin}/api/admin`)).json()).settings.modulesOff).toEqual(["workflows"]);
     await expect(card.getByRole("switch", { name: "Workflows" })).not.toBeChecked();
     // The default for new accounts shows it as switched off, disabled.
@@ -80,11 +81,11 @@ test("workflows switched off for the instance: no workflow in new page, an exist
     await expect(page.getByRole("note").filter({ hasText: "Auf dieser Instanz ausgeschaltet" })).toBeVisible({ timeout: 30_000 });
 
     // The person's own switch: off and disabled, with the reason.
-    await page.goto(`${origin}/#settings/appearance`);
+    await page.goto(`${origin}/#settings/features`);
     const own = page.locator("#modules");
     await expect(own).toBeVisible({ timeout: 30_000 });
     await expect(own.getByRole("switch", { name: "Workflows" })).toBeDisabled();
-    await expect(own.getByText("Von der Administration für diese Instanz ausgeschaltet.")).toBeVisible();
+    await expect(own.getByText("Von der Administration ausgeschaltet")).toBeVisible();
   } finally {
     await command({ action: "admin.settings", settings: { modulesOff: [] } });
     await context.close();

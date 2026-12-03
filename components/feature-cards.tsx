@@ -127,9 +127,12 @@ export type FeatureCardsProps = {
   workspaceBy?: string | null;
   // The verb of the switch: "ausblenden" for a person, "ausschalten" else.
   hideWord?: boolean;
+  // A first sentence before switching a block off (the instance says what
+  // off means for everyone); with it the switch always asks.
+  confirmIntro?: (id: FeatureModule) => string;
 };
 
-export function FeatureCards({ level, off, resolved, onChange, counts, disabled, workspaceBy, hideWord = level === "person" }: FeatureCardsProps) {
+export function FeatureCards({ level, off, resolved, onChange, counts, disabled, workspaceBy, hideWord = level === "person", confirmIntro }: FeatureCardsProps) {
   const t = useT();
   const toggle = async (id: FeatureModule, on: boolean) => {
     const { off: next, also } = switchBlock(off, id, on);
@@ -152,8 +155,10 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
           namesEn = also.map((m) => `“${blockLabel(t, m)}”`).join(", ");
         lines.push(t(`Damit geht auch: ${names}.`, `This also takes: ${namesEn}.`));
       }
+      const intro = confirmIntro?.(id);
+      if (intro) lines.unshift(intro);
       if (lines.length) {
-        if (!have) lines.unshift(hideWord ? t(`„${label}“ ausblenden?`, `Hide “${label}”?`) : t(`„${label}“ ausschalten?`, `Switch “${label}” off?`));
+        if (!have && !intro) lines.unshift(hideWord ? t(`„${label}“ ausblenden?`, `Hide “${label}”?`) : t(`„${label}“ ausschalten?`, `Switch “${label}” off?`));
         const ok = await confirmDanger(lines.join(" "), hideWord ? t("Ausblenden", "Hide") : t("Ausschalten", "Switch off"));
         if (!ok) return;
       }

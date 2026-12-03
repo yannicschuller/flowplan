@@ -13,7 +13,7 @@ import { resolveLevels } from "@/lib/feature-levels";
 import { setFeatureModulesOff, setFeatureModulesStandard } from "@/lib/feature-modules-client";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
-import { FeatureCards } from "../../feature-cards";
+import { FeatureCards, blockLabel } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
 import { useFeatureCounts } from "../user/feature-modules";
@@ -45,9 +45,25 @@ function useModulesSetting(field: "modulesDefault" | "modulesOff", after: (next:
   return { settings, list, change, status };
 }
 
+// What switching a block off for the instance means – the first sentence of
+// the question before it (FeatureCards adds what exists and what goes along).
+function offForEveryone(t: (de: string, en: string) => string, module: FeatureModule) {
+  // Comments (#794) go out of sight as well, they are not read-only.
+  if (module === "comments")
+    return t(
+      "Kommentare für die ganze Instanz ausschalten? Niemand sieht oder schreibt dann Kommentare, und Links „Lesen und kommentieren“ erlauben nur noch das Lesen. Die Kommentare bleiben gespeichert und erscheinen wieder, wenn du sie einschaltest.",
+      "Switch comments off for the whole instance? Nobody sees or writes comments then, and “Read and comment” links only allow reading. The comments stay stored and come back when you switch them on.",
+    );
+  const label = blockLabel(t, module);
+  return t(
+    `„${label}“ für die ganze Instanz ausschalten? Niemand kann es dann nutzen oder Neues anlegen, Hintergrundarbeit dafür pausiert und öffentliche Links dazu sind nicht erreichbar. Vorhandenes bleibt unverändert erhalten und lässt sich nur lesen, exportieren und löschen.`,
+    `Switch “${label}” off for the whole instance? Nobody can use it or create anything new, background work for it pauses and public links to it are not available. What exists is kept unchanged and can only be read, exported and deleted.`,
+  );
+}
+
 // "Funktionen dieser Instanz" (#386): off is off for everyone, on the
 // server as well – what exists is kept and comes back when switched on.
-// Switching off asks first (FeatureCards: what exists, what goes along).
+// Switching off always asks first.
 export function InstanceModulesOff() {
   const t = useT();
   const { mutate } = useAdmin();
@@ -66,7 +82,7 @@ export function InstanceModulesOff() {
       <SettingRow label={t("Auf dieser Instanz eingeschaltet", "On for this instance")}>
         <SaveState status={status} />
       </SettingRow>
-      <FeatureCards level="instance" off={off} resolved={resolveLevels({ instanceOff: off })} onChange={change} counts={counts} disabled={!settings} />
+      <FeatureCards level="instance" off={off} resolved={resolveLevels({ instanceOff: off })} onChange={change} counts={counts} disabled={!settings} confirmIntro={(m) => offForEveryone(t, m)} />
     </SettingGroup>
   );
 }

@@ -153,6 +153,13 @@
       "issues": [
         831
       ]
+    },
+    {
+      "de": "Funktionen als Bausteine: Einstellungen → Funktionen zeigt 20 Bausteine als Karten in fünf Gruppen – PDF-Anmerkungen, Kalender-Abgleich, Zeiterfassung, Veröffentlichen und Marketplace sind neu schaltbar. Eigentümer schalten Bausteine für ihren Arbeitsbereich aus; Vorhandenes bleibt bearbeitbar.",
+      "en": "Features as building blocks: Settings → Features shows 20 blocks as cards in five groups – PDF annotation, calendar sync, time tracking, publishing and marketplace can now be switched too. Owners switch blocks off for their workspace; what exists stays editable.",
+      "issues": [
+        836
+      ]
     }
   ],
   "improvements": [

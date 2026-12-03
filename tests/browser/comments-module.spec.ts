@@ -119,7 +119,7 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     expect((await refused.json()).error).toContain("Kommentare sind auf dieser Instanz ausgeschaltet");
     // The person's switch shows it as switched off by the administration.
     await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/appearance`);
+    await page.goto(`${origin}/#settings/features`);
     const own = page.locator("#modules").getByRole("switch", { name: "Kommentare", exact: true });
     await expect(own).toBeDisabled({ timeout: LOAD });
     await expect(own).not.toBeChecked();
@@ -135,7 +135,7 @@ test("comments off for the instance or hidden by one person: no bar, button or r
 
     // Hidden by the owner (Einstellungen → Funktionen): gone for them …
     await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/appearance`);
+    await page.goto(`${origin}/#settings/features`);
     const mine = page.locator("#modules").getByRole("switch", { name: "Kommentare", exact: true });
     await expect(mine).toBeChecked({ timeout: LOAD });
     await mine.click();

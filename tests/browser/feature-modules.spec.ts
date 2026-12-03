@@ -3,8 +3,8 @@ import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
-// #378: features switched off per person (Settings → Darstellung & Sprache →
-// Funktionen) leave "Neue Seite", the "/" menu and the sidebar – what exists
+// #378: features switched off per person (Settings → Funktionen, #836 –
+// before under Darstellung) leave "Neue Seite", the "/" menu and the sidebar – what exists
 // keeps opening, also someone else's whiteboard. The administration's
 // default (Administration → Instanz) reaches accounts that never chose.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -90,7 +90,7 @@ test("switched-off flashcards and whiteboards leave new page, slash menu and sid
 
     // Everything shown first; then both switched off in Settings.
     await command(page, { action: "profile.modules", hidden: [] });
-    await page.goto("/#settings/appearance");
+    await page.goto("/#settings/features");
     const card = page.locator("#modules");
     await expect(card).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText(/Vorhandenes bleibt/)).toBeVisible();
@@ -183,7 +183,7 @@ test("the administration's default reaches new accounts, and can be applied to e
     await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toHaveCount(0);
     await dialog.getByRole("button", { name: "Abbrechen" }).click();
     // In Settings: the instance's default, the hint says so.
-    await freshPage.goto(`${origin}/#settings/appearance`);
+    await freshPage.goto(`${origin}/#settings/features`);
     await expect(freshPage.locator("#modules").getByText("Standard der Instanz")).toBeVisible({ timeout: 30_000 });
     await expect(freshPage.locator("#modules").getByRole("switch", { name: "Whiteboards" })).not.toBeChecked();
     // Their own choice, then "Allen zuweisen" puts it back on the default.
