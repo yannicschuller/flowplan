@@ -558,12 +558,19 @@ export function MyTasks({
   const [propsOpen, setPropsOpen] = useState(false);
   const [propsBusy, setPropsBusy] = useState(false);
   const chooseProperties = async (databaseId: string, fields: string[] | null) => {
+    // A ticked or cleared box shows at once; the server's answer follows
+    // ("Wie im Board" waits for it: only the server knows the board's choice).
+    if (fields)
+      setRecords((r) =>
+        r?.properties ? { ...r, properties: r.properties.map((d) => (d.databaseId === databaseId ? { ...d, shown: fields, custom: true } : d)) } : r,
+      );
     setPropsBusy(true);
     try {
       await api("/api/command", { action: "tasks.properties", databaseId, fields });
       await reloadRecords();
     } catch (e) {
       onError((e as Error).message);
+      void reloadRecords();
     } finally {
       setPropsBusy(false);
     }
