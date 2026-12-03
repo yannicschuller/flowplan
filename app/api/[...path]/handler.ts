@@ -200,6 +200,7 @@ import { workflowPost } from "@/lib/workflows/rest";
 import { withReadMemo } from "@/lib/read-memo";
 import { inviteLinksEnabled, inviteLinksForcedOff, listInviteLinks } from "@/lib/invite-links";
 import { starterSpaceChoices, starterSpaceStatus } from "@/lib/starter-content";
+import { feedbackFormChoices, feedbackStatus } from "@/lib/feedback-target";
 import { emergencyForcedOff, emergencyContent, emergencyExport, emergencyKeys, emergencyLog, emergencyOverview, emergencyPage } from "@/lib/emergency-access";
 import { emergencyDenied, emergencyDenyPage } from "@/lib/emergency-deny-page";
 import { deadmanForcedOff, deadmanOverview } from "@/lib/dead-man-switch";
@@ -1533,6 +1534,9 @@ async function handleGET(
         // administrator may choose, and how the chosen one stands.
         starterSpaces: await starterSpaceChoices(user),
         starter: await starterSpaceStatus(),
+        // "Feedback geht an" (#846): the forms to choose and how the chosen one stands.
+        feedbackForms: await feedbackFormChoices(user),
+        feedback: await feedbackStatus(),
         // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
         marketplaceOrigin: marketplaceOrigin(),
         // The image library's Pexels key (#831): where it comes from, never the key.

@@ -19,7 +19,11 @@ export default function FormClient({
   members = [],
   related = {},
   closed = "",
+  prefill,
 }: {
+  // Answers filled in ahead (#846, lib/feedback.ts formPrefill): only
+  // without a saved draft, which always wins.
+  prefill?: Record<string, string>;
   // Why a survey takes no answers (closed, full), already in the reader's language.
   closed?: string;
   internal?: boolean;
@@ -40,6 +44,7 @@ export default function FormClient({
   // Signed-in people (forms that are not anonymous) can continue later.
   const draft = useFormDraft(token, !anonymous && !closed);
   const redirect = formRedirect(config);
+  const initial = draft.draft ?? (prefill && Object.keys(prefill).length ? { cells: prefill, page: 0 } : null);
   // Earlier answers (#374): only members-only forms that record who answered.
   const suggest = useMemo(
     () => (formSuggestionsAllowed({ internal, anonymous }) && Object.keys(config.suggestions || {}).length ? formSuggestSource(token) : undefined),
@@ -110,7 +115,7 @@ export default function FormClient({
                   texts={{ title, description: config.description, ...texts }}
                   after={ticketLink}
                   redirect={redirect}
-                  initial={draft.draft}
+                  initial={initial}
                   draft={draft.enabled ? draft : undefined}
                   onSubmit={async (answers) => {
                     const result = await send(answers);
@@ -157,7 +162,7 @@ export default function FormClient({
             members={members}
             related={related}
             submitLabel={texts.submitLabel}
-            initial={draft.draft}
+            initial={initial}
             draft={draft.enabled ? draft : undefined}
             suggest={suggest}
             onSubmit={submit}

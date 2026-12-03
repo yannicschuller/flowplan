@@ -4,6 +4,7 @@ import { PublicLegalFooter } from "@/components/legal-footer-server";
 import { ExternalLinkGuard } from "@/components/external-link-guard";
 import { activeUser, HttpError } from "@/lib/auth";
 import { getForm } from "@/lib/forms";
+import { formPrefill } from "@/lib/feedback";
 import FormClient from "@/components/form-client";
 import { surveyClosed } from "@/lib/survey";
 import { one } from "@/lib/db";
@@ -15,11 +16,14 @@ import { servedOnPublicHost } from "@/lib/public-pages-server";
 export const dynamic = "force-dynamic";
 export default async function FormPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const t = await serverT();
   const { token } = await params;
+  const query = await searchParams;
   // With an address for public pages (PUBLIC_PAGES_URL, #819): public forms
   // there, members-only forms on the app's address, which has the session.
   // Temporary redirects: a form can switch between the two.
@@ -59,6 +63,9 @@ export default async function FormPage({
         internal={!!form.internal}
         members={form.members}
         related={form.related}
+        // Opened from "Feedback" (#846, lib/feedback.ts): the diagnostic
+        // fields where the form has matching text or select properties.
+        prefill={formPrefill(form.fields, query, { bug: t("Fehler", "Bug"), idea: t("Idee", "Idea") })}
       />
       {/* Links to other sites ask first on public forms (#819). */}
       {!form.internal && <ExternalLinkGuard />}

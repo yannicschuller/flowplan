@@ -6,6 +6,10 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // "Feedback geht an" (#846, lib/feedback-target.ts).
+  "Das Formular ist nicht aktiviert – aktiviere es unter „Formular teilen“.": "The form is not enabled – enable it under “Share form”.",
+  "Diese Ansicht ist kein Formular.": "This view is not a form.",
+  "Wähle zuerst ein Formular.": "Choose a form first.",
   // The image library for covers (#831, lib/image-library.ts).
   "Die Bildbibliothek ist auf diesem Server nicht eingerichtet.": "The image library is not set up on this server.",
   "Die Bildbibliothek hat nicht geantwortet.": "The image library did not answer.",

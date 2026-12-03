@@ -526,6 +526,8 @@ export type Bootstrap = {
     marketplace?: import("./marketplace-config").MarketplaceClientConfig | null;
     // Settings → Über Flowplan (lib/about.ts); `update` only for administrators.
     about?: import("./about").AboutInfo & { diagnostics?: import("./diagnostics-text").BackendDiagnostics; update?: import("./update-check").UpdateStatus | null };
+    // Where the Feedback entries lead (#846, lib/feedback-target.ts).
+    feedback?: import("./feedback").FeedbackView;
   };
   members: (User & { role: Role; guest?: number })[];
   // AI features, provider and pages closed to the AI (lib/ai/features.ts).
