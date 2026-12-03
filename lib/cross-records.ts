@@ -15,7 +15,8 @@ import { doneRule, dueField, isDone } from "./database-settings-schema";
 import { ticketId } from "./ticket-ids";
 import { priorityField, priorityRank } from "./task-order";
 import { DUE_RANGES, inDueRange, ISO_DAY } from "./due-range";
-import type { Field, Identity, Page, Row } from "./types";
+import { chosenProperties, rawValues, resolveValues, shownProperties, tagColors, type RawValues, type TaskPropertiesOfDatabase, type TaskPropertyValue } from "./my-task-properties";
+import type { Field, Identity, Page, Row, View } from "./types";
 
 export const crossFilterSchema = z.object({
   mine: z.boolean().default(true),
@@ -46,8 +47,11 @@ export const assignedTo = (people: Field[], cells: Record<string, unknown>, user
   people.some((f) => cells[f.id] === userId || (Array.isArray(cells[f.id]) && (cells[f.id] as unknown[]).includes(userId)));
 
 // `max`: at most this many records (fewer when My tasks collects them over
-// several workspaces, lib/all-workspace-tasks.ts).
-export async function crossRecords(user: Identity, workspaceId: string, input: unknown, max = MAX) {
+// several workspaces, lib/all-workspace-tasks.ts). `properties` (#820, My
+// tasks): each record with the values of the properties shown for its
+// database (lib/my-task-properties.ts), and per database what can be
+// chosen there (`properties` of the answer).
+export async function crossRecords(user: Identity, workspaceId: string, input: unknown, max = MAX, options: { properties?: boolean } = {}) {
   await requireMember(user, workspaceId);
   const filter = crossFilterSchema.parse(input ?? {});
   const today = filter.today ?? new Date().toISOString().slice(0, 10);
@@ -82,6 +86,11 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     spaceId: string;
   }[] = [];
   const databases: { id: string; title: string }[] = [];
+  // #820: per record its raw property values, per database the choice.
+  const raw = new Map<string, RawValues>();
+  const propertyChoices: TaskPropertiesOfDatabase[] = [];
+  const chosen = options.properties ? await chosenProperties(user.id, pages.map((p) => p.id)) : new Map<string, string[]>();
+  const colorsIn = tagColors(workspaceId);
   // Databases behind a journal PIN the person has not entered stay out.
   const locked = await lockedPageIds(user, workspaceId);
   for (const page of pages) {
@@ -91,9 +100,9 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       continue;
     }
     if (locked.has(page.id)) continue;
-    const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id);
-    if (!raw) continue;
-    const fields = JSON.parse(raw.fields) as Field[];
+    const stored = await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", page.id);
+    if (!stored) continue;
+    const fields = JSON.parse(stored.fields) as Field[];
     // Properties hidden from the reader (lib/field-access.ts, derived ones
     // included) count as empty: they neither show nor filter, search or
     // sort. visibleRows() drops their cells as well.
@@ -120,6 +129,19 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     const titleField = shown(fields[0]) ? fields[0] : undefined;
     const foundPriority = priorityField(fields);
     const priority = shown(foundPriority) ? foundPriority : undefined;
+    // The properties shown for this database (#820): not the status, due
+    // date, people or ID, which the row shows already.
+    let choice: ReturnType<typeof shownProperties> | null = null;
+    let tagColor: ((name: string) => OptionColor) | null = null;
+    if (options.properties) {
+      let views: View[] = [];
+      try {
+        views = JSON.parse(stored.views) as View[];
+      } catch {}
+      choice = shownProperties(page, fields, Array.isArray(views) ? views : [], hidden, [found?.field.id, foundDue?.id], chosen.get(page.id));
+      if (choice.full.some((f) => f.type === "multiselect" && f.tagOptions)) tagColor = await colorsIn(page.space_id);
+    }
+    let listed = false;
     const rows = (await visibleRows(
       user,
       page,
@@ -135,6 +157,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       const key = idField ? ticketId(idField, r.number) : "";
       if (filter.query && !`${title} ${key}`.toLowerCase().includes(filter.query.toLowerCase())) continue;
       const status = rule && rule.field.type === "select" ? cellText(r.cells[rule.field.id]) : "";
+      if (choice?.full.length) raw.set(`${page.id}:${r.id}`, rawValues(r, choice.full, settings, (name) => tagColor?.(name) ?? null));
+      listed = true;
       out.push({
         pageId: page.id,
         database: page.title,
@@ -159,6 +183,10 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       });
       if (out.length >= max) break;
     }
+    if (choice && listed) {
+      const { full: _full, ...rest } = choice;
+      propertyChoices.push(rest);
+    }
     if (out.length >= max) break;
   }
   // Dated first (soonest), then the rest by database.
@@ -171,10 +199,19 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     for (const u of await all<{ id: string; name: string }>(`SELECT id,name FROM users WHERE id IN (${chunk.map(() => "?").join(",")})`, ...chunk))
       names.set(u.id, u.name);
   }
+  // #820: people and related records of the shown properties, for all
+  // records at once (names known from the avatars are reused).
+  let values: Record<string, TaskPropertyValue>[] = [];
+  if (options.properties) values = await resolveValues(user, workspaceId, out.map((r) => raw.get(`${r.pageId}:${r.rowId}`) || {}), names);
   return {
-    records: out.map((r) => ({ ...r, people: r.people.filter((p) => names.has(p)).map((p) => ({ id: p, name: names.get(p)! })) })),
+    records: out.map((r, i) => ({
+      ...r,
+      people: r.people.filter((p) => names.has(p)).map((p) => ({ id: p, name: names.get(p)! })),
+      ...(options.properties ? { properties: values[i] } : {}),
+    })),
     databases,
     limited: out.length >= max,
+    ...(options.properties ? { properties: propertyChoices } : {}),
   };
 }
 

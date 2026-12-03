@@ -1149,7 +1149,8 @@ async function handleGET(
         throw new HttpError(400, "Ungültiger Filter.");
       }
       return NextResponse.json(
-        { ...(await crossRecords(user, wid, filter)), views: await recordViews(user, wid) },
+        // With the properties My tasks shows per database (#820).
+        { ...(await crossRecords(user, wid, filter, undefined, { properties: true })), views: await recordViews(user, wid) },
         { headers: { "Cache-Control": "no-store" } },
       );
     }

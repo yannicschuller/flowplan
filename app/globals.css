@@ -44555,7 +44555,8 @@ td > span > .required-missing:only-child {
   margin-left: auto;
 }
 /* "Filter" as tall as "Liste / Board" next to it. */
-.my-tasks-modes-row .my-tasks-more .toolbar-chip {
+.my-tasks-modes-row .my-tasks-more .toolbar-chip,
+.my-tasks-modes-row .my-tasks-props .toolbar-chip {
   height: 36px;
   padding: 0 14px;
   font-size: var(--text-md);
@@ -44890,4 +44891,89 @@ td > span > .required-missing:only-child {
 }
 .media-library .media-upload {
   margin-top: 12px;
+}
+
+/* ---------- Properties of task records in My tasks (#820,
+   components/task-properties.tsx) ---------- */
+/* Below the record's title and meta, in the column of the title (the row)
+   or under the card's meta; the chips are those of the board's cards
+   (.card-properties). */
+.my-task-props {
+  grid-column: 2 / -1;
+  min-width: 0;
+  gap: 4px 8px;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.my-task-card .my-task-props {
+  display: flex;
+  margin-top: 6px;
+  padding-left: 24px;
+}
+.my-task-prop {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.my-task-prop .tag {
+  font-size: 11px;
+}
+.my-task-prop-text {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.my-task-prop-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.my-task-prop-check .check-display {
+  width: 13px;
+  height: 13px;
+}
+/* "Eigenschaften": a group of checkboxes per database. */
+.my-tasks-props-panel {
+  width: min(360px, calc(100vw - 24px));
+}
+.chip-popover.my-tasks-props-panel {
+  max-height: max(180px, min(72dvh, 640px, var(--chip-popover-room, 72dvh)));
+}
+.my-tasks-props-panel > .chip-popover-body {
+  padding: 14px;
+}
+.my-tasks-props-body {
+  display: grid;
+  gap: 14px;
+}
+.my-tasks-props-note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.my-tasks-props-db {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.my-tasks-props-db > legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+.my-tasks-props-db .my-tasks-done {
+  display: flex;
+  margin: 0;
+}
+.my-tasks-props-reset {
+  justify-self: start;
+  margin: 0;
 }

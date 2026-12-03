@@ -142,6 +142,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "personal_task_pages.user_id": "move",
   // Where "Aufgabe hinzufügen" writes (#457): the target's choice stays when it has one.
   "my_task_targets.user_id": "move",
+  // The properties My tasks shows per database (#820): the target's choice stays when it has one.
+  "my_task_properties.user_id": "move",
   "task_done_log.user_id": "move",
   "rows.created_by": "move",
   "rows.updated_by": "move",

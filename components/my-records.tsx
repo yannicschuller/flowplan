@@ -12,6 +12,7 @@ import { Select } from "./select";
 import { Avatar, PageIcon } from "./ui";
 import { dueLabel, dueState } from "@/lib/task-due";
 import type { CrossFilter } from "@/lib/cross-records";
+import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/lib/my-task-properties";
 
 export type TaskRecord = {
   pageId: string;
@@ -33,6 +34,9 @@ export type TaskRecord = {
   version?: number;
   // In "Alle Arbeitsbereiche" (#564).
   workspaceId?: string;
+  // The values of the properties shown for its database (#820), by
+  // property id; older servers send none.
+  properties?: Record<string, TaskPropertyValue>;
 };
 export type RecordView = { id: string; name: string; filter: CrossFilter };
 export type RecordsResult = {
@@ -40,6 +44,8 @@ export type RecordsResult = {
   databases: { id: string; title: string }[];
   limited: boolean;
   views: RecordView[];
+  // Per database: the properties to choose from and those shown (#820).
+  properties?: TaskPropertiesOfDatabase[];
 };
 
 // The status as its chip in the database's own views (#719): the option's
@@ -59,6 +65,7 @@ export function RecordRow({
   onToggle,
   onOpen,
   workspace,
+  properties,
 }: {
   record: TaskRecord;
   taskKey: string;
@@ -69,6 +76,8 @@ export function RecordRow({
   onOpen: () => void;
   // The workspace's label in "Alle Arbeitsbereiche" (#564).
   workspace?: ReactNode;
+  // Its properties (#820, components/task-properties.tsx).
+  properties?: ReactNode;
 }) {
   const t = useT();
   const title = r.title || t("Ohne Titel", "Untitled");
@@ -123,6 +132,7 @@ export function RecordRow({
           </span>
         )}
       </span>
+      {properties}
     </li>
   );
 }

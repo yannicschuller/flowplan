@@ -140,3 +140,70 @@ test("Board: a card dragged or moved with “Verschieben nach …” gets the co
   await expect(page.locator(".my-task-card", { hasText: text })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// #820: a task record shows the properties of its database's board cards –
+// in the list and on the board –, and "Eigenschaften" chooses others.
+test("Records show their board's properties; “Eigenschaften” chooses them per database", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { command, boot } = await signIn(page);
+  const stamp = `${info.project.name} ${Date.now()}`;
+  const database = async (title: string) =>
+    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", title })).id as string;
+  const schema = async (pageId: string) => (await (await page.request.get(`/api/pages/${pageId}`)).json()).database;
+  const projects = await database(`Projekte ${stamp}`);
+  const projectSchema = await schema(projects);
+  await command({ action: "database.update", pageId: projects, version: projectSchema.version, fields: [{ id: "title", name: "Name", type: "text" }], views: projectSchema.views });
+  const project = `Apollo ${stamp}`;
+  const apollo = (await command({ action: "row.create", pageId: projects, cells: { title: project } })).id as string;
+  const tasks = await database(`Team-Aufgaben ${stamp}`);
+  const before = await schema(tasks);
+  const base = before.views[0];
+  await command({
+    action: "database.update",
+    pageId: tasks,
+    version: before.version,
+    fields: [
+      { id: "title", name: "Aufgabe", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Erledigt"] },
+      { id: "who", name: "Person", type: "person" },
+      { id: "type", name: "Typ", type: "select", options: ["REV", "PROD"], optionColors: { REV: "purple", PROD: "green" } },
+      { id: "project", name: "Projekt", type: "relation", relationPage: projects },
+      { id: "note", name: "Notiz", type: "text" },
+    ],
+    views: [base, { ...base, id: crypto.randomUUID(), name: "Board", type: "board", groupBy: "status", hiddenFields: ["note"] }],
+  });
+  const title = `Release prüfen ${stamp}`;
+  await command({ action: "row.create", pageId: tasks, cells: { title, status: "Offen", who: boot.user.id, type: "REV", project: [apollo], note: "Nur auf Wunsch" } });
+
+  await page.goto("/#tasks");
+  const row = page.locator(".my-tasks-group li.my-record", { hasText: title });
+  await expect(row).toBeVisible();
+  // As on the board's cards: the type and the project, not the hidden note.
+  await expect(row.locator(".my-task-props .tag")).toHaveText("REV");
+  await expect(row.locator(".my-task-props .relation-links a")).toHaveText(project);
+  await expect(row.locator(".my-task-props")).not.toContainText("Nur auf Wunsch");
+  // "Eigenschaften": the note instead of the type – only for me, kept on the server.
+  const properties = page.getByRole("button", { name: /^Eigenschaften/ });
+  await properties.click();
+  await page.getByRole("group", { name: new RegExp(`Team-Aufgaben ${stamp}`) }).getByRole("checkbox", { name: "Typ", exact: true }).uncheck();
+  await expect(row.locator(".my-task-props .tag")).toHaveCount(0);
+  await page.getByRole("group", { name: new RegExp(`Team-Aufgaben ${stamp}`) }).getByRole("checkbox", { name: "Notiz", exact: true }).check();
+  await expect(row.locator(".my-task-props")).toContainText("Nur auf Wunsch");
+  await page.keyboard.press("Escape");
+  // The board shows the same on its cards.
+  await page.locator(".my-tasks-layout label", { hasText: "Board" }).click();
+  const card = page.locator(".my-task-card", { hasText: title });
+  await expect(card.locator(".my-task-props")).toContainText("Nur auf Wunsch");
+  await expect(card.locator(".my-task-props .relation-links a")).toHaveText(project);
+  // "Wie im Board" goes back to the board's choice.
+  await properties.click();
+  await page.getByRole("button", { name: "Wie im Board" }).click();
+  await expect(card.locator(".my-task-props .tag")).toHaveText("REV");
+  await expect(card.locator(".my-task-props")).not.toContainText("Nur auf Wunsch");
+  await page.keyboard.press("Escape");
+  // The related project opens.
+  await card.locator(".my-task-props .relation-links a").click();
+  await expect.poll(async () => decodeURIComponent(await page.evaluate(() => location.hash))).toContain(`row=${apollo}`);
+  expect(errors).toEqual([]);
+});
