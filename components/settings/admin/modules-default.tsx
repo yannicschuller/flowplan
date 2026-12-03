@@ -6,11 +6,17 @@
 // bestehenden Konten zuweisen", which puts every account on this default
 // (their own choices go). Above it "Funktionen dieser Instanz" (#386,
 // lib/instance-modules.ts): switched off there, a feature is off on the
-// server for everyone – the same cards at the instance's level.
+// server for everyone – the same cards at the instance's level. Its
+// "Assistent öffnen" asks the feature assistant's questions for the
+// instance (#838, components/feature-assistant.tsx).
 import { useRef, useState } from "react";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
-import { setFeatureModulesOff, setFeatureModulesStandard } from "@/lib/feature-modules-client";
+import { setFeatureModulesOff, setFeatureModulesStandard, useFeatureModules } from "@/lib/feature-modules-client";
+import { Sparkle } from "@phosphor-icons/react";
+import { aiUsable } from "@/lib/ai/client";
+import { FeatureAssistantDialog } from "../../feature-assistant";
+import { useUserSettings } from "../user-context";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { FeatureCards, blockLabel } from "../../feature-cards";
@@ -64,9 +70,13 @@ function offForEveryone(t: (de: string, en: string) => string, module: FeatureMo
 // "Funktionen dieser Instanz" (#386): off is off for everyone, on the
 // server as well – what exists is kept and comes back when switched on.
 // Switching off always asks first.
-export function InstanceModulesOff() {
+export function InstanceModulesOff({ onAssistantApplied }: { onAssistantApplied?: () => void } = {}) {
   const t = useT();
-  const { mutate } = useAdmin();
+  const { mutate, load } = useAdmin();
+  const { boot } = useUserSettings();
+  const own = useFeatureModules();
+  // The feature assistant for the instance (#838).
+  const [assistant, setAssistant] = useState(false);
   // The administrator's own interface follows at once.
   const { settings, list: off, change, status } = useModulesSetting("modulesOff", setFeatureModulesOff);
   const counts = useFeatureCounts(mutate, { scope: "instance" });
@@ -79,6 +89,31 @@ export function InstanceModulesOff() {
         "Switched off, a feature is off for everyone – not only hidden: the server refuses it, its background work pauses, public links and forms of it are closed. Existing pages are kept, open read-only and can still be exported, backed up and deleted. Switched on again, everything is as before.",
       )}
     >
+      <SettingRow
+        anchor="instance-feature-assistant"
+        label={t("Funktionsassistent", "Feature assistant")}
+        description={t(
+          "Fragen dazu, wofür diese Instanz da ist und wer sie nutzt – dann ein Vorschlag: für alle abschalten oder nur für neue Konten ausblenden, dazu passende Schutz-Einstellungen. Geändert wird erst, wenn du übernimmst.",
+          "Questions about what this instance is for and who uses it – then a proposal: switch off for everyone or hide for new accounts only, with matching protective settings. Nothing changes until you apply it.",
+        )}
+      >
+        <button type="button" className="button compact" onClick={() => setAssistant(true)}>
+          <Sparkle size={14} aria-hidden /> {t("Assistent öffnen", "Open assistant")}
+        </button>
+      </SettingRow>
+      {assistant && (
+        <FeatureAssistantDialog
+          mode="instance"
+          mutate={mutate}
+          workspaceId={boot.workspace.id}
+          ai={aiUsable(boot.ai, "assistant") && !own.effective.includes("ai")}
+          onClose={() => setAssistant(false)}
+          onApplied={() => {
+            void load();
+            onAssistantApplied?.();
+          }}
+        />
+      )}
       <SettingRow label={t("Auf dieser Instanz eingeschaltet", "On for this instance")}>
         <SaveState status={status} />
       </SettingRow>

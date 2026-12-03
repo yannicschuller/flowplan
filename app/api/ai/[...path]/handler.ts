@@ -43,6 +43,7 @@ import { FLASHCARD_LIMITS, addFlashcards, proposeFlashcards, type ProposeCardsIn
 import { checkDeviceSuggestion, suggestCapture, SUGGEST_LIMITS } from "@/lib/ai/capture-suggest";
 import { improveCapture, IMPROVE_LIMITS } from "@/lib/ai/capture-improve";
 import { suggestTitles } from "@/lib/ai/titles";
+import { suggestFeatures } from "@/lib/ai/feature-suggest";
 import { clusterNotes, generateStructure, splitNotes, summarizeBoard } from "@/lib/ai/whiteboard";
 import { aiDraftWorkflow } from "@/lib/workflows/ai-builder";
 import { HANDWRITING_BODY_LIMIT, recognizeHandwriting } from "@/lib/ai/handwriting";
@@ -288,6 +289,9 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
     // "Titel mit KI vorschlagen" (#805, lib/ai/titles.ts): titles to pick from,
     // nothing renamed here.
     if (path.length === 1 && path[0] === "titles") return NextResponse.json(await suggestTitles(user, await body(req, 10_000), req.signal), noStore);
+    // The feature assistant's free text (#838, lib/ai/feature-suggest.ts):
+    // a proposal of building blocks, nothing switched here.
+    if (path.length === 1 && path[0] === "features") return NextResponse.json(await suggestFeatures(user, await body(req, 10_000), req.signal), noStore);
     // Handwriting of a lasso selection → text (lib/ai/handwriting.ts).
     if (path.length === 1 && path[0] === "handwriting")
       return NextResponse.json(await recognizeHandwriting(user, await body(req, HANDWRITING_BODY_LIMIT), req.signal), noStore);

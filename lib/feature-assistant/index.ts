@@ -4,3 +4,22 @@
 // on its own by scripts and tests.
 export { QUESTIONS, QUESTION_IDS, answerOf, normaliseAnswers, question, type Answer, type Answers, type Question, type QuestionId } from "./questions";
 export { REASON_TEXTS, RULES, SETTING_RULES, proposeFeatures, reasonText, type Proposal, type Reason, type Rule, type SettingRule } from "./rules";
+export {
+  PROTECTIVE_KEYS,
+  TOTAL_BLOCKS,
+  confirmedSettings,
+  instanceChange,
+  instanceNewlyOff,
+  lockedForPerson,
+  mergeAiBlocks,
+  onCount,
+  personChange,
+  proposalOff,
+  protectiveChecklist,
+  type AiBlock,
+  type AssistantMode,
+  type InstanceTarget,
+  type ProtectiveItem,
+  type ProtectiveKey,
+} from "./apply";
+export { assistantSteps, seedAnswers } from "./onboarding";

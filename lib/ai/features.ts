@@ -93,6 +93,17 @@ export const AI_FEATURES = [
       "Workflows summarise, classify and extract fields – the AI only returns data, the workflow decides what happens.",
     ],
   },
+  {
+    // The feature assistant's free text (#838, lib/ai/feature-suggest.ts):
+    // a proposal of building blocks from a short description, applied only
+    // with the switches.
+    id: "assistant",
+    label: ["Funktionsassistent", "Feature assistant"],
+    description: [
+      "Aus einer kurzen Beschreibung vorschlagen, welche Funktionen du brauchst – umgestellt wird erst, wenn du übernimmst.",
+      "Propose from a short description which features you need – nothing changes until you apply it.",
+    ],
+  },
 ] as const;
 
 export type AiFeature = (typeof AI_FEATURES)[number]["id"];

@@ -316,6 +316,11 @@ export async function undoAiPlan(workspaceId: string, undo: { index: number; und
 
 // Up to three titles from the instance's AI – or, with device: true, the
 // prompt for Apple's model in the apps. Nothing is renamed.
+// The feature assistant's free text (#838, lib/ai/feature-suggest.ts): a
+// proposal only, applied by the person with the switches.
+export async function suggestFeaturesAi(body: { text: string; locale: string; audience: "person" | "instance"; workspaceId?: string }, signal?: AbortSignal) {
+  return await postJson<{ blocks: import("../feature-assistant/apply").AiBlock[] }>("/api/ai/features", body, signal);
+}
 export async function suggestTitlesAi(body: { pageId: string; rowId?: string; locale: string; device?: boolean }, signal?: AbortSignal) {
   return await postJson<{ titles?: string[]; device?: import("./device-prompts").DevicePrompt }>("/api/ai/titles", body, signal);
 }

@@ -155,11 +155,12 @@
       ]
     },
     {
-      "de": "Funktionen als Bausteine: Einstellungen → Funktionen zeigt 20 Bausteine als Karten mit Bild und Animation – PDF-Anmerkungen, Kalender-Abgleich, Zeiterfassung, Veröffentlichen und Marketplace sind neu schaltbar. Eigentümer schalten Bausteine pro Arbeitsbereich aus; Vorhandenes bleibt bearbeitbar.",
-      "en": "Features as building blocks: Settings → Features shows 20 blocks as cards in five groups, each with a picture and a short animation – PDF annotation, calendar sync, time tracking, publishing and marketplace can now be switched too. Owners switch blocks off per workspace; what exists stays editable.",
+      "de": "Funktionen als Bausteine: Einstellungen → Funktionen zeigt 20 Bausteine als Karten mit Bild und Animation, Eigentümer schalten sie pro Arbeitsbereich aus. Der Assistent „Was brauchst du?“ schlägt nach sechs Fragen oder einer Beschreibung für die KI eine Auswahl vor – für dich oder die Instanz.",
+      "en": "Features as building blocks: Settings → Features shows 20 blocks as cards with a picture and a short animation; owners switch them off per workspace. The assistant “What do you need?” proposes a set after six questions or a short description for the AI – for you or the whole instance.",
       "issues": [
         836,
-        837
+        837,
+        838
       ]
     }
   ],

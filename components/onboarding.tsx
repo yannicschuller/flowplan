@@ -7,6 +7,12 @@
 // short tour and notifications. Shown once (users.onboarded_at); Settings →
 // Appearance & language and the command palette open it again. Finishing
 // or skipping starts the checklist "Erste Schritte" (lib/getting-started.ts).
+// The feature assistant (#838, components/feature-assistant.tsx): "Was
+// brauchst du?" after the goal, only in a new account's first
+// introduction, and for administrators "Was braucht deine Instanz?" after
+// the instance's traffic light (lib/feature-assistant/onboarding.ts). Both
+// can be skipped ("Schritt überspringen" changes nothing); the footer
+// drives their questions and "Übernehmen".
 // Loaded only when shown (components/workspace-app.tsx).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
@@ -57,6 +63,12 @@ import { readOfferAnswer, saveOfferAnswer } from "@/lib/offline-offer";
 import type { ImportOutcome } from "./import-client";
 import { suggestedLevel, type SettingsLevel } from "@/lib/settings-level";
 import { setOwnSettingsLevel } from "@/lib/settings-level-client";
+import { SquaresFour } from "@phosphor-icons/react";
+import type { AiStatus } from "@/lib/ai/features";
+import { aiUsable } from "@/lib/ai/client";
+import { assistantSteps, seedAnswers } from "@/lib/feature-assistant";
+import { useFeatureModules } from "@/lib/feature-modules-client";
+import { FeatureAssistantView, useFeatureAssistant } from "./feature-assistant";
 
 export type OnboardingBoot = {
   user: { id: string; name: string; isAdmin?: boolean; demo?: boolean };
@@ -67,9 +79,10 @@ export type OnboardingBoot = {
   instance?: { mail?: boolean };
   sampleSpace?: { spaceId: string; name: string; pages: number; trashed: boolean } | null;
   settingsLevel?: { level: string; own: boolean };
+  ai?: AiStatus | null;
 };
 
-const STEPS = ["welcome", "setup", "source", "terms", "start", "tour", "notify", "offline", "done"] as const;
+const STEPS = ["welcome", "setup", "instanceFeatures", "source", "terms", "start", "features", "tour", "notify", "offline", "done"] as const;
 export type OnboardingStep = (typeof STEPS)[number];
 
 export function Onboarding({
@@ -82,6 +95,7 @@ export function Onboarding({
   onOpenHash,
   onClose,
   initialStep,
+  firstRun = false,
 }: {
   boot: OnboardingBoot;
   theme: ThemeChoice;
@@ -94,6 +108,9 @@ export function Onboarding({
   onOpenHash: (hash: string) => void;
   onClose: () => void;
   initialStep?: OnboardingStep;
+  // A new account's first introduction (the bootstrap's `onboarding`): only
+  // then "Was brauchst du?" (#838).
+  firstRun?: boolean;
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
@@ -121,15 +138,36 @@ export function Onboarding({
   // Offline use on this device (#295, lib/offline-offer.ts): asked here on
   // the device the introduction runs on.
   const offerOffline = useOfflineOffer(boot.user.id, !!boot.workspace.guest, !!boot.user.demo, false);
+  const assistantShown = assistantSteps({ firstRun, isAdmin: !!boot.user.isAdmin, demo: !!boot.user.demo, initialStep });
   const steps = STEPS.filter(
     (s) =>
       (s !== "setup" || !!boot.user.isAdmin) &&
+      (s !== "instanceFeatures" || assistantShown.instance) &&
+      (s !== "features" || assistantShown.person) &&
       (s !== "terms" || !!tool) &&
       (s !== "start" || canCreate || owner) &&
       (s !== "offline" || !!offerOffline),
   );
   const [step, setStep] = useState(() => Math.max(0, initialStep ? steps.indexOf(initialStep) : 0));
   const current = steps[step];
+  // The feature assistant (#838): the person's and the instance's. The free
+  // text with AI where the person may use it (instance AI, the feature
+  // "assistant", "KI" not hidden).
+  const ownModules = useFeatureModules();
+  const assistantAi = aiUsable(boot.ai, "assistant") && !boot.user.demo && !ownModules.effective.includes("ai");
+  const personAssistant = useFeatureAssistant({ mode: "person", mutate, ai: assistantAi, workspaceId: boot.workspace.id, active: current === "features" });
+  const instanceAssistant = useFeatureAssistant({ mode: "instance", mutate, ai: assistantAi, workspaceId: boot.workspace.id, active: current === "instanceFeatures" });
+  const assistant = current === "features" ? personAssistant : current === "instanceFeatures" ? instanceAssistant : null;
+  // "Was brauchst du?" starts with what is known: the goal, an
+  // administrator's answers for the instance (then at the proposal).
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (current !== "features" || seeded.current) return;
+    seeded.current = true;
+    const given = seedAnswers({}, { goal, answers: instanceAssistant.answers });
+    if (Object.keys(given).length) personAssistant.seed(given, instanceAssistant.applied);
+    // Once, when the step is first reached.
+  }, [current]);
   // Each step starts at its heading, not at the Close button: screen readers
   // hear what the step is about first.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -395,6 +433,19 @@ export function Onboarding({
             <AdminSetup onOpenSection={(hash) => void leaveTo(hash)} />
           </section>
         )}
+        {current === "instanceFeatures" && (
+          <section aria-labelledby="onboarding-instance-features">
+            <SquaresFour size={28} weight="duotone" className="onboarding-mark" aria-hidden />
+            <h2 id="onboarding-instance-features" tabIndex={-1} ref={heading}>{t("Was braucht deine Instanz?", "What does your instance need?")}</h2>
+            <p>
+              {t(
+                "Ein paar Fragen dazu, wofür die Instanz da ist und wer sie nutzt. Dann schlagen wir vor, welche Funktionen sie anbietet – für alle abgeschaltet oder nur für neue Konten ausgeblendet – und welche Schutz-Einstellungen passen. Geändert wird erst mit „Übernehmen“; später unter Administration → Instanz.",
+                "A few questions about what the instance is for and who uses it. Then we propose which features it offers – switched off for everyone or hidden for new accounts only – and which protective settings fit. Nothing changes until “Apply”; later under Administration → Instance.",
+              )}
+            </p>
+            <FeatureAssistantView a={instanceAssistant} />
+          </section>
+        )}
         {current === "source" && (
           <section aria-labelledby="onboarding-source">
             <Translate size={28} weight="duotone" className="onboarding-mark" aria-hidden />
@@ -516,6 +567,19 @@ export function Onboarding({
                 )}
               </>
             )}
+          </section>
+        )}
+        {current === "features" && (
+          <section aria-labelledby="onboarding-features">
+            <SquaresFour size={28} weight="duotone" className="onboarding-mark" aria-hidden />
+            <h2 id="onboarding-features" tabIndex={-1} ref={heading}>{t("Was brauchst du?", "What do you need?")}</h2>
+            <p>
+              {t(
+                "Sechs kurze Fragen, dann schlagen wir vor, welche Funktionen du siehst – mit dem Grund für jede. Ausgeblendetes bleibt erhalten und ist unter Einstellungen → Funktionen einen Klick entfernt.",
+                "Six short questions, then we propose which features you see – with the reason for each. Hidden things are kept and one click away under Settings → Features.",
+              )}
+            </p>
+            <FeatureAssistantView a={personAssistant} />
           </section>
         )}
         {current === "tour" && (
@@ -663,24 +727,38 @@ export function Onboarding({
           </p>
         )}
       </div>
-      <div className="modal-actions onboarding-actions">
+      <div className={`modal-actions onboarding-actions${assistant ? " sticky" : ""}`}>
         {current !== "done" && (
-          <button type="button" className="text-button" disabled={stopped} onClick={() => void finish()}>
-            {t("Überspringen", "Skip")}
+          <button type="button" className="text-button" disabled={stopped} onClick={() => (assistant ? setStep((s) => s + 1) : void finish())}>
+            {assistant ? t("Schritt überspringen", "Skip step") : t("Überspringen", "Skip")}
           </button>
         )}
-        {step > 0 && (
-          <button type="button" className="button" disabled={stopped} onClick={() => setStep((s) => s - 1)}>
+        {(assistant?.back || step > 0) && (
+          <button type="button" className="button" disabled={stopped || !!assistant?.busy} onClick={() => (assistant?.back ? assistant.back() : setStep((s) => s - 1))}>
             {t("Zurück", "Back")}
           </button>
         )}
-        <button type="button" className="button primary" disabled={stopped} onClick={() => void next()}>
-          {current === "done"
-            ? t("Los geht's", "Let's go")
-            : current === "start" && starters.length
-              ? t(`${starters.length} anlegen und weiter`, `Create ${starters.length} and continue`)
-              : t("Weiter", "Continue")}
-        </button>
+        {assistant ? (
+          <button
+            type="button"
+            className="button primary"
+            disabled={stopped || assistant.primary.disabled}
+            onClick={async () => {
+              if (!assistant.inProposal) return void assistant.primary.run();
+              if (await assistant.apply()) setStep((s) => Math.min(steps.length - 1, s + 1));
+            }}
+          >
+            {assistant.primary.label}
+          </button>
+        ) : (
+          <button type="button" className="button primary" disabled={stopped} onClick={() => void next()}>
+            {current === "done"
+              ? t("Los geht's", "Let's go")
+              : current === "start" && starters.length
+                ? t(`${starters.length} anlegen und weiter`, `Create ${starters.length} and continue`)
+                : t("Weiter", "Continue")}
+          </button>
+        )}
       </div>
     </Modal>
   );

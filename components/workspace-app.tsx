@@ -680,6 +680,9 @@ export default function WorkspaceApp({
     [contentManager, setContentManager] = useState<ContentManagerOpen | null>(null),
     [onboarding, setOnboarding] = useState(!!initial.onboarding),
     [onboardingStep, setOnboardingStep] = useState<OnboardingStep | undefined>(undefined),
+    // The first introduction of a new account (#838: only then "Was
+    // brauchst du?"); over once it closed.
+    [firstIntro, setFirstIntro] = useState(!!initial.onboarding),
     [find, setFind] = useState({ open: false, key: 0 }),
     [spaceManager, setSpaceManager] = useState<{
       space: Space;
@@ -6909,6 +6912,7 @@ export default function WorkspaceApp({
           mutate={(b) => mutate({ workspaceId: boot.workspace.id, ...b })}
           refresh={refresh}
           initialStep={onboardingStep}
+          firstRun={firstIntro}
           onOpenPage={(pageId) => void openPage(pageId)}
           onOpenHash={(hash) => {
             location.hash = hash;
@@ -6916,6 +6920,7 @@ export default function WorkspaceApp({
           onClose={() => {
             setOnboarding(false);
             setOnboardingStep(undefined);
+            setFirstIntro(false);
           }}
         />
       )}

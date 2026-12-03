@@ -87,6 +87,43 @@ export function contentPhrase(t: T, block: FeatureBlock, n: number): string | nu
   return `${n} ${blockText(t, n === 1 ? block.content.one : block.content.other)}`;
 }
 
+// The warning before hiding or switching off what has content ("Du hast 3
+// Stapel – „Lernkarten“ trotzdem ausblenden?"): `have` the phrase above,
+// `label` the block's name – or several, joined, from the feature
+// assistant (#838).
+export function contentWarning(t: T, level: FeatureLevel, have: string, label: string): string {
+  return level === "person"
+    ? t(`Du hast ${have} – „${label}“ trotzdem ausblenden?`, `You have ${have} – hide “${label}” anyway?`)
+    : level === "workspace"
+      ? t(`Dieser Arbeitsbereich hat ${have} – „${label}“ trotzdem ausschalten?`, `This workspace has ${have} – switch “${label}” off anyway?`)
+      : t(`Auf dieser Instanz gibt es ${have} – „${label}“ trotzdem ausschalten?`, `This instance has ${have} – switch “${label}” off anyway?`);
+}
+
+// What exists of each block, for the warning before switching it off
+// (features.counts; body { scope: "me" | "instance" | … }); null while
+// loading or when it failed (no warning then).
+export function useFeatureCounts(mutate: (b: Record<string, unknown>) => Promise<unknown>, body: Record<string, unknown> | null) {
+  const [counts, setCounts] = useState<Partial<Record<FeatureModule, number>> | null>(null);
+  const key = body ? JSON.stringify(body) : "";
+  // The latest mutate without asking again when only its identity changed
+  // (the introduction passes a new function on every render).
+  const send = useRef(mutate);
+  send.current = mutate;
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void send.current({ action: "features.counts", ...JSON.parse(key) })
+      .then((r) => {
+        if (live) setCounts((r as { counts?: Partial<Record<FeatureModule, number>> })?.counts ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  return counts;
+}
+
 // Whether this browser should get only the still (#837): reduced motion
 // (the person's "Animationen" or the system's), Save-Data or a slow
 // connection, or no WebM/VP9 (older Safari).
@@ -199,26 +236,23 @@ export type FeatureCardsProps = {
   // A first sentence before switching a block off (the instance says what
   // off means for everyone); with it the switch always asks.
   confirmIntro?: (id: FeatureModule) => string;
+  // Why the feature assistant (#838) proposes a card on or off ("Weil du
+  // „Lernen“ gewählt hast: Lernkarten an"); `ai`: the AI's reason, marked
+  // "Vorschlag der KI".
+  notes?: Partial<Record<BlockId, CardNote[]>>;
 };
+export type CardNote = { text: string; ai?: boolean };
 
-export function FeatureCards({ level, off, resolved, onChange, counts, disabled, workspaceBy, hideWord = level === "person", confirmIntro }: FeatureCardsProps) {
+export function FeatureCards({ level, off, resolved, onChange, counts, disabled, workspaceBy, hideWord = level === "person", confirmIntro, notes }: FeatureCardsProps) {
   const t = useT();
   const toggle = async (id: FeatureModule, on: boolean) => {
     const { off: next, also } = switchBlock(off, id, on);
     if (!on) {
-      const block = featureBlock(id);
       const n = counts?.[id] ?? 0;
-      const have = n > 0 ? contentPhrase(t, block, n) : null;
+      const have = n > 0 ? contentPhrase(t, featureBlock(id), n) : null;
       const label = blockLabel(t, id);
       const lines: string[] = [];
-      if (have)
-        lines.push(
-          level === "person"
-            ? t(`Du hast ${have} – „${label}“ trotzdem ausblenden?`, `You have ${have} – hide “${label}” anyway?`)
-            : level === "workspace"
-              ? t(`Dieser Arbeitsbereich hat ${have} – „${label}“ trotzdem ausschalten?`, `This workspace has ${have} – switch “${label}” off anyway?`)
-              : t(`Auf dieser Instanz gibt es ${have} – „${label}“ trotzdem ausschalten?`, `This instance has ${have} – switch “${label}” off anyway?`),
-        );
+      if (have) lines.push(contentWarning(t, level, have, label));
       if (also.length) {
         const names = also.map((m) => `„${blockLabel(t, m)}“`).join(", "),
           namesEn = also.map((m) => `“${blockLabel(t, m)}”`).join(", ");
@@ -244,7 +278,7 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
           </header>
           <ul className="feature-cards">
             {blocksOfGroup(group).map((block) => (
-              <FeatureCard key={block.id} level={level} block={block} resolved={resolved} disabled={disabled} workspaceBy={workspaceBy} onToggle={toggle} />
+              <FeatureCard key={block.id} level={level} block={block} resolved={resolved} disabled={disabled} workspaceBy={workspaceBy} onToggle={toggle} notes={notes?.[block.id]} />
             ))}
           </ul>
         </section>
@@ -260,6 +294,7 @@ function FeatureCard({
   disabled,
   workspaceBy,
   onToggle,
+  notes,
 }: {
   level: FeatureLevel;
   block: FeatureBlock;
@@ -267,6 +302,7 @@ function FeatureCard({
   disabled?: boolean;
   workspaceBy?: string | null;
   onToggle: (id: FeatureModule, on: boolean) => void;
+  notes?: CardNote[];
 }) {
   const t = useT();
   const descId = useId();
@@ -314,6 +350,16 @@ function FeatureCard({
           )}
         </div>
         <p id={descId}>{blockText(t, block.description)}</p>
+        {!!notes?.length && (
+          <ul className="feature-card-notes">
+            {notes.map((note, i) => (
+              <li key={i} data-ai={note.ai || undefined}>
+                {note.ai && <span className="feature-card-ai">{t("Vorschlag der KI", "Suggested by AI")}</span>}
+                {note.text}
+              </li>
+            ))}
+          </ul>
+        )}
         {reason && (
           <p className="feature-card-reason">
             {state.lockedBy && <Lock size={13} aria-hidden />}

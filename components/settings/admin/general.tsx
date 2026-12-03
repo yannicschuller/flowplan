@@ -8,6 +8,7 @@
 // limits under Grenzen & Aufbewahrung, backups under Speicher & Sicherung,
 // the notice under Wartung & Hinweise, extensions and domains under
 // Erweiterungen & Domains.
+import { useState } from "react";
 import { LockSimpleOpen } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "../../i18n";
@@ -28,6 +29,8 @@ export default function GeneralSection() {
   const locale = useLocale();
   const plainHttpText = usePlainHttpText();
   const { data } = useAdminData();
+  // The feature assistant (#838) changed both lists: the cards start anew.
+  const [modulesKey, setModulesKey] = useState(0);
   if (!data) return <AdminLoading />;
   const build = data.build;
   const update = data.update;
@@ -168,8 +171,8 @@ export default function GeneralSection() {
       <StarterContent />
       {/* Features switched off for the instance (#386), then the features
           new accounts see (#378). */}
-      <InstanceModulesOff />
-      <InstanceModules />
+      <InstanceModulesOff key={`off-${modulesKey}`} onAssistantApplied={() => setModulesKey((k) => k + 1)} />
+      <InstanceModules key={`default-${modulesKey}`} />
       {/* The instance settings file (#447): instance, AI and limits in one file. */}
       <SettingsFile />
       <SettingGroup id="moved" title={t("Weitere Einstellungen der Instanz", "More instance settings")}>

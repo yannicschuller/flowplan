@@ -2155,6 +2155,28 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // The feature assistant for the instance (#838): Administration →
+    // Name & version → "Open assistant", the proposal with the choice
+    // "Hide for new accounts only" / "Switch off for everyone" and the
+    // protective settings to tick.
+    id: "feature-assistant-admin",
+    group: "Admin",
+    title: "Feature assistant for the instance",
+    path: "#settings/instance/general",
+    steps: async (page) => {
+      await page.locator("#modules-off").getByRole("button", { name: "Open assistant" }).click();
+      const assistant = dialog(page, "What does your instance need?");
+      await assistant.waitFor();
+      await assistant.getByText("Club & community", { exact: true }).click();
+      for (let i = 0; i < 6; i++) await button(assistant, "Continue").click();
+      await assistant.getByText("Anyone", { exact: true }).click();
+      await button(assistant, "Continue").click();
+      await assistant.getByText("More than 100", { exact: true }).click();
+      await button(assistant, "Show proposal").click();
+      await assistant.getByRole("group", { name: "Protective settings" }).waitFor();
+    },
+  },
+  {
     // Settings → Features (#836): switching a block off names what goes
     // along ("More views" takes "Calendar sync").
     id: "feature-cards-warning",
@@ -2164,6 +2186,49 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.locator("#modules").getByRole("switch", { name: "More views", exact: true }).click();
       await page.getByRole("alertdialog").last().waitFor();
+    },
+  },
+  {
+    // The feature assistant (#838): Settings → Features → "Open assistant",
+    // the first question with two answers ticked.
+    id: "feature-assistant-question",
+    group: "Dialogs",
+    title: "Feature assistant: a question",
+    path: "#settings/features",
+    covers: ["components/feature-assistant.tsx"],
+    steps: async (page) => {
+      await button(page, "Open assistant").click();
+      const assistant = dialog(page, "What do you need?");
+      await assistant.waitFor();
+      await assistant.getByText("Work & projects", { exact: true }).click();
+      await assistant.getByText("Learning", { exact: true }).click();
+    },
+  },
+  {
+    // The proposal: cards with their reasons, "6 of 20 features for you".
+    id: "feature-assistant-proposal",
+    group: "Dialogs",
+    title: "Feature assistant: the proposal",
+    path: "#settings/features",
+    steps: async (page) => {
+      await button(page, "Open assistant").click();
+      const assistant = dialog(page, "What do you need?");
+      await assistant.waitFor();
+      const answer = async (text: string) => assistant.getByText(text, { exact: true }).click();
+      const next = async () => button(assistant, "Continue").click();
+      await answer("Learning");
+      await next();
+      await answer("On my own");
+      await next();
+      await answer("With a pen");
+      await next();
+      await answer("Tasks");
+      await next();
+      await answer("No");
+      await next();
+      await answer("No");
+      await button(assistant, "Show proposal").click();
+      await assistant.locator(".feature-card").first().waitFor();
     },
   },
   {

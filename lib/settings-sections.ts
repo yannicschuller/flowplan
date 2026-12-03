@@ -396,7 +396,15 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       de: "funktionen module bausteine ausblenden einblenden aufgeräumt übersichtlich lernkarten whiteboards notizbücher pdf anmerkungen journal dashboards workflows draw.io ki ansichten board kalender abgleich zeiterfassung veröffentlichen öffentliche links marketplace erweiterungen formulare besprechungen kommentare",
       en: "features modules building blocks hide show clean tidy flashcards whiteboards notebooks pdf annotation journal dashboards workflows draw.io ai views board calendar sync time tracking publishing public links marketplace plugins forms meetings comments",
     },
-    entries: [{ title: { de: "Funktionen", en: "Features" }, anchor: "modules" }],
+    entries: [
+      { title: { de: "Funktionen", en: "Features" }, anchor: "modules" },
+      // The feature assistant again (#838, components/feature-assistant.tsx).
+      {
+        title: { de: "Funktionsassistent", en: "Feature assistant" },
+        keywords: { de: "assistent fragen vorschlag was brauche ich einrichten auswahl", en: "assistant questions proposal what do i need set up choose" },
+        anchor: "feature-assistant",
+      },
+    ],
   },
   // --------------------------------------------------------------- workspace
   {
@@ -966,6 +974,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
           en: "features modules switch off turn off disable instance server everyone flashcards whiteboards notebooks journal dashboards workflows draw.io ai views forms meetings",
         },
         anchor: "modules-off",
+      },
+      {
+        // The feature assistant for the instance (#838).
+        title: { de: "Funktionsassistent der Instanz", en: "Instance feature assistant" },
+        keywords: { de: "assistent fragen vorschlag registrierung schutz veröffentlichen grenzen abschalten neue konten", en: "assistant questions proposal sign-up protection publishing limits switch off new accounts" },
+        anchor: "instance-feature-assistant",
       },
       {
         title: { de: "Funktionen für neue Konten", en: "Features for new accounts" },

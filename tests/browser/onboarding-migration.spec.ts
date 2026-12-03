@@ -72,6 +72,9 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
     await expect(dialog.getByRole("link", { name: /^Sicherung: / })).toHaveAttribute("href", "#settings/instance/storage/backup");
     await shot("onboarding-admin-setup");
     await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
+    // "Was braucht deine Instanz?" (#838): skipped here.
+    await expect(dialog.getByRole("heading", { name: "Was braucht deine Instanz?" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Schritt überspringen" }).click();
   }
 
   // Where from: Notion, with where its export is, and the import.
@@ -106,7 +109,10 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
   await expect(dialog.getByText("„Beispielbereich“ ist angelegt")).toBeVisible();
   await expect(page.locator(".sidebar").getByText("Beispielbereich").first()).toBeAttached();
   await dialog.getByRole("button", { name: "1 anlegen und weiter" }).click();
-  await expect(dialog.getByRole("heading", { name: "Das kann Flowplan" })).toBeVisible({ timeout: 15_000 });
+  // "Was brauchst du?" (#838): a new account's feature step, skipped here.
+  await expect(dialog.getByRole("heading", { name: "Was brauchst du?" })).toBeVisible({ timeout: 15_000 });
+  await dialog.getByRole("button", { name: "Schritt überspringen" }).click();
+  await expect(dialog.getByRole("heading", { name: "Das kann Flowplan" })).toBeVisible();
   await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "Wie möchtest du benachrichtigt werden?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Weiter", exact: true }).click();

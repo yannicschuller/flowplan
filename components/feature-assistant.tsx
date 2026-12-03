@@ -1,0 +1,714 @@
+"use client";
+// The feature assistant (#838, epic #835): "Was brauchst du?" – the six
+// questions of lib/feature-assistant/questions.ts as large answer tiles,
+// one question at a time with progress dots, then the proposal as the
+// feature cards (components/feature-cards.tsx) with a reason per card
+// ("Weil du „Lernen“ gewählt hast: Lernkarten an"), the switches to adjust
+// it, "6 von 20 Funktionen für dich" and "Übernehmen".
+//
+//   person    the person's own account only: blocks are hidden
+//             (profile.modules), never switched off for anyone else; blocks
+//             the instance or the workspace switched off show greyed with
+//             the reason and keep their value (lib/feature-assistant/
+//             apply.ts personChange). Hiding something with content asks
+//             first ("Du hast 3 Stapel – …").
+//   instance  an administrator: the two admin questions as well, then
+//             "Nur für neue Konten ausblenden" (modulesDefault) or "Für alle
+//             abschalten" (modulesOff), and the protective settings the
+//             admin answers propose as a checklist – only ticked lines
+//             change (admin.settings, audited as every change there).
+// With AI for the person (instance AI, the AI feature "assistant", "KI" not
+// hidden) a free text "Beschreib kurz, wofür du Flowplan nutzt" asks the AI
+// (POST /api/ai/features, lib/ai/feature-suggest.ts); its proposal fills
+// the same cards, its reasons marked "Vorschlag der KI". Nothing is ever
+// applied without "Übernehmen".
+//
+// Where it shows: the introduction (components/onboarding.tsx, steps
+// "features" and "instanceFeatures", whose footer drives it through
+// useFeatureAssistant), Settings → Funktionen and Administration → Instanz
+// ("Assistent öffnen", FeatureAssistantDialog). No inline styles (strict
+// CSP): app/feature-assistant.css.
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  ArrowCounterClockwise,
+  Briefcase,
+  CalendarBlank,
+  CheckCircle,
+  CheckSquare,
+  Circle,
+  Coffee,
+  EnvelopeSimple,
+  FilePdf,
+  FlowArrow,
+  Globe,
+  GraduationCap,
+  Hand,
+  Kanban,
+  Keyboard,
+  Lightning,
+  PenNib,
+  Prohibit,
+  Sparkle,
+  Timer,
+  TreeStructure,
+  User,
+  Users,
+  UsersThree,
+  type Icon,
+} from "@phosphor-icons/react";
+import { FEATURE_BLOCKS, featureBlock, requirementsOf, type BlockId } from "@/lib/feature-blocks";
+import { cardState, resolveLevels, type ResolvedLevels } from "@/lib/feature-levels";
+import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
+import {
+  QUESTIONS,
+  TOTAL_BLOCKS,
+  confirmedSettings,
+  instanceChange,
+  instanceNewlyOff,
+  mergeAiBlocks,
+  onCount,
+  personChange,
+  proposalOff,
+  proposeFeatures,
+  protectiveChecklist,
+  reasonText,
+  type AiBlock,
+  type AssistantMode,
+  type InstanceTarget,
+  type Proposal,
+  type ProtectiveItem,
+  type Question,
+  type QuestionId,
+} from "@/lib/feature-assistant";
+import { saveFeatureModules, setFeatureModulesOff, setFeatureModulesStandard, useFeatureModules } from "@/lib/feature-modules-client";
+import { suggestFeaturesAi } from "@/lib/ai/client";
+import { serverMessage } from "@/lib/server-message";
+import { useLocale, useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
+import { FeatureCards, blockLabel, contentPhrase, contentWarning, useFeatureCounts, type CardNote } from "./feature-cards";
+import { Modal } from "./ui";
+
+type Mutate = (b: Record<string, unknown>) => Promise<unknown>;
+type Answers = Partial<Record<QuestionId, string[]>>;
+type T = (de: string, en: string) => string;
+type InstanceState = { modulesOff: FeatureModule[]; modulesDefault: FeatureModule[]; allowSignup: boolean; publicMinAgeDays: number; publicDailyLimit: number };
+
+const ANSWER_ICONS: Record<string, Icon> = {
+  "purpose.personal": User,
+  "purpose.work": Briefcase,
+  "purpose.study": GraduationCap,
+  "purpose.club": UsersThree,
+  "team.alone": User,
+  "team.small": Users,
+  "team.team": UsersThree,
+  "writing.typing": Keyboard,
+  "writing.pen": PenNib,
+  "writing.diagrams": TreeStructure,
+  "writing.pdfs": FilePdf,
+  "planning.little": Coffee,
+  "planning.tasks": CheckSquare,
+  "planning.projects": Kanban,
+  "planning.dates": CalendarBlank,
+  "planning.hours": Timer,
+  "automation.none": Hand,
+  "automation.some": FlowArrow,
+  "automation.lots": Lightning,
+  "ai.yes": Sparkle,
+  "ai.no": Prohibit,
+  "signup.invited": EnvelopeSimple,
+  "signup.open": Globe,
+  "users.few": User,
+  "users.some": Users,
+  "users.many": UsersThree,
+};
+
+function instanceStateOf(settings: Record<string, unknown> | null | undefined): InstanceState | null {
+  if (!settings) return null;
+  return {
+    modulesOff: hiddenModulesOf(settings.modulesOff),
+    modulesDefault: hiddenModulesOf(settings.modulesDefault),
+    allowSignup: settings.allowSignup === true,
+    publicMinAgeDays: Number(settings.publicMinAgeDays) || 0,
+    publicDailyLimit: Number(settings.publicDailyLimit) || 0,
+  };
+}
+
+// The reasons of a proposal as the cards' notes (not for the fixed blocks:
+// their card says "Immer an").
+function notesOf(t: T, proposal: Proposal): Partial<Record<BlockId, CardNote[]>> {
+  return Object.fromEntries(
+    FEATURE_BLOCKS.map((b) => [b.id, proposal.reasons[b.id].filter((r) => r.kind !== "fixed").map((r) => ({ text: reasonText(t, b.id, r) }))]),
+  );
+}
+
+export type FeatureAssistantOptions = {
+  mode: AssistantMode;
+  mutate: Mutate;
+  // The free text with AI: offered when the instance's AI, its feature
+  // "assistant" and the block "KI" are on for this person.
+  ai: boolean;
+  workspaceId?: string;
+  // Loads what it needs (the counts, the instance's settings) only while
+  // shown.
+  active: boolean;
+  onApplied?: () => void;
+};
+
+export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onApplied }: FeatureAssistantOptions) {
+  const t = useT();
+  const locale = useLocale();
+  const questions = useMemo<readonly Question[]>(() => QUESTIONS.filter((q) => mode === "instance" || q.audience === "everyone"), [mode]);
+  // 0 … questions.length - 1: a question; questions.length: the proposal.
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Answers>({});
+  const [off, setOff] = useState<FeatureModule[]>([]);
+  const [proposed, setProposed] = useState<{ off: FeatureModule[]; notes: Partial<Record<BlockId, CardNote[]>>; settings: Proposal["settings"]; ai: boolean } | null>(null);
+  const [aiText, setAiText] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [target, setTarget] = useState<InstanceTarget>("default");
+  const [confirmed, setConfirmed] = useState<string[]>([]);
+  const [instance, setInstance] = useState<InstanceState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [applied, setApplied] = useState(false);
+  const modules = useFeatureModules();
+  const counts = useFeatureCounts(mutate, active ? { scope: mode === "instance" ? "instance" : "me" } : null);
+  const abort = useRef<AbortController | null>(null);
+  useEffect(() => () => abort.current?.abort(), []);
+
+  // The instance's current switches and limits (Administration's data).
+  useEffect(() => {
+    if (mode !== "instance" || !active || instance) return;
+    let live = true;
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin", { cache: "no-store" });
+        const data = (await response.json()) as { settings?: Record<string, unknown>; error?: string };
+        if (!response.ok) throw new Error(serverMessage(data.error) || String(response.status));
+        if (live) setInstance(instanceStateOf(data.settings));
+      } catch (e) {
+        if (live) setError((e as Error).message);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [mode, active, instance]);
+
+  const inProposal = index >= questions.length;
+  const toggleAnswer = useCallback((q: Question, answer: string) => {
+    setAnswers((current) => {
+      const list = current[q.id] ?? [];
+      const next = q.multiple ? (list.includes(answer) ? list.filter((a) => a !== answer) : [...list, answer]) : [answer];
+      return { ...current, [q.id]: next };
+    });
+  }, []);
+
+  // The proposal from the answers – and the AI's blocks over it.
+  const showProposal = useCallback(
+    (aiBlocks?: AiBlock[], given: Answers = answers) => {
+      const proposal = proposeFeatures(given);
+      const base = proposalOff(proposal);
+      const notes = notesOf(t, proposal);
+      let nextOff = base;
+      if (aiBlocks?.length) {
+        nextOff = mergeAiBlocks(base, aiBlocks);
+        const named = new Set(aiBlocks.map((b) => b.id));
+        for (const b of aiBlocks) notes[b.id] = [{ text: b.reason || (b.on ? t("Einschalten", "Switch on") : t("Ausblenden", "Hide")), ai: true }];
+        // Blocks that came on because an AI choice needs them.
+        for (const m of base)
+          if (!nextOff.includes(m) && !named.has(m)) {
+            const by = aiBlocks.find((b) => b.on && requirementsOf(b.id).includes(m));
+            if (by) notes[m] = [{ text: reasonText(t, m, { kind: "needed", by: by.id }), ai: true }];
+          }
+      }
+      setProposed({ off: nextOff, notes, settings: proposal.settings, ai: !!aiBlocks?.length });
+      setOff(nextOff);
+      setConfirmed([]);
+      setApplied(false);
+      setError("");
+      setIndex(questions.length);
+    },
+    [answers, questions.length, t],
+  );
+  // Answers known already (the goal of the introduction, the admin step's
+  // answers): taken where none was given; `toProposal` opens the proposal.
+  const seed = (given: Answers, toProposal = false) => {
+    const next: Answers = { ...given, ...Object.fromEntries(Object.entries(answers).filter(([, v]) => v?.length)) };
+    setAnswers(next);
+    if (toProposal) showProposal(undefined, next);
+  };
+
+  const askAi = async () => {
+    const text = aiText.trim();
+    if (text.length < 3 || aiBusy) return;
+    abort.current?.abort();
+    const controller = new AbortController();
+    abort.current = controller;
+    setAiBusy(true);
+    setAiError("");
+    try {
+      const { blocks } = await suggestFeaturesAi({ text, locale, audience: mode, workspaceId }, controller.signal);
+      if (!controller.signal.aborted) showProposal(blocks);
+    } catch (e) {
+      if (!controller.signal.aborted) setAiError((e as Error).message || t("Die KI-Anfrage ist fehlgeschlagen.", "The AI request failed."));
+    } finally {
+      if (abort.current === controller) setAiBusy(false);
+    }
+  };
+
+  // The levels as the cards show them.
+  const levelView = (): { level: "person" | "instance"; resolved: ResolvedLevels; count: number } => {
+    if (mode === "person") {
+      const levels = { instanceOff: modules.off, workspaceOff: modules.workspaceOff, hidden: off };
+      return { level: "person", resolved: resolveLevels(levels), count: onCount(levels) };
+    }
+    if (target === "off") return { level: "instance", resolved: resolveLevels({ instanceOff: off }), count: onCount({ instanceOff: off }) };
+    const levels = { instanceOff: instance?.modulesOff ?? [], hidden: off };
+    return { level: "person", resolved: resolveLevels(levels), count: onCount(levels) };
+  };
+  const checklist: ProtectiveItem[] = mode === "instance" && proposed && instance ? protectiveChecklist(proposed.settings, instance) : [];
+
+  const apply = async (): Promise<boolean> => {
+    if (busy) return false;
+    setError("");
+    const lines: string[] = [];
+    const warn = (level: "person" | "instance", ids: FeatureModule[]) => {
+      for (const m of ids) {
+        const n = counts?.[m] ?? 0;
+        const have = n > 0 ? contentPhrase(t, featureBlock(m), n) : null;
+        if (have) lines.push(contentWarning(t, level, have, blockLabel(t, m)));
+      }
+    };
+    if (mode === "person") {
+      const change = personChange({ chosenOff: off, hidden: modules.hidden, instanceOff: modules.off, workspaceOff: modules.workspaceOff });
+      warn("person", change.newlyHidden);
+      if (lines.length && !(await confirmDanger(lines.join(" "), t("Ausblenden", "Hide")))) return false;
+      setBusy(true);
+      try {
+        await saveFeatureModules(mutate, change.hidden);
+      } catch (e) {
+        setError((e as Error).message);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    } else {
+      if (!instance) return false;
+      const input = { chosenOff: off, target, modulesOff: instance.modulesOff, modulesDefault: instance.modulesDefault };
+      const change = instanceChange(input);
+      if (target === "off") {
+        const newly = instanceNewlyOff(input);
+        if (newly.length) {
+          lines.push(
+            t(
+              `${newly.length} Funktionen für die ganze Instanz ausschalten? Niemand kann sie dann nutzen oder Neues anlegen, auch nicht über API und MCP. Vorhandenes bleibt erhalten und lässt sich lesen, exportieren und löschen.`,
+              `Switch ${newly.length} features off for the whole instance? Nobody can use them or create anything new then, also not through the API and MCP. What exists is kept and can be read, exported and deleted.`,
+            ),
+          );
+          warn("instance", newly);
+        }
+      }
+      if (lines.length && !(await confirmDanger(lines.join(" "), t("Ausschalten", "Switch off")))) return false;
+      const settings = { ...change, ...confirmedSettings(checklist, confirmed) };
+      setBusy(true);
+      try {
+        const saved = (await mutate({ action: "admin.settings", settings })) as Record<string, unknown> | undefined;
+        if ("modulesOff" in change) setFeatureModulesOff(change.modulesOff);
+        else setFeatureModulesStandard(change.modulesDefault);
+        setInstance(instanceStateOf(saved && typeof saved === "object" && "modulesOff" in saved ? saved : { ...instance, ...settings }));
+      } catch (e) {
+        setError((e as Error).message);
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    }
+    setApplied(true);
+    onApplied?.();
+    return true;
+  };
+
+  const back = index > 0 ? () => setIndex((i) => i - 1) : null;
+  const primary: { label: string; run: () => void | Promise<unknown>; disabled: boolean } = inProposal
+    ? { label: t("Übernehmen", "Apply"), run: apply, disabled: busy || (mode === "instance" && !instance) }
+    : index === questions.length - 1
+      ? { label: t("Vorschlag ansehen", "Show proposal"), run: () => showProposal(), disabled: aiBusy }
+      : { label: t("Weiter", "Continue"), run: () => setIndex((i) => i + 1), disabled: aiBusy };
+  return {
+    mode,
+    questions,
+    index,
+    setIndex,
+    inProposal,
+    answers,
+    toggleAnswer,
+    seed,
+    off,
+    setOff,
+    proposed,
+    counts,
+    ai,
+    aiText,
+    setAiText,
+    aiBusy,
+    aiError,
+    askAi,
+    target,
+    setTarget,
+    checklist,
+    confirmed,
+    setConfirmed,
+    instance,
+    levelView,
+    busy,
+    error,
+    applied,
+    apply,
+    back,
+    primary,
+  };
+}
+export type FeatureAssistantState = ReturnType<typeof useFeatureAssistant>;
+
+// ---- The view
+
+function Progress({ a }: { a: FeatureAssistantState }) {
+  const t = useT();
+  const total = a.questions.length;
+  return (
+    <div className="assistant-progress">
+      <ol className="assistant-dots" aria-label={t("Fortschritt", "Progress")}>
+        {a.questions.map((q, i) => (
+          <li key={q.id} aria-current={i === a.index ? "step" : undefined} data-done={(a.answers[q.id]?.length ?? 0) > 0 || undefined}>
+            <span className="sr-only">
+              {t(`Frage ${i + 1} von ${total}`, `Question ${i + 1} of ${total}`)}
+              {(a.answers[q.id]?.length ?? 0) > 0 ? t(" (beantwortet)", " (answered)") : ""}
+            </span>
+          </li>
+        ))}
+        <li aria-current={a.inProposal ? "step" : undefined} className="assistant-dot-proposal">
+          <span className="sr-only">{t("Vorschlag", "Proposal")}</span>
+        </li>
+      </ol>
+      <span className="assistant-count" aria-hidden>
+        {a.inProposal ? t("Vorschlag", "Proposal") : t(`Frage ${a.index + 1} von ${total}`, `Question ${a.index + 1} of ${total}`)}
+      </span>
+    </div>
+  );
+}
+
+function QuestionTiles({ a, q, focus }: { a: FeatureAssistantState; q: Question; focus: boolean }) {
+  const t = useT();
+  const name = useId();
+  const hint = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  // A new question starts at its heading (not the first one shown: the
+  // step's or dialog's heading has the focus then).
+  useEffect(() => {
+    if (focus) heading.current?.focus({ preventScroll: false });
+    // On mount only (each question mounts anew).
+  }, []);
+  const chosen = a.answers[q.id] ?? [];
+  return (
+    <fieldset className="assistant-question" aria-describedby={hint}>
+      <legend>
+        <h3 tabIndex={-1} ref={heading}>
+          {t(q.label.de, q.label.en)}
+        </h3>
+      </legend>
+      <p id={hint} className="assistant-hint">
+        {q.multiple ? t("Mehrere Antworten möglich – oder keine.", "Choose several – or none.") : t("Eine Antwort – oder keine.", "One answer – or none.")}
+      </p>
+      <div className="assistant-tiles" data-count={q.answers.length}>
+        {q.answers.map((answer) => {
+          const on = chosen.includes(answer.id);
+          const Glyph = ANSWER_ICONS[`${q.id}.${answer.id}`] ?? Circle;
+          return (
+            <label key={answer.id} className="assistant-tile" data-checked={on || undefined}>
+              <input type={q.multiple ? "checkbox" : "radio"} name={name} value={answer.id} checked={on} onChange={() => a.toggleAnswer(q, answer.id)} />
+              <Glyph size={26} weight={on ? "fill" : "duotone"} aria-hidden />
+              <span>{t(answer.label.de, answer.label.en)}</span>
+              <span className="assistant-tile-check" aria-hidden>
+                {on ? <CheckCircle size={20} weight="fill" /> : <Circle size={20} />}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+function AiFreeText({ a }: { a: FeatureAssistantState }) {
+  const t = useT();
+  const field = useId();
+  const note = useId();
+  const title = useId();
+  return (
+    <aside className="assistant-ai" aria-labelledby={title}>
+      <h3 id={title}>
+        <Sparkle size={16} weight="duotone" aria-hidden /> {t("Mit eigenen Worten", "In your own words")}
+      </h3>
+      <label htmlFor={field}>
+        {a.mode === "instance" ? t("Beschreib kurz, wofür eure Instanz da ist", "Describe briefly what your instance is for") : t("Beschreib kurz, wofür du Flowplan nutzt", "Describe briefly what you use Flowplan for")}
+      </label>
+      <textarea
+        id={field}
+        rows={4}
+        maxLength={1000}
+        value={a.aiText}
+        aria-describedby={note}
+        placeholder={a.mode === "instance" ? t("z. B. Verein mit 40 Mitgliedern, Termine und Protokolle", "e.g. a club with 40 members, dates and minutes") : t("z. B. Studium: Vorlesungen mitschreiben und für Prüfungen lernen", "e.g. university: taking lecture notes and studying for exams")}
+        onChange={(e) => a.setAiText(e.target.value)}
+      />
+      <p id={note} className="assistant-hint">
+        {t("Die KI schlägt nur vor – du entscheidest mit den Schaltern. Deine Antworten auf die Fragen zählen mit.", "The AI only proposes – you decide with the switches. Your answers to the questions count as well.")}
+      </p>
+      <button type="button" className="button" disabled={a.aiBusy || a.aiText.trim().length < 3} onClick={() => void a.askAi()}>
+        <Sparkle size={15} aria-hidden /> {a.aiBusy ? t("KI überlegt …", "AI is thinking …") : t("Mit KI vorschlagen", "Suggest with AI")}
+      </button>
+      {a.aiError && (
+        <p role="alert" className="error">
+          {a.aiError}
+        </p>
+      )}
+    </aside>
+  );
+}
+
+function TargetChoice({ a }: { a: FeatureAssistantState }) {
+  const t = useT();
+  const name = useId();
+  const options: [InstanceTarget, string, string][] = [
+    [
+      "default",
+      t("Nur für neue Konten ausblenden", "Hide for new accounts only"),
+      t("Neue Konten sehen nur die gewählten Funktionen; jede Person kann sie unter Einstellungen → Funktionen wieder einblenden.", "New accounts see only the chosen features; everyone can show them again under Settings → Features."),
+    ],
+    [
+      "off",
+      t("Für alle abschalten", "Switch off for everyone"),
+      t("Ausgeschaltetes ist für alle aus, auch über API und MCP. Vorhandenes bleibt erhalten und lässt sich lesen und exportieren.", "What is switched off is off for everyone, also through the API and MCP. What exists is kept and can be read and exported."),
+    ],
+  ];
+  return (
+    <fieldset className="assistant-target">
+      <legend>{t("Wie übernehmen?", "How to apply?")}</legend>
+      <div className="assistant-tiles" data-count={2}>
+        {options.map(([value, label, text]) => (
+          <label key={value} className="assistant-tile wide" data-checked={a.target === value || undefined}>
+            <input type="radio" name={name} value={value} checked={a.target === value} onChange={() => a.setTarget(value)} />
+            <span>
+              <strong>{label}</strong>
+              <small>{text}</small>
+            </span>
+            <span className="assistant-tile-check" aria-hidden>
+              {a.target === value ? <CheckCircle size={20} weight="fill" /> : <Circle size={20} />}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function protectiveText(t: T, item: ProtectiveItem): { label: string; before: string } {
+  const days = (n: number) => (n === 1 ? t("1 Tag", "1 day") : t(`${n} Tage`, `${n} days`));
+  switch (item.key) {
+    case "allowSignup":
+      return item.value
+        ? { label: t("Registrierung für alle öffnen", "Open sign-up to everyone"), before: t("bisher: nur mit Einladung", "until now: by invitation only") }
+        : { label: t("Registrierung schließen – nur mit Einladung", "Close sign-up – by invitation only"), before: t("bisher: offen für alle", "until now: open to everyone") };
+    case "publicMinAgeDays":
+      return {
+        label: t(`Veröffentlichen erst ${days(Number(item.value))} nach der Registrierung`, `Publishing only ${days(Number(item.value))} after signing up`),
+        before: Number(item.current) ? t(`bisher: ${days(Number(item.current))}`, `until now: ${days(Number(item.current))}`) : t("bisher: sofort", "until now: right away"),
+      };
+    case "publicDailyLimit":
+      return {
+        label: t(`Höchstens ${item.value} öffentliche Links pro Tag und Konto`, `At most ${item.value} public links per day and account`),
+        before: Number(item.current) ? t(`bisher: ${item.current}`, `until now: ${item.current}`) : t("bisher: ohne Grenze", "until now: no limit"),
+      };
+  }
+}
+
+function Checklist({ a }: { a: FeatureAssistantState }) {
+  const t = useT();
+  const title = useId();
+  if (!a.checklist.length) return null;
+  return (
+    <fieldset className="assistant-checklist" aria-describedby={title}>
+      <legend>{t("Schutz-Einstellungen", "Protective settings")}</legend>
+      <p id={title} className="assistant-hint">
+        {t("Deine Antworten schlagen diese Einstellungen vor. Nur was du anhakst, wird geändert.", "Your answers propose these settings. Only what you tick is changed.")}
+      </p>
+      <ul>
+        {a.checklist.map((item) => {
+          const text = protectiveText(t, item);
+          const on = a.confirmed.includes(item.key);
+          return (
+            <li key={item.key}>
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={on}
+                  onChange={(e) => a.setConfirmed((list) => (e.target.checked ? [...list, item.key] : list.filter((k) => k !== item.key)))}
+                />
+                <span>
+                  {text.label}
+                  <small>{text.before}</small>
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </fieldset>
+  );
+}
+
+function ProposalView({ a }: { a: FeatureAssistantState }) {
+  const t = useT();
+  const view = a.levelView();
+  const proposed = a.proposed;
+  // A card's note: the proposal's reason – "Von dir umgestellt" once its
+  // switch differs; none on a card a level above locked.
+  const notes: Partial<Record<BlockId, CardNote[]>> = {};
+  if (proposed) {
+    const proposedView =
+      view.level === "instance"
+        ? resolveLevels({ instanceOff: proposed.off })
+        : resolveLevels({ instanceOff: view.resolved.instance, workspaceOff: view.resolved.workspace, hidden: proposed.off });
+    for (const b of FEATURE_BLOCKS) {
+      if (b.fixed) continue;
+      const now = cardState(view.level, view.resolved, b.id);
+      if (now.lockedBy) continue;
+      const before = cardState(view.level, proposedView, b.id);
+      notes[b.id] = now.on !== before.on ? [{ text: t("Von dir umgestellt", "Changed by you") }] : (proposed.notes[b.id] ?? []);
+    }
+  }
+  const summary =
+    a.mode === "person"
+      ? t(`${view.count} von ${TOTAL_BLOCKS} Funktionen für dich`, `${view.count} of ${TOTAL_BLOCKS} features for you`)
+      : a.target === "off"
+        ? t(`${view.count} von ${TOTAL_BLOCKS} Funktionen auf dieser Instanz`, `${view.count} of ${TOTAL_BLOCKS} features on this instance`)
+        : t(`${view.count} von ${TOTAL_BLOCKS} Funktionen für neue Konten`, `${view.count} of ${TOTAL_BLOCKS} features for new accounts`);
+  return (
+    <div className="assistant-proposal">
+      <div className="assistant-summary-row">
+        <p className="assistant-summary" role="status" aria-live="polite" aria-atomic="true">
+          <strong>{summary}</strong>
+        </p>
+        {proposed?.ai && (
+          <span className="feature-card-ai">
+            <Sparkle size={13} aria-hidden /> {t("Mit Vorschlag der KI", "With the AI’s suggestion")}
+          </span>
+        )}
+        <button type="button" className="text-button" onClick={() => a.setIndex(0)}>
+          <ArrowCounterClockwise size={14} aria-hidden /> {t("Antworten ändern", "Change answers")}
+        </button>
+      </div>
+      {a.mode === "instance" && <TargetChoice a={a} />}
+      <FeatureCards level={view.level} off={a.off} resolved={view.resolved} onChange={a.setOff} notes={notes} disabled={a.busy || (a.mode === "instance" && !a.instance)} />
+      {a.mode === "instance" && <Checklist a={a} />}
+    </div>
+  );
+}
+
+export function FeatureAssistantView({ a }: { a: FeatureAssistantState }) {
+  const q = a.questions[a.index];
+  // Whether a question was shown before: then the next one takes the focus.
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+  });
+  return (
+    <div className="feature-assistant" data-phase={a.inProposal ? "proposal" : "questions"}>
+      <Progress a={a} />
+      {a.inProposal ? (
+        <ProposalView a={a} />
+      ) : (
+        <div className="assistant-layout" data-ai={a.ai || undefined}>
+          <QuestionTiles key={q.id} a={a} q={q} focus={shown.current} />
+          {a.ai && <AiFreeText a={a} />}
+        </div>
+      )}
+      {a.error && (
+        <p role="alert" className="error">
+          {a.error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// The buttons below the assistant (sticky on phones): `leading` the way
+// out ("Abbrechen", "Schritt überspringen"); `onBackOut` for "Zurück" on
+// the first question (the introduction's previous step).
+export function FeatureAssistantActions({ a, leading, onBackOut, className = "" }: { a: FeatureAssistantState; leading?: ReactNode; onBackOut?: () => void; className?: string }) {
+  const t = useT();
+  const back = a.back ?? onBackOut;
+  return (
+    <div className={`modal-actions assistant-actions ${className}`}>
+      {leading}
+      {back && (
+        <button type="button" className="button" disabled={a.busy} onClick={back}>
+          {t("Zurück", "Back")}
+        </button>
+      )}
+      <button type="button" className="button primary" disabled={a.primary.disabled} onClick={() => void a.primary.run()}>
+        {a.primary.label}
+      </button>
+    </div>
+  );
+}
+
+// "Assistent öffnen" in Settings → Funktionen (person) and Administration →
+// Instanz (instance).
+export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose, onApplied }: Omit<FeatureAssistantOptions, "active"> & { onClose: () => void }) {
+  const t = useT();
+  const a = useFeatureAssistant({
+    mode,
+    mutate,
+    ai,
+    workspaceId,
+    active: true,
+    onApplied: () => {
+      onApplied?.();
+      onClose();
+    },
+  });
+  return (
+    <Modal
+      open
+      wide
+      className="feature-assistant-dialog"
+      title={mode === "instance" ? t("Was braucht deine Instanz?", "What does your instance need?") : t("Was brauchst du?", "What do you need?")}
+      onClose={onClose}
+    >
+      <p className="assistant-intro">
+        {mode === "instance"
+          ? t(
+              "Ein paar Fragen, dann ein Vorschlag, welche Funktionen diese Instanz anbietet – mit dem Grund für jede. Du passt ihn mit den Schaltern an; geändert wird erst mit „Übernehmen“.",
+              "A few questions, then a proposal of which features this instance offers – with the reason for each. Adjust it with the switches; nothing changes until “Apply”.",
+            )
+          : t(
+              "Ein paar Fragen, dann ein Vorschlag, welche Funktionen du siehst – mit dem Grund für jede. Ausgeblendetes bleibt erhalten und ist einen Klick entfernt; geändert wird erst mit „Übernehmen“.",
+              "A few questions, then a proposal of which features you see – with the reason for each. Hidden things are kept and one click away; nothing changes until “Apply”.",
+            )}
+      </p>
+      <FeatureAssistantView a={a} />
+      <FeatureAssistantActions
+        a={a}
+        className="sticky"
+        leading={
+          <button type="button" className="text-button" onClick={onClose}>
+            {t("Abbrechen", "Cancel")}
+          </button>
+        }
+      />
+    </Modal>
+  );
+}
