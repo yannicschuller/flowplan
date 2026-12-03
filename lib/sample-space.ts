@@ -113,7 +113,9 @@ export async function removeSampleSpace(user: Identity, workspaceId: string) {
   const kept = inSpace.filter((p) => !tracked.has(p.id));
   const others = Number((await one<{ n: number }>("SELECT count(*) n FROM spaces WHERE workspace_id=? AND deleted_at IS NULL AND id<>?", workspaceId, space.id))?.n || 0);
   let spaceRemoved = false;
-  if (!kept.length && (others > 0 || space.deleted_at)) {
+  // A sub-space made in it (#818) keeps it, like a page of one's own.
+  const subspaces = !!(await one("SELECT 1 FROM spaces WHERE parent_id=?", space.id));
+  if (!kept.length && !subspaces && (others > 0 || space.deleted_at)) {
     await purgeSpace(space);
     spaceRemoved = true;
   } else {

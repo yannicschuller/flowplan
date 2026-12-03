@@ -187,7 +187,7 @@ export async function emergencySpaces(holderId: string) {
   return await all<SpaceFlags & { workspace_name: string }>(
     `SELECT s.*,w.name workspace_name FROM spaces s JOIN workspaces w ON w.id=s.workspace_id
      JOIN members m ON m.workspace_id=s.workspace_id AND m.user_id=?
-     WHERE s.owner_id=? AND s.visibility='private' AND s.deleted_at IS NULL
+     WHERE s.owner_id=? AND s.visibility='private' AND s.deleted_at IS NULL AND s.parent_id IS NULL
        AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=s.workspace_id AND g.user_id=?)
      ORDER BY w.name,s.name,s.id`,
     holderId,

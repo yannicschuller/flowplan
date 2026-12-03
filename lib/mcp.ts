@@ -127,6 +127,8 @@ async function workspaces(user: Identity) {
           id: s.id,
           name: s.name,
           visibility: s.visibility,
+          // A sub-space (#818): the space it sits in.
+          parentId: s.parent_id ?? null,
           // Shown as a library of books (#329): get_library lists them –
           // every space when the workspace is one (#564).
           library: !!s.library || nav.library,

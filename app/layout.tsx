@@ -14,6 +14,7 @@ import "./option-colors.css";
 import "./timeline.css";
 import "./collections.css";
 import "./library.css";
+import "./subspaces.css";
 import "./instance-move.css";
 import "./backup-restore.css";
 import "./admin-monitoring.css";

@@ -188,6 +188,7 @@ import {
 } from "./workspace-lifecycle";
 import { saveSpaceGitExport, sweepSpaceGitCopies } from "./space-git-export";
 import { reorderSpaces, SPACE_ORDER, visibleSpaces } from "./space-order";
+import { moveSubspace, saveSpaceOverview, subspaceParent } from "./subspaces";
 import {
   coverSchema,
   appearanceSchema,
@@ -1748,6 +1749,17 @@ async function runCommand(
       case "space.duplicate":
         result = await duplicateSpace(user, b);
         break;
+      // The overview page of a sub-space and moving one (#818, lib/subspaces.ts).
+      case "space.overview":
+        result = await saveSpaceOverview(user, b);
+        break;
+      case "space.move": {
+        const s = await requireSpaceManager(user, uuid.parse(b.spaceId));
+        if (s.workspace_id !== wid()) throw new HttpError(404, "Bereich nicht gefunden.");
+        await requireMember(user, wid(), "editor");
+        result = await moveSubspace(user, s, b.parentId === null ? null : uuid.parse(b.parentId));
+        break;
+      }
       // The order of the spaces in the sidebar (lib/space-order.ts).
       case "space.reorder":
         result = await reorderSpaces(user, b);
@@ -1767,8 +1779,12 @@ async function runCommand(
         // chosen id must be new to both.
         if (await one("SELECT 1 FROM spaces WHERE id=? UNION ALL SELECT 1 FROM pages WHERE id=?", sid, sid))
           throw new HttpError(409, "Ungültige Eingabe.");
+        // A sub-space (#818, lib/subspaces.ts): in a space the person may
+        // write in; it inherits the parent's access unless `private`.
+        const parent = b.parentId ? await subspaceParent(user, wid(), b.parentId) : null;
+        if (parent && b.encrypted) throw new HttpError(409, "Verschlüsselte Bereiche haben keine Unterbereiche.");
         await run(
-          "INSERT INTO spaces(id,workspace_id,name,visibility,owner_id,icon,icon_color) VALUES(?,?,?,?,?,?,?)",
+          "INSERT INTO spaces(id,workspace_id,name,visibility,owner_id,icon,icon_color,parent_id) VALUES(?,?,?,?,?,?,?,?)",
           sid,
           wid(),
           str.parse(b.name),
@@ -1776,6 +1792,7 @@ async function runCommand(
           user.id,
           spaceIconSchema.parse(b.icon ?? "folder"),
           spaceColorSchema.parse(b.iconColor ?? "none"),
+          parent?.id ?? null,
         );
         // "Verschlüsselter Bereich": the creator's sealed space key comes along.
         if (b.encrypted) await makeSpaceEncrypted(user, sid, b.encrypted);
@@ -4275,7 +4292,9 @@ async function runCommand(
           s = await one<Space>("SELECT * FROM spaces WHERE id=?", resource);
         if (!p && !s) throw new HttpError(404, "Ressource fehlt.");
         await lockMembership((p || s)!.workspace_id);
-        await requireMember(user, (p || s)!.workspace_id, "owner");
+        // Own access of a sub-space (#818): also by who manages it.
+        if (s?.parent_id && !p && (await canManageSpace(user, s))) await requireMember(user, s.workspace_id, "editor");
+        else await requireMember(user, (p || s)!.workspace_id, "owner");
         // Widening access needs read access, as for page.share (#473):
         // managing a workspace never opens other members' private spaces.
         // Removing a grant stays open to every owner.

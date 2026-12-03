@@ -139,7 +139,8 @@ export default function TrashView({
           </button>
         )}
       </div>
-      {(boot.trashedSpaces || []).map((space) => (
+      {/* A sub-space in the trash with its parent comes back with it (#818). */}
+      {(boot.trashedSpaces || []).filter((space) => !space.parent_id || !(boot.trashedSpaces || []).some((s) => s.id === space.parent_id)).map((space) => (
         <div className="utility-row trash-row trash-space" key={space.id}>
           <span className="trash-icon">
             <SpaceIcon icon={space.icon} color={space.icon_color} />
@@ -147,7 +148,7 @@ export default function TrashView({
           <strong>
             {space.name}
             <small>
-              {t("Bereich mit Seiten", "Space with pages")}
+              {space.parent_id ? t("Unterbereich mit Seiten", "Sub-space with pages") : t("Bereich mit Seiten", "Space with pages")}
               {space.deleted_at && left(space.deleted_at) && ` · ${left(space.deleted_at)}`}
             </small>
           </strong>

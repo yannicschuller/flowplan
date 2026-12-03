@@ -17,10 +17,16 @@ export function SpaceManager({
   purge = false,
   counts,
   manageAccess = false,
+  parentName,
+  pages = [],
   onClose,
   onDone,
 }: {
   space: Space;
+  // A sub-space (#818): the name of the space it sits in, and its pages
+  // to choose the overview page from.
+  parentName?: string;
+  pages?: { id: string; title: string }[];
   // Whether the caller may change who has access (workspace owners,
   // grant.set): shows "Wer hat Zugriff".
   manageAccess?: boolean;
@@ -41,15 +47,25 @@ export function SpaceManager({
     // as a library (#564: then `own_library`).
     [library, setLibrary] = useState(ownLibrary(space)),
     [confirmation, setConfirmation] = useState(""),
+    // A sub-space's overview page and where its pages go when it is deleted.
+    [description, setDescription] = useState(space.description ?? ""),
+    [overview, setOverview] = useState(space.overview || "wiki"),
+    [overviewPage, setOverviewPage] = useState(space.overview_page || pages[0]?.id || ""),
+    [pagesTo, setPagesTo] = useState<"trash" | "parent">("parent"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const sub = !!space.parent_id;
   const title = purge
     ? t("Bereich endgültig löschen", "Delete space permanently")
     : removing
-      ? t("Bereich in den Papierkorb verschieben", "Move space to trash")
+      ? sub
+        ? t("Unterbereich löschen", "Delete sub-space")
+        : t("Bereich in den Papierkorb verschieben", "Move space to trash")
       : duplicating
         ? t("Bereich duplizieren", "Duplicate space")
-        : t("Bereich verwalten", "Manage space");
+        : sub
+          ? t(`Unterbereich „${space.name}“`, `Sub-space “${space.name}”`)
+          : t("Bereich verwalten", "Manage space");
   async function submit() {
     setBusy(true);
     setError("");
@@ -72,7 +88,11 @@ export function SpaceManager({
         iconColor: color,
         library,
         confirmName: confirmation,
+        ...(sub && removing && !purge ? { pagesTo } : {}),
       });
+      // The overview of a sub-space (#818), when changed.
+      if (sub && !removing && !duplicating && (description !== (space.description ?? "") || overview !== (space.overview || "wiki") || (overview === "page" && overviewPage !== space.overview_page)))
+        await api("/api/command", { action: "space.overview", spaceId: space.id, description, overview, ...(overview === "page" ? { overviewPage } : {}) });
       await onDone();
       onClose();
     } catch (error) {
@@ -109,8 +129,29 @@ export function SpaceManager({
             <p>
               <strong>{space.name}</strong>
             </p>
+            {sub && !purge && counts && counts.pages > 0 && (
+              <fieldset className="subspace-access-choice">
+                <legend>{t("Wohin mit den Seiten?", "Where should the pages go?")}</legend>
+                <label className={`subspace-access-option${pagesTo === "parent" ? " chosen" : ""}`}>
+                  <input type="radio" name="subspace-pages" checked={pagesTo === "parent"} onChange={() => setPagesTo("parent")} disabled={busy} />
+                  <span>
+                    <strong>{t(`Nach „${parentName ?? ""}“ verschieben`, `Move to “${parentName ?? ""}”`)}</strong>
+                    <small>{t("Seiten und Unterbereiche bleiben erhalten und bekommen die Rechte des übergeordneten Bereichs.", "Pages and sub-spaces stay and get the access of the parent space.")}</small>
+                  </span>
+                </label>
+                <label className={`subspace-access-option${pagesTo === "trash" ? " chosen" : ""}`}>
+                  <input type="radio" name="subspace-pages" checked={pagesTo === "trash"} onChange={() => setPagesTo("trash")} disabled={busy} />
+                  <span>
+                    <strong>{t("Mit in den Papierkorb", "Into the trash too")}</strong>
+                    <small>{t("Der Unterbereich lässt sich mit allem darin wiederherstellen.", "The sub-space can be restored with everything in it.")}</small>
+                  </span>
+                </label>
+              </fieldset>
+            )}
             <p>
-              {purge
+              {sub && !purge && pagesTo === "parent" && counts && counts.pages > 0
+                ? t("Der leere Unterbereich kommt in den Papierkorb.", "The empty sub-space goes to the trash.")
+                : purge
                 ? t("Alle Seiten, Einträge und Anhänge dieses Bereichs werden dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.", "All pages, records and attachments of this space are deleted permanently. This cannot be undone.")
                 : t("Alle Seiten dieses Bereichs werden in den Papierkorb verschoben. Der Bereich kann wiederhergestellt werden. Öffentliche Seiten, Freigabelinks und Formulare werden deaktiviert und bei der Wiederherstellung nicht erneut freigegeben.", "All pages of this space move to the trash. The space can be restored. Public pages, share links and forms are switched off and not shared again when restoring.")}
             </p>
@@ -143,6 +184,25 @@ export function SpaceManager({
                 disabled={busy}
               />
             </label>
+            {sub ? (
+              <fieldset className="subspace-access-choice">
+                <legend>{t("Wer hat Zugriff?", "Who has access?")}</legend>
+                <label className={`subspace-access-option${visibility === "team" ? " chosen" : ""}`}>
+                  <input type="radio" name="subspace-visibility" checked={visibility === "team"} onChange={() => setVisibility("team")} disabled={busy} />
+                  <span>
+                    <strong>{t(`Wie „${parentName ?? ""}“`, `Like “${parentName ?? ""}”`)}</strong>
+                    <small>{t("Alle, die den übergeordneten Bereich sehen – Änderungen dort gelten auch hier", "Everyone who sees the parent space – changes there apply here too")}</small>
+                  </span>
+                </label>
+                <label className={`subspace-access-option${visibility === "private" ? " chosen" : ""}`}>
+                  <input type="radio" name="subspace-visibility" checked={visibility === "private"} onChange={() => setVisibility("private")} disabled={busy} />
+                  <span>
+                    <strong>{t("Eigene Rechte", "Own access")}</strong>
+                    <small>{t(`Nur die unten Genannten – auch wer „${parentName ?? ""}“ sieht, sieht „${space.name}“ nicht`, `Only those listed below – even someone who sees “${parentName ?? ""}” does not see “${space.name}”`)}</small>
+                  </span>
+                </label>
+              </fieldset>
+            ) : (
             <label>
               {t("Sichtbarkeit", "Visibility")}
               <Select
@@ -156,7 +216,47 @@ export function SpaceManager({
                 <option value="private">{t("Nur Berechtigte", "Only people with access")}</option>
               </Select>
             </label>
-            {!duplicating && manageAccess && <SpaceAccess spaceId={space.id} spaceName={space.name} visibility={visibility === "private" ? "private" : "team"} onError={setError} />}
+            )}
+            {!duplicating && sub && visibility === "private" && space.visibility === "private" && <SpaceAccess spaceId={space.id} spaceName={space.name} visibility="private" onError={setError} />}
+            {!duplicating && sub && visibility === "private" && space.visibility !== "private" && (
+              <p className="muted">{t("Nach dem Speichern fügst du hier Personen und Gruppen hinzu.", "After saving you add people and groups here.")}</p>
+            )}
+            {!duplicating && sub && (
+              <>
+                <label>
+                  {t("Beschreibung", "Description")}
+                  <textarea rows={2} maxLength={2000} value={description} disabled={busy} onChange={(event) => setDescription(event.target.value)} />
+                </label>
+                <fieldset className="subspace-overview-choice">
+                  <legend>{t("Übersichtsseite", "Overview page")}</legend>
+                  {(
+                    [
+                      ["wiki", t("Wiki-Startseite", "Wiki home")],
+                      ["cards", t("Karten", "Cards")],
+                      ["list", t("Liste", "List")],
+                      ["page", t("Eigene Seite", "Own page")],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button key={key} type="button" className="chip" aria-pressed={overview === key} disabled={busy || (key === "page" && !pages.length)} onClick={() => setOverview(key)}>
+                      {label}
+                    </button>
+                  ))}
+                </fieldset>
+                {overview === "page" && (
+                  <label>
+                    {t("Seite als Übersicht", "Page as overview")}
+                    <Select value={overviewPage} disabled={busy} onChange={(event) => setOverviewPage(event.target.value)}>
+                      {pages.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title || t("Ohne Titel", "Untitled")}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                )}
+              </>
+            )}
+            {!duplicating && !sub && manageAccess && <SpaceAccess spaceId={space.id} spaceName={space.name} visibility={visibility === "private" ? "private" : "team"} onError={setError} />}
             {!duplicating && (
               <SpaceAppearance
                 icon={icon}
@@ -168,7 +268,7 @@ export function SpaceManager({
                 }}
               />
             )}
-            {!duplicating && (
+            {!duplicating && !sub && (
               // "Als Bibliothek anzeigen" (#329, lib/library.ts).
               <label className="checkbox-label space-library-toggle">
                 <input type="checkbox" checked={library} disabled={busy} onChange={(event) => setLibrary(event.target.checked)} />
@@ -225,7 +325,7 @@ export function SpaceManager({
                   onClick={() => setRemoving(true)}
                   disabled={busy}
                 >
-                  {t("Bereich löschen", "Delete space")}
+                  {sub ? t("Unterbereich löschen", "Delete sub-space") : t("Bereich löschen", "Delete space")}
                 </button>
               </div>
             )}

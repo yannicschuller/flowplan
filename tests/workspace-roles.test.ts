@@ -3,7 +3,7 @@
 // workspaces with groups, guests, private and deleted spaces, an encrypted
 // space, page and space grants (direct, inherited, through groups), records
 // with their own access and grants, pages below records (also below records
-// in the trash, gone or moved to another database), the trash, locked and
+// in the trash, gone or moved to another database), sub-spaces (#818), the trash, locked and
 // workflow pages, a parent cycle and parents in another workspace – for
 // every page and every person, also after changes.
 import { test } from "node:test";
@@ -76,7 +76,24 @@ async function world(seed: number): Promise<World> {
       i === 5 ? 1 : 0,
     );
   }
+  // Sub-spaces (#818): inherited or own access, nested up to three levels,
+  // below team, private and trashed spaces, one trashed itself.
   for (let i = 0; i < 6; i++) {
+    const s = id();
+    const parent = pick(spaces.slice(0, 5));
+    await run(
+      "INSERT INTO spaces(id,workspace_id,name,visibility,owner_id,deleted_at,parent_id) VALUES(?,?,?,?,?,?,?)",
+      s,
+      workspace,
+      `Sub${i}`,
+      rnd() < 0.5 ? "team" : "private",
+      pick(people).id,
+      i === 3 ? "2026-01-01 00:00:00" : null,
+      parent,
+    );
+    spaces.push(s);
+  }
+  for (let i = 0; i < 10; i++) {
     const target = pick(spaces);
     const byGroup = rnd() < 0.4;
     await run(
@@ -260,7 +277,10 @@ test("after changes (moves, grants, memberships, groups, record access) both sti
   const pick = <T,>(list: T[]) => list[Math.floor(rnd() * list.length)];
   for (let round = 0; round < 6; round++) {
     await run("UPDATE pages SET parent_id=? WHERE id=?", pick(w.pages), pick(w.pages));
-    await run("UPDATE pages SET space_id=? WHERE id=?", pick(w.spaces), pick(w.pages));
+    // Pages of the encrypted space stay there (lib/db.ts refuses the move).
+    await run("UPDATE pages SET space_id=? WHERE id=? AND COALESCE((SELECT encrypted FROM spaces WHERE id=pages.space_id),0)=0", pick(w.spaces.filter((_, i) => i !== 5)), pick(w.pages));
+    // A sub-space into another space (#818).
+    await run("UPDATE spaces SET parent_id=? WHERE id=?", pick(w.spaces.slice(0, 5)), pick(w.spaces.slice(6)));
     await run("DELETE FROM grants WHERE resource_id IN (SELECT resource_id FROM grants WHERE workspace_id=? ORDER BY resource_id LIMIT 2)", w.workspace);
     await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING", pick(w.pages), pick(w.people).id, "", "viewer", "page", w.workspace);
     await run("UPDATE members SET role=? WHERE workspace_id=? AND user_id=?", pick(["viewer", "editor", "owner"]), w.workspace, pick(w.people.slice(1)).id);

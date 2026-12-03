@@ -283,6 +283,7 @@ import { MetaResolveDialog, moveIntro, ScopeChoice } from "./meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
 import { JournalView, localDay, localZone, type JournalDay } from "./journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
+import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
 import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
 import {
@@ -411,6 +412,9 @@ const MediaLibrary = dynamic(() => loadView(() => import("./media-library").then
 const LibraryView = dynamic(() => loadView(() => import("./library-view")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // The workspace's library with all shelves and its search (#library).
 const LibraryHome = dynamic(() => loadView(() => import("./library-home")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+// A sub-space's overview page and "Unterbereich hinzufügen" (#818): loaded when opened.
+const SubspaceOverview = dynamic(() => loadView(() => import("./subspace-overview")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
+const SubspaceCreate = dynamic(() => import("./subspace-create"), { ssr: false });
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (lib/ai/flashcards.ts): loaded when opened.
 const StudyAiCards = dynamic(() => import("./study/ai-cards"), { ssr: false });
@@ -544,7 +548,9 @@ type Screen =
   // shelves with the library search (components/library-home.tsx): #library.
   | "library"
   // Flashcards of all decks (components/study/screen.tsx): #study.
-  | "study";
+  | "study"
+  // A sub-space's overview page (#818, components/subspace-overview.tsx): #space/<id>.
+  | "subspace";
 export default function WorkspaceApp({
   initial,
   useTemplate,
@@ -1110,6 +1116,10 @@ export default function WorkspaceApp({
   // The library shown (#329): its space and the book opened, if any; null
   // on the library's start (#library).
   const [libraryPlace, setLibraryPlace] = useState<ReturnType<typeof parseLibraryHash>>(null);
+  // The sub-space whose overview is shown (#818) and the one a new
+  // sub-space goes into ("Unterbereich hinzufügen").
+  const [subspaceId, setSubspaceId] = useState<string | null>(null),
+    [newSubspace, setNewSubspace] = useState<{ id: string; name: string } | null>(null);
   const mainRef = useRef<HTMLElement>(null);
   // The quick search and command palette (components/command-palette.tsx):
   // its state is its own, so opening it and typing in it never re-render
@@ -2186,6 +2196,18 @@ export default function WorkspaceApp({
             },
           });
         }
+      } else if (parseSubspaceHash(fragment)) {
+        setSubspaceId(parseSubspaceHash(fragment));
+        if (screenRef.current !== "subspace") {
+          screenRef.current = "subspace";
+          transitionView(
+            () => {
+              setScreen("subspace");
+              if (!keepNav) setMobile(false);
+            },
+            { kind: "page" },
+          );
+        } else if (!keepNav) setMobile(false);
       } else if (fragment === LIBRARY_HOME || parseLibraryHash(fragment)) {
         setLibraryPlace(parseLibraryHash(fragment));
         if (screenRef.current !== "library") {
@@ -2631,6 +2653,10 @@ export default function WorkspaceApp({
       const name = book ? book.title || t("Ohne Titel", "Untitled") : space?.name;
       return { title: name || kept?.title || t("Bibliothek", "Library"), detail: book ? space?.name : undefined, icon: <Books size={16} />, remember: name ? { title: name } : undefined };
     }
+    if (base === "space" && id) {
+      const name = boot.spaces.find((sp) => sp.id === id)?.name;
+      return { title: name || kept?.title || t("Unterbereich", "Sub-space"), icon: <FolderSimple size={16} />, remember: name ? { title: name } : undefined };
+    }
     if (base === "collection") {
       const name = boot.collections?.find((c) => c.id === id)?.name;
       return { title: name || kept?.title || t("Sammlung", "Collection"), icon: <FolderSimple size={16} />, remember: name ? { title: name } : undefined };
@@ -2967,6 +2993,13 @@ export default function WorkspaceApp({
   useEffect(() => {
     // Not a library (#329): its book navigation leads on, the tree stays folded.
     if (openSpaceId && !boot.spaces.find((sp) => sp.id === openSpaceId)?.library) foldSpace(openSpaceId, false);
+    // In a sub-space (#818): its folders and the space it sits in open too.
+    const open = boot.spaces.find((sp) => sp.id === openSpaceId);
+    if (open?.parent_id) {
+      const chain = [open, ...spaceAncestors(boot.spaces, open)];
+      const top = chain[chain.length - 1];
+      folds.change(Object.fromEntries([...chain.filter((sp) => sp.parent_id).map((sp) => [`so:${sp.id}`, true]), [`s:${top.id}`, false]]));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openSpaceId]);
   // The space one is in (#317) – where the template gallery looks and a page
@@ -3953,6 +3986,85 @@ export default function WorkspaceApp({
   ): React.ReactNode {
     if (level > 20) return null;
     return treeLevel(parentId, sid).map((p) => treeRow(p, sid, level, stop));
+  }
+  // Sub-spaces (#818): a folder row per sub-space of `parentId` with its
+  // pages and sub-spaces below, then "Unterbereich hinzufügen". Open by
+  // hand (so:<id>), while filtering when something below matches.
+  function subspaceRows(parentId: string, level: number, stop: string | null): React.ReactNode {
+    if (level > SUBSPACE_DEPTH + 1) return null;
+    const depth = spaceAncestors(boot.spaces, { id: parentId, parent_id: boot.spaces.find((sp) => sp.id === parentId)?.parent_id }).length;
+    return (
+      <>
+        {childSpaces(boot.spaces, parentId)
+          .filter((sub) => spaceMatches(sub.id))
+          .map((sub) => {
+            const open = !!filterMatches || folds.has(`so:${sub.id}`);
+            const count = activePages.filter((p) => p.space_id === sub.id).length;
+            return (
+              <JournalTreeItem
+                key={sub.id}
+                id={`space:${sub.id}`}
+                parentTree={level ? `space:${parentId}` : ""}
+                level={level}
+                stop={stop}
+                icon={<FolderSimple size={17} className="subspace-folder-icon" />}
+                label={sub.name}
+                open={open}
+                onToggle={(next) => folds.change({ [`so:${sub.id}`]: next })}
+                onOpen={() => openSubspace(sub.id)}
+                selected={screen === "subspace" && subspaceId === sub.id}
+                className="subspace-row"
+                badge={
+                  <>
+                    {sub.visibility === "private" && <Lock size={12} className="subspace-lock" aria-label={t("Eigene Rechte", "Own access")} />}
+                    {count > 0 && <span className="nav-count" aria-hidden="true">{count}</span>}
+                  </>
+                }
+                onFocus={setTreeFocus}
+                onKey={treeNavKey}
+              >
+                {tree(null, sub.id, level + 1, stop)}
+                {subspaceRows(sub.id, level + 1, stop)}
+              </JournalTreeItem>
+            );
+          })}
+        {canCreate && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
+          <button type="button" className="add-subspace" style={{ paddingLeft: 12 + level * 14 }} onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
+            <Plus size={13} aria-hidden />
+            {t("Unterbereich hinzufügen", "Add sub-space")}
+          </button>
+        )}
+      </>
+    );
+  }
+  // Whether a space shows while the sidebar is filtered: a match in it or below.
+  function spaceMatches(id: string) {
+    if (!filterMatches) return true;
+    const ids = new Set([id, ...spaceDescendants(boot.spaces, id).map((sp) => sp.id)]);
+    return activePages.some((p) => ids.has(p.space_id) && filterMatches.has(p.id));
+  }
+  // The spaces above a page or sub-space in the breadcrumb (#818): only for
+  // sub-spaces, each opening its overview; `current` marks the last.
+  function spaceCrumbs(id: string, current = false) {
+    const space = boot.spaces.find((sp) => sp.id === id);
+    if (!space?.parent_id) return [];
+    return [...spaceAncestors(boot.spaces, space).reverse(), space].map((sp, i, all) => ({
+      kind: "document",
+      key: `space:${sp.id}`,
+      title: sp.name,
+      icon: "folder",
+      hash: `#${subspaceHash(sp.id)}`,
+      current: current && i === all.length - 1,
+    }));
+  }
+  // Opening a sub-space: its overview, or the page chosen as overview.
+  function openSubspace(id: string) {
+    const sub = boot.spaces.find((sp) => sp.id === id);
+    if (sub?.overview === "page" && sub.overview_page && activePages.some((p) => p.id === sub.overview_page)) {
+      void openPage(sub.overview_page);
+      return;
+    }
+    location.hash = subspaceHash(id);
   }
   // The entries below a journal: its days as page rows (dragging, menus and
   // keys as everywhere) and virtual items – "Heute" while today has no page,
@@ -5091,19 +5203,15 @@ export default function WorkspaceApp({
             </div>
           )}
           {branchPage && treeBranchView(branchPage)}
-          {!branchPage && boot.spaces
-            .filter(
-              (space) =>
-                !filterMatches ||
-                activePages.some((p) => p.space_id === space.id && filterMatches.has(p.id)),
-            )
+          {!branchPage && rootSpaces(boot.spaces)
+            .filter((space) => spaceMatches(space.id))
             .map((space, spaceIndex, shownSpaces) => {
               // While filtering every space with a match stays open.
               // A library (#329) starts folded, with "Bibliothek öffnen" below its name.
               const library = !!space.library,
                 folded = library ? !folds.has(`so:${space.id}`) : folds.has(`s:${space.id}`),
                 spaceClosed = !filterMatches && folded,
-                spaceOrder = boot.spaces.map((s) => s.id),
+                spaceOrder = rootSpaces(boot.spaces).map((s) => s.id),
                 reorderable = canReorderSpaces && !filterMatches;
               return (
             <section
@@ -5341,8 +5449,9 @@ export default function WorkspaceApp({
                   <div id={`space-tree-${space.id}`}>
                     <div role="tree" aria-label={t(`Seiten in ${space.name}`, `Pages in ${space.name}`)}>
                       {tree(null, space.id, 0, treeStop(space.id))}
+                      {subspaceRows(space.id, 0, treeStop(space.id))}
                     </div>
-                    {!activePages.some((p) => p.space_id === space.id) && (
+                    {!activePages.some((p) => p.space_id === space.id) && !childSpaces(boot.spaces, space.id).length && (
                       <span className="sidebar-empty">{t("Noch keine Seiten", "No pages yet")}</span>
                     )}
                   </div>
@@ -5476,14 +5585,20 @@ export default function WorkspaceApp({
             <span className="breadcrumb-divider">/</span>
             {screen === "page" && data ? (
               <PageBreadcrumb
-                segments={structuralPath(
-                  titledPages,
-                  { ...data.page, title: titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title },
-                  data.page.kind === "database" ? recordView : null,
-                  boot.recordParents,
-                )}
+                segments={[
+                  // A page in a sub-space (#818): its spaces first.
+                  ...spaceCrumbs(data.page.space_id),
+                  ...structuralPath(
+                    titledPages,
+                    { ...data.page, title: titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title },
+                    data.page.kind === "database" ? recordView : null,
+                    boot.recordParents,
+                  ),
+                ]}
                 room={phone ? 2 : 4}
               />
+            ) : screen === "subspace" && subspaceId && boot.spaces.some((sp) => sp.id === subspaceId) ? (
+              <PageBreadcrumb segments={spaceCrumbs(subspaceId, true)} room={phone ? 2 : 4} />
             ) : screen === "library" && librarySpace ? (
               <span className="library-crumbs">
                 <a href={`#${LIBRARY_HOME}`}>{t("Bibliothek", "Library")}</a>
@@ -5521,6 +5636,7 @@ export default function WorkspaceApp({
                     media: t("Medien", "Media"),
                     study: t("Lernen", "Study"),
                     settings: t("Einstellungen", "Settings"),
+                    subspace: t("Unterbereich", "Sub-space"),
                     page: missingPage && missingPage.id === pageId && !busy ? t("Seite nicht gefunden", "Page not found") : t("Seite", "Page"),
                   }[screen]
                 }
@@ -6550,6 +6666,29 @@ export default function WorkspaceApp({
               onUpload={canCreate ? () => setFileUploadDialog(true) : undefined}
             />
           )}
+          {screen === "subspace" &&
+            (() => {
+              const sub = subspaceId ? boot.spaces.find((sp) => sp.id === subspaceId && !sp.deleted_at) : undefined;
+              if (!sub) return <div className="loading-content">{t("Unterbereich nicht verfügbar.", "Sub-space not available.")}</div>;
+              const manage = manageableSpaces.has(sub.id);
+              return (
+                <SubspaceOverview
+                  key={sub.id}
+                  space={sub}
+                  spaces={boot.spaces}
+                  pages={activePages}
+                  clock={clock}
+                  canEdit={canCreate}
+                  canManage={manage}
+                  onOpenPage={(id) => void openPage(id)}
+                  onOpenSpace={openSubspace}
+                  onNewPage={() => addPage("document", null, sub.id)}
+                  onNewSubspace={() => setNewSubspace({ id: sub.id, name: sub.name })}
+                  onSettings={() => setSpaceManager({ space: sub })}
+                  act={act}
+                />
+              );
+            })()}
           {screen === "library" && !libraryPlace && (
             <LibraryHome
               spaces={boot.spaces}
@@ -6821,12 +6960,27 @@ export default function WorkspaceApp({
           onClose={() => setContentManager(null)}
         />
       )}
+      {newSubspace && (
+        <SubspaceCreate
+          parent={newSubspace}
+          onClose={() => setNewSubspace(null)}
+          onCreate={async (input) => {
+            const r = (await act({ action: "space.create", workspaceId: boot.workspace.id, name: input.name, private: input.private, parentId: newSubspace.id })) as { id: string } | null;
+            if (!r) return false;
+            folds.change({ [`so:${r.id}`]: true });
+            location.hash = subspaceHash(r.id);
+            return true;
+          }}
+        />
+      )}
       {spaceManager && (
         <SpaceManager
           space={spaceManager.space}
           purge={spaceManager.purge}
           counts={boot.pageCounts?.spaces[spaceManager.space.id] || (boot.pageCounts ? { pages: 0, days: 0 } : undefined)}
           manageAccess={boot.workspace.role === "owner"}
+          parentName={spaceManager.space.parent_id ? boot.spaces.find((sp) => sp.id === spaceManager.space.parent_id)?.name : undefined}
+          pages={activePages.filter((p) => p.space_id === spaceManager.space.id && !p.parent_id && !p.parent_row_id).map((p) => ({ id: p.id, title: p.title }))}
           onClose={() => setSpaceManager(null)}
           onDone={refresh}
         />
@@ -6851,7 +7005,7 @@ export default function WorkspaceApp({
             >
               <option value="">{t("Ziel wählen …", "Choose destination …")}</option>
               {boot.spaces.map((sp) => (
-                <optgroup key={sp.id} label={sp.name}>
+                <optgroup key={sp.id} label={[...spaceAncestors(boot.spaces, sp).reverse(), sp].map((x) => x.name).join(" / ")}>
                   <option value={`space:${sp.id}`}>
                     {t(`${sp.name} (oberste Ebene)`, `${sp.name} (top level)`)}
                   </option>

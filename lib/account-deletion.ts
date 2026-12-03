@@ -5,6 +5,7 @@
 // another owner if needed, private spaces go with the person. What they
 // contributed to shared workspaces stays, under "Deleted account"; personal
 // data – name, e-mail, password, passkeys, sessions, settings – is removed.
+import { storedDescendants } from "./subspaces";
 import { z } from "zod";
 import { all, audit, lockFor, one, run, inSavepoint, lockMembership } from "./db";
 import { HttpError } from "./auth";
@@ -190,7 +191,7 @@ export async function deletionPlan(userId: string): Promise<Plan> {
     else if (!active.length) kept.push({ id: w.id, name: w.name, disabled: others.length });
     else if (w.role === "owner" && !active.some((o) => o.role === "owner")) handedOver.push({ id: w.id, name: w.name, to: active[0].name });
   }
-  const privateSpaces = Number((await one<{ n: number }>("SELECT count(*) n FROM spaces WHERE owner_id=? AND visibility='private'", userId))?.n || 0);
+  const privateSpaces = Number((await one<{ n: number }>("SELECT count(*) n FROM spaces WHERE owner_id=? AND visibility='private' AND parent_id IS NULL", userId))?.n || 0);
   return { name: user.name, removed, handedOver, kept, privateSpaces };
 }
 
@@ -318,12 +319,16 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
       ))?.user_id;
     if (next) await run("UPDATE members SET role='owner' WHERE workspace_id=? AND user_id=?", w.id, next);
   }
-  // Private spaces: nobody else can see them, so they go too.
-  for (const space of await all<{ id: string; workspace_id: string }>("SELECT id,workspace_id FROM spaces WHERE owner_id=? AND visibility='private'", userId)) {
-    await purgePages(space.workspace_id, await all<Page>("SELECT * FROM pages WHERE space_id=?", space.id));
-    await run("DELETE FROM grants WHERE resource_id=?", space.id);
-    await keepSpaceTemplates(space.id);
-    await run("DELETE FROM spaces WHERE id=?", space.id);
+  // Private spaces: nobody else can see them, so they go too – with their
+  // sub-spaces (#818), the deepest first. A sub-space with access of its
+  // own sits in a space of others: it stays, without an owner.
+  for (const top of await all<{ id: string; workspace_id: string }>("SELECT id,workspace_id FROM spaces WHERE owner_id=? AND visibility='private' AND parent_id IS NULL", userId)) {
+    for (const space of [...(await storedDescendants(top.id)).reverse(), top]) {
+      await purgePages(space.workspace_id, await all<Page>("SELECT * FROM pages WHERE space_id=?", space.id));
+      await run("DELETE FROM grants WHERE resource_id=?", space.id);
+      await keepSpaceTemplates(space.id);
+      await run("DELETE FROM spaces WHERE id=?", space.id);
+    }
   }
   for (const table of PERSONAL)
     try {

@@ -1753,6 +1753,9 @@ function migrate(d: DatabaseSync) {
   // Schema 153 – transcription minutes per person and month, and the
   // reservations of running transcriptions (#817, lib/transcription-quota.ts).
   migrateTranscriptionUsage(d);
+  // Schema 154 – sub-spaces (#818, lib/subspaces.ts): spaces.parent_id and
+  // the overview of a sub-space.
+  migrateSubspaces(d);
   // Schema 155 – when each person last made something public, for the
   // daily limit of new public links and publications (#819,
   // lib/public-sharing.ts).
@@ -1871,6 +1874,28 @@ function migrateTranscriptionUsage(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS transcription_usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL DEFAULT 0,requests INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,month));
     CREATE TABLE IF NOT EXISTS transcription_reservations(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL,at INTEGER NOT NULL,expires INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS transcription_reservations_user ON transcription_reservations(user_id,month);`);
+}
+// Schema 154 (#818): sub-spaces – a space inside a space, at most
+// SUBSPACE_DEPTH levels below a top-level space (lib/subspaces.ts).
+// spaces.parent_id names the space it sits in (NULL: a top-level space).
+// For a sub-space `visibility` says whose access counts: 'team' inherits
+// the parent's (its own grants are ignored), 'private' has its own – the
+// owner and the grants on it, like a private space (lib/permissions.ts
+// spaceRole()). description, overview ('wiki', 'cards', 'list', 'page'),
+// overview_page and pinned (JSON page ids) are its overview page. A change
+// of parent_id moves the "roles" version. An older version would show a
+// sub-space with own access as a private top-level space and its pages to
+// no one beyond, hence the number.
+function migrateSubspaces(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("parent_id")) d.exec("ALTER TABLE spaces ADD COLUMN parent_id TEXT REFERENCES spaces(id)");
+  if (!columns.includes("description")) d.exec("ALTER TABLE spaces ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  if (!columns.includes("overview")) d.exec("ALTER TABLE spaces ADD COLUMN overview TEXT NOT NULL DEFAULT 'wiki'");
+  if (!columns.includes("overview_page")) d.exec("ALTER TABLE spaces ADD COLUMN overview_page TEXT");
+  if (!columns.includes("pinned")) d.exec("ALTER TABLE spaces ADD COLUMN pinned TEXT NOT NULL DEFAULT '[]'");
+  const roles = "INSERT INTO cache_versions(name,version) SELECT 'roles',0 WHERE NOT EXISTS(SELECT 1 FROM cache_versions WHERE name='roles'); UPDATE cache_versions SET version=(random() % 9007199254740991) WHERE name='roles';";
+  d.exec(`CREATE INDEX IF NOT EXISTS spaces_parent ON spaces(parent_id) WHERE parent_id IS NOT NULL;
+    CREATE TRIGGER IF NOT EXISTS cache_spaces_parent AFTER UPDATE OF parent_id ON spaces WHEN NEW.parent_id IS NOT OLD.parent_id BEGIN ${roles} END;`);
 }
 // Schema 152 (#814): notebook_sheets.tapes – the tape strips on a sheet
 // (JSON [{ id, x, y, w, h, color? }] in the sheet's points), kept beside

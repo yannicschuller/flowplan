@@ -104,6 +104,13 @@
       "issues": [
         819
       ]
+    },
+    {
+      "de": "Unterbereiche: Ordner in einem Bereich, bis zu drei Ebenen tief, mit den Rechten des Bereichs oder eigenen für Personen und Gruppen – auch enger. Ihre Übersicht zeigt eine Wiki-Startseite mit angehefteten und zuletzt geänderten Seiten, Karten, eine Liste oder eine eigene Seite.",
+      "en": "Sub-spaces: folders inside a space, up to three levels deep, with the space's access or their own for people and groups – narrower too. Their overview shows a wiki home with pinned and recently changed pages, cards, a list or a page of your choice.",
+      "issues": [
+        818
+      ]
     }
   ],
   "improvements": [],

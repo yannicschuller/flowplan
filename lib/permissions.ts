@@ -66,16 +66,40 @@ async function grantRole(user: Identity, kind: "page" | "space", resource: strin
     return grants.sort((a, b) => rank[b.role] - rank[a.role])[0]?.role || null;
   });
 }
-export async function spaceRole(user: Identity, space: Space): Promise<Role | null> {
+export async function spaceRole(user: Identity, space: Space, depth = 0): Promise<Role | null> {
   if (space.deleted_at) return null;
   const membership = await memberRole(user, space.workspace_id);
   if (!membership) return null;
+  // A sub-space (#818, lib/subspaces.ts): nothing once a space it sits in
+  // is gone (trash, another workspace, a loop); with inherited access
+  // ("team") the parent's role – its own grants and owner do not count –,
+  // with its own access ("private") the owner and its grants only, so it
+  // can be narrower than the parent's.
+  if (space.parent_id) {
+    const parent = depth < SUBSPACE_LOOKUP ? await spaceRow(space.parent_id) : undefined;
+    if (!parent || parent.workspace_id !== space.workspace_id) return null;
+    const above = await spaceRole(user, parent, depth + 1);
+    if (space.visibility === "team") return above;
+    if (parent.deleted_at || (await trashedAbove(parent, depth + 1))) return null;
+  }
   if (space.owner_id === user.id) return membership;
   const grant = await grantRole(user, "space", space.id, space.workspace_id);
   if (grant) return rank[grant] < rank[membership] ? grant : membership;
   return space.visibility === "team" && !(await isGuest(user, space.workspace_id))
     ? membership
     : null;
+}
+// How far spaceRole() follows parents: deeper than any sub-space may sit
+// (lib/subspaces.ts SUBSPACE_DEPTH), so a loop ends.
+const SUBSPACE_LOOKUP = 8;
+// Whether a space above `space` is in the trash or missing.
+async function trashedAbove(space: Space, depth: number): Promise<boolean> {
+  for (let s: Space | undefined = space; s?.parent_id; depth++) {
+    if (depth >= SUBSPACE_LOOKUP) return true;
+    s = await spaceRow(s.parent_id);
+    if (!s || s.deleted_at || s.workspace_id !== space.workspace_id) return true;
+  }
+  return false;
 }
 // Whether joining a group gives the person no read access they do not have
 // already (#473): every space and page the group holds a grant on must be
@@ -269,8 +293,17 @@ async function computeWorkspaceRoles(user: Identity, workspace: string, links: R
   const { combine } = await import("./row-access");
   const byId = links;
   const capped = (granted: Role) => (rank[granted] < rank[membership] ? granted : membership);
-  const ofSpace = (space: Space): Role | null => {
+  // As spaceRole(), with the parents of sub-spaces (#818) from `spaces`.
+  const ofSpace = (space: Space, depth = 0): Role | null => {
     if (space.deleted_at) return null;
+    if (space.parent_id) {
+      const parent = depth < SUBSPACE_LOOKUP ? spaces.get(space.parent_id) : undefined;
+      if (!parent) return null;
+      const above = ofSpace(parent, depth + 1);
+      if (space.visibility === "team") return above;
+      for (let s: Space | undefined = parent, d = depth + 1; s; s = s.parent_id ? spaces.get(s.parent_id) : undefined, d++)
+        if (s.deleted_at || d >= SUBSPACE_LOOKUP || (s.parent_id && !spaces.has(s.parent_id))) return null;
+    }
     if (space.owner_id === user.id) return membership;
     const granted = spaceGrant.get(space.id);
     if (granted) return capped(granted);

@@ -1,4 +1,5 @@
 import { escapeInline, isFormattedText } from "./inline-markdown";
+import { OVERVIEWS, SUBSPACE_DEPTH } from "./subspace-tree";
 import { exportNavigation, importNavigation } from "./workspace-navigation-server";
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
 import { exportLook, FONT_LIMITS, importLook, storedTheme } from "./workspace-fonts";
@@ -312,6 +313,11 @@ export const archiveSchema = z.object({
         visibility: z.enum(["team", "private"]),
         // Archives from before schema 67 have none: their list order counts.
         position: z.number().finite().optional(),
+        // A sub-space (#818): the space it sits in, when that is in the
+        // archive too; its description and overview. Archives before have none.
+        parent_id: uid.nullable().optional(),
+        description: z.string().max(2000).optional(),
+        overview: z.enum(OVERVIEWS).optional(),
       }),
     )
     .max(500),
@@ -598,8 +604,10 @@ async function snapshotFor(user: Identity, wid: string) {
       }),
     })),
     // In the workspace's order; `position` keeps it on import.
-    spaces: (await filterAsync(await all<Space & { position: number | null }>(`SELECT * FROM spaces WHERE workspace_id=? ORDER BY ${SPACE_ORDER}`, wid), async (s) => await spaceRole(user, s) || spaceIds.has(s.id)))
-      .map((s, i) => ({
+    spaces: await (async () => {
+      const shown = await filterAsync(await all<Space & { position: number | null }>(`SELECT * FROM spaces WHERE workspace_id=? ORDER BY ${SPACE_ORDER}`, wid), async (s) => await spaceRole(user, s) || spaceIds.has(s.id));
+      const kept = new Set(shown.map((s) => s.id));
+      return shown.map((s, i) => ({
         id: s.id,
         name: s.name,
         icon: s.icon,
@@ -607,7 +615,12 @@ async function snapshotFor(user: Identity, wid: string) {
         ...(s.library ? { library: true } : {}),
         visibility: s.visibility,
         position: i + 1,
-      })),
+        // Sub-spaces (#818): the parent only when it is in the archive too.
+        ...(s.parent_id && kept.has(s.parent_id) ? { parent_id: s.parent_id } : {}),
+        ...(s.description ? { description: s.description } : {}),
+        ...(s.overview && s.overview !== "wiki" && s.overview !== "page" ? { overview: s.overview as "cards" | "list" } : {}),
+      }));
+    })(),
     pages: await mapAsync(pages, async (p) => {
       const db =
         p.kind === "database"
@@ -1475,9 +1488,17 @@ async function importEntries(
       const spacesInOrder = data.spaces.every((s) => s.position !== undefined)
         ? [...data.spaces].sort((a, b) => a.position! - b.position!)
         : data.spaces;
-      for (const s of spacesInOrder)
+      // Sub-spaces (#818) in their parent when it is in the archive, parents
+      // first and at most SUBSPACE_DEPTH deep; otherwise at the top level.
+      const archived = new Map(data.spaces.map((s) => [s.id, s]));
+      const levelOf = (s: (typeof data.spaces)[number]) => {
+        let level = 0;
+        for (let p = s.parent_id ? archived.get(s.parent_id) : undefined; p && level <= SUBSPACE_DEPTH; p = p.parent_id ? archived.get(p.parent_id) : undefined) level++;
+        return level;
+      };
+      for (const s of [...spacesInOrder].sort((a, b) => levelOf(a) - levelOf(b)))
         await run(
-          "INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,icon_color,library) VALUES(?,?,?,?,?,?,?,?)",
+          "INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,icon_color,library,parent_id,description,overview) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
           spaceMap.get(s.id)!,
           wid,
           `${s.name} (Import)`,
@@ -1486,6 +1507,9 @@ async function importEntries(
           user.id,
           s.icon_color,
           s.library ? 1 : 0,
+          s.parent_id && archived.has(s.parent_id) && levelOf(s) <= SUBSPACE_DEPTH ? spaceMap.get(s.parent_id)! : null,
+          s.description ?? "",
+          s.overview ?? "wiki",
         );
       for (const p of data.pages)
         await run(
