@@ -11,7 +11,7 @@ import { ct, contentLocale } from "./content-locale";
 import { localeTag } from "./i18n";
 import { exportName } from "./export-name";
 import { collectExportContent, withExportLookups, type ExportContent } from "./export-content";
-import { documentXhtml, xml } from "./export-xhtml";
+import { creditHtml, documentXhtml, xml } from "./export-xhtml";
 import { exportUrl } from "./export-docx";
 import { DEFAULT_PRINT_OPTIONS, printOptionsCss, type PrintFontStacks, type PrintOptions } from "./print-options";
 import { workspaceLook } from "./workspace-fonts";
@@ -37,6 +37,7 @@ body { margin: 0; background: #fff; }
 .print-book .cover h1 { font-size: 30pt; margin: 0.3em 0; }
 .print-book .cover-meta { color: #666; }
 .print-book .cover-image img { max-width: 60%; max-height: 40vh; margin-top: 1em; }
+.print-book .cover-credit { display: block; font: 8pt Helvetica, Arial, sans-serif; color: #666; }
 .print-book .toc { page-break-after: always; break-after: page; }
 .print-book .toc ol { list-style: none; margin: 0; padding: 0 0 0 1.2em; }
 .print-book .toc > ol { padding-left: 0; }
@@ -131,7 +132,7 @@ export function printHtml(content: ExportContent, author: string, options: Print
   const chapters = content.pages.map((entry, index) => {
     const title = entry.title || ct("Ohne Titel", "Untitled");
     let body = "";
-    if (entry.cover && options.cover) body += `<p class="cover-image"><img src="${xml(entry.cover)}" alt=""></p>`;
+    if (entry.cover && options.cover) body += `<p class="cover-image"><img src="${xml(entry.cover)}" alt="">${creditHtml(entry.coverCredit, ct)}</p>`;
     if (entry.page.kind === "whiteboard")
       body += entry.svg
         ? `<figure class="whiteboard"><img src="${xml(svgData(entry.svg))}" alt="${xml(title)}"></figure>`
@@ -171,7 +172,7 @@ export function printHtml(content: ExportContent, author: string, options: Print
   if (depth >= 0) toc += "</li></ol>".repeat(depth + 1);
   const title = content.name || ct("Ohne Titel", "Untitled");
   const date = new Date().toLocaleDateString(localeTag(locale), { year: "numeric", month: "long", day: "numeric" });
-  const cover = options.cover && content.root?.cover && content.pages[0]?.cover ? `<p class="cover-image"><img src="${xml(content.pages[0].cover)}" alt=""></p>` : "";
+  const cover = options.cover && content.root?.cover && content.pages[0]?.cover ? `<p class="cover-image"><img src="${xml(content.pages[0].cover)}" alt="">${creditHtml(content.pages[0].coverCredit, ct)}</p>` : "";
   // The workspace's typefaces only when chosen (Flowplan's own from
   // fonts.css, the look's from its rules).
   const workspaceFonts = !!look && (options.bodyFont === "workspace" || options.headingFont === "workspace");

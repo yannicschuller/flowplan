@@ -139,6 +139,13 @@
       "issues": [
         830
       ]
+    },
+    {
+      "de": "Fotos als Cover: Der neue Reiter „Bildbibliothek“ im Cover-Dialog sucht Fotos bei Pexels oder wählt mit „Zufällig“ eins passend zum Titel – für Seiten und Einträge. Das Foto landet im Arbeitsbereich, der Fotograf steht klein auf dem Cover. Die Administration hinterlegt dafür einen API-Schlüssel.",
+      "en": "Photos as covers: the new “Image library” tab of the cover dialog searches photos on Pexels, or “Random” picks one matching the title – for pages and records. The photo is stored in the workspace and its photographer shows small on the cover. Administrators enter an API key for it.",
+      "issues": [
+        831
+      ]
     }
   ],
   "improvements": [

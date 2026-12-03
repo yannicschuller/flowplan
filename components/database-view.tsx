@@ -238,6 +238,8 @@ import { studyViewSchema } from "@/lib/study-schema";
 import { InlineText } from "./inline-text";
 import { Modal, viewIcons, download, Avatar, api, ApiError, PageIcon, reportError, requireConnection } from "./ui";
 import { CoverPicker } from "./cover-picker";
+import { CoverCreditLine } from "./cover-credit";
+import { coverCredit } from "@/lib/cover-credit";
 import { fileLabel, fileUrls } from "@/lib/file-cells";
 import { cellLabel } from "@/lib/cell-label";
 import type { Backlink } from "@/lib/relation-backlinks";
@@ -7038,6 +7040,11 @@ function DatabaseViewBody({
               )}
             {selected.cover && (
               <CoverFrame className="row-cover" cover={selected.cover} image={!selected.cover.startsWith("#")}>
+                {(() => {
+                  // From the image library (#831): who made the photo.
+                  const credit = coverCredit(selected.cover, data.images);
+                  return credit && <CoverCreditLine credit={credit} t={t} />;
+                })()}
                 {selectedEditable && (
                   <button
                     className="button compact cover-change"
@@ -7503,6 +7510,8 @@ function DatabaseViewBody({
           page={{ ...page, cover: selected.cover || "", cover_position: 50 }}
           images={data.images || []}
           positioned={false}
+          rowId={selected.id}
+          title={cellText(selected.cells[fields[0]?.id || "title"])}
           removeImage={(fileId) => mutate({ action: "file.delete", fileIds: [fileId], unusedOnly: true })}
           onClose={() => setRowCoverPicker(false)}
           onSave={async (appearance) =>

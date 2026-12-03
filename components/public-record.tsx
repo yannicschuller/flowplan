@@ -9,6 +9,8 @@ import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
 import { isPlainView, splitViewSource } from "@/lib/image-view";
 import { CoverView } from "./cover-frame";
+import { CoverCreditLine } from "./cover-credit";
+import { fileCredit } from "@/lib/file-credits";
 import { ReadOnlyDocument } from "./read-only-document";
 import { PublicOutline } from "./document-outline";
 import { PageIcon } from "./ui";
@@ -58,6 +60,8 @@ export async function renderPublicRecord(scope: RecordScope) {
   const iconUrl = imageFileId(row.icon || "") ? (await shareImage(row.icon)) || "" : row.icon || "";
   const coverColor = /^#[a-f\d]{3,8}$/i.test(row.cover || "") ? row.cover : undefined;
   const coverUrl = coverColor ? undefined : await shareImage(row.cover);
+  // A cover from the image library (#831) names its photographer.
+  const coverCredit = coverUrl ? await fileCredit(imageFileId(row.cover || "")) : null;
   const title = recordTitle(scope) || t("Ohne Titel", "Untitled");
   // Formulas see the record's public cells; visitors see only the chosen ones.
   const base = stripCells(JSON.parse(row.cells || "{}"), publicHiddenFieldIds(scope.fields)) as Record<string, unknown>;
@@ -144,6 +148,7 @@ export async function renderPublicRecord(scope: RecordScope) {
               // Cropped or turned (#804).
               <CoverView src={coverUrl} view={splitViewSource(row.cover || "").view} alt={t("Cover des Eintrags", "Record cover")} />
             ))}
+          {coverCredit && <CoverCreditLine credit={coverCredit} t={t} />}
         </div>
       )}
       {iconUrl && look.pageIcon === "inline" ? (

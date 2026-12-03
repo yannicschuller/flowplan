@@ -1,0 +1,93 @@
+/* "Bildbibliothek" in the cover dialog (#831, components/cover-library.tsx):
+   search with "Zufällig", a grid of thumbnails, pages and the source. */
+.cover-library {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.cover-library-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cover-library-search input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.cover-library-caption {
+  margin: 0;
+  font-size: 13px;
+}
+.cover-library-grid {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cover-library-grid:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  border-radius: 7px;
+}
+.cover-library-grid[aria-busy="true"] {
+  opacity: 0.6;
+}
+.cover-library-pick {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface);
+  cursor: pointer;
+}
+.cover-library-pick img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.cover-library-pick:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.cover-library-pick[aria-busy="true"] img {
+  opacity: 0.5;
+}
+.cover-library-author {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 6px;
+  background: rgb(0 0 0 / 55%);
+  color: #ffffff;
+  font-size: 11px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cover-library-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cover-library-pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cover-library-source {
+  margin: 0;
+  font-size: 12px;
+}

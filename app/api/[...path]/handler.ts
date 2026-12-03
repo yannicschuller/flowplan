@@ -156,6 +156,7 @@ import { listSyncedBlocks } from "@/lib/synced-blocks";
 import { pageGraph, unlinkedMentions } from "@/lib/page-graph";
 import { clipArticle } from "@/lib/web-clip";
 import { downloadImage, searchImages } from "@/lib/image-search";
+import { imageLibraryAdminView } from "@/lib/image-library";
 import { GIF_MAX_BYTES, gifProvider, searchGifs } from "@/lib/gif-search";
 import { deleteBoardTemplate, listBoardTemplates, saveBoardTemplate } from "@/lib/whiteboard-user-templates";
 import { deleteRackTemplate, listRackTemplates, netboxImport, saveRackTemplate } from "@/lib/whiteboard-rack-server";
@@ -1534,6 +1535,8 @@ async function handleGET(
         starter: await starterSpaceStatus(),
         // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
         marketplaceOrigin: marketplaceOrigin(),
+        // The image library's Pexels key (#831): where it comes from, never the key.
+        imageLibrary: await imageLibraryAdminView(),
         // How long sessions last, and what the environment would give (#133).
         sessionPolicy: await sessionSettings(),
         localAccounts: await localAccountInfo(),

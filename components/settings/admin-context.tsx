@@ -35,6 +35,9 @@ export type AdminData = {
   plainHttp?: boolean;
   // The marketplace FLOWPLAN_MARKETPLACE_URL names; null: switched off there.
   marketplaceOrigin?: string | null;
+  // The image library's Pexels key (#831, lib/image-library.ts): where it
+  // comes from and its last characters, never the key.
+  imageLibrary?: { enabled: boolean; source: "stored" | "env" | null; hint: string; unreadable: boolean; envKey: boolean };
   userUsage?: {
     id: string;
     bytes: number;

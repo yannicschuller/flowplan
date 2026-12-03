@@ -11245,6 +11245,49 @@ tr.order-drop-after > td {
   bottom: 12px;
   background: var(--bg);
 }
+/* Who made a cover from the image library (#831, components/cover-credit.tsx):
+   small at the bottom left, shown on hover and focus; always on touch
+   screens, on public pages and in the cover dialog. */
+.cover-credit {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1;
+  max-width: calc(100% - 180px);
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 55%);
+  color: #ffffff;
+  font-size: 11.5px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.cover-credit a {
+  color: inherit;
+  text-decoration: underline;
+}
+.page-cover:hover .cover-credit,
+.row-cover:hover .cover-credit,
+.cover-credit:focus-within,
+.public-cover .cover-credit,
+.cover-preview .cover-credit {
+  opacity: 1;
+}
+@media (hover: none) {
+  .cover-credit {
+    opacity: 1;
+  }
+}
+@media print {
+  .cover-credit {
+    opacity: 1;
+  }
+}
 /* "Zeichnen" in the cover dialog (components/cover-draw.tsx): the canvas
    on the drawing's proportions (lib/cover-drawing.ts, 1200 × 400), white
    like the picture it becomes. */
@@ -11322,6 +11365,31 @@ tr.order-drop-after > td {
   padding: 0;
   margin-bottom: 8px;
   font-weight: 500;
+}
+/* "Farben & eigene Bilder" | "Bildbibliothek" in the cover dialog (#831). */
+.cover-tabs {
+  display: inline-flex;
+  gap: 2px;
+  width: max-content;
+  max-width: 100%;
+  margin: 12px 0 4px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--hover);
+}
+.cover-tabs .cover-tab {
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--secondary);
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+.cover-tabs .cover-tab.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 1px 3px #1d1a1426;
 }
 .cover-image-list {
   list-style: none;

@@ -40,6 +40,7 @@ import { afterEncryptedPageCreate, e2eeCommand, encryptedPageData, guardEncrypte
 import { emergencyCommand } from "./emergency-access";
 import { deadmanCommand } from "./dead-man-switch";
 import { saveInstanceAi, saveUserAiPrefs, saveUserAiProvider, setUserAiPolicy } from "./ai/settings";
+import { saveImageLibraryKey } from "./image-library";
 import { saveQuotaConfig } from "./ai/quota";
 import { saveAiRule } from "./ai/admin-rule";
 import { setAiBlock, setAiRule } from "./ai/access";
@@ -1161,6 +1162,10 @@ async function runCommand(
       // AI (lib/ai): administration, own settings, what the AI may read.
       case "admin.ai":
         result = await saveInstanceAi(user, b);
+        break;
+      // The Pexels key of the image library (#831, lib/image-library.ts).
+      case "admin.imageLibrary":
+        result = await saveImageLibraryKey(user, b);
         break;
       case "admin.aiUser":
         result = await setUserAiPolicy(user, b);

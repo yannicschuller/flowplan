@@ -2,12 +2,14 @@
 // Administration → Erweiterungen & Domains: where block extensions may come
 // from (lib/plugins.ts) and whether owners may serve publications under
 // their own domain (lib/custom-domains.ts), and whether the instance uses
-// the Flowplan Marketplace (lib/marketplace-config.ts).
+// the Flowplan Marketplace (lib/marketplace-config.ts), and the image
+// library for covers (#831, lib/image-library.ts).
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
+import { ImageLibrarySettings } from "./image-library";
 
 export default function ExtensionsSection() {
   const t = useT();
@@ -37,6 +39,9 @@ export default function ExtensionsSection() {
           data.marketplaceOrigin && s.marketplace
             ? { tone: "ok", label: t("Marketplace an", "Marketplace on") }
             : { tone: "off", label: t("Marketplace aus", "Marketplace off") },
+          s.imageLibrary && data.imageLibrary?.source && !data.imageLibrary.unreadable
+            ? { tone: "ok", label: t("Bildbibliothek an", "Image library on") }
+            : { tone: "off", label: t("Bildbibliothek aus", "Image library off") },
         ]}
       />
       <SettingGroup
@@ -109,6 +114,7 @@ export default function ExtensionsSection() {
           <FixLink href={docs("marketplace")}>{t("Anleitung", "Guide")}</FixLink>
         </SettingRow>
       </SettingGroup>
+      {data.imageLibrary && <ImageLibrarySettings view={data.imageLibrary} />}
     </>
   );
 }

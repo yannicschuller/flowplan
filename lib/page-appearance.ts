@@ -1,5 +1,6 @@
 import { parseLibraryIcon } from "./icon-library";
 import { z } from "zod";
+import type { CoverCredit } from "./cover-credit";
 export const imageMimes = [
   "image/png",
   "image/jpeg",
@@ -41,7 +42,8 @@ export const appearanceSchema = z.object({
   coverPosition: z.number().finite().min(0).max(100),
 });
 export type PageAppearance = z.infer<typeof appearanceSchema>;
-export type PageImage = { id: string; url: string; name: string };
+// credit: who made a picture from the image library (#831, lib/cover-credit.ts).
+export type PageImage = { id: string; url: string; name: string; credit?: CoverCredit };
 export function pageAppearance(page: {
   cover: string;
   cover_position?: number;

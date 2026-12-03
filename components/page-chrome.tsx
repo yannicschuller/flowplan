@@ -11,6 +11,7 @@ import { ArrowUpRight, Lock, Plus, Sparkle, X } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { useEffect, useState, type ReactNode } from "react";
 import { CoverFrame } from "./cover-frame";
+import { CoverCreditLine } from "./cover-credit";
 import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
 import { PageReview } from "./page-review";
@@ -21,7 +22,8 @@ import { PageIcon } from "./ui";
 import { UnlinkedMentions } from "./unlinked-mentions";
 import { loadView } from "./view-fallback";
 import { useDiscoveryPanelsShown } from "@/lib/discovery-panels-prefs";
-import { iconPixels, imageFileId } from "@/lib/page-appearance";
+import { iconPixels, imageFileId, type PageImage } from "@/lib/page-appearance";
+import { coverCredit } from "@/lib/cover-credit";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import type { PageMeta } from "@/lib/page-properties";
@@ -54,11 +56,14 @@ export function pageContentClass(
     .join(" ");
 }
 
-export function PageCover({ page, onChange }: { page: Page; onChange?: () => void }) {
+// credit: who made a cover from the image library (#831, lib/cover-credit.ts).
+export function PageCover({ page, onChange, images }: { page: Page; onChange?: () => void; images?: PageImage[] }) {
   const t = useT();
   if (!page.cover) return null;
+  const credit = coverCredit(page.cover, images);
   return (
     <CoverFrame className="page-cover" cover={page.cover} image={!!imageFileId(page.cover)} alt={t("Seiten-Cover", "Page cover")} position={`50% ${page.cover_position ?? 50}%`}>
+      {credit && <CoverCreditLine credit={credit} t={t} />}
       {onChange && (
         <button className="button cover-change" onClick={onChange}>
           {t("Cover ändern", "Change cover")}

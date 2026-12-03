@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 156;
+export const SCHEMA_VERSION = 157;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1763,6 +1763,9 @@ function migrate(d: DatabaseSync) {
   // Schema 156 – the properties My tasks shows per task database, chosen
   // per person (#820, lib/my-task-properties.ts).
   migrateMyTaskProperties(d);
+  // Schema 157 – who made a photo from the image library (#831,
+  // lib/image-library.ts), shown with the cover.
+  migrateFileCredits(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1871,6 +1874,12 @@ function migrateRecordInk(d: DatabaseSync) {
 function migrateMyTaskProperties(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS my_task_properties(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,database_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,fields TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,database_id));
     CREATE INDEX IF NOT EXISTS my_task_properties_database ON my_task_properties(database_id);`);
+}
+// Schema 157 (#831): file_credits – the attribution of a picture taken from
+// the image library (Pexels): the photographer, a link to them and to the
+// photo's page. Goes with its file.
+function migrateFileCredits(d: DatabaseSync) {
+  d.exec("CREATE TABLE IF NOT EXISTS file_credits(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,provider TEXT NOT NULL,author TEXT NOT NULL,author_url TEXT NOT NULL,source_url TEXT NOT NULL,created_at INTEGER NOT NULL)");
 }
 function migratePublicShareEvents(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS public_share_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,at INTEGER NOT NULL);

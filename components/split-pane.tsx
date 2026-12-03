@@ -386,7 +386,7 @@ export function SplitPane({
             </article>
           ) : (
             <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom })}>
-              <PageCover page={data.page} onChange={editable ? () => setCoverPicker(true) : undefined} />
+              <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />
               {/* The same actions as in the main frame: with "Cover
                   hinzufügen" the head has the same height there (#652). */}
               <PageHeader
