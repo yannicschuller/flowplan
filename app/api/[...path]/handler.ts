@@ -167,6 +167,8 @@ import { dayOrDraft, emptyJournalDays, journalDraftPage, journalZone } from "@/l
 import {
   calendarEvents,
   databaseEvents,
+  journalEventChoice,
+  journalEventSources,
   journalReview,
   requireUnlocked,
   lockedPageIds,
@@ -840,13 +842,22 @@ async function handleGET(
         headers: { "Cache-Control": "no-store" },
       });
     }
+    // "Termine aus" (#830): the databases with a date the person may read,
+    // for the journal's settings (only who may change them).
+    if (path.length === 3 && path[0] === "journals" && path[2] === "event-sources") {
+      const journal = await requirePage(user, z.uuid().parse(path[1]), true);
+      if (journal.kind !== "journal") throw new HttpError(400, "Diese Seite ist kein Journal.");
+      await requireUnlocked(user, journal);
+      return NextResponse.json({ databases: await journalEventSources(user, journal) }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (path.length === 3 && path[0] === "journals" && path[2] === "events") {
       // A draft day (not stored yet) shows the appointments of its date too.
       const draft = await dayOrDraft(user, z.uuid().parse(path[1]));
       if (draft) {
         await requireUnlocked(user, draft.journal);
         const zone = z.string().max(100).catch("UTC").parse(url.searchParams.get("zone") || "UTC");
-        const events = await databaseEvents(user, draft.journal.workspace_id, draft.date, zone);
+        // Without the sources the journal leaves out (#830).
+        const events = await databaseEvents(user, draft.journal.workspace_id, draft.date, zone, await journalEventChoice(draft.journal.id));
         let calendarError = "";
         try {
           if (!user.demo) events.push(...await calendarEvents(draft.journal.id, draft.date, zone));
@@ -860,7 +871,7 @@ async function handleGET(
       if (!day.journal_date || !day.parent_id) throw new HttpError(400, "Kein Journaltag.");
       await requireUnlocked(user, day);
       const zone = z.string().max(100).catch("UTC").parse(url.searchParams.get("zone") || "UTC");
-      const events = await databaseEvents(user, day.workspace_id, day.journal_date, zone);
+      const events = await databaseEvents(user, day.workspace_id, day.journal_date, zone, await journalEventChoice(day.parent_id));
       let calendarError = "";
       try {
         if (!user.demo) events.push(...await calendarEvents(day.parent_id, day.journal_date, zone));
