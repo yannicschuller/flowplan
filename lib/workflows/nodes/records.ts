@@ -25,7 +25,7 @@ import { coerceToField, compareNumberText } from "../values";
 import { dateOnly } from "../../date-values";
 import { personCell, personIds } from "../../person-values";
 import { databaseFields, recordValue, refId } from "./data";
-import { dryRun, StepError, type NodeImpl, type NodeRun } from "./types";
+import { dryRun, SAMPLE_RECORD, SAMPLE_TEXT, StepError, type NodeImpl, type NodeRun } from "./types";
 import { withDefaults } from "../../field-defaults";
 import { clearedRequired, requiredMessage } from "../../field-required";
 
@@ -122,6 +122,7 @@ export async function targetRecord(ctx: NodeRun, ref: unknown) {
   const raw = typeof ref === "string" && ref.trim() ? renderValue(ref, ctx.scope) : null;
   const rowId = raw === null ? ctx.trigger.rowId : refId(raw);
   if (!rowId) throw new StepError(raw === null ? "Kein auslösender Eintrag." : "Kein Eintrag angegeben.", "validation");
+  if (rowId === SAMPLE_TEXT) throw new StepError(SAMPLE_RECORD, "validation");
   const row = await one<{ id: string; page_id: string; version: number; cells: string; created_by: string | null }>("SELECT id,page_id,version,cells,created_by FROM rows WHERE id=?", rowId);
   if (!row) throw new StepError("Den Eintrag gibt es nicht (mehr).", "validation");
   return row;

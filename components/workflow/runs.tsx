@@ -11,6 +11,7 @@ import { useLocale } from "../i18n";
 import { api } from "../ui";
 import { StatusBadge, type Tone } from "../settings-ui";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { localizedMessage } from "@/lib/i18n-errors";
 import type { WorkflowGraph } from "@/lib/workflows/graph";
 import { duration, OPEN_RUN, type RunDetail, type RunSummary, type TimelineStep, useStableT } from "./model";
 import { stepStatus } from "./node-panel";
@@ -121,7 +122,7 @@ export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; gr
                     <strong>{time.format(new Date(r.createdAt))}</strong>
                     <span className="muted">
                       {labels.get(r.triggerNodeId) || t("Auslöser", "Trigger")}
-                      {r.error ? ` · ${r.error}` : ""}
+                      {r.error ? ` · ${localizedMessage(r.error, locale)}` : ""}
                     </span>
                   </span>
                   <span className="wf-run-meta">
@@ -217,7 +218,7 @@ export function RunView({
           </button>
         )}
       </div>
-      {run.error && <p className="wf-step-error">{run.error}</p>}
+      {run.error && <p className="wf-step-error">{localizedMessage(run.error, locale)}</p>}
       {run.approvals?.some((a) => !a.decision) && (
         <p className="wf-note">
           {t("Eine Freigabe wartet.", "An approval is waiting.")}{" "}
@@ -254,7 +255,7 @@ export function RunView({
                     {s.startedAt && s.finishedAt ? ` · ${duration(s.finishedAt - s.startedAt, locale)}` : ""}
                   </span>
                 </summary>
-                {s.error && <p className="wf-step-error">{s.error}</p>}
+                {s.error && <p className="wf-step-error">{localizedMessage(s.error, locale)}</p>}
                 {s.input?.config !== undefined && (
                   <>
                     <h3>{t("Eingabe", "Input")}</h3>

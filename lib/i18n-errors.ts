@@ -417,6 +417,20 @@ const exact: Record<string, string> = {
   "Die ausführende Person gibt es nicht mehr oder ihr Konto ist deaktiviert.": "The person running it no longer exists or their account is disabled.",
   "Platzhalter nicht geschlossen.": "Placeholder not closed.",
   "Text in Anführungszeichen nicht beendet.": "Quoted text not ended.",
+  // Step errors and pause reasons of workflow runs, shown in the reader's
+  // language in the run history and the test bar (#849).
+  "Mehr als die Hälfte der letzten Läufe in einer Stunde ist fehlgeschlagen.": "More than half of the last runs within an hour failed.",
+  "Die Beispieldaten des Auslösers nennen keine echte Seite. Wähle unter „Daten des Auslösers“ eine Seite oder das letzte echte Ereignis.":
+    "The trigger’s example data names no real page. Under “Data of the trigger”, choose a page or the last real event.",
+  "Die Beispieldaten des Auslösers nennen keinen echten Eintrag. Wähle unter „Daten des Auslösers“ einen Eintrag oder das letzte echte Ereignis.":
+    "The trigger’s example data names no real record. Under “Data of the trigger”, choose a record or the last real event.",
+  "Die Seite gibt es nicht (mehr).": "The page does not exist (any more).",
+  "Titel lassen sich nur für Dokumente und Einträge erzeugen.": "Titles can only be generated for documents and records.",
+  "Die erste Eigenschaft der Datenbank ist kein Text – dort steht kein Titel.": "The database’s first property is not text – it holds no title.",
+  "Das Muster lässt zu wenig Platz für den erzeugten Titel.": "The pattern leaves too little room for the generated title.",
+  "Hier steht noch nichts, woraus sich ein Titel ableiten ließe.": "There is nothing here yet to derive a title from.",
+  "Die KI hat keinen brauchbaren Titel geliefert.": "The AI did not deliver a usable title.",
+  "Diese Datenbank ist gesperrt.": "This database is locked.",
   // Backups via SFTP and the restore while setting up (lib/sftp.ts, lib/sftp-backup.ts, lib/setup-restore.ts, #128).
   "Der Hostschlüssel des SFTP-Servers hat sich geändert. Erst nach einer Bestätigung in der Administration wird wieder gesichert.": "The SFTP server's host key has changed. Backups resume only after it is confirmed in the administration.",
   "Der Hostschlüssel des SFTP-Servers ist noch nicht bestätigt.": "The SFTP server's host key is not confirmed yet.",
@@ -2133,6 +2147,8 @@ const patterns: [RegExp, string][] = [
   [/^Zu viele Elemente \(höchstens (\d+)\)\.$/, "Too many elements (at most $1)."],
   [/^Der Host (\S+) steht in keinem HTTP-Knoten dieser Version\.$/, "The host $1 is not in any HTTP node of this version."],
   [/^Zahl oder Text in \[ \] erwartet bei Zeichen (\d+)\.$/, "Number or text expected in [ ] at character $1."],
+  [/^Name erwartet bei Zeichen (\d+)\.$/, "Name expected at character $1."],
+  [/^„(.+)“ erwartet bei Zeichen (\d+)\.$/, "“$1” expected at character $2."],
   [/^Liste der Litestream-Replik: HTTP (\d+)$/, "List of the Litestream replica: HTTP $1"],
   [/^FLOWPLAN_SECRETS_KEY_FILE kann nicht gelesen werden: (.+)$/s, "FLOWPLAN_SECRETS_KEY_FILE cannot be read: $1"],
   [/^Ungültiger Pfad: (.+)$/s, "Invalid path: $1"],

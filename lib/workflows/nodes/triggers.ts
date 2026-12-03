@@ -9,6 +9,7 @@ import type { Locale } from "../../i18n";
 import { completedValue } from "./journal-completed";
 import type { WorkflowScope } from "../catalog";
 import { databaseFields, pageValue, personValue, recordValue } from "./data";
+import { SAMPLE_TEXT } from "./types";
 
 export type WorkflowEvent = {
   id: string;
@@ -263,7 +264,7 @@ export function sampleOutput(outputs: { key: string; type: string; children?: { 
       case "object":
         return {};
       default:
-        return "…";
+        return SAMPLE_TEXT;
     }
   };
   return Object.fromEntries(outputs.map((o) => [o.key, value(o.type, o.children)]));

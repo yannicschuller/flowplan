@@ -247,6 +247,13 @@
       "issues": [
         848
       ]
+    },
+    {
+      "de": "Workflows: Fehler von Läufen und Probeläufen erscheinen in der Sprache der Oberfläche, auch im Verlauf. Nennen die Beispieldaten des Auslösers keine echte Seite oder keinen Eintrag, sagt der Probelauf, was du unter „Daten des Auslösers“ wählen kannst, statt „Seite nicht gefunden“.",
+      "en": "Workflows: errors of runs and dry runs show in the interface's language, in the run history too. When the trigger's example data names no real page or record, the dry run says what to choose under “Data of the trigger” instead of “Page not found”.",
+      "issues": [
+        849
+      ]
     }
   ]
 }
