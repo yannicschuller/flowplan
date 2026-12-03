@@ -104,6 +104,8 @@ test("Board: a card dragged or moved with “Verschieben nach …” gets the co
     // Dragged to "Heute": due today.
     await card("Überfällig").dragTo(column("Heute"));
     await expect(card("Heute")).toBeVisible();
+    // Not left faded as if still dragged (#822).
+    await expect(card("Heute")).not.toHaveClass(/dragging/);
     await expect.poll(dueOnServer).toBe(today);
   } else {
     // Phones: the menu only.

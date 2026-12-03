@@ -125,6 +125,13 @@
       "issues": [
         799
       ]
+    },
+    {
+      "de": "Meine Aufgaben, Board: Eine verschobene Karte bleibt nicht mehr ausgegraut, bis man die Seite neu lädt.",
+      "en": "My tasks, board: a moved card no longer stays faded until the page is reloaded.",
+      "issues": [
+        822
+      ]
     }
   ]
 }

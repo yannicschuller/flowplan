@@ -70,6 +70,11 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
     e.preventDefault();
     setOver(null);
     const key = e.dataTransfer.getData(DRAG_TYPE) || dragged.current;
+    // The card moves to another column and is drawn anew there: "dragend"
+    // then fires on the old, detached element and never reaches React, so
+    // the drag ends here (#822 – the moved card stayed faded until a reload).
+    dragged.current = null;
+    setDragging(null);
     const card = cards.find((c) => c.key === key);
     if (card && card.movable && !card.checked) moveTo(card, column);
   };
