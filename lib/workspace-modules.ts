@@ -1,0 +1,137 @@
+// Building blocks switched off for one workspace (#836, Settings →
+// Arbeitsbereich → Funktionen): the middle of the three levels of
+// lib/feature-levels.ts. Workspace owners decide; off here means
+//
+//   - nobody creates anything of it inside this workspace: the ways in are
+//     hidden for every member (the bootstrap's modules.workspaceOff joins
+//     the effective list), and the server refuses creating it with a clear
+//     403 ("… in diesem Arbeitsbereich ausgeschaltet") – commands, routes,
+//     API tokens and MCP alike (requireModuleIn below);
+//   - what exists stays readable and editable: pages of the kind open and
+//     change as before, existing views, forms, public links and time
+//     entries keep working. Comments are the exception they are everywhere
+//     (#794): off, the comment bar, panel and margin are hidden, the
+//     comments stay stored and come back when switched on;
+//   - no level below can bring it back: a person's own switch shows
+//     "In diesem Arbeitsbereich ausgeschaltet", greyed.
+// The instance's switch (lib/instance-modules.ts) stays above it: off there
+// is off here, whatever the workspace chose.
+//
+//   workspaces.modules_off     JSON array of the switched-off blocks,
+//                              NULL: none (schema 158)
+//   workspaces.modules_off_by  who changed it last (a name for members to
+//                              ask; account merge: moves to the target)
+// Every change is in the activity log (workspace.modules: "off: …; on: …").
+import { z } from "zod";
+import { HttpError } from "./auth";
+import { audit, one, run } from "./db";
+import { hiddenModulesOf, type FeatureModule } from "./feature-modules";
+import { hiddenModulesSchema } from "./feature-modules-schema";
+import { withDependents } from "./feature-blocks";
+import { modulesOff, modulesOffChange, moduleOffError } from "./instance-modules";
+import { requireMember } from "./permissions";
+import type { Identity } from "./types";
+
+// The refusal per block (English in lib/i18n-errors.ts).
+export const WORKSPACE_OFF_TEXT: Record<FeatureModule, string> = {
+  flashcards: "Lernkarten sind in diesem Arbeitsbereich ausgeschaltet.",
+  whiteboards: "Whiteboards sind in diesem Arbeitsbereich ausgeschaltet.",
+  notebooks: "Notizbücher sind in diesem Arbeitsbereich ausgeschaltet.",
+  journal: "Das Journal ist in diesem Arbeitsbereich ausgeschaltet.",
+  dashboards: "Dashboards sind in diesem Arbeitsbereich ausgeschaltet.",
+  workflows: "Workflows sind in diesem Arbeitsbereich ausgeschaltet.",
+  drawio: "draw.io ist in diesem Arbeitsbereich ausgeschaltet.",
+  ai: "KI ist in diesem Arbeitsbereich ausgeschaltet.",
+  views: "Diese Ansichtsart ist in diesem Arbeitsbereich ausgeschaltet.",
+  forms: "Formulare sind in diesem Arbeitsbereich ausgeschaltet.",
+  meetings: "Besprechungen sind in diesem Arbeitsbereich ausgeschaltet.",
+  comments: "Kommentare sind in diesem Arbeitsbereich ausgeschaltet.",
+  pdf: "PDF-Anmerkungen sind in diesem Arbeitsbereich ausgeschaltet.",
+  calendar: "Der Kalender-Abgleich ist in diesem Arbeitsbereich ausgeschaltet.",
+  timetracking: "Die Zeiterfassung ist in diesem Arbeitsbereich ausgeschaltet.",
+  publishing: "Veröffentlichen und öffentliche Links sind in diesem Arbeitsbereich ausgeschaltet.",
+  marketplace: "Marketplace und Block-Erweiterungen sind in diesem Arbeitsbereich ausgeschaltet.",
+};
+export const workspaceModuleOffError = (module: FeatureModule) => new HttpError(403, WORKSPACE_OFF_TEXT[module]);
+
+// The workspace's own list as stored (read leniently: unknown ids of a
+// later version are left out), without what it takes along.
+export async function storedWorkspaceModules(workspaceId: string): Promise<{ off: FeatureModule[]; by: string | null }> {
+  const row = await one<{ modules_off: string | null; name: string | null }>(
+    "SELECT w.modules_off,u.name FROM workspaces w LEFT JOIN users u ON u.id=w.modules_off_by WHERE w.id=?",
+    workspaceId,
+  );
+  return { off: hiddenModulesOf(row?.modules_off), by: row?.name ?? null };
+}
+// What is off in this workspace in the end: its list with every block that
+// needs one of them (lib/feature-blocks.ts).
+export async function workspaceModulesOff(workspaceId: string | null | undefined): Promise<FeatureModule[]> {
+  if (!workspaceId) return [];
+  return withDependents((await storedWorkspaceModules(workspaceId)).off);
+}
+
+// Where a block is off for creating something in a workspace: "instance",
+// "workspace" or null (on). Without a workspace only the instance counts.
+export async function moduleOffWhere(module: FeatureModule | undefined, workspaceId: string | null | undefined): Promise<"instance" | "workspace" | null> {
+  if (!module) return null;
+  if ((await modulesOff()).includes(module)) return "instance";
+  if ((await workspaceModulesOff(workspaceId)).includes(module)) return "workspace";
+  return null;
+}
+export async function moduleOffIn(module: FeatureModule | undefined, workspaceId: string | null | undefined): Promise<boolean> {
+  return (await moduleOffWhere(module, workspaceId)) !== null;
+}
+// Creating something of `module` in the workspace: refused when it is off
+// for the instance (its message) or for the workspace (this one's).
+export async function requireModuleIn(module: FeatureModule | undefined, workspaceId: string | null | undefined) {
+  const where = await moduleOffWhere(module, workspaceId);
+  if (where === "instance") throw moduleOffError(module!);
+  if (where === "workspace") throw workspaceModuleOffError(module!);
+}
+// The same for a page: its workspace.
+export async function requireModuleForPage(module: FeatureModule | undefined, pageId: string) {
+  if (!module) return;
+  const page = await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", pageId);
+  await requireModuleIn(module, page?.workspace_id);
+}
+
+// The commands of POST /api/command that create something of a block –
+// refused in a workspace that switched it off (besides those the instance
+// refuses, lib/instance-modules.ts commandModule). New pages of a kind,
+// new views and properties, public links and AI are checked where they
+// are made (lib/api.ts page.create, database.update; lib/public-sharing.ts;
+// lib/ai/resolve.ts); answering, editing and deleting what exists stay.
+const CREATE_COMMANDS: Record<string, FeatureModule> = {
+  "comment.create": "comments",
+  "thread.create": "comments",
+  "thread.reply": "comments",
+  "meeting.note": "meetings",
+  "calendar.feed": "calendar",
+  "calendar.caldav": "calendar",
+  "calendarSync.map": "calendar",
+};
+export const createCommandModule = (action: string): FeatureModule | undefined => CREATE_COMMANDS[action];
+// The workspace a command acts in: its workspaceId, else its page's.
+async function commandWorkspace(b: Record<string, unknown>): Promise<string | null> {
+  if (typeof b.workspaceId === "string") return b.workspaceId;
+  if (typeof b.pageId !== "string") return null;
+  return (await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", b.pageId))?.workspace_id ?? null;
+}
+export async function refuseWorkspaceOffCommand(action: string, b: Record<string, unknown>) {
+  const module = createCommandModule(action);
+  if (module) await requireModuleIn(module, await commandWorkspace(b));
+}
+
+// workspace.modules: the owners' list. Off takes along what needs it (so
+// the stored list says what is off); every change in the activity log.
+export const workspaceModulesInput = z.object({ workspaceId: z.uuid(), off: hiddenModulesSchema });
+export async function setWorkspaceModules(user: Identity, input: unknown) {
+  const b = workspaceModulesInput.parse(input);
+  await requireMember(user, b.workspaceId, "owner");
+  const before = await workspaceModulesOff(b.workspaceId);
+  const next = withDependents(b.off);
+  await run("UPDATE workspaces SET modules_off=?,modules_off_by=? WHERE id=?", next.length ? JSON.stringify(next) : null, user.id, b.workspaceId);
+  const change = modulesOffChange(before, next);
+  if (change) await audit(user.id, "workspace.modules", b.workspaceId, change);
+  return { workspaceOff: next, workspaceOffBy: user.name };
+}

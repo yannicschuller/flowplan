@@ -96,7 +96,7 @@ export async function manageShareLink(
     if (locked.has(page.id)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
   }
   // Who may share publicly (#819, lib/public-sharing.ts).
-  await assertMayPublish(user);
+  await assertMayPublish(user, root.workspace_id);
   const token = id();
   await run(
     "INSERT INTO share_links(token,root_id,name,role,include_children,created_by,password_hash,expires_at,appearance) VALUES(?,?,?,?,?,?,?,?,?)",

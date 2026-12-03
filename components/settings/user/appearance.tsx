@@ -14,8 +14,8 @@
 // profile, all devices),
 // keyboard shortcuts, the introduction and "Neuigkeiten nach Updates" with
 // "Was ist neu" (#223, profile, all devices), "Beim Öffnen auf dem Handy"
-// (lib/start-screen.ts, profile, all devices), "Funktionen" (#378,
-// profile, all devices, components/settings/user/feature-modules.tsx).
+// (lib/start-screen.ts, profile, all devices). "Funktionen" (#378) has its
+// own section since 0.12.6 (#836, components/settings/user/feature-modules.tsx).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
 import { CircleHalf, Gift, Keyboard, Moon, Sun } from "@phosphor-icons/react";
@@ -42,7 +42,6 @@ import type { FormattingToolbarPref } from "@/lib/toolbar-pref";
 import { formattingToolbar, setFormattingToolbarLocal, useFormattingToolbar } from "@/lib/toolbar-pref-client";
 import { ToolbarLayoutEditor } from "./toolbar-layout-editor";
 import { AppearancePreview } from "../previews";
-import { FeatureModulesSettings } from "./feature-modules";
 import { SidebarToolsSettings } from "./sidebar-tools-settings";
 import type { MotionPref } from "@/lib/motion-pref";
 import { motionPref, setMotionPrefLocal, useMotionPref } from "@/lib/motion-pref-client";
@@ -428,7 +427,6 @@ export default function AppearanceSection() {
         )}
       </SettingGroup>
       <SidebarToolsSettings />
-      <FeatureModulesSettings />
       <SettingGroup id="start" title={t("Beim Öffnen", "On opening")}>
         <SettingRow
           anchor="start-screen"

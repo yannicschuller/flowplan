@@ -6,6 +6,7 @@ import { serverError } from "@/lib/request-context";
 import { z } from "zod";
 import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
+import { requireModule } from "@/lib/instance-modules";
 import { withIdempotency } from "@/lib/idempotency";
 import { setBilling, setCurrency, setRate, timeReportCsv, timeReportData } from "@/lib/time-reports";
 export const runtime = "nodejs";
@@ -23,6 +24,8 @@ function failure(e: unknown) {
 export const GET = withRequestLocale(async (req: Request) => {
   try {
     const user = await requireUser();
+    // Time tracking switched off for the instance (#836).
+    await requireModule("timetracking");
     const url = new URL(req.url);
     const query = Object.fromEntries([...url.searchParams].filter(([, v]) => v !== ""));
     const format = z.enum(["json", "csv", "excel"]).default("json").parse(query.format);
@@ -46,6 +49,8 @@ export const POST = withRequestLocale(
     try {
       await checkOrigin(req);
       const user = await requireUser();
+      // Time tracking switched off for the instance (#836).
+      await requireModule("timetracking");
       if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
       const body = (await readJsonLimited(req, 1_000_000).catch((e) => {
         if (e instanceof HttpError) throw e;

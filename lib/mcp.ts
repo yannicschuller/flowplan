@@ -6,6 +6,7 @@
 import { workspaceNavigation } from "./workspace-navigation-server";
 import { isMultiPerson } from "./person-values";
 import { moduleOff, moduleOffError, modulesOff, toolModule } from "./instance-modules";
+import { workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
 import { randomBytes } from "node:crypto";
 import { isFormattedText } from "./inline-markdown";
 import { aliasList } from "./aliases";
@@ -1333,11 +1334,26 @@ const message = (e: unknown) =>
 // The feature a tool belongs to (#386): switched off for the instance, the
 // tool is left out of the list and refused.
 const moduleOf = (tool: Tool) => toolModule(tool.name) ?? (tool.ai ? "ai" : undefined);
+// The workspace a call works in (#836): its workspaceId, else the page,
+// database or record page it names.
+async function toolWorkspace(args: unknown): Promise<string | null> {
+  const a = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
+  if (typeof a.workspaceId === "string") return a.workspaceId;
+  const pageId = [a.pageId, a.databaseId, a.parentId].find((v): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v));
+  return pageId ? ((await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", pageId))?.workspace_id ?? null) : null;
+}
 async function callTool(user: Identity, name: unknown, args: unknown): Promise<ToolResult> {
   const tool = tools.find((t) => t.name === name);
   if (!tool) throw new RpcError(-32602, `Unknown tool: ${String(name)}`);
   const module = moduleOf(tool);
   if (module && (await moduleOff(module))) return { isError: true, content: [{ type: "text", text: message(moduleOffError(module)) }] };
+  // Switched off for the workspace the call works in (#836): its tools that
+  // create or change something, and every AI tool, are refused there;
+  // reading what exists stays (the list has no workspace, so it keeps them).
+  if (module && (tool.write || module === "ai")) {
+    const workspaceId = await toolWorkspace(args);
+    if (workspaceId && (await workspaceModulesOff(workspaceId)).includes(module)) return { isError: true, content: [{ type: "text", text: message(workspaceModuleOffError(module)) }] };
+  }
   if (!may(user, tool))
     return {
       isError: true,

@@ -1,4 +1,5 @@
 import { assertMayPublish } from "./public-sharing";
+import { moduleOff } from "./instance-modules";
 import { publicHiddenFieldIds, stripCells } from "./field-access";
 import { embedPageId } from "./page-embed";
 import { whiteboardSnapshotItems } from "./whiteboard";
@@ -127,7 +128,7 @@ export async function publishPage(
   if (enabled) {
     // A new publication counts against who may share publicly (#819); a
     // change to a page that stays published does not.
-    if (!page.public_token) await assertMayPublish(user);
+    if (!page.public_token) await assertMayPublish(user, page.workspace_id);
     // Like share links: nothing below a journal whose PIN the person has not entered.
     const locked = await lockedPageIds(user, page.workspace_id);
     for (const p of pages) {
@@ -239,6 +240,10 @@ async function resolveTree(token: string, protect: boolean) {
   // Nothing of a journal with a PIN goes out through a link or a
   // publication – also when a shared page was moved into one later.
   if (!root || await inPinJournal(root)) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
+  // "Veröffentlichen & öffentliche Links" switched off for the instance
+  // (#836, lib/instance-modules.ts): nothing goes out through a link or a
+  // publication; they are kept and work again once it is on.
+  if (protect && (await moduleOff("publishing"))) throw new HttpError(404, "Veröffentlichung nicht gefunden.");
   // End date and password (lib/share-access.ts) hold for everything served
   // through the link: pages, records, files, live updates and guest edits.
   const publication = link

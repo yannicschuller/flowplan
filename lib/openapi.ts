@@ -106,8 +106,8 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 // therefore not listed.
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
-  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.overview", "space.move",
@@ -645,6 +645,21 @@ export const commandActions: ActionDoc[] = [
     description: `For the caller, on all devices: \`hidden\` lists the features (${FEATURE_MODULES.join(", ")}) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except \`comments\`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's \`modules\` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and \`off\` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools.`,
     input: z.object({ action: z.literal("profile.modules"), hidden: hiddenModulesSchema.nullable() }),
     result: z.object({ modules: z.object({ hidden: z.array(z.enum(FEATURE_MODULES)), own: z.boolean(), standard: z.array(z.enum(FEATURE_MODULES)), off: z.array(z.enum(FEATURE_MODULES)).optional() }) }),
+  },
+  {
+    action: "features.counts",
+    summary: "How much exists of each switchable feature",
+    description:
+      "For the warning before switching a feature off (\"You have 3 decks – hide anyway?\"): per feature the number of pages, views, comments, links or entries of it. `scope` me counts what the caller made (any workspace), workspace what exists in `workspaceId` (owners only), instance everything (administrators only, not with API tokens). Features without a count are left out.",
+    input: z.object({ action: z.literal("features.counts"), scope: z.enum(["me", "workspace", "instance"]), workspaceId: z.uuid().optional() }),
+    result: z.object({ counts: z.record(z.enum(FEATURE_MODULES), z.number().int()) }),
+  },
+  {
+    action: "workspace.modules",
+    summary: "Features switched off for a workspace (owners)",
+    description: `The features (${FEATURE_MODULES.join(", ")}) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's \`modules.workspaceOff\` (only when there are any) carries the list and \`workspaceOffBy\` who changed it last.`,
+    input: z.object({ action: z.literal("workspace.modules"), workspaceId: z.uuid(), off: hiddenModulesSchema }),
+    result: z.object({ workspaceOff: z.array(z.enum(FEATURE_MODULES)), workspaceOffBy: z.string().nullable() }),
   },
   {
     action: "profile.htmlScripts",

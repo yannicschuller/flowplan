@@ -25,6 +25,7 @@ import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
 import { all, audit, id, one, run, transaction, nowText } from "./db";
 import { HttpError, appUrl, hash } from "./auth";
+import { moduleOff } from "./instance-modules";
 import { pageRole, requirePage } from "./permissions";
 import { visibleRows } from "./row-access";
 import { journalLocked, requireUnlocked } from "./journal-extras";
@@ -1583,7 +1584,9 @@ export async function syncOwnMapping(user: Identity, input: unknown) {
 
 const runtime = globalThis as unknown as { flowplanCalendarTimer?: ReturnType<typeof setInterval>; flowplanCalendarBusy?: boolean };
 export async function syncDueCalendars(now = Date.now()) {
-  if (runtime.flowplanCalendarBusy || (await workersPaused())) return;
+  // Calendar sync switched off for the instance (#836): no rounds; the
+  // mappings wait and sync again once it is on.
+  if (runtime.flowplanCalendarBusy || (await workersPaused()) || (await moduleOff("calendar"))) return;
   runtime.flowplanCalendarBusy = true;
   try {
     for (const m of await all<{ id: string }>("SELECT id FROM calendar_sync_mappings WHERE next_at<=? ORDER BY next_at LIMIT 50", now))

@@ -23,7 +23,9 @@ import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
 import { adminResetFeatureModules, applyModulesToAll, setUserFeatureModules, userFeatureModules } from "./user-feature-modules";
-import { addedOffViews, kindModule, moduleOff, moduleOffError, modulesOff, pageModule, refuseOffCommand, requireModule } from "./instance-modules";
+import { addedOffFields, addedOffViews, kindModule, moduleOff, moduleOffError, modulesOff, pageModule, refuseOffCommand, requireModule } from "./instance-modules";
+import { moduleOffIn, refuseWorkspaceOffCommand, requireModuleIn, setWorkspaceModules, storedWorkspaceModules, workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
+import { featureContentCounts } from "./feature-content";
 import { deleteWorkspaceFont, importLook, renameWorkspaceFont, saveWorkspaceTheme, setPersonalLook, setPlainLook, userLook, workspaceLook } from "./workspace-fonts";
 import { importLinkRules, saveWorkspaceLinkRules, workspaceLinkRules } from "./auto-link-rules";
 import { importNavigation, saveWorkspaceNavigation, workspaceNavigation } from "./workspace-navigation-server";
@@ -513,7 +515,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // The settings level (#294, lib/settings-level.ts).
     settingsLevel: await userSettingsLevel(user.id),
     // The features the person switched off (#378, lib/feature-modules.ts).
-    modules: await userFeatureModules(user.id),
+    modules: await userFeatureModules(user.id, workspace.id),
     pages,
     // The records pages sit under (#231, lib/record-pages.ts): the sidebar
     // shows them in their database, the breadcrumb and the record its pages.
@@ -576,11 +578,11 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       // The draw.io editor (DRAWIO_URL or the shipped copy, lib/drawio.ts); null when the
       // address set is not usable, or while draw.io is switched off for the
       // instance (#386): diagrams stay as pictures, the editor does not open.
-      drawio: (await moduleOff("drawio")) ? null : drawioServerConfig(),
+      drawio: (await moduleOffIn("drawio", workspace.id)) ? null : drawioServerConfig(),
       mail: !!mailConfig(),
       legal: legalLinks(),
       // The marketplace's origin and this version (lib/marketplace-config.ts); null: off.
-      marketplace: await marketplaceConfig(),
+      marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
       // Settings → Über Flowplan; a newer release for administrators.
       // `diagnostics`: the backend part of "Für Bug-Report kopieren" (#630,
       // lib/diagnostics.ts), with the instance details for administrators.
@@ -1059,8 +1061,10 @@ async function runCommand(
       "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.",
     );
   // Features switched off for the instance (#386, lib/instance-modules.ts):
-  // their commands are refused, whoever sends them.
+  // their commands are refused, whoever sends them. Switched off for a
+  // workspace (#836, lib/workspace-modules.ts): nothing new of them there.
   await refuseOffCommand(action);
+  await refuseWorkspaceOffCommand(action, b);
   // Fitting FSRS parameters takes up to half a minute (#344): never inside
   // a transaction – it reads, and stores its result in one of its own.
   if (action === "study.optimize" && !withinTransaction) return await studyOptimize(user, b);
@@ -1319,6 +1323,17 @@ async function runCommand(
       // instance's default (#378, lib/feature-modules.ts).
       case "profile.modules":
         result = await setUserFeatureModules(user, b.hidden);
+        break;
+      // Building blocks switched off for a workspace by its owners (#836,
+      // lib/workspace-modules.ts).
+      case "workspace.modules":
+        result = await setWorkspaceModules(user, b);
+        break;
+      // What exists of each block, for "Du hast 3 Stapel – trotzdem
+      // ausblenden?" (#836, lib/feature-content.ts): own, a workspace's
+      // (owners) or the instance's (administrators).
+      case "features.counts":
+        result = await featureContentCounts(user, b);
         break;
       // "Bei dieser Datei immer zulassen" in the HTML viewer (#425,
       // lib/html-scripts-trust.ts): a file's scripts remembered or
@@ -1869,7 +1884,10 @@ async function runCommand(
         // Workflows (#168): not when switched off on the instance; no kind
         // switched off for the instance (#386).
         if (kind === "workflow") await assertWorkflowsEnabled();
-        await requireModule(kindModule(kind));
+        // …nor switched off for this workspace (#836); a flashcard deck is
+        // a database of the kind "Lernkarten".
+        await requireModuleIn(kindModule(kind), wid());
+        if (kind === "database" && b.databaseKind === "flashcards") await requireModuleIn("flashcards", wid());
         // From a template (#213): the given title wins; without one the
         // template's name.
         const givenTitle = typeof b.title === "string" && b.title.trim() ? b.title : undefined;
@@ -2569,8 +2587,9 @@ async function runCommand(
         break;
       case "page.duplicate": {
         const source = await write();
-        // Nothing new of a kind switched off for the instance (#386).
-        await requireModule(kindModule(source.kind));
+        // Nothing new of a kind switched off for the instance (#386) or
+        // for its workspace (#836).
+        await requireModuleIn(kindModule(source.kind), source.workspace_id);
         result = await duplicatePageTree(user, source);
         break;
       }
@@ -3030,8 +3049,15 @@ async function runCommand(
           throw new HttpError(400, "Doppelte Eigenschaft oder Ansicht.");
         // No new view of a type switched off for the instance (#386); the
         // views that exist stay as they are.
-        const offView = addedOffViews(await modulesOff(), d.views, views);
+        // Nor of a type switched off for the workspace, nor a property of a
+        // switched-off block (the time property, #836).
+        const dbWorkspace = (await write()).workspace_id;
+        const instanceOff = await modulesOff(),
+          workspaceOff = await workspaceModulesOff(dbWorkspace);
+        const offView = addedOffViews(instanceOff, d.views, views) ?? addedOffFields(instanceOff, d.fields, fields);
         if (offView) throw moduleOffError(offView);
+        const workspaceOffView = addedOffViews(workspaceOff, d.views, views) ?? addedOffFields(workspaceOff, d.fields, fields);
+        if (workspaceOffView) throw workspaceModuleOffError(workspaceOffView);
         if (fields.filter((f) => f.type === "aliases").length > 1)
           throw new HttpError(400, "Eine Datenbank hat höchstens eine Alias-Eigenschaft.");
         // Aliases weigh like the title in the search: index the records again
@@ -3979,7 +4005,7 @@ async function runCommand(
         result = await deletePlugin(user, b);
         break;
       case "form.update": {
-        await write();
+        const formPage = await write();
         await database(pid());
         const previous = await formSettings(pid()),
           config =
@@ -3992,7 +4018,7 @@ async function runCommand(
         if (enabled && !internal && await inPinJournal({ id: pid() })) throw new HttpError(423, PIN_JOURNAL_NOT_SHARED);
         // A form that becomes public counts against who may share publicly
         // (#819, lib/public-sharing.ts); one that stays public does not.
-        if (enabled && !internal && !(previous?.enabled && !previous.internal)) await assertMayPublish(user);
+        if (enabled && !internal && !(previous?.enabled && !previous.internal)) await assertMayPublish(user, formPage.workspace_id);
         await run(
           "INSERT INTO forms(page_id,token,enabled,internal,anonymous,config) VALUES(?,?,?,?,?,?) ON CONFLICT(page_id) DO UPDATE SET enabled=excluded.enabled,internal=excluded.internal,anonymous=excluded.anonymous,config=excluded.config",
           pid(),

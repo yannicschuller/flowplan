@@ -1,64 +1,52 @@
 "use client";
-// Settings → Darstellung & Sprache → Funktionen (#378, lib/feature-modules.ts):
-// a switch per feature; off takes its entry points out of the interface,
-// never what exists. The same list sets the instance's default in
-// Administration → Instanz (components/settings/admin/modules-default.tsx).
+// Settings → Funktionen (#378, #836, lib/feature-modules.ts,
+// lib/feature-blocks.ts): the building blocks as cards
+// (components/feature-cards.tsx); off takes a block's ways in out of the
+// interface for this person, never what exists. Blocks the administration
+// switched off for the instance, or the owners for this workspace, show
+// greyed with the reason. The same cards set the workspace's switches
+// (components/settings/user/workspace-features.tsx) and the instance's
+// (components/settings/admin/modules-default.tsx).
+import { useEffect, useState } from "react";
 import { FEATURE_MODULES, type FeatureModule } from "@/lib/feature-modules";
+import { featureBlock } from "@/lib/feature-blocks";
+import { resolveLevels } from "@/lib/feature-levels";
 import { saveFeatureModules, useFeatureModules } from "@/lib/feature-modules-client";
 import { useT } from "../../i18n";
-import { SaveState, SettingGroup, SettingRow, SwitchRow, useSaveState } from "../../settings-ui";
+import { FeatureCards, blockText } from "../../feature-cards";
+import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 
 type T = (de: string, en: string) => string;
+// Name and sentence of every switchable block (lists elsewhere: the start
+// page of the instance, a person's line in Administration → Benutzer).
 export function moduleTexts(t: T): Record<FeatureModule, { label: string; description: string }> {
-  return {
-    flashcards: {
-      label: t("Lernkarten", "Flashcards"),
-      description: t("Die Datenbankart „Lernkarten“, die Ansicht „Lernen“, „Lernen“ in der Seitenleiste, Lücken im Editor und das Widget.", "The database kind “Flashcards”, the view “Study”, “Study” in the sidebar, clozes in the editor and the widget."),
-    },
-    whiteboards: { label: t("Whiteboards", "Whiteboards"), description: t("Neue Whiteboards und „/whiteboard“ in Seiten.", "New whiteboards and “/whiteboard” in pages.") },
-    notebooks: { label: t("Notizbücher", "Notebooks"), description: t("Neue Notizbücher für Handschrift und PDFs.", "New notebooks for handwriting and PDFs.") },
-    journal: { label: t("Journal", "Journal"), description: t("Neue Journale, „Journal: Heute“ in der Schnellsuche und das Widget.", "New journals, “Journal: Today” in the quick search and the widget.") },
-    dashboards: { label: t("Dashboards", "Dashboards"), description: t("Neue Dashboards und der Block „Dashboard“.", "New dashboards and the “Dashboard” block.") },
-    workflows: { label: t("Workflows", "Workflows"), description: t("Neue Workflows und der Workflow-Knopf in Seiten.", "New workflows and the workflow button in pages.") },
-    drawio: { label: t("draw.io", "draw.io"), description: t("Der Block „draw.io-Diagramm“.", "The “draw.io diagram” block.") },
-    ai: { label: t("KI", "AI"), description: t("Alle Einstiege in die KI: Assistent, „KI fragen“, Zusammenfassungen, mit KI erstellen.", "Every way into the AI: assistant, “Ask AI”, summaries, create with AI.") },
-    views: {
-      label: t("Weitere Ansichten", "More view types"),
-      description: t("Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints beim Hinzufügen einer Ansicht. Tabelle und Liste bleiben immer.", "Board, calendar, timeline, gallery, chart, feed and sprints when adding a view. Table and list always stay."),
-    },
-    forms: { label: t("Formulare", "Forms"), description: t("Die Ansicht „Formular“ mit Umfragen.", "The view “Form” with surveys.") },
-    meetings: { label: t("Besprechungen", "Meetings"), description: t("Der Block „Besprechung“ und „Besprechungsnotiz anlegen“ im Journal.", "The “Meeting” block and “Create meeting note” in the journal.") },
-    // Unlike the others also what exists (#794): the comments stay stored.
-    comments: {
-      label: t("Kommentare", "Comments"),
-      description: t(
-        "Seiten-, Text- und Eintragskommentare, „Kommentieren“ in den Menüs, Kommentare auf Whiteboards und Benachrichtigungen über Kommentare. Vorhandene Kommentare bleiben gespeichert und erscheinen wieder, wenn du sie einschaltest.",
-        "Page, text and record comments, “Comment” in the menus, comments on whiteboards and notifications about comments. Existing comments stay stored and come back when you switch them on.",
-      ),
-    },
-  };
+  return Object.fromEntries(
+    FEATURE_MODULES.map((m) => {
+      const block = featureBlock(m);
+      return [m, { label: blockText(t, block.label), description: blockText(t, block.description) }];
+    }),
+  ) as Record<FeatureModule, { label: string; description: string }>;
 }
 
-// One switch per feature: on = shown. `off`: switched off for the instance
-// (#386) – shown off and disabled, whatever the choice.
-export function ModuleSwitches({ hidden, onChange, disabled, off = [] }: { hidden: readonly FeatureModule[]; onChange: (next: FeatureModule[]) => void; disabled?: boolean; off?: readonly FeatureModule[] }) {
-  const t = useT();
-  const texts = moduleTexts(t);
-  return (
-    <>
-      {FEATURE_MODULES.map((module) => (
-        <SwitchRow
-          key={module}
-          label={texts[module].label}
-          description={off.includes(module) ? t("Von der Administration für diese Instanz ausgeschaltet.", "Switched off for this instance by the administration.") : texts[module].description}
-          checked={!hidden.includes(module) && !off.includes(module)}
-          disabled={disabled || off.includes(module)}
-          onChange={(on) => onChange(on ? hidden.filter((m) => m !== module) : [...hidden, module])}
-        />
-      ))}
-    </>
-  );
+// What exists of each block, for the warning before switching it off
+// (features.counts); null while loading or when it failed (no warning then).
+export function useFeatureCounts(mutate: (b: Record<string, unknown>) => Promise<unknown>, body: Record<string, unknown> | null) {
+  const [counts, setCounts] = useState<Partial<Record<FeatureModule, number>> | null>(null);
+  const key = body ? JSON.stringify(body) : "";
+  useEffect(() => {
+    if (!key) return;
+    let live = true;
+    void mutate({ action: "features.counts", ...JSON.parse(key) })
+      .then((r) => {
+        if (live) setCounts((r as { counts?: Partial<Record<FeatureModule, number>> })?.counts ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [mutate, key]);
+  return counts;
 }
 
 export function FeatureModulesSettings() {
@@ -66,7 +54,9 @@ export function FeatureModulesSettings() {
   const { mutate } = useUserSettings();
   const state = useFeatureModules();
   const [status, run] = useSaveState();
+  const counts = useFeatureCounts(mutate, { scope: "me" });
   const save = (hidden: FeatureModule[] | null) => void run(() => saveFeatureModules(mutate, hidden));
+  const resolved = resolveLevels({ instanceOff: state.off, workspaceOff: state.workspaceOff, hidden: state.hidden });
   return (
     <SettingGroup
       id="modules"
@@ -91,7 +81,11 @@ export function FeatureModulesSettings() {
           </button>
         )}
       </SettingRow>
-      <ModuleSwitches hidden={state.hidden} onChange={save} off={state.off} />
+      <FeatureCards level="person" off={state.hidden} resolved={resolved} onChange={save} counts={counts} workspaceBy={state.workspaceOffBy} />
     </SettingGroup>
   );
+}
+
+export default function FeaturesSection() {
+  return <FeatureModulesSettings />;
 }

@@ -155,6 +155,7 @@ export type AiReason =
   | "guest"
   | "user-off"
   | "user-feature-off"
+  | "workspace-off"
   | "no-provider"
   | "key-unreadable";
 // i18n-table: 1 – [German, English] pairs
@@ -168,6 +169,8 @@ export const AI_REASON_TEXT: Record<AiReason, readonly [string, string]> = {
   guest: ["Für Gäste ist KI ausgeschaltet.", "AI is switched off for guests."],
   "user-off": ["Du hast KI in deinen Einstellungen ausgeschaltet.", "You switched AI off in your settings."],
   "user-feature-off": ["Du hast diese KI-Funktion in deinen Einstellungen ausgeschaltet.", "You switched this AI feature off in your settings."],
+  // The workspace's owners switched "KI" off for it (#836, lib/workspace-modules.ts).
+  "workspace-off": ["KI ist in diesem Arbeitsbereich ausgeschaltet.", "AI is switched off in this workspace."],
   "no-provider": ["Es ist kein KI-Anbieter eingerichtet.", "No AI provider is set up."],
   "key-unreadable": ["Der gespeicherte API-Schlüssel lässt sich nicht entschlüsseln. Bitte neu eingeben.", "The stored API key cannot be decrypted. Please enter it again."],
 };

@@ -7,6 +7,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { id, one, run } from "./db";
 import { HttpError } from "./auth";
+import { moduleOff } from "./instance-modules";
 import { pageRole, requirePage } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { queryDatabaseRows } from "./database-query";
@@ -86,6 +87,8 @@ function nextDay(date: string) {
 
 export async function calendarFeed(token: string) {
   if (!/^[A-Za-z0-9_-]{20,80}$/.test(token)) throw new HttpError(404, "Unbekannter Kalender.");
+  // Calendar sync switched off for the instance (#836): no feed is served.
+  if (await moduleOff("calendar")) throw new HttpError(404, "Unbekannter Kalender.");
   const feed = await one<{ user_id: string; page_id: string; view_id: string }>(
     "SELECT user_id,page_id,view_id FROM calendar_feeds WHERE token_hash=?",
     hashToken(token),

@@ -10,6 +10,8 @@ import { z } from "zod";
 import { all, audit, id, lockFor, one, run, transaction } from "./db";
 import { HttpError } from "./auth";
 import { requireMember, requirePage } from "./permissions";
+import { requireModuleIn } from "./workspace-modules";
+import { moduleOff, requireModule } from "./instance-modules";
 import { safeFetch } from "./safe-fetch";
 import { instanceSettings } from "./instance-settings";
 import { envPluginOrigins } from "./plugin-origins";
@@ -165,6 +167,9 @@ export async function registerPlugin(user: Identity, input: unknown) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   await requireMember(user, b.workspaceId, "owner");
+  // "Marketplace & Erweiterungen" switched off for the instance or this
+  // workspace (#836): no new block extension.
+  await requireModuleIn("marketplace", b.workspaceId);
   const fetched = await fetchManifest(b.url);
   // Checked and written in one go: registrations of one workspace take
   // turns, so parallel ones cannot all pass the count (PostgreSQL).
@@ -221,6 +226,9 @@ export async function listPlugins(user: Identity, workspaceId: string) {
 }
 export async function pluginsForPage(user: Identity, pageId: string) {
   const page = await requirePage(user, uuid.parse(pageId));
+  // "Marketplace & Erweiterungen" off for the instance (#836): no extension
+  // renders; they are kept and come back once it is on.
+  if (await moduleOff("marketplace")) return { plugins: [] };
   return {
     plugins: (await all<PluginRow>("SELECT * FROM plugins WHERE workspace_id=? AND enabled=1 ORDER BY created_at", page.workspace_id)).map((row) =>
       pluginView(row),
@@ -288,6 +296,7 @@ export async function queryPluginDatabase(user: Identity, input: Record<string, 
   const b = z
     .object({ pluginId: uuid, pageId: uuid, databaseId: uuid, limit: z.coerce.number().int().min(1).max(MAX_QUERY_ROWS).optional() })
     .parse(input);
+  await requireModule("marketplace");
   const row = await requirePlugin(b.pluginId);
   if (!row.enabled) throw new HttpError(404, "Block-Erweiterung nicht gefunden.");
   const page = await requirePage(user, b.pageId);

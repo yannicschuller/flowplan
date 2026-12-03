@@ -19,6 +19,7 @@ import { all, id, lockFor, one, run } from "./db";
 import { db } from "./db-driver";
 import { HttpError } from "./auth";
 import { effectiveUserLimits } from "./user-limits";
+import { requireModuleIn } from "./workspace-modules";
 import type { Identity } from "./types";
 
 export const DAY_MS = 86_400_000;
@@ -106,7 +107,11 @@ export async function publicSharingStatus(user: Pick<Identity, "id" | "isAdmin">
 // Before anything new becomes public, inside the command's transaction:
 // one person's creations take turns until the commit (PostgreSQL), so
 // parallel ones cannot all pass the daily count. Counts the new one.
-export async function assertMayPublish(user: Pick<Identity, "id" | "isAdmin">, now = Date.now()) {
+// `workspaceId`: where it is made public – "Veröffentlichen & öffentliche
+// Links" switched off for the instance or that workspace (#836,
+// lib/workspace-modules.ts) refuses it, administrators included.
+export async function assertMayPublish(user: Pick<Identity, "id" | "isAdmin">, workspaceId: string | null, now = Date.now()) {
+  await requireModuleIn("publishing", workspaceId);
   if (user.isAdmin) return;
   await lockFor(`public-shares:${user.id}`);
   const input = await inputFor(user, now);

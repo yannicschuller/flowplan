@@ -18,6 +18,9 @@ import { isIP } from "node:net";
 import { mapAsync } from "../each-async";
 import { tokenAiAllowed } from "./token-access";
 import { moduleOff } from "../instance-modules";
+import { workspaceModulesOff } from "../workspace-modules";
+
+const workspaceAiOff = async (workspaceId?: string) => !!workspaceId && (await workspaceModulesOff(workspaceId)).includes("ai");
 import { modelChoiceView, modelPolicyFor } from "./model-policy";
 import type { ModelPolicy } from "./quota-shared";
 
@@ -52,6 +55,8 @@ async function gate(user: Identity, feature: string, options: Options): Promise<
   if (user.apiScope && !tokenAiAllowed(user, instance)) return "api-token";
   // "KI" switched off in "Funktionen dieser Instanz" (#386) as the master switch.
   if (!instance.enabled || (await moduleOff("ai"))) return "off";
+  // "KI" switched off for the workspace it works in (#836).
+  if (await workspaceAiOff(options.workspaceId)) return "workspace-off";
   if (!featureAllowed(instance, feature)) return "feature-off";
   if (!(await userAllowedByPolicy(user.id, instance))) return "not-allowed";
   if (!instance.guests && await guestHere(user, options.workspaceId)) return "guest";
@@ -71,6 +76,7 @@ export async function deviceGate(user: Identity, feature: string, options: Optio
   if (user.apiScope) return "api-token";
   const instance = await instanceAiSettings();
   if (!instance.device || (await moduleOff("ai"))) return "off";
+  if (await workspaceAiOff(options.workspaceId)) return "workspace-off";
   if (!featureAllowed(instance, feature)) return "feature-off";
   if (!(await userAllowedByPolicy(user.id, instance))) return "not-allowed";
   if (!instance.guests && await guestHere(user, options.workspaceId)) return "guest";

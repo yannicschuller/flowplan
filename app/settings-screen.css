@@ -696,102 +696,6 @@
   text-align: center;
 }
 
-/* Instance features */
-.sv-features {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 230px;
-  gap: 16px;
-  padding: 14px 16px 16px;
-}
-.sv-feature-tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sv-feature {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 98px;
-  padding: 12px 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
-}
-.sv-feature:hover {
-  border-color: color-mix(in srgb, var(--blue) 40%, var(--border));
-}
-.sv-feature[aria-checked="true"] .sv-feature-icon {
-  background: var(--blue-light);
-  color: var(--blue);
-}
-.sv-feature[aria-checked="false"] {
-  background: var(--surface);
-  border-style: dashed;
-}
-.sv-feature[aria-checked="false"] .sv-feature-icon,
-.sv-feature[aria-checked="false"] .sv-feature-label {
-  opacity: 0.5;
-}
-.sv-feature-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  background: var(--hover);
-  color: var(--muted);
-}
-.sv-feature-label {
-  font-size: var(--text-md);
-  font-weight: 550;
-  text-align: center;
-}
-.sv-features-preview {
-  align-self: start;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  font-size: var(--text-md);
-}
-.sv-features-preview ul {
-  display: grid;
-  gap: 2px;
-  margin: 8px 0;
-  padding: 6px;
-  border-radius: 10px;
-  background: var(--bg);
-  box-shadow: var(--shadow);
-  list-style: none;
-}
-.sv-features-preview li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px;
-  border-radius: 6px;
-  transition: opacity 0.2s ease;
-}
-.sv-features-preview li.gone {
-  color: var(--muted);
-  text-decoration: line-through;
-  opacity: 0.55;
-}
-.sv-features-preview p {
-  margin: 0;
-  color: var(--secondary);
-  font-size: var(--text-sm-plus);
-}
-
 /* Instance storage */
 .sv-stack {
   padding: 14px 16px 6px;
@@ -1491,29 +1395,6 @@
   .sv-usage {
     grid-template-columns: minmax(0, 1fr);
   }
-  .sv-features {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .sv-feature-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .sv-feature {
-    min-height: 76px;
-    gap: 4px;
-    padding: 8px 4px;
-  }
-  .sv-feature-icon {
-    width: 32px;
-    height: 32px;
-  }
-  .sv-feature-label {
-    font-size: var(--text-xs-plus);
-    line-height: 1.2;
-  }
-  .sv-feature .sv-state {
-    font-size: var(--text-2xs);
-  }
   .sv-preview-page {
     max-width: 78%;
   }
@@ -1591,17 +1472,5 @@
   }
   .sv-side {
     scroll-margin-top: 12px;
-  }
-}
-/* A phone in the hand reads the tiles' names at 14 px (#639): three tiles
-   in a row, so "Besprechungen" and "Notizbücher" fit inside theirs. */
-@media (pointer: coarse) and (max-width: 767.98px) {
-  .sv-feature-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  /* A longer name in another language breaks rather than spilling out. */
-  .sv-feature-label {
-    overflow-wrap: break-word;
-    max-width: 100%;
   }
 }

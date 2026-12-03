@@ -1,14 +1,17 @@
 import { useSyncExternalStore } from "react";
-import { effectiveHidden, hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
+import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
+import { resolveLevels } from "./feature-levels";
 
 // The features switched off (#378, lib/feature-modules.ts) in the browser:
 // set from the bootstrap (components/workspace-app.tsx) and by the switches
 // in Settings; the entry points read it. `effective`: what the entry points
-// leave out – the person's choice and what an administrator switched off
-// for the instance (#386, `off`).
-type State = FeatureModulesBoot & { off: FeatureModule[]; effective: FeatureModule[] };
-const EMPTY: State = { hidden: [], own: false, standard: [], off: [], effective: [] };
-const withEffective = (s: Omit<State, "effective">): State => ({ ...s, effective: effectiveHidden(s.hidden, s.off) });
+// leave out – the three levels of lib/feature-levels.ts (#836): what an
+// administrator switched off for the instance (#386, `off`), what the
+// workspace's owners switched off for the open workspace (`workspaceOff`)
+// and the person's own choice, each with the blocks that need them.
+type State = FeatureModulesBoot & { off: FeatureModule[]; workspaceOff: FeatureModule[]; workspaceOffBy: string | null; effective: FeatureModule[] };
+const EMPTY: State = { hidden: [], own: false, standard: [], off: [], workspaceOff: [], workspaceOffBy: null, effective: [] };
+const withEffective = (s: Omit<State, "effective">): State => ({ ...s, effective: resolveLevels({ instanceOff: s.off, workspaceOff: s.workspaceOff, hidden: s.hidden }).effective });
 const listeners = new Set<() => void>();
 let current: State = EMPTY;
 let primed = false;
@@ -22,12 +25,29 @@ export function hiddenModules(): FeatureModule[] {
 }
 export const moduleShown = (module: FeatureModule | undefined) => moduleShownIn(current.effective, module);
 // Switched off for the instance (#386): what exists of it is read-only.
-export const moduleOffHere = (module: FeatureModule | undefined) => !!module && current.off.includes(module);
+export const moduleOffHere = (module: FeatureModule | undefined) => !!module && resolveLevels({ instanceOff: current.off }).instance.includes(module);
+// Switched off for the open workspace (#836): nothing new of it here; what
+// exists stays editable.
+export const moduleOffInWorkspace = (module: FeatureModule | undefined) =>
+  !!module && resolveLevels({ instanceOff: current.off, workspaceOff: current.workspaceOff }).workspace.includes(module);
 
 function stateOf(boot: Partial<FeatureModulesBoot> | null | undefined): State {
-  return withEffective({ hidden: hiddenModulesOf(boot?.hidden), own: !!boot?.own, standard: hiddenModulesOf(boot?.standard), off: hiddenModulesOf(boot?.off) });
+  return withEffective({
+    hidden: hiddenModulesOf(boot?.hidden),
+    own: !!boot?.own,
+    standard: hiddenModulesOf(boot?.standard),
+    off: hiddenModulesOf(boot?.off),
+    workspaceOff: hiddenModulesOf(boot?.workspaceOff),
+    workspaceOffBy: boot?.workspaceOffBy ?? null,
+  });
 }
-const same = (a: State, b: State) => a.own === b.own && sameModules(a.hidden, b.hidden) && sameModules(a.standard, b.standard) && sameModules(a.off, b.off);
+const same = (a: State, b: State) =>
+  a.own === b.own &&
+  sameModules(a.hidden, b.hidden) &&
+  sameModules(a.standard, b.standard) &&
+  sameModules(a.off, b.off) &&
+  sameModules(a.workspaceOff, b.workspaceOff) &&
+  a.workspaceOffBy === b.workspaceOffBy;
 
 // The first bootstrap, while the app renders for the first time: taken
 // without telling anyone (nothing has read it yet), so the hidden entries
@@ -77,7 +97,7 @@ export function saveFeatureModules(mutate: (body: Record<string, unknown>) => Pr
 // choice of their own sees it at once; `reset`: everyone was put on it
 // ("Allen bestehenden Konten zuweisen"), this person as well.
 export function setFeatureModulesStandard(standard: FeatureModule[], reset = false) {
-  setLocal(current.own && !reset ? { ...current, standard } : { hidden: standard, own: false, standard, off: current.off });
+  setLocal(current.own && !reset ? { ...current, standard } : { ...current, hidden: standard, own: false, standard });
 }
 
 function subscribe(listener: () => void) {
@@ -96,4 +116,9 @@ export function useHiddenModules(): FeatureModule[] {
 // browser follows at once.
 export function setFeatureModulesOff(off: FeatureModule[]) {
   setLocal({ ...current, off: hiddenModulesOf(off) });
+}
+// The open workspace's switches changed (Settings → Arbeitsbereich →
+// Funktionen, #836): this browser follows at once.
+export function setWorkspaceModulesOff(workspaceOff: FeatureModule[], by: string | null = current.workspaceOffBy) {
+  setLocal({ ...current, workspaceOff: hiddenModulesOf(workspaceOff), workspaceOffBy: by });
 }

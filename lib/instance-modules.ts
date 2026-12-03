@@ -21,9 +21,10 @@
 // time), so in cluster mode every instance follows at once and background
 // jobs check it on each run.
 import { HttpError } from "./auth";
-import { PAGE_KIND_MODULE, VIEW_MODULE, type FeatureModule } from "./feature-modules";
+import { FIELD_MODULE, PAGE_KIND_MODULE, VIEW_MODULE, type FeatureModule } from "./feature-modules";
 import { instanceSettings } from "./instance-settings";
-import type { PageKind, View } from "./types";
+import { withDependents } from "./feature-blocks";
+import type { Field, PageKind, View } from "./types";
 
 // The refusal per feature (English in lib/i18n-errors.ts).
 export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
@@ -39,11 +40,20 @@ export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
   forms: "Formulare sind auf dieser Instanz ausgeschaltet.",
   meetings: "Besprechungen sind auf dieser Instanz ausgeschaltet.",
   comments: "Kommentare sind auf dieser Instanz ausgeschaltet.",
+  // Building blocks v2 (#836).
+  pdf: "PDF-Anmerkungen sind auf dieser Instanz ausgeschaltet.",
+  calendar: "Der Kalender-Abgleich ist auf dieser Instanz ausgeschaltet.",
+  timetracking: "Die Zeiterfassung ist auf dieser Instanz ausgeschaltet.",
+  publishing: "Veröffentlichen und öffentliche Links sind auf dieser Instanz ausgeschaltet.",
+  marketplace: "Marketplace und Block-Erweiterungen sind auf dieser Instanz ausgeschaltet.",
 };
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
 
+// What is off for the instance: the stored list with every block that needs
+// one of them (#836, lib/feature-blocks.ts) – "Weitere Ansichten" off
+// takes "Kalender-Abgleich" along.
 export async function modulesOff(): Promise<FeatureModule[]> {
-  return (await instanceSettings()).modulesOff;
+  return withDependents((await instanceSettings()).modulesOff);
 }
 export async function moduleOff(module: FeatureModule | undefined): Promise<boolean> {
   return !!module && (await modulesOff()).includes(module);
@@ -63,6 +73,8 @@ const COMMAND_PREFIXES: [string, FeatureModule][] = [
   ["notebook.", "notebooks"],
   ["journal.", "journal"],
   ["workflow.", "workflows"],
+  // Time tracking (#836): starting, stopping, adding and deleting entries.
+  ["time.", "timetracking"],
 ];
 const COMMANDS: Record<string, FeatureModule> = {
   "whiteboard.sync": "whiteboards",
@@ -86,12 +98,28 @@ const COMMANDS: Record<string, FeatureModule> = {
   "thread.react": "comments",
   "thread.color": "comments",
   "thread.resolve": "comments",
+  // Building blocks v2 (#836): no new calendar link or sync, no changed
+  // block extension – revoking and disconnecting stay.
+  "calendar.feed": "calendar",
+  "calendar.caldav": "calendar",
+  "calendarSync.map": "calendar",
+  "plugin.update": "marketplace",
 };
 export function commandModule(action: string): FeatureModule | undefined {
   return COMMANDS[action] ?? COMMAND_PREFIXES.find(([prefix]) => action.startsWith(prefix))?.[1];
 }
 export async function refuseOffCommand(action: string) {
   await requireModule(commandModule(action));
+}
+// Properties a database may not gain while their block is off (#836): the
+// time property (time tracking). Existing ones stay as stored.
+export function addedOffFields(off: readonly FeatureModule[], before: readonly Pick<Field, "id" | "type">[], after: readonly Pick<Field, "id" | "type">[]): FeatureModule | undefined {
+  for (const field of after) {
+    const module = FIELD_MODULE[field.type];
+    if (!module || !off.includes(module)) continue;
+    if (before.find((f) => f.id === field.id)?.type !== field.type) return module;
+  }
+  return undefined;
 }
 
 // The MCP tools of a feature (lib/mcp.ts, lib/workflows/mcp-tools.ts);

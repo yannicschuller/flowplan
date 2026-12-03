@@ -15,6 +15,14 @@ import { INK_LIMITS, inkItemCount, inkText, parseInk, serializeInk, type InkDoc 
 import { keepShapes } from "./ink/merge";
 import { cleanRecognizedMap, parseRecognizedMap } from "./ink/recognized";
 import type { Identity, Page } from "./types";
+import { moduleOffWhere, requireModuleIn } from "./workspace-modules";
+
+// Whether ink on this PDF may change (#836): not while PDF annotation is off
+// for the instance; off for the workspace, only where ink exists already.
+async function mayAnnotate(fileId: string, workspaceId: string) {
+  const where = await moduleOffWhere("pdf", workspaceId);
+  return !where || (where === "workspace" && !!(await stored(fileId)));
+}
 
 // Versions kept per file (the oldest go first).
 export const INK_VERSIONS_KEPT = 50;
@@ -72,7 +80,7 @@ export async function readFileInk(user: Identity, fileId: string): Promise<InkSt
   const { page } = await readableFile(user, fileId);
   // Pages of encrypted spaces hold no plaintext on the server.
   if (await isEncryptedPage(page)) return { doc: parseInk(null), version: 0, canEdit: false, updatedAt: null, updatedBy: null, recognized: {} };
-  return await state(fileId, await mayEdit(user, page));
+  return await state(fileId, (await mayEdit(user, page)) && (await mayAnnotate(fileId, page.workspace_id)));
 }
 
 // Read-only through a share link or publication.
@@ -91,6 +99,10 @@ export async function saveFileInk(user: Identity, fileId: string, input: unknown
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   await requirePage(user, page.id, true);
   if (page.locked) throw new HttpError(409, "Seite ist gesperrt");
+  // PDF annotation (#836): off for the instance, no ink changes; off for
+  // the workspace, no PDF gets its first annotations – existing ones stay
+  // editable.
+  if (!(await mayAnnotate(file.id, page.workspace_id))) await requireModuleIn("pdf", page.workspace_id);
   const incoming = parseInk(body.doc);
   if (serializeInk(incoming).length > INK_LIMITS.bytes) throw new HttpError(413, "Zu viele Anmerkungen für eine Datei.");
   return await transaction(async () => {

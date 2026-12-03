@@ -8,6 +8,8 @@ import { one, run } from "./db";
 import { hiddenModulesOf, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
 import { hiddenModulesSchema } from "./feature-modules-schema";
 import { instanceSettings } from "./instance-settings";
+import { withDependents } from "./feature-blocks";
+import { storedWorkspaceModules } from "./workspace-modules";
 import type { Identity } from "./types";
 
 export async function instanceModules(): Promise<FeatureModule[]> {
@@ -17,7 +19,7 @@ export async function instanceModules(): Promise<FeatureModule[]> {
 // (#386, lib/instance-modules.ts), in one read.
 async function instanceState() {
   const settings = await instanceSettings();
-  return { standard: hiddenModulesOf(settings.modulesDefault), off: settings.modulesOff };
+  return { standard: hiddenModulesOf(settings.modulesDefault), off: withDependents(settings.modulesOff) };
 }
 // The features that apply: the own choice, without one the instance's
 // default; `off` (switched off for the instance) is hidden on top of either.
@@ -26,10 +28,15 @@ export function modulesState(stored: string | null | undefined, standard: Featur
   const extra = off.length ? { off } : {};
   return stored === null || stored === undefined ? { hidden: standard, own: false, standard, ...extra } : { hidden: hiddenModulesOf(stored), own: true, standard, ...extra };
 }
-export async function userFeatureModules(userId: string): Promise<FeatureModulesBoot> {
+// With a workspace (the bootstrap's): what its owners switched off there
+// (#836, lib/workspace-modules.ts) and who did, only when there is any.
+export async function userFeatureModules(userId: string, workspaceId?: string): Promise<FeatureModulesBoot> {
   const stored = (await one<{ modules: string | null }>("SELECT modules FROM users WHERE id=?", userId))?.modules;
   const { standard, off } = await instanceState();
-  return modulesState(stored, standard, off);
+  const state = modulesState(stored, standard, off);
+  if (!workspaceId) return state;
+  const workspace = await storedWorkspaceModules(workspaceId);
+  return workspace.off.length ? { ...state, workspaceOff: withDependents(workspace.off), workspaceOffBy: workspace.by } : state;
 }
 
 // Whether a feature is hidden for this person: their own choice, without one

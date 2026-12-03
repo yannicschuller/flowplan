@@ -192,15 +192,6 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "sidebar-tools",
       },
       {
-        title: { de: "Funktionen", en: "Features" },
-        keywords: {
-          de: "funktionen module ausblenden einblenden aufgeräumt übersichtlich lernkarten whiteboards notizbücher journal dashboards workflows draw.io ki ansichten board kalender zeitleiste galerie diagramm formulare besprechungen",
-          en: "features modules hide show clean tidy flashcards whiteboards notebooks journal dashboards workflows draw.io ai views board calendar timeline gallery chart forms meetings",
-        },
-        anchor: "modules",
-        level: "normal",
-      },
-      {
         title: { de: "Seitensymbol", en: "Page icon" },
         keywords: { de: "symbol icon emoji titel neben über klein groß cover kopf", en: "icon emoji title next to inline above small large cover header" },
         anchor: "page-icon",
@@ -389,6 +380,23 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Erfassen", en: "Capture" }, keywords: { de: "schnell erfassen datenbank eingang", en: "quick capture database inbox" }, anchor: "capture" },
       { title: { de: "Browser-Lesezeichen importieren", en: "Import browser bookmarks" }, anchor: "bookmarks", level: "normal" },
     ],
+  },
+  {
+    // The building blocks as cards (#836, components/feature-cards.tsx):
+    // "Funktionen" was a card of Darstellung & Sprache before 0.12.6
+    // (LEGACY_ANCHORS leads appearance/modules here).
+    id: "features",
+    area: "settings",
+    level: "beginner",
+    group: "personal",
+    icon: "SquaresFour",
+    title: { de: "Funktionen", en: "Features" },
+    description: { de: "Welche Bausteine du siehst: Whiteboards, Lernkarten, Workflows, KI und mehr.", en: "Which building blocks you see: whiteboards, flashcards, workflows, AI and more." },
+    keywords: {
+      de: "funktionen module bausteine ausblenden einblenden aufgeräumt übersichtlich lernkarten whiteboards notizbücher pdf anmerkungen journal dashboards workflows draw.io ki ansichten board kalender abgleich zeiterfassung veröffentlichen öffentliche links marketplace erweiterungen formulare besprechungen kommentare",
+      en: "features modules building blocks hide show clean tidy flashcards whiteboards notebooks pdf annotation journal dashboards workflows draw.io ai views board calendar sync time tracking publishing public links marketplace plugins forms meetings comments",
+    },
+    entries: [{ title: { de: "Funktionen", en: "Features" }, anchor: "modules" }],
   },
   // --------------------------------------------------------------- workspace
   {
@@ -599,6 +607,22 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "Zeiten", en: "Time" },
     description: { de: "Erfasste Zeiten aller Datenbanken auswerten, abrechnen und exportieren.", en: "Report, bill and export the time tracked in all databases." },
     keywords: { de: "zeiterfassung stunden abrechnung bericht", en: "time tracking hours billing report" },
+  },
+  {
+    // Building blocks switched off for the workspace by its owners (#836,
+    // lib/workspace-modules.ts).
+    id: "workspacefeatures",
+    area: "settings",
+    level: "normal",
+    group: "workspace",
+    icon: "SquaresFour",
+    title: { de: "Funktionen", en: "Features" },
+    description: { de: "Was in diesem Arbeitsbereich angelegt werden kann – für alle Mitglieder.", en: "What can be created in this workspace – for every member." },
+    keywords: {
+      de: "funktionen module bausteine ausschalten arbeitsbereich mitglieder lernkarten whiteboards ki workflows veröffentlichen kommentare",
+      en: "features modules building blocks switch off workspace members flashcards whiteboards ai workflows publishing comments",
+    },
+    entries: [{ title: { de: "Funktionen dieses Arbeitsbereichs", en: "Features of this workspace" }, anchor: "workspace-modules" }],
   },
   // -------------------------------------------------------------------- help
   {
@@ -991,6 +1015,8 @@ export const LEGACY_ANCHORS: Record<SettingsArea, Record<string, { section: stri
     // "Deine Grenzen" and "KI-Kontingent" before 0.11.3.
     "account/limits": { section: "usage", anchor: "storage" },
     "ai/quota": { section: "usage", anchor: "ai" },
+    // "Funktionen" before 0.12.6 (#836).
+    "appearance/modules": { section: "features", anchor: "modules" },
   },
   admin: {},
 };

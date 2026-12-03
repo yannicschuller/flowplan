@@ -38,6 +38,8 @@ export async function marketplaceConfig(): Promise<MarketplaceClientConfig | nul
   const origin = marketplaceOrigin();
   if (!origin) return null;
   if (!(await instanceSettings()).marketplace) return null;
+  // The building block "Marketplace & Erweiterungen" off for the instance (#836).
+  if ((await instanceSettings()).modulesOff.includes("marketplace")) return null;
   return { origin, version: buildInfo().version || "" };
 }
 

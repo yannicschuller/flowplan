@@ -33,6 +33,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkle,
+  SquaresFour,
   Stack,
   Tag,
   Timer,
@@ -75,6 +76,8 @@ const ExtensionsSection = dynamic(() => loadView(() => import("./user/extensions
 const DataSection = dynamic(() => loadView(() => import("./user/data")), { ssr: false, loading: Loading });
 const TimeSection = dynamic(() => loadView(() => import("./user/time")), { ssr: false, loading: Loading });
 const MeetingsSection = dynamic(() => loadView(() => import("./user/meetings")), { ssr: false, loading: Loading });
+const FeaturesSection = dynamic(() => loadView(() => import("./user/feature-modules")), { ssr: false, loading: Loading });
+const WorkspaceFeaturesSection = dynamic(() => loadView(() => import("./user/workspace-features")), { ssr: false, loading: Loading });
 const AboutSection = dynamic(() => loadView(() => import("./user/about")), { ssr: false, loading: Loading });
 const UsersSection = dynamic(() => loadView(() => import("./admin/users")), { ssr: false, loading: Loading });
 const SigninSection = dynamic(() => loadView(() => import("./admin/signin")), { ssr: false, loading: Loading });
@@ -125,6 +128,7 @@ export const ICONS: Record<string, Icon> = {
   ShieldCheck,
   SlidersHorizontal,
   Sparkle,
+  SquaresFour,
   Stack,
   Tag,
   Timer,
@@ -159,6 +163,8 @@ const USER_COMPONENTS: Record<string, ComponentType> = {
   data: DataSection,
   time: TimeSection,
   meetings: MeetingsSection,
+  features: FeaturesSection,
+  workspacefeatures: WorkspaceFeaturesSection,
   about: AboutSection,
 };
 

@@ -32,6 +32,12 @@ export const FEATURE_MODULES = [
   "forms",
   "meetings",
   "comments",
+  // Building blocks v2 (#836, lib/feature-blocks.ts).
+  "pdf",
+  "calendar",
+  "timetracking",
+  "publishing",
+  "marketplace",
 ] as const;
 export type FeatureModule = (typeof FEATURE_MODULES)[number];
 
@@ -62,7 +68,10 @@ export const sameModules = (a: readonly FeatureModule[], b: readonly FeatureModu
 // are the person's own choice and the instance's default (what "Standard"
 // goes back to) – and the features an administrator switched off for the
 // whole instance (#386, lib/instance-modules.ts), hidden whatever the choice.
-export type FeatureModulesBoot = { hidden: FeatureModule[]; own: boolean; standard: FeatureModule[]; off?: FeatureModule[] };
+// `workspaceOff` (#836, lib/workspace-modules.ts): what the owners switched
+// off for the open workspace – nobody creates anything of it there (only
+// when there is any); `workspaceOffBy`: who switched last, by name.
+export type FeatureModulesBoot = { hidden: FeatureModule[]; own: boolean; standard: FeatureModule[]; off?: FeatureModule[]; workspaceOff?: FeatureModule[]; workspaceOffBy?: string | null };
 // What is hidden in the end: the person's (or the default's) and the
 // instance's, in the list's order.
 export const effectiveHidden = (hidden: readonly FeatureModule[], off: readonly FeatureModule[] = []): FeatureModule[] =>
@@ -121,6 +130,25 @@ export const QUICK_ACTION_MODULE: Partial<Record<string, FeatureModule>> = {
 // again once comments are on. Who hides them gets no notifications about
 // comments (lib/comment-recipients.ts); off for the instance, the server
 // takes no new ones (lib/instance-modules.ts).
+
+// Property types of a database ("Eigenschaft hinzufügen"): the time
+// property is time tracking's way in (#836).
+export const FIELD_MODULE: Partial<Record<string, FeatureModule>> = {
+  time: "timetracking",
+};
+// The blocks of #836 whose ways in are buttons and menus rather than one of
+// the lists above, and the files where they ask moduleShown()
+// (tests/feature-blocks.test.ts checks each file does).
+export const OTHER_ENTRY_POINTS: Partial<Record<FeatureModule, string[]>> = {
+  // "Anmerken" in the PDF viewer and the PDF side panel.
+  pdf: ["components/pdf-annotations.tsx"],
+  // "Kalender abonnieren" and "Mit Kalender verbinden" of calendar views.
+  calendar: ["components/database-tools.tsx"],
+  // "Veröffentlichen" and the public links of the share dialog.
+  publishing: ["components/share-links.tsx"],
+  // Templates from the marketplace and the block extensions.
+  marketplace: ["components/marketplace.tsx", "components/settings/user/extensions.tsx"],
+};
 
 // Whether an entry point belonging to `module` (none: always) shows.
 export const moduleShownIn = (hidden: readonly FeatureModule[], module: FeatureModule | undefined) => !module || !hidden.includes(module);

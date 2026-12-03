@@ -14,6 +14,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import { all, id, one, run, transaction, nowText } from "./db";
 import { readOnlyRefusal } from "./instance-read-only";
 import { HttpError } from "./auth";
+import { moduleOff } from "./instance-modules";
 import { pageRole, requirePage } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { visibleRows, assertRowAccess } from "./row-access";
@@ -311,6 +312,8 @@ export async function handleCalDav(request: Request): Promise<Response> {
     return new Response(null, {
       headers: { Allow: "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, REPORT", DAV: "1, 2, calendar-access" },
     });
+  // Calendar sync switched off for the instance (#836): no CalDAV.
+  if (await moduleOff("calendar")) return new Response("Nicht gefunden", { status: 404 });
   const ctx = await authenticate(request);
   if (!ctx)
     return new Response("Anmeldung erforderlich", {

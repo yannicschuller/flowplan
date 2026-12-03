@@ -31,7 +31,7 @@ import { z } from "zod";
 import { orderRecordFields, parseRecordLayout } from "./record-layout";
 import { all, audit, id, lockFor, one, run } from "./db";
 import { HttpError } from "./auth";
-import { requireModule } from "./instance-modules";
+import { moduleOff, requireModule } from "./instance-modules";
 import { pageRole, requirePage } from "./permissions";
 import { assertRowAccess, rowRoleResolver } from "./row-access";
 import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "./journal-extras";
@@ -164,6 +164,9 @@ export async function recordScope(token: string, options: { protect?: boolean } 
     : undefined;
   if (!page || !row || row.access === "private" || await inPinJournal(page) || await isEncryptedPage(page))
     throw new HttpError(404, "Eintrag nicht gefunden.");
+  // "Veröffentlichen & öffentliche Links" switched off for the instance
+  // (#836): no record goes out through a link or a publication.
+  if (options.protect !== false && (await moduleOff("publishing"))) throw new HttpError(404, "Eintrag nicht gefunden.");
   if (options.protect !== false) checkShareProtection(token, share);
   const fields = await databaseFields(page.id);
   return {
@@ -419,7 +422,7 @@ export async function recordShareCommand(user: Identity, action: string, raw: un
       )
         throw new HttpError(400, "Maximal 50 aktive Links pro Eintrag.");
       // Who may share publicly (#819, lib/public-sharing.ts).
-      await assertMayPublish(user);
+      await assertMayPublish(user, page.workspace_id);
       const token = id();
       await run(
         "INSERT INTO record_shares(token,page_id,row_id,kind,name,role,include_children,password_hash,expires_at,created_by,created_at,appearance) VALUES(?,?,?,'link',?,?,?,?,?,?,?,?)",
@@ -471,7 +474,7 @@ export async function recordShareCommand(user: Identity, action: string, raw: un
         const includeChildren = z.boolean().optional().parse(b.includeChildren);
         if (includeChildren) await requireSubPagesShareable(user, page, row.id);
         if (!existing) {
-          await assertMayPublish(user);
+          await assertMayPublish(user, page.workspace_id);
           await run(
             "INSERT INTO record_shares(token,page_id,row_id,kind,name,role,include_children,created_by,created_at,appearance) VALUES(?,?,?,'publication','','viewer',?,?,?,?)",
             id(),

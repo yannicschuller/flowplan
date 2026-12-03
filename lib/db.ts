@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 157;
+export const SCHEMA_VERSION = 158;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1766,6 +1766,9 @@ function migrate(d: DatabaseSync) {
   // Schema 157 – who made a photo from the image library (#831,
   // lib/image-library.ts), shown with the cover.
   migrateFileCredits(d);
+  // Schema 158 – building blocks switched off per workspace (#836,
+  // lib/workspace-modules.ts): workspaces.modules_off and modules_off_by.
+  migrateWorkspaceModules(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1878,6 +1881,14 @@ function migrateMyTaskProperties(d: DatabaseSync) {
 // Schema 157 (#831): file_credits – the attribution of a picture taken from
 // the image library (Pexels): the photographer, a link to them and to the
 // photo's page. Goes with its file.
+// Schema 158 (#836): the building blocks a workspace's owners switched off
+// (JSON array, NULL: none) and who changed them last (gone with the
+// account: NULL).
+export function migrateWorkspaceModules(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("modules_off")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_off TEXT");
+  if (!columns.includes("modules_off_by")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_off_by TEXT REFERENCES users(id) ON DELETE SET NULL");
+}
 function migrateFileCredits(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS file_credits(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,provider TEXT NOT NULL,author TEXT NOT NULL,author_url TEXT NOT NULL,source_url TEXT NOT NULL,created_at INTEGER NOT NULL)");
 }

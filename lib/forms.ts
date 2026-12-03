@@ -55,6 +55,9 @@ export async function getForm(token: string, user: Identity | null) {
   );
   // A public form of a database in a journal with a PIN stays closed.
   if (!f || (!f.internal && await inPinJournal({ id: f.page_id }))) throw new HttpError(404, "Formular nicht gefunden.");
+  // A public form is a public link (#836): closed while publishing is off
+  // for the instance; forms for members stay open.
+  if (!f.internal) await requireModule("publishing");
   if (f.internal) {
     if (!user)
       throw new HttpError(

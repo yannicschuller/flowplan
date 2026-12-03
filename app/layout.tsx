@@ -43,6 +43,7 @@ import "./study.css";
 import "./ai-quota.css";
 import "./settings-usage.css";
 import "./settings-screen.css";
+import "./feature-cards.css";
 import "./comment-margin.css";
 import "./comment-content.css";
 import "./side-panel.css";

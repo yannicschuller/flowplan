@@ -121,6 +121,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "pages.verified_by": "move",
   "spaces.owner_id": "move",
   "workspaces.created_by": "move",
+  // Who last switched building blocks off for a workspace (#836,
+  // lib/workspace-modules.ts): members see the target's name then.
+  "workspaces.modules_off_by": "move",
   // Who created an invitation link (#320).
   "invite_links.created_by": "move",
   "group_members.user_id": "move",

@@ -9,6 +9,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { HttpError, appUrl, checkOrigin, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
+import { requireModule } from "@/lib/instance-modules";
 import { requestLocale } from "@/lib/i18n-server";
 import { translate } from "@/lib/i18n";
 import { localizedMessage } from "@/lib/i18n-errors";
@@ -47,6 +48,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
     try {
       const provider = providerSchema.parse(path[1]);
       const user = await browserUser();
+      await requireModule("calendar");
       const jar = await cookies();
       if (path[0] === "connect") {
         const { url: target, flow } = await startCalendarConnection(user, provider);
@@ -93,6 +95,8 @@ export const POST = withRequestLocale(async (req: Request, { params }: { params:
   try {
     await checkOrigin(req);
     const user = await browserUser();
+    // Calendar sync switched off for the instance (#836).
+    await requireModule("calendar");
     if (path.length === 1 && path[0] === "run") return NextResponse.json(await syncOwnMapping(user, await req.json()));
     // The password goes no further than the sealed connection (never into logs or answers).
     if (path.length === 1 && path[0] === "caldav") return NextResponse.json(await connectCalDav(user, await req.json()));

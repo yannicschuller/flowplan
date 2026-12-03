@@ -9,26 +9,12 @@
 import { useState } from "react";
 import {
   Bell,
-  BookOpen,
-  CalendarDots,
-  Cards,
-  ChalkboardSimple,
-  ChartBar,
   ChatCircleDots,
   CheckSquare,
-  ClipboardText,
   DeviceMobile,
   EnvelopeSimple,
-  FlowArrow,
-  Notebook,
-  SquaresFour,
-  Sparkle,
-  TreeStructure,
-  UsersFour,
   type Icon,
 } from "@phosphor-icons/react";
-import type { FeatureModule } from "@/lib/feature-modules";
-import { FEATURE_MODULES } from "@/lib/feature-modules";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { useStrikeDoneTasks } from "@/lib/done-strike-pref-client";
@@ -40,7 +26,6 @@ import type { QuotaStatus } from "@/lib/ai/quota-shared";
 import { useT } from "../i18n";
 import { SettingGroup } from "../settings-ui";
 import { useUserSettings } from "./user-context";
-import { moduleTexts } from "./user/feature-modules";
 
 // A ring of a share (0–1); null: no limit (a full, quiet ring).
 export function Ring({ share, center, label, size = 92, tone = 1 }: { share: number | null; center: string; label: string; size?: number; tone?: 1 | 2 | 3 }) {
@@ -265,81 +250,6 @@ export function NotificationPreview() {
       </div>
       <p className="sv-preview-note">{t("Beispiel – Name, Seite und Text sind ausgedacht; an/aus folgt deiner Einstellung „Erwähnungen“.", "Example – name, page and text are made up; on/off follows your “Mentions” setting.")}</p>
     </section>
-  );
-}
-
-// ------------------------------------------------- Instanz → Funktionen
-
-const MODULE_ICONS: Record<FeatureModule, Icon> = {
-  flashcards: Cards,
-  whiteboards: ChalkboardSimple,
-  notebooks: Notebook,
-  journal: BookOpen,
-  dashboards: SquaresFour,
-  workflows: FlowArrow,
-  drawio: TreeStructure,
-  ai: Sparkle,
-  views: CalendarDots,
-  forms: ClipboardText,
-  meetings: UsersFour,
-  comments: ChatCircleDots,
-};
-
-// The instance's features as tiles that switch on and off, and what
-// disappears for everyone: a "Neue Seite" menu with the switched-off kinds
-// struck out.
-export function FeatureTiles({ off, disabled, onToggle }: { off: readonly FeatureModule[]; disabled?: boolean; onToggle: (module: FeatureModule, on: boolean) => void }) {
-  const t = useT();
-  const texts = moduleTexts(t);
-  const gone = FEATURE_MODULES.filter((m) => off.includes(m));
-  const menu: { label: string; module?: FeatureModule; Icon: Icon }[] = [
-    { label: t("Dokument", "Document"), Icon: ClipboardText },
-    { label: t("Datenbank", "Database"), Icon: ChartBar },
-    { label: texts.whiteboards.label, module: "whiteboards", Icon: ChalkboardSimple },
-    { label: texts.notebooks.label, module: "notebooks", Icon: Notebook },
-    { label: texts.journal.label, module: "journal", Icon: BookOpen },
-    { label: texts.dashboards.label, module: "dashboards", Icon: SquaresFour },
-    { label: texts.flashcards.label, module: "flashcards", Icon: Cards },
-    { label: t("Mit KI erstellen", "Create with AI"), module: "ai", Icon: Sparkle },
-  ];
-  return (
-    <div className="sv-features">
-      <ul className="sv-feature-tiles">
-        {FEATURE_MODULES.map((m) => {
-          const Icon = MODULE_ICONS[m];
-          const isOn = !off.includes(m);
-          return (
-            <li key={m}>
-              <button type="button" role="switch" className="sv-feature" aria-checked={isOn} aria-label={texts[m].label} aria-description={texts[m].description} disabled={disabled} onClick={() => onToggle(m, !isOn)} title={texts[m].description}>
-                <span className="sv-feature-icon" aria-hidden>
-                  <Icon size={22} />
-                </span>
-                <span className="sv-feature-label">{texts[m].label}</span>
-                <span className={`sv-state ${isOn ? "on" : "off"}`}>{isOn ? t("an", "on") : t("aus", "off")}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="sv-features-preview" role="group" aria-label={t("Was Personen sehen", "What people see")}>
-        <strong>{t("„Neue Seite“ für alle", "“New page” for everyone")}</strong>
-        <ul>
-          {menu.map((item) => {
-            const hidden = !!item.module && off.includes(item.module);
-            return (
-              <li key={item.label} className={hidden ? "gone" : undefined}>
-                <item.Icon size={15} aria-hidden /> {item.label}
-              </li>
-            );
-          })}
-        </ul>
-        <p>
-          {gone.length
-            ? t(`Verschwindet für alle: ${gone.map((m) => texts[m].label).join(", ")}.`, `Disappears for everyone: ${gone.map((m) => texts[m].label).join(", ")}.`)
-            : t("Alles eingeschaltet – niemand vermisst etwas.", "Everything on – nobody misses anything.")}
-        </p>
-      </div>
-    </div>
   );
 }
 

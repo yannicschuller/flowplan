@@ -1,0 +1,141 @@
+/* The building blocks as cards (#836, components/feature-cards.tsx):
+   Settings → Funktionen, the workspace's and the instance's switches, and
+   the hint on a page of a hidden feature. */
+.feature-groups {
+  display: grid;
+  gap: 22px;
+  padding: 14px 16px 16px;
+}
+.feature-group > header {
+  margin-bottom: 8px;
+}
+.feature-group h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+.feature-group > header p {
+  margin: 2px 0 0;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.feature-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.feature-card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  transition: border-color 0.18s ease, background 0.18s ease, opacity 0.18s ease;
+}
+.feature-card:hover {
+  border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
+}
+.feature-card.off {
+  background: var(--surface);
+  border-style: dashed;
+}
+.feature-card.off .feature-card-media,
+.feature-card.off .feature-card-head strong {
+  opacity: 0.55;
+}
+.feature-card.locked {
+  border-style: dashed;
+}
+.feature-card.locked .feature-card-body > p:not(.feature-card-reason) {
+  color: var(--muted);
+}
+/* The picture: 16:9, the gallery's still or loop (#837), else the icon. */
+.feature-card-media {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  color: var(--blue);
+}
+.feature-card-media img,
+.feature-card-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.feature-card-media.icon {
+  aspect-ratio: auto;
+  min-height: 64px;
+  background: color-mix(in srgb, var(--blue-light) 55%, var(--surface));
+}
+.feature-card.off .feature-card-media.icon {
+  background: var(--hover);
+  color: var(--muted);
+}
+.feature-card-body {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  padding: 10px 12px 12px;
+}
+.feature-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.feature-card-head strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.feature-card-body > p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+  line-height: 1.4;
+}
+.feature-card-body > p.feature-card-reason {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  color: var(--muted);
+  font-weight: 550;
+}
+.feature-card.fixed .feature-card-reason {
+  color: var(--blue);
+}
+/* A member's view of the workspace's switches. */
+.feature-cards-note {
+  margin: 0 16px;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+/* "Whiteboards sind für dich ausgeblendet – Einschalten" on a page. */
+.hidden-feature-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.hidden-feature-hint .button {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .feature-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,21 +1,23 @@
 "use client";
 // "Funktionen für neue Konten" in Administration → Instanz (#378,
 // lib/feature-modules.ts): the features hidden for every account without a
-// choice of its own (instance setting modulesDefault), with the switches of
-// the personal setting, and "Allen bestehenden Konten zuweisen", which puts
-// every account on this default (their own choices go). Above it
-// "Funktionen dieser Instanz" (#386, lib/instance-modules.ts): switched off
-// there, a feature is off on the server for everyone.
+// choice of its own (instance setting modulesDefault), with the cards of
+// the personal setting (#836, components/feature-cards.tsx), and "Allen
+// bestehenden Konten zuweisen", which puts every account on this default
+// (their own choices go). Above it "Funktionen dieser Instanz" (#386,
+// lib/instance-modules.ts): switched off there, a feature is off on the
+// server for everyone – the same cards at the instance's level.
 import { useRef, useState } from "react";
-import { FEATURE_MODULES, hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
+import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
+import { resolveLevels } from "@/lib/feature-levels";
 import { setFeatureModulesOff, setFeatureModulesStandard } from "@/lib/feature-modules-client";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
+import { FeatureCards } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
-import { ModuleSwitches, moduleTexts } from "../user/feature-modules";
+import { useFeatureCounts } from "../user/feature-modules";
 import { useInstanceSettings } from "./parts";
-import { FeatureTiles } from "../previews";
 
 // A list of features as an instance setting: saved one after the other, a
 // failed save goes back; `after` once saved.
@@ -45,30 +47,13 @@ function useModulesSetting(field: "modulesDefault" | "modulesOff", after: (next:
 
 // "Funktionen dieser Instanz" (#386): off is off for everyone, on the
 // server as well – what exists is kept and comes back when switched on.
+// Switching off asks first (FeatureCards: what exists, what goes along).
 export function InstanceModulesOff() {
   const t = useT();
+  const { mutate } = useAdmin();
   // The administrator's own interface follows at once.
   const { settings, list: off, change, status } = useModulesSetting("modulesOff", setFeatureModulesOff);
-  const texts = moduleTexts(t);
-  const toggle = (module: FeatureModule, on: boolean) => {
-    if (
-      !on &&
-      !confirm(
-        // Comments (#794) go out of sight as well, they are not read-only.
-        module === "comments"
-          ? t(
-              "Kommentare für die ganze Instanz ausschalten? Niemand sieht oder schreibt dann Kommentare, und Links „Lesen und kommentieren“ erlauben nur noch das Lesen. Die Kommentare bleiben gespeichert und erscheinen wieder, wenn du sie einschaltest.",
-              "Switch comments off for the whole instance? Nobody sees or writes comments then, and “Read and comment” links only allow reading. The comments stay stored and come back when you switch them on.",
-            )
-          : t(
-              `„${texts[module].label}“ für die ganze Instanz ausschalten? Niemand kann es dann nutzen oder Neues anlegen, Hintergrundarbeit dafür pausiert und öffentliche Links dazu sind nicht erreichbar. Vorhandenes bleibt unverändert erhalten und lässt sich nur lesen, exportieren und löschen.`,
-              `Switch “${texts[module].label}” off for the whole instance? Nobody can use it or create anything new, background work for it pauses and public links to it are not available. What exists is kept unchanged and can only be read, exported and deleted.`,
-            ),
-      )
-    )
-      return;
-    change(on ? off.filter((m) => m !== module) : FEATURE_MODULES.filter((m) => m === module || off.includes(m)));
-  };
+  const counts = useFeatureCounts(mutate, { scope: "instance" });
   return (
     <SettingGroup
       id="modules-off"
@@ -81,8 +66,7 @@ export function InstanceModulesOff() {
       <SettingRow label={t("Auf dieser Instanz eingeschaltet", "On for this instance")}>
         <SaveState status={status} />
       </SettingRow>
-      {/* Tiles that switch (#532), and what disappears for people. */}
-      <FeatureTiles off={off} disabled={!settings} onToggle={toggle} />
+      <FeatureCards level="instance" off={off} resolved={resolveLevels({ instanceOff: off })} onChange={change} counts={counts} disabled={!settings} />
     </SettingGroup>
   );
 }
@@ -126,11 +110,11 @@ export function InstanceModules() {
       id="modules-default"
       title={t("Funktionen für neue Konten", "Features for new accounts")}
       description={t(
-        "Welche Funktionen neue Konten sehen. Ausgeblendet heißt nur: kein Eintrag in „Neue Seite“, im „/“-Menü, in der Seitenleiste und der Schnellsuche – vorhandene Seiten bleiben für alle sichtbar und nutzbar, an den Rechten ändert sich nichts. Jede Person kann es unter Darstellung & Sprache → Funktionen selbst ändern. Konten von vor dieser Einstellung sehen weiter alles.",
-        "Which features new accounts see. Hidden only means: no entry in “New page”, the “/” menu, the sidebar and the quick search – existing pages stay visible and usable for everyone, permissions do not change. Everyone can change it under Appearance & language → Features. Accounts from before this setting keep seeing everything.",
+        "Welche Funktionen neue Konten sehen. Ausgeblendet heißt nur: kein Eintrag in „Neue Seite“, im „/“-Menü, in der Seitenleiste und der Schnellsuche – vorhandene Seiten bleiben für alle sichtbar und nutzbar, an den Rechten ändert sich nichts. Jede Person kann es unter Einstellungen → Funktionen selbst ändern. Konten von vor dieser Einstellung sehen weiter alles.",
+        "Which features new accounts see. Hidden only means: no entry in “New page”, the “/” menu, the sidebar and the quick search – existing pages stay visible and usable for everyone, permissions do not change. Everyone can change it under Settings → Features. Accounts from before this setting keep seeing everything.",
       )}
     >
-      <ModuleSwitches hidden={hidden} onChange={change} disabled={!settings} off={hiddenModulesOf(settings?.modulesOff)} />
+      <FeatureCards level="person" off={hidden} resolved={resolveLevels({ instanceOff: hiddenModulesOf(settings?.modulesOff), hidden })} onChange={change} disabled={!settings} />
       <SettingRow
         label={t("Allen bestehenden Konten zuweisen", "Apply to all existing accounts")}
         description={

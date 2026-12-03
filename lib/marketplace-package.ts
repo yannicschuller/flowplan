@@ -29,6 +29,7 @@ import { z } from "zod";
 import { HttpError } from "./auth";
 import { all, audit } from "./db";
 import { isGuest, pageRole, requireMember } from "./permissions";
+import { requireModuleIn } from "./workspace-modules";
 import { readZip, writeZip } from "./archive";
 import { templateCategoryIds } from "./template-categories";
 import { requireTemplate } from "./page-templates";
@@ -607,6 +608,8 @@ export async function importPackage(user: Identity, pkg: ParsedPackage, rawTarge
   const target = importTargetSchema.parse(rawTarget);
   const wid = target.workspaceId;
   await requireMember(user, wid);
+  // "Marketplace & Erweiterungen" switched off for this workspace (#836).
+  await requireModuleIn("marketplace", wid);
   const p = pkg.payload;
   let result: ImportResult;
   switch (p.kind) {

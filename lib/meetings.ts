@@ -52,6 +52,7 @@ import { yDocToProsemirrorJSON } from "y-prosemirror";
 import { z } from "zod";
 import { all, audit, id as newId, lockFor, one, onTransactionRollback, run, transaction } from "./db";
 import { HttpError } from "./auth";
+import { requireModuleIn } from "./workspace-modules";
 import { requireMember, requirePage } from "./permissions";
 import { ensureRowDocument, requireRow } from "./row-documents";
 import { requireUnlocked } from "./journal-extras";
@@ -355,6 +356,9 @@ export async function ensureMeeting(user: Identity, input: { meetingId: string; 
     if (existing.page_id !== pageId || (existing.row_id || null) !== rowId) throw new HttpError(409, MEETING_COPY);
     return { row: existing, page };
   }
+  // A new meeting: not in a workspace that switched meetings off (#836);
+  // meetings that exist there go on as before.
+  await requireModuleIn("meetings", page.workspace_id);
   if (!findMeeting(await readDocument(pageId, rowId), meetingId)) throw new HttpError(404, "Besprechung nicht gefunden.");
   const now = Date.now();
   await run(
@@ -1564,6 +1568,8 @@ export async function createMeetingFromUpload(user: Identity, input: MeetingUplo
   const instructions = isMeetingPreset(input.instructions) ? input.instructions : undefined;
   let pageId: string, rowId: string | null = null;
   const pageOrDb = await requirePage(user, uuid.parse(input.pageId || input.databaseId), true);
+  // Not in a workspace that switched meetings off (#836).
+  await requireModuleIn("meetings", pageOrDb.workspace_id);
   const settings = await meetingSettings(pageOrDb.workspace_id);
   if (settings.consentRequired && !input.consent) throw new HttpError(428, "Bitte bestätige zuerst, dass alle Teilnehmenden der Aufnahme zugestimmt haben.");
   const team = await all<{ id: string; name: string; email: string }>(
