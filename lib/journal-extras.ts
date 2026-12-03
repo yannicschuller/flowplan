@@ -91,7 +91,20 @@ export const journalOptionsSchema = z.object({
   // is picked, so its days still count as untouched.
   dayTitleFormat: z.enum(DAY_TITLE_FORMATS).default("long"),
   dayTitleCustom: z.string().trim().max(MAX_DAY_TITLE_PATTERN).default(""),
+  // "Termine aus" (#830): the sources the day's appointments leave out –
+  // database ids and EVENTS_ICS for the journal's iCal calendar. The
+  // excluded ones are stored, so a database created later counts at once.
+  eventsOff: z.array(z.string().min(1).max(80)).max(1000).default([]),
+  // A database's date property chosen for its appointments when it has
+  // several (database id → field id); without one the rule of
+  // eventSchedule applies (calendar view, timeline view, first date).
+  eventDates: z
+    .record(z.string().min(1).max(80), z.string().min(1).max(80))
+    .refine((value) => Object.keys(value).length <= 1000)
+    .default({}),
 });
+// The id of the journal's iCal calendar in `eventsOff`.
+export const EVENTS_ICS = "ics";
 export type JournalOptions = z.infer<typeof journalOptionsSchema>;
 async function settingsRow(journalId: string) {
   return await one<SettingsRow>(
@@ -105,7 +118,7 @@ export async function journalSettings(journalId: string) {
   try {
     if (row) trackers = z.array(trackerSchema).parse(JSON.parse(row.trackers)).map(localizedTracker);
   } catch {}
-  let options: JournalOptions = { place: true, events: true, completed: true, keepCompleted: false, create: "auto", sidebar: DEFAULT_SIDEBAR_MODE, carried: "top", carriedHeading: "", carry: "move", dayTitleFormat: "long", dayTitleCustom: "" };
+  let options: JournalOptions = { place: true, events: true, completed: true, keepCompleted: false, create: "auto", sidebar: DEFAULT_SIDEBAR_MODE, carried: "top", carriedHeading: "", carry: "move", dayTitleFormat: "long", dayTitleCustom: "", eventsOff: [], eventDates: {} };
   try {
     options = journalOptionsSchema.parse(JSON.parse(row?.options || "{}"));
   } catch {}
@@ -847,28 +860,49 @@ function covers(range: { timed: boolean; start: string; end: string; startMs: nu
   const last = zonedDay(Math.max(range.startMs, range.endMs - 1), zone);
   return first <= date && date <= last;
 }
-// Entries of all databases the person may read whose date falls on the day.
-export async function databaseEvents(user: Identity, workspaceId: string, date: string, zone: string) {
+// Which view and date properties make a database's appointments: the
+// calendar view's, else the timeline view's, else the first date property –
+// or the date property chosen in the journal's settings (#830), then
+// without an end.
+export function eventSchedule(fields: Field[], views: View[], chosen?: string) {
+  const calendar = views.some((v) => v.type === "calendar");
+  const base =
+    views.find((v) => v.type === "calendar") ||
+    views.find((v) => v.type === "timeline") ||
+    ({ id: "", type: "table", name: "" } as unknown as View);
+  const usual = base.dateField
+    ? fields.find((f) => f.id === base.dateField && f.type === "date")
+    : fields.find((f) => f.type === "date");
+  const picked = chosen ? fields.find((f) => f.id === chosen && f.type === "date") : undefined;
+  const start = picked || usual;
+  const own = !!start && start === usual;
+  const end = own && base.endDateField ? fields.find((f) => f.id === base.endDateField) : undefined;
+  const view = { ...base, dateField: start?.id, endDateField: own ? base.endDateField : undefined } as View;
+  return { calendar, view, start, end, usual };
+}
+// The sources a journal's appointments leave out, and the chosen date
+// properties (#830).
+export type EventChoice = { off?: readonly string[]; dates?: Readonly<Record<string, string>> };
+export async function journalEventChoice(journalId: string): Promise<EventChoice> {
+  const { eventsOff, eventDates } = (await journalSettings(journalId)).options;
+  return { off: eventsOff, dates: eventDates };
+}
+// Entries of all databases the person may read whose date falls on the day,
+// without the databases a journal leaves out (`choice`, #830).
+export async function databaseEvents(user: Identity, workspaceId: string, date: string, zone: string, choice: EventChoice = {}) {
   if (!validZone(zone)) zone = "UTC";
   const events: DayEvent[] = [];
-  const pages = await all<Page & { fields: string; views: string }>(
+  const off = new Set(choice.off || []);
+  const pages = (await all<Page & { fields: string; views: string }>(
     "SELECT p.*,d.fields,d.views FROM pages p JOIN databases d ON d.page_id=p.id WHERE p.workspace_id=? AND p.deleted_at IS NULL",
     workspaceId,
-  );
+  )).filter((page) => !off.has(page.id));
   for (const page of pages) {
     if (!(await pageRole(user, page)) || await journalLocked(user, page)) continue;
     const fields = JSON.parse(page.fields) as Field[];
     const views = JSON.parse(page.views) as View[];
-    const calendar = views.some((v) => v.type === "calendar");
-    const view =
-      views.find((v) => v.type === "calendar") ||
-      views.find((v) => v.type === "timeline") ||
-      ({ id: "", type: "table", name: "" } as unknown as View);
-    const start = view.dateField
-      ? fields.find((f) => f.id === view.dateField && f.type === "date")
-      : fields.find((f) => f.type === "date");
+    const { calendar, view, start, end } = eventSchedule(fields, views, choice.dates?.[page.id]);
     if (!start) continue;
-    const end = view.endDateField ? fields.find((f) => f.id === view.endDateField) : undefined;
     const path = (id: string) => id.replace(/"/g, "");
     // A generous prefilter in SQL; the exact check follows below.
     const candidates = (await all<Row & { cells: string; recurrence: string | null }>(
@@ -889,7 +923,7 @@ export async function databaseEvents(user: Identity, workspaceId: string, date: 
     )).map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) }) as Row & { recurrence: string | null });
     const title = fields[0];
     for (const row of await visibleRows(user, page, candidates)) {
-      const range = calendarRange(row, fields, { ...view, dateField: start.id } as View, zone);
+      const range = calendarRange(row, fields, view, zone);
       if (!range) continue;
       let hit = covers(range, date, zone);
       const rule = parseRecurrence(row.recurrence);
@@ -917,6 +951,51 @@ export async function databaseEvents(user: Identity, workspaceId: string, date: 
     }
   }
   return events;
+}
+
+// "Termine aus" (#830): the databases with a date property in the journal's
+// workspace that the person may read – the same ones databaseEvents goes
+// through –, each with its date properties and the one that counts.
+export type EventSource = {
+  id: string;
+  title: string;
+  icon: string;
+  space: string;
+  dateFields: { id: string; name: string }[];
+  // The date property the appointments come from without a choice.
+  dateField: string;
+};
+export async function journalEventSources(user: Identity, journal: Page) {
+  const sources: EventSource[] = [];
+  const pages = await all<Page & { fields: string; views: string; space_name: string | null }>(
+    `SELECT p.*,d.fields,d.views,s.name space_name FROM pages p JOIN databases d ON d.page_id=p.id
+     LEFT JOIN spaces s ON s.id=p.space_id WHERE p.workspace_id=? AND p.deleted_at IS NULL`,
+    journal.workspace_id,
+  );
+  for (const page of pages) {
+    let fields: Field[];
+    let views: View[];
+    try {
+      fields = JSON.parse(page.fields) as Field[];
+      views = JSON.parse(page.views) as View[];
+    } catch {
+      continue;
+    }
+    const dates = fields.filter((f) => f.type === "date");
+    if (!dates.length) continue;
+    if (!(await pageRole(user, page)) || await journalLocked(user, page)) continue;
+    const { usual } = eventSchedule(fields, views);
+    sources.push({
+      id: page.id,
+      title: page.title,
+      icon: page.icon || "",
+      space: page.space_name || "",
+      dateFields: dates.map((f) => ({ id: f.id, name: f.name })),
+      dateField: usual?.id || "",
+    });
+    if (sources.length >= 500) break;
+  }
+  return sources.sort((a, b) => a.space.localeCompare(b.space) || a.title.localeCompare(b.title));
 }
 
 // External calendar (ICS link) of a journal.
@@ -1066,8 +1145,8 @@ export function icsEventsOn(events: IcsEvent[], date: string, zone: string): Day
   return out.slice(0, 100);
 }
 export async function calendarEvents(journalId: string, date: string, zone: string) {
-  const url = (await journalSettings(journalId)).icsUrl;
-  if (!url) return [];
+  const { icsUrl: url, options } = await journalSettings(journalId);
+  if (!url || options.eventsOff.includes(EVENTS_ICS)) return [];
   let cached = icsCache.get(url);
   if (!cached || cached.at < Date.now() - 30 * 60_000) {
     const fetched = await safeFetch(url, {

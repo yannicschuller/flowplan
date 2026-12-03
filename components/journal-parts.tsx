@@ -65,8 +65,16 @@ export type JournalSettings = {
     carry?: "move" | "copy";
     dayTitleFormat?: DayTitleFormat;
     dayTitleCustom?: string;
+    // "Termine aus" (#830): the sources left out (database ids, "ics") and
+    // the date property chosen per database.
+    eventsOff?: string[];
+    eventDates?: Record<string, string>;
   };
 };
+// A database that can give appointments (GET /api/journals/{id}/event-sources).
+type EventSource = { id: string; title: string; icon: string; space: string; dateFields: { id: string; name: string }[]; dateField: string };
+// The journal's iCal calendar among the left-out sources (lib/journal-extras.ts EVENTS_ICS).
+const EVENTS_ICS = "ics";
 type CarriedMode = "top" | "end" | "heading";
 // Today in the browser's time zone, for the preview of a day title pattern.
 function todayIso(now = new Date()) {
@@ -108,6 +116,14 @@ const shiftDay = (day: string, days: number) => {
   const d = utc(day);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+};
+// The host of an iCal link, to name the calendar without its secret path.
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
 };
 const message = (e: unknown) =>
   e instanceof Error ? e.message : tr("Das hat nicht geklappt.", "That did not work.");
@@ -216,6 +232,41 @@ export function JournalSettingsDialog({
     }
   };
   const options = current.options || { place: true, events: true };
+  // "Termine aus" (#830): the databases with a date one may read, loaded
+  // when the day bar's tab opens with appointments on; null: not loaded.
+  const [sources, setSources] = useState<EventSource[] | null>(null);
+  const [sourcesError, setSourcesError] = useState("");
+  const showSources = tab === "bar" && options.events;
+  useEffect(() => {
+    if (!showSources || sources) return;
+    let live = true;
+    api<{ databases: EventSource[] }>(`/api/journals/${pageId}/event-sources`)
+      .then((r) => live && setSources(r.databases))
+      .catch((e) => {
+        if (!live) return;
+        setSources([]);
+        setSourcesError(message(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, [showSources, sources, pageId]);
+  const eventsOff = options.eventsOff || [];
+  const eventDates = options.eventDates || {};
+  const setEventSource = async (sourceId: string, on: boolean) => {
+    const next = on ? eventsOff.filter((id) => id !== sourceId) : [...eventsOff.filter((id) => id !== sourceId), sourceId];
+    const before = current;
+    setCurrent({ ...current, options: { ...options, eventsOff: next } });
+    if (!(await save({ options: { eventsOff: next } }))) setCurrent(before);
+  };
+  const setEventDate = async (source: EventSource, fieldId: string) => {
+    const next = { ...eventDates };
+    if (fieldId === source.dateField) delete next[source.id];
+    else next[source.id] = fieldId;
+    const before = current;
+    setCurrent({ ...current, options: { ...options, eventDates: next } });
+    if (!(await save({ options: { eventDates: next } }))) setCurrent(before);
+  };
   const trackersChanged = JSON.stringify(trackers) !== JSON.stringify(current.trackers);
   const save = async (body: Record<string, unknown>, done?: string) => {
     setBusy(true);
@@ -625,6 +676,69 @@ export function JournalSettingsDialog({
                   {t("Speichern", "Save")}
                 </button>
               </div>
+            </div>
+          )}
+          {options.events && (
+            <div className="js-field js-sources" role="group" aria-labelledby="journal-sources-label">
+              <strong className="js-label" id="journal-sources-label">{t("Termine aus", "Appointments from")}</strong>
+              <small className="muted">
+                {t(
+                  "Welche Datenbanken und Kalender Termine in die Tagesleiste bringen. Neue Datenbanken mit Datum zählen von selbst mit. Hier stehen nur Datenbanken, die du sehen darfst.",
+                  "Which databases and calendars bring appointments into the day bar. New databases with a date count automatically. Only databases you may see are listed here.",
+                )}
+              </small>
+              {sourcesError && <p className="error small" role="alert">{sourcesError}</p>}
+              {sources === null ? (
+                <small className="muted">{t("Wird geladen …", "Loading …")}</small>
+              ) : !sources.length && !current.icsUrl ? (
+                <small className="muted">{t("Noch keine Datenbank mit Datum und kein Kalender.", "No database with a date and no calendar yet.")}</small>
+              ) : (
+                <ul className="js-sources-list">
+                  {current.icsUrl && (
+                    <li>
+                      <label className="js-source">
+                        <input type="checkbox" checked={!eventsOff.includes(EVENTS_ICS)} disabled={busy} onChange={(e) => void setEventSource(EVENTS_ICS, e.target.checked)} />
+                        <span>
+                          <strong>{t("Kalender (iCal-Link)", "Calendar (iCal link)")}</strong>
+                          <small className="muted">{hostOf(current.icsUrl)}</small>
+                        </span>
+                      </label>
+                    </li>
+                  )}
+                  {sources.map((source) => {
+                    const on = !eventsOff.includes(source.id);
+                    return (
+                      <li key={source.id}>
+                        <label className="js-source">
+                          <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void setEventSource(source.id, e.target.checked)} />
+                          <span>
+                            <strong>
+                              {source.icon && /^\p{Extended_Pictographic}/u.test(source.icon) ? `${source.icon} ` : ""}
+                              {source.title || t("Ohne Titel", "Untitled")}
+                            </strong>
+                            {source.space && <small className="muted">{source.space}</small>}
+                          </span>
+                        </label>
+                        {on && source.dateFields.length > 1 && (
+                          <Select
+                            className="js-source-date"
+                            value={eventDates[source.id] && source.dateFields.some((f) => f.id === eventDates[source.id]) ? eventDates[source.id] : source.dateField}
+                            disabled={busy}
+                            aria-label={t(`Datum für ${source.title}`, `Date for ${source.title}`)}
+                            onChange={(e) => void setEventDate(source, e.target.value)}
+                          >
+                            {source.dateFields.map((field) => (
+                              <option key={field.id} value={field.id}>
+                                {field.name}
+                              </option>
+                            ))}
+                          </Select>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           )}
           <label className="js-switch">

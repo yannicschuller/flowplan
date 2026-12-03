@@ -132,6 +132,13 @@
       "issues": [
         823
       ]
+    },
+    {
+      "de": "Termine aus ausgewählten Quellen: Unter „Journal einrichten → Tagesleiste“ wählst du, welche Datenbanken mit Datum und ob der iCal-Kalender Termine bringen – bei mehreren Datumsfeldern auch, welches zählt. Alles bleibt an, neue Datenbanken zählen von selbst mit.",
+      "en": "Appointments from chosen sources: under “Set up journal → Day bar” you pick which databases with a date and whether the iCal calendar bring appointments – and which date counts when there are several. Everything stays on, and new databases count automatically.",
+      "issues": [
+        830
+      ]
     }
   ],
   "improvements": [
