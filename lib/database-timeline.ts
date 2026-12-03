@@ -56,7 +56,8 @@ export const timelineSchema = z.object({
   summaryBaseline: z.boolean().optional(),
   // A select or multi-select whose option colours fill the bars.
   colorField: z.string().max(200).optional(),
-  // Only the milestone property makes milestones; one-day records stay bars.
+  // "Eintägige Einträge als Balken" (#823): one-day records are bars with
+  // edge handles, only the milestone property makes milestones.
   milestoneOnlyField: z.boolean().optional(),
 });
 // What a timeline view created from 0.11.0 on starts with (#395).
