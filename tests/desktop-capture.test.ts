@@ -133,6 +133,40 @@ test("save into the inbox: the shorthand as properties, the time in the computer
   assert.equal((await cells(asStrings.rowId!)).title, "Meeting morgen");
 });
 
+test("a start and an end (#834): the end date property of the calendar view, both in the computer's zone", async () => {
+  const pageId = await makeDatabase("Kalender", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "start", name: "Start", type: "date" },
+    { id: "ende", name: "Ende", type: "date" },
+    { id: "stop", name: "Stop", type: "date" },
+  ]);
+  const current = await database(pageId);
+  const calendar = { id: randomUUID(), name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "start", endDateField: "stop" };
+  await command(O, { action: "database.update", pageId, version: current.version, fields: current.fields, views: [...current.views, calendar] });
+  const properties = await D.captureProperties(O, (await one("SELECT * FROM pages WHERE id=?", pageId))!);
+  assert.equal(properties.find((p) => p.id === "start")?.end, "stop", "the view's end, not the one named Ende");
+  const p = await en(async () => await D.capturePreview(O, { targetId: pageId, text: "This is a meeting tomorrow 15:00 for 5h", today: TODAY, locale: "en" }));
+  assert.deepEqual(
+    p.chips.map((c) => [c.kind, c.field?.name, c.label, c.applies]),
+    [
+      ["date", "Start", `${shift(1)}T15:00`, true],
+      ["end", "Stop", `${shift(1)}T20:00`, true],
+    ],
+  );
+  assert.equal(p.title, "This is a meeting");
+  const saved = await save(O, { targetId: pageId, text: "This is a meeting tomorrow 15:00 for 5h", locale: "en" });
+  const c = await cells(saved.rowId!);
+  const berlin = (value: unknown) => new Date(String(value)).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16);
+  assert.equal(c.title, "This is a meeting");
+  assert.equal(berlin(c.start), `${shift(1)} 15:00`);
+  assert.equal(berlin(c.stop), `${shift(1)} 20:00`);
+  assert.equal(c.ende, undefined);
+  // Over midnight, as a range.
+  const late = await cells((await save(O, { targetId: pageId, text: "Party morgen 23:00-01:30" })).rowId!);
+  assert.equal(berlin(late.start), `${shift(1)} 23:00`);
+  assert.equal(berlin(late.stop), `${shift(2)} 01:30`);
+});
+
 test("as a task: the parsed day and person, otherwise today and the person capturing", async () => {
   const mine = await save(O, { text: "Anrufen", task: true });
   assert.match((await row(mine.rowId!)).content || "", new RegExp(`data-due="${TODAY}"[^>]*>[\\s\\S]*data-mention="${O.id}"`));

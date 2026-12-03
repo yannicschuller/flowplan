@@ -49,7 +49,7 @@ import { parseCapture, type CaptureMember, type CaptureProperty } from "./captur
 import { captureFieldCells, captureFieldsOf, captureRecordsOf, relationProperties } from "./capture-fields";
 import { captureSuggestMode } from "./ai/capture-suggest";
 import { captureImproveMode } from "./ai/capture-improve";
-import type { Field, Identity, Page } from "./types";
+import type { Field, Identity, Page, View } from "./types";
 import { mapAsync } from "./each-async";
 
 const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(rowId ? { rowId } : {}) })}`;
@@ -70,13 +70,28 @@ export async function captureProperties(user: Identity, page: Page): Promise<Cap
   const readOnly = new Set(await readOnlyFieldIds(user, page, fields));
   const writable = fields.filter((f) => PROPERTY_TYPES.includes(f.type) && !readOnly.has(f.id) && !f.ai);
   const due = writableDueField(stored.fields, stored.settings, writable);
-  return writable.map((f) => ({
-    id: f.id,
-    name: f.name,
-    type: f.type,
-    ...(f.options ? { options: f.options.slice(0, 200) } : {}),
-    ...(f.type === "date" ? { due: f.id === due?.id, ...(f.noTime ? { noTime: true } : {}) } : {}),
-  }));
+  return writable.map((f) => {
+    const end = f.type === "date" ? endFieldOf(stored.views || [], f.id, writable) : undefined;
+    return {
+      id: f.id,
+      name: f.name,
+      type: f.type,
+      ...(f.options ? { options: f.options.slice(0, 200) } : {}),
+      ...(f.type === "date" ? { due: f.id === due?.id, ...(f.noTime ? { noTime: true } : {}), ...(end ? { end } : {}) } : {}),
+    };
+  });
+}
+// The end date property a calendar or timeline view pairs with a start date
+// property (#834): the default view first, then calendar views, then the
+// others in their order – only one the person may write.
+export function endFieldOf(views: View[], startId: string, writable: { id: string; type: string }[]) {
+  const rank = (v: View) => (v.default ? 0 : v.type === "calendar" ? 1 : 2);
+  return views
+    .filter((v) => (v.type === "calendar" || v.type === "timeline") && v.dateField === startId && v.endDateField && v.endDateField !== startId)
+    .map((v, index) => ({ v, index }))
+    .sort((a, b) => rank(a.v) - rank(b.v) || a.index - b.index)
+    .map(({ v }) => v.endDateField!)
+    .find((id) => writable.some((f) => f.id === id && f.type === "date"));
 }
 async function members(workspaceId: string): Promise<CaptureMember[]> {
   return await all<CaptureMember>(
@@ -356,8 +371,9 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
     const people = await members(page.workspace_id);
     const assignee = parsed.assignee ? people.find((m) => m.id === parsed.assignee) || null : null;
     // The task's day: the parsed date (of the page, or the record's date property), else today.
-    const dateCell = properties.find((p) => p.type === "date" && typeof parsed.cells[p.id] === "string");
-    const due = parsed.due || (dateCell ? String(parsed.cells[dateCell.id]).slice(0, 10) : input.today);
+    // The start, not an end (#834).
+    const dateChip = parsed.chips.find((c) => c.kind === "date" && c.field && typeof parsed.cells[c.field.id] === "string");
+    const due = parsed.due || (dateChip ? String(parsed.cells[dateChip.field!.id]).slice(0, 10) : input.today);
     const me = people.find((m) => m.id === user.id);
     const card =
       link && isHttps(link) && input.linkTitle

@@ -19,9 +19,15 @@
 // with relationQueries() – only records the person may read), so the
 // parser itself stays without database access. ">Projekt: 094 - Højkant"
 // names the relation property first.
+//
+// An end (#834): a time range ("15:00-15:30", "von 15 bis 16 Uhr", "from
+// 3pm to 4:30pm", "de 15h à 16h") or a duration with a start time ("for
+// 30m", "für 2 Std.", "pendant 1h", "(30 min)") is an "end" token. It goes
+// into the end date property that belongs to the start's property (see
+// endProperty()); without one it stays text.
 import { guessDueField } from "./database-settings-schema";
 
-export type CaptureTokenKind = "date" | "tag" | "person" | "priority" | "relation";
+export type CaptureTokenKind = "date" | "end" | "tag" | "person" | "priority" | "relation";
 // A record ">Title" can link: one of a relation property's database.
 export type CaptureRecord = { id: string; title: string };
 export type RelationMatch = { field: { id: string; name: string }; id: string; title: string };
@@ -32,7 +38,8 @@ export type CaptureToken = {
   raw: string;
   start: number;
   end: number;
-  // date: { date: YYYY-MM-DD, time?: HH:MM }; tag/person: the word without
+  // date: { date: YYYY-MM-DD, time?: HH:MM }; end: { date, time } (the
+  // next day over midnight); tag/person: the word without
   // # or @; priority: 1 (urgent) … 4 (low); relation: the records it may
   // mean (one: found; more: ambiguous, the preview offers them).
   value: { date: string; time?: string } | string | number | { matches: RelationMatch[] };
@@ -203,6 +210,116 @@ function hm(h: number, m: number) {
 }
 
 type Span = { start: number; end: number; raw: string };
+
+// ---- End times and durations (#834) ----
+
+// One time of a range: "15:00", "15.30", "15h", "15h30", "3pm", "3:30 pm",
+// "15 Uhr", or a bare "15" (a time only with a marker at either end).
+const ATOM = "(\\d{1,2})(?:([:.])(\\d{2})|(h)(\\d{2})?)?(?:\\s*([ap])\\.?m\\.?)?(\\s*uhr)?";
+const RANGE = new RegExp(
+  `(?<![\\p{L}\\p{N}_.,:])(?:(?:von|vom|from|de|um|at|ab)\\s+)?(${ATOM})((?:\\s*[-–—]\\s*|\\s+(?:bis|to|until|till|à)\\s+)${ATOM})${E}`,
+  "giu",
+);
+type Atom = { h: number; m: number; mer?: string; strong: boolean; dot: boolean; weak: boolean };
+function atomOf([h, sep, dotMin, hMark, hMin, mer, uhr]: (string | undefined)[]): Atom | null {
+  // "15.30": minutes in steps of five ("10.12" is rather a day).
+  if (sep === "." && Number(dotMin) % 5) return null;
+  return {
+    h: Number(h),
+    m: Number(dotMin || hMin || 0),
+    mer: mer?.toLowerCase(),
+    strong: sep === ":" || !!hMin || !!mer || !!uhr,
+    dot: sep === ".",
+    // "15h": a time or a duration ("2-3h").
+    weak: !!hMark && !hMin,
+  };
+}
+const to24 = (h: number, mer: string) => (h >= 1 && h <= 12 ? (h % 12) + (mer === "p" ? 12 : 0) : -1);
+// The range's two times as minutes of the day, or null.
+function rangeTimes(a: Atom, b: Atom): [number, number] | null {
+  const hb = b.mer ? to24(b.h, b.mer) : a.mer === "p" && b.h < 12 ? b.h + 12 : b.h;
+  let ha = a.mer ? to24(a.h, a.mer) : b.mer && a.h <= 12 ? to24(a.h, b.mer) : a.h;
+  // "11-1pm": the start in the morning.
+  if (!a.mer && b.mer && a.h <= 12 && ha * 60 + a.m >= hb * 60 + b.m) ha = to24(a.h, "a");
+  if (ha < 0 || hb < 0 || ha > 23 || hb > 23 || a.m > 59 || b.m > 59) return null;
+  const from = ha * 60 + a.m,
+    to = hb * 60 + b.m;
+  return from === to ? null : [from, to];
+}
+// A range: its start (with "von", "from", "de" before it) and its end
+// (from the dash or "bis" on); `weak` with only a bare "16h" as marker
+// ("15-16h"): a range only next to a date ("2-3h" is a duration).
+type Range = { start: Span; end: Span; to: number; from: number; weak: boolean };
+function ranges(text: string, taken: Span[]): Range[] {
+  const out: Range[] = [];
+  RANGE.lastIndex = 0;
+  for (let m = RANGE.exec(text); m; m = RANGE.exec(text)) {
+    const start = m.index,
+      end = m.index + m[0].length;
+    if (taken.some((s) => start < s.end && end > s.start)) continue;
+    const a = atomOf(m.slice(2, 9)),
+      b = atomOf(m.slice(10, 17));
+    if (!a || !b) continue;
+    const strong = a.strong || b.strong || (a.dot && b.dot);
+    if (!strong && !a.weak && !b.weak) continue;
+    const times = rangeTimes(a, b);
+    if (!times) continue;
+    const split = end - m[9].length;
+    const lead = m[0].length > m[1].length + m[9].length;
+    out.push({
+      start: { start, end: split, raw: text.slice(start, split) },
+      end: { start: split, end, raw: text.slice(split, end) },
+      from: times[0],
+      to: times[1],
+      weak: !strong && !lead && !(a.weak && b.weak),
+    });
+  }
+  return out;
+}
+
+// A duration after "for", "für", "pendant", "pour" or in brackets: "for
+// 30m", "for 1.5h", "for 1h30", "für 2 Std.", "für 45 Min", "pendant 1h",
+// "for an hour", "(30 min)".
+const DUR_H = "(?:hours?|hrs?|h|stunden|stunde|std\\.?|heures?)";
+const DUR_M = "(?:minutes?|minuten|mins|min\\.?|m)";
+const DUR = `(?:(\\d{1,3}(?:[.,]\\d{1,2})?|(?:an?|one|eine?|une?)(?=\\s))\\s*(${DUR_H}|${DUR_M})(?:(\\d{2})|\\s*(\\d{1,2})\\s*${DUR_M})?|(half\\s+an\\s+hour|(?:eine\\s+)?halbe\\s+stunde|(?:une\\s+)?demi-heure))`;
+const DURATION = new RegExp(
+  `${B}(?:(?:for|für|fuer|während|pendant|pour|durant)\\s+(?:(?:about|approx\\.?|ca\\.?|circa|etwa|environ)\\s+)?${DUR}${E}|\\(\\s*(?:ca\\.?\\s*)?${DUR}\\s*\\))`,
+  "giu",
+);
+const MAX_DURATION = 7 * 24 * 60;
+function durationOf(m: RegExpExecArray) {
+  // The groups of the form that matched (after a word or in brackets).
+  const [num, unit, attached, spaced, half] = m[1] !== undefined || m[5] !== undefined ? m.slice(1, 6) : m.slice(6, 11);
+  if (half) return 30;
+  if (!num || !unit) return null;
+  const n = /^\d/.test(num) ? Number(num.replace(",", ".")) : 1;
+  const extra = Number(attached || spaced || 0);
+  const hours = /^(h|st)/i.test(unit);
+  if ((!hours && extra) || extra >= 60) return null;
+  const minutes = Math.round(hours ? n * 60 + extra : n);
+  return minutes >= 1 && minutes <= MAX_DURATION ? minutes : null;
+}
+function firstDuration(text: string, taken: Span[]) {
+  DURATION.lastIndex = 0;
+  for (let m = DURATION.exec(text); m; m = DURATION.exec(text)) {
+    const start = m.index,
+      end = m.index + m[0].length;
+    if (taken.some((s) => start < s.end && end > s.start)) continue;
+    const minutes = durationOf(m);
+    if (minutes) return { start, end, raw: m[0], minutes };
+  }
+  return null;
+}
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+const clock = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+// The end `minutes` after a start (day and HH:MM), the next day(s) over midnight.
+function endAfter(day: string, time: string, minutes: number) {
+  const total = minutesOf(time) + minutes;
+  return { date: addDays(day, Math.floor(total / 1440)), time: clock(total % 1440) };
+}
+// The end at a time of day: the next day when it is not after the start.
+const endAt = (day: string, time: string, to: number) => endAfter(day, time, (to - minutesOf(time) + 1440) % 1440 || 1440);
 function firstMatch<T>(text: string, rules: { re: RegExp }[], read: (index: number, m: RegExpExecArray) => T | null, taken: Span[]) {
   let best: (Span & { value: T }) | null = null;
   rules.forEach((r, index) => {
@@ -375,19 +492,38 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
   const date = firstMatch(text, DATE_RULES, (index, m) => DATE_RULES[index].day(m, context.today, locale), taken);
   // A time right next to the date belongs to it ("morgen 15 Uhr", "15 Uhr morgen").
   const near = (a: Span, b: Span) => /^[\s,]*(?:um|at|à)?[\s,]*$/i.test(text.slice(Math.min(a.end, b.end), Math.max(a.start, b.start)));
-  let time = firstMatch(text, TIME_RULES, (index, m) => TIME_RULES[index].time(m), date ? [...taken, date] : taken);
+  const around = date ? [...taken, date] : taken;
+  // An end (#834): a range ("15:00-15:30" – its start is the time) or a
+  // duration ("for 30m", kept out of the times: "2h" is a weak one).
+  const after = (r: Range) => !!date && date.start >= r.end.end && near(r.end, date);
+  let time = firstMatch(text, TIME_RULES, (index, m) => TIME_RULES[index].time(m), around);
+  let range = ranges(text, around).find((r) => !r.weak || (date && (near(date, r.start) || after(r)))) || null;
+  // A time before the range is the start; the range stays text.
+  if (range && time && time.start < range.start.start) range = null;
+  const duration = range ? null : firstDuration(text, around);
+  if (range) time = { ...range.start, value: clock(range.from) };
+  else if (duration) time = firstMatch(text, TIME_RULES, (index, m) => TIME_RULES[index].time(m), [...around, duration]);
   if (!time && date) {
-    const weak = firstMatch(text, WEAK_TIME, (index, m) => WEAK_TIME[index].time(m), [...taken, date]);
+    const weak = firstMatch(text, WEAK_TIME, (index, m) => WEAK_TIME[index].time(m), duration ? [...around, duration] : around);
     if (weak && near(date, weak)) time = weak;
   }
+  let start: { date: string; time: string } | null = null;
+  let endSpan: Span | null = range && range.end;
   if (date || time) {
-    if (date && time && near(date, time)) {
-      const start = Math.min(date.start, time.start),
-        end = Math.max(date.end, time.end);
-      push("date", { start, end, raw: text.slice(start, end) }, { date: date.value, time: time.value });
+    if (date && time && range && after(range)) {
+      // "from 3pm to 4pm tomorrow": the day goes with the end's chip.
+      push("date", time, (start = { date: date.value, time: time.value }));
+      endSpan = { start: range.end.start, end: date.end, raw: text.slice(range.end.start, date.end) };
+    } else if (date && time && near(date, time)) {
+      const from = Math.min(date.start, time.start),
+        to = Math.max(date.end, time.end);
+      push("date", { start: from, end: to, raw: text.slice(from, to) }, (start = { date: date.value, time: time.value }));
     } else if (date) push("date", date, { date: date.value });
-    else if (time) push("date", time!, { date: context.today, time: time!.value });
+    else if (time) push("date", time!, (start = { date: context.today, time: time!.value }));
   }
+  // Only with a start time; otherwise the range or duration stays text.
+  if (start && range && endSpan) push("end", endSpan, endAt(start.date, start.time, range.to));
+  else if (start && duration) push("end", duration, endAfter(start.date, start.time, duration.minutes));
   return found.sort((a, b) => a.start - b.start);
 }
 
@@ -399,7 +535,9 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
 // `noTime`: a date property without time (#327) – a typed time is dropped.
 // "relation": `records` are the ones ">" may link (the server's lookup,
 // lib/capture-fields.ts), `single` when it takes one record only.
-export type CaptureProperty = { id: string; name: string; type: string; options?: string[]; due?: boolean; noTime?: boolean; records?: CaptureRecord[]; single?: boolean };
+// `end` (#834): on a date property, the id of its end date property (the
+// endDateField of a calendar or timeline view starting at it).
+export type CaptureProperty = { id: string; name: string; type: string; options?: string[]; due?: boolean; noTime?: boolean; end?: string; records?: CaptureRecord[]; single?: boolean };
 export type CaptureMember = { id: string; name: string; email: string };
 export type CaptureChip = CaptureToken & {
   // The property it fills; null when the target has none for it (the text
@@ -448,6 +586,19 @@ function dueProperty(properties: CaptureProperty[]) {
   if (dates.some((f) => f.due !== undefined)) return dates.find((f) => f.due);
   return guessDueField(dates) || dates[0];
 }
+// The end of a start date property (#834): the one a view pairs with it
+// (`end`, set by the server), else the only other date property named like
+// an end ("Ende", "End date", "bis", "Date de fin", "until"); never one
+// without time.
+const END_NAME = /(^|\s)(end|ende|ends|enddatum|endzeit|end date|end time|bis|until|fin|date de fin|heure de fin)(\s|$)/;
+export function endProperty(properties: CaptureProperty[], start: CaptureProperty) {
+  const dates = properties.filter((f) => f.type === "date" && f.id !== start.id);
+  const end = start.end ? dates.find((f) => f.id === start.end) : (() => {
+    const named = dates.filter((f) => END_NAME.test(norm(f.name)));
+    return named.length === 1 ? named[0] : undefined;
+  })();
+  return end && !end.noTime ? end : undefined;
+}
 function personProperty(properties: CaptureProperty[]) {
   const people = properties.filter((f) => f.type === "person");
   return people.find((f) => /zuständig|zustaendig|verantwortlich|assignee|assigned|owner|responsable|assigné|assigne/i.test(f.name)) || people[0];
@@ -485,9 +636,17 @@ export function findMember(members: CaptureMember[], word: string) {
 export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], members: CaptureMember[], options: { task?: boolean } = {}): CaptureChip[] {
   const chips: CaptureChip[] = [];
   const used = new Set<string>();
-  for (const token of list) {
+  // The end after the start, wherever it stands in the text ("for 2h tomorrow 3pm").
+  for (const token of [...list.filter((t) => t.kind !== "end"), ...list.filter((t) => t.kind === "end")]) {
     let chip: CaptureChip = { ...token, field: null, cell: null, label: token.raw };
-    if (token.kind === "date") {
+    if (token.kind === "end") {
+      // Only next to a start that went into a date property with its time.
+      const value = token.value as { date: string; time: string };
+      const startChip = chips.find((c) => c.kind === "date" && c.field && typeof c.cell === "string" && c.cell.includes("T"));
+      const startField = startChip && properties.find((p) => p.id === startChip.field!.id);
+      const f = startField && endProperty(properties, startField);
+      if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: `${value.date}T${value.time}`, label: `${value.date}T${value.time}` };
+    } else if (token.kind === "date") {
       const value = token.value as { date: string; time?: string };
       const f = dueProperty(properties);
       const cell = value.time && !f?.noTime ? `${value.date}T${value.time}` : value.date;
@@ -520,7 +679,7 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
     if (chip.field && !gathers) used.add(chip.field.id);
     chips.push(chip);
   }
-  return chips;
+  return chips.sort((a, b) => a.start - b.start);
 }
 
 // The cells for the record: dates, people and priority as one value, tags

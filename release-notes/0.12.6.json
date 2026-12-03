@@ -139,6 +139,13 @@
       "issues": [
         830
       ]
+    },
+    {
+      "de": "Ende und Dauer beim schnellen Erfassen: „morgen 15:00-15:30“, „von 15 bis 16 Uhr“, „15 Uhr für 2 Std.“ oder „15:00 for 30m“ setzen neben dem Start das Ende – ins Enddatum der Kalender- oder Timeline-Ansicht. So blockst du Zeit in einem Kalender, der mit der Datenbank synchronisiert ist.",
+      "en": "End times and durations in quick capture: “tomorrow 15:00-15:30”, “from 3pm to 4pm”, “15:00 for 30m” or “pendant 1h” set the end next to the start – in the end date of the calendar or timeline view. Time-block a calendar synced to the database without opening Flowplan.",
+      "issues": [
+        834
+      ]
     }
   ],
   "improvements": [

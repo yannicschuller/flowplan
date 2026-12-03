@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellsOf, findMember, mapTokens, parseCapture, relationQueries, stripChips, tokens, type CaptureProperty } from "../lib/capture-parse";
+import { cellsOf, endProperty, findMember, mapTokens, parseCapture, relationQueries, stripChips, tokens, type CaptureProperty } from "../lib/capture-parse";
 
 // Monday, 26 October 2026.
 const today = "2026-10-26";
@@ -219,4 +219,118 @@ test("relationQueries: what the server looks up, per >", () => {
   assert.deepEqual(relationQueries("Production day >Projekt: 094 - Højkant"), ["projekt", "094"]);
   assert.deepEqual(relationQueries("a >Højkant b >- Nordlys"), ["hojkant", "nordlys"]);
   assert.deepEqual(relationQueries("a > b, x->y, #tag @anna"), []);
+});
+
+// ---- End times and durations (#834) ----
+
+const ends = (text: string, locale = "de") =>
+  tokens(text, { today, locale })
+    .filter((t) => t.kind === "date" || t.kind === "end")
+    .map((t) => [t.kind, t.raw, t.value]);
+const endOf = (text: string, locale = "de") => ends(text, locale).find(([kind]) => kind === "end")?.slice(1);
+const startOf = (text: string, locale = "de") => ends(text, locale).find(([kind]) => kind === "date")?.slice(1);
+
+test("time ranges in German, English and French: the start is the date's time, the end its own token", () => {
+  assert.deepEqual(ends("Meeting morgen 15:00-15:30"), [
+    ["date", "morgen 15:00", { date: "2026-10-27", time: "15:00" }],
+    ["end", "-15:30", { date: "2026-10-27", time: "15:30" }],
+  ]);
+  assert.deepEqual(endOf("Meeting 15.00-15.30"), ["-15.30", { date: today, time: "15:30" }]);
+  assert.deepEqual(endOf("Meeting 15.00 - 15.30"), ["- 15.30", { date: today, time: "15:30" }]);
+  assert.deepEqual(endOf("Meeting morgen 15–16 Uhr"), ["–16 Uhr", { date: "2026-10-27", time: "16:00" }]);
+  assert.deepEqual(startOf("Meeting morgen von 15 bis 16 Uhr"), ["morgen von 15", { date: "2026-10-27", time: "15:00" }]);
+  assert.deepEqual(endOf("Meeting morgen von 15 bis 16 Uhr"), ["bis 16 Uhr", { date: "2026-10-27", time: "16:00" }]);
+  assert.deepEqual(endOf("Termin um 15:00 bis 16:30"), ["bis 16:30", { date: today, time: "16:30" }]);
+  assert.deepEqual(startOf("call from 3pm to 4:30pm", "en"), ["from 3pm", { date: today, time: "15:00" }]);
+  assert.deepEqual(endOf("call from 3pm to 4:30pm", "en"), ["to 4:30pm", { date: today, time: "16:30" }]);
+  assert.deepEqual(endOf("call tomorrow 3-4pm", "en"), ["-4pm", { date: "2026-10-27", time: "16:00" }]);
+  assert.deepEqual(startOf("call 11-1pm", "en"), ["11", { date: today, time: "11:00" }], "11 in the morning to 1pm");
+  assert.deepEqual(endOf("réunion demain de 15h à 16h", "fr"), ["à 16h", { date: "2026-10-27", time: "16:00" }]);
+  assert.deepEqual(endOf("réunion demain 15h-16h30", "fr"), ["-16h30", { date: "2026-10-27", time: "16:30" }]);
+  // A day after the range goes with the end's chip.
+  assert.deepEqual(ends("call from 3pm to 4pm tomorrow", "en"), [
+    ["date", "from 3pm", { date: "2026-10-27", time: "15:00" }],
+    ["end", "to 4pm tomorrow", { date: "2026-10-27", time: "16:00" }],
+  ]);
+});
+
+test("durations with a start time: for, für, pendant, in brackets", () => {
+  assert.deepEqual(ends("This is a meeting tomorrow 15:00 for 5h", "en"), [
+    ["date", "tomorrow 15:00", { date: "2026-10-27", time: "15:00" }],
+    ["end", "for 5h", { date: "2026-10-27", time: "20:00" }],
+  ]);
+  assert.deepEqual(endOf("Meeting 15:00 for 30m", "en"), ["for 30m", { date: today, time: "15:30" }]);
+  assert.deepEqual(endOf("Meeting 15:00 for 1.5h", "en"), ["for 1.5h", { date: today, time: "16:30" }]);
+  assert.deepEqual(endOf("Meeting 15:00 for 1h30", "en"), ["for 1h30", { date: today, time: "16:30" }]);
+  assert.deepEqual(endOf("meeting tomorrow at 3pm for an hour", "en"), ["for an hour", { date: "2026-10-27", time: "16:00" }]);
+  assert.deepEqual(endOf("Termin morgen 15 Uhr für 2 Std."), ["für 2 Std.", { date: "2026-10-27", time: "17:00" }]);
+  assert.deepEqual(endOf("Termin morgen 15 Uhr für 45 Min"), ["für 45 Min", { date: "2026-10-27", time: "15:45" }]);
+  assert.deepEqual(endOf("Termin morgen 10 Uhr für 1,5 Stunden"), ["für 1,5 Stunden", { date: "2026-10-27", time: "11:30" }]);
+  assert.deepEqual(endOf("rdv demain 15h pendant 1h", "fr"), ["pendant 1h", { date: "2026-10-27", time: "16:00" }]);
+  assert.deepEqual(endOf("rdv demain à 9h pendant 30 minutes", "fr"), ["pendant 30 minutes", { date: "2026-10-27", time: "09:30" }]);
+  assert.deepEqual(endOf("Workshop 14:00 (30 min)"), ["(30 min)", { date: today, time: "14:30" }]);
+  // Before the start, too.
+  assert.deepEqual(endOf("for 2h tomorrow 3pm", "en"), ["for 2h", { date: "2026-10-27", time: "17:00" }]);
+});
+
+test("over midnight the end is the next day", () => {
+  assert.deepEqual(ends("Party Freitag 23:00-01:00").at(-1), ["end", "-01:00", { date: "2026-10-31", time: "01:00" }]);
+  assert.deepEqual(ends("late call 23:30 for 2h", "en").at(-1), ["end", "for 2h", { date: "2026-10-27", time: "01:30" }]);
+});
+
+test("no start time: the duration stays text; a bare 2h as before", () => {
+  assert.deepEqual(ends("tomorrow for 2h", "en"), [["date", "tomorrow", { date: "2026-10-27" }]], "a date without a time: no end");
+  assert.deepEqual(ends("Lesen (30 min)"), []);
+  assert.deepEqual(ends("Meeting 2h vorbereiten"), []);
+  assert.deepEqual(ends("Meeting 2-3h vorbereiten"), [], "2-3h is a duration, no range");
+  assert.deepEqual(ends("Réunion de 2h", "fr"), []);
+  assert.deepEqual(ends("demain 15h", "fr"), [["date", "demain 15h", { date: "2026-10-27", time: "15:00" }]]);
+  assert.deepEqual(ends("Meeting morgen 2h"), [["date", "morgen 2h", { date: "2026-10-27", time: "02:00" }]], "a weak time next to a date");
+  for (const text of ["Score 3-2", "10.12-12.12", "Seite 1.5-2h", "for 2 more days", "Kapitel 5-7"]) assert.deepEqual(ends(text, "en"), [], text);
+});
+
+test("the end goes into the start's end property; without one it stays text", () => {
+  const calendar: CaptureProperty[] = [
+    { id: "title", name: "Name", type: "text" } as CaptureProperty,
+    { id: "start", name: "Start", type: "date", due: true, end: "stop" },
+    { id: "stop", name: "Stop", type: "date", due: false },
+    { id: "other", name: "Ende", type: "date", due: false },
+  ];
+  const text = "This is a meeting tomorrow 15:00 for 5h";
+  const parsed = parseCapture(text, { today, locale: "en", properties: calendar, members });
+  assert.equal(parsed.title, "This is a meeting");
+  assert.deepEqual(parsed.cells, { start: "2026-10-27T15:00", stop: "2026-10-27T20:00" });
+  assert.deepEqual(
+    parsed.chips.map((c) => [c.kind, c.field?.name, c.label]),
+    [
+      ["date", "Start", "2026-10-27T15:00"],
+      ["end", "Stop", "2026-10-27T20:00"],
+    ],
+  );
+  // Removed: the end stays text, the start keeps its time.
+  const kept = parseCapture(text, { today, locale: "en", properties: calendar, members, literal: [parsed.chips[1].id] });
+  assert.equal(kept.title, "This is a meeting for 5h");
+  assert.deepEqual(kept.cells, { start: "2026-10-27T15:00" });
+  // No view pairs them: the only date property named like an end.
+  const named = calendar.map((p) => ({ ...p, end: undefined }));
+  assert.equal(endProperty(named, named[1])?.id, "other");
+  assert.deepEqual(parseCapture("Meeting 15:00-16:00", { today, properties: named, members }).cells, { start: `${today}T15:00`, other: `${today}T16:00` });
+  // Two named like an end, or none: the end stays text.
+  const two = [...named, { id: "fin", name: "Date de fin", type: "date", due: false }];
+  assert.equal(endProperty(two, two[1]), undefined);
+  const none = parseCapture("Meeting 15:00-16:00", { today, properties, members });
+  assert.equal(none.title, "Meeting -16:00");
+  assert.deepEqual(none.cells, { due: `${today}T15:00` });
+  assert.deepEqual(
+    none.chips.map((c) => [c.kind, !!c.field]),
+    [
+      ["date", true],
+      ["end", false],
+    ],
+  );
+  // A start property without time: no end either.
+  const noTime = calendar.map((p) => (p.id === "start" ? { ...p, noTime: true } : p));
+  assert.deepEqual(parseCapture("Meeting morgen 15:00 for 1h", { today, locale: "en", properties: noTime, members }).cells, { start: "2026-10-27" });
+  // A page or the journal: the task's day; the end stays text.
+  assert.equal(parseCapture("Call 15:00 for 1h", { today, locale: "en", properties: [], members, task: true }).title, "Call for 1h");
 });
