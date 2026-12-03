@@ -6,8 +6,13 @@
    No style attributes (CSP): sizes come from SVG attributes, <progress>
    and classes. */
 
+/* Wide screens (#824): the screen grows up to 1760 px and starts right
+   next to the workspace sidebar instead of sitting centred between wide
+   gaps; the start page's tiles, the monitoring charts and the admin tables
+   use the width, forms and explanations keep a readable one (below). */
 .sv {
-  max-width: 1360px;
+  max-width: 1760px;
+  margin-inline: 0;
 }
 .sv-layout {
   display: grid;
@@ -58,16 +63,26 @@
   padding: 4px 10px;
   font-size: var(--text-md);
 }
+/* The card keeps its rounded corners and clips (#825, as #205): the list
+   scrolls in .sv-side-scroll, so a classic scrollbar (Chromium on Windows,
+   Linux) runs inside the rounded border instead of painting a square over
+   the top and bottom right corners of a card that scrolls itself. */
 .sv-side {
   grid-area: side;
   position: sticky;
   top: 12px;
+  display: flex;
+  flex-direction: column;
   max-height: calc(100vh - 90px);
-  overflow-y: auto;
-  padding: 10px;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--bg);
+}
+.sv-side-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
 }
 .sv-side-search.settings-search {
   min-height: 36px;
@@ -148,19 +163,24 @@
 .sv-side-group .sv-side-list[hidden] {
   display: none;
 }
-/* "Alle aufklappen" / "Alle zuklappen" above the groups, to the right. */
-.sv-side-folds {
+/* "Alle aufklappen" / "Alle zuklappen" (#826): an icon button on the right
+   of the "Übersicht" line; its name is in aria-label and title. */
+.sv-side-home li {
   display: flex;
-  justify-content: flex-end;
-  margin: 4px 0 -4px;
+  align-items: center;
+  gap: 4px;
+}
+.sv-side-home a {
+  flex: 1;
+  min-width: 0;
 }
 .sv-side-fold-all {
-  min-height: 28px;
-  gap: 5px;
-  padding: 3px 8px;
-  border-radius: 7px;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
   color: var(--secondary);
-  font-size: var(--text-sm-plus);
 }
 .sv-side-fold-all:hover {
   color: var(--text);
@@ -247,6 +267,41 @@
 }
 .sv-main .settings-detail-layout {
   grid-template-columns: minmax(0, 1fr);
+}
+/* A readable width on wide screens (#824). A section of forms keeps it as a
+   whole (head, notices, cards), so its rows don't stretch label and switch
+   apart; the sections that are mostly tables, lists and charts take the
+   column's width, and only their cards of plain settings keep the
+   readable one. The start page's tiles use the width; its line of
+   explanation doesn't. */
+.sv {
+  --sv-readable: 880px;
+}
+.sv-main .settings-home-head p,
+.sv-main .settings-detail-head p {
+  max-width: 760px;
+}
+.sv-main .settings-detail-main {
+  max-width: var(--sv-readable);
+}
+.sv[data-area="admin"] .settings-detail:is(
+    [data-detail="users"],
+    [data-detail="workspaces"],
+    [data-detail="limits"],
+    [data-detail="push"],
+    [data-detail="ai"],
+    [data-detail="threats"],
+    [data-detail="reports"],
+    [data-detail="audit"],
+    [data-detail="monitoring"]
+  )
+  .settings-detail-main {
+  max-width: none;
+}
+.sv[data-area="admin"]
+  .settings-detail-main
+  .setting-group:not(.mon-card):not(:has(table, .responsive-table, .data-table-scroll, .admin-list-card, .content-report-list, .sparkline)) {
+  max-width: var(--sv-readable);
 }
 /* The search results show their place under the title. */
 .sv-side-list a .sv-side-text small.sv-side-place {
@@ -1302,8 +1357,17 @@
   .sv-layout[data-home="false"] > .sv-side {
     display: none;
   }
+  /* The start page is above the list: no "Übersicht", but the button
+     that folds every group stays, on the right (#826). */
   .sv-side-home {
+    margin: 8px 0 -6px;
+  }
+  .sv-side-home:not(:has(.sv-side-fold-all)),
+  .sv-side-home a {
     display: none;
+  }
+  .sv-side-home li {
+    justify-content: flex-end;
   }
   .sv-scope.small {
     overflow-x: auto;
@@ -1312,12 +1376,16 @@
     flex: 0 0 auto;
   }
   .sv-side {
+    display: block;
     position: static;
     max-height: none;
     overflow: visible;
-    padding: 0;
     border: 0;
     background: none;
+  }
+  .sv-side-scroll {
+    overflow: visible;
+    padding: 0;
   }
   .sv-side-search.settings-search {
     min-height: 44px;
@@ -1337,13 +1405,9 @@
     min-height: 44px;
     padding: 6px 4px;
   }
-  .sv-side-folds {
-    margin: 8px 0 -6px;
-  }
   .sv-side-fold-all {
-    min-height: 44px;
-    padding: 6px 4px;
-    font-size: var(--text-md);
+    width: 44px;
+    height: 44px;
   }
   .sv-side-scope {
     margin-top: 22px;

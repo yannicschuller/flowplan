@@ -62,7 +62,7 @@ export function SettingsNav({
   const t = useT();
   const [query, setQuery] = useState("");
   const results = useMemo(() => (searchOn && query.trim() ? searchSettings(searchable, query, tx) : null), [searchOn, query, searchable, tx]);
-  const nav = useRef<HTMLElement>(null);
+  const nav = useRef<HTMLDivElement>(null);
   // The current section stays in sight in a long sidebar.
   useEffect(() => {
     const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -90,109 +90,115 @@ export function SettingsNav({
   const currentKey = current ? navGroupKey({ area: current.area, id: current.group }) : null;
   const shown = groups.filter((g) => sections.some((s) => s.group === g.id && s.area === g.area));
   const allOpen = allGroupsOpen(folds, shown, currentKey);
+  const foldAllLabel = allOpen ? t("Alle zuklappen", "Collapse all") : t("Alle aufklappen", "Expand all");
   let instanceHeading = false;
   return (
-    <nav ref={nav} className="sv-side" aria-label={t("Bereiche der Einstellungen", "Settings sections")} data-search={searchOn ? "true" : "false"}>
-      {searchOn && (
-        <div className="settings-search sv-side-search" role="search">
-          <MagnifyingGlass size={16} aria-hidden />
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
-        </div>
-      )}
-      {results ? (
-        <ul className="sv-side-list">
-          {results.length === 0 && <li className="sv-side-empty">{t("Nichts gefunden.", "Nothing found.")}</li>}
-          {results.map((r, i) => (
-            <li key={`${r.section.area}-${r.section.id}-${i}`}>
-              <a href={settingsHash({ area: r.section.area, section: r.section.id, anchor: r.anchor })} onClick={() => setQuery("")}>
-                <r.section.Icon size={17} aria-hidden />
-                <span className="sv-side-text">
-                  <span>{r.entry ? tx(r.entry.title) : tx(r.section.title)}</span>
-                  <small className="sv-side-place">
-                    {r.section.area === "admin" ? `${t("Instanz", "Instance")} › ` : ""}
-                    {r.entry ? tx(r.section.title) : tx(r.section.description)}
-                  </small>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <>
-          <ul className="sv-side-list sv-side-home">
-            <li>
-              <a href={settingsHash({ area: "settings" })} aria-current={home ? "page" : undefined}>
-                <SquaresFour size={17} aria-hidden />
-                <span className="sv-side-text">
-                  <span>{t("Übersicht", "Overview")}</span>
-                </span>
-              </a>
-            </li>
+    <nav className="sv-side" aria-label={t("Bereiche der Einstellungen", "Settings sections")} data-search={searchOn ? "true" : "false"}>
+      {/* The card keeps its rounded corners and clips; the list scrolls in
+          here, so a classic scrollbar runs inside the rounded border
+          instead of squaring off its right corners (#825, as #205). */}
+      <div ref={nav} className="sv-side-scroll">
+        {searchOn && (
+          <div className="settings-search sv-side-search" role="search">
+            <MagnifyingGlass size={16} aria-hidden />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
+          </div>
+        )}
+        {results ? (
+          <ul className="sv-side-list">
+            {results.length === 0 && <li className="sv-side-empty">{t("Nichts gefunden.", "Nothing found.")}</li>}
+            {results.map((r, i) => (
+              <li key={`${r.section.area}-${r.section.id}-${i}`}>
+                <a href={settingsHash({ area: r.section.area, section: r.section.id, anchor: r.anchor })} onClick={() => setQuery("")}>
+                  <r.section.Icon size={17} aria-hidden />
+                  <span className="sv-side-text">
+                    <span>{r.entry ? tx(r.entry.title) : tx(r.section.title)}</span>
+                    <small className="sv-side-place">
+                      {r.section.area === "admin" ? `${t("Instanz", "Instance")} › ` : ""}
+                      {r.entry ? tx(r.section.title) : tx(r.section.description)}
+                    </small>
+                  </span>
+                </a>
+              </li>
+            ))}
           </ul>
-          {shown.length > 1 && (
-            <div className="sv-side-folds">
-              <button type="button" className="sv-side-fold-all" onClick={() => change(setAllGroups(folds, shown, !allOpen))}>
-                {allOpen ? <ArrowsInLineVertical size={15} aria-hidden /> : <ArrowsOutLineVertical size={15} aria-hidden />}
-                {allOpen ? t("Alle zuklappen", "Collapse all") : t("Alle aufklappen", "Expand all")}
-              </button>
-            </div>
-          )}
-          {shown.map((g) => {
-            const items = sections.filter((s) => s.group === g.id && s.area === g.area);
-            const key = navGroupKey(g);
-            const open = isGroupOpen(folds, g, currentKey);
-            const locked = key === currentKey;
-            const showInstance = g.area === "admin" && !instanceHeading;
-            if (showInstance) instanceHeading = true;
-            return (
-              <div key={key} className="sv-side-group" data-area={g.area} data-open={open ? "true" : "false"}>
-                {showInstance && (
-                  <h2 className="sv-side-scope" id="settings-nav-instance">
-                    <ShieldCheck size={14} aria-hidden />
-                    {t("Instanz", "Instance")}
-                    <span>{t("nur für Admins", "admins only")}</span>
-                  </h2>
-                )}
-                <h3 id={`settings-nav-${key}`}>
-                  <button
-                    type="button"
-                    className="sv-side-fold"
-                    aria-expanded={open}
-                    aria-controls={`settings-nav-list-${key}`}
-                    disabled={locked}
-                    title={locked ? t("Der geöffnete Bereich bleibt sichtbar.", "The open section stays visible.") : undefined}
-                    onClick={() => change(setGroupOpen(folds, g, !open))}
-                  >
-                    <span>{groupName(g)}</span>
-                    <CaretDown size={14} className="sv-side-fold-caret" aria-hidden />
+        ) : (
+          <>
+            {/* "Übersicht" and, on its right, one icon button that folds or
+                unfolds every group (#826); phones hide the link (the start
+                page is above the list) and keep the button. */}
+            <ul className="sv-side-list sv-side-home">
+              <li>
+                <a href={settingsHash({ area: "settings" })} aria-current={home ? "page" : undefined}>
+                  <SquaresFour size={17} aria-hidden />
+                  <span className="sv-side-text">
+                    <span>{t("Übersicht", "Overview")}</span>
+                  </span>
+                </a>
+                {shown.length > 1 && (
+                  <button type="button" className="sv-side-fold-all" aria-label={foldAllLabel} title={foldAllLabel} onClick={() => change(setAllGroups(folds, shown, !allOpen))}>
+                    {allOpen ? <ArrowsInLineVertical size={16} aria-hidden /> : <ArrowsOutLineVertical size={16} aria-hidden />}
                   </button>
-                </h3>
-                <ul id={`settings-nav-list-${key}`} className="sv-side-list" aria-labelledby={`settings-nav-${key}`} hidden={!open}>
-                  {items.map((s) => {
-                    const summary = summaryOf(s);
-                    return (
-                      <li key={`${s.area}-${s.id}`}>
-                        <a href={settingsHash({ area: s.area, section: s.id })} data-section={s.id} data-area={s.area} aria-current={current && current.id === s.id && current.area === s.area ? "page" : undefined}>
-                          <s.Icon size={17} aria-hidden />
-                          <span className="sv-side-text">
-                            <span>{tx(s.title)}</span>
-                            <small>{summary?.line || tx(s.description)}</small>
-                          </span>
-                          {summary?.badge && summary.tone && summary.tone !== "off" && summary.tone !== "info" && (
-                            <span className={`sv-side-dot tone-${summary.tone}`} role="img" aria-label={summary.badge} />
-                          )}
-                          <MiniVisual summary={summary} />
-                          <CaretRight size={14} className="sv-side-caret" aria-hidden />
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </>
-      )}
+                )}
+              </li>
+            </ul>
+            {shown.map((g) => {
+              const items = sections.filter((s) => s.group === g.id && s.area === g.area);
+              const key = navGroupKey(g);
+              const open = isGroupOpen(folds, g, currentKey);
+              const locked = key === currentKey;
+              const showInstance = g.area === "admin" && !instanceHeading;
+              if (showInstance) instanceHeading = true;
+              return (
+                <div key={key} className="sv-side-group" data-area={g.area} data-open={open ? "true" : "false"}>
+                  {showInstance && (
+                    <h2 className="sv-side-scope" id="settings-nav-instance">
+                      <ShieldCheck size={14} aria-hidden />
+                      {t("Instanz", "Instance")}
+                      <span>{t("nur für Admins", "admins only")}</span>
+                    </h2>
+                  )}
+                  <h3 id={`settings-nav-${key}`}>
+                    <button
+                      type="button"
+                      className="sv-side-fold"
+                      aria-expanded={open}
+                      aria-controls={`settings-nav-list-${key}`}
+                      disabled={locked}
+                      title={locked ? t("Der geöffnete Bereich bleibt sichtbar.", "The open section stays visible.") : undefined}
+                      onClick={() => change(setGroupOpen(folds, g, !open))}
+                    >
+                      <span>{groupName(g)}</span>
+                      <CaretDown size={14} className="sv-side-fold-caret" aria-hidden />
+                    </button>
+                  </h3>
+                  <ul id={`settings-nav-list-${key}`} className="sv-side-list" aria-labelledby={`settings-nav-${key}`} hidden={!open}>
+                    {items.map((s) => {
+                      const summary = summaryOf(s);
+                      return (
+                        <li key={`${s.area}-${s.id}`}>
+                          <a href={settingsHash({ area: s.area, section: s.id })} data-section={s.id} data-area={s.area} aria-current={current && current.id === s.id && current.area === s.area ? "page" : undefined}>
+                            <s.Icon size={17} aria-hidden />
+                            <span className="sv-side-text">
+                              <span>{tx(s.title)}</span>
+                              <small>{summary?.line || tx(s.description)}</small>
+                            </span>
+                            {summary?.badge && summary.tone && summary.tone !== "off" && summary.tone !== "info" && (
+                              <span className={`sv-side-dot tone-${summary.tone}`} role="img" aria-label={summary.badge} />
+                            )}
+                            <MiniVisual summary={summary} />
+                            <CaretRight size={14} className="sv-side-caret" aria-hidden />
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
     </nav>
   );
 }
