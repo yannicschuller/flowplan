@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { formProof } from "./form-proof";
 
 test("public forms accept file uploads, enforce limits and ignore injected file references", async ({
   page,
@@ -102,7 +103,7 @@ test("public forms accept file uploads, enforce limits and ignore injected file 
   // Injected references and oversized uploads are rejected or dropped.
   const injected = await visitor.request.post(`${origin}/api/forms/${token}`, {
     headers: { origin },
-    data: { cells: { title: "Mallory", cv: urls } },
+    data: { cells: { title: "Mallory", cv: urls }, proof: await formProof(visitor.request, origin, token) },
   });
   expect(injected.ok()).toBe(true);
   const mallory = (await read()).rows.find(

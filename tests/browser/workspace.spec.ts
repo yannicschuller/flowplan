@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { openShare } from "./page-top-bar";
+import { formProof } from "./form-proof";
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
 // when it is left empty).
@@ -127,9 +128,10 @@ test("public forms store submissions, search finds content and admin is protecte
     anonymous: true,
   });
   const data = await (await request.get(`/api/pages/${page.id}`)).json();
+  // An anonymous form takes answers with a solved proof-of-work (#847).
   const result = await request.post(`/api/forms/${data.form.token}`, {
     headers: { origin },
-    data: { cells: { title: "UniqueFormSubmission", priority: "Hoch" } },
+    data: { cells: { title: "UniqueFormSubmission", priority: "Hoch" }, proof: await formProof(request, origin, data.form.token) },
   });
   expect(result.ok()).toBe(true);
   const rows = await (await request.get(`/api/pages/${page.id}`)).json();
@@ -781,7 +783,7 @@ test("form designer publishes required questions and custom confirmation", async
     (
       await visitor.request.post(`${origin}/api/forms/${data.form.token}`, {
         headers: { origin },
-        data: { cells: { priority: "Hoch" } },
+        data: { cells: { priority: "Hoch" }, proof: await formProof(visitor.request, origin, data.form.token) },
       })
     ).status(),
   ).toBe(400);

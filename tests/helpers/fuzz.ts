@@ -1172,7 +1172,10 @@ export async function fuzzForms(world: World, options: { seed: number; count: nu
     ],
     views: current.views,
   });
-  await api.command(owner, { action: "form.update", pageId: formPage, enabled: true, internal: false, anonymous: true });
+  // Anonymous answers need a solved proof-of-work (#847); the hourly limit
+  // at its maximum, so the run does not reach it.
+  await api.command(owner, { action: "form.update", pageId: formPage, enabled: true, internal: false, anonymous: true, config: { answerLimits: { perSender: 5, perHour: 1000 } } });
+  const { solvedProof } = await import("./form-proof");
   const token = (await db.one<{ token: string }>("SELECT token FROM forms WHERE page_id=?", formPage))!.token;
   const route = await import("../../app/api/forms/[token]/handler");
   const reporter = new Reporter(options.log);
@@ -1181,7 +1184,10 @@ export async function fuzzForms(world: World, options: { seed: number; count: nu
   const records = async () => (await db.one<{ n: number }>("SELECT COUNT(*) n FROM rows WHERE page_id=?", formPage))!.n;
   for (let i = 0; i < options.count; i++) {
     const cells: Entry[] = ["title", "num", "sel", "due", "done", "mail", "att", "nope", "__proto__"].filter(() => r.chance(0.5)).map((f) => [f, r.chance(0.05) ? nested(r.pick([1000, 5000, 20000]), r.pick(["array", "object", "mixed"] as const)) : r.chance(0.6) ? gen.any(2) : gen.stringText()] as Entry);
-    let payload = objectText([["cells", r.chance(0.9) ? objectText(cells) : gen.any(2)], ...(r.chance(0.1) ? [[r.pick(PROTO_KEYS), gen.object(1)] as Entry] : [])]);
+    // A valid proof in a quarter of the answers (solving takes a while),
+    // otherwise none or a made-up one.
+    const proof: Entry[] = r.chance(0.25) ? [["proof", JSON.stringify(await solvedProof(token))]] : r.chance(0.3) ? [["proof", r.chance(0.5) ? gen.any(2) : JSON.stringify({ challenge: gen.stringText(), nonce: "0" })]] : [];
+    let payload = objectText([["cells", r.chance(0.9) ? objectText(cells) : gen.any(2)], ...proof, ...(r.chance(0.1) ? [[r.pick(PROTO_KEYS), gen.object(1)] as Entry] : [])]);
     if (r.chance(0.05)) payload = r.pick(["{", "[]", "null", "1e400", '{"cells":', ""]);
     const multipartBody = r.chance(0.35);
     let body: Buffer, contentType: string | null;

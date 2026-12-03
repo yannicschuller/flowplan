@@ -55,6 +55,7 @@ import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
 import * as filesIdSheet from "../files/[id]/sheet/handler";
 import * as formsTokenFontsFontId from "../forms/[token]/fonts/[fontId]/handler";
 import * as formsToken from "../forms/[token]/handler";
+import * as formsTokenChallenge from "../forms/[token]/challenge/handler";
 import * as formsTokenSuggestions from "../forms/[token]/suggestions/handler";
 import * as gitToken from "../git/[token]/handler";
 import * as healthLive from "../health/live/handler";
@@ -149,6 +150,7 @@ const routes = apiRoutes([
   ["files/[id]/sheet", filesIdSheet],
   ["forms/[token]/fonts/[fontId]", formsTokenFontsFontId],
   ["forms/[token]", formsToken],
+  ["forms/[token]/challenge", formsTokenChallenge],
   ["forms/[token]/suggestions", formsTokenSuggestions],
   ["git/[token]", gitToken],
   ["health/live", healthLive],

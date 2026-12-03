@@ -87,6 +87,15 @@ export const formConfigSchema = z.object({
     .transform((lists) => Object.fromEntries(Object.entries(lists).filter(([, list]) => list.length)))
     .default({}),
   ...formFollowUpSchema.shape,
+  // Limits of anonymous public forms (#847, lib/form-protection.ts):
+  // answers per sender (keyed address) and ten minutes, answers per hour
+  // for the whole form. Other forms keep 1000 per hour.
+  answerLimits: z
+    .object({
+      perSender: z.number().int().min(1).max(100).default(5),
+      perHour: z.number().int().min(1).max(1000).default(200),
+    })
+    .default({ perSender: 5, perHour: 200 }),
   // Survey mode (lib/survey.ts): question types, pages, conditions …
   survey: surveySchema.optional(),
 });

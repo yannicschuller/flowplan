@@ -1,12 +1,13 @@
 "use client";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { formSuggestSource } from "./form-suggest-input";
 import { api } from "./ui";
 import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
 import { FormFlow, FormThanks, useFormDraft } from "./form-flow";
+import { FormHoneypot, useFormProof } from "./form-proof";
 import { formRedirect, formSuggestionsAllowed, localizedFormTexts, type FormConfig } from "@/lib/form-settings";
 import type { Field } from "@/lib/types";
 export default function FormClient({
@@ -45,16 +46,28 @@ export default function FormClient({
     () => (formSuggestionsAllowed({ internal, anonymous }) && Object.keys(config.suggestions || {}).length ? formSuggestSource(token) : undefined),
     [internal, anonymous, config.suggestions, token],
   );
+  // Anonymous public forms (#847): a proof-of-work solved in the
+  // background and a honeypot field go with each answer.
+  const guarded = anonymous && !internal;
+  const spam = useFormProof(token, guarded && !closed);
+  const honeypot = useRef<HTMLInputElement>(null);
   // Sends the answers (with files as multipart) and returns the reply.
   const send = async (answers: Record<string, unknown>) => {
+    const proof = guarded ? await spam.proof() : null;
+    const extra = guarded ? { proof: proof ?? undefined, honeypot: honeypot.current?.value || "" } : {};
     const files = Object.entries(answers).filter(([, v]) => Array.isArray(v) && v.some((x) => x instanceof File));
-    if (!files.length) return api<{ ticket?: string; mailed?: boolean }>(`/api/forms/${token}`, { cells: answers });
+    if (!files.length) {
+      const result = await api<{ ticket?: string; mailed?: boolean }>(`/api/forms/${token}`, { cells: answers, ...extra });
+      if (result) spam.done(proof);
+      return result;
+    }
     const body = new FormData();
-    body.set("payload", JSON.stringify({ cells: Object.fromEntries(Object.entries(answers).filter(([key]) => !files.some(([id]) => id === key))) }));
+    body.set("payload", JSON.stringify({ cells: Object.fromEntries(Object.entries(answers).filter(([key]) => !files.some(([id]) => id === key))), ...extra }));
     for (const [key, list] of files) for (const file of list as File[]) body.append(`file:${key}`, file);
     const response = await fetch(`/api/forms/${token}`, { method: "POST", body });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(serverMessage(data.error) || t("Antwort konnte nicht gespeichert werden.", "The answer could not be saved."));
+    spam.done(proof);
     return data as { ticket?: string; mailed?: boolean };
   };
   const submit = async (answers: Record<string, unknown>) => {
@@ -102,6 +115,7 @@ export default function FormClient({
                   {config.description && <p className="form-description"><FormText value={config.description} /></p>}
                 </div>
               )}
+              {guarded && <FormHoneypot inputRef={honeypot} />}
               {draft.loaded ? (
                 <SurveyRunner
                   titled
@@ -145,6 +159,7 @@ export default function FormClient({
               : t("Deine Antwort wird deinem angemeldeten Konto zugeordnet.", "Your answer is linked to your signed-in account.")}
           </p>
         </div>
+        {guarded && !done && <FormHoneypot inputRef={honeypot} />}
         {done ? (
           <FormThanks title={texts.successTitle} message={texts.successMessage} fields={fields} values={done} redirect={redirect}>
             {ticketLink}

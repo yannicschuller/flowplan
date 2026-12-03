@@ -548,6 +548,9 @@ export function startOpsWorker() {
         await (await import("./print-snapshots")).sweepPrintSnapshots(now, { orphans: true });
         // Requests for someone after 30 days, with their notifications (#528).
         await (await import("./share-requests")).sweepShareRequests(now);
+        // Spam protection of anonymous forms (#847): used challenges,
+        // senders past their ten minutes, counters past their week.
+        await (await import("./form-protection")).sweepFormProtection(now);
         if (now - (runtime.flowplanOpsSwept ?? 0) >= DAY) {
           await sweepOpsEvents(now);
           // Security events after their retention (lib/security-events.ts).
