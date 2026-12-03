@@ -455,7 +455,7 @@
   color: var(--secondary);
   font-size: var(--text-md);
 }
-.sv-preview-page p a {
+.sv-preview-page p .sv-preview-link {
   color: var(--blue);
   text-decoration: underline;
 }

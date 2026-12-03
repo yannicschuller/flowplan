@@ -99,7 +99,7 @@ export function PagePreview({ small }: { small?: boolean }) {
         </div>
         <p>
           {t("Ziele für das Quartal und was als Nächstes ansteht. ", "Goals for the quarter and what comes next. ")}
-          <a>{t("Kickoff-Notizen", "Kickoff notes")}</a>
+          <span className="sv-preview-link">{t("Kickoff-Notizen", "Kickoff notes")}</span>
         </p>
         <ul>
           <li className="done">
