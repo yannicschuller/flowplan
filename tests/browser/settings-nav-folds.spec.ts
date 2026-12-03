@@ -82,6 +82,21 @@ test("groups fold by their heading, all at once, and stay so after a reload", as
   await page.keyboard.press(" ");
   await expect(toggle(page, "admin-data")).toHaveAttribute("aria-expanded", "false");
 
+  // #826: an icon on the right of the "Übersicht" line (no row of its
+  // own), its name in aria-label and title; phones hide the link (the
+  // start page is above the list) and keep the button.
+  const home = nav(page).locator(".sv-side-home li");
+  const fold = home.getByRole("button", { name: "Alle aufklappen" });
+  await expect(fold).toHaveAttribute("title", "Alle aufklappen");
+  await expect(fold).toHaveText("");
+  if (phone) await expect(home.getByRole("link")).toBeHidden();
+  else {
+    const link = (await home.getByRole("link", { name: "Übersicht" }).boundingBox())!;
+    const button = (await fold.boundingBox())!;
+    expect(button.x).toBeGreaterThan(link.x + link.width - 1);
+    expect(Math.abs(button.y + button.height / 2 - (link.y + link.height / 2))).toBeLessThan(2);
+  }
+
   // Expand all, then collapse all: one button that says what it does.
   const all = nav(page).getByRole("button", { name: "Alle aufklappen" });
   await all.click();
@@ -154,6 +169,10 @@ test("the open section's group can't be folded; search results never fold", asyn
   await expect(toggle(page, "settings-personal")).toHaveAttribute("aria-expanded", "true");
   await expect(toggle(page, "settings-personal")).toBeDisabled();
   await expect(nav(page).locator("a[aria-current='page']")).toHaveAttribute("data-section", "appearance");
+  // #825: the rounded card clips, the list scrolls inside it (a classic
+  // scrollbar stays off the corners).
+  await expect(nav(page)).toHaveCSS("overflow-y", "hidden");
+  await expect(nav(page).locator(".sv-side-scroll")).toHaveCSS("overflow-y", "auto");
   // "Alle zuklappen" folds the others, the open section stays in sight.
   await nav(page).getByRole("button", { name: "Alle aufklappen" }).click();
   await nav(page).getByRole("button", { name: "Alle zuklappen" }).click();
