@@ -17,23 +17,29 @@
 .subspace-row .subspace-lock + .nav-count {
   margin-left: 4px;
 }
-.add-subspace {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 30px;
+/* "Unterbereich hinzufügen": a row like the pages above it – the "+" where
+   their icons are, muted until pointed at. */
+.page-nav.add-subspace {
+  /* A button keeps its content's width: the row's, minus its margins. */
+  width: calc(100% - 17px);
+  justify-content: flex-start;
+  gap: 8px;
   border: 0;
   background: none;
   color: var(--muted);
+  font: inherit;
   font-size: var(--text-sm);
-  text-align: left;
+  text-align: start;
   cursor: pointer;
-  border-radius: 6px;
 }
-.add-subspace:hover {
+.page-nav.add-subspace:hover {
   background: var(--hover);
   color: var(--text);
+}
+/* The fold arrows of the sidebar take the row's own background: no box of
+   their own (a tap left the subtasks' hover box behind on phones). */
+.page-nav > .tree-toggle:hover {
+  background: none;
 }
 
 /* The overview page. */
@@ -432,11 +438,4 @@
   flex: none;
   width: 16px;
   margin: 3px 0 0;
-}
-
-/* Touch screens: the add row is as tall as the other rows of the sidebar. */
-@media (pointer: coarse) {
-  .add-subspace {
-    min-height: 44px;
-  }
 }

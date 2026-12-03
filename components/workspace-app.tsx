@@ -4028,10 +4028,13 @@ export default function WorkspaceApp({
               </JournalTreeItem>
             );
           })}
-        {canCreate && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
-          <button type="button" role="treeitem" aria-selected={false} className="add-subspace" style={{ paddingLeft: 12 + level * 14 }} onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
-            <Plus size={13} aria-hidden />
-            {t("Unterbereich hinzufügen", "Add sub-space")}
+        {/* Only once, at the end of a space: deeper sub-spaces are added
+            from a sub-space's overview ("Unterbereich hinzufügen" there). */}
+        {level === 0 && canCreate && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
+          <button type="button" role="treeitem" aria-selected={false} className="page-nav add-subspace" onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
+            <span className="tree-toggle" aria-hidden="true" />
+            <Plus size={15} aria-hidden />
+            <span>{t("Unterbereich hinzufügen", "Add sub-space")}</span>
           </button>
         )}
       </>
