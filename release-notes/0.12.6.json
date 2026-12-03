@@ -153,6 +153,13 @@
       "issues": [
         831
       ]
+    },
+    {
+      "de": "Feedback im Hilfe-Menü: Das „?“ unten in der Leiste, „Mehr“ auf dem Handy und die Schnellsuche bieten „Fehler melden“ (mit Version, Browser, System, Art der Seite – nichts Persönliches), „Idee vorschlagen“ und „Im Discord fragen“. Admins leiten es auf ein eigenes Formular oder schalten es aus.",
+      "en": "Feedback in the help menu: the “?” at the bottom of the sidebar, “More” on phones and the quick search offer “Report a bug” (with version, browser, system and kind of page – nothing personal), “Suggest an idea” and “Ask in Discord”. Admins send feedback to a form of their own or turn it off.",
+      "issues": [
+        846
+      ]
     }
   ],
   "improvements": [

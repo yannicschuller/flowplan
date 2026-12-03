@@ -31,8 +31,8 @@
 // as "still to enter".
 //
 // Not part of the file: sign-in and SSO (OIDC, LDAP, SCIM), directory group
-// mappings, workspaces and their content (starter space, workspace groups,
-// banners), accounts and anything per person (AI rules of single accounts),
+// mappings, workspaces and their content (starter space, feedback form,
+// workspace groups, banners), accounts and anything per person (AI rules of single accounts),
 // health alerts, push and messengers. Rules in "ai" name directory groups
 // by name ("group"); rules of workspace groups stay with the limits file.
 //
@@ -59,6 +59,7 @@ import { requireAdmin } from "./permissions";
 import type { Identity } from "./types";
 import { instanceSettings, instanceSettingsSchema, saveInstanceSettings, type InstanceSettings } from "./instance-settings";
 import { instanceSettingsChanged } from "./instance-settings-events";
+import { feedbackSettingsInput } from "./feedback-target";
 import { toolbarLayoutSchema } from "./toolbar-layout";
 import { hiddenModulesSchema } from "./feature-modules-schema";
 import { saveWorkflowLimits, storedWorkflowLimits, workflowLimitsSchema } from "./workflows/limits";
@@ -91,8 +92,10 @@ export const SECRET_PATHS = ["instance.sftpBackup.password", "instance.sftpBacku
 export type SecretPath = (typeof SECRET_PATHS)[number];
 
 // Administration's instance settings, without the starter content (a space
-// of a workspace, and who chose it).
-const NOT_IN_FILE = new Set(["starterSpace", "starterBy"]);
+// of a workspace, and who chose it) and the feedback form (a page of a
+// workspace, #846): "feedback" itself is in the file; "form" on an
+// instance without a chosen form is refused.
+const NOT_IN_FILE = new Set(["starterSpace", "starterBy", "feedbackForm"]);
 const AI_SETTING_KEYS = ["enabled", "provider", "access", "guests", "userProviders", "features", "semanticSearch", "device", "tokens", "prices", "currency"] as const;
 // The scopes of rules the file carries (not single accounts).
 const RULE_SCOPES = ["instance", "default", "role", "group"] as const;
@@ -404,7 +407,7 @@ async function applyInstance(user: Identity, file: Obj, now: Obj, errors: Settin
   if (Object.keys(settings).length) {
     const previous = await instanceSettings();
     await step(async () => {
-      const saved = await saveInstanceSettings(settings);
+      const saved = await saveInstanceSettings(await feedbackSettingsInput(user, settings));
       if (real) await instanceSettingsChanged(user, previous, saved);
     }, "instance", errors);
   }

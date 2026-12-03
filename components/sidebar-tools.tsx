@@ -12,7 +12,7 @@
 // lib/sidebar-tools-pref.ts): a right click – on touch screens a long
 // press – on a symbol offers to hide it or to customize the row in
 // Settings.
-import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useRef, useState, type ReactElement, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { EyeSlash, SlidersHorizontal, Toolbox, type Icon } from "@phosphor-icons/react";
 import { Modal } from "./ui";
@@ -29,6 +29,9 @@ export type SidebarTool = {
   selected?: boolean;
   className?: string;
   onSelect: () => void;
+  // A menu the symbol opens instead (the "?": components/help-menu.tsx,
+  // #846), given the symbol's button as its trigger.
+  menu?: (button: ReactElement) => ReactElement;
 };
 
 // The row of symbols (hidden on phones, app/mobile-ux.css). With `onHide`
@@ -117,21 +120,24 @@ export function SidebarToolRow({ tools, onHide, onCustomize }: { tools: SidebarT
   const target = menu ? tools.find((tool) => tool.id === menu.id) : undefined;
   return (
     <div className="sidebar-tools" ref={row}>
-      {tools.map(({ id, label, title, icon: ToolIcon, selected, className, onSelect }) => (
-        <button
-          key={id}
-          data-sidebar-tool={id}
-          aria-label={label}
-          title={title ?? label}
-          // The place shown now, as in the sheet (#698).
-          aria-current={selected ? "page" : undefined}
-          className={[className, selected ? "selected" : ""].filter(Boolean).join(" ") || undefined}
-          onClick={onSelect}
-          {...menuHandlers(id)}
-        >
-          <ToolIcon size={18} />
-        </button>
-      ))}
+      {tools.map(({ id, label, title, icon: ToolIcon, selected, className, onSelect, menu: toolMenu }) => {
+        const button = (
+          <button
+            key={id}
+            data-sidebar-tool={id}
+            aria-label={label}
+            title={title ?? label}
+            // The place shown now, as in the sheet (#698).
+            aria-current={selected ? "page" : undefined}
+            className={[className, selected ? "selected" : ""].filter(Boolean).join(" ") || undefined}
+            onClick={toolMenu ? undefined : onSelect}
+            {...menuHandlers(id)}
+          >
+            <ToolIcon size={18} />
+          </button>
+        );
+        return toolMenu ? <Fragment key={id}>{toolMenu(button)}</Fragment> : button;
+      })}
       {menu && target && (
         <Dropdown.Root open modal={false} onOpenChange={(o) => !o && setMenu(null)}>
           <Dropdown.Trigger asChild>
@@ -187,7 +193,9 @@ export function SidebarToolRow({ tools, onHide, onCustomize }: { tools: SidebarT
 }
 
 // "Mehr" and its sheet (shown on phones only, app/mobile-ux.css).
-export function SidebarMore({ tools }: { tools: SidebarTool[] }) {
+// `after`: more below the places (the Feedback entries, #846), given a
+// function that closes the sheet.
+export function SidebarMore({ tools, after }: { tools: SidebarTool[]; after?: (close: () => void) => ReactNode }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   // A chosen tool takes the focus where it leads (another dialog, a screen
@@ -243,6 +251,10 @@ export function SidebarMore({ tools }: { tools: SidebarTool[] }) {
             </li>
           ))}
         </ul>
+        {after?.(() => {
+          chosen.current = true;
+          setOpen(false);
+        })}
       </Modal>
     </>
   );

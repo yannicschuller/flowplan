@@ -146,6 +146,15 @@ export const instanceSettingsSchema = z.object({
   // (lib/user-limits.ts); admins are exempt.
   publicMinAgeDays: z.number().int().min(0).max(3650).default(0),
   publicDailyLimit: z.number().int().min(0).max(10_000).default(0),
+  // "Feedback geht an" (#846, lib/feedback-target.ts): the Feedback entries
+  // of the help menu lead to the Flowplan project on GitHub, to a form of
+  // this instance (its database page and form view) or nowhere.
+  feedback: z.enum(["github", "form", "off"]).default("github"),
+  feedbackForm: z
+    .object({ pageId: z.string().uuid(), viewId: z.string().regex(/^[\w-]{1,64}$/) })
+    .strict()
+    .nullable()
+    .default(null),
 });
 export type InstanceSettings = z.infer<typeof instanceSettingsSchema>;
 const defaults: InstanceSettings = {
@@ -193,6 +202,8 @@ const defaults: InstanceSettings = {
   contentReportsContact: "",
   publicMinAgeDays: 0,
   publicDailyLimit: 0,
+  feedback: "github",
+  feedbackForm: null,
 };
 // Read on every use: route handlers and pages run as separate module
 // instances, so an in-memory cache would go stale.

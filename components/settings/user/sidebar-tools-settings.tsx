@@ -22,7 +22,7 @@ export function sidebarToolNames(t: Say): Record<SidebarToolId, { label: string;
     graph: { label: t("Graph", "Graph"), icon: Graph },
     trash: { label: t("Papierkorb", "Trash"), icon: Trash },
     settings: { label: t("Einstellungen", "Settings"), icon: GearSix },
-    shortcuts: { label: t("Tastenkürzel", "Keyboard shortcuts"), icon: Question },
+    shortcuts: { label: t("Hilfe & Feedback", "Help & feedback"), icon: Question },
   };
 }
 
