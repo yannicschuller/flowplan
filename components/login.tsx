@@ -404,6 +404,10 @@ export default function Login({
     lastWay,
   );
   const signingIn = mode === "signin" && !restoring;
+  // Signing in (or up) is under way, until the page reloads into the
+  // workspace: the mark flows (#851). Not for sending a reset link or a
+  // confirmation mail again.
+  const entering = busy === "password" || busy === "passkey" || busy === "totp" || busy === "demo" || busy === "register";
   // The form shows by itself when e-mail and password are the main way.
   const formShown = !signingIn || choice.main === "password" || formOpen;
   const openForm = () => {
@@ -609,12 +613,16 @@ export default function Login({
     </div>
   );
   return (
-    <AuthLayout instanceName={instanceName} signedOut>
+    <AuthLayout instanceName={instanceName} signedOut busy={entering}>
       <div className="login-column" data-mode={restoring ? "restore" : mode}>
         <header className="login-head">
           <span className="login-head-mark">
-            <BrandMark size={72} />
+            <BrandMark size={72} animation={entering ? "flow" : undefined} />
           </span>
+          {/* What the flowing mark shows, for screen readers (#851). */}
+          <p className="sr-only" role="status" aria-live="polite">
+            {entering ? (busy === "register" ? t("Konto wird erstellt …", "Creating account …") : t("Anmeldung läuft …", "Signing in …")) : ""}
+          </p>
           <h1>
             {title[0]}
             {title[1] && (

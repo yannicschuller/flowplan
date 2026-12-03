@@ -1,8 +1,19 @@
 /* The quick capture as the start screen of a phone (components/start-capture.tsx,
    lib/start-screen.ts): the whole screen, clear of the system bars. */
 .start-splash {
+  box-sizing: border-box;
   min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
   background: var(--bg);
+  color: var(--muted);
+}
+.start-splash p {
+  margin: 0;
+  font-size: 14px;
 }
 .start-capture {
   box-sizing: border-box;

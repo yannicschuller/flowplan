@@ -20,17 +20,35 @@ import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { shownLook } from "@/lib/workspace-theme";
 import { PersonalFontStyle } from "./personal-font-style";
 import { api, friendlyError, isTransient } from "./ui";
+import { BrandMark } from "./brand-mark";
+import { setMotionPrefLocal } from "@/lib/motion-pref-client";
+import { motionAttribute, motionPrefOf, type MotionPref } from "@/lib/motion-pref";
 
 const loadWorkspace = () => import("./workspace-app");
 const WorkspaceApp = dynamic(loadWorkspace, { ssr: false, loading: () => <StartSplash /> });
 type WorkspaceProps = ComponentProps<typeof import("./workspace-app").default>;
 
-function StartSplash() {
-  return <div className="start-splash" aria-busy="true" />;
+// Until the device has decided and while the workspace's files load: the
+// mark flowing (#851) over the loading text, which is the status. The
+// person's "Animationen" comes with the bootstrap (data-motion: the server
+// renders it here, StartGate sets it on <html> for the loading fallback).
+function StartSplash({ motion }: { motion?: MotionPref }) {
+  const t = useT();
+  return (
+    <div className="start-splash" aria-busy="true" data-motion={motion ? motionAttribute(motionPrefOf(motion)) : undefined}>
+      <BrandMark size={56} animation="flow" />
+      <p role="status" aria-live="polite">
+        {t("Arbeitsbereich wird geladen …", "Loading workspace …")}
+      </p>
+    </div>
+  );
 }
 
 export function StartGate(props: WorkspaceProps) {
   const [mode, setMode] = useState<"pending" | "capture" | "app">("pending");
+  // "Animationen" for the splash while the workspace loads; the workspace
+  // then keeps it (components/workspace-app.tsx).
+  useEffect(() => setMotionPrefLocal(props.initial.motion), [props.initial.motion]);
   useEffect(() => {
     let navigation: string | undefined;
     try {
@@ -65,7 +83,7 @@ export function StartGate(props: WorkspaceProps) {
     };
   }, [mode]);
   if (mode === "app") return <WorkspaceApp {...props} />;
-  if (mode === "pending") return <StartSplash />;
+  if (mode === "pending") return <StartSplash motion={props.initial.motion} />;
   return <StartCapture initial={props.initial} onApp={() => setMode("app")} />;
 }
 
