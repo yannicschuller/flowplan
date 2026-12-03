@@ -410,10 +410,13 @@ test("page changes: content waits 2 minutes, one run per burst and trigger, the 
     const notify = node("notify.person", { to: [owner.id], message: `${title}: {{${trigger.id}.changes}}`, channels: ["inbox"] });
     return (await workflow(title, chain(trigger, notify))).pageId;
   };
+  // The page before the workflows: creating it fires no page.changed of its
+  // own into the burst (on PostgreSQL that event can arrive after the first
+  // call below and make it a content burst).
+  const p = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Notes" })).id as string;
   const titles = await flow("Titles", { what: ["title"] });
   const content = await flow("Content", { what: ["content"] });
   const both = await flow("Both", { what: ["title", "content"] });
-  const p = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Notes" })).id as string;
   const dueOf = async (wf: string) =>
     (await one<{ due_at: number; payload: string }>("SELECT due_at,payload FROM workflow_events WHERE kind='page.changed' AND page_id=? AND dedupe_key LIKE ?", p, `page.changed:${p}:${wf}:%`))!;
   const start = Date.now();
