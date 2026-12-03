@@ -110,6 +110,17 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // choice (#778): measured document 1345.4 KB; document raised to 1349.
 // 2026-12-01: reporting content on public pages and the comments module
 // (#794): measured database 1004.3, workflow 1094.3 KB; both raised by 3 KB.
+// 2026-12-03: the building blocks and the feature assistant (#836-#839) –
+// the cards, the assistant, the setup link dialog and the hint on a hidden
+// block load when shown; what stays in every signed-in page is the
+// blocks' dependency graph and names (lib/feature-block-graph.ts), the
+// three levels instance/workspace/person (lib/feature-levels.ts, the
+// workspace's switches in lib/feature-modules-client.ts), the opening of
+// a #setup link (components/workspace-app.tsx), the new settings search
+// entries and the checks at the new entry points (about 3 KB). Measured
+// document 1378.5, database 1028.0, workflow 1115.9, home 868.6 KB (main:
+// 1375.5, 1024.9, 1112.2, 865.5); these four budgets +3-5 KB, the settings pages
+// stayed within theirs.
 // 2026-12-04: help menu with feedback (#846) on every signed-in page, calendar event text settings (#844), AI title node (#845): document 1373.6, database 1023.8, workflow 1110.8, home 864.7, settings 902.0, settings section 990.5, instance 901.5, monitoring 935.2, push status 910.4 KB.
 // 2026-12-03: image library and cover credits (#831), settings overview cards (#832), capture end times (#834): document 1367.7, database 1016.1, workflow 1102.9, home 858.8, settings 896.1, settings section 984.7, instance 895.6, monitoring 931.1, push status 904.5 KB.
 // 2026-12-03: settings layout (#824–#826), journal sources (#830), workflow wait (#829): monitoring 928.3, push status 901.7, settings 893.2 KB.
@@ -124,7 +135,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 const PAGES = [
   { path: "/login", jsKb: 258 },
   { path: "/register", jsKb: 258 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1376 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1380 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -150,7 +161,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1026 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1030 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -160,12 +171,12 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1113, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1118, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, jsKb: 867, ready: ".home-grid" },
+  { path: "/#home", name: "home", signedIn: true, jsKb: 870, ready: ".home-grid" },
   { path: "/#settings", name: "settings", signedIn: true, jsKb: 904, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
   { path: "/#settings/account", name: "settings section", signedIn: true, jsKb: 993, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former

@@ -1,5 +1,5 @@
 import { FEATURE_MODULES, type FeatureModule } from "./feature-modules";
-import { featureBlock, isFixedBlock, withDependents, type BlockId } from "./feature-blocks";
+import { blockCore, isFixedBlock, withDependents, type BlockId } from "./feature-block-graph";
 
 // One rule for the three levels a building block (lib/feature-blocks.ts,
 // #836) can be switched at – instance → workspace → person – each of which
@@ -58,7 +58,7 @@ export function offReason(resolved: ResolvedLevels, id: BlockId): FeatureLevel |
 // ausgeschaltet"; `lockedBy` says which).
 export type CardState = { id: BlockId; on: boolean; fixed: boolean; lockedBy: Exclude<FeatureLevel, "person"> | null };
 export function cardState(level: FeatureLevel, resolved: ResolvedLevels, id: BlockId): CardState {
-  const fixed = !!featureBlock(id).fixed;
+  const fixed = !!blockCore(id).fixed;
   const reason = offReason(resolved, id);
   const above: FeatureLevel[] = level === "person" ? ["instance", "workspace"] : level === "workspace" ? ["instance"] : [];
   const lockedBy = reason && above.includes(reason) ? (reason as Exclude<FeatureLevel, "person">) : null;

@@ -43,6 +43,7 @@ import {
 } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/lib/admin-summary";
 import { FEATURE_MODULES } from "@/lib/feature-modules";
+import { moduleLabels } from "@/lib/feature-block-texts";
 import { useFeatureModules } from "@/lib/feature-modules-client";
 import { LANGUAGES } from "@/lib/i18n";
 import { aiSummary, storageSummary } from "@/lib/limits-summary";
@@ -58,7 +59,6 @@ import { StatusBadge, type Tone } from "../settings-ui";
 import { Sparkline } from "../sparkline";
 import { instanceState, InstanceLive, type StripItem } from "./admin/live-panels";
 import { num, uptime } from "./admin/monitoring-format";
-import { moduleTexts } from "./user/feature-modules";
 import { PagePreview, Ring, ringText, sizeText, StorageStack } from "./previews";
 import { markOpenedFromHome, Tile, type TileSummary } from "./shell";
 import type { SectionDef } from "./registry";
@@ -453,7 +453,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
   const { mutate, onError } = useAdmin();
   const [laterHere, setLaterHere] = useState("");
   const { off } = useFeatureModules();
-  const texts = moduleTexts(t);
+  const labels = moduleLabels(t);
   const { problems, notices } = stripItems(sections, tiles, t);
   // On top: a newer release, unless this administrator put it off
   // ("Später"), then the state and the live panels; the tiles below.
@@ -556,7 +556,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
       Icon: SquaresFour,
       title: t("Funktionen", "Features"),
       value: t(`${on.length} von ${FEATURE_MODULES.length} an`, `${on.length} of ${FEATURE_MODULES.length} on`),
-      line: off.length ? t(`Aus: ${off.map((m) => texts[m].label).join(", ")}`, `Off: ${off.map((m) => texts[m].label).join(", ")}`) : t("Alle eingeschaltet", "All switched on"),
+      line: off.length ? t(`Aus: ${off.map((m) => labels[m]).join(", ")}`, `Off: ${off.map((m) => labels[m]).join(", ")}`) : t("Alle eingeschaltet", "All switched on"),
       visual: (
         <span className="sv-start-modules" aria-hidden>
           {FEATURE_MODULES.map((m) => (

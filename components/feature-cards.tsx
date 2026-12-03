@@ -43,7 +43,8 @@ import {
   TreeStructure,
   type Icon,
 } from "@phosphor-icons/react";
-import { FEATURE_GROUPS, GROUP_TEXTS, blocksOfGroup, featureBlock, switchBlock, type BlockId, type FeatureBlock, type Text } from "@/lib/feature-blocks";
+import { FEATURE_GROUPS, GROUP_TEXTS, blocksOfGroup, featureBlock, switchBlock, type BlockId, type FeatureBlock } from "@/lib/feature-blocks";
+import { blockLabel, blockText } from "@/lib/feature-block-texts";
 import { cardState, type FeatureLevel, type ResolvedLevels } from "@/lib/feature-levels";
 import { featureMedia, featureStill, featureVideo, mediaLocaleOf } from "@/lib/feature-media";
 import type { MotionPref } from "@/lib/motion-pref";
@@ -79,8 +80,8 @@ export const FEATURE_ICONS: Record<string, Icon> = {
 };
 
 type T = (de: string, en: string) => string;
-export const blockText = (t: T, text: Text) => t(text.de, text.en);
-export const blockLabel = (t: T, id: BlockId) => blockText(t, featureBlock(id).label);
+// Kept small and apart (lib/feature-block-texts.ts) for the code every page loads.
+export { blockLabel, blockText };
 // "3 Stapel" / "1 deck".
 export function contentPhrase(t: T, block: FeatureBlock, n: number): string | null {
   if (!block.content) return null;

@@ -10,32 +10,19 @@
 // (components/settings/user/workspace-features.tsx) and the instance's
 // (components/settings/admin/modules-default.tsx).
 import { useState } from "react";
-import { FEATURE_MODULES, type FeatureModule } from "@/lib/feature-modules";
-import { featureBlock } from "@/lib/feature-blocks";
+import dynamic from "next/dynamic";
+import type { FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
 import { saveFeatureModules, useFeatureModules } from "@/lib/feature-modules-client";
 import { useT } from "../../i18n";
-import { FeatureCards, blockText, useFeatureCounts } from "../../feature-cards";
+import { FeatureCards, useFeatureCounts } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { Sparkle } from "@phosphor-icons/react";
 import { aiUsable } from "@/lib/ai/client";
-import { FeatureAssistantDialog } from "../../feature-assistant";
 
-type T = (de: string, en: string) => string;
-// Name and sentence of every switchable block (lists elsewhere: the start
-// page of the instance, a person's line in Administration → Benutzer).
-export function moduleTexts(t: T): Record<FeatureModule, { label: string; description: string }> {
-  return Object.fromEntries(
-    FEATURE_MODULES.map((m) => {
-      const block = featureBlock(m);
-      return [m, { label: blockText(t, block.label), description: blockText(t, block.description) }];
-    }),
-  ) as Record<FeatureModule, { label: string; description: string }>;
-}
-
-// Moved to components/feature-cards.tsx (#838); kept here for the imports.
-export { useFeatureCounts };
+// The feature assistant (#838) loads when it is opened.
+const FeatureAssistantDialog = dynamic(() => import("../../feature-assistant").then((m) => m.FeatureAssistantDialog), { ssr: false });
 
 export function FeatureModulesSettings() {
   const t = useT();

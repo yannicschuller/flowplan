@@ -9,21 +9,23 @@
 // server for everyone – the same cards at the instance's level. Its
 // "Assistent öffnen" asks the feature assistant's questions for the
 // instance (#838, components/feature-assistant.tsx).
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
 import { setFeatureModulesOff, setFeatureModulesStandard, useFeatureModules } from "@/lib/feature-modules-client";
 import { Sparkle } from "@phosphor-icons/react";
 import { aiUsable } from "@/lib/ai/client";
-import { FeatureAssistantDialog } from "../../feature-assistant";
 import { useUserSettings } from "../user-context";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
-import { FeatureCards, blockLabel } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useAdmin } from "../admin-context";
-import { useFeatureCounts } from "../user/feature-modules";
+import { FeatureCards, blockLabel, useFeatureCounts } from "../../feature-cards";
 import { useInstanceSettings } from "./parts";
+
+// The feature assistant (#838) loads when it is opened.
+const FeatureAssistantDialog = dynamic(() => import("../../feature-assistant").then((m) => m.FeatureAssistantDialog), { ssr: false });
 
 // A list of features as an instance setting: saved one after the other, a
 // failed save goes back; `after` once saved.

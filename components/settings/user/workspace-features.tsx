@@ -10,10 +10,9 @@ import type { FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
 import { setWorkspaceModulesOff, useFeatureModules } from "@/lib/feature-modules-client";
 import { useT } from "../../i18n";
-import { FeatureCards } from "../../feature-cards";
+import { FeatureCards, useFeatureCounts } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
-import { useFeatureCounts } from "./feature-modules";
 
 export default function WorkspaceFeaturesSection() {
   const t = useT();

@@ -38,7 +38,7 @@ import { UPDATE_NOTES_LEVELS, updateNotesLevelOf, type UpdateNotesLevel } from "
 import { SETTINGS_LEVELS, isSettingsLevel } from "@/lib/settings-level";
 import { useLevelName } from "../../settings-level";
 import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
-import { moduleTexts } from "../user/feature-modules";
+import { moduleLabels } from "@/lib/feature-block-texts";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
@@ -1240,9 +1240,9 @@ function UserDrawer({
   // The switched-off features (#378): the person's own choice, or the
   // instance's default without one. Only the person chooses; here they can
   // be put back on the default (lib/user-feature-modules.ts).
-  const moduleTitles = moduleTexts(t);
+  const moduleTitles = moduleLabels(t);
   const ownModules = u.modules === null || u.modules === undefined ? null : hiddenModulesOf(u.modules);
-  const modulesSummary = (list: FeatureModule[]) => (list.length ? list.map((m) => moduleTitles[m].label).join(", ") : t("keine", "none"));
+  const modulesSummary = (list: FeatureModule[]) => (list.length ? list.map((m) => moduleTitles[m]).join(", ") : t("keine", "none"));
   const more = [t("Grenzen", "limits"), t("Neuigkeiten", "what’s new"), t("Einstellungsstufe", "settings level"), t("Funktionen", "features"), ai ? t("KI-Zugang", "AI access") : null, local?.totp ? "2FA" : null, t("Anmeldemethoden", "sign-in methods"), t("Zusammenführen", "merging")].filter(Boolean).join(", ");
   const storageMb = usage?.effective.storageMb ?? 0;
   return (
