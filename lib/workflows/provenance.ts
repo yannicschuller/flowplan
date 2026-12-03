@@ -51,6 +51,7 @@ export const CHOOSING_SETTINGS: Record<string, { keys: string[]; what: "recipien
   "action.page.tag": [{ keys: ["page"], what: "target" }],
   "action.record.update": [{ keys: ["record"], what: "target" }],
   "action.record.template": [{ keys: ["record"], what: "target" }],
+  "ai.title": [{ keys: ["record", "page"], what: "target" }],
 };
 
 export type Origin = { nodeId: string; kind: "ai" | "http" | "trigger" };

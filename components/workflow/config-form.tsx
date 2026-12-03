@@ -169,6 +169,9 @@ const KEY_TEXT: Record<string, [string, string]> = {
   target: ["Wohin", "Where"],
   assignee: ["Person", "Person"],
   due: ["Fällig am (Datum oder Platzhalter)", "Due on (date or placeholder)"],
+  maxLength: ["Höchstens Zeichen", "At most characters"],
+  pattern: ["Muster (optional)", "Pattern (optional)"],
+  overwrite: ["Titel ersetzen", "Replace the title"],
 };
 // Names that mean something else in another node.
 // i18n-table: 1 – [German, English] pairs (names per node type)
@@ -196,6 +199,11 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "action.journal.append:heading": ["Überschrift im Tag", "Heading in the day"],
   "action.journal.read:day": ["Tag", "Day"],
   "action.journal.read:date": ["Datum (Datum oder Platzhalter)", "Date (a date or placeholder)"],
+  "ai.title:target": ["Titel für", "Title for"],
+  "ai.title:page": ["Seite (meist ein Platzhalter eines vorigen Schritts)", "Page (usually a placeholder of an earlier step)"],
+  "ai.title:source": ["Titel aus", "Title from"],
+  "ai.title:fields": ["Eigenschaften (leer: alle außer dem Titel)", "Properties (empty: all but the title)"],
+  "ai.title:language": ["Sprache des Titels", "Language of the title"],
 };
 // i18n-table: 1 – [German, English] pairs (choices)
 const ENUM_TEXT: Record<string, [string, string]> = {
@@ -285,6 +293,13 @@ const ENUM_TEXT: Record<string, [string, string]> = {
   "day.date": ["Ein bestimmtes Datum", "A given date"],
   "place.end": ["Am Ende des Tages", "At the end of the day"],
   "place.heading": ["Unter einer Überschrift", "Below a heading"],
+  "ai.title:target.record": ["Einen Eintrag", "A record"],
+  "ai.title:target.page": ["Eine Seite", "A page"],
+  "source.document": ["Dem Dokument (ohne Text: den Eigenschaften)", "The document (without text: the properties)"],
+  "source.properties": ["Den Eigenschaften", "The properties"],
+  "source.both": ["Dokument und Eigenschaften", "Document and properties"],
+  "overwrite.default": ["Nur wenn leer oder ein Standardtitel", "Only if empty or a default title"],
+  "overwrite.always": ["Immer", "Always"],
 };
 // i18n-table: 1 – [German, English] pairs (page types)
 const KIND_TEXT: Record<string, [string, string]> = {
@@ -313,7 +328,11 @@ const keyLabel = (key: string, t: T, type?: string) => {
   if (own) return t(own[0], own[1]);
   return KEY_TEXT[key] ? t(KEY_TEXT[key][0], KEY_TEXT[key][1]) : key;
 };
-const enumLabel = (key: string, value: string, t: T) => (ENUM_TEXT[`${key}.${value}`] ? t(ENUM_TEXT[`${key}.${value}`][0], ENUM_TEXT[`${key}.${value}`][1]) : value);
+// A choice's name; "type:key.value" where a node names it differently.
+const enumLabel = (key: string, value: string, t: T, type?: string) => {
+  const pair = (type ? ENUM_TEXT[`${type}:${key}.${value}`] : undefined) ?? ENUM_TEXT[`${key}.${value}`];
+  return pair ? t(pair[0], pair[1]) : value;
+};
 const typeOf = (s: Schema) => (Array.isArray(s.type) ? s.type[0] : s.type);
 
 export type FormContext = {
@@ -371,6 +390,14 @@ function visible(type: string, key: string, c: Record<string, unknown>) {
     if (key === "database" || key === "field") return c.source === "field";
   }
   if (type === "ai.prompt" && key === "fields") return c.format === "json";
+  // "KI: Titel erzeugen" (#845): a record's settings or a page's.
+  if (type === "ai.title") {
+    const page = c.target === "page";
+    if (key === "page") return page;
+    if (key === "record" || key === "source" || key === "fields") return !page;
+    if (key === "database") return !page && !!String(c.record || "").trim();
+    if (key === "languageCode") return c.language === "fixed";
+  }
   if (type === "http.request" && (key === "bodyKind" || key === "body")) return (c.method || "GET") !== "GET" && (key === "bodyKind" || (c.bodyKind && c.bodyKind !== "none"));
   return true;
 }
@@ -421,6 +448,16 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
           </p>
         )}
         <HookBox ctx={ctx} t={t} mode={value === "token" ? "token" : "signed"} />
+      </>
+    );
+  // The properties a title is made from: all of the record's but the title.
+  if (name === "fields" && type === "ai.title")
+    return <CheckList label={label} options={(info?.fields || []).slice(1).map((f) => [f.id, f.name])} value={(value as string[]) || []} disabled={ctx.disabled} onChange={onChange} />;
+  if (name === "pattern" && type === "ai.title")
+    return (
+      <>
+        <Generic name={name} label={label} schema={schema} value={value} ctx={ctx} onChange={onChange} t={t} />
+        <small className="muted">{t("„…“ ist der erzeugte Teil, {Eigenschaft} der Wert einer Eigenschaft des Eintrags – z. B. „[{Kategorie}] …“.", "“…” is the generated part, {Property} the value of a property of the record – e.g. “[{Category}] …”.")}</small>
       </>
     );
   if (name === "field" && type === "ai.classify")
@@ -505,7 +542,7 @@ function Generic({ name, label, schema, value, ctx, onChange, t }: { name: strin
     return (
       <Labeled id={id} label={label}>
         <Select id={id} value={String(value ?? schema.default ?? "")} disabled={ctx.disabled} onChange={(e) => onChange(e.target.value)}>
-          {schema.enum.map((v) => <option key={v} value={v}>{enumLabel(name, v, t)}</option>)}
+          {schema.enum.map((v) => <option key={v} value={v}>{enumLabel(name, v, t, ctx.node.type)}</option>)}
         </Select>
         {name === "senders" && String(value ?? schema.default) === "verified" && (
           <small className="muted">

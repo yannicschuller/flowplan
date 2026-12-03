@@ -19,9 +19,10 @@ export const TITLE_LIMITS = {
 } as const;
 
 // One title as it may go on the page: one line, no quotes, no Markdown, no
-// list marker or "Titel:" in front, no period at the end, at most
-// TITLE_LIMITS.title characters (cut at a word).
-export function cleanTitle(raw: unknown): string {
+// list marker or "Titel:" in front, no period at the end, at most `max`
+// characters (TITLE_LIMITS.title unless the workflow node "KI: Titel
+// erzeugen" asks for another length; cut at a word).
+export function cleanTitle(raw: unknown, max: number = TITLE_LIMITS.title): string {
   if (typeof raw !== "string") return "";
   let text = raw
     // Control and direction characters.
@@ -37,18 +38,18 @@ export function cleanTitle(raw: unknown): string {
     .trim();
   // No period or other closing punctuation at the end ("…" stays).
   text = text.replace(/[\s.。,，;；:：!！]+$/u, "").trim();
-  if (text.length > TITLE_LIMITS.title) {
-    const cut = text.slice(0, TITLE_LIMITS.title + 1);
+  if (text.length > max) {
+    const cut = text.slice(0, max + 1);
     const space = cut.lastIndexOf(" ");
-    text = (space > TITLE_LIMITS.title / 2 ? cut.slice(0, space) : text.slice(0, TITLE_LIMITS.title)).replace(/[\s.,;:–-]+$/u, "").trim();
+    text = (space > max / 2 ? cut.slice(0, space) : text.slice(0, max)).replace(/[\s.,;:–-]+$/u, "").trim();
   }
   return text;
 }
 
 // The model's answer – {"titles": […]} as asked, or plain lines when a
 // model ignores that – as up to TITLE_LIMITS.count different, clean titles,
-// none equal to the current one.
-export function parseTitles(answer: unknown, current = ""): string[] {
+// none equal to the current one, each at most `max` characters.
+export function parseTitles(answer: unknown, current = "", max: number = TITLE_LIMITS.title): string[] {
   let list: unknown[] = [];
   const json = typeof answer === "string" ? extractJsonSafe(answer) : answer;
   if (Array.isArray(json)) list = json;
@@ -57,7 +58,7 @@ export function parseTitles(answer: unknown, current = ""): string[] {
   const seen = new Set([current.trim().toLocaleLowerCase()]);
   const titles: string[] = [];
   for (const item of list) {
-    const title = cleanTitle(typeof item === "object" && item ? (item as { title?: unknown }).title : item);
+    const title = cleanTitle(typeof item === "object" && item ? (item as { title?: unknown }).title : item, max);
     const key = title.toLocaleLowerCase();
     if (!title || seen.has(key)) continue;
     seen.add(key);

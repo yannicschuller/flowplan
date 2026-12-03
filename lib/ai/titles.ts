@@ -78,15 +78,27 @@ export const hasText = (content: string) =>
     .replace(/\s+/g, "")
     .length >= 3;
 
-const RULES = (language: TextLanguage) => [
-  "You suggest titles for a page of Flowplan, a workspace for documents, notes and files.",
-  `Propose up to ${TITLE_LIMITS.count} different titles for it. Each is concise (at most 8 words and ${TITLE_LIMITS.title} characters), neutral and matter-of-fact – no advertising, no exaggeration, no question.`,
-  "Make them easy to find by search: name the subject and, where it is clear from the content, the kind of document (e.g. invoice, contract, minutes, letter, manual), and the organisation, person, product, place or date that identifies it.",
-  "Only what the content says: never invent names, numbers or dates. Do not repeat the current title, which is often a file name.",
-  "No quotation marks, no period at the end, no emojis, no Markdown, no numbering.",
-  `Write the titles in ${languageName(language)}.`,
-  `${DATA_RULE} The current title between <text> tags is material too.`,
-];
+// What a good title is like – shared with the workflow node "KI: Titel
+// erzeugen" (lib/workflows/nodes/ai.ts, #845), so both name pages alike.
+export const TITLE_STYLE = (maxChars: number) => ({
+  length: `concise (at most 8 words and ${maxChars} characters), neutral and matter-of-fact – no advertising, no exaggeration, no question.`,
+  findable:
+    "easy to find by search: name the subject and, where it is clear from the content, the kind of document (e.g. invoice, contract, minutes, letter, manual), and the organisation, person, product, place or date that identifies it.",
+  facts: "Only what the content says: never invent names, numbers or dates.",
+  form: "No quotation marks, no period at the end, no emojis, no Markdown, no numbering.",
+});
+const RULES = (language: TextLanguage) => {
+  const style = TITLE_STYLE(TITLE_LIMITS.title);
+  return [
+    "You suggest titles for a page of Flowplan, a workspace for documents, notes and files.",
+    `Propose up to ${TITLE_LIMITS.count} different titles for it. Each is ${style.length}`,
+    `Make them ${style.findable}`,
+    `${style.facts} Do not repeat the current title, which is often a file name.`,
+    style.form,
+    `Write the titles in ${languageName(language)}.`,
+    `${DATA_RULE} The current title between <text> tags is material too.`,
+  ];
+};
 
 // The prompt: the rules, the current title and the content as delimited data.
 export function titlePrompt(request: { title: string; content: string; language: TextLanguage }): AiRunInput {

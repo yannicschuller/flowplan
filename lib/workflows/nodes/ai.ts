@@ -1,8 +1,9 @@
 // The AI nodes (docs/specs/workflows.md §6.5, §9.8): summarize, classify,
-// extract and a prompt of one's own – through the instance's AI setup
-// (feature "workflows", lib/ai/resolve.ts), as the person the run runs as.
-// The AI returns data only: no tools, no actions; what happens next is the
-// activated graph alone. Every page and record a value in the prompt comes
+// extract, a prompt of one's own and a title (#845) – through the
+// instance's AI setup (feature "workflows", lib/ai/resolve.ts), as the
+// person the run runs as. The AI returns data only: no tools, no actions;
+// what happens next is the activated graph alone ("KI: Titel erzeugen"
+// writes its one answer as the title of the target named in its settings). Every page and record a value in the prompt comes
 // from must pass aiMayRead (AI blocks, personal rules, journal PIN, E2EE).
 // Foreign text goes into marked blocks with a random boundary. Tokens count
 // against the workflow's budget per day (FLOWPLAN_WORKFLOW_AI_TOKENS_PER_DAY)
@@ -10,7 +11,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { HttpError } from "../../auth";
-import { one, run } from "../../db";
+import { one, run, transaction } from "../../db";
 import { allow } from "../../action-limits";
 import { aiMayRead, AI_BLOCKED_MESSAGE } from "../../ai/access";
 import { aiComplete, requireAi, AI_LIMITS, type AiRunOptions } from "../../ai/run";
@@ -23,11 +24,19 @@ import { LANGUAGES } from "../../i18n";
 import type { AiField } from "../catalog";
 import { workflowLimits } from "../limits";
 import { noteAiBudget } from "../notices";
-import { formatTemplate, parseTemplate, renderText, resolvePath, type Placeholder, type RenderScope } from "../placeholders";
+import { formatTemplate, parseTemplate, renderText, resolvePath, valueText, type Placeholder, type RenderScope } from "../placeholders";
 import { toNumber } from "../values";
-import { configTexts, innermostLoops } from "../graph";
-import { databaseFields } from "./data";
-import { StepError, type NodeImpl, type NodeRun } from "./types";
+import { configTexts, innermostLoops, issueMessage } from "../graph";
+import { fieldByName, fillTitlePattern, isDefaultTitle, parseTitlePattern, titlePatternProblems } from "../title-pattern";
+import { databaseFields, recordValue, type RecordValue } from "./data";
+import { targetPage } from "./pages";
+import { asCommand, databasePage, requireRecordWrite, targetRecord } from "./records";
+import { dryRun, StepError, type NodeImpl, type NodeRun } from "./types";
+import { cellText } from "../../cell-text";
+import { cleanDefault } from "../../field-defaults";
+import { languageName, summaryLanguage, WRITE_LANGUAGES, type AiLocale } from "../../ai/prompts";
+import { parseTitles, TITLE_LIMITS } from "../../ai/title-shared";
+import type { Field, Page } from "../../types";
 
 const MAX_INPUT = 100_000;
 // AI requests per workflow and hour (its own rate key, §8.8).
@@ -164,14 +173,20 @@ const errorFor = (error: unknown): never => {
   }
   throw new StepError(redactSecrets(String((error as Error)?.message || error)), "transient");
 };
-// Checks the person, the budget and the rate, then asks.
-async function prepare(ctx: NodeRun, call: Call): Promise<AiRunOptions & { used: () => number }> {
+// The workflow's AI setup for the person it runs as (feature "workflows",
+// lib/ai/resolve.ts): AI off for the instance, the workspace or the person
+// fails the step with the reason.
+async function requireWorkflowAi(ctx: NodeRun) {
   if (!ctx.runner) throw new StepError("Ohne ausführende Person keine KI.", "permission");
   try {
     await requireAi(ctx.runner, "workflows", { workspaceId: ctx.run.workspaceId });
   } catch (error) {
     errorFor(error);
   }
+}
+// Checks the person, the budget and the rate, then asks.
+async function prepare(ctx: NodeRun, call: Call): Promise<AiRunOptions & { used: () => number }> {
+  await requireWorkflowAi(ctx);
   const { budget, left } = await budgetLeft(ctx.run.pageId);
   if (budget <= 0) throw new StepError("KI-Knoten sind auf dieser Instanz abgeschaltet.", "limit");
   const estimate = estimateTokens(call.system.length + call.prompt.length) + call.maxTokens;
@@ -360,3 +375,190 @@ export const aiPrompt: NodeImpl = async (ctx) => {
 };
 // A placeholder back to its stored form (for rendering it alone).
 const placeholderText = (p: Placeholder) => formatTemplate([p]).slice(2, -2);
+
+/* ---------- "KI: Titel erzeugen" (#845) ---------- */
+
+// A short title for a page or record of an earlier step (or the triggering
+// record), from its content, with the title AI of #805 (TITLE_STYLE,
+// parseTitles) – through the workflow's AI setup like the nodes above, not
+// the person's "Titel vorschlagen" switch: that one is about the suggestion
+// popover, this is the workflow's own AI (feature "workflows").
+//
+// Only the target's content goes to the model, in marked blocks; the target
+// must pass aiMayRead. The title is written as the run's person through
+// "page.update" or "row.update" – their rights, no locked pages, no
+// encrypted spaces or journals behind a PIN. With "default" (the default)
+// only an empty or default title is replaced (isDefaultTitle,
+// lib/workflows/title-pattern.ts), checked again just before writing.
+//
+// The page content of #805 is loaded lazily: lib/ai/titles.ts and
+// lib/ai/content.ts reach the exports (and through them nearly everything),
+// which this low-level module must not pull in while it initialises.
+const titleAi = () => import("../../ai/titles");
+const contentAi = () => import("../../ai/content");
+type TitleConfig = {
+  target: "record" | "page";
+  record: string;
+  page: string;
+  source: "document" | "properties" | "both";
+  fields: string[];
+  maxLength: number;
+  language: "auto" | "fixed";
+  languageCode?: string;
+  pattern: string;
+  overwrite: "default" | "always";
+};
+type TitleTarget =
+  | { kind: "page"; page: Page; title: string }
+  | { kind: "record"; page: Page; rowId: string; fields: Field[]; titleField: Field; record: RecordValue; title: string };
+
+// Properties that say nothing as text (people are named, see fieldText).
+const NO_TEXT = new Set(["files", "relation", "rollup", "checklist", "id", "aliases"]);
+const PEOPLE = new Set(["person", "created_by", "updated_by"]);
+async function fieldText(ctx: NodeRun, field: Field, value: unknown) {
+  if (NO_TEXT.has(field.type)) return "";
+  if (PEOPLE.has(field.type)) {
+    const names: string[] = [];
+    for (const uid of (Array.isArray(value) ? value : [value]).slice(0, 20))
+      if (typeof uid === "string") names.push((await one<{ name: string }>("SELECT name FROM users WHERE id=?", uid))?.name || "");
+    return names.filter(Boolean).join(", ");
+  }
+  return valueText(value, ctx.scope.locale, ctx.scope.timeZone).replace(/\s+/g, " ").trim();
+}
+
+async function titleTarget(ctx: NodeRun, c: TitleConfig): Promise<TitleTarget> {
+  const runner = ctx.runner!;
+  if (c.target === "page") {
+    const page = await targetPage(ctx, c.page, true);
+    if (page.kind !== "document") throw new StepError("Titel lassen sich nur für Dokumente und Einträge erzeugen.", "validation");
+    if (page.locked) throw new StepError("Diese Seite ist gesperrt.", "permission");
+    if (!(await aiMayRead(runner, page.id))) throw new StepError(AI_BLOCKED_MESSAGE, "permission");
+    return { kind: "page", page, title: page.title || "" };
+  }
+  const row = await targetRecord(ctx, c.record);
+  const page = await databasePage(ctx, row.page_id, true);
+  if (page.locked) throw new StepError("Diese Datenbank ist gesperrt.", "permission");
+  const fields = await databaseFields(page.id);
+  const titleField = fields[0];
+  if (!titleField || titleField.type !== "text") throw new StepError("Die erste Eigenschaft der Datenbank ist kein Text – dort steht kein Titel.", "validation");
+  // May change the title – before anything of the record is read.
+  await requireRecordWrite(ctx, page, row.id, fields, [titleField.id]);
+  if (!(await aiMayRead(runner, page.id, row.id))) throw new StepError(AI_BLOCKED_MESSAGE, "permission");
+  const record = await recordValue(runner, row.id);
+  if (!record) throw new StepError("Den Eintrag gibt es nicht (mehr).", "validation");
+  return { kind: "record", page, rowId: row.id, fields, titleField, record, title: cellText((JSON.parse(row.cells) as Record<string, unknown>)[titleField.id]) };
+}
+
+// What the title is made from: a page's document and the text of its files
+// (as #805); a record's document, its properties, or both – "document"
+// takes the properties when the record has no document text.
+async function titleSource(ctx: NodeRun, c: TitleConfig, target: TitleTarget) {
+  const max = TITLE_LIMITS.content;
+  if (target.kind === "page")
+    try {
+      return await (await titleAi()).titleContent(ctx.runner!, target.page, undefined, max);
+    } catch (error) {
+      return errorFor(error);
+    }
+  const stored = c.source === "properties" ? undefined : await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", target.rowId);
+  const document = stored ? (await contentAi()).htmlText(stored.html) : "";
+  const { hasText } = await titleAi();
+  let properties = "";
+  if (c.source !== "document" || !hasText(document)) {
+    const lines: string[] = [];
+    for (const f of target.fields) {
+      if (f.id === target.titleField.id || (c.fields.length && !c.fields.includes(f.id)) || !(f.id in target.record.fields)) continue;
+      const text = (await fieldText(ctx, f, target.record.fields[f.id])).slice(0, 2_000);
+      if (text) lines.push(`${f.name}: ${text}`);
+    }
+    properties = lines.join("\n");
+  }
+  return [document.slice(0, max), properties].filter((part) => part.trim()).join("\n\n").slice(0, max);
+}
+
+function titleLanguage(ctx: NodeRun, c: TitleConfig, content: string) {
+  if (c.language === "fixed" && c.languageCode) {
+    const code = c.languageCode;
+    if (WRITE_LANGUAGES.some((l) => l[0] === code)) return languageName(code);
+    return (LANGUAGES as Record<string, { name: string }>)[code]?.name || code;
+  }
+  return languageName(summaryLanguage(content, ctx.scope.locale as AiLocale));
+}
+
+export const aiTitle: NodeImpl = async (ctx) => {
+  const c = ctx.config as TitleConfig;
+  // The AI first: switched off, nothing of the target is read.
+  await requireWorkflowAi(ctx);
+  const target = await titleTarget(ctx, c);
+  const databaseDefault = target.kind === "record" ? defaultText(target.titleField) : null;
+  const replaceable = (title: string) => c.overwrite === "always" || isDefaultTitle(title, { databaseDefault });
+  const kept = { title: target.title, changed: false, before: target.title };
+  // A real title stays: no request at all.
+  if (!replaceable(target.title)) return { port: "out", output: kept };
+  // The pattern's fixed parts, and the room they leave.
+  const pattern = c.pattern || "";
+  const problem = titlePatternProblems(pattern, target.kind, target.kind === "record" ? target.fields.map((f) => f.name) : null)[0];
+  if (problem) throw new StepError(issueMessage({ level: "error", ...problem }, "de"), "validation");
+  const values = new Map<string, string>();
+  const { parts } = parseTitlePattern(pattern);
+  if (target.kind === "record")
+    for (const part of parts)
+      if (part.kind === "field") {
+        const field = fieldByName(target.fields, part.name)!;
+        values.set(part.name, (await fieldText(ctx, field, target.record.fields[field.id])).slice(0, 60));
+      }
+  const filled = fillTitlePattern(pattern.trim() ? parts : [{ kind: "slot" }], {
+    field: (name) => values.get(name) || "",
+    placeholder: (text) => renderText(text, ctx.scope).slice(0, 100),
+  });
+  const room = c.maxLength - filled.before.length - filled.after.length;
+  if (room < 10) throw new StepError("Das Muster lässt zu wenig Platz für den erzeugten Titel.", "validation");
+  const content = await titleSource(ctx, c, target);
+  const { hasText, TITLE_STYLE } = await titleAi();
+  if (!hasText(content)) throw new StepError("Hier steht noch nichts, woraus sich ein Titel ableiten ließe.", "validation");
+  const mark = boundary();
+  const style = TITLE_STYLE(room);
+  const answer = await completeText(ctx, {
+    system: [
+      SYSTEM(mark),
+      `You write the title of a ${target.kind === "page" ? "page" : "database record"} of Flowplan, a workspace for documents, notes and files.`,
+      `Propose one title. It is ${style.length}`,
+      `Make it ${style.findable}`,
+      `${style.facts} Do not repeat the current title, which is often a file name or a placeholder.`,
+      style.form,
+      `Write the title in ${titleLanguage(ctx, c, content)}.`,
+      'Answer only with JSON: {"titles":["…"]}',
+    ].join("\n"),
+    prompt: `Current title:\n${frame(target.title.slice(0, 300), mark).block}\n\nContent:\n${frame(content, mark).block}`,
+    maxTokens: maxTokens(TITLE_LIMITS.maxTokens),
+    temperature: 0.3,
+  });
+  const generated = parseTitles(answer, "", room)[0];
+  if (!generated) throw new StepError("Die KI hat keinen brauchbaren Titel geliefert.", "external");
+  const title = filled.put(generated).slice(0, c.maxLength);
+  if (dryRun(ctx)) return { port: "out", output: { title, changed: false, before: target.title, wouldChange: title !== target.title } };
+  // Written as the run's person; the title is checked again right before
+  // (someone may have named it while the AI was thinking).
+  const changed = await transaction(async () => {
+    if (target.kind === "page") {
+      const now = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", target.page.id);
+      if (!now) throw new StepError("Die Seite gibt es nicht (mehr).", "validation");
+      if (now.locked) throw new StepError("Diese Seite ist gesperrt.", "permission");
+      if ((now.title || "") === title || !replaceable(now.title || "")) return false;
+      await asCommand(ctx, { action: "page.update", pageId: now.id, patch: { title } });
+      return true;
+    }
+    const row = await one<{ version: number; cells: string }>("SELECT version,cells FROM rows WHERE id=? AND page_id=?", target.rowId, target.page.id);
+    if (!row) throw new StepError("Den Eintrag gibt es nicht (mehr).", "validation");
+    const current = cellText((JSON.parse(row.cells) as Record<string, unknown>)[target.titleField.id]);
+    if (current === title || !replaceable(current)) return false;
+    await asCommand(ctx, { action: "row.update", pageId: target.page.id, rowId: target.rowId, version: row.version, cells: { [target.titleField.id]: title } });
+    return true;
+  });
+  return { port: "out", output: changed ? { title, changed: true, before: target.title } : kept };
+};
+// The text default of a database's title property (its name for new records, #411).
+function defaultText(field: Field) {
+  const d = cleanDefault(field);
+  return d?.kind === "value" && typeof d.value === "string" ? d.value : null;
+}
