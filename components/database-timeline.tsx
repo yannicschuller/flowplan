@@ -50,7 +50,7 @@ import { barColor, timelineColorField, timelineGroupField, timelineGroups } from
 import type { Field, Row, View } from "@/lib/types";
 import { dragCursor } from "./pointer-drag";
 import { glide, layoutPosition, motionAllowed, prefersReducedMotion, type Point } from "@/lib/motion";
-import { dataRange, keyDay, outsideLabel, SCALE_DAY_WIDTH, scaleOf, type SavedRange } from "@/lib/timeline-scale";
+import { dataRange, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, type SavedRange } from "@/lib/timeline-scale";
 import {
   barPlacement,
   BarText,
@@ -853,7 +853,7 @@ export default function DatabaseTimeline({
             {canEdit &&
               end &&
               !milestone &&
-              (bar.width >= 28 || resizing) &&
+              (bar.width >= RESIZE_MIN_WIDTH || resizing) &&
               (["resize-start", "resize-end"] as const).map((operation) =>
                 (operation === "resize-start" ? bar.clippedStart : bar.clippedEnd) ? null : (
                   <button
@@ -1159,14 +1159,22 @@ export default function DatabaseTimeline({
                   ))}
               </Select>
             </label>
-            <label className="checkbox-label" title={t("Eintägige Einträge bleiben dann Balken.", "Records of one day then stay bars.")}>
+            {/* "Nur das Meilensteinfeld macht Meilensteine" before 0.12.6: the
+                same setting, named after what it shows (#823). */}
+            <label
+              className="checkbox-label"
+              title={t(
+                "Eintägige Einträge werden Balken, deren Enden du ziehen kannst. Zur Raute ◆ macht sie dann nur die Meilenstein-Eigenschaft.",
+                "One-day records become bars whose ends you can drag. Only the milestone property then turns records into diamonds (◆).",
+              )}
+            >
               <input
                 type="checkbox"
                 checked={!!config.milestoneOnlyField}
                 disabled={busy || !viewEditable}
                 onChange={(event) => void configure({ milestoneOnlyField: event.target.checked || undefined })}
               />
-              {t("Nur das Meilensteinfeld macht Meilensteine", "Only the milestone property makes milestones")}
+              {t("Eintägige Einträge als Balken", "One-day records as bars")}
             </label>
             <fieldset className="timeline-label-fields">
               <legend>{t("Neben dem Titel zeigen", "Show beside the title")}</legend>

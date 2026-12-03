@@ -288,11 +288,15 @@ export function outsideLabel(bar: { left: number; width: number }, name: string,
   return null;
 }
 
+// Bars at least this wide get their edge handles (narrower ones only move,
+// the edges then change by keyboard or in the date dialog): a one-day bar
+// from the month scale on.
+export const RESIZE_MIN_WIDTH = 28;
 // A record shown as a milestone (◆): one day long, or marked by the
 // view's checkbox property (then on its last day).
 export const MILESTONE_SIZE = 18;
-// With `onlyFlagged` ("Nur das Meilensteinfeld macht Meilensteine", #394)
-// one-day records stay bars.
+// With `onlyFlagged` (the view's "Eintägige Einträge als Balken", #394,
+// #823) one-day records stay bars.
 export function milestoneDay(range: { start: number; end: number }, flagged: boolean, onlyFlagged = false) {
   return flagged ? range.end : !onlyFlagged && range.start === range.end ? range.start : null;
 }

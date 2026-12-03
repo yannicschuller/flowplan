@@ -125,6 +125,13 @@
       "issues": [
         820
       ]
+    },
+    {
+      "de": "Eintägige Einträge als Balken: In den Timeline-Einstellungen (bisher „Nur das Meilensteinfeld macht Meilensteine“) zeigst du Einträge mit einem Tag als Balken statt Rauten und ziehst ihr Ende direkt zu einem Zeitraum auf – jetzt auch, wenn die Ansicht Abhängigkeiten hat.",
+      "en": "One-day records as bars: in the timeline settings (formerly “Only the milestone property makes milestones”) you show records of a single day as bars instead of diamonds and drag their end out to a period right away – now also when the view has dependencies.",
+      "issues": [
+        823
+      ]
     }
   ],
   "improvements": [],

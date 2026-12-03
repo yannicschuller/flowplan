@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampScheduleDays, rowRange, schedulePatch } from "../lib/database-timeline";
-import { clipRange, milestoneDay } from "../lib/timeline-scale";
+import { clampScheduleDays, NEW_TIMELINE, rowRange, schedulePatch, timelineSchema } from "../lib/database-timeline";
+import { clipRange, milestoneDay, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH } from "../lib/timeline-scale";
 import type { Field, View } from "../lib/types";
 
 const fields = [
@@ -65,4 +65,36 @@ test("a one-day bar being resized is a bar one day wide, not a milestone", () =>
   assert.equal(milestoneDay({ start: 5, end: 5 }, false), 5);
   assert.equal(milestoneDay({ start: 5, end: 5 }, false, true), null);
   assert.deepEqual(clipRange(5, 5, period), { left: 160, width: 32, clippedStart: false, clippedEnd: false });
+});
+
+// "Eintägige Einträge als Balken" (#823): the view keeps one-day records as
+// bars, and their end handle turns them into a range.
+test("one-day records as bars: a bar one day wide with handles, its end dragged out into a range", () => {
+  assert.ok(timelineSchema.safeParse({ ...NEW_TIMELINE, milestoneOnlyField: true }).success);
+  assert.equal(timelineSchema.safeParse({ ...NEW_TIMELINE, milestoneOnlyField: "yes" }).success, false);
+  // Off (default): a diamond; on: a bar, unless the milestone property is checked.
+  assert.equal(milestoneDay({ start: 5, end: 5 }, false, false), 5);
+  assert.equal(milestoneDay({ start: 5, end: 5 }, false, true), null);
+  assert.equal(milestoneDay({ start: 5, end: 5 }, true, true), 5);
+  // One day wide, with both handles from the month scale on (as two days
+  // in the quarter scale).
+  for (const scale of ["day", "week", "twoWeeks", "month"] as const) {
+    const box = clipRange(5, 5, { start: 0, end: 30, dayWidth: SCALE_DAY_WIDTH[scale] })!;
+    assert.equal(box.width, SCALE_DAY_WIDTH[scale]);
+    assert.ok(box.width >= RESIZE_MIN_WIDTH, scale);
+  }
+  assert.ok(SCALE_DAY_WIDTH.quarter * 2 >= RESIZE_MIN_WIDTH);
+  // A one-day record keeps its end empty (or the same day); the end handle
+  // a day further writes the end property, the start handle the start.
+  for (const cells of [{ start: "2026-09-22" }, { start: "2026-09-22", end: "" }, { start: "2026-09-22", end: "2026-09-22" }]) {
+    assert.deepEqual(resize(cells, "resize-end", 1), { start: "2026-09-22", end: "2026-09-23" });
+    assert.deepEqual(resize(cells, "resize-start", -2), { start: "2026-09-20", end: "2026-09-22" });
+    // Not shorter than one day.
+    assert.deepEqual(resize(cells, "resize-end", -3), { start: "2026-09-22", end: "2026-09-22" });
+  }
+  // Moving it leaves an empty end empty.
+  assert.deepEqual(schedulePatch({ cells: { start: "2026-09-22", end: "" } }, fields, view, { operation: "move", days: 3 }), { start: "2026-09-25", end: "" });
+  // Without an end property there is nowhere to store a range.
+  const noEnd = { ...view, endDateField: undefined } as unknown as View;
+  assert.throws(() => schedulePatch({ cells: { start: "2026-09-22" } }, fields, noEnd, { operation: "resize-end", days: 1 }));
 });

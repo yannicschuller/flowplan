@@ -4592,6 +4592,9 @@ tr:hover .row-open,
   cursor: ew-resize;
   touch-action: none;
   border-radius: 3px;
+  /* Above the dependency handle, which half covers the end handle: its
+     grip line resizes, the outer half of the circle links (#823). */
+  z-index: 3;
 }
 .timeline-resize::after {
   content: "";

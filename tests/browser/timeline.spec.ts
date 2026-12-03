@@ -358,6 +358,59 @@ test("dragging either edge of a three-day bar onto the other makes it a one-day 
     await f.cleanup();
   }
 });
+test("one-day records as bars (#823): the setting turns the diamond into a one-day bar whose end handle drags it out to two days", async ({
+  page,
+}, info) => {
+  const f = await fixture(page, `Timeline one-day bars ${info.project.name} ${Date.now()}`),
+    mobile = info.project.name === "mobile";
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    // An all-day task without an end, waiting for "Plan" (an arrow).
+    await f.command({
+      action: "database.update",
+      pageId: f.source.id,
+      version: (await f.read()).database.version,
+      fields: [...f.fields, { id: "after", name: "Wartet auf", type: "relation", relationPage: f.source.id }],
+      views: f.views.map((v) => (v.id === "timeline" ? { ...v, timeline: { ...v.timeline, dependencyField: "after" } } : v)),
+    });
+    const task = await f.command({ action: "row.create", pageId: f.source.id, cells: { title: "Ganztags", start: "2026-09-25", end: "", after: [f.a.id] } });
+    await page.goto(`/#page=${f.source.id}`);
+    const timeline = page.getByRole("region", { name: "Timeline", exact: true });
+    const card = await settings(timeline);
+    await card.getByLabel("Timeline: Datum", { exact: true }).fill("2026-09-21");
+    const row = timeline.locator(`[data-row-id="${task.id}"]`);
+    // Off (default): a diamond without handles.
+    await expect(row.locator(".timeline-range.milestone")).toHaveCount(1);
+    await expect(row.getByRole("button", { name: "Ende von Ganztags ziehen", exact: true })).toHaveCount(0);
+    const shot = (name: string) => page.screenshot({ path: `test-results/timeline-one-day-bars/${info.project.name}-${name}.png`, animations: "disabled" });
+    await shot("off");
+    await card.getByLabel("Eintägige Einträge als Balken", { exact: true }).check();
+    await expect.poll(async () => (await f.read()).database.views.find((v: any) => v.id === "timeline").timeline.milestoneOnlyField).toBe(true);
+    await page.getByRole("button", { name: "Timeline-Einstellungen", exact: true }).click();
+    // On: a bar one day wide (32 px in the month scale) with both handles,
+    // the arrow from "Plan" ends at its start.
+    const bar = row.locator(".timeline-range");
+    await expect(bar).not.toHaveClass(/milestone/);
+    expect(Math.round((await bar.boundingBox())!.width)).toBe(32);
+    await expect(row.getByRole("button", { name: "Beginn von Ganztags ziehen", exact: true })).toHaveCount(1);
+    await expect(page.locator(`.timeline-dependencies > path[data-link="${f.a.id}>${task.id}"]`)).toHaveCount(1);
+    await shot("on");
+    // The end handle one day further (grabbed at its grip line, which the
+    // dependency handle used to cover): two days, the end property written.
+    const cells = async () => (await f.read()).rows.find((r: any) => r.id === task.id).cells;
+    await drag(page, row.getByRole("button", { name: "Ende von Ganztags ziehen", exact: true }), 32, mobile);
+    await expect.poll(cells).toMatchObject({ start: "2026-09-25", end: "2026-09-26" });
+    await expect(row.locator(".timeline-range-body")).toHaveAttribute("aria-label", "Ganztags: 2026-09-25 bis 2026-09-26");
+    expect(Math.round((await bar.boundingBox())!.width)).toBe(64);
+    await shot("two-days");
+    await expect(timeline.getByRole("alert")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {
+    test.setTimeout(90_000);
+    await f.cleanup();
+  }
+});
 test("timeline conflicts retain date drafts, remote changes cancel active gestures and locked views remain locally navigable", async ({
   page,
 }, info) => {
