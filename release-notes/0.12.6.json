@@ -134,7 +134,15 @@
       ]
     }
   ],
-  "improvements": [],
+  "improvements": [
+    {
+      "de": "Seitenleiste ruhiger: Die Symbole der Seiten stehen unter dem Symbol ihres Bereichs, der Pfeil zum Aufklappen dicht davor, Symbol und Titel haben den Abstand wie beim Bereich, und die erste Seite folgt im gleichen Takt wie die übrigen – bei Seiten, Journalen, Einträgen und Unterbereichen.",
+      "en": "A calmer sidebar: page icons line up under their space's icon with the fold arrow close in front, icon and title sit as close as a space's, and the first page follows its space at the same rhythm as the rest – for pages, journals, records and sub-spaces.",
+      "issues": [
+        827
+      ]
+    }
+  ],
   "fixes": [
     {
       "de": "Listen und Aufgabenlisten lassen sich jetzt vom linken Rand wegrücken: Tab oder Einrücken im ersten Punkt rückt die ganze Liste ein, Umschalt+Tab oder Ausrücken wieder aus. Weitere Punkte verschachteln sich wie bisher unter dem Punkt davor.",

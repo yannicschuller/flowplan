@@ -502,9 +502,12 @@ label.hit-check {
      them – "Bibliothek öffnen" also over those of the next title, 4 px
      below it in a folded space (still under the sticky filter field). A
      favourite reaches up to half the gap and 44 px down: below the last
-     one into free room, elsewhere the next one is drawn over it. */
+     one into free room, elsewhere the next one is drawn over it. The hint
+     of an empty Sammlungen likewise: the title row is as high as a page's
+     (#827), its area reaches into the hint's box. */
   .favorites-section .favorite-nav,
-  .favorite-nav.library-nav {
+  .favorite-nav.library-nav,
+  .collection-nav-empty {
     position: relative;
   }
   .favorite-nav.library-nav {
