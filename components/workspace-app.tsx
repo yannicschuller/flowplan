@@ -79,6 +79,10 @@ import { DatabaseLabelsContext } from "./database-picker";
 import { contextOf } from "@/lib/page-properties";
 import { Tag as TagIcon, type Icon } from "@phosphor-icons/react";
 import { SidebarMore, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
+import { FeedbackSheetPart, feedbackEntries, HelpMenu, openFeedbackEntry } from "./help-menu";
+import { feedbackArea, type FeedbackContext } from "@/lib/feedback";
+import { clientDiagnostics, currentClientHints } from "@/lib/diagnostics-text";
+import { docsLanguage } from "@/lib/i18n";
 import { openPageAliases, AliasIcon } from "./page-aliases";
 import type { AskRequest } from "./ai-ask";
 import { useMedia } from "./use-media";
@@ -4510,6 +4514,9 @@ export default function WorkspaceApp({
       { label: t("Papierkorb", "Trash"), keywords: t("trash gelöscht wiederherstellen", "trash gelöscht wiederherstellen papierkorb deleted restore"), icon: Trash, run: () => go("trash") },
       { label: t("Einstellungen", "Settings"), keywords: t("settings konto mitglieder profil sprache", "settings konto mitglieder preferences account members profile language"), icon: GearSix, run: () => go("settings") },
       { label: t("Tastenkürzel", "Keyboard shortcuts"), keywords: t("shortcuts tasten hilfe tastatur", "shortcuts tasten hilfe keyboard keys help hotkeys"), icon: Keyboard, run: () => setShortcuts(true) },
+      // Feedback (#846): report a bug, suggest an idea, ask in Discord – or
+      // the instance's own form; none when the instance switched it off.
+      ...feedback().map((entry) => ({ label: entry.label, keywords: entry.keywords, icon: entry.icon, run: () => openFeedbackEntry(entry) })),
       { label: t("Über Flowplan", "About Flowplan"), keywords: t("über info version lizenz quellcode hilfe", "über info about version licence license source code help"), icon: InfoIcon, run: () => void (toPlace("settings/about") || (location.hash = "settings/about")) },
       { label: t("Was ist neu", "What’s new"), keywords: t("neu neuigkeiten update version änderungen changelog versionshinweise", "neu neuigkeiten new news update version changes changelog release notes"), icon: Gift, run: openWhatsNew },
       // The instance's part of the settings (#532; formerly "Administration").
@@ -4635,6 +4642,23 @@ export default function WorkspaceApp({
     if (hit) jumpTo({ pageId: p.id, rowId: p.rowId }, byText(hit));
     void openPage(p.id, p.rowId ? { pageId: p.id, rowId: p.rowId } : undefined);
   };
+  // "Feedback" (#846, lib/feedback.ts): what the report says about where it
+  // comes from – the version, browser and system, the kind of page; read
+  // when the entries are built, never a title, an id or an address.
+  const feedbackContext = (): FeedbackContext => {
+    const client = clientDiagnostics(currentClientHints());
+    const shown = screen === "page" ? data?.page : undefined;
+    const record = typeof location === "undefined" ? false : !!parsePageLocation(location.hash.slice(1))?.rowId;
+    return {
+      version: boot.instance?.about?.version ?? "",
+      channel: boot.instance?.about?.channel ?? "",
+      commit: boot.instance?.about?.commit ?? "",
+      browser: client.app ? [client.app, client.browser].filter(Boolean).join(", ") : [client.browser, client.device].filter(Boolean).join(", "),
+      os: client.os,
+      area: feedbackArea({ screen, pageKind: shown?.kind, viewType: shown?.kind === "database" ? viewShapeOf(shown.id) : undefined, record }),
+    };
+  };
+  const feedback = () => feedbackEntries(boot.instance?.feedback, feedbackContext, t);
   // The less used places at the sidebar's bottom: a row of symbols, on
   // phones behind "Mehr" (components/sidebar-tools.tsx).
   const sidebarTools: SidebarTool[] = [
@@ -4650,12 +4674,16 @@ export default function WorkspaceApp({
     { id: "trash", label: t("Papierkorb", "Trash"), icon: Trash, selected: screen === "trash", onSelect: () => go("trash") },
     { id: "settings", label: t("Einstellungen", "Settings"), icon: GearSix, selected: screen === "settings", onSelect: () => go("settings") },
     {
+      // The help menu (#846, components/help-menu.tsx): keyboard shortcuts,
+      // the documentation and Feedback. The "?" key still opens the shortcuts.
       id: "shortcuts",
-      label: t("Tastenkürzel", "Keyboard shortcuts"),
-      title: t("Tastenkürzel", "Keyboard shortcuts") + hint("shortcuts"),
+      label: t("Hilfe & Feedback", "Help & feedback"),
       icon: Question,
       className: "sidebar-help",
       onSelect: () => setShortcuts(true),
+      menu: (button) => (
+        <HelpMenu trigger={button} docsUrl={`https://docs.flowplan.org/${docsLanguage(locale)}`} onShortcuts={() => setShortcuts(true)} feedback={feedback} />
+      ),
     },
   ];
   // Each person's choice of symbols (#589, lib/sidebar-tools-pref.ts): the
@@ -4762,7 +4790,10 @@ export default function WorkspaceApp({
   // Phones rarely have a keyboard: no "Tastenkürzel" in the sheet (#620;
   // iPad and wider windows keep it in the row). The sheet follows the row's
   // choice but always keeps Settings (#589).
-  const sidebarMore = <SidebarMore tools={moreSheetOf(sidebarTools, hiddenTools).filter((tool) => tool.id !== "shortcuts")} />;
+  // Feedback (#846) below the places.
+  const sidebarMore = (
+    <SidebarMore tools={moreSheetOf(sidebarTools, hiddenTools).filter((tool) => tool.id !== "shortcuts")} after={(close) => <FeedbackSheetPart entries={feedback()} onChosen={close} />} />
+  );
   return (
     <AiProvider status={uiAi || null} workspaceId={boot.workspace.id}>
     <TagOptionsContext.Provider value={tagOptions}>

@@ -225,6 +225,7 @@ import { captureTemplateFiles } from "./template-files";
 import { detachOccurrence } from "./recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "./instance-settings";
 import { starterSettingsInput } from "./starter-content";
+import { feedbackFor, feedbackSettingsInput } from "./feedback-target";
 import { marketplaceConfig } from "./marketplace-config";
 import { incidentThreshold, notificationPrefs, resetNotificationPrefs, setEmailForAll, setNotificationPref } from "./notification-prefs";
 import { setWeeklyDigest, weeklyDigestPrefs } from "./weekly-digest";
@@ -257,6 +258,7 @@ import {
   templateSpaceRefs,
 } from "./page-templates";
 import { formSettings, saveFormSubmission } from "./forms";
+import { withBlockedAnswers } from "./form-protection";
 import { formConfigSchema } from "./form-settings";
 import { cleanFormConfigTexts } from "./form-text";
 import {
@@ -587,6 +589,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       // `diagnostics`: the backend part of "Für Bug-Report kopieren" (#630,
       // lib/diagnostics.ts), with the instance details for administrators.
       about: { ...aboutInfo(agent), diagnostics: await backendDiagnostics(user), ...(user.isAdmin ? { update: await knownUpdate().catch(() => null) } : {}) },
+      // Where the Feedback entries lead (#846, lib/feedback-target.ts).
+      feedback: await feedbackFor(user),
     },
     // What applies to me: limits with my usage, and my fixed language.
     myLimits: await myLimits(user, workspaces),
@@ -784,7 +788,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
             )),
       reminders: await listDateReminders(user, pid),
       ...relations,
-      form: await formSettings(pid),
+      form: await withBlockedAnswers(await formSettings(pid), role),
       // Contacts databases: records kept by the LDAP directory (lib/contacts.ts).
       contacts: await contactsPageData(pid),
     };
@@ -1153,7 +1157,9 @@ async function runCommand(
         const previous = await instanceSettings();
         // Starter content (#381): only a space this administrator may read,
         // recorded as chosen by them.
-        result = await saveInstanceSettings(await starterSettingsInput(user, b.settings));
+        // The feedback form (#846): only an enabled form view this
+        // administrator can read.
+        result = await saveInstanceSettings(await feedbackSettingsInput(user, await starterSettingsInput(user, b.settings)));
         await instanceSettingsChanged(user, previous, result as Awaited<ReturnType<typeof instanceSettings>>);
         break;
       }

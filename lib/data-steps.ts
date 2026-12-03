@@ -38,6 +38,7 @@ export const TEXT_LINKS_STEP = "text-links-107";
 export const INCIDENT_NOTICE_STEP = "incident-notice-wording-535";
 export const MODEL_CHOICE_STEP = "model-choice-538";
 export const DISABLED_REASON_STEP = "disabled-reason-144";
+export const FORM_FINGERPRINT_STEP = "form-fingerprints-848";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -60,7 +61,28 @@ export const dataSteps = (): DataStep[] => [
   { name: INCIDENT_NOTICE_STEP, run: incidentNoticeWording },
   { name: MODEL_CHOICE_STEP, run: modelChoiceForAllModels },
   { name: DISABLED_REASON_STEP, run: disabledBeforeCountsAsLocked },
+  { name: FORM_FINGERPRINT_STEP, run: clearPlainFormFingerprints },
 ];
+
+// #848: answers stored before it carry a plain hash of form and address
+// (or account) as their fingerprint. Only "one answer per person" surveys
+// still need it (the handler compares it, computed in memory); everywhere
+// else it served the hourly limit only and is cleared.
+async function clearPlainFormFingerprints() {
+  const forms = await all<{ token: string | null; config: string | null }>("SELECT token,config FROM forms");
+  const keep = forms
+    .filter((f) => {
+      try {
+        const survey = JSON.parse(f.config || "{}")?.survey;
+        return !!f.token && !!survey?.enabled && !!survey?.onePerPerson;
+      } catch {
+        return false;
+      }
+    })
+    .map((f) => f.token as string);
+  if (!keep.length) await run("UPDATE form_submissions SET fingerprint='' WHERE fingerprint<>''");
+  else await run(`UPDATE form_submissions SET fingerprint='' WHERE fingerprint<>'' AND form_token NOT IN (${keep.map(() => "?").join(",")})`, ...keep);
+}
 
 // Schema 144 (lib/dormant-accounts.ts): every account disabled before the
 // reason was stored counts as locked by an administrator – none of them can

@@ -21,7 +21,7 @@ import { behindJournalPin } from "../runner";
 import { pageValue, personValue, refId } from "./data";
 import { recipients } from "./notify";
 import { asCommand } from "./records";
-import { dryRun, StepError, type NodeImpl, type NodeRun } from "./types";
+import { dryRun, SAMPLE_PAGE, SAMPLE_TEXT, StepError, type NodeImpl, type NodeRun } from "./types";
 
 type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string; marks?: { type: string; attrs?: Record<string, unknown> }[] };
 const pageHref = (pageId: string) => `/#page=${pageId}`;
@@ -80,6 +80,7 @@ export function blockNodes(blocks: WorkflowBlock[], scope: RenderScope): Json[] 
 export async function targetPage(ctx: NodeRun, ref: unknown, write: boolean): Promise<Page> {
   const id = refId(typeof ref === "string" ? renderValue(ref, ctx.scope) : ref);
   if (!id) throw new StepError("Keine Seite angegeben.", "validation");
+  if (id === SAMPLE_TEXT) throw new StepError(SAMPLE_PAGE, "validation");
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
   let page: Page;
   try {

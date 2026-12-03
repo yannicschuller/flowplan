@@ -22,6 +22,7 @@ import { queryRows } from "./database";
 import { calendarRange, calendarSchema } from "./database-calendar";
 import { scheduleFields } from "./database-timeline";
 import { cellText } from "./cell-text";
+import { eventDecor, type EventDecor } from "./calendar-event-context";
 import { icsRecurrenceLines, localDay, parseRecurrence, recurrenceSchema, type Recurrence } from "./recurrence";
 import { rowChanged, rowCreated } from "./automations";
 import { trashRow } from "./row-trash";
@@ -75,7 +76,8 @@ async function viewOf(pageId: string, viewId: string) {
 
 /* ---------- Context of a request ---------- */
 
-type Context = { access: string; user: Identity; page: Page; view: View; fields: Field[]; zone: string; canWrite: boolean };
+// `decor`: the view's properties in title and description (#844); null: none.
+type Context = { access: string; user: Identity; page: Page; view: View; fields: Field[]; zone: string; canWrite: boolean; decor: EventDecor | null };
 
 async function authenticate(request: Request): Promise<Context | null> {
   const header = request.headers.get("authorization") || "";
@@ -99,7 +101,7 @@ async function authenticate(request: Request): Promise<Context | null> {
   if (!page || !role || !view || await journalLocked(user, page)) return null;
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[];
   const zone = calendarSchema.safeParse(view.calendar).success ? (view.calendar as { timeZone: string }).timeZone : "UTC";
-  return { access: access.id, user, page, view, fields, zone, canWrite: (role === "owner" || role === "editor") && !page.locked };
+  return { access: access.id, user, page, view, fields, zone, canWrite: (role === "owner" || role === "editor") && !page.locked, decor: await eventDecor(user, page, fields, view, zone) };
 }
 
 async function events(ctx: Context) {
@@ -108,8 +110,11 @@ async function events(ctx: Context) {
   );
   return queryRows(await visibleRows(ctx.user, ctx.page, rows), ctx.fields, ctx.view).filter((r) => calendarRange(r, ctx.fields, ctx.view, ctx.zone));
 }
-const etag = (r: Pick<Row, "id" | "version">) => `"${r.version}-${r.id.slice(0, 8)}"`;
-const ctag = (rows: Row[]) => hash(rows.map((r) => etag(r)).join(",")).slice(0, 24);
+// With the view's event text the generated part counts too: a changed
+// status, a renamed related record or a changed setting is a new version.
+const plainEtag = (r: Pick<Row, "id" | "version">) => `"${r.version}-${r.id.slice(0, 8)}"`;
+const etag = (ctx: Context, r: Row) => (ctx.decor ? `"${r.version}-${r.id.slice(0, 8)}-${ctx.decor.fingerprint(r)}"` : plainEtag(r));
+const ctag = (ctx: Context, rows: Row[]) => hash(rows.map((r) => etag(ctx, r)).join(",")).slice(0, 24);
 
 /* ---------- iCalendar ---------- */
 
@@ -141,8 +146,9 @@ export function fold(line: string) {
 
 function eventIcs(ctx: Context, row: Row) {
   const range = calendarRange(row, ctx.fields, ctx.view, ctx.zone)!;
-  const title = cellText(row.cells[ctx.fields[0]?.id || ""]) || "Ohne Titel";
+  const name = cellText(row.cells[ctx.fields[0]?.id || ""]) || "Ohne Titel";
   const link = `${appUrl()}/#page=${ctx.page.id}&row=${row.id}`;
+  const title = ctx.decor ? ctx.decor.title(row, name) : name;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -152,7 +158,7 @@ function eventIcs(ctx: Context, row: Row) {
     `DTSTAMP:${utc(new Date().toISOString())}`,
     `SUMMARY:${icsText(title)}`,
     `URL:${link}`,
-    `DESCRIPTION:${icsText(link)}`,
+    `DESCRIPTION:${icsText(ctx.decor ? ctx.decor.description(row, link) : link)}`,
   ];
   if (range.timed) lines.push(`DTSTART:${utc(range.start)}`, `DTEND:${utc(range.end)}`);
   else lines.push(`DTSTART;VALUE=DATE:${compact(range.start)}`, `DTEND;VALUE=DATE:${compact(addDays(range.end, 1))}`);
@@ -290,7 +296,7 @@ function calendarProps(ctx: Context, rows: Row[]) {
     `<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>` +
     `<d:displayname>${esc(`${ctx.page.title || "Flowplan"} – ${ctx.view.name}`)}</d:displayname>` +
     `<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>` +
-    `<cs:getctag>${ctag(rows)}</cs:getctag><d:sync-token>${ctag(rows)}</d:sync-token>` +
+    `<cs:getctag>${ctag(ctx, rows)}</cs:getctag><d:sync-token>${ctag(ctx, rows)}</d:sync-token>` +
     `<d:current-user-privilege-set>${privileges}</d:current-user-privilege-set>` +
     `<d:owner><d:href>${BASE}/principal/</d:href></d:owner>`
   );
@@ -345,7 +351,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
         const rows = await events(ctx);
         let out = response(collection, calendarProps(ctx, rows));
         if (depth !== "0")
-          for (const r of rows) out += response(`${collection}${r.id}.ics`, `<d:getetag>${esc(etag(r))}</d:getetag><d:getcontenttype>text/calendar; charset=utf-8; component=vevent</d:getcontenttype><d:resourcetype/>`);
+          for (const r of rows) out += response(`${collection}${r.id}.ics`, `<d:getetag>${esc(etag(ctx, r))}</d:getetag><d:getcontenttype>text/calendar; charset=utf-8; component=vevent</d:getcontenttype><d:resourcetype/>`);
         return xml(out);
       }
       if (request.method === "REPORT") {
@@ -355,7 +361,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
         return xml(
           rows
             .filter((r) => !wanted || wanted.has(r.id))
-            .map((r) => response(`${collection}${r.id}.ics`, `<d:getetag>${esc(etag(r))}</d:getetag>${withData ? `<c:calendar-data>${esc(eventIcs(ctx, r))}</c:calendar-data>` : ""}`))
+            .map((r) => response(`${collection}${r.id}.ics`, `<d:getetag>${esc(etag(ctx, r))}</d:getetag>${withData ? `<c:calendar-data>${esc(eventIcs(ctx, r))}</c:calendar-data>` : ""}`))
             .join(""),
         );
       }
@@ -367,8 +373,8 @@ export async function handleCalDav(request: Request): Promise<Response> {
     const row = (await events(ctx)).find((r) => r.id === rowId);
     if (request.method === "GET" || request.method === "HEAD" || request.method === "PROPFIND") {
       if (!row) return new Response("Nicht gefunden", { status: 404 });
-      if (request.method === "PROPFIND") return xml(response(`${collection}${row.id}.ics`, `<d:getetag>${esc(etag(row))}</d:getetag><d:getcontenttype>text/calendar; charset=utf-8; component=vevent</d:getcontenttype>`));
-      return new Response(request.method === "HEAD" ? null : eventIcs(ctx, row), { headers: { "Content-Type": "text/calendar; charset=utf-8", ETag: etag(row) } });
+      if (request.method === "PROPFIND") return xml(response(`${collection}${row.id}.ics`, `<d:getetag>${esc(etag(ctx, row))}</d:getetag><d:getcontenttype>text/calendar; charset=utf-8; component=vevent</d:getcontenttype>`));
+      return new Response(request.method === "HEAD" ? null : eventIcs(ctx, row), { headers: { "Content-Type": "text/calendar; charset=utf-8", ETag: etag(ctx, row) } });
     }
     if (!ctx.canWrite) return new Response("Nur lesen", { status: 403 });
     if (request.method === "DELETE") {
@@ -387,7 +393,7 @@ export async function handleCalDav(request: Request): Promise<Response> {
     }
     if (request.method === "PUT") {
       const ifMatch = request.headers.get("if-match");
-      if (row && ifMatch && ifMatch !== "*" && ifMatch !== etag(row)) return new Response("Geändert", { status: 412 });
+      if (row && ifMatch && ifMatch !== "*" && ifMatch !== etag(ctx, row)) return new Response("Geändert", { status: 412 });
       if (!row && request.headers.get("if-none-match") !== "*" && await one("SELECT 1 FROM rows WHERE id=?", rowId)) return new Response("Geändert", { status: 412 });
       const event = parseEvent(body);
       const { start, end } = scheduleFields(ctx.fields, ctx.view);
@@ -401,7 +407,9 @@ export async function handleCalDav(request: Request): Promise<Response> {
       const rule = recurrence ? JSON.stringify(recurrence) : "";
       const patch: Record<string, unknown> = { [start.id]: event.start.value };
       if (end) patch[end.id] = event.end?.value ?? "";
-      if (event.title) patch[ctx.fields[0].id] = event.title;
+      // Without the prefix or suffix the view adds to titles (#844).
+      const title = row && ctx.decor ? ctx.decor.stripTitle(row, event.title) : event.title;
+      if (title) patch[ctx.fields[0].id] = title;
       // Date properties this person may not change (lib/field-access.ts).
       try {
         await assertFieldsWritable(ctx.user, ctx.page, ctx.fields, Object.keys(patch));
@@ -437,7 +445,9 @@ export async function handleCalDav(request: Request): Promise<Response> {
         return rid;
       });
       const stored = (await one<{ id: string; version: number }>("SELECT id,version FROM rows WHERE id=?", saved))!;
-      const headers: Record<string, string> = { ETag: etag(stored) };
+      // With event text the version as the calendar will list it.
+      const shown = ctx.decor ? (await events(ctx)).find((r) => r.id === saved) : undefined;
+      const headers: Record<string, string> = { ETag: shown ? etag(ctx, shown) : plainEtag(stored) };
       if (saved !== rowId) headers.Location = `${collection}${saved}.ics`;
       return new Response(null, { status: row ? 204 : 201, headers });
     }

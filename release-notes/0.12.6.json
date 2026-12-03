@@ -163,6 +163,34 @@
         838,
         839
       ]
+    },
+    {
+      "de": "Eigenschaften in Kalender-Terminen: In den Einstellungen einer Kalender- oder Timeline-Ansicht wählst du Eigenschaften für den Termin-Titel – „[POST] Titel“, „#POST Titel“ oder „Titel (POST)“ – und für die Beschreibung. Für Abo, CalDAV und Kalender-Sync; dort Umbenanntes kommt ohne sie zurück.",
+      "en": "Properties in calendar events: in a calendar or timeline view's settings you pick properties for the event title – “[POST] Title”, “#POST Title” or “Title (POST)” – and for the description. For the subscription, CalDAV and the calendar sync; titles renamed there come back without them.",
+      "issues": [
+        844
+      ]
+    },
+    {
+      "de": "Titel mit KI im Workflow: Der Knoten „KI: Titel erzeugen“ benennt Einträge und Seiten eines vorigen Schritts aus ihrem Inhalt – etwa Formularantworten. Mit Muster wie „[{Kategorie}] …“, Länge und Sprache; ersetzt nur leere oder Standardtitel wie „Ohne Titel“ oder „Scan.pdf“, auf Wunsch immer.",
+      "en": "AI titles in workflows: the node “AI: Generate title” names records and pages of an earlier step from their content – form answers, for example. With a pattern like “[{Category}] …”, a length and a language; it replaces only empty or default titles like “Untitled” or “Scan.pdf”, or always.",
+      "issues": [
+        845
+      ]
+    },
+    {
+      "de": "Feedback im Hilfe-Menü: Das „?“ unten in der Leiste, „Mehr“ auf dem Handy und die Schnellsuche bieten „Fehler melden“ (mit Version, Browser, System, Art der Seite – nichts Persönliches), „Idee vorschlagen“ und „Im Discord fragen“. Admins leiten es auf ein eigenes Formular oder schalten es aus.",
+      "en": "Feedback in the help menu: the “?” at the bottom of the sidebar, “More” on phones and the quick search offer “Report a bug” (with version, browser, system and kind of page – nothing personal), “Suggest an idea” and “Ask in Discord”. Admins send feedback to a form of their own or turn it off.",
+      "issues": [
+        846
+      ]
+    },
+    {
+      "de": "Verknüpfte Datenbanken kompakt und in voller Breite: Im Blockmenü blendet „Kompakt“ Kopfzeile und Leiste mit Ansichten, Filtern und Suche für alle Lesenden aus – Bearbeitende erreichen die Optionen über einen kleinen Griff. „Volle Breite“ zieht den Block über das ganze Fenster.",
+      "en": "Linked databases compact and at full width: in the block menu, “Compact” hides the header and the bar with views, filters and search for everyone reading the page – editors reach the options through a small handle. “Full width” spans the block across the window.",
+      "issues": [
+        852
+      ]
     }
   ],
   "improvements": [
@@ -195,6 +223,27 @@
       "issues": [
         832
       ]
+    },
+    {
+      "de": "Schutz vor Spam für anonyme Formulare: Der Browser löst unbemerkt eine kleine Rechenaufgabe, ein verstecktes Feld und eine Mindestzeit halten Bots ab, und pro Person und Stunde gelten Limits, die du je Formular einstellst. In „Formular teilen“ siehst du, wie viele Antworten blockiert wurden.",
+      "en": "Spam protection for anonymous forms: the browser quietly solves a small computing task, a hidden field and a minimum time keep bots out, and limits per person and per hour apply, adjustable per form. “Share form” shows how many answers were blocked.",
+      "issues": [
+        847
+      ]
+    },
+    {
+      "de": "Das Flowplan-Logo zeigt jetzt, dass etwas lädt: Beim ersten Laden des Arbeitsbereichs, beim Anmelden und beim Teilen an Flowplan leuchten seine zwei Ebenen nacheinander auf. Mit „Animationen: Reduziert/Aus“ oder „Bewegung reduzieren“ im System bleibt es ruhig.",
+      "en": "The Flowplan logo now shows that something is loading: while the workspace first loads, while you sign in and when sharing to Flowplan, its two layers light up one after the other. With “Animations: Reduced/Off” or the system's “Reduce motion” it stays still.",
+      "issues": [
+        851
+      ]
+    },
+    {
+      "de": "Formeln finden: Sucht man bei „+ Eigenschaft“ einer Seite nach Formel, Relation oder Rollup, erklärt ein Hinweis, dass das Eigenschaften von Datenbanken sind – mit Link zur Anleitung und Knopf zur verknüpften Datenbank. In Datenbanken legt „⋯ → Eigenschaft hinzufügen …“ in jeder Ansicht eine an.",
+      "en": "Finding formulas: searching a page's “+ Property” types for formula, relation or rollup explains that these are properties of databases – with a link to the docs and a button to the linked database. In databases, “⋯ → Add property …” adds one in every view.",
+      "issues": [
+        853
+      ]
     }
   ],
   "fixes": [
@@ -221,6 +270,27 @@
       "en": "Filtered views: an event created over CalDAV or the calendar sync, and “+ New”, take the filters' values, such as “Assignee is Anna” – the new record no longer vanishes from the calendar or the view.",
       "issues": [
         828
+      ]
+    },
+    {
+      "de": "Formulare speichern zu einer Antwort nur noch einen Hash mit Geheimschlüssel, um Absender zu unterscheiden, statt eines einfachen Hashes der Adresse. Alte Werte werden beim Update gelöscht, außer bei Umfragen mit „eine Antwort pro Person“.",
+      "en": "Forms now store only a keyed hash to tell senders apart instead of a plain hash of the address. Old values are cleared on update, except in surveys with “one answer per person”.",
+      "issues": [
+        848
+      ]
+    },
+    {
+      "de": "Workflows: Fehler von Läufen und Probeläufen erscheinen in der Sprache der Oberfläche, auch im Verlauf. Nennen die Beispieldaten des Auslösers keine echte Seite oder keinen Eintrag, sagt der Probelauf, was du unter „Daten des Auslösers“ wählen kannst, statt „Seite nicht gefunden“.",
+      "en": "Workflows: errors of runs and dry runs show in the interface's language, in the run history too. When the trigger's example data names no real page or record, the dry run says what to choose under “Data of the trigger” instead of “Page not found”.",
+      "issues": [
+        849
+      ]
+    },
+    {
+      "de": "Dashboards: Diagramm-Kacheln bieten kein „Diagramm konfigurieren“ mehr – eingestellt wird über „Bearbeiten“ und das Kachel-Menü –, und wer eine Datenbank nur lesen darf, sieht es auch dort nicht. „Auswertung als CSV“ bleibt wie der CSV-Export der Ansicht und enthält nur, was du lesen darfst.",
+      "en": "Dashboards: chart tiles no longer offer “Configure chart” – a tile is set up with “Edit” and its tile menu – and people who may only read a database no longer see it there either. “Results as CSV” stays, like the view's CSV export, and holds only what you may read.",
+      "issues": [
+        850
       ]
     }
   ]

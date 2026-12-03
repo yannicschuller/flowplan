@@ -19,6 +19,7 @@ import {
   CaretRight,
   CheckSquare,
   Clock,
+  Database,
   Hash,
   Link as LinkIcon,
   ListBullets,
@@ -29,7 +30,7 @@ import {
   X,
   type Icon,
 } from "@phosphor-icons/react";
-import { useT } from "./i18n";
+import { useLocale, useT } from "./i18n";
 import { CellInput } from "./cell-input";
 import { LinkValue } from "./link-cell";
 import { Modal, api } from "./ui";
@@ -43,6 +44,8 @@ import {
   contextOf,
   foldName,
   isBarCollapsed,
+  isDatabaseOnlyTypeQuery,
+  matchesTypeQuery,
   isComputedProperty,
   isEmptyValue,
   PAGE_PROPERTY_TYPES,
@@ -58,6 +61,9 @@ import {
   type WorkspaceTaxonomy,
 } from "@/lib/page-properties";
 import type { Field, Page, User } from "@/lib/types";
+import { docsLanguage } from "@/lib/i18n";
+import { pageLocationHash } from "@/lib/page-location";
+import { useLinkedDatabasesOf } from "./linked-database-registry";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
 type Member = Pick<User, "id" | "name"> & Partial<User>;
@@ -384,6 +390,7 @@ export function PagePropertyBar({
           act={act}
           onClose={() => setCreating(false)}
           onSaved={(propertyId) => setAdded((list) => [...list, propertyId])}
+          pageId={page.id}
           scope={{ spaceId: page.space_id, spaceName, space: manageHere, workspace: !!taxonomy.manage }}
         />
       )}
@@ -600,6 +607,120 @@ export function TagPicker({
   );
 }
 
+// The type of a page property: a list with a search (#853). At its end a
+// note that formulas, relations and rollups are properties of databases,
+// with the docs and – for each database linked in the page – a button that
+// opens that database's properties; searching for one of them shows the
+// note instead of an empty list.
+function PropertyTypePicker({
+  value,
+  onChange,
+  pageId,
+  onLeave,
+}: {
+  value: PagePropertyType;
+  onChange: (type: PagePropertyType) => void;
+  pageId?: string;
+  // Called before a button leaves for a database (closes the dialog).
+  onLeave: () => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const labelId = useId(),
+    listId = useId();
+  const [query, setQuery] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  const linked = useLinkedDatabasesOf(pageId).slice(0, 3);
+  // The label plus the type's own name ("created at"), so English words
+  // find a type in every language.
+  const types = PAGE_PROPERTY_TYPES.filter((type) => matchesTypeQuery(query, `${typeLabel(type, t)} ${type.replace("_", " ")}`));
+  const databaseOnly = isDatabaseOnlyTypeQuery(query);
+  const focusable = types.includes(value) ? value : types[0];
+  const move = (from: number, step: number) => {
+    const next = types[(from + step + types.length) % types.length];
+    onChange(next);
+    list.current?.querySelector<HTMLElement>(`[data-type="${next}"]`)?.focus();
+  };
+  const hint = t("Formeln, Relationen und Rollups sind Eigenschaften von Datenbanken.", "Formulas, relations and rollups are properties of databases.");
+  return (
+    <div className="field-group property-type-field" role="group" aria-labelledby={labelId}>
+      <span id={labelId}>{t("Typ", "Type")}</span>
+      <input
+        type="search"
+        className="property-type-search"
+        aria-label={t("Typ suchen", "Search type")}
+        aria-controls={listId}
+        placeholder={t("Typ suchen …", "Search type …")}
+        value={query}
+        maxLength={60}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter takes the first type found, it does not save the dialog.
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          if (types[0]) onChange(types[0]);
+        }}
+      />
+      <div ref={list} className="property-type-list" role="radiogroup" id={listId} aria-labelledby={labelId} hidden={!types.length}>
+        {types.map((type, i) => {
+          const TypeIcon = TYPE_ICONS[type];
+          return (
+            <button
+              key={type}
+              type="button"
+              role="radio"
+              data-type={type}
+              aria-checked={type === value}
+              tabIndex={type === focusable ? 0 : -1}
+              className={type === value ? "selected" : undefined}
+              onClick={() => onChange(type)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" || e.key === "ArrowRight") move(i, 1);
+                else if (e.key === "ArrowUp" || e.key === "ArrowLeft") move(i, -1);
+                else return;
+                e.preventDefault();
+              }}
+            >
+              <TypeIcon size={15} aria-hidden />
+              {typeLabel(type, t)}
+            </button>
+          );
+        })}
+      </div>
+      <p className="sr-only" role="status">
+        {types.length ? "" : databaseOnly ? hint : t("Kein passender Typ.", "No matching type.")}
+      </p>
+      {!types.length && !databaseOnly && (
+        <p className="property-type-empty muted" aria-hidden>
+          {t("Kein passender Typ.", "No matching type.")}
+        </p>
+      )}
+      <div className={`property-type-note${databaseOnly ? " found" : ""}`}>
+        <p>
+          {hint}{" "}
+          <a href={`https://docs.flowplan.org/${docsLanguage(locale)}/properties-and-formulas`} target="_blank" rel="noopener noreferrer">
+            {t("Mehr dazu", "Learn more")}
+          </a>
+        </p>
+        {linked.map((database) => (
+          <button
+            key={database.source}
+            type="button"
+            className="button compact"
+            onClick={() => {
+              onLeave();
+              location.hash = pageLocationHash({ pageId: database.source, properties: true }).slice(1);
+            }}
+          >
+            <Database size={15} aria-hidden />
+            {t(`Eigenschaften von „${database.title}“ öffnen`, `Open the properties of “${database.title}”`)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // A new or changed property definition (workspace owners).
 // `scope`: where a new one may go (#136) – this space (the default when
 // allowed) or the whole workspace; `spaces` lists the spaces to choose from
@@ -612,8 +733,12 @@ export function PropertyDialog({
   onSaved,
   scope,
   spaces,
+  pageId,
 }: {
   workspaceId: string;
+  // The page whose "+ Eigenschaft" opened it: its linked databases are
+  // offered for formulas, relations and rollups (#853).
+  pageId?: string;
   def?: PagePropertyDef;
   act: Act;
   onClose: () => void;
@@ -689,16 +814,7 @@ export function PropertyDialog({
           <span>{t("Name", "Name")}</span>
           <input value={name} maxLength={80} required autoFocus onChange={(e) => setName(e.target.value)} />
         </label>
-        <label>
-          <span>{t("Typ", "Type")}</span>
-          <Select aria-label={t("Typ", "Type")} value={type} onChange={(e) => setType(e.target.value as PagePropertyType)}>
-            {PAGE_PROPERTY_TYPES.map((value) => (
-              <option key={value} value={value}>
-                {typeLabel(value, t)}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <PropertyTypePicker value={type} onChange={setType} pageId={pageId} onLeave={onClose} />
         {def && def.type !== type && (
           <p className="muted" role="note">
             {t("Werte, die nicht zum neuen Typ passen, werden entfernt.", "Values that do not fit the new type are removed.")}

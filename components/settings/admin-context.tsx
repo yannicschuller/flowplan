@@ -8,6 +8,7 @@ import type { UpdateHint } from "@/lib/update-check";
 import type { User } from "@/lib/types";
 import type { InstanceSettings } from "@/lib/instance-settings";
 import type { starterSpaceStatus } from "@/lib/starter-content";
+import type { feedbackFormChoices, feedbackStatus } from "@/lib/feedback-target";
 import type { SsoGroupReport } from "@/lib/sso-group-report";
 import type { sessionSettings } from "@/lib/session-policy";
 type SessionSettings = Awaited<ReturnType<typeof sessionSettings>>;
@@ -93,6 +94,9 @@ export type AdminData = {
   // Starter content for new accounts (#381, lib/starter-content.ts).
   starterSpaces?: { id: string; name: string; workspace: string }[];
   starter?: Awaited<ReturnType<typeof starterSpaceStatus>>;
+  // "Feedback geht an" (#846, lib/feedback-target.ts).
+  feedbackForms?: Awaited<ReturnType<typeof feedbackFormChoices>>;
+  feedback?: Awaited<ReturnType<typeof feedbackStatus>>;
   // Effective session lifetimes (lib/session-policy.ts).
   sessionPolicy?: SessionSettings;
   localLogin?: boolean;

@@ -486,3 +486,23 @@ export function chartFlows(
   return { flows, graph: flowGraph(flows) };
 }
 export const chartFlowUnit = (config: ChartConfig) => cleanFlowUnit(config.unit);
+
+// "Auswertung als CSV": one row per group (or flow) with its series, its
+// value and how many records it counts. The rows are the chart's own – on a
+// dashboard tile only the records and properties the person may read
+// (lib/dashboard.ts), as with "CSV (aktuelle Ansicht)" of the view (#850).
+export function chartCsvRows(
+  points: ChartPoint[],
+  series: ChartSeries[],
+  values: Map<string, Map<string, SeriesValue>>,
+  { withSeries, measured }: { withSeries: boolean; measured: boolean },
+  t: (de: string, en: string) => string,
+): Record<string, unknown>[] {
+  return points.map((p) => ({
+    [t("Gruppe", "Group")]: p.label,
+    ...(withSeries ? Object.fromEntries(series.map((x) => [x.label, values.get(p.key)?.get(x.key)?.value ?? null])) : {}),
+    // With further values the main value is already a column.
+    ...(measured ? {} : { [withSeries ? t("Gesamt", "Total") : t("Wert", "Value")]: p.value }),
+    [t("Einträge", "Records")]: p.rows.length,
+  }));
+}

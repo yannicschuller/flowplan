@@ -19,8 +19,9 @@ import { dynamicMailEntry, untrustedOrigin, untrustedTargetIssues } from "./prov
 import { workflowLimits } from "./limits";
 import { resolveAi } from "../ai/resolve";
 import { workflowChatHooks } from "../webhooks";
+import { titlePatternProblems } from "./title-pattern";
 
-const WRITE_TYPES = new Set(["action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append"]);
+const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: string; runner: Identity | null; pageId?: string }): Promise<GraphIssue[]> {
@@ -82,6 +83,17 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
       if (target && UUID.test(target) && !(await one("SELECT 1 FROM row_templates WHERE id=? AND page_id=?", String(c.template), target)))
         issues.push({ level: "error", code: "unknown_template", nodeId: n.id });
       if (!String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
+    }
+    // "KI: Titel erzeugen" (#845): a record of the trigger or the one named;
+    // the properties it reads and the pattern's {Property} exist there.
+    if (n.type === "ai.title" && c.target !== "page") {
+      const target = db ?? [...triggerDatabase.values()][0];
+      if (!String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
+      for (const f of (c.fields as string[]) || []) await checkField(n.id, target, f);
+      if (target && UUID.test(target) && typeof c.pattern === "string") {
+        const names = (await fields(target)).map((f) => f.name);
+        for (const p of titlePatternProblems(c.pattern, "record", names)) if (p.code === "title_pattern_field") issues.push({ level: "error", code: p.code, nodeId: n.id, params: p.params });
+      }
     }
     if (n.type === "action.record.create" && c.template && db && UUID.test(db) && !(await one("SELECT 1 FROM row_templates WHERE id=? AND page_id=?", String(c.template), db)))
       issues.push({ level: "error", code: "unknown_template", nodeId: n.id });

@@ -10,8 +10,8 @@ import { join } from "node:path";
 // account's entries are in the workspace menu at the top (#613), and phones
 // have no "Tastenkürzel" (#620).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const PLACES = ["Vorlagen", "Medien", "Lernen", "Tags", "Graph", "Papierkorb", "Einstellungen", "Tastenkürzel"];
-const PHONE_PLACES = PLACES.filter((name) => name !== "Tastenkürzel");
+const PLACES = ["Vorlagen", "Medien", "Lernen", "Tags", "Graph", "Papierkorb", "Einstellungen", "Hilfe & Feedback"];
+const PHONE_PLACES = PLACES.filter((name) => name !== "Hilfe & Feedback");
 
 async function signIn(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });

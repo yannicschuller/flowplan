@@ -6,6 +6,10 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // "Feedback geht an" (#846, lib/feedback-target.ts).
+  "Das Formular ist nicht aktiviert – aktiviere es unter „Formular teilen“.": "The form is not enabled – enable it under “Share form”.",
+  "Diese Ansicht ist kein Formular.": "This view is not a form.",
+  "Wähle zuerst ein Formular.": "Choose a form first.",
   // The image library for covers (#831, lib/image-library.ts).
   "Die Bildbibliothek ist auf diesem Server nicht eingerichtet.": "The image library is not set up on this server.",
   "Die Bildbibliothek hat nicht geantwortet.": "The image library did not answer.",
@@ -440,6 +444,20 @@ const exact: Record<string, string> = {
   "Die ausführende Person gibt es nicht mehr oder ihr Konto ist deaktiviert.": "The person running it no longer exists or their account is disabled.",
   "Platzhalter nicht geschlossen.": "Placeholder not closed.",
   "Text in Anführungszeichen nicht beendet.": "Quoted text not ended.",
+  // Step errors and pause reasons of workflow runs, shown in the reader's
+  // language in the run history and the test bar (#849).
+  "Mehr als die Hälfte der letzten Läufe in einer Stunde ist fehlgeschlagen.": "More than half of the last runs within an hour failed.",
+  "Die Beispieldaten des Auslösers nennen keine echte Seite. Wähle unter „Daten des Auslösers“ eine Seite oder das letzte echte Ereignis.":
+    "The trigger’s example data names no real page. Under “Data of the trigger”, choose a page or the last real event.",
+  "Die Beispieldaten des Auslösers nennen keinen echten Eintrag. Wähle unter „Daten des Auslösers“ einen Eintrag oder das letzte echte Ereignis.":
+    "The trigger’s example data names no real record. Under “Data of the trigger”, choose a record or the last real event.",
+  "Die Seite gibt es nicht (mehr).": "The page does not exist (any more).",
+  "Titel lassen sich nur für Dokumente und Einträge erzeugen.": "Titles can only be generated for documents and records.",
+  "Die erste Eigenschaft der Datenbank ist kein Text – dort steht kein Titel.": "The database’s first property is not text – it holds no title.",
+  "Das Muster lässt zu wenig Platz für den erzeugten Titel.": "The pattern leaves too little room for the generated title.",
+  "Hier steht noch nichts, woraus sich ein Titel ableiten ließe.": "There is nothing here yet to derive a title from.",
+  "Die KI hat keinen brauchbaren Titel geliefert.": "The AI did not deliver a usable title.",
+  "Diese Datenbank ist gesperrt.": "This database is locked.",
   // Backups via SFTP and the restore while setting up (lib/sftp.ts, lib/sftp-backup.ts, lib/setup-restore.ts, #128).
   "Der Hostschlüssel des SFTP-Servers hat sich geändert. Erst nach einer Bestätigung in der Administration wird wieder gesichert.": "The SFTP server's host key has changed. Backups resume only after it is confirmed in the administration.",
   "Der Hostschlüssel des SFTP-Servers ist noch nicht bestätigt.": "The SFTP server's host key is not confirmed yet.",
@@ -1379,6 +1397,11 @@ const exact: Record<string, string> = {
   "Das Tageslimit für diesen Link ist erreicht. Bitte morgen erneut versuchen.": "The daily limit for this link is reached. Please try again tomorrow.",
   "Diese Instanz nimmt heute keine weiteren anonymen Uploads an.": "This instance accepts no further anonymous uploads today.",
   "Dieses Formular hat gerade viele Antworten erhalten. Bitte später erneut versuchen.": "This form has just received many answers. Please try again later.",
+  // Spam protection of anonymous forms (#847, lib/form-protection.ts).
+  "Die Sicherheitsprüfung des Formulars ist fehlgeschlagen. Bitte lade die Seite neu und sende noch einmal.": "The form's security check failed. Please reload the page and send again.",
+  "Bitte warte einen Moment und sende noch einmal.": "Please wait a moment and send again.",
+  "Du hast diesem Formular gerade mehrere Antworten geschickt. Bitte versuche es in ein paar Minuten noch einmal.": "You have just sent this form several answers. Please try again in a few minutes.",
+  "Formular konnte nicht geladen werden.": "The form could not be loaded.",
   "Zu viele Uploads in kurzer Zeit. Bitte in ein paar Minuten erneut versuchen.": "Too many uploads in a short time. Please try again in a few minutes.",
   "Das Dokument ist für die Bearbeitung über einen Link zu groß geworden.": "The document has grown too large for editing through a link.",
   "Die Adresse liefert keinen Kalender.": "The address does not return a calendar.",
@@ -2159,6 +2182,8 @@ const patterns: [RegExp, string][] = [
   [/^Zu viele Elemente \(höchstens (\d+)\)\.$/, "Too many elements (at most $1)."],
   [/^Der Host (\S+) steht in keinem HTTP-Knoten dieser Version\.$/, "The host $1 is not in any HTTP node of this version."],
   [/^Zahl oder Text in \[ \] erwartet bei Zeichen (\d+)\.$/, "Number or text expected in [ ] at character $1."],
+  [/^Name erwartet bei Zeichen (\d+)\.$/, "Name expected at character $1."],
+  [/^„(.+)“ erwartet bei Zeichen (\d+)\.$/, "“$1” expected at character $2."],
   [/^Liste der Litestream-Replik: HTTP (\d+)$/, "List of the Litestream replica: HTTP $1"],
   [/^FLOWPLAN_SECRETS_KEY_FILE kann nicht gelesen werden: (.+)$/s, "FLOWPLAN_SECRETS_KEY_FILE cannot be read: $1"],
   [/^Ungültiger Pfad: (.+)$/s, "Invalid path: $1"],

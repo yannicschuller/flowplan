@@ -5,6 +5,7 @@
 import { useEffect, useId, useState } from "react";
 import { Lightning, Trash, X, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
+import { localizedMessage } from "@/lib/i18n-errors";
 import { Select } from "../select";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
 import { labelSchema, type WorkflowGraph, type WorkflowNode } from "@/lib/workflows/graph";
@@ -174,14 +175,14 @@ export function NodePanel({
               {t("Ein- und Ausgabe des Laufs", "Input and output of the run")} · {stepStatus(step.status, t)}
               {step.startedAt && step.finishedAt ? ` · ${duration(step.finishedAt - step.startedAt, locale)}` : ""}
             </summary>
-            {step.error && <p className="wf-step-error">{step.error}</p>}
+            {step.error && <p className="wf-step-error">{localizedMessage(step.error, locale)}</p>}
             {step.input?.config !== undefined && (
               <>
                 <h3>{t("Eingabe", "Input")}</h3>
                 <pre>{JSON.stringify(step.input.config, null, 2)}</pre>
               </>
             )}
-            {step.input?.warnings?.length ? <p className="muted">{step.input.warnings.join(" · ")}</p> : null}
+            {step.input?.warnings?.length ? <p className="muted">{step.input.warnings.map((w) => localizedMessage(w, locale)).join(" · ")}</p> : null}
             {step.output !== null && step.output !== undefined && (
               <>
                 <h3>{t("Ausgabe", "Output")}</h3>

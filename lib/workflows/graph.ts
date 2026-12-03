@@ -7,6 +7,7 @@ import { z } from "zod";
 import { translate, type Locale } from "../i18n";
 import { fixedHost, isTrigger, nodeSpec } from "./catalog";
 import { parseTemplate, placeholderRoots } from "./placeholders";
+import { titlePatternProblems } from "./title-pattern";
 
 export const GRAPH_FORMAT = "flowplan.workflow";
 export const GRAPH_VERSION = 1;
@@ -213,6 +214,13 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
     }
     if (n.type === "http.request" && typeof c.url === "string" && !fixedHost(c.url)) err("http_host", { nodeId: n.id });
     if (n.type === "ai.classify" && c.source !== "field" && !((c.categories as unknown[]) || []).length) err("no_categories", { nodeId: n.id });
+    // "KI: Titel erzeugen" (#845): the pattern, the page, a fixed language's code.
+    if (n.type === "ai.title") {
+      const target = c.target === "page" ? "page" : "record";
+      for (const p of titlePatternProblems(typeof c.pattern === "string" ? c.pattern : "", target)) err(p.code, { nodeId: n.id, ...(p.params ? { params: p.params } : {}) });
+      if (target === "page" && !String(c.page || "").trim()) err("no_title_page", { nodeId: n.id });
+      if (c.language === "fixed" && !String(c.languageCode || "").trim()) err("title_language", { nodeId: n.id });
+    }
   }
   // No cycles (a For-each body ends; it never leads back).
   const state = new Map<string, 1 | 2>();
@@ -323,6 +331,12 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   no_journal_date: ["Ein Datum angeben (oder einen Platzhalter darauf).", "Give a date (or a placeholder on one)."],
   no_journal_content: ["Den Inhalt schreiben, der angehängt wird.", "Write the content to append."],
   no_journal_heading: ["Ohne Überschrift wird am Ende des Tages angehängt.", "Without a heading it is appended at the end of the day."],
+  title_pattern_slot: ["Das Muster braucht genau ein „…“ für den erzeugten Teil.", "The pattern needs exactly one “…” for the generated part."],
+  title_pattern_syntax: ["Im Muster steht eine geschweifte Klammer zu viel oder zu wenig – Eigenschaften schreibst du als {…}.", "The pattern has a brace too many or too few – write properties as {…}."],
+  title_pattern_page: ["Eigenschaften wie {…} gibt es im Muster nur bei Einträgen.", "Properties like {…} only exist in the pattern for records."],
+  title_pattern_field: ["Die Eigenschaft „{field}“ aus dem Muster gibt es in der Datenbank nicht.", "The property “{field}” of the pattern does not exist in the database."],
+  no_title_page: ["Die Seite wählen – meist ein Platzhalter auf die Seite eines vorigen Schritts.", "Choose the page – usually a placeholder on the page of an earlier step."],
+  title_language: ["Für eine feste Sprache den Sprachcode angeben (z. B. de, en, fr).", "Give the language code for a fixed language (e.g. de, en, fr)."],
 };
 export function issueMessage(issue: GraphIssue, locale: Locale) {
   const tr = translate(locale);

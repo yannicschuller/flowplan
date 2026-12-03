@@ -16,24 +16,41 @@ import { enforceQuota } from "@/lib/instance-ops";
 import { takeAnonymousBudget } from "@/lib/anonymous-budget";
 import { enforceUserStorage } from "@/lib/user-limits";
 import { clientAddress } from "@/lib/client-address";
+import { accountKey, ipKey } from "@/lib/security-events";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { createTicket, mailTicketLink } from "@/lib/service-desk";
 import { surveyClosed } from "@/lib/survey";
 import { readFormData, readTextLimited } from "@/lib/request-body";
 import { mapAsync } from "../../../../lib/each-async";
 import { publishUpload } from "@/lib/storage";
+import {
+  BlockedAnswer,
+  checkAnonymousAnswer,
+  FORM_ANSWERS_PER_HOUR,
+  FORM_BUSY,
+  protectedForm,
+  recordBlocked,
+  takeAnonymousAnswer,
+  type AnswerGuard,
+} from "@/lib/form-protection";
 
 async function handlePOST(
   req: Request,
   { params }: { params: Promise<{ token: string }> },
 ) {
+  // The form whose refusals are counted (anonymous public forms only).
+  let blockedFor = "";
   try {
     await checkOrigin(req);
     const { token } = await params;
     const user = await activeUserFromRequest(req);
     refuseReadToken(user);
     const form = await getForm(token, user);
-    const FORM_ANSWERS_PER_HOUR = 1000;
+    // Anonymous public forms: proof-of-work, honeypot, minimum time and
+    // limits per sender and hour (#847, lib/form-protection.ts).
+    const guarded = protectedForm(form);
+    blockedFor = guarded ? token : "";
+    const perHour = guarded ? form.config.answerLimits.perHour : FORM_ANSWERS_PER_HOUR;
     const fileFields = form.fields.filter((f) => f.type === "files");
     let raw: string;
     const uploads = new Map<string, File[]>();
@@ -64,7 +81,7 @@ async function handlePOST(
     } else raw = await readTextLimited(req, 400_000, "Antwort zu groß.");
     if (raw.length > 100_000) throw new HttpError(413, "Antwort zu groß.");
     const input = z
-      .object({ cells: z.record(z.string(), z.unknown()) })
+      .object({ cells: z.record(z.string(), z.unknown()), proof: z.unknown().optional(), honeypot: z.unknown().optional() })
       .parse(JSON.parse(raw));
     // File answers only come from uploads of this request.
     const cells = { ...input.cells };
@@ -86,7 +103,30 @@ async function handlePOST(
     // the daily upload budget still hold.
     const address = user ? "" : clientAddress(req.headers);
     const known = !!user || !!address;
-    const fingerprint = hash(`${token}|${user?.id || address || "?"}`);
+    // Who answered, for "one answer per person" and the hourly limit below:
+    // a keyed hash bound to the form (#848) – never the address or the
+    // account id. Answers stored before #848 carry a plain hash; it is
+    // computed here only to compare, never stored again.
+    const fingerprint = user
+      ? await accountKey(`form-answer:${token}`, user.id)
+      : address
+        ? await ipKey(`form-answer:${token}`, address)
+        : "";
+    const legacyFingerprint = known ? hash(`${token}|${user?.id || address}`) : "";
+    // An address that is no address (a broken proxy header) counts as unknown.
+    const counted = known && !!fingerprint;
+    let guard: AnswerGuard | null = null;
+    if (guarded) {
+      guard = await checkAnonymousAnswer({
+        token,
+        proof: input.proof,
+        honeypot: input.honeypot,
+        address: clientAddress(req.headers),
+        perSender: form.config.answerLimits.perSender,
+      });
+      // The honeypot was filled: dropped, answered like a stored answer.
+      if (!guard) return NextResponse.json({ ok: true });
+    }
     // Assigned inside the transaction.
     let ticket = null as { token: string; mailed: boolean } | null;
     await transaction(async () => {
@@ -96,10 +136,10 @@ async function handlePOST(
         const total = (await one<{ n: number }>("SELECT count(*) n FROM form_submissions WHERE form_token=?", token))?.n || 0;
         const closed = surveyClosed(survey, total);
         if (closed) throw new HttpError(410, closed === "full" ? "Diese Umfrage hat genug Antworten." : "Diese Umfrage ist geschlossen.");
-        if (survey.onePerPerson && known && await one("SELECT 1 FROM form_submissions WHERE form_token=? AND fingerprint=?", token, fingerprint))
+        if (survey.onePerPerson && counted && await one("SELECT 1 FROM form_submissions WHERE form_token=? AND fingerprint IN (?,?)", token, fingerprint, legacyFingerprint))
           throw new HttpError(409, "Du hast an dieser Umfrage schon teilgenommen.");
       }
-      const count = known
+      const count = counted
         ? (await one<{ n: number }>(
             "SELECT count(*) n FROM form_submissions WHERE form_token=? AND fingerprint=? AND created_at>?",
             token,
@@ -116,8 +156,9 @@ async function handlePOST(
       // stops scripts that rotate addresses.
       const perForm =
         (await one<{ n: number }>("SELECT count(*) n FROM form_submissions WHERE form_token=? AND created_at>?", token, Date.now() - 3600000))?.n || 0;
-      if (perForm >= FORM_ANSWERS_PER_HOUR)
-        throw new HttpError(429, "Dieses Formular hat gerade viele Antworten erhalten. Bitte später erneut versuchen.");
+      if (perForm >= perHour) throw guarded ? new BlockedAnswer("rate", 429, FORM_BUSY) : new HttpError(429, FORM_BUSY);
+      // The challenge is used up and the sender counted with the answer.
+      if (guard) await takeAnonymousAnswer(token, guard);
       // Every file counts against a bound: the submitter's personal storage
       // limit when they are signed in; the form's daily budget for visitors
       // without an account, and for anonymous forms, whose files belong to
@@ -174,6 +215,8 @@ async function handlePOST(
     });
     return NextResponse.json(ticket ? { ok: true, ticket: ticket.token, mailed: ticket.mailed } : { ok: true });
   } catch (e) {
+    // Counted after the transaction rolled back, so the count stays.
+    if (e instanceof BlockedAnswer && blockedFor) await recordBlocked(blockedFor, e.reason).catch(() => {});
     return NextResponse.json(
       {
         error:

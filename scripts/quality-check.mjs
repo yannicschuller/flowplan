@@ -110,6 +110,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // choice (#778): measured document 1345.4 KB; document raised to 1349.
 // 2026-12-01: reporting content on public pages and the comments module
 // (#794): measured database 1004.3, workflow 1094.3 KB; both raised by 3 KB.
+// 2026-12-04: help menu with feedback (#846) on every signed-in page, calendar event text settings (#844), AI title node (#845): document 1373.6, database 1023.8, workflow 1110.8, home 864.7, settings 902.0, settings section 990.5, instance 901.5, monitoring 935.2, push status 910.4 KB.
 // 2026-12-03: image library and cover credits (#831), settings overview cards (#832), capture end times (#834): document 1367.7, database 1016.1, workflow 1102.9, home 858.8, settings 896.1, settings section 984.7, instance 895.6, monitoring 931.1, push status 904.5 KB.
 // 2026-12-03: settings layout (#824–#826), journal sources (#830), workflow wait (#829): monitoring 928.3, push status 901.7, settings 893.2 KB.
 // 2026-12-03: record properties in My tasks (#820), capture fields (#821), timeline (#823): database 1012.6, document 1365.3, home 856.4, settings section 981.1, workflow 1099.8 KB.
@@ -123,7 +124,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 const PAGES = [
   { path: "/login", jsKb: 258 },
   { path: "/register", jsKb: 258 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1370 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1376 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -149,7 +150,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1018 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1026 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -159,21 +160,21 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1105, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1113, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, jsKb: 861, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, jsKb: 898, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, jsKb: 987, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, jsKb: 867, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, jsKb: 904, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, jsKb: 993, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, jsKb: 898, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, jsKb: 904, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, jsKb: 933, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, jsKb: 938, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, jsKb: 907, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, jsKb: 913, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
 const LOCALE = "de-DE";

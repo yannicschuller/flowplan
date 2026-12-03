@@ -195,6 +195,9 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-linked-source",
         "data-linked-views",
         "data-linked-version",
+        // Block options of a linked database (#852).
+        "data-linked-compact",
+        "data-linked-width",
         "data-mention",
         "data-columns",
         "data-column",

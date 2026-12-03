@@ -24,6 +24,7 @@ import { Select } from "./select";
 import { RowAccess, rowAccessSummary } from "./row-access";
 import TicketThread from "./ticket-thread";
 import { RecordRepeat } from "./record-repeat";
+import { CalendarEventSettings } from "./calendar-event-settings";
 import { DatabaseTools } from "./database-tools";
 import { RecordSubtasks } from "./record-subtasks";
 import { BoardWipSettings, WipCount } from "./board-wip";
@@ -59,7 +60,7 @@ import {
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
 import { canHideField, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
-import { DatabaseToolbarChips } from "./database-toolbar";
+import { DatabaseToolbarChips, SearchChip } from "./database-toolbar";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
@@ -520,6 +521,8 @@ function DatabaseViewBody({
   viewEditable = editable,
   favoriteRows = [],
   allowFieldChanges = true,
+  compact = false,
+  searchRequest = 0,
   routeNavigation = false,
   mutate,
   onError,
@@ -547,6 +550,11 @@ function DatabaseViewBody({
   viewEditable?: boolean;
   favoriteRows?: { pageId: string; rowId: string; title: string }[];
   allowFieldChanges?: boolean;
+  // A compact linked database (#852, components/linked-database.tsx): no
+  // view tabs and no toolbar; each new searchRequest opens the search field
+  // on its own.
+  compact?: boolean;
+  searchRequest?: number;
   routeNavigation?: boolean;
   mutate: (b: Record<string, unknown>) => Promise<unknown>;
   // Failures only; confirmations go to showToast().
@@ -594,6 +602,11 @@ function DatabaseViewBody({
   // The databases a relation can link, grouped by space (#520).
   const linkableDatabases = useMemo(() => pages.filter((p) => p.kind === "database" && !p.deleted_at), [pages]);
   const linkableGroups = useDatabaseGroups(linkableDatabases, { pages });
+  // A compact view's search field (#852): open from a request until it folds.
+  const [compactSearch, setCompactSearch] = useState(false);
+  useEffect(() => {
+    if (searchRequest) setCompactSearch(true);
+  }, [searchRequest]);
   const [viewId, setViewId] = useState((data.database.views.find((v) => v.default) || data.database.views[0]).id),
     [query, setQuery] = useState(""),
     // Large databases: rows are drawn in steps (see MoreRows).
@@ -681,10 +694,26 @@ function DatabaseViewBody({
   const viewsRef = useRef(data.database.views);
   viewsRef.current = data.database.views;
   const [studyRequest, setStudyRequest] = useState<string | null>(null);
+  // "&properties=1" (#853, from a page's "+ Eigenschaft"): the dialog for a
+  // new property where properties may be changed, else the view's settings
+  // with the list of properties. The parameter then leaves the address.
+  const openPropertiesRef = useRef(() => {});
+  openPropertiesRef.current = () => {
+    if (editable && allowFieldChanges) {
+      setFieldVersion(data.database.version);
+      setFieldError("");
+      setFieldDraft({ id: crypto.randomUUID(), name: "", type: "text" });
+      setNewField(true);
+    } else setConfig(true);
+  };
   useEffect(() => {
     if (!routeNavigation) return;
     const navigate = () => {
       const target = parsePageLocation(location.hash);
+      if (target?.pageId === page.id && target.properties) {
+        window.history.replaceState(null, "", `${location.pathname}${location.search}${pageLocationHash({ pageId: page.id })}`);
+        openPropertiesRef.current();
+      }
       if (target?.pageId === page.id && target.viewId) {
         const views = viewsRef.current;
         const wanted = views.find((v) => v.id === target.viewId);
@@ -1050,6 +1079,21 @@ function DatabaseViewBody({
         { members, sprints: data.database.settings?.sprints },
       ),
     [data, fields, view, query, filterNow, members],
+  );
+  // How the event settings' preview names people, related records and sprints (#844).
+  const eventLabels = useMemo(
+    () => ({
+      fields,
+      members,
+      sprints: data.database.settings?.sprints,
+      related: Object.fromEntries(
+        Object.entries(related).map(([pid, rows]) => {
+          const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
+          return [pid, rows.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[key]) } }))];
+        }),
+      ),
+    }),
+    [fields, members, data.database.settings?.sprints, related, data.relatedSchemas, page.id],
   );
   const selected = data.rows.find((r) => r.id === rowId);
   const rowIdNow = useRef(rowId);
@@ -3955,6 +3999,13 @@ function DatabaseViewBody({
       {/* A related record on top of another view: its dialog only (#192);
           a record as a page of its own (#231): only the record. */}
       {!record && !pageRecord && (<>
+      {/* Compact (#852): only a search field, while asked for or searching. */}
+      {compact && (compactSearch || !!query) && (
+        <div className="database-compact-search">
+          <SearchChip key={searchRequest} query={query} onQuery={setQuery} startOpen onFold={() => setCompactSearch(false)} />
+        </div>
+      )}
+      {!compact && (<>
       <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
         {viewTabs.shown.map((v) => {
           const Icon = viewIcons[v.type];
@@ -4141,6 +4192,7 @@ function DatabaseViewBody({
                 {t("Neu", "New")}
               </button>{" "}
               <DatabaseTools
+                onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
                 page={page}
                 database={data.database}
                 members={members}
@@ -4154,6 +4206,7 @@ function DatabaseViewBody({
           )}
         </div>
       </div>
+      </>)}
       {editable && view.type === "table" && selectionRows.length > 0 && (
         <div
           className="bulk-toolbar"
@@ -4237,7 +4290,7 @@ function DatabaseViewBody({
         }}
         onError={onError}
       />
-      {grouped && (
+      {grouped && !compact && (
         <div className="group-view-toolbar">
           <span>
             {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
@@ -5571,6 +5624,17 @@ function DatabaseViewBody({
                 ))}
             </Select>
           </label>
+          {config && (view.type === "calendar" || view.type === "timeline") && (
+            // Properties in the events of external calendars (#844).
+            <CalendarEventSettings
+              fields={fields}
+              value={view.eventText}
+              disabled={!viewEditable}
+              sample={shown[0] ? { title: computedTitleText(shown[0]), cells: computedCells(shown[0], fields, related, data.relatedSchemas) } : null}
+              labels={eventLabels}
+              onChange={(eventText) => void updateView({ eventText })}
+            />
+          )}
           <div className="settings-section">
             <h3>{t("Eigenschaften und Spalten", "Properties and columns")}</h3>
             {orderedFields.map((f, index) => (

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 158;
+export const SCHEMA_VERSION = 159;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1766,7 +1766,10 @@ function migrate(d: DatabaseSync) {
   // Schema 157 – who made a photo from the image library (#831,
   // lib/image-library.ts), shown with the cover.
   migrateFileCredits(d);
-  // Schema 158 – building blocks switched off per workspace (#836,
+  // Schema 158 – spam protection of anonymous forms (#847,
+  // lib/form-protection.ts).
+  migrateFormProtection(d);
+  // Schema 159 – building blocks switched off per workspace (#836,
   // lib/workspace-modules.ts): workspaces.modules_off and modules_off_by.
   migrateWorkspaceModules(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
@@ -1881,7 +1884,7 @@ function migrateMyTaskProperties(d: DatabaseSync) {
 // Schema 157 (#831): file_credits – the attribution of a picture taken from
 // the image library (Pexels): the photographer, a link to them and to the
 // photo's page. Goes with its file.
-// Schema 158 (#836): the building blocks a workspace's owners switched off
+// Schema 159 (#836): the building blocks a workspace's owners switched off
 // (JSON array, NULL: none) and who changed them last (gone with the
 // account: NULL).
 export function migrateWorkspaceModules(d: DatabaseSync) {
@@ -1891,6 +1894,21 @@ export function migrateWorkspaceModules(d: DatabaseSync) {
 }
 function migrateFileCredits(d: DatabaseSync) {
   d.exec("CREATE TABLE IF NOT EXISTS file_credits(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,provider TEXT NOT NULL,author TEXT NOT NULL,author_url TEXT NOT NULL,source_url TEXT NOT NULL,created_at INTEGER NOT NULL)");
+}
+// Schema 158 (#847): form_challenges – proof-of-work challenges of
+// anonymous forms already used, until they expire; form_senders – one row
+// per anonymous answer with a keyed hash of the sender's address (never the
+// address), for ten minutes; form_blocked – refused answers per form, day
+// (UTC) and reason, kept eight days. All three are swept by the leader
+// (lib/admin-ops.ts); nothing refers to an account.
+function migrateFormProtection(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS form_challenges(id TEXT PRIMARY KEY,expires INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS form_challenges_expires ON form_challenges(expires);
+    CREATE TABLE IF NOT EXISTS form_senders(form_token TEXT NOT NULL,sender TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS form_senders_key ON form_senders(form_token,sender,at);
+    CREATE INDEX IF NOT EXISTS form_senders_at ON form_senders(at);
+    CREATE TABLE IF NOT EXISTS form_blocked(form_token TEXT NOT NULL,day TEXT NOT NULL,reason TEXT NOT NULL,n INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(form_token,day,reason));
+    CREATE INDEX IF NOT EXISTS form_blocked_day ON form_blocked(day);`);
 }
 function migratePublicShareEvents(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS public_share_events(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,at INTEGER NOT NULL);

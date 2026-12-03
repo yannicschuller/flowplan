@@ -13,6 +13,7 @@ import { journalLocked } from "./journal-extras";
 import { queryDatabaseRows } from "./database-query";
 import { calendarRange, calendarSchema } from "./database-calendar";
 import { cellText } from "./cell-text";
+import { eventDecor } from "./calendar-event-context";
 import { icsRecurrenceLines, parseRecurrence } from "./recurrence";
 import type { Field, Identity, Page, Row, View } from "./types";
 
@@ -111,6 +112,8 @@ export async function calendarFeed(token: string) {
   // records, as before.
   const shown = (await queryDatabaseRows(user, page, fields, view, { related: { related: {}, relatedSchemas: {} } })).rows;
   const titleField = fields[0];
+  // The view's properties in title and description (#844); null: as before.
+  const decor = await eventDecor(user, page, fields, view, zone);
   const host = new URL(appUrl()).host;
   const stamp = utc(new Date().toISOString());
   const lines = [
@@ -128,13 +131,14 @@ export async function calendarFeed(token: string) {
     const range = calendarRange(row, fields, view, zone);
     if (!range) continue;
     const title = cellText(row.cells[titleField?.id || ""]) || "Ohne Titel";
+    const link = `${appUrl()}/#page=${page.id}&row=${row.id}`;
     lines.push(
       "BEGIN:VEVENT",
       `UID:${row.id}@${host}`,
       `DTSTAMP:${stamp}`,
-      `SUMMARY:${text(title)}`,
-      `URL:${appUrl()}/#page=${page.id}&row=${row.id}`,
-      `DESCRIPTION:${text(`${appUrl()}/#page=${page.id}&row=${row.id}`)}`,
+      `SUMMARY:${text(decor ? decor.title(row, title) : title)}`,
+      `URL:${link}`,
+      `DESCRIPTION:${text(decor ? decor.description(row, link) : link)}`,
     );
     if (range.timed)
       lines.push(`DTSTART:${utc(range.start)}`, `DTEND:${utc(range.end)}`);

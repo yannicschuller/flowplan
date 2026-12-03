@@ -38,6 +38,7 @@ import "./whats-new.css";
 import "./emergency-access.css";
 import "./dead-man-switch.css";
 import "./start-capture.css";
+import "./brand-mark.css";
 import "./onboarding-migrate.css";
 import "./study.css";
 import "./ai-quota.css";

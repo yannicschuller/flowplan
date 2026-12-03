@@ -1,7 +1,7 @@
 // Building blocks switched off for a workspace (#836, lib/workspace-modules.ts)
 // and the five blocks #836 added (PDF annotation, calendar sync, time
 // tracking, publishing, marketplace) at the instance's level:
-//   - schema 158: workspaces.modules_off and modules_off_by, in SQLite and
+//   - schema 159: workspaces.modules_off and modules_off_by, in SQLite and
 //     in the generated PostgreSQL schema;
 //   - workspace.modules: owners only, strict input, stored with what needs a
 //     block (views → calendar), audited, in every member's bootstrap with who
@@ -83,8 +83,8 @@ const act = async (body: Record<string, unknown>): Promise<any> => await command
 const setWorkspace = async (off: string[]) => await act({ action: "workspace.modules", workspaceId: wid, off });
 const W = ws.WORKSPACE_OFF_TEXT;
 
-test("schema 158: the workspace's list and who set it, also in the PostgreSQL schema", async () => {
-  assert.equal(SCHEMA_VERSION, 158);
+test("schema 159: the workspace's list and who set it, also in the PostgreSQL schema", async () => {
+  assert.equal(SCHEMA_VERSION, 159);
   const row = await one<{ modules_off: unknown; modules_off_by: unknown }>("SELECT modules_off,modules_off_by FROM workspaces WHERE id=?", wid);
   assert.deepEqual(row, { modules_off: null, modules_off_by: null });
   const pg = readFileSync("lib/db-driver/postgres-schema.json", "utf8");

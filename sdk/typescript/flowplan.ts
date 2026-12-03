@@ -760,6 +760,12 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  eventText?: {
+    title?: string[];
+    style?: "brackets" | "hash" | "suffix";
+    description?: string[];
+    text?: boolean;
+  };
 };
 
 export type Database = {
@@ -3711,6 +3717,12 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    eventText?: {
+      title?: string[];
+      style?: "brackets" | "hash" | "suffix";
+      description?: string[];
+      text?: boolean;
+    };
   })[];
   optionRenames?: {
     field: string;

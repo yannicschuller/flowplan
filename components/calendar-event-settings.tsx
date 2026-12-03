@@ -1,0 +1,208 @@
+"use client";
+import { useState } from "react";
+import { DotsSixVertical, Plus, X } from "@phosphor-icons/react";
+import { useT } from "./i18n";
+import { Select } from "./select";
+import type { CellLabelContext } from "@/lib/cell-label";
+import {
+  eventTextChoices,
+  eventTitle,
+  eventValues,
+  titleAffix,
+  type EventTextConfig,
+  type EventTextStyle,
+} from "@/lib/calendar-event-text";
+import type { Field } from "@/lib/types";
+
+// "Termine in Kalender-Apps" in the settings of a calendar or timeline view
+// (#844): which properties go into the title of the events (and how) and
+// which into their description – for the subscription, CalDAV and the
+// calendar sync alike (lib/calendar-event-text.ts).
+export function CalendarEventSettings({
+  fields,
+  value,
+  disabled,
+  sample,
+  labels,
+  onChange,
+}: {
+  fields: Field[];
+  value: EventTextConfig | undefined;
+  disabled: boolean;
+  // A record of the view for the preview: its title and (computed) cells.
+  sample: { title: string; cells: Record<string, unknown> } | null;
+  labels: CellLabelContext;
+  onChange: (next: EventTextConfig | undefined) => void;
+}) {
+  const t = useT();
+  const config = value || {};
+  const choices = eventTextChoices(fields);
+  const update = (patch: Partial<EventTextConfig>) => {
+    const next: EventTextConfig = { ...config, ...patch };
+    if (!next.title?.length) delete next.title;
+    if (!next.description?.length) delete next.description;
+    if (!next.text) delete next.text;
+    if (!next.title) delete next.style;
+    onChange(Object.keys(next).length ? next : undefined);
+  };
+  const style = config.style || "brackets";
+  const titleFields = (config.title || []).flatMap((id) => choices.filter((f) => f.id === id));
+  // The sample record's values, or the properties' names when it has none.
+  const sampleValues = sample ? titleFields.flatMap((f) => eventValues(f, sample.cells[f.id], labels)) : [];
+  const preview = eventTitle(
+    sample?.title || t("Titel", "Title"),
+    titleAffix(style, sampleValues.length ? sampleValues : titleFields.map((f) => f.name.toUpperCase())),
+  );
+  return (
+    <div className="settings-section event-text-settings">
+      <h3>{t("Termine in Kalender-Apps", "Events in calendar apps")}</h3>
+      <p className="muted small">
+        {t(
+          "Was Termine neben dem Titel zeigen – im Abo, über CalDAV und in der Kalender-Synchronisierung. Jede Person sieht nur Eigenschaften, die sie lesen darf.",
+          "What events show besides the title – in the subscription, over CalDAV and in the calendar sync. Everyone only sees properties they may read.",
+        )}
+      </p>
+      <PropertyPicker
+        label={t("Im Termin-Titel", "In the event title")}
+        ids={config.title || []}
+        choices={choices}
+        disabled={disabled}
+        onChange={(title) => update({ title })}
+      />
+      {titleFields.length > 0 && (
+        <>
+          <label>
+            {t("Darstellung im Titel", "Style in the title")}
+            <Select
+              aria-label={t("Darstellung im Titel", "Style in the title")}
+              disabled={disabled}
+              value={style}
+              onChange={(e) => update({ style: e.target.value as EventTextStyle })}
+            >
+              <option value="brackets">{t("[POST] Titel", "[POST] Title")}</option>
+              <option value="hash">{t("#POST Titel", "#POST Title")}</option>
+              <option value="suffix">{t("Titel (POST)", "Title (POST)")}</option>
+            </Select>
+          </label>
+          <p className="muted small event-text-preview" role="status">
+            {t(`Beispiel: ${preview}`, `Example: ${preview}`)}
+          </p>
+        </>
+      )}
+      <PropertyPicker
+        label={t("In der Beschreibung", "In the description")}
+        ids={config.description || []}
+        choices={choices}
+        disabled={disabled}
+        onChange={(description) => update({ description })}
+      />
+      <label className="checkbox-label">
+        <input type="checkbox" disabled={disabled} checked={!!config.text} onChange={(e) => update({ text: e.target.checked })} />
+        {t("Text des Eintrags in der Beschreibung (Abo und CalDAV; gekürzt)", "The record's text in the description (subscription and CalDAV; shortened)")}
+      </label>
+    </div>
+  );
+}
+
+// The chosen properties in order – drag them or use the arrows – and the
+// others to add with a click.
+function PropertyPicker({
+  label,
+  ids,
+  choices,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  ids: string[];
+  choices: Field[];
+  disabled: boolean;
+  onChange: (ids: string[]) => void;
+}) {
+  const t = useT();
+  const [dragged, setDragged] = useState<string | null>(null);
+  const chosen = ids.flatMap((id) => choices.filter((f) => f.id === id));
+  const rest = choices.filter((f) => !ids.includes(f.id));
+  const order = chosen.map((f) => f.id);
+  const move = (id: string, to: number) => {
+    const next = order.filter((x) => x !== id);
+    next.splice(Math.max(0, Math.min(to, next.length)), 0, id);
+    onChange(next);
+  };
+  return (
+    <div className="event-text-picker" role="group" aria-label={label}>
+      <h4>{label}</h4>
+      {chosen.length > 0 && (
+        <ol className="event-text-list">
+          {chosen.map((f, i) => (
+            <li
+              key={f.id}
+              className={dragged === f.id ? "dragging" : undefined}
+              draggable={!disabled}
+              onDragStart={(e) => {
+                setDragged(f.id);
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", f.id);
+              }}
+              onDragOver={(e) => {
+                if (dragged && dragged !== f.id) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (dragged && dragged !== f.id) move(dragged, i);
+                setDragged(null);
+              }}
+              onDragEnd={() => setDragged(null)}
+            >
+              <DotsSixVertical size={14} aria-hidden="true" className="event-text-grip" />
+              <span className="event-text-name">{f.name}</span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t(`${f.name}: nach vorne`, `${f.name}: move up`)}
+                disabled={disabled || i === 0}
+                onClick={() => move(f.id, i - 1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t(`${f.name}: nach hinten`, `${f.name}: move down`)}
+                disabled={disabled || i === chosen.length - 1}
+                onClick={() => move(f.id, i + 1)}
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={t(`${f.name}: entfernen`, `${f.name}: remove`)}
+                disabled={disabled}
+                onClick={() => onChange(order.filter((x) => x !== f.id))}
+              >
+                <X size={14} />
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+      {rest.length > 0 && (
+        <div className="event-text-add">
+          {rest.map((f) => (
+            <button
+              type="button"
+              key={f.id}
+              className="button compact"
+              disabled={disabled || order.length >= 10}
+              aria-label={t(`${f.name} hinzufügen`, `Add ${f.name}`)}
+              onClick={() => onChange([...order, f.id])}
+            >
+              <Plus size={13} aria-hidden="true" /> {f.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

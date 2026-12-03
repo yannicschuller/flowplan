@@ -3,7 +3,7 @@ import { logicApproval, logicForeach, logicIf, logicSet, logicStop, logicSwitch,
 import { notifyChat, notifyEmail, notifyPerson } from "./notify";
 import { pageAppend, pageCreate, pageMove, pageTag, taskCreate } from "./pages";
 import { recordCreate, recordFind, recordTemplate, recordUpdate } from "./records";
-import { aiClassify, aiExtract, aiPrompt, aiSummarize } from "./ai";
+import { aiClassify, aiExtract, aiPrompt, aiSummarize, aiTitle } from "./ai";
 import { httpRequest } from "./http";
 import { journalAppend, journalRead } from "./journal";
 import type { NodeImpl } from "./types";
@@ -34,10 +34,11 @@ export const NODE_IMPLS: Record<string, NodeImpl> = {
   "ai.classify": aiClassify,
   "ai.extract": aiExtract,
   "ai.prompt": aiPrompt,
+  "ai.title": aiTitle,
   "http.request": httpRequest,
 };
 // Nodes whose effect lies outside Flowplan's database (§8.4): run outside
 // a transaction, then finished with the lease check. E-mail and chat are
 // internal: they queue into mail_queue / webhook_deliveries in the step's
 // transaction, the existing queues deliver.
-export const EXTERNAL_NODES = new Set<string>(["ai.summarize", "ai.classify", "ai.extract", "ai.prompt", "http.request"]);
+export const EXTERNAL_NODES = new Set<string>(["ai.summarize", "ai.classify", "ai.extract", "ai.prompt", "ai.title", "http.request"]);

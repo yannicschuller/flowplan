@@ -96,6 +96,13 @@ export const addressHash = async (address: string) => {
   const ip = normalAddress(address);
   return ip ? (await keyed("address", ip)) : "";
 };
+// A keyed hash of a client address for one purpose – for limits per
+// address kept in the database (lib/form-protection.ts): the address
+// itself is never stored. "" when the address is unknown.
+export const ipKey = async (purpose: string, address: string) => {
+  const ip = normalAddress(address);
+  return ip ? (await keyed(purpose, ip)) : "";
+};
 // "maria@example.com" → "ma***@example.com"; names keep two letters.
 export function maskSubject(subject: string) {
   const value = subject.trim().slice(0, 200);
@@ -103,6 +110,9 @@ export function maskSubject(subject: string) {
   if (at > 0) return `${value.slice(0, Math.min(2, at))}***${value.slice(at)}`;
   return value.length > 2 ? `${value.slice(0, 2)}***` : "***";
 }
+// A keyed hash of an account id for one purpose (e.g. who answered a
+// form, #848) – like ipKey(), never the id itself.
+export const accountKey = async (purpose: string, accountId: string) => (accountId ? (await keyed(purpose, accountId)) : "");
 export const subjectHash = async (subject: string) => (subject.trim() ? (await keyed("subject", subject.trim().toLowerCase())) : "");
 
 // The country of the request, when the proxy in front says it

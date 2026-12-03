@@ -4,6 +4,14 @@ import type { Field, Identity, Page } from "../../types";
 import type { WorkflowGraph, WorkflowNode } from "../graph";
 import type { RenderScope } from "../placeholders";
 
+// What the sample data of a trigger holds for a text (the test dialog's
+// "Beispiel", lib/workflows/nodes/triggers.ts sampleOutput): an id from it
+// names no real page or record, so a step aiming there says what to pick
+// instead of "not found" (#849).
+export const SAMPLE_TEXT = "…";
+export const SAMPLE_PAGE = "Die Beispieldaten des Auslösers nennen keine echte Seite. Wähle unter „Daten des Auslösers“ eine Seite oder das letzte echte Ereignis.";
+export const SAMPLE_RECORD = "Die Beispieldaten des Auslösers nennen keinen echten Eintrag. Wähle unter „Daten des Auslösers“ einen Eintrag oder das letzte echte Ereignis.";
+
 export type ErrorKind = "transient" | "permission" | "validation" | "limit" | "external";
 export class StepError extends Error {
   constructor(message: string, readonly kind: ErrorKind = "validation", readonly retryAfterMs?: number) {

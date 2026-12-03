@@ -1,5 +1,6 @@
 import { timelineSchema } from "./database-timeline";
 import { calendarSchema } from "./database-calendar";
+import { eventTextSchema } from "./calendar-event-text";
 import { gallerySchema } from "./database-gallery";
 import { feedSchema } from "./database-feed";
 import { chartSchema } from "./database-chart";
@@ -191,6 +192,9 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Calendar and timeline: properties in the events of external calendars
+    // (#844, lib/calendar-event-text.ts).
+    eventText: eventTextSchema.optional(),
   })
   .superRefine((v, ctx) => {
     if (v.filterGroup && v.filters.length)

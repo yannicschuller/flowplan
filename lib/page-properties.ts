@@ -95,6 +95,35 @@ export const isTagField = (field: { type: string; tagOptions?: boolean }) => fie
 // Names are compared without case and surrounding space.
 export const foldName = (name: string) => name.replace(/\s+/g, " ").trim().toLocaleLowerCase();
 export const cleanName = (name: string, max: number) => name.replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+// ---- Types only databases have (#853) ----
+// A page's "+ Eigenschaft" offers the page property types above; formulas,
+// relations and rollups belong to databases. The type search shows a hint
+// for them instead of an empty list. The words in the languages of the
+// interface (folded: lower case, without accents).
+export const DATABASE_ONLY_TYPE_WORDS = [
+  // formula
+  "formula", "formulas", "formel", "formeln", "formule", "formules", "formuła", "formuły", "формула", "формулы", "公式",
+  // relation
+  "relation", "relations", "relationen", "beziehung", "verknupfung", "relacja", "relacje", "relacao", "relacoes", "связь", "связи", "关系", "关联",
+  // rollup
+  "rollup", "rollups", "roll-up", "roll-ups", "cumul", "cumuls", "agregacao", "aggregation", "podsumowanie", "сводка", "汇总",
+] as const;
+export const foldTypeQuery = (text: string) =>
+  text.normalize("NFKD").replace(/\p{M}/gu, "").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+// Whether a search of the type list looks for one of these: a word that
+// starts with the query (from three letters, one CJK character) or the
+// query containing one ("formula field").
+export function isDatabaseOnlyTypeQuery(query: string) {
+  const q = foldTypeQuery(query);
+  if (!q) return false;
+  const long = q.length >= 3 || /\p{Script=Han}/u.test(q);
+  return DATABASE_ONLY_TYPE_WORDS.some((word) => (long && word.startsWith(q)) || q.includes(word));
+}
+// Whether a type's label (and other names of it) match the type search.
+export const matchesTypeQuery = (query: string, names: string) => {
+  const q = foldTypeQuery(query);
+  return !q || foldTypeQuery(names).includes(q);
+};
 // "#Projekt" and "Projekt" name the same tag.
 export const cleanTagName = (name: string) => cleanName(name.replace(/^#+/, ""), MAX_TAG_NAME);
 

@@ -2,7 +2,7 @@
 import { safeCollisionPadding } from "./safe-area";
 import { useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch } from "@phosphor-icons/react";
+import { DotsThree, Lightning, FlowArrow, Copy, Timer, GitBranch, Plus } from "@phosphor-icons/react";
 import dynamic from "next/dynamic";
 import { CalendarSyncIcon, CalendarSyncModal, calendarSyncAvailable } from "./calendar-sync-dialog";
 import { IssueSyncDialog, IssueSyncMenuItem } from "./issue-sync-database";
@@ -29,7 +29,11 @@ export function DatabaseTools({
   onTemplates,
   templates,
   databases,
+  onAddProperty,
 }: {
+  // "Eigenschaft hinzufügen …" (#853): every view, not only a table's
+  // column headers – a list, board or gallery has none.
+  onAddProperty?: () => void;
   page: Page;
   database: Database;
   members: Pick<User, "id" | "name">[];
@@ -73,6 +77,7 @@ export function DatabaseTools({
         </Dropdown.Trigger>
         <Dropdown.Portal>
           <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
+            {onAddProperty && item(<Plus />, t("Eigenschaft hinzufügen …", "Add property …"), onAddProperty)}
             {item(<Copy />, t("Datensatzvorlagen", "Record templates"), onTemplates)}
             <Dropdown.Separator className="dropdown-separator" />
             {item(<Lightning />, t("Automationen", "Automations"), () => setPanel("automations"), rules ? String(rules) : undefined)}

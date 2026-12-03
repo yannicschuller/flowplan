@@ -413,6 +413,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "eventText": dict[str, Any],
 }, total=False)
 
 Database = TypedDict("Database", {

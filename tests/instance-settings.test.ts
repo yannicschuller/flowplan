@@ -83,6 +83,8 @@ test("admins configure the instance; stored values override the environment", as
     // Settings → Über Flowplan (no update shown to non-admins), with the
     // member view of "Für Bug-Report kopieren" (#630).
     about: { ...aboutInfo(), diagnostics: await backendDiagnostics({ isAdmin: false }) },
+    // Where the help menu's Feedback entries lead (#846).
+    feedback: { target: "github" },
   });
   await assert.rejects(
     async () => await command(person, { action: "workspace.create", name: "Noch einer" }),

@@ -569,7 +569,7 @@ function Editor(props: EditorProps) {
         <div className={`wf-testbar status-${testRun.status}`} role="status">
           <span>
             {testRun.mode === "dry" ? t("Probelauf", "Dry run") : t("Testlauf", "Test run")}: {statusWord(testRun.status, t)}
-            {testRun.error ? ` – ${testRun.error}` : ""}
+            {testRun.error ? ` – ${localizedMessage(testRun.error, locale)}` : ""}
           </span>
           <button type="button" className="text-button" onClick={() => props.onOpenRun(testRun.id)}>
             {t("Lauf ansehen", "View the run")}

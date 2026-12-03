@@ -40,6 +40,8 @@ import {
   SubtitlesSlash,
   Table,
   ListNumbers,
+  MagnifyingGlass,
+  Rows,
   Quotes,
   TextHFour,
   TextHOne,
@@ -114,6 +116,7 @@ import { editCaption } from "./block-captions-view";
 import { useBlockHandlesAlways } from "@/lib/block-handle-prefs";
 import { shortcutLetter } from "@/lib/keymap";
 import { serverMessage } from "@/lib/server-message";
+import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
 type Positioned = DocumentBlock & {
   left: number;
   top: number;
@@ -2041,6 +2044,42 @@ export function DocumentBlockControls({
           run: () => setAttribute(only, { width: w }),
         })),
       };
+    }
+    // A linked database's block options (#852): compact (no header and no
+    // toolbar for everyone reading the page) and full width; a compact one
+    // keeps its search here.
+    if (only?.node.type.name === "linkedDatabase" && editor.isEditable) {
+      const options = linkedBlockOptions(only.node.attrs);
+      items.push({
+        icon: <Rows />,
+        label: t("Kompakt", "Compact"),
+        keywords: "compact clean minimal header toolbar kompakt kopfzeile leiste",
+        checked: options.compact,
+        stay: true,
+        run: () => setAttribute(only, { compact: !options.compact }),
+      });
+      items.push({
+        icon: <ArrowsOutLineHorizontal />,
+        label: t("Volle Breite", "Full width"),
+        keywords: "full width wide breit volle breite",
+        checked: options.fullWidth,
+        stay: true,
+        run: () => setAttribute(only, { fullWidth: !options.fullWidth }),
+      });
+      if (options.compact)
+        items.push({
+          icon: <MagnifyingGlass />,
+          label: t("Suchen", "Search"),
+          keywords: "search find suchen",
+          // After the menu has given the focus back to its button.
+          run: () =>
+            setTimeout(() => {
+              if (!editor || editor.isDestroyed) return;
+              const dom = editor.view.nodeDOM(only.pos);
+              const block = dom instanceof HTMLElement ? dom.querySelector(".linked-database") : null;
+              block?.dispatchEvent(new CustomEvent(LINKED_SEARCH_EVENT));
+            }, 60),
+        });
     }
     // Captions of images, tables and code (lib/block-captions.ts).
     if (only && CAPTION_KINDS[only.node.type.name]) {

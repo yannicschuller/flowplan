@@ -1018,6 +1018,13 @@ label.hit-check {
 .sidebar-more-account a {
   text-decoration: none;
 }
+/* Feedback below the places (#846, components/help-menu.tsx). */
+.sidebar-more-heading {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--secondary);
+}
 .sidebar-more-account .sidebar-more-sign-out {
   margin-top: 18px;
   justify-content: center;

@@ -203,6 +203,23 @@ process.stdin.on("data", (d) => (input += d)).on("end", () => {
   return result.stdout;
 }
 
+// The example workflow's draft (#168): a new direct sub-page of the brief
+// is linked on the brief. It appends to the brief itself, not to
+// "{{…page.parent}}" (the same page, as the trigger only fires for direct
+// sub-pages): a dry run with the trigger's example data, which names no
+// real page, then works as well (#849, tests/workflow-run-messages.test.ts).
+export function exampleWorkflowGraph(language, briefId) {
+  const content = CONTENT[language].workflow;
+  const node = (id, type, label, x, config) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y: 0 }, disabled: false, config });
+  return {
+    nodes: [
+      node("n_quality1", "trigger.page.created", content.trigger, 0, { scope: { kind: "below", pageId: briefId, depth: "children" } }),
+      node("n_quality2", "action.page.append", content.action, 300, { page: briefId, blocks: [{ type: "bullet", text: "{{n_quality1.page.link}}" }], noDuplicate: true }),
+    ],
+    edges: [{ id: "e_1", from: { node: "n_quality1", port: "out" }, to: { node: "n_quality2", port: "in" } }],
+  };
+}
+
 // Signs up the first account of the instance (it becomes the admin) through
 // a Playwright APIRequestContext, which keeps the session cookie, and seeds
 // the content. Returns the ids of the pages. Another account than ACCOUNT
@@ -255,17 +272,6 @@ export async function seedAccount(request, origin, account = ACCOUNT, { language
     await command({ action: "row.create", pageId: db.id, cells: { title, status, priority, date, tags } });
   // A workflow page (#168): the issue's example as its draft.
   const workflow = await command({ action: "page.create", workspaceId, spaceId, title: content.workflow.title, kind: "workflow" });
-  const node = (id, type, label, x, config) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y: 0 }, disabled: false, config });
-  await command({
-    action: "workflow.draft",
-    pageId: workflow.id,
-    graph: {
-      nodes: [
-        node("n_quality1", "trigger.page.created", content.workflow.trigger, 0, { scope: { kind: "below", pageId: doc.id, depth: "children" } }),
-        node("n_quality2", "action.page.append", content.workflow.action, 300, { page: "{{n_quality1.page.parent}}", blocks: [{ type: "bullet", text: "{{n_quality1.page.link}}" }], noDuplicate: true }),
-      ],
-      edges: [{ id: "e_1", from: { node: "n_quality1", port: "out" }, to: { node: "n_quality2", port: "in" } }],
-    },
-  });
+  await command({ action: "workflow.draft", pageId: workflow.id, graph: exampleWorkflowGraph(language, doc.id) });
   return { workspaceId, spaceId, documentId: doc.id, databaseId: db.id, workflowId: workflow.id };
 }
