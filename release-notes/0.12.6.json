@@ -213,6 +213,13 @@
       "issues": [
         847
       ]
+    },
+    {
+      "de": "Das Flowplan-Logo zeigt jetzt, dass etwas lädt: Beim ersten Laden des Arbeitsbereichs, beim Anmelden und beim Teilen an Flowplan leuchten seine zwei Ebenen nacheinander auf. Mit „Animationen: Reduziert/Aus“ oder „Bewegung reduzieren“ im System bleibt es ruhig.",
+      "en": "The Flowplan logo now shows that something is loading: while the workspace first loads, while you sign in and when sharing to Flowplan, its two layers light up one after the other. With “Animations: Reduced/Off” or the system's “Reduce motion” it stays still.",
+      "issues": [
+        851
+      ]
     }
   ],
   "fixes": [

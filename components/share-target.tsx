@@ -71,12 +71,17 @@ export function ShareTarget({ title, text, url }: { title: string; text: string;
   };
   const writable = boot?.workspaces.filter((w) => !w.guest && w.role !== "viewer") || [];
   const nothing = !title && !text && !url;
+  const loading = !nothing && !boot && !error;
   return (
     <main className="share-target">
       <header>
-        <BrandMark size={28} />
+        {/* Flows while the workspaces load (#851); the line below says so. */}
+        <BrandMark size={28} animation={loading ? "flow" : undefined} />
         <h1>{t("In Flowplan speichern", "Save to Flowplan")}</h1>
       </header>
+      <p className="sr-only" role="status" aria-live="polite">
+        {loading ? t("Wird geladen …", "Loading …") : ""}
+      </p>
       {nothing ? (
         <p className="muted">{t("Es wurde nichts geteilt. Teile einen Text oder Link aus einer anderen App an Flowplan.", "Nothing was shared. Share a text or link from another app to Flowplan.")}</p>
       ) : (

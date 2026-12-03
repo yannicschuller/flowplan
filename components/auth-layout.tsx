@@ -13,6 +13,7 @@ export function AuthLayout({
   instanceName = "",
   className = "",
   signedOut = false,
+  busy = false,
 }: {
   children: ReactNode;
   instanceName?: string;
@@ -20,13 +21,16 @@ export function AuthLayout({
   // data-signed-out: the offline service worker (public/sw.js) does not
   // store this page as the app.
   signedOut?: boolean;
+  // Signing in is under way: the panel's mark flows (#851); the page says
+  // so in its own status.
+  busy?: boolean;
 }) {
   const t = useT();
   return (
     <main className={`login auth-split${className ? ` ${className}` : ""}`} data-signed-out={signedOut ? "" : undefined}>
       <div className="auth-panel">
         <div className="auth-panel-brand">
-          <BrandMark size={34} />
+          <BrandMark size={34} animation={busy ? "flow" : undefined} />
           flowplan
           {instanceName && <span className="auth-panel-instance"> · {instanceName}</span>}
         </div>
