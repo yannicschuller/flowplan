@@ -153,6 +153,13 @@
       "issues": [
         831
       ]
+    },
+    {
+      "de": "Eigenschaften in Kalender-Terminen: In den Einstellungen einer Kalender- oder Timeline-Ansicht wählst du Eigenschaften für den Termin-Titel – „[POST] Titel“, „#POST Titel“ oder „Titel (POST)“ – und für die Beschreibung. Für Abo, CalDAV und Kalender-Sync; dort Umbenanntes kommt ohne sie zurück.",
+      "en": "Properties in calendar events: in a calendar or timeline view's settings you pick properties for the event title – “[POST] Title”, “#POST Title” or “Title (POST)” – and for the description. For the subscription, CalDAV and the calendar sync; titles renamed there come back without them.",
+      "issues": [
+        844
+      ]
     }
   ],
   "improvements": [

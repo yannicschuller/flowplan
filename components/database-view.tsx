@@ -24,6 +24,7 @@ import { Select } from "./select";
 import { RowAccess, rowAccessSummary } from "./row-access";
 import TicketThread from "./ticket-thread";
 import { RecordRepeat } from "./record-repeat";
+import { CalendarEventSettings } from "./calendar-event-settings";
 import { DatabaseTools } from "./database-tools";
 import { RecordSubtasks } from "./record-subtasks";
 import { BoardWipSettings, WipCount } from "./board-wip";
@@ -1050,6 +1051,21 @@ function DatabaseViewBody({
         { members, sprints: data.database.settings?.sprints },
       ),
     [data, fields, view, query, filterNow, members],
+  );
+  // How the event settings' preview names people, related records and sprints (#844).
+  const eventLabels = useMemo(
+    () => ({
+      fields,
+      members,
+      sprints: data.database.settings?.sprints,
+      related: Object.fromEntries(
+        Object.entries(related).map(([pid, rows]) => {
+          const key = (pid === page.id ? fields : data.relatedSchemas?.[pid])?.[0]?.id || "title";
+          return [pid, rows.map((r) => ({ id: r.id, cells: { title: cellText(r.cells[key]) } }))];
+        }),
+      ),
+    }),
+    [fields, members, data.database.settings?.sprints, related, data.relatedSchemas, page.id],
   );
   const selected = data.rows.find((r) => r.id === rowId);
   const rowIdNow = useRef(rowId);
@@ -5571,6 +5587,17 @@ function DatabaseViewBody({
                 ))}
             </Select>
           </label>
+          {config && (view.type === "calendar" || view.type === "timeline") && (
+            // Properties in the events of external calendars (#844).
+            <CalendarEventSettings
+              fields={fields}
+              value={view.eventText}
+              disabled={!viewEditable}
+              sample={shown[0] ? { title: computedTitleText(shown[0]), cells: computedCells(shown[0], fields, related, data.relatedSchemas) } : null}
+              labels={eventLabels}
+              onChange={(eventText) => void updateView({ eventText })}
+            />
+          )}
           <div className="settings-section">
             <h3>{t("Eigenschaften und Spalten", "Properties and columns")}</h3>
             {orderedFields.map((f, index) => (

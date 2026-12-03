@@ -9938,6 +9938,44 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   margin: 0;
   padding: 7px;
 }
+/* Properties in the events of external calendars (#844). */
+.event-text-picker h4 {
+  margin: 12px 0 6px;
+  font-size: var(--text-sm);
+}
+.event-text-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+}
+.event-text-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+}
+.event-text-list li.dragging {
+  opacity: 0.5;
+}
+.event-text-list .event-text-grip {
+  color: var(--muted);
+  cursor: grab;
+  flex: none;
+}
+.event-text-list .event-text-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.event-text-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.event-text-preview {
+  overflow-wrap: anywhere;
+}
 .form-question {
   border: 0;
   margin: 0 0 24px;

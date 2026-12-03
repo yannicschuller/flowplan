@@ -47,6 +47,8 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { ct } from "./content-locale";
 import { validZone } from "./date-values";
+import { documentText, htmlToText, normalizeText } from "./calendar-event-text";
+import { eventDecor, type EventDecor } from "./calendar-event-context";
 import type { Field, Identity, Page, Row, View } from "./types";
 import { flatMapAsync } from "./each-async";
 import { leaderDuty } from "./cluster/leader";
@@ -409,33 +411,12 @@ export type RemoteEvent = EventContent & { id: string; deleted: boolean; updated
 type CalendarInfo = { id: string; name: string; primary: boolean; color?: string };
 
 const addDays = (date: string, days: number) => Temporal.PlainDate.from(date.slice(0, 10)).add({ days }).toString();
+// Moved to lib/calendar-event-text.ts (#844); still exported from here.
+export { htmlToText, normalizeText };
 const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
-export function normalizeText(text: string) {
-  return text
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.replace(/\s+$/, ""))
-    .join("\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
 // The link back to the record at the end of a description.
 const FOOTER = /\s*— Flowplan: \S+\s*$/;
 export const stripFooter = (text: string) => normalizeText(text.replace(FOOTER, ""));
-export function htmlToText(html: string) {
-  return normalizeText(
-    html
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|li|h[1-6]|tr|blockquote|pre)>/gi, "\n")
-      .replace(/<[^>]*>/g, "")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&amp;/g, "&"),
-  );
-}
 const textToHtml = (text: string) =>
   normalizeText(text)
     .split("\n")
@@ -1225,6 +1206,8 @@ type Context = {
   fields: Field[];
   zone: string;
   canWrite: boolean;
+  // The view's properties in title and description (#844); null: none.
+  decor: EventDecor | null;
 };
 export type SyncResult = {
   pulled: number;
@@ -1257,6 +1240,7 @@ async function contextOf(mapping: MappingRow): Promise<Context> {
   const view = views.find((v) => v.id === mapping.view_id);
   if (!view || !scheduleFields(fields, view).start) throw new HttpError(404, "Ansicht nicht gefunden.");
   const calendar = calendarSchema.safeParse(view.calendar);
+  const zone = calendar.success ? calendar.data.timeZone : "UTC";
   return {
     mapping,
     conn,
@@ -1265,8 +1249,9 @@ async function contextOf(mapping: MappingRow): Promise<Context> {
     page,
     view,
     fields,
-    zone: calendar.success ? calendar.data.timeZone : "UTC",
+    zone,
     canWrite: (role === "owner" || role === "editor") && !page.locked,
+    decor: await eventDecor(user, page, fields, view, zone),
   };
 }
 type LiveRow = Row & { role?: string };
@@ -1281,24 +1266,31 @@ async function rowsOf(ctx: Context, ids?: string[]): Promise<LiveRow[]> {
   return (await visibleRows(ctx.user, ctx.page, parsed)) as LiveRow[];
 }
 const editable = (ctx: Context, row: LiveRow) => ctx.canWrite && (row.role === "owner" || row.role === "editor");
-const rowText = (row: Row) => {
-  const content = row.content || "";
-  return content.startsWith("<") ? htmlToText(content) : normalizeText(content);
-};
-export function localContent(row: Row, fields: Field[], view: View, zone: string): EventContent | null {
+// What the calendar shows of a record. With the view's event text (#844)
+// title and description carry the chosen properties, so a changed property
+// changes the hash and the event goes out again.
+export function localContent(row: Row, fields: Field[], view: View, zone: string, decor: EventDecor | null = null): EventContent | null {
   const range = calendarRange(row, fields, view, zone);
   if (!range) return null;
+  const title = cellText(row.cells[fields[0]?.id || ""]).slice(0, 500),
+    text = documentText(row.content);
   return {
-    title: cellText(row.cells[fields[0]?.id || ""]).slice(0, 500),
+    title: decor ? decor.title(row, title) : title,
     allDay: !range.timed,
     start: range.timed ? minute(Temporal.Instant.from(range.start)) : range.start,
     end: range.timed ? minute(Temporal.Instant.from(range.end)) : range.end,
-    description: rowText(row),
+    description: decor ? decor.syncDescription(row, text) : text,
   };
 }
-function patchOf(ctx: Context, event: EventContent) {
+const contentOf = (ctx: Context, row: Row) => localContent(row, ctx.fields, ctx.view, ctx.zone, ctx.decor);
+// The record's title from an event's: without the prefix or suffix the view
+// adds (a title changed in the calendar is taken as it is).
+const titleOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.decor ? ctx.decor.stripTitle(row, event.title) : event.title);
+// The record's text from an event's description: never the property lines.
+const textOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.decor ? ctx.decor.stripDescription(row, event.description) : event.description);
+function patchOf(ctx: Context, event: EventContent, row?: Row) {
   const { start, end } = scheduleFields(ctx.fields, ctx.view);
-  const patch: Record<string, unknown> = { [ctx.fields[0].id]: event.title || ct("Termin", "Event") };
+  const patch: Record<string, unknown> = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
   patch[start!.id] = event.start;
   if (end) patch[end.id] = event.allDay && event.end === event.start ? "" : event.end;
   return patch;
@@ -1329,7 +1321,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     if (!item) return;
     items.delete(event.id);
     const [row] = await rowsOf(ctx, [item.row_id]);
-    const local = row && localContent(row, ctx.fields, ctx.view, ctx.zone);
+    const local = row && contentOf(ctx, row);
     if (!row) return await dropItem(ctx, item.row_id);
     if (local && contentHash(local) !== item.hash) {
       // Changed here since the last sync: the record stays and goes out again.
@@ -1349,7 +1341,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
   // Our own plain text that looked like HTML: read it as the text it is.
   if (event.plain !== undefined && item) {
     const [known] = await rowsOf(ctx, [item.row_id]);
-    const local = known && localContent(known, ctx.fields, ctx.view, ctx.zone);
+    const local = known && contentOf(ctx, known);
     if (local && normalizeText(event.plain) === normalizeText(local.description)) event = { ...event, description: event.plain };
   }
   const remoteHash = contentHash(event);
@@ -1395,7 +1387,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
   if (remoteHash === item.hash) return;
   const [row] = await rowsOf(ctx, [item.row_id]);
   if (!row) return; // deleted here: the push removes the event
-  const local = localContent(row, ctx.fields, ctx.view, ctx.zone);
+  const local = contentOf(ctx, row);
   const localHash = local ? contentHash(local) : null;
   if (localHash === remoteHash) {
     await saveItem(ctx, row.id, event.id, remoteHash, event.attendees, event.etag || item.etag || undefined);
@@ -1415,7 +1407,7 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     result.skipped++;
     return;
   }
-  const patch = patchOf(ctx, event);
+  const patch = patchOf(ctx, event, row);
   await assertFieldsWritable(ctx.user, ctx.page, ctx.fields, Object.keys(patch));
   await transaction(async () => {
     const stored = (await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", row.id))!;
@@ -1423,8 +1415,11 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
       after = { ...before, ...patch };
     await run("UPDATE rows SET cells=?,version=version+1,updated_at=?,updated_by=? WHERE id=?", JSON.stringify(after), nowText(), ctx.user.id, row.id);
     await rowChanged(ctx.user, ctx.page, row.id, before, after, ctx.fields);
-    if (normalizeText(event.description) !== (local ? normalizeText(local.description) : ""))
-      await replaceRowDocument(row.id, textToHtml(event.description), ctx.user.id);
+    if (normalizeText(event.description) !== (local ? normalizeText(local.description) : "")) {
+      const text = textOf(ctx, event, row);
+      // Only the property lines changed: the document stays as it is.
+      if (normalizeText(text) !== documentText(row.content)) await replaceRowDocument(row.id, textToHtml(text), ctx.user.id);
+    }
     await saveItem(ctx, row.id, event.id, remoteHash, event.attendees, event.etag || item.etag || undefined);
   }, ctx.user);
   item.hash = remoteHash;
@@ -1448,7 +1443,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       if (item) await dropItem(ctx, row.id);
       continue;
     }
-    const local = localContent(row, ctx.fields, ctx.view, ctx.zone);
+    const local = contentOf(ctx, row);
     if (!local) {
       // The date was removed: the event goes.
       if (item) {
