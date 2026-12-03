@@ -150,6 +150,13 @@
       "issues": [
         827
       ]
+    },
+    {
+      "de": "Workflow-Auslöser „Seite geändert“ schneller: Geänderte Titel lösen 10 Sekunden nach der letzten Änderung aus statt nach 2 Minuten, Inhalt weiter nach 2 Minuten. Unter „Warten nach der letzten Änderung“ stellst du je Auslöser Sofort, 10 Sek., 1, 2 oder 5 Min. ein.",
+      "en": "The “Page changed” workflow trigger is quicker: changed titles fire 10 seconds after the last change instead of 2 minutes, content still after 2 minutes. Under “Wait after the last change” you pick right away, 10 s, 1, 2 or 5 min per trigger.",
+      "issues": [
+        829
+      ]
     }
   ],
   "fixes": [

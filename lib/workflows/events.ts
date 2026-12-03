@@ -14,7 +14,6 @@ import { wakeAfterCommit } from "./queue";
 import { moduleOff } from "../instance-modules";
 
 const EVENT_LEASE_MS = 2 * 60_000;
-export const PAGE_CHANGED_DEBOUNCE_MS = 2 * 60_000;
 const holder = globalThis as { flowplanWorkflowLookups?: number };
 // How many trigger lookups ran (the "≤ 1 index lookup per event" measurement).
 export const triggerLookups = () => holder.flowplanWorkflowLookups ?? 0;

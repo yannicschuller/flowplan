@@ -175,7 +175,7 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
   },
   "trigger.page.changed": {
     name: ["Seite geändert", "Page changed"],
-    description: ["Titel oder Inhalt einer Seite ändert sich (2 Minuten nach der letzten Änderung).", "A page's title or content changes (2 minutes after the last change)."],
+    description: ["Titel oder Inhalt einer Seite ändert sich (Titel nach 10 Sekunden, Inhalt 2 Minuten nach der letzten Änderung; einstellbar).", "A page's title or content changes (titles after 10 seconds, content 2 minutes after the last change; adjustable)."],
   },
   "trigger.page.moved": {
     name: ["Seite verschoben", "Page moved"],
@@ -528,7 +528,9 @@ export const NODE_TYPES: NodeSpec[] = [
     icon: "NotePencil",
     inline: false,
     event: "page.changed",
-    config: z.object({ scope, what: z.array(z.enum(["title", "content"])).min(1).max(2).default(["title", "content"]) }),
+    // wait: seconds after the last change (#829); missing = 10 s while only
+    // the title changed, 2 minutes once the content changed.
+    config: z.object({ scope, what: z.array(z.enum(["title", "content"])).min(1).max(2).default(["title", "content"]), wait: z.literal([0, 10, 60, 120, 300]).optional() }),
     ports: out,
     outputs: [pageOut(), actorOut, { key: "changes", label: OUT.changes, type: "list", item: "text" }],
   }),

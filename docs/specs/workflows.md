@@ -864,10 +864,16 @@ Code: `lib/workflows/events.ts` (Outbox, Verteiler), `queue.ts`
 - Ereignisse aus Ende-zu-Ende-verschlüsselten Bereichen tragen nur IDs
   (`metadataOnly` aus `lib/e2ee-server.ts`), Inhaltsaktionen auf solchen
   Seiten werden abgelehnt.
-- **Entprellung** `page.changed`: Insert mit `dedupe_key =
-  'page.changed:<pageId>'` und `due_at = jetzt + 2 Min.`; `ON CONFLICT DO
-  UPDATE SET due_at=excluded.due_at, payload=… WHERE dispatched_at IS NULL`.
-  Getippte Änderungen ergeben ein Ereignis 2 Minuten nach der letzten.
+- **Entprellung** `page.changed` (#829): ein Ereignis je Seite und
+  Auslöser, gezielt an ihn (`payload.workflow`/`node`), mit `dedupe_key =
+  'page.changed:<pageId>:<workflow>:<node>'`; `ON CONFLICT DO UPDATE SET
+  due_at=excluded.due_at, payload=… WHERE dispatched_at IS NULL`. `changes`
+  sammelt alle Änderungen der Runde; die Wartezeit (`pageChangedWait`)
+  richtet sich nach denen, auf die der Auslöser achtet: die Einstellung
+  `wait` (0/10/60/120/300 s, 0 = 1 s Ruhe), sonst 10 s, solange nur der
+  Titel geändert wurde, 2 Min., sobald auch der Inhalt. So gibt es je Runde
+  und Auslöser genau einen Lauf; ein reiner Titel-Auslöser wartet nicht auf
+  Getipptes. Der Timer der Warteschlange weckt zum frühesten `due_at`.
 - **Kaskade**: Schreibt ein Workflow-Schritt, trägt der Kontext
   (`AsyncLocalStorage`, nicht eine globale Variable wie `quietly()` in
   `lib/webhooks.ts`) `origin_run_id` und `depth = Lauf.depth + 1` in jedes
