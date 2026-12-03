@@ -785,12 +785,14 @@ kbd,
 .nav-section {
   margin-bottom: 14px;
 }
+/* No room below the title (#827): its first page follows at the rhythm of
+   the pages below each other. */
 .nav-section-title {
   color: var(--muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 21px 4px;
+  padding: 0 21px;
   font-size: var(--text-xs);
   font-weight: 600;
   height: auto;
@@ -802,9 +804,6 @@ kbd,
    is for its open content. */
 .nav-section.space-collapsed {
   margin-bottom: 2px;
-}
-.nav-section.space-collapsed > .nav-section-title {
-  padding-bottom: 0;
 }
 .nav-section-title > span {
   min-width: 0;
@@ -936,10 +935,11 @@ kbd,
 .page-nav-title > .page-nav-label {
   min-width: 0;
 }
+/* Icon and title as far apart as a space's symbol and name (#827). */
 .page-nav-title {
   justify-content: flex-start;
   padding: 4px 0;
-  gap: 9px;
+  gap: 6px;
   flex: 1;
   min-width: 0;
   font-size: var(--text-md);
@@ -33176,6 +33176,14 @@ td.ai-filled {
   align-items: center;
   justify-content: center;
 }
+/* The 32 px tools reach 1 px over the title's edges: the title is as high
+   as a page's row (30 px), and its first page follows at the rhythm of the
+   pages (31 px, #827). */
+@media (min-width: 768px) {
+  .nav-section-title > .nav-section-tools {
+    margin-block: -1px;
+  }
+}
 /* The bottom tools never cover the last entry ("Add space"). */
 .sidebar-bottom {
   flex-shrink: 0;
@@ -33325,16 +33333,24 @@ td.ai-filled {
 }
 /* Two axes in the sidebar (#614). On the left, a page's caret stands where
    the section titles' carets stand (Favoriten, Sammlungen, the spaces: 8 px
-   in from the row's edge), each level of the tree one indent further: the
-   hit area starts at the row's edge and the glyph sits at its start. On the
-   right, the sidebar's own button, the workspace menu's chevron, the
-   navigation's fold, the section tools and a page's "+" share one column,
-   10 px in from the edge (the rows' right margin) plus half a button. */
+   in from the row's edge), each level of the tree one indent further, and
+   the page's icon follows 5 px after it, where a space's symbol follows its
+   caret (#827). The hit area keeps its width (32, 40 or 44 px) but lies
+   left of the glyph, over the indent and out to the sidebar's edge: none
+   of it between caret and icon, none under the title. It ends 5 px after
+   the glyph, so it starts at 5 px minus its width from the row's content
+   (12 px indent back to the caret, 12 px caret, 5 px). Pages without
+   sub-pages keep the same box, empty. On the right, the sidebar's
+   own button, the workspace menu's chevron, the navigation's fold, the
+   section tools and a page's "+" share one column, 10 px in from the edge
+   (the rows' right margin) plus half a button. */
 .page-nav > .tree-toggle {
-  width: 34px;
-  margin-left: -12px;
-  justify-content: flex-start;
-  padding-left: 0;
+  width: 32px;
+  margin-left: -27px;
+  /* Against the row's gap: the title starts where the box ends. */
+  margin-right: -2px;
+  justify-content: flex-end;
+  padding: 0 5px 0 0;
 }
 .sidebar-top {
   padding-right: 11px;
@@ -33345,14 +33361,14 @@ td.ai-filled {
 @media (max-width: 767.98px) {
   .page-nav > .tree-toggle {
     width: 40px;
+    margin-left: -35px;
   }
 }
 /* Phones: 44 px buttons (app/mobile-ux.css). */
 @media (pointer: coarse) and (max-width: 767.98px) {
   .page-nav > .tree-toggle {
     width: 44px;
-    margin-left: -14px;
-    padding-left: 2px;
+    margin-left: -39px;
   }
   .workspace-switch {
     padding-right: 15px;

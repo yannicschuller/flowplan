@@ -6,9 +6,6 @@
 .subspace-row .subspace-folder-icon {
   color: var(--warn);
 }
-.subspace-row .page-nav-title {
-  gap: 6px;
-}
 .subspace-row .subspace-lock {
   margin-left: auto;
   color: var(--muted);
