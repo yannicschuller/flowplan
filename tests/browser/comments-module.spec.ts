@@ -135,10 +135,15 @@ test("comments off for the instance or hidden by one person: no bar, button or r
 
     // Hidden by the owner (Einstellungen → Funktionen): gone for them …
     await page.goto("about:blank");
+    // What exists is counted first, for the question before hiding (#836).
+    const counted = page.waitForResponse((r) => r.url().includes("/api/command") && !!r.request().postData()?.includes("features.counts"));
     await page.goto(`${origin}/#settings/features`);
+    await counted;
     const mine = page.locator("#modules").getByRole("switch", { name: "Kommentare", exact: true });
     await expect(mine).toBeChecked({ timeout: LOAD });
     await mine.click();
+    // The owner wrote comments: it asks first.
+    await page.getByRole("alertdialog").getByRole("button", { name: "Ausblenden" }).click();
     await expect.poll(async () => (await (await page.request.get(`${origin}/api/bootstrap`)).json()).modules.hidden).toContain("comments");
     expect(await documentComments(page, doc.id)).toEqual({ bar: 0, button: 0 });
     expect((await recordComments(page, db.id, row.id)).section).toBe(0);

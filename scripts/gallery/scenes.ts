@@ -2155,6 +2155,18 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // Settings → Features (#836): switching a block off names what goes
+    // along ("More views" takes "Calendar sync").
+    id: "feature-cards-warning",
+    group: "Dialogs",
+    title: "Switch off a building block",
+    path: "#settings/features",
+    steps: async (page) => {
+      await page.locator("#modules").getByRole("switch", { name: "More views", exact: true }).click();
+      await page.getByRole("alertdialog").last().waitFor();
+    },
+  },
+  {
     id: "invite-member",
     group: "Dialogs",
     title: "Invite a member",

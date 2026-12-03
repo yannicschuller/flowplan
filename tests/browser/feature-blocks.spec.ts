@@ -71,9 +71,13 @@ async function shot(page: Page, name: string) {
   }
   await page.emulateMedia({ colorScheme: "light" });
 }
-async function openSettings(page: Page, hash: string, anchor: string) {
+// `counted`: wait until what exists is counted (features.counts), so the
+// question before switching off can name it.
+async function openSettings(page: Page, hash: string, anchor: string, counted = true) {
   await page.goto("about:blank");
+  const counts = counted ? page.waitForResponse((r) => r.url().includes("/api/command") && !!r.request().postData()?.includes("features.counts")) : null;
   await page.goto(`${origin}/#settings/${hash}`);
+  await counts;
   const group = page.locator(`#${anchor}`);
   await expect(group).toBeVisible({ timeout: LOAD });
   return group;
@@ -99,6 +103,9 @@ test("cards: groups, always-on blocks, toggling, the warning, what goes along an
     await expect(documents.getByRole("switch")).toHaveCount(0);
     await expect(cards.locator(".feature-card")).toHaveCount(20);
     await cards.getByRole("switch", { name: "Whiteboards", exact: true }).click();
+    // A whiteboard exists: it asks.
+    await expect(page.getByRole("alertdialog")).toContainText("Du hast 1 Whiteboard – „Whiteboards“ trotzdem ausblenden?");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Ausblenden" }).click();
     await expect.poll(async () => (await bootOf(page)).modules.hidden).toEqual(["whiteboards"]);
     await expect(cards.locator('[data-block="whiteboards"]')).toHaveClass(/\boff\b/);
     await shot(page, "feature836-cards-1440");
@@ -163,7 +170,10 @@ test("workspace: the owner switches a block off – the member can't create it, 
       await expect(m.page.locator(".hidden-feature-hint")).toContainText("„Whiteboards“ ist in diesem Arbeitsbereich ausgeschaltet.", { timeout: LOAD });
       await expect(m.page.locator(".hidden-feature-hint").getByRole("button")).toHaveCount(0);
       // "Neue Seite": no whiteboard.
-      await m.page.getByRole("button", { name: /Neue Seite/ }).first().click();
+      // From the start page of the same workspace (the whiteboard fills the window).
+      await m.page.goto(`${origin}/#home`);
+      await m.page.reload();
+      await m.page.getByRole("button", { name: /Neue Seite/ }).first().click({ timeout: LOAD });
       const dialog = m.page.getByRole("dialog", { name: "Neue Seite", exact: true });
       await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
       await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toHaveCount(0);
@@ -180,7 +190,7 @@ test("workspace: the owner switches a block off – the member can't create it, 
       await expect(card.getByRole("switch")).toBeDisabled();
       await shot(m.page, "feature836-member-1440");
       // The workspace's page: read-only for a member.
-      const theirs = await openSettings(m.page, "workspacefeatures", "workspace-modules");
+      const theirs = await openSettings(m.page, "workspacefeatures", "workspace-modules", false);
       await expect(theirs.getByText("Nur Eigentümer können das ändern")).toBeVisible();
       await expect(theirs.getByRole("switch", { name: "Whiteboards", exact: true })).toBeDisabled();
     } finally {
