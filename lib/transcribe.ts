@@ -27,7 +27,7 @@
 // the recogniser should spell right. WHISPER_VAD=on asks faster-whisper
 // servers (speaches) to skip silence first (`vad_filter=true`).
 //
-// Since #817 (0.12.6):
+// Since #817 (0.13.0):
 // - Cloud services: recordings then leave the server. Mistral
 //   (WHISPER_PROVIDER=mistral, or WHISPER_URL https://api.mistral.ai) gets
 //   segment timestamps, `diarize` and the vocabulary as `context_bias`

@@ -383,7 +383,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
   },
   {
     // The building blocks as cards (#836, components/feature-cards.tsx):
-    // "Funktionen" was a card of Darstellung & Sprache before 0.12.6
+    // "Funktionen" was a card of Darstellung & Sprache before 0.13.0
     // (LEGACY_ANCHORS leads appearance/modules here).
     id: "features",
     area: "settings",
@@ -1034,7 +1034,7 @@ export const LEGACY_ANCHORS: Record<SettingsArea, Record<string, { section: stri
     // "Deine Grenzen" and "KI-Kontingent" before 0.11.3.
     "account/limits": { section: "usage", anchor: "storage" },
     "ai/quota": { section: "usage", anchor: "ai" },
-    // "Funktionen" before 0.12.6 (#836).
+    // "Funktionen" before 0.13.0 (#836).
     "appearance/modules": { section: "features", anchor: "modules" },
   },
   admin: {},

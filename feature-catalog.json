@@ -1,7 +1,7 @@
 {
   "format": "flowplan-feature-catalog",
   "version": 1,
-  "since": "0.12.6",
+  "since": "0.13.0",
   "locales": [
     "de",
     "en",

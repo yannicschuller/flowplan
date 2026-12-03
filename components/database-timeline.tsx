@@ -1159,7 +1159,7 @@ export default function DatabaseTimeline({
                   ))}
               </Select>
             </label>
-            {/* "Nur das Meilensteinfeld macht Meilensteine" before 0.12.6: the
+            {/* "Nur das Meilensteinfeld macht Meilensteine" before 0.13.0: the
                 same setting, named after what it shows (#823). */}
             <label
               className="checkbox-label"

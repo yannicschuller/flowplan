@@ -41,7 +41,7 @@ import { setupLinkFormat } from "./setup-link";
 
 export const CATALOG_FORMAT = "flowplan-feature-catalog";
 export const CATALOG_VERSION = 1;
-export const CATALOG_SINCE = "0.12.6";
+export const CATALOG_SINCE = "0.13.0";
 export const CATALOG_LOCALES = ["de", "en", "fr", "pl", "pt", "zh", "ru"] as const;
 type Locale = (typeof CATALOG_LOCALES)[number];
 export type CatalogText = Record<Locale, string>;

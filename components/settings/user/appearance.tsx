@@ -15,7 +15,7 @@
 // keyboard shortcuts, the introduction and "Neuigkeiten nach Updates" with
 // "Was ist neu" (#223, profile, all devices), "Beim Öffnen auf dem Handy"
 // (lib/start-screen.ts, profile, all devices). "Funktionen" (#378) has its
-// own section since 0.12.6 (#836, components/settings/user/feature-modules.tsx).
+// own section since 0.13.0 (#836, components/settings/user/feature-modules.tsx).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
 import { CircleHalf, Gift, Keyboard, Moon, Sun } from "@phosphor-icons/react";

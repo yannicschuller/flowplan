@@ -36,7 +36,7 @@ export type PaperImage = {
   fit: PaperFit;
 };
 // An own size (size "custom"): width and height in points, upright.
-// Versions before 0.12.6 drop the sizes and colours they do not know and
+// Versions before 0.13.0 drop the sizes and colours they do not know and
 // show the notebook's (or the default) instead.
 export type PaperCustomSize = { width: number; height: number };
 export const CUSTOM_SIZE_LIMITS = { min: 72, max: 2880 };
