@@ -183,6 +183,7 @@ const TYPE_KEY_TEXT: Record<string, [string, string]> = {
   "logic.switch:value": ["Wert", "Value"],
   "ai.classify:field": ["Auswahleigenschaft", "Select property"],
   "trigger.mail.received:address": ["E-Mail-Eingang", "Inbound address"],
+  "trigger.page.changed:wait": ["Warten nach der letzten Änderung", "Wait after the last change"],
   "notify.email:to": ["An", "To"],
   "notify.person:to": ["Empfänger", "Recipients"],
   "action.page.create:template": ["Seitenvorlage", "Page template"],
@@ -409,6 +410,7 @@ function Property({ name, schema, value, onChange, ctx, config, required, t }: {
   if (name === "journal" && (type === "action.journal.append" || type === "action.journal.read"))
     return <ResourceSelect id={id} label={label} kind="journals" value={String(value || "")} ctx={ctx} onChange={onChange} t={t} empty={t("Journal wählen …", "Choose a journal …")} />;
   if (name === "credential" && type === "http.request") return <CredentialSelect id={id} label={label} value={String(value || "")} url={String(config.url || "")} ctx={ctx} onChange={onChange} t={t} />;
+  if (name === "wait" && type === "trigger.page.changed") return <PageChangedWait id={id} label={label} value={value} what={config.what} disabled={ctx.disabled} onChange={onChange} t={t} />;
   if (name === "mode" && type === "trigger.webhook")
     return (
       <>
@@ -1334,5 +1336,31 @@ function TagPicker({ label, value, ctx, onChange, t }: { label: string; value: s
         </Select>
       )}
     </fieldset>
+  );
+}
+
+// "Wait after the last change" of a page-changed trigger (#829): empty is the
+// default (10 s while only the title changed, 2 minutes once the content did).
+function PageChangedWait({ id, label, value, what, disabled, onChange, t }: { id: string; label: string; value: unknown; what: unknown; disabled: boolean; onChange: (v: unknown) => void; t: T }) {
+  const watched = Array.isArray(what) && what.length ? (what as string[]) : ["title", "content"];
+  const standard = !watched.includes("content")
+    ? t("Standard (10 Sek.)", "Default (10 s)")
+    : !watched.includes("title")
+      ? t("Standard (2 Min.)", "Default (2 min)")
+      : t("Standard (Titel 10 Sek., Inhalt 2 Min.)", "Default (title 10 s, content 2 min)");
+  const choices: [number, string][] = [
+    [0, t("Sofort", "Right away")],
+    [10, t("10 Sek.", "10 s")],
+    [60, t("1 Min.", "1 min")],
+    [120, t("2 Min.", "2 min")],
+    [300, t("5 Min.", "5 min")],
+  ];
+  return (
+    <Labeled id={id} label={label}>
+      <Select id={id} value={typeof value === "number" ? String(value) : ""} disabled={disabled} onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}>
+        <option value="">{standard}</option>
+        {choices.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </Select>
+    </Labeled>
   );
 }

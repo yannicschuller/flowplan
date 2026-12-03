@@ -1,11 +1,12 @@
 // Where the rest of Flowplan tells workflows that something happened
 // (docs/specs/workflows.md §8.2): one call per place, next to the webhook
 // events. Each costs one indexed lookup when no workflow listens.
-import { one } from "../db";
+import { all, one } from "../db";
 import { cellText } from "../cell-text";
 import { isEncryptedPage } from "../e2ee-server";
 import type { Identity, Page } from "../types";
-import { emitWorkflowEvent, PAGE_CHANGED_DEBOUNCE_MS, workflowListeners } from "./events";
+import { emitWorkflowEvent, workflowListeners } from "./events";
+import { pageChangedWait } from "./nodes/triggers";
 
 type Cells = Record<string, unknown>;
 export type RecordEventKind = "created" | "form" | "updated" | "overdue";
@@ -60,9 +61,42 @@ export const pageCreatedEvent = async (pageId: string, actorId: string | null | 
   const page = await pageRow(pageId);
   if (page) await pageEvent("page.created", pageId, actorId, { kind: page.kind, parentId: page.parent_id, spaceId: page.space_id });
 };
-// Typing gives one event 2 minutes after the last change (§8.2).
-export const pageChangedEvent = async (pageId: string, actorId: string | null | undefined, changes: ("title" | "content")[]) =>
-  await pageEvent("page.changed", pageId, actorId, { changes }, { dedupeKey: `page.changed:${pageId}`, dueAt: Date.now() + PAGE_CHANGED_DEBOUNCE_MS, debounce: true });
+// A page's title or content changed (#829): one pending event per page and
+// trigger, aimed at that trigger, moved on by every further change of the
+// burst. The trigger's wait (pageChangedWait) is reckoned from all changes
+// of the burst it watches, so a trigger gets one run per burst: 10 s after
+// the last change while only the title changed, 2 minutes (typing) once the
+// content changed too – or its own setting. A trigger watching titles only
+// is not held back by content typed meanwhile.
+export async function pageChangedEvent(pageId: string, actorId: string | null | undefined, changes: ("title" | "content")[]) {
+  const page = await pageRow(pageId);
+  if (!page) return;
+  if (!(await workflowListeners(page.workspace_id, ["page.changed"], "")).queued.has("page.changed")) return;
+  const triggers = await all<{ page_id: string; node_id: string; config: string }>(
+    "SELECT page_id,node_id,config FROM workflow_triggers WHERE workspace_id=? AND kind='page.changed' AND inline=0 AND scope_id='' ORDER BY page_id,node_id",
+    page.workspace_id,
+  );
+  const now = Date.now();
+  for (const t of triggers) {
+    const config = JSON.parse(t.config || "{}") as Record<string, unknown>;
+    if (pageChangedWait(config, changes) === null) continue;
+    const dedupeKey = `page.changed:${pageId}:${t.page_id}:${t.node_id}`;
+    const pending = await one<{ payload: string }>("SELECT payload FROM workflow_events WHERE dedupe_key=? AND dispatched_at IS NULL", dedupeKey);
+    const before = pending ? ((JSON.parse(pending.payload || "{}") as { changes?: unknown }).changes as string[] | undefined) || [] : [];
+    const burst = (["title", "content"] as const).filter((c) => before.includes(c) || changes.includes(c));
+    const wait = pageChangedWait(config, burst)!;
+    await emitWorkflowEvent("page.changed", {
+      workspaceId: page.workspace_id,
+      pageId,
+      actorId: actorId ?? null,
+      payload: { changes: burst, workflow: t.page_id, node: t.node_id },
+      dedupeKey,
+      dueAt: now + wait,
+      debounce: true,
+      checked: true,
+    });
+  }
+}
 export const pageMovedEvent = async (pageId: string, actorId: string | null | undefined, from: string | null, to: string | null) =>
   from !== to ? await pageEvent("page.moved", pageId, actorId, { from, to }) : undefined;
 export const pageTaggedEvent = async (pageId: string, actorId: string | null | undefined, tags: { id: string; name: string }[]) => {

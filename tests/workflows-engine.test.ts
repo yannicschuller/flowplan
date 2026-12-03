@@ -380,7 +380,7 @@ test("date triggers read a date with a time on the day of the workflow's time zo
   await act({ action: "workflow.pause", pageId });
 });
 
-test("page changes are debounced: one event 2 minutes after the last edit", async () => {
+test("page changes are debounced: a title trigger gets one event 10 seconds after the last edit (#829)", async () => {
   const trigger = node("trigger.page.changed", { scope: { kind: "workspace" }, what: ["title"] });
   const notify = node("notify.person", { to: [owner.id], message: `Umbenannt: {{${trigger.id}.page.title}}`, channels: ["inbox"] });
   const { pageId } = await workflow("Renames", chain(trigger, notify));
@@ -389,16 +389,84 @@ test("page changes are debounced: one event 2 minutes after the last edit", asyn
   await act({ action: "page.update", pageId: p, patch: { title: "Final" } });
   const events = await all<{ due_at: number; created_at: number }>("SELECT due_at,created_at FROM workflow_events WHERE kind='page.changed' AND page_id=?", p);
   assert.equal(events.length, 1);
-  assert.ok(events[0].due_at - Date.now() > 100_000);
+  const wait = events[0].due_at - Date.now();
+  assert.ok(wait > 8_000 && wait <= 10_000, String(wait));
   await drainWorkflows();
+  await drainWorkflows({ now: () => Date.now() + 5_000 });
   assert.equal((await runsOf(pageId)).length, 0);
-  await drainWorkflows({ now: () => Date.now() + 3 * 60_000 });
+  await drainWorkflows({ now: () => Date.now() + 11_000 });
   assert.deepEqual((await runsOf(pageId)).map((r) => r.status), ["succeeded"]);
   assert.ok(await one("SELECT 1 FROM notifications WHERE body='Umbenannt: Final'"));
   // After dispatch the next change makes a new event.
   await act({ action: "page.update", pageId: p, patch: { title: "Final 2" } });
   assert.equal((await all("SELECT 1 FROM workflow_events WHERE kind='page.changed' AND page_id=?", p)).length, 2);
   await act({ action: "workflow.pause", pageId });
+});
+
+test("page changes: content waits 2 minutes, one run per burst and trigger, the wait is set per trigger (#829)", async () => {
+  const { pageChangedEvent } = await import("../lib/workflows/hooks");
+  const flow = async (title: string, config: Record<string, unknown>) => {
+    const trigger = node("trigger.page.changed", { scope: { kind: "workspace" }, ...config });
+    const notify = node("notify.person", { to: [owner.id], message: `${title}: {{${trigger.id}.changes}}`, channels: ["inbox"] });
+    return (await workflow(title, chain(trigger, notify))).pageId;
+  };
+  const titles = await flow("Titles", { what: ["title"] });
+  const content = await flow("Content", { what: ["content"] });
+  const both = await flow("Both", { what: ["title", "content"] });
+  const p = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Notes" })).id as string;
+  const dueOf = async (wf: string) =>
+    (await one<{ due_at: number; payload: string }>("SELECT due_at,payload FROM workflow_events WHERE kind='page.changed' AND page_id=? AND dedupe_key LIKE ?", p, `page.changed:${p}:${wf}:%`))!;
+  const start = Date.now();
+  // One burst: the title, then typing in the text.
+  await pageChangedEvent(p, owner.id, ["title"]);
+  assert.ok((await dueOf(both)).due_at - start <= 10_000, "only the title so far: 10 s");
+  await pageChangedEvent(p, owner.id, ["content"]);
+  await pageChangedEvent(p, owner.id, ["content"]);
+  assert.ok((await dueOf(titles)).due_at - start <= 10_000, "the title trigger is not held back by typing");
+  assert.ok((await dueOf(content)).due_at - start >= 115_000);
+  assert.ok((await dueOf(both)).due_at - start >= 115_000, "content changed too: 2 minutes");
+  assert.deepEqual(JSON.parse((await dueOf(both)).payload).changes, ["title", "content"]);
+  // A title change late in the burst does not shorten the wait again.
+  await pageChangedEvent(p, owner.id, ["title"]);
+  assert.ok((await dueOf(both)).due_at - start >= 115_000);
+  await drainWorkflows({ now: () => start + 11_000 });
+  assert.deepEqual((await runsOf(titles)).map((r) => r.status), ["succeeded"]);
+  assert.equal((await runsOf(content)).length, 0);
+  assert.equal((await runsOf(both)).length, 0);
+  await drainWorkflows({ now: () => start + 3 * 60_000 });
+  assert.equal((await runsOf(titles)).length, 1, "no second run of the title trigger");
+  assert.deepEqual((await runsOf(content)).map((r) => r.status), ["succeeded"]);
+  assert.deepEqual((await runsOf(both)).map((r) => r.status), ["succeeded"], "one run for a trigger watching both");
+  for (const wf of [titles, content, both]) await act({ action: "workflow.pause", pageId: wf });
+
+  // Its own wait: right away (still one event per second of typing) and 5 minutes.
+  const now = await flow("Now", { what: ["content"], wait: 0 });
+  const slow = await flow("Slow", { what: ["title"], wait: 300 });
+  const q = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Quick" })).id as string;
+  const at = Date.now();
+  await pageChangedEvent(q, owner.id, ["content"]);
+  await pageChangedEvent(q, owner.id, ["content"]);
+  await act({ action: "page.update", pageId: q, patch: { title: "Quick 2" } });
+  const events = await all<{ dedupe_key: string; due_at: number }>("SELECT dedupe_key,due_at FROM workflow_events WHERE kind='page.changed' AND page_id=?", q);
+  assert.equal(events.length, 2);
+  const due = (wf: string) => events.find((e) => e.dedupe_key.startsWith(`page.changed:${q}:${wf}:`))!.due_at - at;
+  assert.ok(due(now) >= 1_000 && due(now) < 2_000, String(due(now)));
+  assert.ok(due(slow) >= 300_000 && due(slow) < 301_000, String(due(slow)));
+  await drainWorkflows({ now: () => at + 2_000 });
+  assert.deepEqual((await runsOf(now)).map((r) => r.status), ["succeeded"]);
+  assert.equal((await runsOf(slow)).length, 0);
+  await drainWorkflows({ now: () => at + 4 * 60_000 });
+  assert.equal((await runsOf(slow)).length, 0);
+  await drainWorkflows({ now: () => at + 6 * 60_000 });
+  assert.deepEqual((await runsOf(slow)).map((r) => r.status), ["succeeded"]);
+  for (const wf of [now, slow]) await act({ action: "workflow.pause", pageId: wf });
+
+  // Only the five choices are accepted.
+  const bad = node("trigger.page.changed", { scope: { kind: "workspace" }, what: ["title"], wait: 7 });
+  const { pageId: invalid } = await workflow("Bad wait", chain(bad, node("notify.person", { to: [owner.id], message: "x", channels: ["inbox"] })), owner, false);
+  const result = await act({ action: "workflow.activate", pageId: invalid });
+  assert.equal(result.ok, false);
+  assert.ok(result.issues.some((i: { code: string; nodeId?: string }) => i.code === "invalid_config" && i.nodeId === bad.id), JSON.stringify(result.issues));
 });
 
 test("cascades stop at the depth limit; rate limits drop events", async () => {
