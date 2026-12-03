@@ -419,13 +419,15 @@ test("page changes: content waits 2 minutes, one run per burst and trigger, the 
   const both = await flow("Both", { what: ["title", "content"] });
   const dueOf = async (wf: string) =>
     (await one<{ due_at: number; payload: string }>("SELECT due_at,payload FROM workflow_events WHERE kind='page.changed' AND page_id=? AND dedupe_key LIKE ?", p, `page.changed:${p}:${wf}:%`))!;
+  // The event's due time counts from the moment it is made, a few ms after
+  // this (on PostgreSQL measurably so): hence "under 11 s" for 10 s.
   const start = Date.now();
   // One burst: the title, then typing in the text.
   await pageChangedEvent(p, owner.id, ["title"]);
-  assert.ok((await dueOf(both)).due_at - start <= 10_000, "only the title so far: 10 s");
+  assert.ok((await dueOf(both)).due_at - start < 11_000, "only the title so far: 10 s");
   await pageChangedEvent(p, owner.id, ["content"]);
   await pageChangedEvent(p, owner.id, ["content"]);
-  assert.ok((await dueOf(titles)).due_at - start <= 10_000, "the title trigger is not held back by typing");
+  assert.ok((await dueOf(titles)).due_at - start < 11_000, "the title trigger is not held back by typing");
   assert.ok((await dueOf(content)).due_at - start >= 115_000);
   assert.ok((await dueOf(both)).due_at - start >= 115_000, "content changed too: 2 minutes");
   assert.deepEqual(JSON.parse((await dueOf(both)).payload).changes, ["title", "content"]);
