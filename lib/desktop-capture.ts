@@ -8,6 +8,8 @@
 //                              the instance offers (voice notes, AI)
 //   POST /api/capture/preview  the shorthand of a text as chips for a target
 //                              (lib/capture-parse.ts, nothing is saved)
+//   GET  /api/capture/fields   the properties "+ Eigenschaft" can set, and
+//   GET  /api/capture/records  records for a relation (lib/capture-fields.ts)
 //   POST /api/capture/save     text (parsed again), a link with its preview,
 //                              images, PDFs, text files and a voice note as a
 //                              record, appended to a page or today's journal
@@ -44,6 +46,7 @@ import { syncDocTasks } from "./doc-tasks";
 import { transcribe, transcriptionEnabled } from "./transcribe";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 import { parseCapture, type CaptureMember, type CaptureProperty } from "./capture-parse";
+import { captureFieldCells, captureFieldsOf, captureRecordsOf, relationProperties } from "./capture-fields";
 import { captureSuggestMode } from "./ai/capture-suggest";
 import { captureImproveMode } from "./ai/capture-improve";
 import type { Field, Identity, Page } from "./types";
@@ -145,6 +148,24 @@ async function ownTaskPage(user: Identity, page: Page) {
   return page.kind === "document" && !!(await one("SELECT 1 FROM personal_task_pages WHERE user_id=? AND page_id=?", user.id, page.id));
 }
 
+// ---- "+ Eigenschaft" (#821) ----
+
+const targetSchema = z.union([z.uuid(), z.literal("inbox")]).default("inbox");
+// The properties a capture into the target can set (none for a page or a
+// journal): only a target the person may capture into.
+export async function captureFields(user: Identity, raw: unknown) {
+  const targetId = targetSchema.parse((raw as { target?: unknown })?.target ?? undefined);
+  const { page } = await resolveTarget(user, targetId, "", false);
+  return { target: { id: page.id, kind: page.kind }, ...(await captureFieldsOf(user, page, () => members(page.workspace_id))) };
+}
+// Records of a relation property's database by title (`q`; empty: the most
+// recently changed), only those the person may read.
+export async function captureRecords(user: Identity, raw: unknown) {
+  const input = raw as { target?: unknown; field?: unknown; q?: unknown };
+  const { page } = await resolveTarget(user, targetSchema.parse(input?.target ?? undefined), "", false);
+  return await captureRecordsOf(user, page, { field: input?.field, q: input?.q ?? "" });
+}
+
 // ---- Preview ----
 
 const literalSchema = z.array(z.string().max(300)).max(50).default([]);
@@ -165,7 +186,8 @@ export async function capturePreview(user: Identity, raw: unknown) {
     today: input.today,
     locale: input.locale,
     literal: input.literal,
-    properties,
+    // ">Title": the relations with the records the text may mean (#821).
+    properties: [...properties, ...(await relationProperties(user, page, input.text))],
     members: await members(page.workspace_id),
     task,
   });
@@ -175,7 +197,18 @@ export async function capturePreview(user: Identity, raw: unknown) {
     task,
     title: parsed.title,
     text: parsed.text,
-    chips: parsed.chips.map((c) => ({ id: c.id, kind: c.kind, raw: c.raw, start: c.start, end: c.end, label: c.label, field: c.field, applies: !!c.field })),
+    chips: parsed.chips.map((c) => ({
+      id: c.id,
+      kind: c.kind,
+      raw: c.raw,
+      start: c.start,
+      end: c.end,
+      label: c.label,
+      field: c.field,
+      applies: !!c.field,
+      // ">" that may mean more than one record: those to pick from.
+      ...(c.candidates ? { candidates: c.candidates } : {}),
+    })),
   };
 }
 
@@ -191,6 +224,10 @@ const jsonList = z.union([literalSchema, z.string().transform((v, ctx) => {
     return z.NEVER;
   }
 })]);
+const cellsSchema = z.union([
+  z.record(z.string().max(200), z.unknown()),
+  z.string().max(20_000).transform((v) => z.record(z.string().max(200), z.unknown()).parse(JSON.parse(v || "{}"))),
+]);
 export const desktopSaveSchema = z.object({
   targetId: z.union([z.uuid(), z.literal("inbox")]).default("inbox"),
   text: z.string().max(20_000).default(""),
@@ -213,12 +250,10 @@ export const desktopSaveSchema = z.object({
   // A recording among the files: its transcript becomes the text.
   transcribe: flag.default(false),
   // Property values the person accepted from the AI suggestion (by property id).
-  cells: z
-    .union([
-      z.record(z.string().max(200), z.unknown()),
-      z.string().max(20_000).transform((v) => z.record(z.string().max(200), z.unknown()).parse(JSON.parse(v || "{}"))),
-    ])
-    .optional(),
+  cells: cellsSchema.optional(),
+  // Property values the person set with "+ Eigenschaft" (#821, by property
+  // id), checked with their rights (lib/capture-fields.ts).
+  fields: cellsSchema.optional(),
 });
 
 const isHttps = (value: string | undefined) => !!value && /^https:\/\/\S+$/i.test(value);
@@ -287,8 +322,9 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
       await enforceQuota(page.workspace_id, size);
       await enforceUserStorage(user, size);
     }
+    const relations = input.parse ? await relationProperties(user, page, text) : [];
     const parsed = input.parse
-      ? parseCapture(text, { today: input.today, locale: input.locale, literal: input.literal, properties, members: await members(page.workspace_id), task })
+      ? parseCapture(text, { today: input.today, locale: input.locale, literal: input.literal, properties: [...properties, ...relations], members: await members(page.workspace_id), task })
       : { chips: [], cells: {}, title: text.trim().split("\n")[0].trim().slice(0, 300), text: text.trim().split("\n").slice(1).join("\n").trim(), due: undefined, assignee: undefined };
     // Times as the instant they mean in the capturing computer's zone.
     const zone = input.timeZone && validZone(input.timeZone) ? input.timeZone : null;
@@ -304,6 +340,11 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
         }
       } else cells[key] = value;
     }
+    // "+ Eigenschaft" last: set on purpose; records and options of a list
+    // join those of the text.
+    const set = await captureFieldCells(user, page, input.fields || {}, zone);
+    for (const [key, value] of Object.entries(set.cells))
+      cells[key] = Array.isArray(value) && Array.isArray(cells[key]) ? [...new Set([...(cells[key] as unknown[]), ...value])] : value;
     const title =
       parsed.title ||
       input.linkTitle ||
@@ -354,7 +395,7 @@ export async function desktopCaptureSave(user: Identity, raw: unknown, files: Up
         const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", created.rowId))!.version;
         await command(writer, { action: "row.update", pageId: page.id, rowId: created.rowId, version, cells: patch }, true);
       }
-      return { kind: "record" as const, pageId: page.id, rowId: created.rowId, url: url(page.id, created.rowId), title, target: page.title };
+      return { kind: "record" as const, pageId: page.id, rowId: created.rowId, url: url(page.id, created.rowId), title, target: page.title, skipped: set.skipped };
     }
 
     // A page or today's journal entry: the content appended as blocks.

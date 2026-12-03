@@ -111,6 +111,13 @@
       "issues": [
         818
       ]
+    },
+    {
+      "de": "Jede Eigenschaft beim schnellen Erfassen: „>Højkant“ oder „>Projekt: 094 - Højkant“ verknüpft den Eintrag mit diesem Titel, und in der Desktop-App setzt „+ Eigenschaft“ Relationen, Auswahl, Personen, Datum, Zahl oder Text – eine Relation per Suche. Du siehst nur Einträge, die du lesen darfst.",
+      "en": "Set any property in quick capture: “>Højkant” or “>Project: 094 - Højkant” links the record with that title, and in the desktop app “+ Property” sets relations, selects, people, dates, numbers or text – a relation by searching. You only see records you may read.",
+      "issues": [
+        821
+      ]
     }
   ],
   "improvements": [],

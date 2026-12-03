@@ -5040,7 +5040,7 @@ export class FlowplanClient {
   }>("GET", `/api/capture/targets`, {}, options);
   }
 
-  /** Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch` (German, English, French) for a target: a due date with time, tags, a person and a priority – each mapped to a property the target database has, or left as text. Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. Nothing is saved. (POST /api/capture/preview) */
+  /** Quick capture shorthand as chips — Reads a text like `Angebot schreiben morgen 15 Uhr #kunde @anna !hoch >Website` (German, English, French) for a target: a due date with time, tags, a person, a priority and linked records – each mapped to a property the target database has, or left as text. `>Title` links a record of a relation property's database you may read (`>Projekt: 094 - Højkant` names the property): the exact title first – the longest that follows `>` –, else a title starting with or containing the words; case and accents do not count. When it may mean more than one record the chip stays text and carries `candidates` (`field`, `id`, `title`). Chip ids in `literal` stay text. `task` in the answer says whether it is saved as a task: with `task`, and always into your own page "Aufgaben"/"Tasks" of My tasks. Nothing is saved. (POST /api/capture/preview) */
   async capturePreview(body: {
     targetId?: string;
     text: string;
@@ -5064,7 +5064,7 @@ export class FlowplanClient {
   }>("POST", `/api/capture/preview`, { json: body }, options);
   }
 
-  /** Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save) */
+  /** Save a quick capture — JSON, or multipart/form-data with the fields and up to 10 `file` parts (images, PDFs, Markdown or text files – their text –, a voice note with `transcribe`). The shorthand is read again (`parse`, `literal`) with the capturing computer's `today` and `timeZone`. Into a database as a record (properties from the shorthand, `templateId` for a record template, accepted AI values in `cells`, values set with "+ Property" in `fields` – by property id, as `GET /api/capture/fields` lists them, each checked with your rights; one that does not fit is left out and named in `skipped`), appended to a page, or to today's journal entry (a journal's id). With `task` the first line becomes an open task; into your own page "Aufgaben"/"Tasks" of My tasks it always does. Send an `Idempotency-Key`: a retry saves nothing twice. (POST /api/capture/save) */
   async captureSave(body: {
     targetId?: string;
     text?: string;
@@ -5082,6 +5082,7 @@ export class FlowplanClient {
     templateId?: string;
     transcribe?: boolean;
     cells?: Record<string, unknown>;
+    fields?: Record<string, unknown>;
   }, options?: RequestOptions): Promise<{
     ok: boolean;
     kind: "record" | "append";
@@ -5091,6 +5092,7 @@ export class FlowplanClient {
     title?: string;
     undo?: Record<string, unknown>;
     files?: string[];
+    skipped?: string[];
     [key: string]: unknown;
   }> {
     return this.json<{
@@ -5102,8 +5104,57 @@ export class FlowplanClient {
     title?: string;
     undo?: Record<string, unknown>;
     files?: string[];
+    skipped?: string[];
     [key: string]: unknown;
   }>("POST", `/api/capture/save`, { json: body }, options);
+  }
+
+  /** Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` (date), `relation.title` (the linked database); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields) */
+  async captureFields(query?: { target?: string }, options?: RequestOptions): Promise<{
+    target?: Record<string, unknown>;
+    fields: {
+      id: string;
+      name: string;
+      type: string;
+      options?: string[];
+      multiple?: boolean;
+      noTime?: boolean;
+      relation?: Record<string, unknown>;
+      [key: string]: unknown;
+    }[];
+    members?: Record<string, unknown>[];
+    [key: string]: unknown;
+  }> {
+    return this.json<{
+    target?: Record<string, unknown>;
+    fields: {
+      id: string;
+      name: string;
+      type: string;
+      options?: string[];
+      multiple?: boolean;
+      noTime?: boolean;
+      relation?: Record<string, unknown>;
+      [key: string]: unknown;
+    }[];
+    members?: Record<string, unknown>[];
+    [key: string]: unknown;
+  }>("GET", `/api/capture/fields`, { query }, options);
+  }
+
+  /** Records for a relation in quick capture — Up to 20 records of the database a relation property (`field`, from GET /api/capture/fields) links to, whose title contains every word of `q` (case and accents do not count) – the exact title first, then titles starting with it; without `q` the most recently changed. Only records you may read. Answered with `Cache-Control: no-store`. (GET /api/capture/records) */
+  async captureRecords(query?: { target?: string; field?: string; q?: string }, options?: RequestOptions): Promise<{
+    records: {
+      id: string;
+      title: string;
+    }[];
+  }> {
+    return this.json<{
+    records: {
+      id: string;
+      title: string;
+    }[];
+  }>("GET", `/api/capture/records`, { query }, options);
   }
 
   /** Take a quick capture back — A captured record goes to the trash (your own only); appended blocks are removed while they are still the last ones, unchanged (`undo` from the save's answer). (POST /api/capture/undo) */
