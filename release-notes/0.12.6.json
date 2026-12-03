@@ -118,6 +118,13 @@
       "issues": [
         821
       ]
+    },
+    {
+      "de": "Meine Aufgaben zeigt bei Einträgen aus Datenbanken deren Eigenschaften wie die Karten im Board der Datenbank – etwa Typ, Tags oder das verknüpfte Projekt, in der Liste und im Board. Unter „Eigenschaften“ wählst du je Datenbank selbst, welche erscheinen.",
+      "en": "My tasks shows the properties of records from databases the way the database's board cards do – a type, tags or the linked project, in the list and on the board. Under “Properties” you choose per database which ones appear.",
+      "issues": [
+        820
+      ]
     }
   ],
   "improvements": [],

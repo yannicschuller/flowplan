@@ -97,6 +97,7 @@ import { changeDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, syncDocT
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
+import { setTaskProperties } from "./my-task-properties";
 import { syncedUsage } from "./synced-blocks";
 import { linkMention } from "./page-graph";
 import { followRename } from "./link-titles";
@@ -2245,6 +2246,10 @@ async function runCommand(
       // "Auch Aufgaben ohne Person aus meinen Seiten" in My tasks (#511).
       case "tasks.unassigned":
         result = await setUserUnassignedTasks(user, b.unassigned);
+        break;
+      // The properties My tasks shows per task database (#820).
+      case "tasks.properties":
+        result = await setTaskProperties(user, b);
         break;
       // My tasks opened: what was new is seen (#208).
       case "tasks.seen":

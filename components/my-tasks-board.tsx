@@ -27,6 +27,8 @@ export type BoardCard = {
   // In "Alle Arbeitsbereiche": the workspace's label.
   workspace?: ReactNode;
   people: { id: string; name: string }[];
+  // A record's properties (#820, components/task-properties.tsx).
+  properties?: ReactNode;
   // Whether its date can be changed (a record needs a due date property).
   movable: boolean;
   onOpen: () => void;
@@ -178,6 +180,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                         </span>
                       )}
                     </div>
+                    {card.properties}
                   </li>
                 );
               })}

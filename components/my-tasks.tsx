@@ -68,7 +68,9 @@ import { loadView } from "./view-fallback";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CheckSquare, FunnelSimple, Plus, Tray, X } from "@phosphor-icons/react";
+import { CalendarBlank, CheckSquare, FunnelSimple, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
+import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
 import { optimistic } from "@/lib/optimistic";
 import { api, Modal, PageIcon, SHEET_MEDIA } from "./ui";
 import { activeTaskFilters, type TaskFilterKey } from "@/lib/task-filter-count";
@@ -145,6 +147,7 @@ type AllResult = {
   workspaces: { id: string; name: string }[];
   tasks: Task[];
   records: (TaskRecord & { workspaceId: string })[];
+  properties?: TaskPropertiesOfDatabase[];
   limited: boolean;
   tasksLimited?: boolean;
   workspacesLimited?: boolean;
@@ -394,7 +397,7 @@ export function MyTasks({
       if (turn !== allTurn.current || !everywhereNow.current) return;
       setTasks(result.tasks);
       setOthers([]);
-      setRecords({ records: result.records, databases: [], limited: result.limited, views: [] });
+      setRecords({ records: result.records, databases: [], limited: result.limited, views: [], properties: result.properties });
       setAllWorkspaces(result.workspaces);
       setAllLimits({ tasks: !!result.tasksLimited, workspaces: !!result.workspacesLimited });
       if (result.personal) setPersonal(result.personal);
@@ -550,6 +553,32 @@ export function MyTasks({
       setUnassignedBusy(false);
     }
   };
+  // "Eigenschaften" (#820): the properties a database's records show here,
+  // kept per person on the server; the records load again with their values.
+  const [propsOpen, setPropsOpen] = useState(false);
+  const [propsBusy, setPropsBusy] = useState(false);
+  const chooseProperties = async (databaseId: string, fields: string[] | null) => {
+    setPropsBusy(true);
+    try {
+      await api("/api/command", { action: "tasks.properties", databaseId, fields });
+      await reloadRecords();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setPropsBusy(false);
+    }
+  };
+  const propertyChoices = records?.properties || [];
+  // The properties shown per database, in their order.
+  const shownFields = useMemo(() => {
+    const out = new Map<string, TaskPropertyField[]>();
+    for (const d of records?.properties || []) out.set(d.databaseId, d.fields.filter((f) => d.shown.includes(f.id)));
+    return out;
+  }, [records?.properties]);
+  const recordProperties = (record: TaskRecord) =>
+    record.properties && shownFields.get(record.pageId)?.length ? (
+      <TaskPropertyChips fields={shownFields.get(record.pageId)!} values={record.properties} onOpen={(pageId, rowId) => onOpen(pageId, rowId)} />
+    ) : null;
   // The tasks from documents are filtered here, records by the server.
   const day = today();
   const shown = (task: Task) =>
@@ -863,6 +892,7 @@ export function MyTasks({
         onToggle={(checked) => void tick(entry.record, checked)}
         onOpen={() => onOpen(entry.record.pageId, entry.record.rowId)}
         workspace={workspaceLabel(entry.record.workspaceId)}
+        properties={recordProperties(entry.record)}
       />
     );
   // The same entries as cards of the board (#564).
@@ -895,6 +925,7 @@ export function MyTasks({
       source: { title: record.database, icon: record.icon },
       workspace: workspaceLabel(record.workspaceId),
       people: record.people,
+      properties: recordProperties(record),
       // Only with a due date property to write and a version to write it with.
       movable: !!record.dueField && record.version !== undefined,
       onOpen: () => onOpen(record.pageId, record.rowId),
@@ -1183,6 +1214,7 @@ export function MyTasks({
       {pageLink}
     </div>
   );
+  const propertiesBody = <TaskPropertiesPicker databases={propertyChoices} busy={propsBusy} onChange={(id, fields) => void chooseProperties(id, fields)} />;
   return (
     <div className={`utility-content my-tasks${layout === "board" ? " my-tasks-wide" : ""}`} ref={list}>
       <div className="utility-title">
@@ -1280,6 +1312,39 @@ export function MyTasks({
               {filterBody}
             </ChipPopover>
           )}
+          {wantRecords &&
+            propertyChoices.length > 0 &&
+            (phone ? (
+              <>
+                <button
+                  type="button"
+                  className="toolbar-chip my-tasks-props"
+                  aria-haspopup="dialog"
+                  aria-expanded={propsOpen}
+                  onClick={() => setPropsOpen(true)}
+                >
+                  <SlidersHorizontal size={15} aria-hidden />
+                  <span className="toolbar-chip-text">{t("Eigenschaften", "Properties")}</span>
+                </button>
+                <Modal open={propsOpen} sheet title={t("Eigenschaften", "Properties")} className="my-tasks-sheet my-tasks-props-sheet" onClose={() => setPropsOpen(false)}>
+                  {propertiesBody}
+                </Modal>
+              </>
+            ) : (
+              <ChipPopover
+                icon={<SlidersHorizontal size={15} aria-hidden />}
+                label={t("Eigenschaften", "Properties")}
+                name={t("Eigenschaften der Einträge", "Properties of records")}
+                active={propertyChoices.some((d) => d.custom)}
+                panelLabel={t("Eigenschaften der Einträge", "Properties of records")}
+                className="my-tasks-props"
+                panelClassName="my-tasks-props-panel"
+                open={propsOpen}
+                onOpenChange={setPropsOpen}
+              >
+                {propertiesBody}
+              </ChipPopover>
+            ))}
           {segmented(
             "my-tasks-layout",
             t("Ansicht", "View"),

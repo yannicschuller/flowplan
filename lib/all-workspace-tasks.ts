@@ -17,6 +17,7 @@ import { z } from "zod";
 import { all } from "./db";
 import { tasksInWorkspaces } from "./doc-tasks";
 import { crossRecords } from "./cross-records";
+import type { TaskPropertiesOfDatabase } from "./my-task-properties";
 import type { Identity } from "./types";
 
 export const ALL_WORKSPACES_MAX = 50;
@@ -47,6 +48,8 @@ export async function allWorkspaceTasks(user: Identity, input: unknown) {
   const tasks = (await tasksInWorkspaces(user, ids, options.done)).slice(0, ALL_TASKS_MAX);
   type Found = Awaited<ReturnType<typeof crossRecords>>["records"][number] & { workspaceId: string };
   const records: Found[] = [];
+  // The properties shown per database (#820, lib/my-task-properties.ts).
+  const properties: TaskPropertiesOfDatabase[] = [];
   let limited = false;
   if (options.records)
     for (const w of chosen) {
@@ -56,8 +59,9 @@ export async function allWorkspaceTasks(user: Identity, input: unknown) {
         break;
       }
       try {
-        const found = await crossRecords(user, w.id, { ...options.filter, open: options.filter.open ?? !options.done, tasks: true }, left);
+        const found = await crossRecords(user, w.id, { ...options.filter, open: options.filter.open ?? !options.done, tasks: true }, left, { properties: true });
         records.push(...found.records.map((r) => ({ ...r, workspaceId: w.id })));
+        properties.push(...(found.properties || []));
         if (found.limited) limited = true;
       } catch {
         // A workspace left in the meantime: its records stay out.
@@ -71,6 +75,7 @@ export async function allWorkspaceTasks(user: Identity, input: unknown) {
     shown: ids,
     tasks,
     records,
+    properties,
     limited,
     tasksLimited: tasks.length >= ALL_TASKS_MAX,
     workspacesLimited: wanted.length > chosen.length,
