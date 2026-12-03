@@ -474,7 +474,7 @@ test("content archives download and restore through settings with files intact",
   // On phones the drawer stays open after the switch.
   await openSidebarTool(page, "Einstellungen");
   // The landing page of the settings: the tile leads to the section.
-  await page.getByRole("link", { name: /^Import & Export/ }).click();
+  await page.getByRole("link", { name: /^Import & Export/ }).first().click();
   const downloadPromise = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "ZIP mit Dateien exportieren", exact: true })

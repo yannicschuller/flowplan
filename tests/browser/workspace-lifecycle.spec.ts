@@ -230,7 +230,7 @@ test("space owners rename, trash, restore and purge with stale-draft protection 
       404,
     );
     await nav(page, "Einstellungen", mobile);
-    await page.getByRole("link", { name: /^Bereiche/ }).click();
+    await page.getByRole("link", { name: /^Bereiche/ }).first().click();
     await page
       .locator(".ws-space-item")
       .filter({ hasText: name })
