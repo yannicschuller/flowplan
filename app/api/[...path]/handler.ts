@@ -127,7 +127,7 @@ import { transaction } from "@/lib/db";
 import { BOARD_IMPORT_LIMITS } from "@/lib/whiteboard-import";
 import { importMarkdownRecords, markdownEntries } from "@/lib/markdown-records";
 import { captureTargets } from "@/lib/capture";
-import { captureUndo, capturePreview, desktopCaptureSave, desktopCaptureTargets } from "@/lib/desktop-capture";
+import { captureFields, captureRecords, captureUndo, capturePreview, desktopCaptureSave, desktopCaptureTargets } from "@/lib/desktop-capture";
 import { MAX_CAPTURE_FILES } from "@/lib/mobile-capture";
 import { listInboundAddresses } from "@/lib/inbound-mail";
 import { endMySessions, mySessions } from "@/lib/my-sessions";
@@ -722,6 +722,15 @@ async function handleGET(
     // fill there (lib/desktop-capture.ts).
     if (path.length === 2 && path[0] === "capture" && path[1] === "targets")
       return NextResponse.json(await desktopCaptureTargets(user), { headers: { "Cache-Control": "no-store" } });
+    // "+ Eigenschaft" (#821): the properties a capture into a target can
+    // set, and records of a relation by title (lib/capture-fields.ts).
+    if (path.length === 2 && path[0] === "capture" && path[1] === "fields")
+      return NextResponse.json(await captureFields(user, { target: url.searchParams.get("target") || undefined }), { headers: { "Cache-Control": "no-store" } });
+    if (path.length === 2 && path[0] === "capture" && path[1] === "records")
+      return NextResponse.json(
+        await captureRecords(user, { target: url.searchParams.get("target") || undefined, field: url.searchParams.get("field"), q: url.searchParams.get("q") || "" }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
     // Databases to capture into, and the person's default.
     if (path.length === 1 && path[0] === "capture") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));

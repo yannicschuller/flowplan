@@ -1,21 +1,30 @@
 // Inline shorthand of quick capture: "Angebot schreiben morgen 15 Uhr
-// #kunde @anna !hoch" – a due date (with time), tags, a person and a
-// priority, in German, English and French. The desktop app's capture window
-// shows them as chips under the text (POST /api/capture/preview) and the
-// same parse runs again when the capture is saved (lib/desktop-capture.ts),
-// so there is one parser for every client.
+// #kunde @anna !hoch >Website" – a due date (with time), tags, a person, a
+// priority and linked records (#821), in German, English and French. The
+// desktop app's capture window shows them as chips under the text (POST
+// /api/capture/preview) and the same parse runs again when the capture is
+// saved (lib/desktop-capture.ts), so there is one parser for every client.
 //
 // Two steps, both plain functions without database access:
 //   1. tokens(text, context)  – what the text says (a date, #tags, @names,
-//      !priority) with its place in the text;
+//      !priority, >record) with its place in the text;
 //   2. mapTokens(…)           – onto the properties the target database
 //      actually has (its due date property, a multi-select with that tag
 //      as an option, a person property, a select with priority options).
 // What the target cannot take stays in the text. A chip the person removed
 // (its id in `literal`) stays in the text as typed.
+//
+// ">Title" (#821) links a record of a relation property's database: the
+// titles to match come in the context (`relations`, looked up by the server
+// with relationQueries() – only records the person may read), so the
+// parser itself stays without database access. ">Projekt: 094 - Højkant"
+// names the relation property first.
 import { guessDueField } from "./database-settings-schema";
 
-export type CaptureTokenKind = "date" | "tag" | "person" | "priority";
+export type CaptureTokenKind = "date" | "tag" | "person" | "priority" | "relation";
+// A record ">Title" can link: one of a relation property's database.
+export type CaptureRecord = { id: string; title: string };
+export type RelationMatch = { field: { id: string; name: string }; id: string; title: string };
 export type CaptureToken = {
   // Stable while the text around it changes: kind and the words as typed.
   id: string;
@@ -24,8 +33,9 @@ export type CaptureToken = {
   start: number;
   end: number;
   // date: { date: YYYY-MM-DD, time?: HH:MM }; tag/person: the word without
-  // # or @; priority: 1 (urgent) … 4 (low).
-  value: { date: string; time?: string } | string | number;
+  // # or @; priority: 1 (urgent) … 4 (low); relation: the records it may
+  // mean (one: found; more: ambiguous, the preview offers them).
+  value: { date: string; time?: string } | string | number | { matches: RelationMatch[] };
 };
 export type ParseContext = {
   today: string;
@@ -33,6 +43,8 @@ export type ParseContext = {
   locale?: string;
   // Chip ids the person removed: kept as text.
   literal?: readonly string[];
+  // Relation properties with the records ">" may link (`records`).
+  relations?: readonly CaptureProperty[];
 };
 
 export const MAX_PARSE_TEXT = 20_000;
@@ -224,6 +236,106 @@ const PRIORITY = /(^|[\s(,;])(!{2,3}|!(\p{L}+|\d|p\d))(?=$|[\s.,;:)!?])/giu;
 
 const tokenId = (kind: CaptureTokenKind, raw: string) => `${kind}:${raw.trim().replace(/\s+/g, " ").toLocaleLowerCase()}`;
 
+// ---- ">Title": a linked record (#821) ----
+
+// ">" at the start of a word, right before its first character ("a > b"
+// and "->" are no records).
+const RELATION = /(^|[\s(,;])>(?=[^\s>])/gu;
+// Words after ">" that start something else end the title.
+const RELATION_STOP = /^[>#@]/;
+const MAX_RELATION_WORDS = 12;
+const MIN_PARTIAL = 2;
+const MAX_CANDIDATES = 8;
+// "Projekt: 094 - Højkant": a property name before the colon.
+const NAMED = /^([^:\n>#@]{1,80}?)\s*:\s*/u;
+
+// What the server has to look up: per ">", the first word of the title as
+// it is compared (normalised), with and without a property name before it.
+// A record can only match when its title contains one of these.
+export function relationQueries(raw: string) {
+  const text = String(raw).slice(0, MAX_PARSE_TEXT);
+  const out = new Set<string>();
+  for (const m of text.matchAll(RELATION)) {
+    const start = m.index! + m[1].length + 1;
+    const end = text.indexOf("\n", start);
+    const line = text.slice(start, end < 0 ? text.length : end);
+    const named = NAMED.exec(line);
+    for (const rest of named ? [line, line.slice(named[0].length)] : [line])
+      for (const word of rest.split(/\s+/)) {
+        if (RELATION_STOP.test(word)) break;
+        const n = norm(word);
+        if (n) {
+          out.add(n.split(" ")[0]);
+          break;
+        }
+      }
+    if (out.size >= 20) break;
+  }
+  return [...out];
+}
+
+type Matched = { end: number; matches: RelationMatch[] };
+// The longest run of words after ">" that names a record: an exact title
+// first (the longest run that is one), then – only when no run is a title –
+// the longest run that starts or is contained in titles. One record: found;
+// more for that run: ambiguous (its candidates).
+function matchRelation(text: string, start: number, relations: readonly CaptureProperty[]): Matched | null {
+  const lineEnd = text.indexOf("\n", start);
+  const line = text.slice(start, lineEnd < 0 ? text.length : lineEnd);
+  const words: number[] = [];
+  for (const m of line.matchAll(/\S+/g)) {
+    if (RELATION_STOP.test(m[0]) || words.length >= MAX_RELATION_WORDS) break;
+    // Punctuation after the title is not part of it ("…>Højkant, then").
+    const word = m[0].replace(/[,.;:!?)]+$/u, "");
+    words.push(start + m.index! + (word.length || m[0].length));
+  }
+  const pool = relations
+    .flatMap((f) => (f.records || []).map((r) => ({ field: { id: f.id, name: f.name }, id: r.id, title: r.title, key: norm(r.title) })))
+    .filter((r) => r.key);
+  const result = (end: number, list: typeof pool): Matched => {
+    const seen = new Set<string>();
+    const unique = list.filter((r) => !seen.has(`${r.field.id}:${r.id}`) && !!seen.add(`${r.field.id}:${r.id}`));
+    return { end, matches: unique.slice(0, MAX_CANDIDATES).map(({ field, id, title }) => ({ field, id, title })) };
+  };
+  const runs = words.map((end) => ({ end, key: norm(text.slice(start, end)) })).reverse();
+  for (const run of runs) {
+    if (!run.key) continue;
+    const exact = pool.filter((r) => r.key === run.key);
+    if (exact.length) return result(run.end, exact);
+  }
+  for (const run of runs) {
+    if (run.key.length < MIN_PARTIAL) continue;
+    const prefix = pool.filter((r) => r.key.startsWith(run.key));
+    const partial = prefix.length ? prefix : pool.filter((r) => r.key.includes(run.key));
+    if (partial.length) return result(run.end, partial);
+  }
+  return null;
+}
+// Every ">" that names a record of the target's relation properties.
+function relationTokens(text: string, relations: readonly CaptureProperty[]) {
+  const found: (Span & { value: { matches: RelationMatch[] } })[] = [];
+  if (!relations.some((f) => f.records?.length)) return found;
+  for (const m of text.matchAll(RELATION)) {
+    const at = m.index! + m[1].length;
+    if (found.some((f) => at < f.end)) continue;
+    let start = at + 1;
+    let scope = relations;
+    // A property name before a colon picks that relation property.
+    const named = NAMED.exec(text.slice(start, start + 120));
+    if (named) {
+      const wanted = norm(named[1]);
+      const fields = relations.filter((f) => norm(f.name) === wanted);
+      if (fields.length) {
+        scope = fields;
+        start += named[0].length;
+      }
+    }
+    const matched = matchRelation(text, start, scope);
+    if (matched) found.push({ start: at, end: matched.end, raw: text.slice(at, matched.end), value: { matches: matched.matches } });
+  }
+  return found;
+}
+
 // Everything the text says, in the order it says it. One date (the first;
 // a time next to it belongs to it), every tag and person, one priority.
 export function tokens(raw: string, context: ParseContext): CaptureToken[] {
@@ -236,23 +348,27 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
     found.push({ id: tokenId(kind, span.raw), kind, raw: span.raw.trim(), start: span.start + (span.raw.length - span.raw.trimStart().length), end: span.end - (span.raw.length - span.raw.trimEnd().length), value });
     taken.push(span);
   };
-  // Tags, people and the priority first: "#2026-12-24" is a tag, not a date.
+  const free = (start: number, end: number) => !taken.some((s) => start < s.end && end > s.start);
+  // Linked records first: their titles may hold dates, numbers or words
+  // like "high" ("094 - Højkant", "Launch 24.12.").
+  for (const span of relationTokens(text, context.relations || [])) push("relation", span, span.value);
+  // Tags, people and the priority next: "#2026-12-24" is a tag, not a date.
   for (const m of text.matchAll(TAG)) {
     const start = m.index! + m[1].length;
     const word = m[2].replace(/[-/]+$/, "");
     if (/^\d+$/.test(word)) continue; // "#27" is an issue number
-    push("tag", { start, end: start + 1 + word.length, raw: `#${word}` }, word);
+    if (free(start, start + 1 + word.length)) push("tag", { start, end: start + 1 + word.length, raw: `#${word}` }, word);
   }
   for (const m of text.matchAll(PERSON)) {
     const start = m.index! + m[1].length;
     const word = m[2].replace(/[.\-]+$/, "");
-    push("person", { start, end: start + 1 + word.length, raw: `@${word}` }, word);
+    if (free(start, start + 1 + word.length)) push("person", { start, end: start + 1 + word.length, raw: `@${word}` }, word);
   }
   for (const m of text.matchAll(PRIORITY)) {
     const start = m.index! + m[1].length;
     const word = m[2];
     const level = word === "!!!" ? 1 : word === "!!" ? 2 : PRIORITY_WORDS[word.slice(1).toLowerCase()];
-    if (!level) continue;
+    if (!level || !free(start, start + word.length)) continue;
     if (found.some((t) => t.kind === "priority")) break;
     push("priority", { start, end: start + word.length, raw: word }, level);
   }
@@ -281,7 +397,9 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
 // dueField()): true on it, false on the other date properties; without it
 // the due date is guessed by name.
 // `noTime`: a date property without time (#327) – a typed time is dropped.
-export type CaptureProperty = { id: string; name: string; type: string; options?: string[]; due?: boolean; noTime?: boolean };
+// "relation": `records` are the ones ">" may link (the server's lookup,
+// lib/capture-fields.ts), `single` when it takes one record only.
+export type CaptureProperty = { id: string; name: string; type: string; options?: string[]; due?: boolean; noTime?: boolean; records?: CaptureRecord[]; single?: boolean };
 export type CaptureMember = { id: string; name: string; email: string };
 export type CaptureChip = CaptureToken & {
   // The property it fills; null when the target has none for it (the text
@@ -289,18 +407,25 @@ export type CaptureChip = CaptureToken & {
   field: { id: string; name: string } | null;
   // What is written: an option, a person's id, a date (YYYY-MM-DD or with time).
   cell: unknown;
-  // What the chip shows (the option, the person's name).
+  // What the chip shows (the option, the person's name, the record's title).
   label: string;
+  // ">" with more than one record it may mean: those records (the chip
+  // stays text; the person can pick one).
+  candidates?: RelationMatch[];
 };
 
-const norm = (value: string) =>
+// Letters without a decomposition count as their base letters too
+// ("Højkant" = "hojkant", #821).
+const FOLD: Record<string, string> = { ø: "o", æ: "ae", œ: "oe", ß: "ss", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
+export const norm = (value: string) =>
   value
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[øæœßłđðþı]/g, (c) => FOLD[c])
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
+    .trim();
 const PRIORITY_LEVELS: Record<number, string[]> = {
   1: ["dringend", "urgent", "urgente", "kritisch", "critical", "critique", "sehr hoch", "very high", "tres haute", "tres eleve", "tres elevee", "hochste", "highest", "p1"],
   2: ["hoch", "high", "haute", "haut", "elevee", "eleve", "wichtig", "important", "p2"],
@@ -379,13 +504,20 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
       if (member) chip.label = member.name || member.email;
       if (member && f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: member.id };
       else if (member && !properties.length && options.task) chip = { ...chip, field: { id: "task", name: "" }, cell: member.id };
+    } else if (token.kind === "relation") {
+      const { matches } = token.value as { matches: RelationMatch[] };
+      const f = matches.length === 1 ? properties.find((p) => p.id === matches[0].field.id && p.type === "relation") : undefined;
+      if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: [matches[0].id], label: matches[0].title };
+      else if (matches.length > 1) chip.candidates = matches;
     } else if (token.kind === "priority") {
       const f = properties.find(isPriorityField);
       const option = f && priorityOption(f.options, token.value as number);
       if (f && option && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: option, label: option };
     }
-    // Single-value properties take the first; tags of one multi-select gather.
-    if (chip.field && token.kind !== "tag") used.add(chip.field.id);
+    // Single-value properties take the first; tags of one multi-select and
+    // records of a relation (unless it takes one record only) gather.
+    const gathers = token.kind === "tag" || (token.kind === "relation" && !properties.find((p) => p.id === chip.field?.id)?.single);
+    if (chip.field && !gathers) used.add(chip.field.id);
     chips.push(chip);
   }
   return chips;
@@ -400,6 +532,7 @@ export function cellsOf(chips: CaptureChip[], properties: CaptureProperty[]) {
     const f = properties.find((p) => p.id === chip.field!.id);
     if (!f) continue;
     if (f.type === "multiselect") cells[f.id] = [...new Set([...((cells[f.id] as string[]) || []), chip.cell as string])];
+    else if (f.type === "relation") cells[f.id] = [...new Set([...((cells[f.id] as string[]) || []), ...(chip.cell as string[])])];
     else if (!(f.id in cells)) cells[f.id] = chip.cell;
   }
   return cells;
@@ -423,7 +556,8 @@ export function parseCapture(
   context: ParseContext & { properties?: CaptureProperty[]; members?: CaptureMember[]; task?: boolean },
 ) {
   const literal = new Set((context.literal || []).slice(0, MAX_LITERAL));
-  const list = tokens(text, context).filter((t) => !literal.has(t.id));
+  const relations = context.relations || (context.properties || []).filter((p) => p.type === "relation");
+  const list = tokens(text, { ...context, relations }).filter((t) => !literal.has(t.id));
   const chips = mapTokens(list, context.properties || [], context.members || [], { task: context.task });
   const cleaned = stripChips(String(text).slice(0, MAX_PARSE_TEXT), chips);
   const [first, ...rest] = cleaned.split("\n");

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cellsOf, findMember, mapTokens, parseCapture, stripChips, tokens, type CaptureProperty } from "../lib/capture-parse";
+import { cellsOf, findMember, mapTokens, parseCapture, relationQueries, stripChips, tokens, type CaptureProperty } from "../lib/capture-parse";
 
 // Monday, 26 October 2026.
 const today = "2026-10-26";
@@ -155,4 +155,68 @@ test("the text without the shorthand; more lines stay", () => {
   assert.equal(parsed.text, "Zweite Zeile\n\nDritter Absatz");
   assert.deepEqual(cellsOf(mapTokens(tokens("#kunde #intern", { today }), properties, members), properties), { tags: ["Kunde", "Intern"] });
   assert.deepEqual(tokens("x", { today: "gestern" }), [], "a valid day is needed");
+});
+
+// ">Title" (#821): records of relation properties, as the server looked them up.
+const relations: CaptureProperty[] = [
+  { id: "due", name: "Deadline", type: "date" },
+  { id: "who", name: "Assignee", type: "person" },
+  { id: "type", name: "Type", type: "select", options: ["PROD", "DEV"] },
+  { id: "proj", name: "Projekt", type: "relation", records: [{ id: "p94", title: "094 - Højkant" }, { id: "p95", title: "095 - Nordlys" }, { id: "p96", title: "Launch 24.12." }] },
+  { id: "client", name: "Kunde", type: "relation", records: [{ id: "c1", title: "Højkant ApS" }, { id: "c2", title: "Nordlys" }] },
+  { id: "parent", name: "Übergeordnet", type: "relation", single: true, records: [{ id: "t1", title: "Epic A" }, { id: "t2", title: "Epic B" }] },
+];
+const team = [{ id: "u9", name: "Adam Berg", email: "adam@example.test" }];
+const linked = (text: string, literal: string[] = []) => {
+  const parsed = parseCapture(text, { today, locale: "en", properties: relations, members: team, literal });
+  return { title: parsed.title, cells: parsed.cells, chips: parsed.chips.filter((c) => c.kind === "relation").map((c) => [c.raw, c.field?.name ?? null, c.label, c.candidates?.map((x) => x.id) ?? null]) };
+};
+
+test(">Title: the record of a relation property, with the property's name first or without", () => {
+  // The report of #821, as typed.
+  const report = parseCapture("Production day tomorrow @adam #PROD >Projekt: 094 - Højkant", { today, locale: "en", properties: relations, members: team });
+  assert.equal(report.title, "Production day");
+  assert.deepEqual(report.cells, { due: "2026-10-27", who: "u9", type: "PROD", proj: ["p94"] });
+  // The longest title after ">" – multi-word, the number and the dash too.
+  assert.deepEqual(linked("Production day tomorrow >094 - Højkant").chips, [[">094 - Højkant", "Projekt", "094 - Højkant", null]]);
+  assert.equal(linked("Production day tomorrow >094 - Højkant").title, "Production day");
+  // Case and accents do not count; ø is an o.
+  assert.deepEqual(linked("x >094 - HOJKANT").cells, { proj: ["p94"] });
+  // The exact title wins over one that only contains it ("Nordlys" is a
+  // client, "095 - Nordlys" a project).
+  assert.deepEqual(linked("x >Nordlys").cells, { client: ["c2"] });
+  // The name before the colon picks the property, case aside.
+  assert.deepEqual(linked("x >projekt: Nordlys").cells, { proj: ["p95"] });
+  assert.deepEqual(linked("x >Kunde: Højkant").cells, { client: ["c1"] });
+  // A unique start or part of a title; words after it stay text.
+  assert.deepEqual(linked("Call >Højkant A tomorrow").chips, [[">Højkant A", "Kunde", "Højkant ApS", null]]);
+  assert.equal(linked("Call >Højkant A tomorrow").title, "Call");
+  assert.deepEqual(linked("Call >Højkant, then lunch").chips, [[">Højkant", "Kunde", "Højkant ApS", null]]);
+  assert.equal(linked("Call >Højkant, then lunch").title, "Call, then lunch");
+  // A title's date is not read as the due date.
+  assert.deepEqual(linked("Go >Launch 24.12.").cells, { proj: ["p96"] });
+  // Several records of one relation gather; one that takes a single record keeps the first.
+  assert.deepEqual(linked("x >094 - Højkant >095 - Nordlys").cells, { proj: ["p94", "p95"] });
+  assert.deepEqual(linked("x >Epic A >Epic B").cells, { parent: ["t1"] });
+});
+
+test(">Title: ambiguous or unknown stays text; removed, too", () => {
+  // Two records start with "09": text, with both offered.
+  assert.deepEqual(linked("Call >09").chips, [[">09", null, ">09", ["p94", "p95"]]]);
+  assert.equal(linked("Call >09").title, "Call >09");
+  // "Højkant" is part of a project's title and starts a client's: the start wins.
+  assert.deepEqual(linked("x >Højkant").cells, { client: ["c1"] });
+  // Nothing of that name, a lone ">", "->" and "a > b": no chip.
+  for (const text of ["x >Unbekannt", "a > b", "x -> y", "x >"]) assert.deepEqual(linked(text).chips, [], text);
+  // Without relation records (an older server, a page): nothing.
+  assert.deepEqual(parseCapture("x >094 - Højkant", { today, properties: [], members: [] }).chips, []);
+  // Removed: the text as typed.
+  const id = parseCapture("x >094 - Højkant", { today, properties: relations, members: team }).chips[0].id;
+  assert.deepEqual(linked("x >094 - Højkant", [id]), { title: "x >094 - Højkant", cells: {}, chips: [] });
+});
+
+test("relationQueries: what the server looks up, per >", () => {
+  assert.deepEqual(relationQueries("Production day >Projekt: 094 - Højkant"), ["projekt", "094"]);
+  assert.deepEqual(relationQueries("a >Højkant b >- Nordlys"), ["hojkant", "nordlys"]);
+  assert.deepEqual(relationQueries("a > b, x->y, #tag @anna"), []);
 });
