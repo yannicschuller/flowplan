@@ -6283,7 +6283,7 @@ export default function WorkspaceApp({
                       }}
                     />
                   )}
-                  <PageCover page={data.page} onChange={editable ? () => setCoverPicker(true) : undefined} />
+                  <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />
                   {/* A page of a library (#329): its book and the next page to read. */}
                   {pageLibrary && <BookNav space={pageLibrary} pages={activePages} pageId={data.page.id} />}
                   {data.journalDay && !data.locked && (

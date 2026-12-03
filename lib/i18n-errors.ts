@@ -6,6 +6,18 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // The image library for covers (#831, lib/image-library.ts).
+  "Die Bildbibliothek ist auf diesem Server nicht eingerichtet.": "The image library is not set up on this server.",
+  "Die Bildbibliothek hat nicht geantwortet.": "The image library did not answer.",
+  "Die Bildbibliothek hat kein Bild geliefert.": "The image library did not deliver a picture.",
+  "Die Bildbibliothek hat gerade kein Foto gefunden.": "The image library found no photo just now.",
+  "Die Bildbibliothek ist gerade ausgelastet. Bitte später erneut versuchen.": "The image library is busy right now. Please try again later.",
+  "Pexels hat den API-Schlüssel abgelehnt. Bitte in der Administration prüfen.": "Pexels refused the API key. Please check it in the administration.",
+  "Zu viele Anfragen an die Bildbibliothek. Bitte warte einen Moment.": "Too many requests to the image library. Please wait a moment.",
+  "Diese Adresse ist für die Bildbibliothek nicht erlaubt.": "This address is not allowed for the image library.",
+  "Dieses Foto gibt es nicht (mehr).": "This photo does not exist (any more).",
+  "Ungültiges Vorschaubild.": "Invalid thumbnail.",
+  "Bitte einen gültigen Pexels-API-Schlüssel eingeben.": "Please enter a valid Pexels API key.",
   // Sub-spaces (#818, lib/subspaces.ts, lib/workspace-lifecycle.ts).
   "Verschlüsselte Bereiche haben keine Unterbereiche.": "Encrypted spaces have no sub-spaces.",
   "Unterbereiche gehen höchstens drei Ebenen tief.": "Sub-spaces go at most three levels deep.",
@@ -1785,6 +1797,8 @@ const exact: Record<string, string> = {
   "Nicht erreichbar": "Not reachable",
 };
 const patterns: [RegExp, string][] = [
+  // The image library (#831): a photo larger than the person's upload limit.
+  [/^Das Foto ist größer als deine Grenze für Uploads \((\d+) MB\)\.$/, "The photo is larger than your upload limit ($1 MB)."],
   // Directory groups by hand (lib/directory-groups.ts, #451).
   [/^Die Mitgliedschaft kommt aus (.+) – dort ändern\.$/, "The membership comes from $1 – change it there."],
   // Workspace groups (#816, lib/workspace-groups.ts).

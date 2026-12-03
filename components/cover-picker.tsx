@@ -9,6 +9,8 @@ import { isPlainView, PLAIN_VIEW, rotateView, splitViewSource, viewSource, type 
 
 // Cropping (#804), loaded when opened.
 const ImageCropDialog = dynamic(() => import("./image-crop").then((m) => m.ImageCropDialog), { ssr: false });
+// "Bildbibliothek" (#831), loaded when its tab opens.
+const CoverLibrary = dynamic(() => import("./cover-library").then((m) => m.CoverLibrary), { ssr: false });
 import { Modal, needsConnection } from "./ui";
 import {
   imageAccept,
@@ -23,6 +25,8 @@ import { compressImage } from "@/lib/image-compress";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { primePlaceholder } from "./image-placeholder";
 import { COVER_DRAWING_NAME, inkFromPng, isCoverDrawing } from "@/lib/cover-drawing";
+import { coverCredit } from "@/lib/cover-credit";
+import { CoverCreditLine } from "./cover-credit";
 import type { InkDoc } from "@/lib/ink/model";
 
 // The drawing canvas, loaded only when "Zeichnen" is chosen.
@@ -32,6 +36,20 @@ const CoverDraw = dynamic(() => import("./cover-draw"), { ssr: false });
 // (GET /api/media?page=…, lib/file-usage.ts): at most this many calls of 60.
 const USAGE_CALLS = 10;
 type Usage = Map<string, Pick<MediaItem, "unused" | "canDelete">>;
+
+// Whether the image library is there (GET /api/image-library/status): asked
+// once per minute at most, a refusal or no connection counts as "no".
+let libraryKnown: { at: number; enabled: Promise<boolean> } | null = null;
+function libraryEnabled() {
+  if (!libraryKnown || Date.now() - libraryKnown.at > 60_000)
+    libraryKnown = {
+      at: Date.now(),
+      enabled: fetch("/api/image-library/status", { cache: "no-store" })
+        .then(async (response) => response.ok && !!((await response.json()) as { enabled?: boolean }).enabled)
+        .catch(() => false),
+    };
+  return libraryKnown.enabled;
+}
 
 // The cover dialog. Existing images of the page that nothing refers to any
 // more (a replaced or removed cover, #396) are marked "Nicht verwendet" and,
@@ -46,8 +64,13 @@ export function CoverPicker({
   onClose,
   removeImage,
   positioned = true,
+  rowId,
+  title,
 }: {
   positioned?: boolean;
+  // A record's cover: the record (its rights) and its title ("Zufällig").
+  rowId?: string;
+  title?: string;
   page: Page;
   images: PageImage[];
   onSave: (
@@ -94,7 +117,18 @@ export function CoverPicker({
     [notice, setNotice] = useState(""),
     list = useRef<HTMLUListElement>(null),
     justRemoved = useRef(false),
-    [drawing, setDrawing] = useState<{ ink: InkDoc | null } | null>(null);
+    [drawing, setDrawing] = useState<{ ink: InkDoc | null } | null>(null),
+    // "Eigene Bilder" or "Bildbibliothek" (#831), the latter only when the
+    // instance has it.
+    [tab, setTab] = useState<"own" | "library">("own"),
+    [library, setLibrary] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void libraryEnabled().then((enabled) => live && setLibrary(enabled));
+    return () => {
+      live = false;
+    };
+  }, []);
   const canRemove = !!removeImage;
   useEffect(() => {
     if (!canRemove) return;
@@ -189,6 +223,7 @@ export function CoverPicker({
   // "Zeichnen": a new drawing, or the chosen drawn cover again with its ink
   // (kept inside its PNG, lib/cover-drawing.ts).
   const chosenItem = image ? existing.find((item) => item.url === coverSrc) : undefined;
+  const chosenCredit = image ? coverCredit(cover, existing) : null;
   const redraw = isCoverDrawing(chosenItem?.name);
   async function startDrawing() {
     if (!redraw || !chosenItem) return setDrawing({ ink: null });
@@ -226,6 +261,7 @@ export function CoverPicker({
         className="cover-preview"
         style={{ backgroundColor: cover.startsWith("#") ? cover : undefined }}
       >
+        {chosenCredit && <CoverCreditLine credit={chosenCredit} t={t} />}
         {image ? (
           isPlainView(coverView) ? (
             <img
@@ -285,7 +321,52 @@ export function CoverPicker({
           }}
         />
       )}
-      <fieldset disabled={busy} className="cover-controls">
+      {library && (
+        <div className="cover-tabs" role="tablist" aria-label={t("Quelle des Covers", "Cover source")}>
+          {(
+            [
+              ["own", t("Farben & eigene Bilder", "Colours & own images")],
+              ["library", t("Bildbibliothek", "Image library")],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              id={`${uploadId}-tab-${value}`}
+              aria-selected={tab === value}
+              aria-controls={`${uploadId}-panel`}
+              className={tab === value ? "cover-tab active" : "cover-tab"}
+              onClick={() => setTab(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      <fieldset
+        disabled={busy}
+        className="cover-controls"
+        id={`${uploadId}-panel`}
+        {...(library ? { role: "tabpanel", "aria-labelledby": `${uploadId}-tab-${tab}` } : {})}
+      >
+        {library && tab === "library" ? (
+          <CoverLibrary
+            pageId={page.id}
+            rowId={rowId}
+            title={(title ?? page.title ?? "").trim()}
+            onBusy={setBusy}
+            onPick={(result) => {
+              primePlaceholder(result.url, result.placeholder);
+              setUploads((prior) => [...prior, { id: result.id, url: result.url, name: result.name, credit: result.credit }]);
+              setCover(result.url);
+              setPosition(50);
+              setError("");
+            }}
+            onError={setError}
+          />
+        ) : (
+        <>
         <div className="cover-colors">
           {[
             "#dce7f5",
@@ -393,6 +474,8 @@ export function CoverPicker({
           <p className="cover-image-notice" role="status">
             {notice}
           </p>
+        )}
+        </>
         )}
         {image && positioned && (
           <label>

@@ -60,6 +60,7 @@ import * as gitToken from "../git/[token]/handler";
 import * as healthLive from "../health/live/handler";
 import * as healthReady from "../health/ready/handler";
 import * as health from "../health/handler";
+import * as imageLibraryPath from "../image-library/[...path]/handler";
 import * as inboundMailToken from "../inbound-mail/[token]/handler";
 import * as issueSyncHookToken from "../issue-sync/hook/[token]/handler";
 import * as issueSyncPreview from "../issue-sync/preview/handler";
@@ -153,6 +154,7 @@ const routes = apiRoutes([
   ["health/live", healthLive],
   ["health/ready", healthReady],
   ["health", health],
+  ["image-library/[...path]", imageLibraryPath],
   ["inbound-mail/[token]", inboundMailToken],
   ["issue-sync/hook/[token]", issueSyncHookToken],
   ["issue-sync/preview", issueSyncPreview],

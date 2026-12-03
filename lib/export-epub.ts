@@ -11,7 +11,7 @@ import { HttpError } from "./auth";
 import { ct, contentLocale } from "./content-locale";
 import { exportName } from "./export-name";
 import { collectExportContent, withExportLookups, type ExportContent } from "./export-content";
-import { documentXhtml, xml } from "./export-xhtml";
+import { creditHtml, documentXhtml, xml } from "./export-xhtml";
 import { exportUrl } from "./export-docx";
 import { listLevelCss } from "./list-levels";
 import type { Identity } from "./types";
@@ -77,7 +77,8 @@ hr { border: 0; border-top: 1px solid #ccc; margin: 1.5em 0; }
 .title-page { text-align: center; margin-top: 30%; }
 .title-page h1 { font-size: 2.2em; }
 .title-page p { color: #555; }
-.cover-image { text-align: center; margin: 1em 0; }`;
+.cover-image { text-align: center; margin: 1em 0; }
+.cover-credit { display: block; font-size: 0.75em; color: #666; }`;
 
 const chapterFile = (index: number) => `chapter-${String(index + 1).padStart(3, "0")}.xhtml`;
 const xhtmlDocument = (title: string, language: string, body: string) =>
@@ -193,7 +194,7 @@ export function epubChapters(content: ExportContent) {
   const chapters: EpubChapter[] = content.pages.map((entry, index) => {
     let body = "";
     const cover = entry.cover && picture(entry.cover);
-    if (cover) body += `<p class="cover-image"><img src="${xml(cover)}" alt=""/></p>`;
+    if (cover) body += `<p class="cover-image"><img src="${xml(cover)}" alt=""/>${creditHtml(entry.coverCredit, ct)}</p>`;
     if (entry.page.kind === "whiteboard") {
       const image = board(entry.page, entry.svg);
       body += image

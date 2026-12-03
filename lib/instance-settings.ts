@@ -69,6 +69,10 @@ export const instanceSettingsSchema = z.object({
   // Publishing to and importing from the Flowplan Marketplace (lib/marketplace-config.ts);
   // FLOWPLAN_MARKETPLACE_URL=off switches it off regardless.
   marketplace: z.boolean().default(true),
+  // "Bildbibliothek" in the cover dialog (#831, lib/image-library.ts):
+  // photos from Pexels, only while a Pexels API key is saved (or in
+  // PEXELS_API_KEY); off, the tab is gone and the server never asks Pexels.
+  imageLibrary: z.boolean().default(true),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -167,6 +171,7 @@ const defaults: InstanceSettings = {
   pluginsAnyOrigin: false,
   customDomains: false,
   marketplace: true,
+  imageLibrary: true,
   updateCheck: true,
   sessionHours: null,
   sessionRemember: null,

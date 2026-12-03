@@ -7,6 +7,7 @@ import { STATUS_HEX, blockOnly } from "./page-blocks-text";
 import { tabTitle } from "./tabs-commands";
 import { columnShares, columnWidth } from "./columns-block";
 import type { Node } from "@tiptap/pm/model";
+import type { CoverCredit } from "./cover-credit";
 import { calloutType } from "./document-schema";
 import { STATUS_BOX, continuedSuffix, shownStatusOf, taskSymbolOf } from "./task-status";
 import { CALLOUT_COLORS, calloutColor, calloutFill, calloutIcon } from "./callout-types";
@@ -65,6 +66,13 @@ export type XhtmlRender = {
 export const xml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
 const attr = (name: string, value: string | null | undefined) => (value ? ` ${name}="${xml(value)}"` : "");
+// The attribution of a cover from the image library (#831): "Photo by
+// <photographer> on Pexels", for the cover of a chapter (PDF, EPUB).
+export function creditHtml(credit: CoverCredit | null | undefined, ct: (de: string, en: string) => string) {
+  if (!credit) return "";
+  const link = (href: string, text: string) => (href ? `<a href="${xml(href)}">${xml(text)}</a>` : xml(text));
+  return `<span class="cover-credit">${xml(ct("Foto von", "Photo by"))} ${link(credit.authorUrl, credit.author)} ${xml(ct("auf", "on||photo credit"))} ${link(credit.sourceUrl || "https://www.pexels.com", "Pexels")}</span>`;
+}
 const calloutTitle = (type: string) =>
   ({
     note: ct("Hinweis", "Note"),

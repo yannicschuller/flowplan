@@ -7,6 +7,8 @@ import { localeTag } from "@/lib/i18n";
 import { imageFileId } from "@/lib/page-appearance";
 import { isPlainView, splitViewSource } from "@/lib/image-view";
 import { CoverView } from "./cover-frame";
+import { CoverCreditLine } from "./cover-credit";
+import { fileCredit } from "@/lib/file-credits";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { pageLocationHash } from "@/lib/page-location";
 import { ReadOnlyDocument } from "./read-only-document";
@@ -261,6 +263,8 @@ async function renderPublishedPage({
       coverUrl = `/api/share/${token}/files/${coverId}`;
     } catch {}
   }
+  // A cover from the image library (#831) names its photographer.
+  const coverCredit = coverUrl ? await fileCredit(coverId) : null;
   // Only real publications (not private share links) show metadata and
   // copying, and follow the publisher's choice of the arrow after links to
   // the web (#217: a class on the root, app/globals.css).
@@ -408,6 +412,7 @@ async function renderPublishedPage({
               // Cropped or turned (#804).
               <CoverView src={coverUrl} view={coverView} position={`50% ${page.cover_position ?? 50}%`} alt={t("Seiten-Cover", "Page cover")} />
             ))}
+          {coverCredit && <CoverCreditLine credit={coverCredit} t={t} />}
         </div>
       )}
       {!record && look.pageIcon === "inline" ? (

@@ -789,12 +789,13 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "services",
     icon: "PuzzlePiece",
     title: { de: "Erweiterungen & Domains", en: "Extensions & domains" },
-    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen und der Marketplace.", en: "Where block extensions may come from, custom domains for publications and the marketplace." },
-    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates" },
+    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace and the image library." },
+    keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen bildbibliothek pexels fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates image library pexels photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
       { title: { de: "Eigene Domains für Veröffentlichungen", en: "Custom domains for publications" }, anchor: "domains" },
       { title: { de: "Marketplace", en: "Marketplace" }, keywords: { de: "vorlagen veröffentlichen teilen ausschalten", en: "templates publish share switch off" }, anchor: "marketplace" },
+      { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels fotos cover titelbild api-schlüssel", en: "pexels photos cover api key" }, anchor: "image-library" },
     ],
   },
   {

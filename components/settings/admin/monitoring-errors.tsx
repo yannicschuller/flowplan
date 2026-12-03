@@ -396,6 +396,7 @@ const serviceName = (service: string, t: T) =>
       oembed: t("Verlinkte Seite (Einbettung)", "Linked site (embed)"),
       web: t("Website", "Website"),
       "image-search": t("Bildsuche", "Image search"),
+      "image-library": t("Bildbibliothek", "Image library"),
       "gif-search": t("GIF-Suche", "GIF search"),
       calendar: t("Kalenderanbieter", "Calendar provider"),
       "calendar-feed": t("Kalender-Abo (ICS)", "Calendar feed (ICS)"),

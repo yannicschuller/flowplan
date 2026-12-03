@@ -36,6 +36,9 @@ import { filterAsync, mapAsync } from "./each-async";
 import { uploadSource } from "./storage";
 import { createHash } from "node:crypto";
 import { isPlainView, splitViewSource, viewQuery, viewSource } from "./image-view";
+import { fileCredit } from "./file-credits";
+import { imageFileId } from "./page-appearance";
+import type { CoverCredit } from "./cover-credit";
 import { exportPicture } from "./image-view-render";
 import { expandQueryBlocks } from "./query-block-export";
 import { expandPageBlocks } from "./page-blocks-server";
@@ -64,6 +67,8 @@ export type ExportPage = {
   svg: string | null;
   // The cover image, as /api/files/<id>, when the person may see it.
   cover: string | null;
+  // Who made a cover from the image library (#831, lib/cover-credit.ts).
+  coverCredit?: CoverCredit | null;
 };
 export type ExportFileInfo = { id: string; name: string; mime: string; ext: string };
 export type ExportFile = ExportFileInfo & { bytes: Buffer };
@@ -375,6 +380,8 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     for (const record of records) if (record.body) html += `<h2>${escaped(record.title)}</h2>${record.body}`;
     return { page, depth, title: page.title, html, svg: null, cover };
   });
+  // Covers from the image library (#831) keep their attribution.
+  for (const entry of pages) if (entry.cover) entry.coverCredit = await fileCredit(imageFileId(entry.page.cover));
   const ink = async (pageId: string, attrs: { id?: unknown; height?: unknown; paper?: unknown }) => {
     const page = await readable(pageId);
     return page && !locked.has(page.id) ? (await inkPicture(page, attrs, page.kind === "database" ? readableRecords(user, page) : {})) : null;

@@ -3095,6 +3095,22 @@ UploadFileForm = TypedDict("UploadFileForm", {
     "fileId": str,
 }, total=False)
 
+ImageLibrarySearchQuery = TypedDict("ImageLibrarySearchQuery", {
+    "pageId": Required[str],  # Page ID (a database for record covers)
+    "q": str,  # Search words (at most 100 characters)
+    "resultPage": int,  # Page of results, from 1
+}, total=False)
+
+ImageLibraryRandomQuery = TypedDict("ImageLibraryRandomQuery", {
+    "pageId": Required[str],  # Page ID
+    "q": str,  # Words the photo should match (at most 100 characters)
+}, total=False)
+
+ImageLibraryThumbnailQuery = TypedDict("ImageLibraryThumbnailQuery", {
+    "pageId": Required[str],  # Page ID
+    "src": Required[str],  # Path of the photo on images.pexels.com
+}, total=False)
+
 ImagePlaceholdersQuery = TypedDict("ImagePlaceholdersQuery", {
     "ids": Required[str],  # Comma-separated file IDs and `avatar:<user ID>` entries
 }, total=False)
@@ -3868,6 +3884,26 @@ class FlowplanClient:
     def upload_file(self, form: "UploadFileForm", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "FileInfo":
         """Upload a file to a page — The size limit is the person's upload limit (set by the administration, at most 10 GB). The body is streamed to disk, so large files need no memory on the server; send `pageId` before `file` to get a refusal (no access, encrypted page) before the file is sent. Photos lose their location data. `purpose=cover` requires an image. Pages of encrypted spaces take only client-encrypted files with `purpose=e2ee`. `purpose=comment` uploads an attachment for a comment (`comment.create`, `thread.*`): read access to the page is enough (and to the record with `rowId`), also for locked pages; not in encrypted spaces. `purpose=page` makes a new page for the file instead (no `pageId`): a document titled with the file name (without its extension) that holds the file's block, at the top level of the space `spaceId` or below the page `parentId`; the answer adds `page` (`id`, `title`, `spaceId`, `parentId`). It needs the right to create pages there; not in encrypted spaces. Send `purpose` and `spaceId` before `file`. (POST /api/upload)"""
         return self._json("POST", "/api/upload", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
+
+    def image_library_status(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Whether the image library is available — `enabled` is true when the administration switched the image library on and a Pexels API key is set (never in the demo). The key itself is never sent. Answered with `Cache-Control: no-store`. (GET /api/image-library/status)"""
+        return self._json("GET", "/api/image-library/status", headers=headers)
+
+    def image_library_search(self, query: "ImageLibrarySearchQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Search photos for a cover — Photos from Pexels for the cover of page `pageId` (needs editor rights; not in encrypted spaces or locked pages). Without `q` Pexels' curated photos. 24 per page; `more` says whether another page follows. Each photo carries its attribution (`credit`: photographer, links to them and to the photo on Pexels) and `thumbnail`, this server's address of a small picture (`GET /api/image-library/thumb`) – clients never contact Pexels. Answers 404 when the image library is off or has no key. 30 requests per person and minute, 300 per hour (429). Answered with `Cache-Control: no-store`. (GET /api/image-library/search)"""
+        return self._json("GET", "/api/image-library/search", query=dict(query) if query else None, headers=headers)
+
+    def image_library_random(self, query: "ImageLibraryRandomQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """One photo at random — A random photo among the first results for `q` (e.g. the page title); with no `q` or nothing found, a random curated photo (`matched: false`). Rights, limits and 404 as for the search. Answered with `Cache-Control: no-store`. (GET /api/image-library/random)"""
+        return self._json("GET", "/api/image-library/random", query=dict(query) if query else None, headers=headers)
+
+    def image_library_thumbnail(self, query: "ImageLibraryThumbnailQuery", headers: Optional[dict[str, str]] = None) -> bytes:
+        """Thumbnail of a photo, through this server — The address a search result gives as `thumbnail`. `src` is the photo's path on images.pexels.com (`/photos/<id>/<file>.jpeg|jpg|png|webp`); any other value is refused (400) before a request is made. Rights and 404 as for the search; 400 thumbnails per person in 10 minutes. (GET /api/image-library/thumb)"""
+        return self._bytes("GET", "/api/image-library/thumb", query=dict(query) if query else None, headers=headers)
+
+    def image_library_import(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Take a photo into the page as a file — Downloads photo `photoId` from Pexels in a cover size (about 1920 px wide) and stores it as a file of page `pageId`, like an upload: workspace quota and your storage, your upload limit (at most 15 MB), the type checked by its bytes, metadata removed, a placeholder. The attribution is stored with the file and returned as `credit`; set the file as cover with `page.update` (`cover`) or, for a record (`rowId`, whose rights are checked), `row.appearance`. Rights and 404 as for the search; 20 photos per person in 10 minutes. (POST /api/image-library/import)"""
+        return self._json("POST", "/api/image-library/import", json_body=body, headers=headers)
 
     def image_placeholders(self, query: "ImagePlaceholdersQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Placeholders of images — Size and ThumbHash of uploaded images, for showing a blurred preview in the right proportions while the image loads. `ids` lists up to 100 file IDs and `avatar:<user ID>` entries. Only files you may download and profile pictures you may see are answered; anything else is left out, as are files without a placeholder. Placeholders of older files are computed on the first request. (GET /api/files/placeholders)"""
