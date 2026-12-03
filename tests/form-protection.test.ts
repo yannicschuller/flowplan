@@ -14,7 +14,7 @@ import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-form-protection-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.FLOWPLAN_TRUSTED_PROXIES;
-const { all, id, one, run, SCHEMA_VERSION } = await import("../lib/db");
+const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../lib/db");
 const { command, bootstrap, database, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { formSettings } = await import("../lib/forms");
@@ -426,10 +426,11 @@ test("the form settings keep the limits: defaults, bounds, saving and a round tr
 
 test("schema 158 adds the three tables, without any column for accounts or addresses", async () => {
   assert.equal(SCHEMA_VERSION, 158);
-  const columns = async (table: string) => (await all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name);
-  assert.deepEqual(await columns("form_challenges"), ["id", "expires"]);
-  assert.deepEqual(await columns("form_senders"), ["form_token", "sender", "at"]);
-  assert.deepEqual(await columns("form_blocked"), ["form_token", "day", "reason", "n"]);
+  // Both databases (tableColumns, not PRAGMA).
+  const columns = async (table: string) => [...(await tableColumns(table))].sort();
+  assert.deepEqual(await columns("form_challenges"), ["expires", "id"]);
+  assert.deepEqual(await columns("form_senders"), ["at", "form_token", "sender"]);
+  assert.deepEqual(await columns("form_blocked"), ["day", "form_token", "n", "reason"]);
   const schema = JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(new URL("../lib/db-driver/postgres-schema.json", import.meta.url), "utf8")));
   for (const table of ["form_challenges", "form_senders", "form_blocked"]) assert.ok(schema.tables.some((t: { name: string }) => t.name === table), table);
 });
