@@ -865,6 +865,10 @@
 .sv-side-home {
   margin-bottom: 2px;
 }
+/* The instance's "Übersicht" under "Instanz" (#832). */
+.sv-side-instance-home {
+  margin-top: 6px;
+}
 .sv-side-list a .sv-side-dot {
   flex: 0 0 8px;
   width: 8px;
@@ -909,6 +913,39 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 14px;
+}
+/* "Konto & Sicherheit" and "Dein Setup" side by side, the rings under
+   them across the width (#832). */
+.sv-start-you > .sv-start-usage {
+  grid-column: 1 / -1;
+}
+/* Arbeitsbereich auf einen Blick: two tiles a row, four on wide screens. */
+.sv-start-workspace .sv-start-tiles {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sv-start-workspace .sv-start-tile {
+  min-height: 0;
+}
+@container main (min-width: 1300px) {
+  .sv-start-workspace .sv-start-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* The instance's state on the start page (#832): one line and the way to
+   "Instanz auf einen Blick". */
+.sv-start-state {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 16px;
+}
+.sv-start-state small {
+  display: block;
+}
+.sv-start-state-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
 .sv-start-card {
   display: grid;
@@ -1493,10 +1530,19 @@
   .sv-start > .sv-start-all {
     order: 2;
   }
-  .sv-start-you {
+  .sv-start-you,
+  .sv-start-state {
     grid-template-columns: minmax(0, 1fr);
   }
-  .sv-start-tiles {
+  .sv-start-state-link {
+    justify-self: start;
+    min-height: 44px;
+  }
+  .sv-side-instance-home {
+    margin-top: 10px;
+  }
+  .sv-start-tiles,
+  .sv-start-workspace .sv-start-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }

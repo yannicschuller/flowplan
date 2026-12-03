@@ -178,6 +178,13 @@
       "issues": [
         829
       ]
+    },
+    {
+      "de": "Einstellungen-Übersicht für alle: „Konto & Sicherheit“ zeigt Adresse und Kontoart mit Wegen zu Anmeldung und Sicherheitscheck, „Arbeitsbereich auf einen Blick“ Rolle, Mitglieder, Bereiche und Import & Export. Admins sehen den Zustand der Instanz kompakt, das Dashboard unter Instanz › Übersicht.",
+      "en": "A settings overview for everyone: “Account & security” shows your address and account kind with ways to sign-in and the security check, “Workspace at a glance” your role, members, spaces and import & export. Admins see the instance’s state compactly, the dashboard under Instance › Overview.",
+      "issues": [
+        832
+      ]
     }
   ],
   "fixes": [

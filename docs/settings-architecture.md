@@ -32,7 +32,7 @@ and phones), `npm run quality` (axe, overflow and JS budget of `#settings`,
 | `#settings` | the start page |
 | `#settings/<section>` | one personal section, e.g. `#settings/account` |
 | `#settings/<section>/<anchor>` | the section, scrolled to the element with id `<anchor>` |
-| `#settings/instance` | the start page at "Instanz auf einen Blick" (admins) |
+| `#settings/instance` | "Instanz auf einen Blick", a page of its own (admins; the sidebar's "Übersicht" under "Instanz", #832) |
 | `#settings/instance/<section>[/<anchor>]` | one section of the instance (area `admin`, admins only), e.g. `#settings/instance/monitoring` |
 | `#admin`, `#admin/<section>[/<anchor>…]` | old addresses: replaced in place (no history step) by `#settings/instance…` |
 

@@ -112,6 +112,9 @@ function SettingsScreen(props: UserSettingsProps) {
   const { summary, load: loadSummary } = useAdminSummary(admin, onHome, props.onError);
   // The instance's addresses are for admins: everyone else gets the start page.
   const refused = route.area === "admin" && !admin;
+  // #settings/instance: the instance's overview (the sidebar's "Übersicht"
+  // under "Instanz", #832).
+  const atInstance = onHome && route.area === "admin" && admin;
   useEffect(() => {
     if (refused) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash({ area: "settings" })}`);
   }, [refused]);
@@ -135,7 +138,7 @@ function SettingsScreen(props: UserSettingsProps) {
   return (
     <div ref={root} className={`utility-content settings-shell settings-page sv${found?.area === "admin" ? " admin-page" : ""}`} data-area={found?.area ?? "settings"}>
       <div className="sv-layout" data-home={onHome ? "true" : "false"}>
-        <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome} summaryOf={summaryOf} tx={tx} searchOn={!onHome} />
+        <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome ? (atInstance ? "admin" : "settings") : null} summaryOf={summaryOf} tx={tx} searchOn={!onHome || atInstance} />
         <div className="sv-main">
           {found ? (
             <SettingsDetail
@@ -158,7 +161,7 @@ function SettingsScreen(props: UserSettingsProps) {
               summaryOf={summaryOf}
               level={levelProp}
               admin={admin ? { summary, tiles: adminSummaries, sections: ADMIN } : null}
-              atInstance={route.area === "admin"}
+              atInstance={atInstance}
               tx={tx}
             />
           )}
