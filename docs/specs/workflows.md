@@ -681,6 +681,22 @@ Zugriffsprüfung `aiMayRead` (`lib/ai/access.ts`) für jede Quelle im Prompt
 | `ai.classify` | Text; Kategorien (2–50, optional mit Beschreibung; oder „Optionen eines Auswahlfelds“); eine/mehrere | `category` (bzw. `categories[]`), `confidence` (`hoch`/`mittel`/`niedrig`); Ausgang `out` und optional `unclear` |
 | `ai.extract` | Text; Felder (Name, Typ Text/Zahl/Datum/Ja-Nein/Auswahl, Beschreibung; oder „Felder der Datenbank X“) | `fields` (typisiert, ungültige Werte = leer), `missing[]` |
 | `ai.prompt` | Systemhinweis (optional), Prompt, Antwort als Text oder JSON mit Schema (Felder wie bei extract), max. Tokens (≤ `AI_LIMITS.maxTokens`), Temperatur | `text` oder `json` |
+| `ai.title` (#845) | Ziel: Eintrag (leer: der auslösende, sonst Platzhalter/ID) oder Seite (Platzhalter/ID); Quelle bei Einträgen: Dokument (ohne Text: die Eigenschaften), Eigenschaften (Auswahl, leer: alle außer dem Titel) oder beides; höchstens Zeichen (10–200, Standard `TITLE_LIMITS.title`); Sprache wie der Inhalt oder fest; Muster mit `…` für den erzeugten Teil, `{Eigenschaft}` und `{{…}}` (`lib/workflows/title-pattern.ts`, unbekannte Eigenschaften sind ein Fehler der Prüfung); ersetzen: nur wenn leer oder Standardtitel (Standard) oder immer | `title`, `changed`, `before` |
+
+`ai.title` nutzt die Titel-KI von #805 (`TITLE_STYLE`, `parseTitles`/`cleanTitle`
+aus `lib/ai/titles.ts`/`lib/ai/title-shared.ts`) über die KI-Funktion
+`workflows` wie die anderen KI-Knoten – nicht den persönlichen Schalter
+„Titel vorschlagen“ (`titles`), der nur das Vorschlags-Popover betrifft. In den
+Prompt kommt nur der Inhalt des Ziels (das `aiMayRead` bestehen muss),
+in markierten Blöcken. „Standardtitel“: leer, ein Platzhalter oder Dateiname
+nach `looksLikeFileName` (#805: „Ohne Titel“, „Untitled 2“, „IMG_1234“,
+„Scan 2026-12-02.pdf“, nur ein Datum), ein Eintrags-Platzhalter („Eintrag“,
+„Neuer Eintrag 2“) oder der Standardwert der Titeleigenschaft der Datenbank
+(#411), auch mit Zähler. Ein echter Titel bleibt ohne KI-Anfrage stehen. Der
+Titel wird als ausführende Person über `page.update` bzw. `row.update`
+geschrieben (gesperrte Seiten, verschlüsselte Bereiche, Journale hinter PIN
+abgelehnt); unmittelbar davor wird noch einmal geprüft, ob er noch ersetzt
+werden darf. Probeläufe schreiben nichts (`wouldChange`).
 
 Kein Werkzeuggebrauch (Function Calling) und keine Agenten in v1: die KI
 liefert Daten, nie Aktionen.

@@ -314,6 +314,18 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       return showText(String(c.text || ""), ctx).slice(0, 60) || t("Text wählen", "Choose a text");
     case "ai.prompt":
       return showText(String(c.prompt || ""), ctx).slice(0, 60) || t("Anweisung schreiben", "Write a prompt");
+    case "ai.title": {
+      const where =
+        c.target === "page"
+          ? c.page
+            ? refText(c.page, ws, ctx, t)
+            : t("Seite wählen", "Choose a page")
+          : String(c.record || "").trim()
+            ? showText(String(c.record), ctx).slice(0, 40)
+            : t("Auslösender Eintrag", "Triggering record");
+      const pattern = String(c.pattern || "").trim();
+      return pattern ? `${where} · ${pattern.slice(0, 40)}` : where;
+    }
     case "http.request": {
       const url = String(c.url || "");
       const host = /^https?:\/\/([^/?#]+)/i.exec(url)?.[1] || "";

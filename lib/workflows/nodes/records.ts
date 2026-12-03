@@ -87,7 +87,7 @@ async function cellsFor(values: Record<string, unknown>, fields: Field[], ctx: N
   return out;
 }
 
-async function databasePage(ctx: NodeRun, databaseId: string, write: boolean): Promise<Page> {
+export async function databasePage(ctx: NodeRun, databaseId: string, write: boolean): Promise<Page> {
   if (!ctx.runner) throw new StepError("Keine ausführende Person.", "permission");
   const page = await requirePage(ctx.runner, databaseId, write).catch((e) => {
     throw new StepError((e as Error).message, (e as { status?: number }).status === 404 ? "validation" : "permission");
@@ -107,7 +107,7 @@ async function databasePage(ctx: NodeRun, databaseId: string, write: boolean): P
 // lib/field-access.ts), checked by the node itself: a dry run never reaches
 // the command, and the immediate part writes past it. A record hidden from
 // the runner is "not found", as in test and live runs.
-async function requireRecordWrite(ctx: NodeRun, page: Page, rowId: string, fields: Field[], keys: string[]) {
+export async function requireRecordWrite(ctx: NodeRun, page: Page, rowId: string, fields: Field[], keys: string[]) {
   const access = await one<{ id: string; access: string; created_by: string | null }>("SELECT id,access,created_by FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!access) throw new StepError("Den Eintrag gibt es nicht (mehr).", "validation");
   try {
@@ -118,7 +118,7 @@ async function requireRecordWrite(ctx: NodeRun, page: Page, rowId: string, field
   }
 }
 // The record a node acts on: the triggering one, or a placeholder/id.
-async function targetRecord(ctx: NodeRun, ref: unknown) {
+export async function targetRecord(ctx: NodeRun, ref: unknown) {
   const raw = typeof ref === "string" && ref.trim() ? renderValue(ref, ctx.scope) : null;
   const rowId = raw === null ? ctx.trigger.rowId : refId(raw);
   if (!rowId) throw new StepError(raw === null ? "Kein auslösender Eintrag." : "Kein Eintrag angegeben.", "validation");

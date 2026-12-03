@@ -153,6 +153,13 @@
       "issues": [
         831
       ]
+    },
+    {
+      "de": "Titel mit KI im Workflow: Der Knoten „KI: Titel erzeugen“ benennt Einträge und Seiten eines vorigen Schritts aus ihrem Inhalt – etwa Formularantworten. Mit Muster wie „[{Kategorie}] …“, Länge und Sprache; ersetzt nur leere oder Standardtitel wie „Ohne Titel“ oder „Scan.pdf“, auf Wunsch immer.",
+      "en": "AI titles in workflows: the node “AI: Generate title” names records and pages of an earlier step from their content – form answers, for example. With a pattern like “[{Category}] …”, a length and a language; it replaces only empty or default titles like “Untitled” or “Scan.pdf”, or always.",
+      "issues": [
+        845
+      ]
     }
   ],
   "improvements": [

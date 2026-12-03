@@ -12,6 +12,7 @@
 // is not here is refused by the check.
 import { z } from "zod";
 import { filterOperators } from "../database-filters";
+import { TITLE_LIMITS } from "../ai/title-shared";
 
 export const NODE_CATEGORIES = ["trigger", "logic", "records", "pages", "notify", "ai", "http"] as const;
 export type NodeCategory = (typeof NODE_CATEGORIES)[number];
@@ -253,6 +254,13 @@ const NODE_TEXT: Record<string, { name: [string, string]; description: [string, 
     name: ["KI: Eigene Anweisung", "AI: Custom prompt"],
     description: ["Eine eigene Anweisung, Antwort als Text oder JSON.", "A prompt of your own, answered as text or JSON."],
   },
+  "ai.title": {
+    name: ["KI: Titel erzeugen", "AI: Generate title"],
+    description: [
+      "Gibt einer Seite oder einem Eintrag eines vorigen Schritts einen kurzen Titel aus dem Inhalt – auf Wunsch nach einem Muster wie „[{Kategorie}] …“ und nur, wenn der Titel leer oder ein Standardtitel ist.",
+      "Gives a page or record of an earlier step a short title from its content – following a pattern like “[{Category}] …” if you like, and only when the title is empty or a default one.",
+    ],
+  },
   "http.request": {
     name: ["HTTP-Anfrage", "HTTP request"],
     description: ["Ruft eine HTTPS-Adresse auf (fester Host).", "Calls an HTTPS address (fixed host)."],
@@ -388,6 +396,8 @@ const OUT: Record<string, [string, string]> = {
   due: ["Fällig am", "Due on"],
   assignee: ["Zuständig", "Assignee"],
   created: ["Tag neu angelegt", "Day newly created"],
+  title: ["Titel", "Title"],
+  titleChanged: ["Titel gesetzt", "Title set"],
 };
 // A journal day's "An diesem Tag erledigt" (#273): "Title (page or database)"
 // each, as the run's person sees the list (lib/workflows/nodes/journal.ts).
@@ -1057,6 +1067,41 @@ export const NODE_TYPES: NodeSpec[] = [
       { key: "json", label: OUT.json, type: "object" },
     ],
   }),
+  // "KI: Titel erzeugen" (#845, lib/workflows/nodes/ai.ts aiTitle): the
+  // title AI of #805 for a page or record of an earlier step, written as
+  // the run's person.
+  spec({
+    type: "ai.title",
+    category: "ai",
+    icon: "TextAa",
+    inline: false,
+    config: z.object({
+      target: z.enum(["record", "page"]).default("record"),
+      // Empty: the triggering record; else a placeholder or a record id.
+      record: shortTmpl.default(""),
+      database: id.optional(),
+      // A page of an earlier step (placeholder) or a page id.
+      page: shortTmpl.default(""),
+      // Records: the document, chosen properties, or both. "document" takes
+      // the properties when the record has no document text.
+      source: z.enum(["document", "properties", "both"]).default("document"),
+      // The properties read (empty: all but the title).
+      fields: z.array(id).max(50).default([]),
+      maxLength: z.number().int().min(10).max(200).default(TITLE_LIMITS.title),
+      language: z.enum(["auto", "fixed"]).default("auto"),
+      languageCode: z.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/).optional(),
+      // "[{Kategorie}] …": "…" is the generated part (lib/workflows/title-pattern.ts).
+      pattern: z.string().max(200).default(""),
+      // Only an empty or default title (isDefaultTitle), or always.
+      overwrite: z.enum(["default", "always"]).default("default"),
+    }),
+    ports: out,
+    outputs: [
+      { key: "title", label: OUT.title, type: "text" },
+      { key: "changed", label: OUT.titleChanged, type: "boolean" },
+      { key: "before", label: OUT.before, type: "text" },
+    ],
+  }),
   /* ---------- HTTP ---------- */
   spec({
     type: "http.request",
@@ -1107,7 +1152,7 @@ export function triggerScope(type: string, config: Record<string, unknown>): str
   return "";
 }
 // Nodes that act outside Flowplan's database or wait (no immediate part).
-export const AI_TYPES = new Set(["ai.summarize", "ai.classify", "ai.extract", "ai.prompt"]);
+export const AI_TYPES = new Set(["ai.summarize", "ai.classify", "ai.extract", "ai.prompt", "ai.title"]);
 
 // The catalogue as JSON for the editor and GET /api/workflows/catalog:
 // config schemas as JSON Schema.
