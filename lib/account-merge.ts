@@ -110,6 +110,7 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "oidc_pending_links.user_id": "drop",
   // Not an account.
   "git_links.author": "none",
+  "file_credits.author": "none", // the photographer's name (#831)
   // Everything else moves.
   "user_identities.user_id": "move",
   "passkeys.user_id": "move",
