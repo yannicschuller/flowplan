@@ -110,6 +110,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // choice (#778): measured document 1345.4 KB; document raised to 1349.
 // 2026-12-01: reporting content on public pages and the comments module
 // (#794): measured database 1004.3, workflow 1094.3 KB; both raised by 3 KB.
+// 2026-12-03: record properties in My tasks (#820), capture fields (#821), timeline (#823): database 1012.6, document 1365.3, home 856.4, settings section 981.1, workflow 1099.8 KB.
 // 2026-12-03: sub-spaces in the sidebar (#818) and the public-sharing gate (#819) on every signed-in page: document 1363.4, workflow 1097.9, home 854.5, push status 899.0 KB.
 // 2026-12-02: knowledge-base blocks (#807) next to the query block (#808): document measured 1358.4 KB.
 // 2026-12-02: list indents, AI title suggestions (#805), archive and content
@@ -120,7 +121,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 const PAGES = [
   { path: "/login", jsKb: 258 },
   { path: "/register", jsKb: 258 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1365 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1367 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -146,7 +147,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1011 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1014 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -156,14 +157,14 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1099, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1101, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, jsKb: 856, ready: ".home-grid" },
+  { path: "/#home", name: "home", signedIn: true, jsKb: 858, ready: ".home-grid" },
   { path: "/#settings", name: "settings", signedIn: true, jsKb: 893, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, jsKb: 981, ready: ".settings-detail .setting-group" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, jsKb: 983, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
   { path: "/#settings/instance", name: "settings: instance", signedIn: true, jsKb: 893, ready: ".sv-glance-grid:not(.placeholder)" },
