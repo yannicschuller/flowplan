@@ -1356,6 +1356,11 @@ const exact: Record<string, string> = {
   "Das Tageslimit für diesen Link ist erreicht. Bitte morgen erneut versuchen.": "The daily limit for this link is reached. Please try again tomorrow.",
   "Diese Instanz nimmt heute keine weiteren anonymen Uploads an.": "This instance accepts no further anonymous uploads today.",
   "Dieses Formular hat gerade viele Antworten erhalten. Bitte später erneut versuchen.": "This form has just received many answers. Please try again later.",
+  // Spam protection of anonymous forms (#847, lib/form-protection.ts).
+  "Die Sicherheitsprüfung des Formulars ist fehlgeschlagen. Bitte lade die Seite neu und sende noch einmal.": "The form's security check failed. Please reload the page and send again.",
+  "Bitte warte einen Moment und sende noch einmal.": "Please wait a moment and send again.",
+  "Du hast diesem Formular gerade mehrere Antworten geschickt. Bitte versuche es in ein paar Minuten noch einmal.": "You have just sent this form several answers. Please try again in a few minutes.",
+  "Formular konnte nicht geladen werden.": "The form could not be loaded.",
   "Zu viele Uploads in kurzer Zeit. Bitte in ein paar Minuten erneut versuchen.": "Too many uploads in a short time. Please try again in a few minutes.",
   "Das Dokument ist für die Bearbeitung über einen Link zu groß geworden.": "The document has grown too large for editing through a link.",
   "Die Adresse liefert keinen Kalender.": "The address does not return a calendar.",

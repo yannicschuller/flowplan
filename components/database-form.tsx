@@ -37,12 +37,15 @@ import { SurveyBuilder } from "./survey-builder";
 import { SurveyRunner } from "./survey-runner";
 import { FormText } from "./inline-text";
 import { FormTextInput } from "./form-text-input";
+import { FormSpamSettings, type BlockedAnswers } from "./form-spam-settings";
 type Form = {
   token: string;
   enabled: number;
   internal: number;
   anonymous: number;
   config: FormConfig;
+  // Refused anonymous answers of the last seven days (#847).
+  blocked?: BlockedAnswers;
 } | null;
 export default function DatabaseForm({
   page,
@@ -291,6 +294,15 @@ export default function DatabaseForm({
             />
             {t("Anonyme Antworten", "Anonymous answers")}
           </label>
+          {/* Anonymous public forms: limits and blocked answers (#847). */}
+          {!!form?.anonymous && form.internal === 0 && (
+            <FormSpamSettings
+              limits={config.answerLimits}
+              blocked={form.blocked}
+              disabled={portalBusy}
+              onSave={(answerLimits) => updatePortal({ answerLimits })}
+            />
+          )}
           <label className="checkbox-label">
             <input
               type="checkbox"

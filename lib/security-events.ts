@@ -96,6 +96,13 @@ export const addressHash = async (address: string) => {
   const ip = normalAddress(address);
   return ip ? (await keyed("address", ip)) : "";
 };
+// A keyed hash of a client address for one purpose – for limits per
+// address kept in the database (lib/form-protection.ts): the address
+// itself is never stored. "" when the address is unknown.
+export const ipKey = async (purpose: string, address: string) => {
+  const ip = normalAddress(address);
+  return ip ? (await keyed(purpose, ip)) : "";
+};
 // "maria@example.com" → "ma***@example.com"; names keep two letters.
 export function maskSubject(subject: string) {
   const value = subject.trim().slice(0, 200);

@@ -256,6 +256,7 @@ import {
   templateSpaceRefs,
 } from "./page-templates";
 import { formSettings, saveFormSubmission } from "./forms";
+import { withBlockedAnswers } from "./form-protection";
 import { formConfigSchema } from "./form-settings";
 import { cleanFormConfigTexts } from "./form-text";
 import {
@@ -785,7 +786,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
             )),
       reminders: await listDateReminders(user, pid),
       ...relations,
-      form: await formSettings(pid),
+      form: await withBlockedAnswers(await formSettings(pid), role),
       // Contacts databases: records kept by the LDAP directory (lib/contacts.ts).
       contacts: await contactsPageData(pid),
     };

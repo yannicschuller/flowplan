@@ -206,6 +206,13 @@
       "issues": [
         832
       ]
+    },
+    {
+      "de": "Schutz vor Spam für anonyme Formulare: Der Browser löst unbemerkt eine kleine Rechenaufgabe, ein verstecktes Feld und eine Mindestzeit halten Bots ab, und pro Person und Stunde gelten Limits, die du je Formular einstellst. In „Formular teilen“ siehst du, wie viele Antworten blockiert wurden.",
+      "en": "Spam protection for anonymous forms: the browser quietly solves a small computing task, a hidden field and a minimum time keep bots out, and limits per person and per hour apply, adjustable per form. “Share form” shows how many answers were blocked.",
+      "issues": [
+        847
+      ]
     }
   ],
   "fixes": [

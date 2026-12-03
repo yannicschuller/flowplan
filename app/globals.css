@@ -45152,3 +45152,50 @@ td > span > .required-missing:only-child {
   justify-self: start;
   margin: 0;
 }
+
+/* Spam protection of anonymous forms (#847): the honeypot field sits off
+   screen (not display:none, which form-filling bots skip); the limits and
+   the blocked answers in the share settings. */
+.form-hp {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.form-spam {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.form-spam legend {
+  padding: 0 4px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.form-spam p {
+  margin: 0;
+  font-size: 12.5px;
+}
+.form-spam-limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.form-spam-limits label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.form-spam-limits input {
+  width: 8em;
+}
+.form-spam-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
