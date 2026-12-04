@@ -111,6 +111,8 @@ export async function captureFieldsOf(user: Identity, page: Page, members: () =>
       type: f.type,
       ...(f.type === "select" || f.type === "multiselect" ? { options: (f.options || []).slice(0, 500) } : {}),
       ...(f.type === "date" && f.noTime ? { noTime: true } : {}),
+      // The capture window shows times in 24 hours unless the property shows 12 (#867).
+      ...(f.type === "date" && f.timeFormat === "12" ? { timeFormat: "12" } : {}),
       ...(f.type === "person" ? { multiple: isMultiPerson(f) } : {}),
       ...(f.type === "number" ? { ...(f.format ? { format: f.format } : {}), ...(f.unit ? { unit: f.unit } : {}) } : {}),
       ...(target ? { multiple: !f.parent, relation: { title: target.page.title || "" } } : {}),

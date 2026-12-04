@@ -101,6 +101,18 @@ test("fields: only properties the person may set, never computed, hidden, read-o
   await assert.rejects(en(() => D.captureFields(outsider, { target: tasks })), (e: { status?: number }) => e.status === 404);
 });
 
+test("fields: a date property that shows 12 hours says so, others are read as 24 (#867)", async () => {
+  const current = await database(tasks);
+  const fields = current.fields.map((f: Field) => (f.id === "due" ? { ...f, timeFormat: "12" } : f));
+  await command(O, { action: "database.update", pageId: tasks, version: current.version, fields, views: current.views });
+  const due = (await en(() => D.captureFields(O, { target: tasks }))).fields.find((f: { id: string }) => f.id === "due") as { timeFormat?: string };
+  assert.equal(due.timeFormat, "12");
+  const back = await database(tasks);
+  await command(O, { action: "database.update", pageId: tasks, version: back.version, fields: back.fields.map((f: Field) => (f.id === "due" ? { ...f, timeFormat: undefined } : f)), views: back.views });
+  const again = (await en(() => D.captureFields(O, { target: tasks }))).fields.find((f: { id: string }) => f.id === "due") as { timeFormat?: string };
+  assert.equal(again.timeFormat, undefined);
+});
+
 test("records: by title, case and accents aside, only those the person may read", async () => {
   const found = await en(() => D.captureRecords(anna, { target: tasks, field: "proj", q: "hojkant" }));
   assert.deepEqual(found.records, [{ id: hojkant, title: "094 - Højkant" }]);

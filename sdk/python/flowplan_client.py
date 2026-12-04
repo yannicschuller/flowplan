@@ -3671,7 +3671,7 @@ class FlowplanClient:
         return self._json("POST", "/api/capture/save", json_body=body, headers=headers)
 
     def capture_fields(self, query: Optional["CaptureFieldsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` (date), `relation.title` (the linked database); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields)"""
+        """Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields)"""
         return self._json("GET", "/api/capture/fields", query=dict(query) if query else None, headers=headers)
 
     def capture_records(self, query: Optional["CaptureRecordsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

@@ -5196,7 +5196,7 @@ export class FlowplanClient {
   }>("POST", `/api/capture/save`, { json: body }, options);
   }
 
-  /** Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` (date), `relation.title` (the linked database); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields) */
+  /** Properties quick capture can set — For "+ Property" in quick capture: the properties of the target database you may set in a capture – visible and writable for you, not the title, nothing computed (formula, rollup, created/changed, ID, progress, time), no AI properties, no files; a relation only to a database you may read. Per property `options` (select, multi-select), `multiple` (person, relation), `noTime` and `timeFormat: "12"` (date; times otherwise in 24 hours), `relation.title` (the linked database); `members` for person properties. A page or a journal has none. Answered with `Cache-Control: no-store`. (GET /api/capture/fields) */
   async captureFields(query?: { target?: string }, options?: RequestOptions): Promise<{
     target?: Record<string, unknown>;
     fields: {
@@ -5206,6 +5206,7 @@ export class FlowplanClient {
       options?: string[];
       multiple?: boolean;
       noTime?: boolean;
+      timeFormat?: "12";
       relation?: Record<string, unknown>;
       [key: string]: unknown;
     }[];
@@ -5221,6 +5222,7 @@ export class FlowplanClient {
       options?: string[];
       multiple?: boolean;
       noTime?: boolean;
+      timeFormat?: "12";
       relation?: Record<string, unknown>;
       [key: string]: unknown;
     }[];

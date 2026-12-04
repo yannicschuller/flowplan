@@ -65,6 +65,13 @@
       "issues": [
         866
       ]
+    },
+    {
+      "de": "Schnellerfassung: Die Felder-Liste der Desktop-App erfährt jetzt, ob eine Datumseigenschaft Uhrzeiten im 12-Stunden-Format zeigt.",
+      "en": "Quick capture: the desktop app's property list now learns whether a date property shows times in 12 hours.",
+      "issues": [
+        867
+      ]
     }
   ]
 }
