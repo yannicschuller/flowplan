@@ -37612,7 +37612,7 @@ label.button.ws-file.disabled {
   gap: 6px;
   min-width: 0;
 }
-.ws-field > label {
+.ws-field > :is(label, .ws-field-label) {
   display: block;
   margin: 0;
   color: var(--text);
@@ -37660,6 +37660,11 @@ label.ws-check small {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 2px 16px;
+}
+/* The groups of an invite link or invitation (#861): many scroll. */
+.ws-group-picker {
+  max-height: 220px;
+  overflow-y: auto;
 }
 .ws-checklist {
   display: grid;

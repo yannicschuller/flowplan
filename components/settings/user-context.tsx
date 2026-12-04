@@ -18,12 +18,14 @@ export type InviteLinkRow = {
   expiresAt: number;
   createdAt: number;
   creator: string | null;
+  // Workspace groups whoever joins is added to (#861).
+  groups?: { id: string; name: string }[];
   // Null when the link cannot be shown again (the secrets key changed).
   url: string | null;
 };
 
 export type WorkspaceSettingsData = {
-  invites: { id: string; email: string; role: string; guest?: number; created_at?: number | null; inviter?: string | null; pages?: string[]; token?: string }[];
+  invites: { id: string; email: string; role: string; guest?: number; created_at?: number | null; inviter?: string | null; pages?: string[]; token?: string; groups?: { id: string; name: string }[] }[];
   // Invitation links for several people (#320, lib/invite-links.ts).
   inviteLinks?: InviteLinkRow[];
   inviteLinksEnabled?: boolean;

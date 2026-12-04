@@ -1651,19 +1651,20 @@ export const commandActions: ActionDoc[] = [
   {
     action: "member.invite",
     summary: "Invite a person to a workspace",
-    description: "Owners only. At most 40 invitations per hour per person (429 beyond that). An address that belongs to an account with a confirmed address becomes a member right away (with a notification); any other gets an open invitation. The answer is the same either way.",
+    description: "Owners only. At most 40 invitations per hour per person (429 beyond that). An address that belongs to an account with a confirmed address becomes a member right away (with a notification); any other gets an open invitation. The answer is the same either way. `groupIds`: workspace groups (ids of this workspace's groups, at most 20; no directory groups) the person is added to when the invitation is taken – also as a member already; a group deleted meanwhile is skipped. Inviting the same address again replaces role, guest and groups.",
     input: z.object({
       action: z.literal("member.invite"),
       workspaceId: uuid,
       email: z.email(),
       role: z.enum(["editor", "viewer"]),
       guest: z.boolean().optional(),
+      groupIds: z.array(uuid).max(20).nullable().optional(),
     }),
   },
   {
     action: "inviteLink.create",
     summary: "Create an invite link for several people",
-    description: "Owners only. Whoever opens `url` signs in or signs up (also while sign-ups are closed) and joins the workspace with `role` (as a guest with `guest`); never as owner. The link expires after `expires` (24h, 7d or 30d) and accepts at most `maxUses` joins (null: no limit); joining as a member already counts nothing. The URL carries the link's secret: it is answered here and to owners in GET /api/settings (`inviteLinks`), never logged. 403 while the instance has invite links switched off; at most 40 invitations per hour per person and 50 open links per workspace.",
+    description: "Owners only. Whoever opens `url` signs in or signs up (also while sign-ups are closed) and joins the workspace with `role` (as a guest with `guest`); never as owner. The link expires after `expires` (24h, 7d or 30d) and accepts at most `maxUses` joins (null: no limit); joining as a member already counts nothing. `groupIds`: workspace groups (ids of this workspace's groups, at most 20; no directory groups) whoever joins is added to – also a member already who opens the link while it is valid; a group deleted meanwhile is skipped. They cannot be changed later: revoke the link and create a new one. The URL carries the link's secret: it is answered here and to owners in GET /api/settings (`inviteLinks`), never logged. 403 while the instance has invite links switched off; at most 40 invitations per hour per person and 50 open links per workspace.",
     input: z.object({
       action: z.literal("inviteLink.create"),
       workspaceId: uuid,
@@ -1671,8 +1672,9 @@ export const commandActions: ActionDoc[] = [
       guest: z.boolean().optional(),
       expires: z.enum(["24h", "7d", "30d"]),
       maxUses: z.number().int().min(1).max(1000).nullable().optional(),
+      groupIds: z.array(uuid).max(20).nullable().optional(),
     }),
-    result: z.object({ id: z.string(), url: z.string(), expiresAt: z.number(), maxUses: z.number().nullable(), role: z.enum(["editor", "viewer"]), guest: z.boolean() }),
+    result: z.object({ id: z.string(), url: z.string(), expiresAt: z.number(), maxUses: z.number().nullable(), role: z.enum(["editor", "viewer"]), guest: z.boolean(), groupIds: z.array(z.string()) }),
   },
   {
     action: "inviteLink.revoke",
@@ -2680,7 +2682,7 @@ const operations: { path: string; method: "get" | "post"; op: Op }[] = [
   { path: "/api/trash/summary", method: "get", op: { id: "trashSummary", tag: "Workspace", summary: "What emptying the trash would delete", params: [workspace], ok: { schema: { type: "object", properties: { pages: { type: "integer" }, spaces: { type: "integer" }, records: { type: "integer" }, files: { type: "integer" }, days: { type: "integer", description: "Days items stay in the trash before they are deleted permanently (0 = never)" } }, required: ["pages", "spaces", "records", "days"] }, description: "Counts of pages, spaces, records and files the caller may delete permanently (`trash.empty`)" }, errors: [400, 401, 403] } },
   { path: "/api/trash/files", method: "get", op: { id: "fileTrash", tag: "Workspace", summary: "Files in the trash", description: "Files the caller may restore (`file.restore`) or delete permanently (`file.purge`).", params: [workspace], ok: { schema: { type: "array", items: { type: "object", additionalProperties: true } }, description: "Trashed files with their pages" }, errors: [400, 401, 403] } },
   { path: "/api/trash/rows", method: "get", op: { id: "rowTrash", tag: "Workspace", summary: "Records in the trash", params: [workspace], ok: { schema: { type: "array", items: { type: "object", additionalProperties: true } }, description: "Trashed records with their databases" }, errors: [400, 401, 403] } },
-  { path: "/api/settings", method: "get", op: { id: "workspaceSettings", tag: "Workspace", summary: "Invitations, invite links, groups and grants of a workspace", description: "Owners only. `inviteLinks`: the open invite links (neither revoked nor expired) with uses, limit, expiry and `url` (null when the instance's secrets key changed since).", params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Settings" }, errors: [401, 403] } },
+  { path: "/api/settings", method: "get", op: { id: "workspaceSettings", tag: "Workspace", summary: "Invitations, invite links, groups and grants of a workspace", description: "Owners only. `inviteLinks`: the open invite links (neither revoked nor expired) with uses, limit, expiry, `groups` (the groups whoever joins is added to, `{ id, name }`) and `url` (null when the instance's secrets key changed since); `invites` carry their `groups` the same way.", params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Settings" }, errors: [401, 403] } },
   { path: "/api/command", method: "post", op: { id: "command", tag: "Workspace", summary: "Change something", description: "The same actions the interface sends: one JSON object with `action` and its fields. Write tokens only; `admin.*`, `token.*`, `ai.*`, `emergency.*` (emergency access) and `deadman.*` (inactivity message) are refused for every token (session only). Bodies up to 10 MB. Actions that send mail (`member.invite`, `page.share`, `share.request.decide`) and requests for someone (`share.request`, also at most 10 per hour) are limited to 40 per hour per person (429).", write: true, body: { content: "application/json", schema: ref("Command"), required: true }, ok: { schema: ref("CommandResult"), description: "The result of the action" }, errors: [400, 401, 403, 404, 409, 413, 429] } },
   // Pages
   { path: "/api/pages/{pageId}", method: "get", op: { id: "getPage", tag: "Pages", summary: "A page with its content", description: "Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens).", params: [p("pageId", "Page ID")], ok: { schema: ref("PageData"), description: "The page" }, errors: [401, 403, 404] } },

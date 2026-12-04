@@ -2,7 +2,7 @@
 // Settings → Arbeitsbereich → Mitglieder: the people of the workspace with
 // their role and badges (guest, SSO), the invitations still open, the
 // invitation links for several people (#320) and the invitation itself in
-// a sheet.
+// a sheet. Links and invitations may bring workspace groups (#861).
 import { useState } from "react";
 import { Copy, EnvelopeSimple, LinkSimple, Plus, UserPlus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -109,6 +109,50 @@ function MemberItem({ member: m }: { member: Member }) {
   );
 }
 
+// „Gruppen: Design, Support“ – the groups that come with a link or an
+// invitation (#861); nothing without any.
+function GroupsLine({ groups }: { groups?: { id: string; name: string }[] }) {
+  const t = useT();
+  if (!groups?.length) return null;
+  const names = groups.map((g) => g.name).join(", ");
+  return (
+    <small className="ws-break" data-invite-groups>
+      {groups.length === 1 ? t(`Gruppe: ${names}`, `Group: ${names}`) : t(`Gruppen: ${names}`, `Groups: ${names}`)}
+    </small>
+  );
+}
+
+// The workspace groups to add whoever joins to (#861). Shown in the
+// owners' sheets only – owners manage the groups – and only when the
+// workspace has groups (directory groups are none of them).
+function GroupPicker({ id, value, onChange, disabled, note }: { id: string; value: string[]; onChange: (ids: string[]) => void; disabled: boolean; note: string }) {
+  const t = useT();
+  const { workspace: settings } = useUserSettings();
+  const groups = [...(settings?.groups || [])].sort((a, b) => a.name.localeCompare(b.name));
+  if (!groups.length) return null;
+  return (
+    <div className="ws-field" role="group" aria-labelledby={`${id}-label`}>
+      <span className="ws-field-label" id={`${id}-label`}>
+        {t("Gruppen", "Groups")}
+      </span>
+      <div className="ws-checks ws-group-picker">
+        {groups.map((g) => (
+          <label key={g.id} className="ws-check">
+            <input
+              type="checkbox"
+              checked={value.includes(g.id)}
+              disabled={disabled}
+              onChange={(e) => onChange(e.target.checked ? [...value, g.id] : value.filter((v) => v !== g.id))}
+            />
+            <span className="ws-break">{g.name}</span>
+          </label>
+        ))}
+      </div>
+      <small>{note}</small>
+    </div>
+  );
+}
+
 function InviteItem({ invite: i }: { invite: Invite }) {
   const t = useT();
   const roleName = useRoleName();
@@ -133,6 +177,7 @@ function InviteItem({ invite: i }: { invite: Invite }) {
             .filter(Boolean)
             .join(" · ")}
         </small>
+        <GroupsLine groups={i.groups} />
       </div>
       <div className="ws-item-controls">
         {boot.instance?.mail && (
@@ -218,6 +263,7 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
             .filter(Boolean)
             .join(" · ")}
         </small>
+        <GroupsLine groups={l.groups} />
       </div>
       <div className="ws-item-controls">
         {l.url && (
@@ -249,6 +295,7 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
     [guest, setGuest] = useState(false),
     [expires, setExpires] = useState("7d"),
     [maxUses, setMaxUses] = useState(""),
+    [groupIds, setGroupIds] = useState<string[]>([]),
     [busy, setBusy] = useState(false),
     [created, setCreated] = useState<string | null>(null);
   return (
@@ -278,7 +325,7 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
             setBusy(true);
             try {
               const limit = maxUses.trim() ? Number(maxUses) : null;
-              const result = (await mutate({ workspaceId: boot.workspace.id, action: "inviteLink.create", role, guest, expires, maxUses: limit })) as { url: string };
+              const result = (await mutate({ workspaceId: boot.workspace.id, action: "inviteLink.create", role, guest, expires, maxUses: limit, groupIds })) as { url: string };
               setCreated(result.url);
               await reload();
             } catch (error) {
@@ -315,6 +362,13 @@ function InviteLinkSheet({ onClose }: { onClose: () => void }) {
             <input id="invite-link-max" type="number" inputMode="numeric" min={1} max={1000} placeholder={t("unbegrenzt", "unlimited")} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} disabled={busy} />
             <small>{t("Leer lassen für beliebig viele, bis der Link abläuft.", "Leave empty for any number until the link expires.")}</small>
           </div>
+          <GroupPicker
+            id="invite-link-groups"
+            value={groupIds}
+            onChange={setGroupIds}
+            disabled={busy}
+            note={t("Wer über den Link beitritt, kommt zusätzlich in diese Gruppen. Später ändern geht nicht – zieh den Link dann zurück und erstelle einen neuen.", "Whoever joins through the link is also added to these groups. They cannot be changed later – revoke the link and create a new one instead.")}
+          />
           <p className="ws-note">
             {t(
               "Wer den Link öffnet, meldet sich an oder registriert sich – auch wenn die Registrierung sonst geschlossen ist – und tritt mit dieser Rolle bei. Du kannst den Link jederzeit zurückziehen.",
@@ -342,6 +396,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
   const [email, setEmail] = useState(""),
     [role, setRole] = useState("editor"),
     [guest, setGuest] = useState(false),
+    [groupIds, setGroupIds] = useState<string[]>([]),
     [busy, setBusy] = useState(false);
   return (
     <Modal open sheet className="ws-sheet" title={t("Mitglied einladen", "Invite member")} onClose={() => !busy && onClose()}>
@@ -350,7 +405,7 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
-          const ok = await act({ action: "member.invite", email, role, guest });
+          const ok = await act({ action: "member.invite", email, role, guest, groupIds });
           setBusy(false);
           if (ok) {
             // An account with a confirmed address is a member now (#320):
@@ -378,6 +433,13 @@ function InviteSheet({ onClose }: { onClose: () => void }) {
             <small>{t("Gäste sehen nur Seiten, die mit ihnen geteilt sind.", "Guests see only pages shared with them.")}</small>
           </span>
         </label>
+        <GroupPicker
+          id="invite-groups"
+          value={groupIds}
+          onChange={setGroupIds}
+          disabled={busy}
+          note={t("Nimmt die Person die Einladung an, kommt sie zusätzlich in diese Gruppen.", "When the person takes the invitation, they are also added to these groups.")}
+        />
         <p className="ws-note">
           {boot.instance?.mail
             ? t(

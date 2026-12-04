@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 161;
+export const SCHEMA_VERSION = 162;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1777,6 +1777,9 @@ function migrate(d: DatabaseSync) {
   // Schema 161 – what the cards of a sub-space's overview show (#858,
   // lib/subspace-tree.ts cardFieldsOf): spaces.card_fields.
   migrateSpaceCardFields(d);
+  // Schema 162 – groups that come with an invitation (#861,
+  // lib/invite-groups.ts): invite_links.group_ids and invites.group_ids.
+  migrateInviteGroups(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1949,6 +1952,15 @@ function migrateTranscriptionUsage(d: DatabaseSync) {
 // ids }; NULL: the tags and the date changed). Set with "space.overview"
 // { cards } by who may write in the sub-space. An older version would
 // drop the choice when it duplicates a space, hence the number.
+// Schema 162 (#861): invite_links.group_ids and invites.group_ids – the
+// workspace groups (JSON ids, NULL: none) whoever joins through the link or
+// takes the invitation is added to (lib/invite-groups.ts). An older version
+// would let people join without the groups, hence the number.
+function migrateInviteGroups(d: DatabaseSync) {
+  for (const table of ["invite_links", "invites"])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "group_ids"))
+      d.exec(`ALTER TABLE ${table} ADD COLUMN group_ids TEXT`);
+}
 function migrateSpaceCardFields(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).some((c) => c.name === "card_fields"))
     d.exec("ALTER TABLE spaces ADD COLUMN card_fields TEXT");

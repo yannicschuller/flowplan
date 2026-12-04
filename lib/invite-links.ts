@@ -19,6 +19,10 @@
 // - administrators switch links off for the instance (Administration →
 //   Anmeldung & SSO, instance setting inviteLinks); FLOWPLAN_INVITE_LINKS=off
 //   in the environment wins. Switched off, existing links do not open.
+// - a link may carry workspace groups (#861, lib/invite-groups.ts): whoever
+//   joins through it – or opens it as a member already – is added to them
+//   in the join's transaction. They are fixed with the link: to change
+//   them, revoke the link and create a new one.
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { all, id, lockMembership, one, run, transaction } from "./db";
@@ -27,6 +31,7 @@ import { allow, limitInviter } from "./action-limits";
 import { instanceSettings } from "./instance-settings";
 import { openSecret, sealSecret } from "./ai/secrets";
 import { securityEvent } from "./security-events";
+import { addInviteGroups, chosenInviteGroups, inviteGroupIdsInput, inviteGroupNames, workspaceGroupMap } from "./invite-groups";
 import type { User } from "./types";
 
 export const INVITE_LINK_EXPIRY = { "24h": 24, "7d": 7 * 24, "30d": 30 * 24 } as const;
@@ -49,6 +54,8 @@ export const inviteLinkInput = z.object({
   guest: z.boolean().optional(),
   expires: z.enum(Object.keys(INVITE_LINK_EXPIRY) as [InviteLinkExpiry, ...InviteLinkExpiry[]]),
   maxUses: z.number().int().min(1).max(1000).nullable().optional(),
+  // Workspace groups whoever joins is added to (#861).
+  groupIds: inviteGroupIdsInput,
 });
 
 type Row = {
@@ -64,11 +71,13 @@ type Row = {
   created_by: string | null;
   created_at: number;
   revoked_at: number | null;
+  group_ids: string | null;
 };
 
 const off = () => new HttpError(403, "Einladungslinks sind auf dieser Instanz ausgeschaltet.");
 
-// Owners only (checked by the caller, lib/api.ts, under the membership lock).
+// Owners only (checked by the caller, lib/api.ts, under the membership lock)
+// – also for the groups: owners are who manage group membership.
 export async function createInviteLink(user: Pick<User, "id">, workspaceId: string, raw: unknown, now = Date.now()) {
   if (!(await inviteLinksEnabled())) throw off();
   const input = inviteLinkInput.parse(raw);
@@ -79,6 +88,7 @@ export async function createInviteLink(user: Pick<User, "id">, workspaceId: stri
     now,
   ))?.n || 0);
   if (active >= MAX_ACTIVE_LINKS) throw new HttpError(409, `Höchstens ${MAX_ACTIVE_LINKS} Einladungslinks können gleichzeitig offen sein. Zieh zuerst einen zurück.`);
+  const groupIds = await chosenInviteGroups(workspaceId, input.groupIds);
   const linkId = id(),
     token = randomBytes(32).toString("base64url"),
     expiresAt = now + INVITE_LINK_EXPIRY[input.expires] * 3_600_000;
@@ -89,7 +99,7 @@ export async function createInviteLink(user: Pick<User, "id">, workspaceId: stri
     // Without a usable secrets key the link is shown once, not again.
   }
   await run(
-    "INSERT INTO invite_links(id,workspace_id,token_hash,token_sealed,role,guest,max_uses,uses,expires_at,created_by,created_at) VALUES(?,?,?,?,?,?,?,0,?,?,?)",
+    "INSERT INTO invite_links(id,workspace_id,token_hash,token_sealed,role,guest,max_uses,uses,expires_at,created_by,created_at,group_ids) VALUES(?,?,?,?,?,?,?,0,?,?,?,?)",
     linkId,
     workspaceId,
     hash(token),
@@ -100,12 +110,14 @@ export async function createInviteLink(user: Pick<User, "id">, workspaceId: stri
     expiresAt,
     user.id,
     now,
+    groupIds,
   );
+  const groups = groupIds ? (JSON.parse(groupIds) as string[]) : [];
   securityEvent("invite_link.created", {
     actorId: user.id,
-    detail: `link ${linkId} workspace ${workspaceId} ${input.role}${input.guest ? " guest" : ""} expires ${new Date(expiresAt).toISOString()} max ${input.maxUses ?? "unlimited"}`,
+    detail: `link ${linkId} workspace ${workspaceId} ${input.role}${input.guest ? " guest" : ""} expires ${new Date(expiresAt).toISOString()} max ${input.maxUses ?? "unlimited"}${groups.length ? ` groups ${groups.join(",")}` : ""}`,
   });
-  return { id: linkId, url: inviteLinkUrl(token), expiresAt, maxUses: input.maxUses ?? null, role: input.role, guest: !!input.guest };
+  return { id: linkId, url: inviteLinkUrl(token), expiresAt, maxUses: input.maxUses ?? null, role: input.role, guest: !!input.guest, groupIds: groups };
 }
 
 export async function revokeInviteLink(user: Pick<User, "id">, workspaceId: string, linkId: string, now = Date.now()) {
@@ -125,6 +137,7 @@ export async function listInviteLinks(workspaceId: string, now = Date.now()) {
     workspaceId,
     now,
   );
+  const groups = await workspaceGroupMap(workspaceId);
   return rows.map((r) => {
     let url: string | null = null;
     if (r.token_sealed)
@@ -141,6 +154,8 @@ export async function listInviteLinks(workspaceId: string, now = Date.now()) {
       expiresAt: r.expires_at,
       createdAt: r.created_at,
       creator: r.creator,
+      // The groups that still exist (a deleted one is skipped when joining).
+      groups: inviteGroupNames(r.group_ids, groups),
       url,
     };
   });
@@ -194,8 +209,10 @@ export async function inviteLinkOpensSignup(token: string | undefined, now = Dat
 }
 
 export type JoinResult = { status: "joined" | "member"; workspaceId: string } | { status: "refused"; reason: InviteLinkRefusal };
-// Joins `user` to the link's workspace with the link's role. A member
-// already stays as they are (no use counted, never more or less rights).
+// Joins `user` to the link's workspace with the link's role and groups. A
+// member already keeps their role (no use counted, never more or less
+// rights from the role) and is added to the link's groups (#861) while the
+// link is neither revoked nor expired.
 export async function acceptInviteLink(user: Pick<User, "id"> & { demo_until?: number | null; disabled?: number }, token: string, address = "", now = Date.now()): Promise<JoinResult> {
   const refuse = (reason: InviteLinkRefusal, linkId?: string): JoinResult => {
     securityEvent("invite_link.refused", { actorId: user.id, detail: `${reason}${linkId ? ` link ${linkId}` : ""}` });
@@ -209,8 +226,15 @@ export async function acceptInviteLink(user: Pick<User, "id"> & { demo_until?: n
   return await transaction(async () => {
     await lockMembership(found.workspace_id);
     const row = await one<Row>("SELECT * FROM invite_links WHERE id=?", found.id);
-    if (await one("SELECT 1 FROM members WHERE workspace_id=? AND user_id=?", found.workspace_id, user.id))
+    if (await one("SELECT 1 FROM members WHERE workspace_id=? AND user_id=?", found.workspace_id, user.id)) {
+      // Revoked or expired links give nothing; a used-up one still gives
+      // its groups, as a member costs no use.
+      if (row && !row.revoked_at && row.expires_at > now) {
+        const added = await addInviteGroups(user.id, row.workspace_id, row.group_ids, `invite_link:${row.id}`);
+        if (added.length) securityEvent("invite_link.used", { actorId: user.id, detail: `link ${row.id} workspace ${row.workspace_id} member groups ${added.join(",")}` });
+      }
       return { status: "member" as const, workspaceId: found.workspace_id };
+    }
     const reason = refusal(row ?? null, now);
     if (reason || !row) return refuse(reason || "invalid", found.id);
     if (!(await one("SELECT 1 FROM workspaces WHERE id=?", row.workspace_id))) return refuse("invalid", found.id);
@@ -224,7 +248,8 @@ export async function acceptInviteLink(user: Pick<User, "id"> & { demo_until?: n
     if (!counted) return refuse("used_up", row.id);
     await run("INSERT INTO members VALUES(?,?,?) ON CONFLICT DO NOTHING", row.workspace_id, user.id, row.role);
     if (row.guest) await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?) ON CONFLICT DO NOTHING", row.workspace_id, user.id);
-    securityEvent("invite_link.used", { actorId: user.id, detail: `link ${row.id} workspace ${row.workspace_id} ${row.role}${row.guest ? " guest" : ""}` });
+    const added = await addInviteGroups(user.id, row.workspace_id, row.group_ids, `invite_link:${row.id}`);
+    securityEvent("invite_link.used", { actorId: user.id, detail: `link ${row.id} workspace ${row.workspace_id} ${row.role}${row.guest ? " guest" : ""}${added.length ? ` groups ${added.join(",")}` : ""}` });
     return { status: "joined" as const, workspaceId: row.workspace_id };
   });
 }

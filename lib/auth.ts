@@ -14,6 +14,7 @@ import { readOnlyRefusal } from "./instance-read-only";
 import { rememberPolicy, rememberedEnd, sessionTerms } from "./session-policy";
 import { proxySessionEnds } from "./proxy-auth-config";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
+import { addInviteGroups } from "./invite-groups";
 export const cookieName = "flowplan_session";
 export const appUrl = () => process.env.APP_URL || "http://localhost:3000";
 export const hash = (value: string) =>
@@ -326,9 +327,10 @@ export async function acceptInvites(user: User, emailVerified: boolean) {
   if (!emailVerified) return;
   for (const inv of await all<Invite>("SELECT * FROM invites WHERE lower(email)=lower(?)", user.email)) await acceptInvite(user, inv);
 }
-export type Invite = { id: string; workspace_id: string; email: string; role: string; guest: number };
+export type Invite = { id: string; workspace_id: string; email: string; role: string; guest: number; group_ids?: string | null };
 // One invitation for this person: membership (as guest when invited so),
-// the pages that waited for it, and a note in the inbox. Also right away
+// the groups chosen with it (#861, lib/invite-groups.ts – also for a member
+// already), the pages that waited for it, and a note in the inbox. Also right away
 // when an owner invites an address whose account is confirmed (#320,
 // member.invite in lib/api.ts). Returns whether the person was added.
 export async function acceptInvite(user: Pick<User, "id">, inv: Invite) {
@@ -336,7 +338,8 @@ export async function acceptInvite(user: Pick<User, "id">, inv: Invite) {
   // Two sign-ins at once (two devices, two instances) accept it once.
   await transaction(async () => {
     await lockMembership(inv.workspace_id);
-    if (!(await one("SELECT 1 FROM invites WHERE id=?", inv.id))) return;
+    const stored = await one<{ group_ids: string | null }>("SELECT group_ids FROM invites WHERE id=?", inv.id);
+    if (!stored) return;
     const added = (await run(
       "INSERT INTO members VALUES(?,?,?) ON CONFLICT DO NOTHING",
       inv.workspace_id,
@@ -378,6 +381,7 @@ export async function acceptInvite(user: Pick<User, "id">, inv: Invite) {
         inv.workspace_id,
         user.id,
       );
+    await addInviteGroups(user.id, inv.workspace_id, stored.group_ids, `invite:${inv.id}`);
     // Pages shared before the account existed (lib/page-share.ts).
     for (const g of await all<{ resource_id: string; role: string }>(
       "SELECT resource_id,role FROM invite_grants WHERE lower(email)=lower(?) AND workspace_id=?",
