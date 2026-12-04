@@ -90,7 +90,7 @@
     "mathjs": "^15.3.0",
     "mermaid": "^12.2.0",
     "next": "^16.4.6",
-    "nodemailer": "^10.2.1",
+    "nodemailer": "^10.6.2",
     "occt-import-js": "^0.0.23",
     "openid-client": "^6.9.1",
     "papaparse": "^5.7.0",
