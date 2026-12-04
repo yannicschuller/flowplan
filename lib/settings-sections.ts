@@ -184,6 +184,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Darstellung in Arbeitsbereichen", en: "Look in workspaces" }, keywords: { de: "akzentfarbe eigene farbe hintergrund schrift standard flowplan", en: "accent colour own color background font default flowplan" }, anchor: "workspace-look", level: "normal" },
       { title: { de: "Schriftart", en: "Font" }, keywords: { de: "schrift schriftart typografie lesbarkeit systemschrift serifen", en: "font typeface typography readability system font serif" }, anchor: "font", level: "normal" },
       {
+        title: { de: "Textgröße", en: "Text size" },
+        keywords: { de: "textgröße schriftgröße größer kleiner lesbarkeit lesen sehen zoom groß klein", en: "text size font size larger smaller bigger readability reading zoom large small" },
+        anchor: "text-size",
+        level: "beginner",
+      },
+      {
         title: { de: "Symbole unten in der Seitenleiste", en: "Symbols at the bottom of the sidebar" },
         keywords: {
           de: "seitenleiste leiste symbole icons werkzeuge ausblenden einblenden vorlagen medien lernen tags graph papierkorb einstellungen tastenkürzel aufgeräumt",
