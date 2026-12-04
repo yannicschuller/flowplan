@@ -36270,6 +36270,10 @@ html.split-resizing * {
     outline: 0;
     padding-top: var(--safe-top);
   }
+  /* No room beside on a phone: the record's head keeps 44 px touch targets. */
+  .record-open-beside {
+    display: none;
+  }
   .center-pane .page-content:not(.database-page):not(.whiteboard-page) {
     padding: 12px 16px 48px;
   }
