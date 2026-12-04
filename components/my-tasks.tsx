@@ -867,6 +867,17 @@ export function MyTasks({
             aria-label={t(`Fälligkeit von ${task.text}`, `Due date of ${task.text}`)}
             value={task.due || ""}
             disabled={busy === key}
+            // The input lies invisible over the whole pill; Chrome and Edge
+            // open their calendar only from the small icon at its right edge
+            // and otherwise just focus a date field, so most clicks did
+            // nothing (#863). Open the calendar on any click.
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                /* not allowed here (or no support): the browser's own behaviour */
+              }
+            }}
             onChange={(e) => void change(task, { due: e.target.value || null })}
           />
         </label>

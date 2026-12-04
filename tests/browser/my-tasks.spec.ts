@@ -183,3 +183,38 @@ test("Aufgabe hinzufügen: Enter writes into the own page, the filter narrows to
   await expect(chips).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("the due date pill opens the calendar wherever it is clicked (#863)", async ({ page }, info) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const text = `Datum ändern ${info.project.name} ${Date.now()}`;
+  const imported = await page.request.post("/api/command", {
+    headers: { origin },
+    data: {
+      action: "page.import",
+      workspaceId: boot.workspace.id,
+      spaceId: boot.spaces[0].id,
+      title: "Datum-Test",
+      content: `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="2020-01-01"><p>${text}</p></li></ul>`,
+      format: "html",
+    },
+  });
+  expect(imported.ok(), await imported.text()).toBe(true);
+  // Count the calls of the browser's own picker.
+  await page.addInitScript(() => {
+    (window as unknown as { pickerCalls: number }).pickerCalls = 0;
+    HTMLInputElement.prototype.showPicker = function () {
+      (window as unknown as { pickerCalls: number }).pickerCalls++;
+    };
+  });
+  await page.goto("/#tasks");
+  const pill = page.locator(".my-tasks-group li", { hasText: text }).locator("label.task-due");
+  await expect(pill).toBeVisible();
+  // The left end and the middle – not the calendar icon at the right edge.
+  const box = (await pill.boundingBox())!;
+  await page.mouse.click(box.x + 4, box.y + box.height / 2);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { pickerCalls: number }).pickerCalls)).toBe(2);
+});
