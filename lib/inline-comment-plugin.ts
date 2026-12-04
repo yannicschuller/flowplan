@@ -25,6 +25,9 @@ type CommentState = {
   active: string | null;
   marks: DecorationSet;
   relocated: RelocatedComments | null;
+  // The highlights were dropped by a structural change and wait for Yjs
+  // to hold it (redrawn right after, see the plugin's view).
+  stale?: boolean;
 };
 const key = new PluginKey<CommentState>("inlineComments");
 export function editorCommentBinding(editor: Editor): CommentBinding | null {
@@ -237,7 +240,7 @@ export function inlineCommentExtension(generation: string) {
                 !remote &&
                 isStructuralTransaction(tr, old.doc)
               )
-                return { threads, active, marks: DecorationSet.empty, relocated };
+                return { threads, active, marks: DecorationSet.empty, relocated, stale: true };
               if (!meta && !remote)
                 return {
                   ...prev,
@@ -303,8 +306,37 @@ export function inlineCommentExtension(generation: string) {
                 active,
                 marks: DecorationSet.create(state.doc, marks),
                 relocated,
+                stale: false,
               };
             },
+          },
+          // A structural change of this editor (a resized or aligned image is
+          // replaced in ProseMirror, a block added …) drops the highlights:
+          // the positions come from Yjs, which takes the change over only
+          // after the transaction. Until #883 they came back only with the
+          // next change of the threads – an image lost its border and
+          // number after a resize. Now they are drawn again right after.
+          view() {
+            let timer: ReturnType<typeof setTimeout> | null = null;
+            return {
+              update(view) {
+                if (timer || !key.getState(view.state)?.stale) return;
+                timer = setTimeout(() => {
+                  timer = null;
+                  const now = key.getState(view.state);
+                  if (!now?.stale || view.isDestroyed) return;
+                  view.dispatch(
+                    view.state.tr.setMeta(key, {
+                      threads: now.threads,
+                      active: now.active,
+                    }),
+                  );
+                }, 0);
+              },
+              destroy() {
+                if (timer) clearTimeout(timer);
+              },
+            };
           },
           props: {
             decorations: (state) => key.getState(state)?.marks,

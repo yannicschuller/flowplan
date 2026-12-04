@@ -44,6 +44,37 @@ export function sameCommentQuote(
     legacyCommentQuote(content, from, to) === quote
   );
 }
+function resolvePosition(binding: CommentBinding, position: Y.RelativePosition) {
+  return relativePositionToAbsolutePosition(
+    binding.doc,
+    binding.type,
+    position,
+    binding.mapping,
+  );
+}
+// The end of a passage that ends with a node of its own (an image, a table,
+// an embed …; #883). Yjs keeps a position before the next item, and after a
+// block that is last in its container the end of that container – a
+// paragraph started below the image (a click into the gap, ↵ on the
+// selected image) then fell inside the passage, which no longer was the
+// image alone: its border, number and "go to passage" were gone. Held
+// right after the node's own item instead, the end stays with the node.
+function endAfterNode(binding: CommentBinding, to: number) {
+  const node = binding.content.resolve(to).nodeBefore;
+  if (!node || node.isText) return null;
+  const start = absolutePositionToRelativePosition(
+    to - node.nodeSize,
+    binding.type,
+    binding.mapping,
+  );
+  if (!start.item) return null;
+  const end = new Y.RelativePosition(start.type, start.tname, start.item, -1);
+  // Only when it is exactly that node's end (its own item).
+  return resolvePosition(binding, start) === to - node.nodeSize &&
+    resolvePosition(binding, end) === to
+    ? end
+    : null;
+}
 export function commentAnchor(
   binding: CommentBinding,
   from: number,
@@ -65,7 +96,8 @@ export function commentAnchor(
         absolutePositionToRelativePosition(from, binding.type, binding.mapping),
       ),
       head: Y.relativePositionToJSON(
-        absolutePositionToRelativePosition(to, binding.type, binding.mapping),
+        endAfterNode(binding, to) ??
+          absolutePositionToRelativePosition(to, binding.type, binding.mapping),
       ),
     },
   } as CommentAnchor;
@@ -78,12 +110,7 @@ export function commentRange(
   if (anchor.generation !== generation) return null;
   try {
     const resolve = (p: CommentAnchor["positions"]["anchor"]) =>
-      relativePositionToAbsolutePosition(
-        binding.doc,
-        binding.type,
-        Y.createRelativePositionFromJSON(p),
-        binding.mapping,
-      );
+      resolvePosition(binding, Y.createRelativePositionFromJSON(p));
     const a = resolve(anchor.positions.anchor),
       b = resolve(anchor.positions.head);
     if (a === null || b === null) return null;
@@ -94,6 +121,33 @@ export function commentRange(
       from < 0 ||
       to > binding.content.content.size ||
       !commentQuote(binding.content, from, to).trim()
+    )
+      return null;
+    // Comments on an image (a table, an embed …) stored before #883 end
+    // before the next block or at the end of the container: blocks added
+    // after the node since then widened the passage. The start is the
+    // node's own item, so when the quote is that node's alone and the
+    // widened passage's is not, the passage is the node again.
+    const node = binding.content.nodeAt(from);
+    if (
+      node &&
+      !node.isText &&
+      to > from + node.nodeSize &&
+      !sameCommentQuote(binding.content, from, to, anchor.quote) &&
+      sameCommentQuote(binding.content, from, from + node.nodeSize, anchor.quote)
+    )
+      return { from, to: from + node.nodeSize };
+    // A comment on one image (formula, embed …) is on such a node or on
+    // nothing: once the image is deleted, such an end no longer pulls in
+    // the blocks after it.
+    if (
+      anchor.quote === QUOTE_OBJECT &&
+      !(
+        node &&
+        !node.isText &&
+        to === from + node.nodeSize &&
+        commentQuote(binding.content, from, to) === QUOTE_OBJECT
+      )
     )
       return null;
     return { from, to };

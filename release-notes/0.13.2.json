@@ -128,6 +128,13 @@
       "issues": [
         881
       ]
+    },
+    {
+      "de": "Kommentare an Bildern: Nach dem Größe-Ändern – vor allem in Spalten – oder mit einem neuen Absatz unter dem Bild verlor das Bild Rahmen, Zahl und Randkarte seines Kommentars, „Zur Textstelle“ führte ins Leere. Der Kommentar bleibt jetzt am Bild, auch bestehende finden es wieder.",
+      "en": "Comments on images: after resizing – especially in columns – or a new paragraph below the image, the image lost its comment's border, number and margin card, and “Go to passage” led nowhere. The comment now stays on the image, and existing ones find it again.",
+      "issues": [
+        883
+      ]
     }
   ]
 }
