@@ -20595,8 +20595,12 @@ label.task-due {
   border-top: 1px solid var(--border);
 }
 .my-tasks-group li {
+  /* The last column: "Verschieben nach …" (#864; 44 px on phones,
+     app/mobile-ux.css). */
+  --my-task-move: 24px;
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto auto 24px;
+  grid-template-columns: auto 1fr auto auto 24px var(--my-task-move);
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -20773,19 +20777,114 @@ label.task-due {
 }
 /* A task with its state (#201): one more column, after the text. */
 .my-tasks-group li:has(> .my-task-status) {
-  grid-template-columns: auto 1fr auto auto auto 24px;
+  grid-template-columns: auto 1fr auto auto auto 24px var(--my-task-move);
 }
 @container main (max-width: 700px) {
   .my-tasks-group li {
-    grid-template-columns: auto 1fr auto 24px;
+    grid-template-columns: auto 1fr auto 24px var(--my-task-move);
   }
   .my-tasks-group li:has(> .my-task-status) {
-    grid-template-columns: auto 1fr auto auto 24px;
+    grid-template-columns: auto 1fr auto auto 24px var(--my-task-move);
   }
   .my-task-page {
     grid-column: 2 / -1;
     grid-row: 2;
     max-width: none;
+  }
+}
+
+/* Moving a row to another due group (#864, components/my-tasks.tsx): the
+   handle in the margin left of the row shows on hover (mouse and pen; phones
+   use "Verschieben nach …"), the group it would go to is outlined, those
+   that take none fade – as on the board. Outlines and opacity only, so
+   nothing moves. */
+.my-tasks-group {
+  border-radius: 10px;
+  transition:
+    background-color 0.12s ease,
+    opacity 0.12s ease;
+}
+.my-tasks-group.over {
+  background: var(--blue-light);
+  outline: 2px dashed var(--blue);
+  outline-offset: 4px;
+}
+.my-tasks-group.closed {
+  opacity: 0.55;
+}
+.my-tasks-group li[draggable="true"] {
+  cursor: grab;
+}
+.my-tasks-group li.dragging {
+  opacity: 0.45;
+}
+.my-task-handle {
+  position: absolute;
+  top: 50%;
+  left: -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 24px;
+  border-radius: 4px;
+  color: var(--muted);
+  opacity: 0;
+  translate: 0 -50%;
+  cursor: grab;
+  transition: opacity 0.12s ease;
+}
+.my-tasks-group li:hover > .my-task-handle,
+.my-tasks-group li.dragging > .my-task-handle {
+  opacity: 1;
+}
+.my-task-handle:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.my-task-move {
+  grid-row: 1;
+  grid-column: -2;
+  width: 24px;
+  height: 24px;
+  color: var(--muted);
+}
+.my-task-move:hover,
+.my-task-move:focus-visible,
+.my-task-move[aria-expanded="true"] {
+  color: var(--text);
+}
+/* With a mouse: shown on the row's hover and to the keyboard. */
+@media (hover: hover) and (pointer: fine) {
+  .my-tasks-group li:not(:hover, :focus-within) > .my-task-move:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+}
+/* While a row is dragged, room below the list: the empty groups to drop in
+   appear above the row too, and the page scrolls by their height so the
+   row stays under the pointer – even when the list is short. */
+.utility-content.my-tasks-dragging {
+  padding-bottom: calc(80px + 100vh);
+}
+/* An empty group while a row is dragged: a place to drop it. */
+.my-tasks-group.drop-only {
+  padding-bottom: 2px;
+}
+.my-tasks-drop-here {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm-plus);
+}
+.my-tasks-group.over .my-tasks-drop-here {
+  border-color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .my-tasks-group,
+  .my-task-handle {
+    transition: none;
   }
 }
 
@@ -27345,7 +27444,7 @@ h3 .block-reactions {
    status, due date and people (the row's border and padding are those of
    .my-tasks-group li). */
 .my-tasks-group li.my-record {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-move);
   gap: 4px 10px;
   font-size: var(--text-md-plus);
 }
@@ -27450,7 +27549,7 @@ h3 .block-reactions {
     min-width: 0;
   }
   .my-tasks-group li.my-record {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) var(--my-task-move);
     padding: 11px 4px;
   }
   .my-record-meta {

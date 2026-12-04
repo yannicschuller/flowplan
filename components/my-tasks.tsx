@@ -61,14 +61,25 @@
 // adds the next one to its document (lib/doc-tasks.ts changeDocTask), which
 // the list shows after reloading. "Meine Erinnerungen" above the list are
 // the person's reminders of pages and records (components/my-reminders.tsx).
+//
+// #864: the list moves its rows like the board its cards – dragged with the
+// mouse or a pen to another due group (a handle shows on hover; while a row
+// is dragged, the groups it can go to and are still empty show as places to
+// drop it), or with "Verschieben nach …" at the end of the row from the
+// keyboard and on phones, where nothing is dragged. Same dates, same rules
+// (lib/board-due.ts, components/move-to-menu.tsx); within its own group a
+// row is not reordered (the order is by date), and neither "Überfällig" nor
+// "Erledigt" takes one.
 import { useLocale, useT } from "./i18n";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { loadView } from "./view-fallback";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CheckSquare, FunnelSimple, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { CalendarBlank, CheckSquare, DotsSixVertical, FunnelSimple, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { MoveToButton, useMoveMenu } from "./move-to-menu";
+import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
 import { optimistic } from "@/lib/optimistic";
@@ -123,6 +134,8 @@ type AddResult = {
 type Entry =
   | { kind: "task"; key: string; due: string | null; checked: boolean; task: Task }
   | { kind: "record"; key: string; due: string | null; checked: boolean; record: TaskRecord };
+// What moving an entry needs – a card of the board and a row of the list (#864).
+type Mover = Pick<BoardCard, "key" | "due" | "checked" | "busy" | "movable" | "onMove">;
 
 type Source = "all" | "documents" | "databases";
 // "mine": what the server gives me as mine – for documents every task it
@@ -194,6 +207,15 @@ function usePhoneLayout(): boolean {
     () => !!window.matchMedia?.(SHEET_MEDIA).matches,
     () => false,
   );
+}
+
+// The element that scrolls the list (the main pane), for keeping a row in place (#864).
+function scrollerOf(el: HTMLElement): Element {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return document.scrollingElement || document.documentElement;
 }
 
 function storedFilters(): Filters {
@@ -325,6 +347,27 @@ export function MyTasks({
   // have folded away (height and opacity) – then the reload drops them.
   const [settling, setSettling] = useState<Set<string>>(new Set());
   const list = useRef<HTMLDivElement>(null);
+  // #864: the row being dragged and the group it is over; "Verschieben nach …".
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const dragged = useRef<string | null>(null);
+  const move = useMoveMenu();
+  // A row's place on the screen before the empty groups to drop in come or
+  // go: kept there, so nothing jumps under the pointer.
+  const anchor = useRef<{ key: string; top: number } | null>(null);
+  const keepAnchor = (key: string) => {
+    const el = list.current?.querySelector<HTMLElement>(`li[data-task-key="${CSS.escape(key)}"]`);
+    anchor.current = el ? { key, top: el.getBoundingClientRect().top } : null;
+  };
+  useLayoutEffect(() => {
+    const was = anchor.current;
+    anchor.current = null;
+    if (!was) return;
+    const el = list.current?.querySelector<HTMLElement>(`li[data-task-key="${CSS.escape(was.key)}"]`);
+    if (!el) return;
+    const shift = el.getBoundingClientRect().top - was.top;
+    if (Math.abs(shift) >= 1) scrollerOf(el).scrollBy({ top: shift, behavior: "instant" });
+  }, [dragging]);
   // An answer for the other choice of workspaces, arriving late, is dropped.
   const everywhereNow = useRef(everywhere);
   everywhereNow.current = everywhere;
@@ -817,11 +860,92 @@ export function MyTasks({
     const rule = parseTaskRepeat(task.repeat);
     return rule ? taskRepeatText(rule, t) : "";
   };
-  const taskItem = (task: Task) => {
+  // Moving an entry: the board's cards and the list's rows alike (#864).
+  const mover = (entry: Entry): Mover => {
+    const settlingNow = settling.has(entry.key);
+    if (entry.kind === "task") {
+      const task = entry.task;
+      return {
+        key: entry.key,
+        due: task.due,
+        checked: task.checked || settlingNow,
+        busy: busy === entry.key,
+        movable: true,
+        onMove: (due) => void change(task, { due }),
+      };
+    }
+    const record = entry.record;
+    return {
+      key: entry.key,
+      due: record.due,
+      checked: record.done || settlingNow,
+      busy: busy === entry.key,
+      // Only with a due date property to write and a version to write it with.
+      movable: !!record.dueField && record.version !== undefined,
+      onMove: (due) => void moveRecord(record, due),
+    };
+  };
+  const endDrag = () => {
+    dragged.current = null;
+    setDragging(null);
+    setOver(null);
+  };
+  // A row of the list (#864): dragged with a mouse or a pen – not on phones,
+  // where it would fight the scrolling (as on the board).
+  const rowDrag = (m: Mover) => {
+    const draggable = !phone && canDrag(m);
+    return {
+      draggable: draggable || undefined,
+      className: dragging === m.key ? "dragging" : undefined,
+      onDragStart: draggable
+        ? (e: React.DragEvent<HTMLLIElement>) => {
+            dragged.current = m.key;
+            e.dataTransfer.setData(TASK_DRAG_TYPE, m.key);
+            e.dataTransfer.effectAllowed = "move";
+            // After the drag has begun: changing the page in dragstart can end it at once.
+            requestAnimationFrame(() => {
+              if (dragged.current !== m.key) return;
+              keepAnchor(m.key);
+              setDragging(m.key);
+            });
+          }
+        : undefined,
+      onDragEnd: draggable
+        ? () => {
+            // Let go outside a group: the row stays where it was on the screen.
+            if (dragged.current) keepAnchor(dragged.current);
+            endDrag();
+          }
+        : undefined,
+    };
+  };
+  // The handle (hover, mouse and pen only) and "Verschieben nach …" of a row.
+  const rowTools = (m: Mover, title: string) => (
+    <>
+      {!phone && canDrag(m) && (
+        <span className="my-task-handle" aria-hidden="true" title={t("Ziehen, um das Datum zu ändern", "Drag to change the date")}>
+          <DotsSixVertical size={14} weight="bold" />
+        </span>
+      )}
+      {m.movable && !m.checked && (
+        <MoveToButton title={title} className="my-task-move" disabled={m.busy} expanded={move.openKey === m.key} onOpen={(button) => move.open(m, button)} />
+      )}
+    </>
+  );
+  // `m`: in the list's due groups (not in "Aus anderen Arbeitsbereichen").
+  const taskItem = (task: Task, m?: Mover) => {
     const key = taskKey(task);
     const checked = task.checked || settling.has(key);
+    const drag = m && rowDrag(m);
     return (
-      <li key={`${key}:${task.text}`} data-task-key={key} className={checked ? "checked" : ""}>
+      <li
+        key={`${key}:${task.text}`}
+        data-task-key={key}
+        className={[checked && "checked", drag?.className].filter(Boolean).join(" ")}
+        draggable={drag?.draggable}
+        onDragStart={drag?.onDragStart}
+        onDragEnd={drag?.onDragEnd}
+      >
         <input
           type="checkbox"
           aria-label={`${task.text} erledigt`}
@@ -893,12 +1017,13 @@ export function MyTasks({
             <X size={13} />
           </button>
         )}
+        {m && rowTools(m, task.text || t("Ohne Text", "No text"))}
       </li>
     );
   };
   const item = (entry: Entry) =>
     entry.kind === "task" ? (
-      taskItem(entry.task)
+      taskItem(entry.task, mover(entry))
     ) : (
       <RecordRow
         key={entry.key}
@@ -911,45 +1036,66 @@ export function MyTasks({
         onOpen={() => onOpen(entry.record.pageId, entry.record.rowId)}
         workspace={workspaceLabel(entry.record.workspaceId)}
         properties={recordProperties(entry.record)}
-      />
+        row={rowDrag(mover(entry))}
+      >
+        {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"))}
+      </RecordRow>
     );
   // The same entries as cards of the board (#564).
   const card = (entry: Entry): BoardCard => {
-    const settlingNow = settling.has(entry.key);
     if (entry.kind === "task") {
       const task = entry.task;
       return {
-        key: entry.key,
+        ...mover(entry),
         title: task.text,
-        checked: task.checked || settlingNow,
-        due: task.due,
-        busy: busy === entry.key,
         source: { title: task.title, icon: task.icon },
         workspace: workspaceLabel(task.workspaceId),
         people: [],
-        movable: true,
         onOpen: () => onOpen(task.pageId, task.rowId),
         onToggle: (checked) => void change(task, { checked }),
-        onMove: (due) => void change(task, { due }),
       };
     }
     const record = entry.record;
     return {
-      key: entry.key,
+      ...mover(entry),
       title: record.title || t("Ohne Titel", "Untitled"),
-      checked: record.done || settlingNow,
-      due: record.due,
-      busy: busy === entry.key,
       source: { title: record.database, icon: record.icon },
       workspace: workspaceLabel(record.workspaceId),
       people: record.people,
       properties: recordProperties(record),
-      // Only with a due date property to write and a version to write it with.
-      movable: !!record.dueField && record.version !== undefined,
       onOpen: () => onOpen(record.pageId, record.rowId),
       onToggle: (checked) => void tick(record, checked),
-      onMove: (due) => void moveRecord(record, due),
     };
+  };
+
+  // The dragged row (#864).
+  const draggedMover = () => {
+    const entry = dragged.current ? entries.find((e) => e.key === dragged.current) : undefined;
+    return entry && mover(entry);
+  };
+  const dropOn = (name: string) => (e: React.DragEvent) => {
+    e.preventDefault();
+    const key = e.dataTransfer.getData(TASK_DRAG_TYPE) || dragged.current;
+    const entry = entries.find((x) => x.key === key);
+    // The row is drawn anew in its new group: "dragend" then fires on the
+    // old, detached element and never reaches React, so the drag ends here
+    // (as on the board, #822).
+    anchor.current = null;
+    endDrag();
+    if (!entry) return;
+    const m = mover(entry);
+    const due = canDrag({ ...m, busy: false }) ? dropDue(name, m.due, day) : undefined;
+    if (due !== undefined) m.onMove(due);
+  };
+  // The due groups of the list; while a row is dragged, the empty ones it
+  // can go to as well, as places to drop it.
+  const listGroups = (): [string, Entry[]][] => {
+    const groups = groupByDue(entries);
+    const m = dragging ? draggedMover() : undefined;
+    if (!m) return groups;
+    const order = ["Überfällig", ...DROP_TARGETS, "Erledigt"];
+    const drops = DROP_TARGETS.filter((name) => !groups.some(([g]) => g === name) && takesDrop(name, m.due, day)).map((name): [string, Entry[]] => [name, []]);
+    return [...groups, ...drops].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
   };
 
   // Why the list is empty, in the words of the filters that made it so.
@@ -1234,7 +1380,7 @@ export function MyTasks({
   );
   const propertiesBody = <TaskPropertiesPicker databases={propertyChoices} busy={propsBusy} onChange={(id, fields) => void chooseProperties(id, fields)} />;
   return (
-    <div className={`utility-content my-tasks${layout === "board" ? " my-tasks-wide" : ""}`} ref={list}>
+    <div className={`utility-content my-tasks${layout === "board" ? " my-tasks-wide" : ""}${dragging ? " my-tasks-dragging" : ""}`} ref={list}>
       <div className="utility-title">
         <CheckSquare size={30} />
         <h1>{t("Meine Aufgaben", "My tasks")}</h1>
@@ -1436,15 +1582,39 @@ export function MyTasks({
       ) : layout === "board" ? (
         <MyTasksBoard cards={entries.map(card)} touch={phone} />
       ) : (
-        groupByDue(entries).map(([name, group]) => (
-          <section key={name} className={`my-tasks-group ${name === "Überfällig" ? "overdue" : ""}`}>
-            <h2>
-              {dueGroupName(name, t)} <small>{group.length}</small>
-            </h2>
-            <ul>{group.map(item)}</ul>
-          </section>
-        ))
+        listGroups().map(([name, group]) => {
+          const target = DROP_TARGETS.includes(name as BoardColumn);
+          return (
+            <section
+              key={name}
+              data-group={name}
+              className={`my-tasks-group${name === "Überfällig" ? " overdue" : ""}${over === name ? " over" : ""}${dragging && !target ? " closed" : ""}${group.length ? "" : " drop-only"}`}
+              onDragOver={
+                target && !phone
+                  ? (e) => {
+                      const m = draggedMover();
+                      // Its own group: nothing to reorder (the order is by date).
+                      if (!m || !takesDrop(name, m.due, day)) return;
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = "move";
+                      if (over !== name) setOver(name);
+                    }
+                  : undefined
+              }
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver((o) => (o === name ? null : o));
+              }}
+              onDrop={target && !phone ? dropOn(name) : undefined}
+            >
+              <h2>
+                {dueGroupName(name, t)} {group.length > 0 && <small>{group.length}</small>}
+              </h2>
+              {group.length ? <ul>{group.map(item)}</ul> : <p className="my-tasks-drop-here">{t("Hierher ziehen", "Drop here")}</p>}
+            </section>
+          );
+        })
       )}
+      {move.menu}
       {wantRecords && records?.limited && (
         <p className="muted">{t("Die ersten 500 Einträge – grenze die Suche ein.", "The first 500 records – narrow the search.")}</p>
       )}
@@ -1463,7 +1633,7 @@ export function MyTasks({
               <h3>
                 {w.name} <small>{w.tasks.length}</small>
               </h3>
-              <ul>{w.tasks.map(taskItem)}</ul>
+              <ul>{w.tasks.map((task) => taskItem(task))}</ul>
             </section>
           ))}
         </section>
