@@ -483,6 +483,10 @@ export type Bootstrap = {
     transcriptionMinutes?: number;
     recordingMaxMinutes?: number;
     liveTranscription?: boolean;
+    // The largest file an import takes, in MB (lib/importers/upload.ts,
+    // #855); `importMbFixed`: set for the instance by FLOWPLAN_IMPORT_MAX_MB.
+    importMb?: number;
+    importMbFixed?: boolean;
     // Administrators are not limited: no sources.
     admin?: boolean;
     // Where each comes from (lib/user-limits.ts) and the names of the groups.

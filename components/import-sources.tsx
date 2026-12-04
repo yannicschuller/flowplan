@@ -16,7 +16,8 @@ import dynamic from "next/dynamic";
 import { Cards, FileDoc, NotePencil, UploadSimple } from "@phosphor-icons/react";
 import { storedZip } from "@/lib/stored-zip";
 import { useT } from "./i18n";
-import { sendImport as send, waitForJob, warningText, type JobStep } from "./import-client";
+import { importErrorText, importLimitLine, importTooLargeText, sendImport as send, waitForJob, warningText, type ImportLimit, type JobStep } from "./import-client";
+import { useImportState } from "./import-state";
 import { Select } from "./select";
 import { Switch } from "./settings-ui";
 import { ImportNotion } from "./import-notion";
@@ -77,6 +78,7 @@ export function ImportSources({
   canWrite,
   onRefresh,
   onError,
+  importLimit = null,
 }: {
   workspaceId: string;
   spaces: { id: string; name: string }[];
@@ -86,29 +88,35 @@ export function ImportSources({
   canWrite: boolean;
   onRefresh: () => Promise<unknown> | unknown;
   onError: (message: string) => void;
+  // The largest file an import takes (import-client.ts): a larger one is
+  // refused before it is uploaded (#855).
+  importLimit?: ImportLimit | null;
 }) {
   const t = useT();
-  const [source, setSource] = useState("auto");
+  // What the panel shows lives on when it closes (components/import-state.ts):
+  // an import keeps running, coming back shows where it is.
+  const key = (name: string) => `sources:${workspaceId}:${name}`;
+  const [source, setSource] = useImportState(key("source"), "auto");
   const [ownSpace, setSpace] = useState(spaces[0]?.id || "");
   const space = spaceId ?? ownSpace;
-  const [mode, setMode] = useState<"pages" | "database">("pages");
+  const [mode, setMode] = useImportState<"pages" | "database">(key("mode"), "pages");
   const [anki, setAnki] = useState(false);
   // AFFiNE (#167): documents with exactly one link to them go below the
   // document linking to them – on unless switched off in the preview.
-  const [nestLinked, setNestLinked] = useState(true);
+  const [nestLinked, setNestLinked] = useImportState(key("nestLinked"), true);
   // Obsidian: daily notes into the journal and the templates folder as
   // templates (#668) – on unless switched off; embedded notes as content
   // (#672) – off unless switched on.
-  const [dailyNotes, setDailyNotes] = useState(true);
-  const [templateNotes, setTemplateNotes] = useState(true);
-  const [embedNotes, setEmbedNotes] = useState(false);
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [dailyNotes, setDailyNotes] = useImportState(key("dailyNotes"), true);
+  const [templateNotes, setTemplateNotes] = useImportState(key("templateNotes"), true);
+  const [embedNotes, setEmbedNotes] = useImportState(key("embedNotes"), false);
+  const [file, setFile] = useImportState<File | null>(key("file"), null);
+  const [preview, setPreview] = useImportState<Preview | null>(key("preview"), null);
   // Uploading (share of the file sent) or the server's work (its share
   // done; null while it cannot tell).
   // While a large import is written, the page it is at (#594).
-  const [progress, setProgress] = useState<{ phase: "upload" | "work"; share: number | null; step?: JobStep } | null>(null);
-  const [done, setDone] = useState<{ text: string; report?: Report } | null>(null);
+  const [progress, setProgress] = useImportState<{ phase: "upload" | "work"; share: number | null; step?: JobStep } | null>(key("progress"), null);
+  const [done, setDone] = useImportState<{ text: string; report?: Report } | null>(key("done"), null);
   // "Page 812 of 2000" while a large import is prepared and written (#594).
   const stepText = (step: JobStep, percent: number) =>
     !step.done
@@ -158,6 +166,9 @@ export function ImportSources({
     if (upload) void send(new URLSearchParams({ upload, discard: "1" }), null, () => {}).catch(() => {});
   };
   const choose = async (chosen: File) => {
+    // Too large: said at once, not after uploading it all (#855).
+    const tooLarge = importTooLargeText(t, chosen, importLimit);
+    if (tooLarge) return onError(tooLarge);
     discard(preview?.upload);
     setFile(chosen);
     setPreview(null);
@@ -167,7 +178,7 @@ export function ImportSources({
       setPreview((await request(chosen, true)) as Preview);
     } catch (error) {
       setFile(null);
-      onError((error as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (error as Error).message);
+      onError(importErrorText(t, error, importLimit));
     }
   };
   const start = async () => {
@@ -178,7 +189,7 @@ export function ImportSources({
       setFile(null);
       await finish(result, mode);
     } catch (error) {
-      onError((error as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (error as Error).message);
+      onError(importErrorText(t, error, importLimit));
       // A failed import drops the kept upload on the server: choose again.
       if (preview?.upload) {
         setPreview(null);
@@ -209,7 +220,7 @@ export function ImportSources({
     try {
       await finish((await waitForJob(job, (share) => setProgress({ phase: "work", share }))) as Result, "pages");
     } catch (error) {
-      onError((error as Error).message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : (error as Error).message);
+      onError(importErrorText(t, error, importLimit));
     } finally {
       setProgress(null);
     }
@@ -255,6 +266,7 @@ export function ImportSources({
             "AFFiNE: die Arbeitsbereichsdatei (.affine) mit Ordnern, Sammlungen, Datenbanken, Whiteboards und Journal oder ein Snapshot-Export (ZIP). Anki: ein Stapel (.apkg) oder die Sammlung (.colpkg), jeder oberste Stapel wird eine Lernkarten-Datenbank. BookStack (API): direkt aus BookStack mit Adresse und API-Token, Regale, Bücher und Kapitel werden zu Seiten. Confluence: Bereichsexport als HTML oder XML (ZIP). Evernote: Notizbuch als ENEX-Datei (mehrere als ZIP). Google Docs: Google-Takeout-ZIP oder einzelne Dokumente als HTML oder Word. GoodNotes: Notizbücher als PDF (mehrere auf einmal oder als ZIP), jedes wird ein Notizbuch. Microsoft Word: ein Dokument (.docx) oder mehrere als ZIP, Ordner werden zu Seiten. Notion (API): direkt aus Notion mit einem Integrations-Token, ohne Exportdatei. Obsidian: der Tresor als ZIP. Seitenbaum, Bilder, Anhänge, Links zwischen Seiten, Hinweisboxen, Aufgaben und Tags werden übernommen. Vor dem Import siehst du, was übernommen wird; danach listet ein Importbericht, was nicht oder nur angenähert übernommen wurde.",
             "AFFiNE: the workspace file (.affine) with folders, collections, databases, whiteboards and journal, or a snapshot export (ZIP). Anki: a deck (.apkg) or the collection (.colpkg), every top-level deck becomes a flashcard database. BookStack (API): straight from BookStack with its address and an API token, shelves, books and chapters become pages. Confluence: space export as HTML or XML (ZIP). Evernote: notebook as an ENEX file (several as a ZIP). Google Docs: a Google Takeout ZIP or single documents as HTML or Word. GoodNotes: notebooks as PDF (several at once or as a ZIP), each becomes a notebook. Microsoft Word: one document (.docx) or several as a ZIP, folders become pages. Notion (API): straight from Notion with an integration token, without an export file. Obsidian: the vault as a ZIP. The page tree, images, attachments, links between pages, callouts, tasks and tags come along. Before the import you see what will be imported; afterwards an import report lists what was not or only approximately carried over.",
           )}
+          {importLimit && <> {importLimitLine(t, importLimit)}</>}
         </small>
       </div>
       <div className="ws-form ws-form-inline">

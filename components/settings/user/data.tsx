@@ -15,6 +15,8 @@ import { showToast } from "../../toast";
 import { Select } from "../../select";
 import { SpaceExportDialog } from "../../space-export";
 import { ImportSources } from "../../import-sources";
+import { importErrorText, importLimitLine, importLimitOf, importTooLargeText, importZipFile, type ImportProgress } from "../../import-client";
+import { useImportState } from "../../import-state";
 import { CONTROL, SettingGroup, SettingRow } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { MarketplaceLink, TemplateFileButton } from "../../marketplace";
@@ -70,7 +72,12 @@ export default function DataSection() {
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [spaceExport, setSpaceExport] = useState(false);
   const [trackerBusy, setTrackerBusy] = useState(false);
-  const [zipBusy, setZipBusy] = useState(false);
+  // The ZIP import's progress and outcome outlive the section (#855,
+  // components/import-state.ts): it runs on while another one is open.
+  const [zipProgress, setZipProgress] = useImportState<ImportProgress | null>(`zip:${boot.workspace.id}:progress`, null);
+  const [zipResult, setZipResult] = useImportState<Result>(`zip:${boot.workspace.id}:result`, null);
+  const zipBusy = !!zipProgress;
+  const importLimit = importLimitOf(boot.myLimits);
   const [importSpace, setImportSpace] = useState("");
   const [results, setResults] = useState<Record<string, Result>>({});
   // Link rules, faces or a theme of a restored archive that did not pass
@@ -101,10 +108,10 @@ export default function DataSection() {
         </SettingRow>
         <SettingRow
           label={t("Notion, AppFlowy oder Markdown-Export (ZIP)", "Notion, AppFlowy or Markdown export (ZIP)")}
-          description={t(
+          description={`${t(
             "Markdown wird zu Seiten, CSV zu Datenbanken, Excalidraw- und draw.io-Zeichnungen zu Whiteboards, Ordner zu Unterseiten. Bilder und Dateien, auf die Markdown verweist, werden hochgeladen; Datensatzseiten aus Notion werden den Einträgen zugeordnet. Notions HTML-Export (Exportieren → HTML) behält auch Toggles, Callouts und Farben sowie die Eigenschaftstypen; Verknüpfungen zwischen Datenbanken des Exports bleiben erhalten, Formeln und Rollups kommen als Werte. Was nicht übernommen werden kann, listet ein Importbericht. So groß wie die größte Datei beim Hochladen (100 bis 1024 MB), 10.000 Seiten (vom Betreiber einstellbar) und 5.000 Einträge je Tabelle.",
             "Markdown becomes pages, CSV databases, Excalidraw and draw.io drawings whiteboards, folders sub-pages. Images and files referenced in Markdown are uploaded; Notion record pages are matched to their records. Notion's HTML export (Export → HTML) also keeps toggles, callouts and colours as well as the property types; relations between databases of the export are kept, formulas and rollups come as values. What cannot be carried over is listed in an import report. As large as the largest upload (100 to 1024 MB), 10,000 pages (adjustable by the operator) and 5,000 records per table.",
-          )}
+          )} ${importLimitLine(t, importLimit)}`.trim()}
         >
           <Stack>
             <FileButton
@@ -117,17 +124,14 @@ export default function DataSection() {
               onFiles={async ([file], input) => {
                 input.value = "";
                 if (needsConnection()) return;
-                setZipBusy(true);
-                report("zip", null);
+                // Too large: said at once, not after uploading it all (#855).
+                const tooLarge = importTooLargeText(t, file, importLimit);
+                if (tooLarge) return setZipResult({ tone: "error", text: tooLarge });
+                setZipResult(null);
+                setZipProgress({ phase: "upload", share: 0 });
                 try {
-                  const body = new FormData();
-                  body.set("workspaceId", boot.workspace.id);
-                  body.set("spaceId", target);
-                  body.set("file", file);
-                  const response = await fetch("/api/import/zip", { method: "POST", body });
-                  const result = await response.json();
-                  if (!response.ok) throw new Error(serverMessage(result.error) || t("Import fehlgeschlagen.", "Import failed."));
-                  report("zip", {
+                  const result = await importZipFile({ workspaceId: boot.workspace.id, spaceId: target, file }, setZipProgress);
+                  setZipResult({
                     tone: "ok",
                     text: t(`${result.pages} Seiten, ${result.rows} Einträge und ${result.files} Dateien importiert.`, `${result.pages} pages, ${result.rows} records and ${result.files} files imported.`),
                     // What was not carried over: the import report (lib/importers/report.ts).
@@ -137,16 +141,26 @@ export default function DataSection() {
                   });
                   await onRefresh();
                 } catch (e) {
-                  fail("zip")(e);
+                  setZipResult({ tone: "error", text: importErrorText(t, e, importLimit) });
                 } finally {
-                  setZipBusy(false);
+                  setZipProgress(null);
                 }
               }}
             />
-            <Outcome result={results.zip} />
+            {zipProgress && (
+              <div className="import-sources-progress" role="status">
+                <progress max={1} value={zipProgress.share ?? undefined} />
+                <span>
+                  {zipProgress.phase === "upload"
+                    ? t(`Hochladen … ${Math.round((zipProgress.share || 0) * 100)} %`, `Uploading … ${Math.round((zipProgress.share || 0) * 100)} %`)
+                    : t("Wird verarbeitet …", "Processing …")}
+                </span>
+              </div>
+            )}
+            <Outcome result={zipResult} />
           </Stack>
         </SettingRow>
-        <ImportSources workspaceId={boot.workspace.id} spaces={boot.spaces} spaceId={target} canWrite={canWrite} onRefresh={onRefresh} onError={onError} />
+        <ImportSources workspaceId={boot.workspace.id} spaces={boot.spaces} spaceId={target} canWrite={canWrite} onRefresh={onRefresh} onError={onError} importLimit={importLimit} />
         <SettingRow
           label={t("Jira oder Trello", "Jira or Trello")}
           description={t(
