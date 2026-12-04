@@ -48,9 +48,9 @@ import {
 import { anchoredLinks, descendants, groupRange, summaryRanges, timelineOutline, type OutlineLine } from "@/lib/timeline-tree";
 import { barColor, timelineColorField, timelineGroupField, timelineGroups } from "@/lib/timeline-groups";
 import type { Field, Row, View } from "@/lib/types";
-import { dragCursor } from "./pointer-drag";
+import { dragCursor, startPointerDrag } from "./pointer-drag";
 import { glide, layoutPosition, motionAllowed, prefersReducedMotion, type Point } from "@/lib/motion";
-import { dataRange, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, type SavedRange } from "@/lib/timeline-scale";
+import { dataRange, dayAt, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, scheduleSpan, type SavedRange } from "@/lib/timeline-scale";
 import {
   barPlacement,
   BarText,
@@ -94,6 +94,11 @@ type Linking = { from: string; pointer: number; x1: number; y1: number; x2: numb
 // (different from the lines when one of them is hidden in a collapsed
 // parent or group).
 type LineLink = { key: string; from: string; to: string; conflict: boolean; critical: boolean; real: { from: string; to: string } };
+// A record without a valid period being scheduled by pointer (#869): the
+// period it would get and the line its ghost bar shows on (the lane under
+// the pointer). `hint`: only the slot under a hovering mouse in the
+// record's own empty lane; `saving`: dropped, until the bar arrives.
+type Placing = { row: Row; line: string; range: Range; hint?: boolean; saving?: boolean };
 const parentId = (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []).find((v): v is string => typeof v === "string");
 export default function DatabaseTimeline({
   pageId,
@@ -110,12 +115,15 @@ export default function DatabaseTimeline({
   onSchema,
   valueText,
   titleText,
+  readOnlyFields,
 }: {
   // A property's value and a record's title as text (lib/cell-label.ts):
   // people by name, related records by title – the timeline itself has no
   // members or related records.
   valueText?: (row: Row, field: Field) => string;
   titleText?: (row: Row) => string;
+  // Properties this person may not change (field-level permissions, #488).
+  readOnlyFields?: string[];
   // Changes properties and this view together (absent where properties
   // cannot be changed, e.g. in linked views).
   onSchema?: (fields: Field[], patch: Partial<View>) => Promise<unknown>;
@@ -163,6 +171,12 @@ export default function DatabaseTimeline({
   // A dropped bar (and the successors moving with it) stays where it was
   // let go until the saved dates arrive, instead of jumping back first.
   const [landing, setLanding] = useState<Drag | null>(null);
+  const [placing, setPlacing] = useState<Placing | null>(null);
+  // Stops the pointer gesture scheduling a record (#869) on unmount.
+  const placeStop = useRef<(() => void) | null>(null),
+    placeActive = useRef(false),
+    // The kind of pointer of the last press in an empty lane (its click).
+    lanePointer = useRef("");
   const grid = useRef<HTMLDivElement>(null);
   // Arrows of links that appear after the first render draw in once.
   const knownArrows = useRef<Map<string, number> | null>(null);
@@ -181,6 +195,11 @@ export default function DatabaseTimeline({
     { start, end, invalidEnd } = scheduleFields(fields, view),
     canEdit = editable && !!start && !invalidEnd,
     today = dateDay(todayKey())!;
+  // A record without a valid period gets one by pointer (#869) with the
+  // rights its bar would need: the record's and both date properties'.
+  const locked = new Set(readOnlyFields || []);
+  const placeable = (row: Row) =>
+    canEdit && row.role !== "viewer" && !locked.has(start?.id || "") && !(end && locked.has(end.id)) && !rowRange(row, start, end);
   // The grid spans the saved range, all records or today's period and the
   // records; the zoom is continuous (components/timeline-frame.tsx, #390).
   const frame = useTimelineFrame({
@@ -208,6 +227,12 @@ export default function DatabaseTimeline({
         : t("Balken verschieben oder über das Kalendersymbol planen. Alt + Pfeiltaste verschiebt um einen Tag. Für längere Zeiträume in den Ansichtseinstellungen ein separates Enddatumsfeld auswählen.", "Move bars or plan via the calendar icon. Alt + arrow key moves by one day. For longer periods choose a separate end date field in the view settings.")
       : t("Einträge öffnen oder den angezeigten Zeitraum ändern.", "Open records or change the period shown."),
     canEdit ? t("Auf Touchscreens einen Balken kurz halten, dann ziehen.", "On touch screens, hold a bar briefly, then drag it.") : "",
+    canEdit
+      ? t(
+          "Einträge ohne Zeitraum mit der Maus an ihrem Titel auf die Timeline ziehen oder in ihrer leeren Zeile aufziehen.",
+          "Drag records without a period by their title onto the timeline with the mouse, or draw them in their empty row.",
+        )
+      : "",
     t("Strg/⌘ + Mausrad oder zwei Finger zoomen; T springt zu heute, F passt ein.", "Ctrl/⌘ + mouse wheel or two fingers zoom; T jumps to today, F fits."),
     t("Vorhandene Uhrzeiten bleiben erhalten.", "Existing times are kept."),
   ]
@@ -314,6 +339,7 @@ export default function DatabaseTimeline({
   // The days marked in the axis: the bar dragged, else the one under the
   // pointer or with the keyboard focus (#395).
   const highlight = (() => {
+    if (placing) return placing.range;
     if (shownDrag) return rangeOf(shownDrag.row.id);
     const id = hoverLine ?? keyLine;
     if (!id) return null;
@@ -700,6 +726,142 @@ export default function DatabaseTimeline({
       setBusy(false);
     }
   }
+  // Scheduling a record without a valid period by pointer (#869). The
+  // gestures read the grid as it is when the pointer moves (the window
+  // grows and the zoom changes while scrolling).
+  const placeGrid = useRef({ period, ranged: !!end });
+  useLayoutEffect(() => {
+    placeGrid.current = { period, ranged: !!end };
+  });
+  useEffect(() => () => placeStop.current?.(), []);
+  // The day under the pointer in a line's lane – none over the title
+  // column (it covers the lanes scrolled below it) or beside the timeline.
+  function laneAt(x: number, y: number, only?: string) {
+    const root = grid.current,
+      view = root?.parentElement?.getBoundingClientRect();
+    if (!root || !view || x < view.left || x > view.right || y < view.top || y > view.bottom) return null;
+    const { period } = placeGrid.current;
+    for (const entry of root.querySelectorAll<HTMLElement>(":scope > .timeline-entry[data-line-id]")) {
+      const line = entry.dataset.lineId!;
+      if (only && line !== only) continue;
+      const box = entry.getBoundingClientRect();
+      if (!only && (y < box.top || y >= box.bottom)) continue;
+      const label = entry.querySelector(":scope > .timeline-entry-label")?.getBoundingClientRect(),
+        lane = entry.querySelector(":scope > .timeline-lane")?.getBoundingClientRect();
+      if (!lane || (label && x < label.right) || x < lane.left || x >= lane.right) return null;
+      const day = Math.floor(dayAt(period.start, 0, x - lane.left, period.dayWidth));
+      return { line, day: Math.min(period.end - 1, Math.max(period.start, day)) };
+    }
+    return null;
+  }
+  // The same command as the date dialog (row.schedule, "set"): undo,
+  // record permissions and the shift mode as for every timeline edit.
+  async function place(target: Placing, schemaVersion: number) {
+    setPlacing({ ...target, hint: false, saving: true });
+    try {
+      await apply(target.row, schemaVersion, {
+        operation: "set",
+        start: dayKey(target.range.start),
+        end: end ? dayKey(target.range.end) : "",
+      });
+    } finally {
+      setPlacing(null);
+    }
+  }
+  // Mouse or pen only: by touch the title scrolls the timeline, and the
+  // date dialog stays the way to schedule.
+  function startPlacing(
+    event: ReactPointerEvent<HTMLElement>,
+    row: Row,
+    at: (x: number, y: number) => Placing | null,
+    source?: HTMLElement | null,
+  ) {
+    if (!placeable(row) || busy || event.pointerType === "touch" || placeActive.current) return;
+    placeStop.current?.();
+    const schemaVersion = version;
+    let target: Placing | null = null;
+    const done = () => {
+      placeStop.current = null;
+      placeActive.current = false;
+    };
+    placeStop.current = startPointerDrag(event, {
+      touch: "none",
+      source,
+      onStart: () => {
+        placeActive.current = true;
+        setError("");
+        setHoverLine(null);
+      },
+      onMove: (point) => {
+        target = at(point.x, point.y);
+        setPlacing(target);
+      },
+      onDrop: (point) => {
+        done();
+        target = at(point.x, point.y);
+        if (target) void place(target, schemaVersion);
+        else setPlacing(null);
+      },
+      onCancel: () => {
+        done();
+        setPlacing(null);
+      },
+    });
+  }
+  // A title in the outline dragged onto any lane: the record gets the slot
+  // under the pointer (the lane only says where the ghost shows).
+  function dragFromOutline(event: ReactPointerEvent<HTMLElement>, row: Row) {
+    startPlacing(
+      event,
+      row,
+      (x, y) => {
+        const hit = laneAt(x, y);
+        if (!hit) return null;
+        const { period, ranged } = placeGrid.current;
+        return { row, line: hit.line, range: scheduleSpan(hit.day, hit.day, period.dayWidth, ranged) };
+      },
+      // The title fades in place while it is dragged.
+      event.currentTarget,
+    );
+  }
+  // Its own empty lane: pressed and drawn from slot to slot.
+  function drawInLane(event: ReactPointerEvent<HTMLElement>, row: Row, line: string) {
+    lanePointer.current = event.pointerType;
+    if (event.target !== event.currentTarget || event.button !== 0) return;
+    const y = event.clientY,
+      anchor = laneAt(event.clientX, y, line);
+    if (!anchor) return;
+    startPlacing(event, row, (x) => {
+      const hit = laneAt(x, y, line);
+      const { period, ranged } = placeGrid.current;
+      return hit ? { row, line, range: scheduleSpan(anchor.day, hit.day, period.dayWidth, ranged) } : null;
+    });
+  }
+  // A hovering mouse shows the slot a click would set.
+  function hintInLane(event: ReactPointerEvent<HTMLElement>, row: Row, line: string) {
+    if (placeActive.current || event.buttons || event.pointerType === "touch") return;
+    const hit = event.target === event.currentTarget && placeable(row) && !busy ? laneAt(event.clientX, event.clientY, line) : null;
+    const { period, ranged } = placeGrid.current;
+    const range = hit && scheduleSpan(hit.day, hit.day, period.dayWidth, ranged);
+    setPlacing((p) =>
+      p && !p.hint
+        ? p
+        : !range
+          ? null
+          : p?.line === line && p.range.start === range.start && p.range.end === range.end
+            ? p
+            : { row, line, range, hint: true },
+    );
+  }
+  // A click (no drag) in its own empty lane: one slot.
+  function clickInLane(event: React.MouseEvent<HTMLElement>, row: Row, line: string) {
+    if (event.target !== event.currentTarget || lanePointer.current === "touch" || !placeable(row) || busy || placeActive.current) return;
+    const hit = laneAt(event.clientX, event.clientY, line);
+    if (!hit) return;
+    const { period, ranged } = placeGrid.current;
+    setError("");
+    void place({ row, line, range: scheduleSpan(hit.day, hit.day, period.dayWidth, ranged) }, version);
+  }
   function edit(row: Row) {
     setError("");
     setDraft({
@@ -717,6 +879,24 @@ export default function DatabaseTimeline({
   }
   // Links that a longer way already implies (a hint in the settings).
   const redundant = settingsOpen && dependencyField ? redundantLinks(timelineDependencies(rows, dependencyField, start, end, dependencyType).links, 20) : [];
+  // The ghost bar of a record being scheduled (#869), snapped to the grid
+  // in the lane under the pointer.
+  function ghost(line: string) {
+    if (placing?.line !== line) return null;
+    const box = barPlacement(placing.range, false, period, true).box;
+    if (!box) return null;
+    return (
+      <span
+        className={`timeline-ghost${placing.hint ? " is-hint" : ""}`}
+        aria-hidden="true"
+        data-start={dayKey(placing.range.start)}
+        data-end={dayKey(placing.range.end)}
+        style={{ left: box.left, width: box.width }}
+      >
+        {!placing.hint && <span className="timeline-ghost-text">{title(placing.row)}</span>}
+      </span>
+    );
+  }
   // A row's bar, its summary bar (parents, #394) or a group's.
   function lane(line: OutlineLine, row: Row | null) {
     const id = line.id;
@@ -740,6 +920,7 @@ export default function DatabaseTimeline({
       return (
         <div className="timeline-lane">
           {todayLine}
+          {ghost(id)}
           {baseline && (
             <span
               className="timeline-baseline"
@@ -772,7 +953,13 @@ export default function DatabaseTimeline({
         </div>
       );
     }
-    if (!row || !effective) return <div className="timeline-lane">{todayLine}</div>;
+    if (!row || !effective)
+      return (
+        <div className="timeline-lane">
+          {todayLine}
+          {ghost(id)}
+        </div>
+      );
     // While an edge of this bar is dragged it stays a bar with its
     // handles, also at one day (otherwise a milestone) or below the
     // handles' minimum width: the handle under the pointer must not go
@@ -803,9 +990,18 @@ export default function DatabaseTimeline({
         ? lineLinks.filter((l) => l.to === id && l.real.to === row.id && l.real.from === l.from && (hoverLink === l.key || keyLine === id))
         : [];
     const toStart = dependencyType === "fs" || dependencyType === "ss";
+    // No valid period: the empty lane takes a press-drag or a click (#869).
+    const open = !range && placeable(row);
     return (
-      <div className="timeline-lane">
+      <div
+        className={`timeline-lane${open ? " is-open" : ""}`}
+        onPointerDown={open ? (event) => drawInLane(event, row, id) : undefined}
+        onPointerMove={open ? (event) => hintInLane(event, row, id) : undefined}
+        onPointerLeave={open ? () => setPlacing((p) => (p?.hint ? null : p)) : undefined}
+        onClick={open ? (event) => clickInLane(event, row, id) : undefined}
+      >
         {todayLine}
+        {ghost(id)}
         {bar ? (
           <div
             className={`timeline-range${preview.changed.has(row.id) || drag?.row.id === row.id ? " is-dragging" : ""}${critical.has(row.id) ? " critical" : ""}${color ? ` colored opt-${color}` : ""}${linkHover ? " link-hover" : ""}${linking && linking.from !== row.id ? " link-target" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
@@ -889,7 +1085,13 @@ export default function DatabaseTimeline({
         ) : range ? (
           <OffscreenChip frame={frame} tag={LOCALE_TAG} range={range} label={t("Zum Zeitraum springen", "Jump to the period")} text={t("Zum Zeitraum springen", "Jump to the period")} />
         ) : (
-          <button className="timeline-unscheduled" disabled={!canEdit} onClick={() => edit(row)}>
+          <button
+            className="timeline-unscheduled"
+            disabled={!canEdit}
+            aria-description={open ? t("oder die Zeile auf die Timeline ziehen", "or drag the row onto the timeline") : undefined}
+            title={open ? t("Zeitraum wählen – oder die Zeile auf die Timeline ziehen", "Choose a period – or drag the row onto the timeline") : undefined}
+            onClick={() => edit(row)}
+          >
             {t("Ohne gültigen Zeitraum", "Without a valid period")}
           </button>
         )}
@@ -948,8 +1150,10 @@ export default function DatabaseTimeline({
       <div className={`timeline-entry-label${outlined ? " timeline-outline" : ""}`} style={outlined ? indent : undefined}>
         {outlined && (toggle || <span className="timeline-outline-spacer" aria-hidden="true" />)}
         <button
-          className="timeline-name"
+          className={`timeline-name${placeable(r) ? " is-placeable" : ""}`}
           onClick={() => onOpen(r.id)}
+          // Without a valid period: dragged onto the timeline (#869).
+          onPointerDown={placeable(r) ? (event) => dragFromOutline(event, r) : undefined}
           title={name}
           onPointerEnter={() => setHoverLine(line.id)}
           onPointerLeave={() => setHoverLine((h) => (h === line.id ? null : h))}

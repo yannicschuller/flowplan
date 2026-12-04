@@ -270,6 +270,28 @@ export function axisSegments(window: DayRange, dayWidth: number, from: number, t
   const [top, bottom] = axisUnits(dayWidth);
   return { top: unitSegments(top, window, from, to), bottom: unitSegments(bottom, window, from, to) };
 }
+// Scheduling a record without dates by pointer (#869): the slot under the
+// pointer is one unit of the axis's lower row – a day from 24 px a day
+// (the day, week, two-week and month scales), else the week, month or
+// quarter the grid shows –, its last day included.
+export function scheduleSlot(day: number, dayWidth: number): DayRange {
+  const unit = axisUnits(dayWidth)[1],
+    from = unitStart(clampDay(Math.floor(day)), unit);
+  return { start: Math.max(FIRST_DAY, from), end: Math.min(LAST_END - 1, unitNext(from, unit) - 1) };
+}
+// The period a gesture sets: from the slot it began on (`anchor`, the drop
+// slot itself for a record dropped from the outline) to the slot under the
+// pointer, whichever way it went. Without an end property only the start
+// counts: the slot under the pointer, one day.
+export function scheduleSpan(anchor: number, day: number, dayWidth: number, ranged: boolean): DayRange {
+  if (!ranged) {
+    const at = scheduleSlot(day, dayWidth).start;
+    return { start: at, end: at };
+  }
+  const a = scheduleSlot(Math.min(anchor, day), dayWidth),
+    b = scheduleSlot(Math.max(anchor, day), dayWidth);
+  return { start: a.start, end: b.end };
+}
 // A top label stays readable while its segment is scrolled half away: it
 // sits at the left edge of the visible part, but inside its segment.
 export function stickyLabelLeft(segmentLeft: number, segmentRight: number, visibleLeft: number, labelWidth: number) {
