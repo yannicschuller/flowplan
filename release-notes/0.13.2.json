@@ -100,6 +100,13 @@
       "issues": [
         867
       ]
+    },
+    {
+      "de": "Tabellen: Mit klassischen Scrollleisten (Windows, Linux) springt eine durchsuchte oder gefilterte Tabelle nicht mehr, wenn du mit der Maus über die Einträge fährst – die Seite hält den Platz ihrer Scrollleiste jetzt immer frei.",
+      "en": "Tables: with classic scrollbars (Windows, Linux), a searched or filtered table no longer jumps when you move the mouse over its records – the page now always keeps the room of its scrollbar.",
+      "issues": [
+        870
+      ]
     }
   ]
 }
