@@ -198,13 +198,21 @@ test("over a table that still scrolls to the right the swipe scrolls the table, 
   await expect.poll(async () => (await told(page)).forward.at(-1)).toBe(true);
   const scroller = page.locator(".data-table-scroll");
   expect(await scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 1 && el.scrollLeft === 0)).toBe(true);
-  const row = (await page.locator("tbody tr").nth(1).boundingBox())!;
-  const y = row.y + row.height / 2;
-  // The finger starts on the table, within the right edge …
-  const tableEnd = (await scroller.boundingBox())!;
-  const onTable = Math.round(tableEnd.x + tableEnd.width - 3);
+  // The finger starts on the table, within the right edge … – measured
+  // once the page has settled after "back": until then the point can lie
+  // beside the table (elementFromPoint gave <html>, flaky with and
+  // without #868–#870).
+  const spot = async () => {
+    const row = (await page.locator("tbody tr").nth(1).boundingBox())!;
+    const tableEnd = (await scroller.boundingBox())!;
+    const x = Math.round(tableEnd.x + tableEnd.width - 3),
+      y = row.y + row.height / 2;
+    const onTable = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest(".data-table-scroll"), { x, y });
+    return { x, y, onTable };
+  };
+  await expect.poll(async () => (await spot()).onTable).toBe(true);
+  const { x: onTable, y } = await spot();
   expect(onTable).toBeGreaterThanOrEqual(390 - 24);
-  expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest(".data-table-scroll"), { x: onTable, y })).toBe(true);
   await swipe(page, onTable, 150, y);
   await expect(page).toHaveURL(new RegExp(`#page=${table}`));
   await expect(page.locator(".forward-swipe-chevron")).toHaveCount(0);
