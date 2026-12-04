@@ -257,6 +257,7 @@ import type {
 import { PageExportDialog } from "./page-export";
 import { queueNotebookImport } from "./notebook/pending-import";
 import { MobileTabBar, guardChromeTouches, useShellDocument, useSoftKeyboard } from "./mobile-tab-bar";
+import { useClassicScrollbars } from "./classic-scrollbars";
 import { HideKeyboardButton } from "./hide-keyboard-button";
 import {
   Modal,
@@ -2809,6 +2810,8 @@ export default function WorkspaceApp({
   useForwardSwipe(mobile);
   // Only the panes scroll, never the document (no rubber band under the bars).
   useShellDocument();
+  // Scrollbars that take room: the page keeps the room of its own (#870).
+  useClassicScrollbars();
   // Another page – or another place of the app – starts at its top (#224,
   // #262); back and forward bring a place back where it was left in that
   // step (lib/pane-scroll.ts). The pane keeps its position across renders:

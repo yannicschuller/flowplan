@@ -1255,6 +1255,27 @@ kbd,
      document behind it (see html.shell-document). */
   overscroll-behavior: contain;
 }
+/* Where scrollbars take room (Windows, Linux; html.classic-scrollbars,
+   components/classic-scrollbars.ts), the page keeps the room of its
+   vertical scrollbar whether it scrolls or not (#870). Otherwise, when a
+   page only just fits – a table searched or filtered down to a few rows –
+   that scrollbar and the table's own horizontal one depend on each other:
+   Chromium settled them differently after each layout, and moving the
+   pointer over the rows flipped them, so the table jumped. */
+.classic-scrollbars .main-scroll {
+  scrollbar-gutter: stable;
+}
+/* The measurement's probe: always scrolls, never seen. */
+.scrollbar-probe {
+  position: absolute;
+  top: -200px;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  overflow: scroll;
+  visibility: hidden;
+  pointer-events: none;
+}
 /* The workspace scrolls its panes, never the document (useShellDocument in
    components/mobile-tab-bar.tsx sets the class while the workspace shows):
    no document scrolling and no rubber band, which on phones slid the layout
