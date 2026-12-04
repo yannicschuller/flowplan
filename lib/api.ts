@@ -18,6 +18,7 @@ import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "./user-done-strike"
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "./user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "./user-page-open";
 import { setUserFont, userFont } from "./user-font";
+import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserStartScreen, userStartScreen } from "./user-start-screen";
@@ -479,6 +480,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // "Schriftart" (#512, lib/personal-font.ts): this person's typeface,
     // over the workspace's interface font.
     uiFont: await userFont(user.id),
+    // "Textgröße" (#857, lib/text-size-pref.ts): how large this person
+    // reads the text of pages, records and comments.
+    textSize: await userTextSize(user.id),
     // "Symbole unten in der Seitenleiste" (#589, lib/sidebar-tools-pref.ts):
     // the symbols this person hid from the sidebar's bottom row.
     hiddenSidebarTools: await userHiddenSidebarTools(user.id),
@@ -1263,6 +1267,10 @@ async function runCommand(
       // The typeface this person reads Flowplan in (#512, lib/personal-font.ts).
       case "profile.font":
         result = await setUserFont(user, b.font);
+        break;
+      // How large this person reads pages, records and comments (#857, lib/text-size-pref.ts).
+      case "profile.textSize":
+        result = await setUserTextSize(user, b.textSize);
         break;
       // The symbols hidden from the sidebar's bottom row (#589, lib/sidebar-tools-pref.ts).
       case "profile.sidebarTools":

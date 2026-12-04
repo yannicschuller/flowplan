@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 159;
+export const SCHEMA_VERSION = 160;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1772,6 +1772,8 @@ function migrate(d: DatabaseSync) {
   // Schema 159 – building blocks switched off per workspace (#836,
   // lib/workspace-modules.ts): workspaces.modules_off and modules_off_by.
   migrateWorkspaceModules(d);
+  // Schema 160 – "Textgröße" per person (#857, lib/text-size-pref.ts).
+  migrateTextSize(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2108,6 +2110,14 @@ function migratePublicAppearance(d: DatabaseSync) {
 function migrateUpstreamFailures(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS upstream_failures(fingerprint TEXT PRIMARY KEY,kind TEXT NOT NULL DEFAULT 'request',route TEXT NOT NULL,action TEXT NOT NULL DEFAULT '',service TEXT NOT NULL,host TEXT NOT NULL DEFAULT '',status INTEGER NOT NULL DEFAULT 502,message TEXT NOT NULL DEFAULT '',count INTEGER NOT NULL DEFAULT 0,first_seen INTEGER NOT NULL,last_seen INTEGER NOT NULL,slots TEXT NOT NULL DEFAULT '{}');
     CREATE INDEX IF NOT EXISTS upstream_failures_last ON upstream_failures(last_seen);`);
+}
+// Schema 160 – users.text_size (#857, lib/text-size-pref.ts): how large
+// this person reads the text of pages, records and comments (NULL: the
+// default, normal; otherwise small, large or x-large). An older version
+// would ignore it, hence the number.
+function migrateTextSize(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "text_size"))
+    d.exec("ALTER TABLE users ADD COLUMN text_size TEXT");
 }
 // Schema 133 – users.ui_font (#512, lib/personal-font.ts): the typeface
 // this person reads Flowplan in (NULL: the default – the workspace's

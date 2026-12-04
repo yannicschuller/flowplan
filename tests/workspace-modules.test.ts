@@ -84,7 +84,7 @@ const setWorkspace = async (off: string[]) => await act({ action: "workspace.mod
 const W = ws.WORKSPACE_OFF_TEXT;
 
 test("schema 159: the workspace's list and who set it, also in the PostgreSQL schema", async () => {
-  assert.equal(SCHEMA_VERSION, 159);
+  assert.ok(SCHEMA_VERSION >= 159);
   const row = await one<{ modules_off: unknown; modules_off_by: unknown }>("SELECT modules_off,modules_off_by FROM workspaces WHERE id=?", wid);
   assert.deepEqual(row, { modules_off: null, modules_off_by: null });
   const pg = readFileSync("lib/db-driver/postgres-schema.json", "utf8");

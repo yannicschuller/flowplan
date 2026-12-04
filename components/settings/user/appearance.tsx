@@ -9,7 +9,7 @@
 // groups (#292, profile, all devices), the editor's block handles and code blocks
 // and draw.io's theme
 // and interface (this device),
-// "Schriftart" (#512, profile, all devices), "Animationen" (#260, profile, all devices), in the app for iPhone and
+// "Schriftart" (#512, profile, all devices), "Textgröße" (#857, profile, all devices), "Animationen" (#260, profile, all devices), in the app for iPhone and
 // iPad what the swipe from the left edge does (#285, this device), pages at full width (#257,
 // profile, all devices),
 // keyboard shortcuts, the introduction and "Neuigkeiten nach Updates" with
@@ -45,6 +45,8 @@ import { AppearancePreview } from "../previews";
 import { SidebarToolsSettings } from "./sidebar-tools-settings";
 import type { MotionPref } from "@/lib/motion-pref";
 import { motionPref, setMotionPrefLocal, useMotionPref } from "@/lib/motion-pref-client";
+import type { TextSize } from "@/lib/text-size-pref";
+import { setTextSizeLocal, textSizePref, useTextSize } from "@/lib/text-size-pref-client";
 import { fullWidthPages, setFullWidthPagesLocal, useFullWidthPages } from "@/lib/page-width-pref-client";
 import { commentMargin, setCommentMarginLocal, useCommentMargin } from "@/lib/comment-margin-pref-client";
 import { setStrikeDoneTasksLocal, strikeDoneTasks, useStrikeDoneTasks } from "@/lib/done-strike-pref-client";
@@ -158,6 +160,21 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.motion", motion: value });
       } catch (e) {
         setMotionPrefLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Textgröße" (#857, lib/text-size-pref.ts): applies at once, back on failure.
+  const textSize = useTextSize(boot.textSize);
+  const [textSizeStatus, runTextSize] = useSaveState();
+  const chooseTextSize = (value: TextSize) => {
+    const before = textSizePref();
+    setTextSizeLocal(value);
+    void runTextSize(async () => {
+      try {
+        await mutate({ action: "profile.textSize", textSize: value });
+      } catch (e) {
+        setTextSizeLocal(before);
         throw e;
       }
     });
@@ -363,6 +380,30 @@ export default function AppearanceSection() {
         >
           <SaveState status={fontStatus} />
           <PersonalFontSelect boot={boot} onChange={(font) => void runFont(async () => await mutate({ action: "profile.font", font }))} />
+        </SettingRow>
+        <SettingRow
+          anchor="text-size"
+          label={t("Textgröße", "Text size")}
+          description={t(
+            "Wie groß du den Text von Seiten, Einträgen und Kommentaren liest, mit Überschriften und Code. Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Nur für dich: Seiten, die du teilst oder veröffentlichst, sehen andere unverändert. Gilt auf allen Geräten.",
+            "How large you read the text of pages, records and comments, headings and code included. Menus, the sidebar and toolbars stay as they are. Only for you: pages you share or publish look unchanged to others. Applies on all devices.",
+          )}
+        >
+          <SaveState status={textSizeStatus} />
+          <div className="segmented" role="radiogroup" aria-label={t("Textgröße", "Text size")}>
+            {(
+              [
+                ["small", t("Klein", "Small")],
+                ["normal", t("Normal", "Normal")],
+                ["large", t("Groß", "Large")],
+                ["x-large", t("Sehr groß", "Extra large")],
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value} data-active={textSize === value}>
+                <input type="radio" name="text-size" checked={textSize === value} onChange={() => chooseTextSize(value)} /> {label}
+              </label>
+            ))}
+          </div>
         </SettingRow>
         <SettingRow
           anchor="page-icon"

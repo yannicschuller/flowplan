@@ -384,6 +384,9 @@ export type Bootstrap = {
   // "Schriftart" (#512, lib/personal-font.ts): this person's typeface
   // for the interface and text, null: the default.
   uiFont?: import("./personal-font").PersonalFont;
+  // "Textgröße" (#857, lib/text-size-pref.ts): the size of the text of
+  // pages, records and comments for this person.
+  textSize?: import("./text-size-pref").TextSize;
   // "Symbole unten in der Seitenleiste" (#589, lib/sidebar-tools-pref.ts):
   // the symbols this person hid from the sidebar's bottom row.
   hiddenSidebarTools?: import("./sidebar-tools-pref").SidebarToolId[];

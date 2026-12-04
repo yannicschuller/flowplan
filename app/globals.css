@@ -1748,8 +1748,15 @@ kbd,
   background: var(--border);
   margin: 0 5px;
 }
+/* Text size (#857, lib/text-size-pref.ts): the sizes of the text of
+   documents (body, headings, code, captions, also on phones and in
+   records) and of comments are multiplied by --text-scale – set on the
+   root by components/text-size-style.tsx for this person only, absent (1,
+   today's sizes exactly) by default and on shared and published pages.
+   Line heights are relative and follow; em and % sizes inside follow too.
+   Menus, the sidebar and toolbars keep their sizes. */
 .document-editor {
-  font-size: 15px;
+  font-size: calc(15px * var(--text-scale, 1));
   line-height: 1.85;
   outline: none;
   min-height: 230px;
@@ -1759,19 +1766,19 @@ kbd,
   margin: 0 0 12px;
 }
 .document-editor h1 {
-  font-size: 30px;
+  font-size: calc(30px * var(--text-scale, 1));
   margin: 28px 0 12px;
 }
 .document-editor h2 {
-  font-size: 24px;
+  font-size: calc(24px * var(--text-scale, 1));
   margin: 28px 0 12px;
 }
 .document-editor h3 {
-  font-size: 19px;
+  font-size: calc(19px * var(--text-scale, 1));
   margin: 22px 0 8px;
 }
 .document-editor h4 {
-  font-size: 16px;
+  font-size: calc(16px * var(--text-scale, 1));
   margin: 18px 0 6px;
 }
 .document-editor > h2:first-child {
@@ -1855,7 +1862,7 @@ kbd,
   padding: 15px;
   border-radius: 7px;
   overflow: auto;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
 }
 /* Inline code (#241): its own colour so it stands out in running text;
    theme tokens (--code-inline-*) in :root and the dark theme. */
@@ -1899,7 +1906,9 @@ kbd,
   margin: 5px 0;
 }
 .document-editor ul[data-type="taskList"] > li > label {
-  margin: 3px 0 0;
+  /* Centred on the first line, also when the text grows (#857: half of
+     what a 15 px line at 1.85 gains). */
+  margin: calc(3px + (var(--text-scale, 1) - 1) * 13.875px) 0 0;
 }
 /* What reacts to a click shows the pointer (#87): task checkboxes, and links
    and people in the text – inside editable text browsers otherwise keep the
@@ -2401,7 +2410,7 @@ span.task-status-icon[data-status="done"]::after {
 .document-editor figure.block-figure > figcaption,
 .document-editor table > caption,
 .block-caption {
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   line-height: 1.45;
   color: var(--muted);
   text-align: start;
@@ -2997,7 +3006,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   margin-top: 1px;
 }
 .comment p {
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale, 1));
   margin: 6px 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -8571,11 +8580,11 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     margin-bottom: 10px;
   }
   .document-editor {
-    font-size: 16px;
+    font-size: calc(16px * var(--text-scale, 1));
     line-height: 1.85;
   }
   .document-editor h2 {
-    font-size: 23px;
+    font-size: calc(23px * var(--text-scale, 1));
   }
   .editor-toolbar {
     padding: 3px;
@@ -9649,7 +9658,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     font-size: 11px;
   }
   .row-document .document-editor {
-    font-size: 15px;
+    font-size: calc(15px * var(--text-scale, 1));
   }
 }
 /* A page dragged onto the tree (#637, #777): a flat line in the gap above
@@ -11832,7 +11841,7 @@ tr.order-drop-after > td {
   overflow-wrap: anywhere;
 }
 .document-editor .code-block-note {
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   padding: 0 12px 8px;
   margin: 0;
   color: var(--muted);
@@ -13973,6 +13982,15 @@ img.inline-comment-mark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Text size (#857): the text of a comment grows with --text-scale from
+   the size of where it is shown (a card, the margin, a phone's sheet);
+   bold words keep the 12 px .comment strong gives them, scaled. */
+.comment-rich-body {
+  font-size: calc(1em * var(--text-scale, 1));
+}
+.comment .comment-rich-body strong {
+  font-size: calc(12px * var(--text-scale, 1));
+}
 .comment-input code,
 .comment-rich-body code {
   font-family: var(--font-mono);
@@ -14220,7 +14238,7 @@ body:not(.print-view) .row-detail[data-narrow] .row-columns.properties-side .row
   padding: 2px 8px;
   border-left: 3px solid var(--blue);
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--text-scale, 1));
   overflow-wrap: anywhere;
   white-space: pre-line;
 }

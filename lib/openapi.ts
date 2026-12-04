@@ -24,6 +24,7 @@ import { MY_TASK_PROPERTIES_MAX, taskPropertiesSchema } from "./my-task-properti
 import { whiteboardCanvasSchema } from "./whiteboard-canvas-pref";
 import { pageOpenSchema } from "./page-open-pref";
 import { PERSONAL_FONTS, personalFontSchema } from "./personal-font";
+import { textSizeSchema } from "./text-size-pref";
 import { SIDEBAR_TOOL_IDS, hiddenSidebarToolsSchema } from "./sidebar-tools-pref";
 import { notificationSoundSchema } from "./notification-sound";
 import { startScreenSchema } from "./start-screen";
@@ -108,7 +109,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.overview", "space.move",
@@ -521,6 +522,13 @@ export const commandActions: ActionDoc[] = [
     description: `For the caller, in every workspace and on all devices (#512): the face of the interface and of the text of pages, records and comments, over the workspace's interface font; headings, code and pages set in serif or mono keep theirs. One of ${PERSONAL_FONTS.map((f) => "`" + f + "`").join(", ")} (\`system\`: the device's own interface font); null for the default – the workspace's interface font, or Flowplan's own. Published pages and forms are not affected. The bootstrap returns it as \`uiFont\`.`,
     input: z.object({ action: z.literal("profile.font"), font: personalFontSchema }),
     result: z.object({ font: personalFontSchema }),
+  },
+  {
+    action: "profile.textSize",
+    summary: "Choose how large you read pages, records and comments",
+    description: "For the caller, in every workspace and on all devices (#857): the size of the text of pages, records and comments – `small` (90 %), `normal` (the default, unchanged), `large` (112.5 %) or `x-large` (125 %). Headings, code and captions grow alike; menus, the sidebar and toolbars keep their sizes. Shared and published pages look the same to others. The bootstrap returns it as `textSize`.",
+    input: z.object({ action: z.literal("profile.textSize"), textSize: textSizeSchema }),
+    result: z.object({ textSize: textSizeSchema }),
   },
   {
     action: "profile.sidebarTools",
