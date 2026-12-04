@@ -1,4 +1,13 @@
 {
+  "improvements": [
+    {
+      "de": "Transkriptionsgrenzen in der Grenzen-Datei (Grenzen & Aufbewahrung → Export / Import): Minuten im Monat, längste Aufnahme und Live-Transkription – und die Grenzen fürs öffentliche Teilen – setzt du je Tarif und Gruppe in einem Rutsch; „Prüfen“ zeigt jede Änderung.",
+      "en": "Transcription limits in the limits file (Limits & retention → Export / Import): set the minutes a month, the longest recording and live transcription – and the public-sharing limits – per plan and group in one go; “Check” lists every change.",
+      "issues": [
+        817
+      ]
+    }
+  ],
   "fixes": [
     {
       "de": "Besprechungen: Antworten auf Fragen an das Transkript erscheinen formatiert – fett, Listen und Absätze statt Sternchen und Bindestrichen; die Zeitmarken bleiben anklickbar.",

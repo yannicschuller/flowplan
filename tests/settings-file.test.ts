@@ -330,6 +330,25 @@ test("quota and model rules: the file's replace those of its scopes, single acco
   assert.equal((await sftpBackupSettings()).hasPassword, true);
 });
 
+test("the limits section carries the transcription and public-sharing keys (#817, #819)", async () => {
+  const file = { ...header, limits: { version: 1, plans: [{ group: "Transkript", kind: "plan", transcribeMinutes: 900, transcribeMaxMinutes: 90, transcribeLive: "false", publicMinAgeDays: 3, publicDaily: 10 }] } };
+  const check = await importFile(file, true);
+  assert.equal(check.ok, true, JSON.stringify(check.errors));
+  const fields = check.changes.flatMap((c) => (c.section === "limits" && c.change.area === "limits" ? [`${c.change.field} ${c.change.after}`] : [])).sort();
+  assert.deepEqual(fields, ["liveTranscription false", "publicDaily 10", "publicMinAgeDays 3", "recordingMaxMinutes 90", "transcriptionMinutes 900"]);
+  await importFile(file, false);
+  assert.deepEqual(JSON.parse((await one<{ limits: string }>("SELECT limits FROM group_limits WHERE target='dir:Transkript'"))!.limits), { transcriptionMinutes: 900, recordingMaxMinutes: 90, liveTranscription: false, publicMinAgeDays: 3, publicDaily: 10 });
+  // Exported in the limits section, and the round trip has no changes.
+  const exported = await exportFile();
+  const plan = exported.limits.plans.find((p: Json) => p.group === "Transkript");
+  assert.deepEqual(plan, { group: "Transkript", kind: "plan", transcribeMinutes: 900, transcribeMaxMinutes: 90, transcribeLive: false, publicMinAgeDays: 3, publicDaily: 10 });
+  assert.deepEqual((await importFile(exported, true)).changes, []);
+  // A wrong value: its path inside the limits section.
+  const bad = await importFile({ ...header, limits: { version: 1, plans: [{ group: "Transkript", kind: "plan", transcribeMaxMinutes: -1 }] } }, true);
+  assert.deepEqual(bad.errors.map((e) => [e.path, e.code]), [["limits.plans[0].transcribeMaxMinutes", "out_of_range"]]);
+  await run("DELETE FROM group_limits WHERE target='dir:Transkript'");
+});
+
 test("administrators only, never with an API token", async () => {
   await assert.rejects(command(member, { action: "admin.settingsExport" }), (e: { status?: number }) => e.status === 403);
   await assert.rejects(command(member, { action: "admin.settingsImport", file: header, dryRun: true }), (e: { status?: number }) => e.status === 403);

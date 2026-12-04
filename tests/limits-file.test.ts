@@ -425,3 +425,103 @@ test("aiAfterTokens: the limit of the model after the quota, tokens only; export
   const refused = await importFile(cost, true);
   assert.ok(refused.errors.some((e) => e.path === "flowplan.aiQuota.defaultAfterTokens" && e.code === "tokens_need_unit"), JSON.stringify(refused.errors));
 });
+
+test("transcription (#817) and public sharing (#819): per plan and group, null removes, add-ons only when given, validation, round trip", async () => {
+  const rows = async () => Object.fromEntries((await all<{ target: string; limits: string }>("SELECT target,limits FROM group_limits")).map((r) => [r.target, JSON.parse(r.limits)]));
+  const wg = (await one<{ id: string }>("SELECT g.id FROM groups g JOIN workspaces w ON w.id=g.workspace_id WHERE w.name='Agentur' AND g.name='Design'"))!.id;
+  const start = await rows();
+  const file = () => ({
+    version: 1,
+    plans: [
+      // Creem's metadata holds strings: "true"/"false" are read as booleans.
+      { group: "Flowplan Plus", kind: "plan", transcribeMinutes: 600, transcribeMaxMinutes: 60, transcribeLive: "true", publicMinAgeDays: 7, publicDaily: 20 },
+      { group: "Flowplan Pro", kind: "plan", transcribeMinutes: 0, transcribeMaxMinutes: 500, transcribeLive: false },
+      { group: "Flowplan +50 GB", kind: "addon", storageMb: 51200 },
+    ],
+    flowplan: { groups: [{ workspaceGroup: { workspace: "Agentur", group: "Design" }, transcribeMinutes: 120 }] },
+  });
+  // The check lists every change, notes the cap and writes nothing.
+  const dry = await importFile(file(), true);
+  assert.equal(dry.ok, true, JSON.stringify(dry.errors));
+  assert.deepEqual(await rows(), start);
+  assert.deepEqual(dry.notes, [{ path: "plans[1].transcribeMaxMinutes", code: "capped", max: 120, value: "minutes" }]);
+  const fields = dry.changes.map((c) => (c.area === "limits" ? `${c.name} ${c.field} ${c.before} → ${c.after}` : c.area)).sort();
+  assert.deepEqual(fields, [
+    "Agentur · Design transcriptionMinutes null → 120",
+    "Flowplan Plus liveTranscription null → true",
+    "Flowplan Plus publicDaily null → 20",
+    "Flowplan Plus publicMinAgeDays null → 7",
+    "Flowplan Plus recordingMaxMinutes null → 60",
+    "Flowplan Plus transcriptionMinutes null → 600",
+    "Flowplan Pro liveTranscription null → false",
+    "Flowplan Pro recordingMaxMinutes null → 120",
+    "Flowplan Pro transcriptionMinutes null → 0",
+  ]);
+  const audited = async () => Number((await one<{ n: number }>("SELECT COUNT(*) n FROM audit WHERE action='admin.limitsImport'"))!.n);
+  const auditBefore = await audited();
+  const applied = await importFile(file(), false);
+  assert.equal(applied.applied, true);
+  assert.equal((await audited()) - auditBefore, dry.changes.length);
+  const after = await rows();
+  // The other fields of each row are kept; the add-on without the keys is untouched.
+  assert.deepEqual(after["dir:Flowplan Plus"], { ...start["dir:Flowplan Plus"], transcriptionMinutes: 600, recordingMaxMinutes: 60, liveTranscription: true, publicMinAgeDays: 7, publicDaily: 20 });
+  assert.deepEqual(after["dir:Flowplan Pro"], { ...start["dir:Flowplan Pro"], transcriptionMinutes: 0, recordingMaxMinutes: 120, liveTranscription: false });
+  assert.deepEqual(after["dir:Flowplan +50 GB"], start["dir:Flowplan +50 GB"]);
+  assert.deepEqual(after[wg], { transcriptionMinutes: 120 });
+  // Mara (Flowplan Plus) gets the plan's minutes and live transcription.
+  const values = (await userLimitDetails(member.id)).values;
+  assert.deepEqual([values.transcriptionMinutes, values.recordingMaxMinutes, values.liveTranscription, values.publicMinAgeDays, values.publicDaily], [600, 60, true, 7, 20]);
+  // Again: no changes.
+  assert.deepEqual((await importFile(file(), false)).changes, []);
+
+  // The export writes them; its round trip has no changes.
+  const exported = (await command(admin, { action: "admin.limitsExport" })) as Json;
+  const plus = exported.plans.find((p: Json) => p.group === "Flowplan Plus");
+  assert.deepEqual([plus.transcribeMinutes, plus.transcribeMaxMinutes, plus.transcribeLive, plus.publicMinAgeDays, plus.publicDaily], [600, 60, true, 7, 20]);
+  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Pro").transcribeLive, false);
+  assert.equal("transcribeMinutes" in exported.plans.find((p: Json) => p.group === "Flowplan +50 GB"), false);
+  assert.deepEqual(exported.flowplan.groups.find((g: Json) => g.workspaceGroup?.group === "Design"), { workspaceGroup: { workspace: "Agentur", group: "Design" }, kind: "plan", transcribeMinutes: 120 });
+  assert.deepEqual((await importFile(JSON.stringify(exported), true)).changes, []);
+
+  // null removes the group's value; an add-on gets them only when given.
+  const more = {
+    version: 1,
+    plans: [
+      { group: "Flowplan Plus", kind: "plan", transcribeMinutes: null, transcribeLive: null, publicDaily: null },
+      { group: "Flowplan +50 GB", kind: "addon", transcribeMinutes: 300 },
+    ],
+  };
+  assert.equal((await importFile(more, false)).applied, true);
+  const removed = await rows();
+  assert.deepEqual(removed["dir:Flowplan Plus"], { ...start["dir:Flowplan Plus"], recordingMaxMinutes: 60, publicMinAgeDays: 7 });
+  assert.deepEqual(removed["dir:Flowplan +50 GB"], { ...start["dir:Flowplan +50 GB"], transcriptionMinutes: 300 });
+  assert.deepEqual((await importFile(more, false)).changes, []);
+
+  // Types and ranges, each with its JSON path; nothing written.
+  const bad = {
+    version: 1,
+    plans: [
+      { group: "Flowplan Plus", kind: "plan", transcribeMinutes: -1, transcribeMaxMinutes: 1.5, transcribeLive: "yes", publicMinAgeDays: 4000, publicDaily: 20_000 },
+      { group: "Flowplan Pro", kind: "plan", transcribeMinutes: "60", transcribeMinute: 5 },
+    ],
+    flowplan: { groups: [{ workspaceGroup: { workspace: "Agentur", group: "Design" }, transcribeLive: 1, transcribeMinutes: 2_000_000 }] },
+  };
+  const refused = await importFile(bad, true);
+  assert.deepEqual(
+    refused.errors.map((e) => `${e.path} ${e.code}`).sort(),
+    [
+      "flowplan.groups[0].transcribeLive invalid",
+      "flowplan.groups[0].transcribeMinutes out_of_range",
+      "plans[0].publicDaily out_of_range",
+      "plans[0].publicMinAgeDays out_of_range",
+      "plans[0].transcribeLive invalid",
+      "plans[0].transcribeMaxMinutes invalid",
+      "plans[0].transcribeMinutes out_of_range",
+      "plans[1].transcribeMinute unknown_field",
+      "plans[1].transcribeMinutes invalid",
+    ],
+  );
+  assert.deepEqual(refused.errors.find((e) => e.path === "plans[0].transcribeLive")?.allowed, ["true", "false"]);
+  await assert.rejects(importFile(bad, false), /Fehler/);
+  assert.deepEqual(await rows(), removed);
+});

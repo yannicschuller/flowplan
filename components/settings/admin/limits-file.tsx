@@ -30,23 +30,32 @@ function quotaText(t: T, s: QuotaSide | null, unit: "tokens" | "cost", currency:
 
 // One change in plain words.
 export function changeText(t: T, c: LimitsChange): string {
-  const mb = (v: number | string | null) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : `${num(Number(v))} MB`);
-  const count = (v: number | string | null) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : num(Number(v)));
-  const mode = (v: number | string | null) => (v === "add" ? t("zusätzlich (Add-on)", "additional (add-on)") : t("Grenze", "limit"));
-  const unit = (v: number | string | null) => (v === "cost" ? t("Kosten", "cost") : t("Tokens", "tokens"));
+  type V = number | string | boolean | null;
+  const mb = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : `${num(Number(v))} MB`);
+  const count = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : num(Number(v)));
+  const minutes = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("unbegrenzt", "unlimited") : t(`${num(Number(v))} Minuten`, `${num(Number(v))} minutes`));
+  const days = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v === 0 ? t("keine Wartezeit", "no wait") : t(`${num(Number(v))} Tage`, `${num(Number(v))} days`));
+  const onOff = (v: V) => (v === null ? t("nicht festgelegt", "not set") : v ? t("an", "on") : t("aus", "off"));
+  const mode = (v: V) => (v === "add" ? t("zusätzlich (Add-on)", "additional (add-on)") : t("Grenze", "limit"));
+  const unit = (v: V) => (v === "cost" ? t("Kosten", "cost") : t("Tokens", "tokens"));
   switch (c.area) {
     case "setting": {
       if (c.field === "defaultUserStorageMb") return t(`Standard: Speicher je Person ${mb(c.before)} → ${mb(c.after)}`, `Default: storage per person ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "maxUploadMb") return t(`Standard: größte Datei ${mb(c.before)} → ${mb(c.after)}`, `Default: largest file ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "defaultUserWorkspaces") return t(`Standard: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Default: own workspaces ${count(c.before)} → ${count(c.after)}`);
       if (c.field === "unit") return t(`KI-Kontingente: Einheit ${unit(c.before)} → ${unit(c.after)}`, `AI quotas: unit ${unit(c.before)} → ${unit(c.after)}`);
-      const link = (v: number | string | null) => (v ? String(v) : t("kein Link", "no link"));
+      const link = (v: V) => (v ? String(v) : t("kein Link", "no link"));
       return t(`Link für mehr Speicher oder KI: ${link(c.before)} → ${link(c.after)}`, `Link for more storage or AI: ${link(c.before)} → ${link(c.after)}`);
     }
     case "limits": {
       if (c.field === "storageMb") return t(`Gruppe ${c.name}: Speicher ${mb(c.before)} → ${mb(c.after)}`, `Group ${c.name}: storage ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "uploadMb") return t(`Gruppe ${c.name}: größte Datei ${mb(c.before)} → ${mb(c.after)}`, `Group ${c.name}: largest file ${mb(c.before)} → ${mb(c.after)}`);
       if (c.field === "workspaces") return t(`Gruppe ${c.name}: eigene Arbeitsbereiche ${count(c.before)} → ${count(c.after)}`, `Group ${c.name}: own workspaces ${count(c.before)} → ${count(c.after)}`);
+      if (c.field === "transcriptionMinutes") return t(`Gruppe ${c.name}: Transkriptionsminuten im Monat ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: transcription minutes a month ${minutes(c.before)} → ${minutes(c.after)}`);
+      if (c.field === "recordingMaxMinutes") return t(`Gruppe ${c.name}: längste Aufnahme ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: longest recording ${minutes(c.before)} → ${minutes(c.after)}`);
+      if (c.field === "liveTranscription") return t(`Gruppe ${c.name}: Live-Transkription ${onOff(c.before)} → ${onOff(c.after)}`, `Group ${c.name}: live transcription ${onOff(c.before)} → ${onOff(c.after)}`);
+      if (c.field === "publicMinAgeDays") return t(`Gruppe ${c.name}: Wartezeit vor dem Veröffentlichen ${days(c.before)} → ${days(c.after)}`, `Group ${c.name}: wait before sharing publicly ${days(c.before)} → ${days(c.after)}`);
+      if (c.field === "publicDaily") return t(`Gruppe ${c.name}: öffentliche Links je Tag ${count(c.before)} → ${count(c.after)}`, `Group ${c.name}: public links a day ${count(c.before)} → ${count(c.after)}`);
       return t(`Gruppe ${c.name}: Art des Speichers ${mode(c.before)} → ${mode(c.after)}`, `Group ${c.name}: kind of storage ${mode(c.before)} → ${mode(c.after)}`);
     }
     case "limitsRemoved":
@@ -123,6 +132,7 @@ export function issueText(t: T, e: FileIssue): string {
     case "needs_choice":
       return t(`${where}: gilt nur zusammen mit „aiModels“: „all“`, `${where}: only applies together with “aiModels”: “all”`);
     case "capped":
+      if (e.value === "minutes") return t(`${where}: auf ${num(e.max ?? 0)} Minuten begrenzt (längste Aufnahme, die dieser Server annimmt)`, `${where}: capped at ${num(e.max ?? 0)} minutes (the longest recording this server takes)`);
       return t(`${where}: auf ${num(e.max ?? 0)} MB begrenzt (größte Datei, die dieser Server annimmt)`, `${where}: capped at ${num(e.max ?? 0)} MB (the largest file this server takes)`);
     default:
       return t(`${where}: ungültig`, `${where}: invalid`);

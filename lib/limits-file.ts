@@ -5,8 +5,9 @@
 // The file (version 1) is shared with flowplan-billing's catalogue file
 // (its README "Catalogue file"): each side reads its own keys and ignores
 // the other's. Here: per plan `group`, `kind`, `storageMb`, `uploadMb`,
-// `workspaces`, `aiActions`, `aiModels`, `aiDefault`, `aiAfter`, `aiModel`, and the
-// top-level `flowplan` object; Paddle's keys (prices, names, descriptions,
+// `workspaces`, `aiActions`, `aiModels`, `aiDefault`, `aiAfter`, `aiModel`,
+// `transcribeMinutes`, `transcribeMaxMinutes`, `transcribeLive`,
+// `publicMinAgeDays`, `publicDaily`, and the top-level `flowplan` object; Paddle's keys (prices, names, descriptions,
 // order, highlight, …) and keys starting with "_" are ignored. Any other
 // unknown key is an error, so a typo cannot pass silently.
 //
@@ -16,7 +17,10 @@
 //                 "aiTokens": 5000000 | "aiActions": 1000, "aiModels": "haiku"|"sonnet"|"all",
 //                 "aiDefault"?: "smallest"|"largest" (with aiModels "all"),
 //                 "aiAfter"?: "haiku"|"<model id>"|"off", "aiAfterTokens"?: 20000000,
-//                 "aiModel"?: "<model id>" }],
+//                 "aiModel"?: "<model id>",
+//                 "transcribeMinutes"?: 600, "transcribeMaxMinutes"?: 120,
+//                 "transcribeLive"?: true|false|"true"|"false",
+//                 "publicMinAgeDays"?: 7, "publicDaily"?: 20 }],
 //     "flowplan": { "defaults": { "storageMb", "uploadMb", "workspaces"? },
 //                   "aiQuota": { "period"?, "unit"?, "tokensPerAction"?, "costPerAction"?,
 //                                "defaultTokens"? | "defaultActions"?, "defaultAfter"?, "defaultAfterTokens"?,
@@ -30,6 +34,18 @@
 //   add-on (kind "addon") as storage mode "add", else a limit –, the
 //   largest upload (not for add-ons; 0 = not set by the group, above the
 //   server's 10240 MB (10 GB) it is capped with a note) and own workspaces;
+// - transcription (#817), also in the group's limits: transcribeMinutes →
+//   transcriptionMinutes (minutes per calendar month, 0 = unlimited),
+//   transcribeMaxMinutes → recordingMaxMinutes (the longest recording in
+//   minutes, 0 = unlimited; above the server's 120 it is capped with a
+//   note), transcribeLive → liveTranscription (a boolean or "true"/
+//   "false"; flowplan-billing's Creem metadata holds strings). flowplan-
+//   billing's catalogue writes the same keys;
+// - public sharing (#819), also in the group's limits, under the field
+//   names of group_limits: publicMinAgeDays (days before an account may make
+//   anything public, 0 = no wait) and publicDaily (new public links and
+//   publications per 24 hours, 0 = unlimited). Transcription and public
+//   sharing apply to add-ons too, but only when the add-on gives them;
 // - the AI quota rule of the group (ai_quota_rules, lib/ai/quota.ts):
 //   aiActions per period (flowplan.aiQuota.period, default month),
 //   converted into the quota's unit – tokensPerAction (default 5,000) or
@@ -73,7 +89,7 @@ import { HttpError } from "./auth";
 import { requireAdmin } from "./permissions";
 import type { Identity } from "./types";
 import { instanceSettings, saveInstanceSettings } from "./instance-settings";
-import { groupLimitRules, type GroupLimits } from "./user-limits";
+import { groupLimitRules, MAX_RECORDING_MINUTES, type GroupLimits } from "./user-limits";
 import { directoryKey, directoryName, isDirectoryKey, MAX_DIRECTORY_NAME } from "./group-keys";
 import { instanceAiSettings, type AiPrice } from "./ai/settings";
 import { cleanLimits, instanceModelOptions, quotaRules, quotaSettings } from "./ai/quota";
@@ -109,8 +125,22 @@ export type FileIssue = { path: string; code: string; allowed?: string[]; max?: 
 // The payment provider's keys of a plan (flowplan-billing: "creem", older
 // files "paddle") and the top level: ignored here.
 const BILLING_PLAN_KEYS = ["status", "creem", "paddle", "prices", "name_de", "name_en", "description_de", "description_en", "prioritySupport", "order", "highlight", "studentDiscount", "minSeats", "taxCategory"];
-const PLAN_KEYS = new Set(["group", "kind", "storageMb", "uploadMb", "workspaces", "aiActions", "aiTokens", "aiModels", "aiDefault", "aiAfter", "aiAfterTokens", "aiModel", ...BILLING_PLAN_KEYS]);
-const GROUP_KEYS = new Set(["group", "workspaceGroup", "kind", "storageMb", "uploadMb", "workspaces", "aiActions", "aiTokens", "aiModels", "aiDefault", "aiAfter", "aiAfterTokens", "aiModel"]);
+// Transcription (#817) and public sharing (#819): the file's key → the
+// field of group_limits (lib/user-limits.ts), with the largest value taken.
+const EXTRA_LIMITS = [
+  { key: "transcribeMinutes", field: "transcriptionMinutes", max: 1_000_000 },
+  { key: "transcribeMaxMinutes", field: "recordingMaxMinutes", max: 1_000_000 },
+  { key: "transcribeLive", field: "liveTranscription", max: 0 },
+  { key: "publicMinAgeDays", field: "publicMinAgeDays", max: 3650 },
+  { key: "publicDaily", field: "publicDaily", max: 10_000 },
+] as const;
+type ExtraField = (typeof EXTRA_LIMITS)[number]["field"];
+// Every field of a group's limits the file sets, in the stored order.
+const LIMIT_FIELDS = ["storageMb", "uploadMb", "workspaces", ...EXTRA_LIMITS.map((e) => e.field)] as const;
+type LimitField = (typeof LIMIT_FIELDS)[number];
+const GROUP_FIELD_KEYS = ["kind", "storageMb", "uploadMb", "workspaces", "aiActions", "aiTokens", "aiModels", "aiDefault", "aiAfter", "aiAfterTokens", "aiModel", ...EXTRA_LIMITS.map((e) => e.key)];
+const PLAN_KEYS = new Set(["group", ...GROUP_FIELD_KEYS, ...BILLING_PLAN_KEYS]);
+const GROUP_KEYS = new Set(["group", "workspaceGroup", ...GROUP_FIELD_KEYS]);
 const TOP_KEYS = new Set(["version", "plans", "flowplan", "archiveMissing"]);
 const FLOWPLAN_KEYS = new Set(["defaults", "aiQuota", "moreLimitsUrl", "groups", "removeMissing"]);
 const DEFAULTS_KEYS = new Set(["storageMb", "uploadMb", "workspaces"]);
@@ -139,6 +169,8 @@ type DesiredGroup = {
   // With aiModels "all": the default of the choice.
   aiDefault?: ModelDefault;
   aiModel?: string | null;
+  // Transcription and public sharing, by their group_limits field.
+  extra: Partial<Record<ExtraField, number | boolean | null>>;
 };
 type DesiredAi = {
   period?: QuotaPeriod;
@@ -233,7 +265,7 @@ async function parseGroup(raw: unknown, path: string, plan: boolean, errors: Fil
       name = g;
     }
   }
-  const out: DesiredGroup = { path, target, name, kind };
+  const out: DesiredGroup = { path, target, name, kind, extra: {} };
   const storage = count(raw, "storageMb", `${path}.storageMb`, errors, 10_000_000);
   // An add-on of 0 adds nothing: the group sets no storage.
   if (storage !== undefined) out.storageMb = kind === "addon" && storage === 0 ? null : storage;
@@ -250,6 +282,24 @@ async function parseGroup(raw: unknown, path: string, plan: boolean, errors: Fil
   }
   const workspaces = count(raw, "workspaces", `${path}.workspaces`, errors, 10_000);
   if (workspaces !== undefined) out.workspaces = workspaces;
+  // Transcription and public sharing: only what the entry gives (add-ons too).
+  for (const { key, field, max } of EXTRA_LIMITS) {
+    if (!has(raw, key)) continue;
+    if (field === "liveTranscription") {
+      const v = raw[key];
+      if (v === null) out.extra[field] = null;
+      else if (v === true || v === "true") out.extra[field] = true;
+      else if (v === false || v === "false") out.extra[field] = false;
+      else errors.push({ path: `${path}.${key}`, code: "invalid", allowed: ["true", "false"] });
+      continue;
+    }
+    const v = count(raw, key, `${path}.${key}`, errors, max);
+    if (v === undefined) continue;
+    if (field === "recordingMaxMinutes" && v !== null && v > MAX_RECORDING_MINUTES) {
+      notes.push({ path: `${path}.${key}`, code: "capped", max: MAX_RECORDING_MINUTES, value: "minutes" });
+      out.extra[field] = MAX_RECORDING_MINUTES;
+    } else out.extra[field] = v;
+  }
   const actions = count(raw, "aiActions", `${path}.aiActions`, errors, 10_000_000);
   const tokens = count(raw, "aiTokens", `${path}.aiTokens`, errors, MAX_AI_TOKENS);
   // Add-ons: no AI rule unless they bring actions or tokens.
@@ -456,7 +506,7 @@ const nameOf = (state: State, target: string) => (isDirectoryKey(target) ? direc
 export type QuotaSide = { actions: number | null; limit: number | null; period: QuotaPeriod; exempt: boolean; after: string | null; afterLimit?: number | null; otherPeriods: boolean };
 export type LimitsChange =
   | { area: "setting"; field: "defaultUserStorageMb" | "maxUploadMb" | "defaultUserWorkspaces" | "moreLimitsUrl" | "unit"; before: number | string | null; after: number | string | null }
-  | { area: "limits"; target: string; name: string; field: "storageMb" | "uploadMb" | "workspaces" | "storageMode"; before: number | string | null; after: number | string | null }
+  | { area: "limits"; target: string; name: string; field: LimitField | "storageMode"; before: number | string | boolean | null; after: number | string | boolean | null }
   | { area: "limitsRemoved"; target: string; name: string }
   | { area: "quota"; scope: "group" | "default" | "instance" | "role" | "user"; target: string; name: string; before: QuotaSide | null; after: QuotaSide | null; unit: QuotaUnit; currency: string }
   | { area: "model"; target: string; name: string; before: string | null; after: string | null; beforeChoice?: boolean; afterChoice?: boolean; beforeSmallest?: boolean; afterSmallest?: boolean };
@@ -620,25 +670,26 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
     inFile.add(g.target);
     // Limits: the stored row with the file's values.
     const current = state.limits.get(g.target) ?? null;
-    const touched = g.storageMb !== undefined || g.uploadMb !== undefined || g.workspaces !== undefined;
+    const given = (field: LimitField) => (field === "storageMb" || field === "uploadMb" || field === "workspaces" ? g[field] : g.extra[field]);
+    const touched = LIMIT_FIELDS.some((f) => given(f) !== undefined);
     if (touched) {
-      const next: GroupLimits = { ...(current ?? {}) };
-      for (const field of ["storageMb", "uploadMb", "workspaces"] as const) {
-        const v = g[field];
+      const next: Obj = { ...(current ?? {}) };
+      for (const field of LIMIT_FIELDS) {
+        const v = given(field);
         if (v === null) delete next[field];
         else if (v !== undefined) next[field] = v;
       }
       if (g.kind === "addon") next.storageMode = "add";
       else delete next.storageMode;
       // No row yet and nothing to set: none is created.
-      const empty = !(["storageMb", "uploadMb", "workspaces"] as const).some((k) => typeof next[k] === "number");
-      if ((current || !empty) && JSON.stringify(normLimits(current ?? {})) !== JSON.stringify(normLimits(next))) {
-        for (const field of ["storageMb", "uploadMb", "workspaces", "storageMode"] as const) {
+      const empty = !LIMIT_FIELDS.some((k) => next[k] !== undefined && next[k] !== null);
+      if ((current || !empty) && JSON.stringify(normLimits(current ?? {})) !== JSON.stringify(normLimits(next as GroupLimits))) {
+        for (const field of [...LIMIT_FIELDS, "storageMode"] as const) {
           const before = current?.[field] ?? null;
-          const after = next[field] ?? null;
+          const after = (next[field] as number | string | boolean | undefined) ?? null;
           if (before !== after) changes.push({ area: "limits", target: g.target, name: g.name, field, before, after });
         }
-        writes.limits.push({ target: g.target, limits: next });
+        writes.limits.push({ target: g.target, limits: next as GroupLimits });
       }
     }
     const ai = amount(g.aiActions, g.aiTokens, g.path, "aiActions", "aiTokens");
@@ -717,10 +768,11 @@ async function plan(desired: Desired, state: State, errors: FileIssue[], notes: 
   }
   return { changes, writes };
 }
-// The stored form of a group's limits (storageMode only when "add").
+// The stored form of a group's limits (storageMode only when "add"); every
+// field of group_limits, so fields the file leaves out are kept.
 const normLimits = (l: GroupLimits) => {
   const out: Obj = {};
-  for (const k of ["storageMb", "workspaces", "uploadMb"] as const) if (typeof l[k] === "number") out[k] = l[k];
+  for (const k of ["storageMb", "workspaces", "uploadMb", ...EXTRA_LIMITS.map((e) => e.field)] as const) if (typeof l[k] === "number" || typeof l[k] === "boolean") out[k] = l[k];
   if (l.storageMode === "add") out.storageMode = "add";
   return out;
 };
@@ -841,6 +893,7 @@ export async function exportLimitsFile(user: Identity) {
     const l = state.limits.get(target);
     entry.kind = l?.storageMode === "add" ? "addon" : "plan";
     if (l) for (const k of ["storageMb", "uploadMb", "workspaces"] as const) if (typeof l[k] === "number") entry[k] = l[k];
+    if (l) for (const { key, field } of EXTRA_LIMITS) if (typeof l[field] === "number" || typeof l[field] === "boolean") entry[key] = l[field];
     const q = state.quota.get(`group|${target}`);
     if (q) {
       if (q.exempt) skipped.push(`${what}: AI quota exempt (not representable)`);
