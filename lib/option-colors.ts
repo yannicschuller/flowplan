@@ -41,15 +41,17 @@ const fixedColor = (option: string): OptionColor | undefined => {
   const legacy = legacyOptionColor(option);
   return legacy === "gray" ? undefined : legacy;
 };
+// The colours the fixed words stand for (green done, blue in progress,
+// red high, yellow medium): other words take them only when the rest of
+// the round is taken, so "Not started" is not red like an alarm.
+const RESERVED = new Set<string>(["green", "blue", "red", "yellow"]);
 // The first colour of the round from `start` on that no option of the
-// property has yet (`taken`); when all are taken, `start` itself.
+// property has yet (`taken`) and no fixed word stands for; then the first
+// free one of those; when all are taken, `start` itself.
 function freeColor(start: OptionColor, taken: ReadonlySet<string>): OptionColor {
   const at = Math.max(0, AUTO_COLORS.indexOf(start));
-  for (let k = 0; k < AUTO_COLORS.length; k++) {
-    const color = AUTO_COLORS[(at + k) % AUTO_COLORS.length];
-    if (!taken.has(color)) return color;
-  }
-  return start;
+  const round = AUTO_COLORS.map((_, k) => AUTO_COLORS[(at + k) % AUTO_COLORS.length]);
+  return round.find((c) => !taken.has(c) && !RESERVED.has(c)) ?? round.find((c) => !taken.has(c)) ?? start;
 }
 // The colours a property's options show: their own, else a fixed word's.
 function takenColors(options: readonly string[], colors: Record<string, string | undefined>): Set<string> {
@@ -65,7 +67,8 @@ function takenColors(options: readonly string[], colors: Record<string, string |
 // always had (Done green, In progress blue, High red …); the others take
 // the colour after the previous option's (or the one of their place), or
 // the next one in the round that no other option of the property has
-// (`taken`: their colours and the fixed words' colours).
+// (`taken`: their colours and the fixed words' colours), the colours the
+// fixed words stand for only when no other is free (freeColor).
 export function newOptionColor(option: string, previous: OptionColor | undefined, index: number, taken: ReadonlySet<string> = new Set()): OptionColor {
   return fixedColor(option) ?? freeColor(nextColor(previous, index), taken);
 }

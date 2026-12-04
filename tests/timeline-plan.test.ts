@@ -288,11 +288,11 @@ test("groups and colours by a property", () => {
     { id: "3", cells: {} },
   ] as unknown as Row[];
   assert.equal(barColor(level, rows[0]), "purple");
-  // Without a colour of its own: the colour of its place.
-  assert.equal(barColor(level, rows[1]), "green");
+  // Without a colour of its own: the colour it would be given (#868).
+  assert.equal(barColor(level, rows[1]), "orange");
   assert.equal(barColor(level, rows[2]), undefined);
   assert.equal(barColor(level, { cells: { level: "Other" } }), "gray");
-  assert.equal(barColor(tags, rows[0]), "green");
+  assert.equal(barColor(tags, rows[0]), "purple");
   // A tag-backed property (#868): the tag's colour, as its chip in tables;
   // grey without the tags (as an unknown tag's chip).
   const tagField: Field = { id: "tags", name: "Tags", type: "multiselect", tagOptions: true, options: ["x", "y"] };
