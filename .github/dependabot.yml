@@ -5,6 +5,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      # TipTap's packages pin each other exactly: they move together or not at all.
+      tiptap:
+        patterns:
+          - "@tiptap/*"
   - package-ecosystem: github-actions
     directory: /
     schedule:
