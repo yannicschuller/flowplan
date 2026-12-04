@@ -13626,6 +13626,7 @@
   "The calendar provider reports an error.": "The calendar provider reports an error.",
   "The calendar server cannot be reached.": "The calendar server cannot be reached.",
   "The calendar server does not allow this change.": "The calendar server does not allow this change.",
+  "The calendar server keeps refusing changes to events as if they had been changed there. They do not reach the calendar.": "The calendar server keeps refusing changes to events as if they had been changed there. They do not reach the calendar.",
   "The calendar server's answer is too large.": "The calendar server's answer is too large.",
   "The card comes up for review on that day. New cards are studied first.": "The card comes up for review on that day. New cards are studied first.",
   "The cards are revealed.": "The cards are revealed.",

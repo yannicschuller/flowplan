@@ -13626,6 +13626,7 @@
   "The calendar provider reports an error.": "Le fournisseur de calendrier signale une erreur.",
   "The calendar server cannot be reached.": "Le serveur de calendrier est injoignable.",
   "The calendar server does not allow this change.": "Le serveur de calendrier n’autorise pas cette modification.",
+  "The calendar server keeps refusing changes to events as if they had been changed there. They do not reach the calendar.": "Le serveur de calendrier refuse à plusieurs reprises les modifications d’événements, comme s’ils avaient été modifiés là-bas. Elles n’atteignent pas le calendrier.",
   "The calendar server's answer is too large.": "La réponse du serveur de calendrier est trop volumineuse.",
   "The card comes up for review on that day. New cards are studied first.": "La carte sera à réviser ce jour-là. Les nouvelles cartes doivent d’abord être étudiées.",
   "The cards are revealed.": "Les cartes sont dévoilées.",

@@ -13626,6 +13626,7 @@
   "The calendar provider reports an error.": "日历提供程序报告了一个错误。",
   "The calendar server cannot be reached.": "无法连接到日历服务器。",
   "The calendar server does not allow this change.": "日历服务器不允许此更改。",
+  "The calendar server keeps refusing changes to events as if they had been changed there. They do not reach the calendar.": "日历服务器一再拒绝对日程的更改，就好像它们在那里已被更改过。这些更改无法到达日历。",
   "The calendar server's answer is too large.": "日历服务器的响应过大。",
   "The card comes up for review on that day. New cards are studied first.": "该卡片将在当天待复习。新卡片需先学习。",
   "The cards are revealed.": "牌已翻开。",

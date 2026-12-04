@@ -1614,6 +1614,7 @@ const exact: Record<string, string> = {
   "Der Kalenderserver ist nicht erreichbar.": "The calendar server cannot be reached.",
   "Die Antwort des Kalenderservers ist zu groß.": "The calendar server's answer is too large.",
   "Der Kalenderserver erlaubt diese Änderung nicht.": "The calendar server does not allow this change.",
+  "Der Kalenderserver lehnt Änderungen an Terminen wiederholt ab, als wären sie dort geändert worden. Sie erreichen den Kalender nicht.": "The calendar server keeps refusing changes to events as if they had been changed there. They do not reach the calendar.",
   "Unter dieser Adresse wurde kein CalDAV-Kalender gefunden.": "No CalDAV calendar was found at this address.",
   "Dieses Konto hat keinen Kalender, in den Flowplan schreiben darf.": "This account has no calendar Flowplan may write to.",
   // time reports (lib/time-reports.ts)

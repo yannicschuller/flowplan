@@ -437,7 +437,9 @@ type Adapter = {
   calendars(conn: ConnectionRow): Promise<CalendarInfo[]>;
   changes(conn: ConnectionRow, calendarId: string, token: string | null, known: Map<string, string | null>, zone: string): Promise<{ events: RemoteEvent[]; token: string }>;
   create(conn: ConnectionRow, calendarId: string, event: EventContent, zone: string, rowId: string, link: string): Promise<RemoteEvent>;
-  update(conn: ConnectionRow, calendarId: string, eventId: string, event: EventContent, zone: string, rowId: string, link: string, etag: string | null): Promise<RemoteEvent | null>;
+  // `synced`: the content hash of the event as last synced (CalDAV: an event
+  // whose etag differs but whose content does not was not changed there).
+  update(conn: ConnectionRow, calendarId: string, eventId: string, event: EventContent, zone: string, rowId: string, link: string, etag: string | null, synced?: string): Promise<RemoteEvent | null>;
   remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string): Promise<void>;
 };
 // The event changed in the calendar while it was being written (CalDAV 412):
@@ -810,7 +812,12 @@ const unsupportedSeries = new Set<string>();
 // a series share one resource; the etag stored with one of them is still
 // "ours" after a write to another one in the same run.
 const ownWrites = new Map<string, Map<string, string>>();
+// An etag as a version: without the weak marker. Servers (Strato, #881) and
+// proxies answer a GET with W/"…" where the WebDAV properties name "…".
+const opaque = (etag: string) => etag.trim().replace(/^W\//i, "");
 function wrote(url: string, before: string, after: string) {
+  before = opaque(before);
+  after = opaque(after);
   if (!before || !after) return;
   if (ownWrites.size > 2000) ownWrites.clear();
   const chain = ownWrites.get(url) || new Map<string, string>();
@@ -818,7 +825,8 @@ function wrote(url: string, before: string, after: string) {
   ownWrites.set(url, chain);
 }
 function sameVersion(url: string, stored: string, current: string) {
-  let etag = stored;
+  current = opaque(current);
+  let etag = opaque(stored);
   for (let n = 0; n < 50 && etag; n++) {
     if (etag === current) return true;
     etag = ownWrites.get(url)?.get(etag) || "";
@@ -956,15 +964,21 @@ const caldav: Adapter = {
   },
   // A single event, or one occurrence of a series (its override; the series
   // itself is not changed from Flowplan, as with Google and Microsoft).
-  async update(conn, calendarId, eventId, event, zone, _rowId, link, etag) {
+  async update(conn, calendarId, eventId, event, zone, _rowId, link, etag, synced) {
     return withDav(conn, async (client, secret) => {
       const url = canonicalUrl(resourceOf(eventId), davCalendar(secret, calendarId));
       if (!url) return null;
       const rid = ridIn(eventId);
       const current = await client.get(url);
       if (!current) return null;
-      // Changed there since it was last read: the next run applies the conflict rule.
-      if (etag && current.etag && !sameVersion(url, etag, current.etag)) throw new DavChanged();
+      // Changed there since it was last read: the next run applies the
+      // conflict rule. Only when its content changed too – some servers
+      // answer a GET with another etag than their WebDAV properties name, or
+      // a new one on every read (#881); what the event shows decides then.
+      if (etag && current.etag && !sameVersion(url, etag, current.etag)) {
+        const seen = davEvents(url, current.ics, current.etag, zone)?.find((e) => e.id === eventId);
+        if (!synced || !seen || seen.deleted || contentHash(seen) !== synced) throw new DavChanged();
+      }
       if (rid) {
         // The occurrence must still be part of the series.
         const parsed = icsOccurrences(current.ics, zone, davWindow(Date.now()), MAX_OCCURRENCES);
@@ -977,9 +991,22 @@ const caldav: Adapter = {
       } catch {
         return null;
       }
-      const saved = await client.put(url, ics, { etag: current.etag || etag || undefined });
+      // If-Match: the etag of the GET; refused (412), the one last seen in the
+      // WebDAV properties – if the server still has that version, nothing
+      // changed there meanwhile.
+      const versions = [...new Set([current.etag, etag || ""].map(opaque).filter(Boolean))];
+      let saved: Awaited<ReturnType<CalDavClient["put"]>> = null;
+      for (let i = 0; ; i++) {
+        try {
+          saved = await client.put(url, ics, { etag: versions[i] });
+          break;
+        } catch (error) {
+          if (!(error instanceof DavChanged) || i + 1 >= versions.length) throw error;
+        }
+      }
       if (!saved) return null;
       wrote(url, current.etag, saved.etag);
+      if (etag) wrote(url, etag, saved.etag);
       return { ...event, id: rid ? eventId : new URL(saved.url).pathname, deleted: false, updated: new Date().toISOString(), attendees: [], etag: saved.etag };
     });
   },
@@ -989,11 +1016,11 @@ const caldav: Adapter = {
       const url = canonicalUrl(resourceOf(eventId), davCalendar(secret, calendarId));
       if (!url) return;
       const rid = ridIn(eventId);
-      if (!rid) return void (await client.remove(url, etag || undefined));
+      if (!rid) return void (await client.remove(url, opaque(etag || "") || undefined));
       const current = await client.get(url);
       if (!current) return;
       if (etag && current.etag && !sameVersion(url, etag, current.etag)) throw new DavChanged();
-      const saved = await client.put(url, excludeIcsOccurrence(current.ics, rid, zone), { etag: current.etag || etag || undefined });
+      const saved = await client.put(url, excludeIcsOccurrence(current.ics, rid, zone), { etag: opaque(current.etag || etag || "") || undefined });
       if (saved) wrote(url, current.etag, saved.etag);
     });
   },
@@ -1428,7 +1455,8 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
 }
 
 // Database changes sent to the calendar.
-async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncResult) {
+// `refused`: the records whose write the calendar refused as changed there.
+async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncResult, refused: Set<string>) {
   const byRow = new Map([...items.values()].map((i) => [i.row_id, i]));
   const rows = await rowsOf(ctx);
   const inView = new Set(queryRows(rows, ctx.fields, ctx.view).map((r) => r.id));
@@ -1449,7 +1477,10 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       // The date was removed: the event goes.
       if (item) {
         budget--;
-        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) continue;
+        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) {
+          refused.add(row.id);
+          continue;
+        }
         await dropItem(ctx, row.id);
         result.removed++;
       }
@@ -1467,10 +1498,11 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
     let saved: RemoteEvent | null = null;
     if (item)
       try {
-        saved = await ctx.adapter.update(ctx.conn, ctx.mapping.calendar_id, item.event_id, local, ctx.zone, row.id, link, item.etag);
+        saved = await ctx.adapter.update(ctx.conn, ctx.mapping.calendar_id, item.event_id, local, ctx.zone, row.id, link, item.etag, item.hash);
       } catch (error) {
         if (!(error instanceof ChangedMeanwhile)) throw error;
         result.conflicts++;
+        refused.add(row.id);
         continue;
       }
     // Gone in the calendar without us noticing: created again.
@@ -1486,7 +1518,10 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       continue;
     }
     budget--;
-    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) continue;
+    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) {
+      refused.add(item.row_id);
+      continue;
+    }
     await dropItem(ctx, item.row_id);
     result.removed++;
   }
@@ -1505,14 +1540,20 @@ async function meanwhile(result: SyncResult, write: () => Promise<void>) {
   }
 }
 
-// The stored token with the time of the last full listing.
+// The stored token with the time of the last full listing, and the records
+// whose write the calendar refused in the last run.
+type StoredToken = { token: string; since: number; refused?: string[] };
 function readToken(raw: string | null) {
   try {
-    const parsed = JSON.parse(raw || "") as { token?: string; since?: number };
-    if (parsed.token && parsed.since && Date.now() - parsed.since < FULL_SYNC_MS) return parsed as { token: string; since: number };
+    const parsed = JSON.parse(raw || "") as Partial<StoredToken>;
+    if (parsed.token && parsed.since && Date.now() - parsed.since < FULL_SYNC_MS) return parsed as StoredToken;
   } catch {}
   return null;
 }
+// A write refused in two runs in a row is not a change in the calendar the
+// next run reads (that resolves in one): the calendar refuses it each time.
+// Shown in the sync status instead of only counted (#881).
+const REFUSED = "Der Kalenderserver lehnt Änderungen an Terminen wiederholt ab, als wären sie dort geändert worden. Sie erreichen den Kalender nicht.";
 
 // One sync run of a mapping. Errors of single events are counted, not
 // fatal; an error of the calendar itself ends the run (the worker backs off).
@@ -1547,10 +1588,15 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
       }
     }
     await run("UPDATE calendar_sync_mappings SET sync_token=? WHERE id=?", JSON.stringify({ token: changes.token, since }), mapping.id);
-    await pushLocal(ctx, items, result);
+    const refused = new Set<string>();
+    await pushLocal(ctx, items, result, refused);
+    const stuck = (stored?.refused || []).some((rowId) => refused.has(rowId));
+    if (stuck) console.error(`Calendar sync: the calendar keeps refusing writes (mapping ${mapping.id})`);
     await run(
-      "UPDATE calendar_sync_mappings SET last_sync_at=?,last_error=NULL,failures=0,next_at=? WHERE id=?",
+      "UPDATE calendar_sync_mappings SET sync_token=?,last_sync_at=?,last_error=?,failures=0,next_at=? WHERE id=?",
+      JSON.stringify({ token: changes.token, since, ...(refused.size ? { refused: [...refused].slice(0, 200) } : {}) }),
       Date.now(),
+      stuck ? REFUSED : null,
       Date.now() + SYNC_INTERVAL_MS,
       mapping.id,
     );

@@ -29,6 +29,14 @@ export type MockOptions = {
   // Called after a GET of an event was answered: a change "in the calendar
   // app" between Flowplan's read and its write (If-Match → 412).
   afterGet?: (calendar: string, file: string) => void;
+  // What the server stores of a PUT (Strato and other groupware servers add
+  // ORGANIZER, ATTENDEE, DTSTAMP … and fold lines their own way, #881).
+  rewriteOnPut?: (ics: string) => string;
+  // The ETag header of a GET, from the etag the WebDAV properties name
+  // (e.g. weak: W/"…", as some servers and proxies send it, #881).
+  getEtag?: (etag: string) => string;
+  // Refuse every If-Match (412), as a server whose etags never match would.
+  refuseIfMatch?: boolean;
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -202,7 +210,7 @@ export class CalDavMock {
     const ifMatch = req.headers["if-match"] as string | undefined;
     if (req.method === "GET") {
       if (!existing) return send(404);
-      send(200, existing.ics, { etag: existing.etag, "content-type": "text/calendar" });
+      send(200, existing.ics, { etag: this.options.getEtag ? this.options.getEtag(existing.etag) : existing.etag, "content-type": "text/calendar" });
       this.options.afterGet?.(id, file);
       return;
     }
@@ -210,8 +218,8 @@ export class CalDavMock {
     if (!cal.writable) return send(403);
     if (req.method === "PUT") {
       if (req.headers["if-none-match"] === "*" && existing) return send(412);
-      if (ifMatch && (!existing || ifMatch !== existing.etag)) return send(412);
-      const etag = this.putEvent(id, file, body);
+      if (ifMatch && (!existing || ifMatch !== existing.etag || this.options.refuseIfMatch)) return send(412);
+      const etag = this.putEvent(id, file, this.options.rewriteOnPut ? this.options.rewriteOnPut(body) : body);
       return send(existing ? 204 : 201, "", this.options.omitEtagOnPut ? {} : { etag });
     }
     if (req.method === "DELETE") {

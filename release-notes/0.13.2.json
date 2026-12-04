@@ -107,6 +107,13 @@
       "issues": [
         870
       ]
+    },
+    {
+      "de": "Kalender-Synchronisierung mit CalDAV (etwa Strato): Ein später in Flowplan geänderter Termin (Timeline oder Eintrag) kommt jetzt im Kalender an. Server, die beim Lesen eine andere Version nennen, blockierten das still. Lehnt der Kalender Änderungen wiederholt ab, zeigen es die Einstellungen.",
+      "en": "Calendar sync with CalDAV (such as Strato): a date changed later in Flowplan – on the timeline or in the record – now reaches the calendar. Servers that name another version when read blocked this silently; if the calendar keeps refusing changes, the settings now say so.",
+      "issues": [
+        881
+      ]
     }
   ]
 }
