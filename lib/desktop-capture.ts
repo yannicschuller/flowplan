@@ -72,12 +72,13 @@ export async function captureProperties(user: Identity, page: Page): Promise<Cap
   const due = writableDueField(stored.fields, stored.settings, writable);
   return writable.map((f) => {
     const end = f.type === "date" ? endFieldOf(stored.views || [], f.id, writable) : undefined;
+    const start = f.type === "date" && f.id === due?.id ? startFieldOf(stored.views || [], f.id, writable) : undefined;
     return {
       id: f.id,
       name: f.name,
       type: f.type,
       ...(f.options ? { options: f.options.slice(0, 200) } : {}),
-      ...(f.type === "date" ? { due: f.id === due?.id, ...(f.noTime ? { noTime: true } : {}), ...(end ? { end } : {}) } : {}),
+      ...(f.type === "date" ? { due: f.id === due?.id, ...(f.noTime ? { noTime: true } : {}), ...(end ? { end } : {}), ...(start ? { start } : {}) } : {}),
     };
   });
 }
@@ -91,6 +92,18 @@ export function endFieldOf(views: View[], startId: string, writable: { id: strin
     .map((v, index) => ({ v, index }))
     .sort((a, b) => rank(a.v) - rank(b.v) || a.index - b.index)
     .map(({ v }) => v.endDateField!)
+    .find((id) => writable.some((f) => f.id === id && f.type === "date"));
+}
+// The start date property of a range whose end is `endId` (#866): when the
+// due date is the end of a calendar or timeline view's range, a captured
+// range fills that start and the due date – same order as endFieldOf().
+export function startFieldOf(views: View[], endId: string, writable: { id: string; type: string }[]) {
+  const rank = (v: View) => (v.default ? 0 : v.type === "calendar" ? 1 : 2);
+  return views
+    .filter((v) => (v.type === "calendar" || v.type === "timeline") && v.endDateField === endId && v.dateField && v.dateField !== endId)
+    .map((v, index) => ({ v, index }))
+    .sort((a, b) => rank(a.v) - rank(b.v) || a.index - b.index)
+    .map(({ v }) => v.dateField!)
     .find((id) => writable.some((f) => f.id === id && f.type === "date"));
 }
 async function members(workspaceId: string): Promise<CaptureMember[]> {

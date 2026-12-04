@@ -537,7 +537,7 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
 // lib/capture-fields.ts), `single` when it takes one record only.
 // `end` (#834): on a date property, the id of its end date property (the
 // endDateField of a calendar or timeline view starting at it).
-export type CaptureProperty = { id: string; name: string; type: string; options?: string[]; due?: boolean; noTime?: boolean; end?: string; records?: CaptureRecord[]; single?: boolean };
+export type CaptureProperty = { id: string; name: string; type: string; options?: string[]; due?: boolean; noTime?: boolean; end?: string; start?: string; records?: CaptureRecord[]; single?: boolean };
 export type CaptureMember = { id: string; name: string; email: string };
 export type CaptureChip = CaptureToken & {
   // The property it fills; null when the target has none for it (the text
@@ -644,11 +644,18 @@ export function mapTokens(list: CaptureToken[], properties: CaptureProperty[], m
       const value = token.value as { date: string; time: string };
       const startChip = chips.find((c) => c.kind === "date" && c.field && typeof c.cell === "string" && c.cell.includes("T"));
       const startField = startChip && properties.find((p) => p.id === startChip.field!.id);
-      const f = startField && endProperty(properties, startField);
+      // A start filled because the due date is its range's end (#866): that due date is the end.
+      const due = dueProperty(properties);
+      const f0 = startField && due?.start === startField.id && !startField.end ? properties.find((p) => p.id === due.id && !p.noTime) : undefined;
+      const f = f0 || (startField && endProperty(properties, startField));
       if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell: `${value.date}T${value.time}`, label: `${value.date}T${value.time}` };
     } else if (token.kind === "date") {
       const value = token.value as { date: string; time?: string };
-      const f = dueProperty(properties);
+      let f = dueProperty(properties);
+      // The due date is the end of a range (#866) and the text gives an end:
+      // the date goes into the range's start, the end into the due date.
+      const rangeStart = f?.start && value.time && list.some((t) => t.kind === "end") ? properties.find((p) => p.id === f!.start && p.type === "date" && !p.noTime) : undefined;
+      if (rangeStart && !used.has(rangeStart.id)) f = { ...rangeStart, end: rangeStart.end || dueProperty(properties)!.id };
       const cell = value.time && !f?.noTime ? `${value.date}T${value.time}` : value.date;
       if (f && !used.has(f.id)) chip = { ...chip, field: { id: f.id, name: f.name }, cell };
       // A page or the journal: the due date of the task.

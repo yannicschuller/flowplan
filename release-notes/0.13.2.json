@@ -58,6 +58,13 @@
         862,
         855
       ]
+    },
+    {
+      "de": "Schnellerfassung: Ist das Fälligkeitsdatum das Ende eines Kalenderbereichs, füllt „heute 15:00 für 30 Min.“ jetzt Start und Ende statt nur die Frist.",
+      "en": "Quick capture: when the due date is the end of a calendar range, “today 15:00 for 30m” now fills the start and the end instead of only the deadline.",
+      "issues": [
+        866
+      ]
     }
   ]
 }

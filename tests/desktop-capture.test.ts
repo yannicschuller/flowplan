@@ -167,6 +167,33 @@ test("a start and an end (#834): the end date property of the calendar view, bot
   assert.equal(berlin(late.stop), `${shift(2)} 01:30`);
 });
 
+test("the due date is the end of a range (#866): a captured range fills its start and the due date", async () => {
+  const pageId = await makeDatabase("Termine", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "beginn", name: "Start", type: "date" },
+    { id: "deadline", name: "Deadline", type: "date" },
+  ]);
+  const current = await database(pageId);
+  const calendar = { id: randomUUID(), name: "Kalender", type: "calendar", filters: [], sorts: [], dateField: "beginn", endDateField: "deadline" };
+  await command(O, { action: "database.update", pageId, version: current.version, fields: current.fields, views: [...current.views, calendar] });
+  const properties = await D.captureProperties(O, (await one("SELECT * FROM pages WHERE id=?", pageId))!);
+  const due = properties.find((p) => p.due);
+  assert.equal(due?.id, "deadline");
+  assert.equal(due?.start, "beginn");
+  const p = await en(async () => await D.capturePreview(O, { targetId: pageId, text: "Test today 15:00 for 30m", today: TODAY, locale: "en" }));
+  assert.deepEqual(
+    p.chips.map((c) => [c.kind, c.field?.name, c.label, c.applies]),
+    [
+      ["date", "Start", `${TODAY}T15:00`, true],
+      ["end", "Deadline", `${TODAY}T15:30`, true],
+    ],
+  );
+  assert.equal(p.title, "Test");
+  // A single date stays the deadline.
+  const single = await en(async () => await D.capturePreview(O, { targetId: pageId, text: "Test tomorrow 15:00", today: TODAY, locale: "en" }));
+  assert.deepEqual(single.chips.map((c) => [c.kind, c.field?.name]), [["date", "Deadline"]]);
+});
+
 test("as a task: the parsed day and person, otherwise today and the person capturing", async () => {
   const mine = await save(O, { text: "Anrufen", task: true });
   assert.match((await row(mine.rowId!)).content || "", new RegExp(`data-due="${TODAY}"[^>]*>[\\s\\S]*data-mention="${O.id}"`));
