@@ -85,13 +85,15 @@ test("a rectangle from the margin chooses blocks; keys act on all of them", asyn
 
   // Esc in a block chooses it; ↓ moves the choice, ⇧↓ extends it.
   // The page may still settle after the delete; click until the caret is in Alpha.
+  // Esc belongs in the retry too: in CI the caret was seen in Alpha and
+  // still moved back to Bravo before Esc marked the block.
   await expect(async () => {
     await p("Alpha").click();
     const caret = await page.evaluate(() => window.getSelection()?.anchorNode?.textContent ?? "");
     expect(caret).toBe("Alpha");
-  }).toPass({ timeout: 10_000 });
-  await page.keyboard.press("Escape");
-  await expect.poll(() => marked(page)).toEqual(["Alpha"]);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => marked(page), { timeout: 2_000 }).toEqual(["Alpha"]);
+  }).toPass({ timeout: 15_000 });
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => marked(page)).toEqual(["Bravo"]);
   await page.keyboard.press("Shift+ArrowDown");
@@ -107,13 +109,15 @@ test("a rectangle from the margin chooses blocks; keys act on all of them", asyn
   // ⇧-click on a handle extends the choice to that block.
   // As above: after the move the page may still settle; click until the
   // caret is in Alpha (in CI the first click sometimes left it in Bravo).
+  // Esc belongs in the retry too: in CI the caret was seen in Alpha and
+  // still moved back to Bravo before Esc marked the block.
   await expect(async () => {
     await p("Alpha").click();
     const caret = await page.evaluate(() => window.getSelection()?.anchorNode?.textContent ?? "");
     expect(caret).toBe("Alpha");
-  }).toPass({ timeout: 10_000 });
-  await page.keyboard.press("Escape");
-  await expect.poll(() => marked(page)).toEqual(["Alpha"]);
+    await page.keyboard.press("Escape");
+    await expect.poll(() => marked(page), { timeout: 2_000 }).toEqual(["Alpha"]);
+  }).toPass({ timeout: 15_000 });
   await p("Delta").hover();
   await page.keyboard.down("Shift");
   await page.getByRole("button", { name: "Blockaktionen: Absatz · Delta", exact: true }).click();
