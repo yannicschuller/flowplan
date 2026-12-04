@@ -187,7 +187,7 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
           <ul className="subspace-pinned">
             {pinned.map((p) => (
               <li key={p.id}>
-                <button type="button" className="subspace-pinned-card" onClick={() => onOpenPage(p.id)}>
+                <button type="button" className="subspace-pinned-card" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                   {icon(p)}
                   <span>{title(p)}</span>
                 </button>
@@ -209,7 +209,7 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
               <ul className="subspace-page-list">
                 {listed.map((p) => (
                   <li key={p.id}>
-                    <button type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
+                    <button type="button" className="subspace-link" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                       {icon(p, 16)} <span>{title(p)}</span>
                     </button>
                     {canEdit && !pinnedSet.has(p.id) && (
@@ -248,7 +248,7 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
                       <ul>
                         {list.map((p) => (
                           <li key={p.id}>
-                            <button type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
+                            <button type="button" className="subspace-link" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                               {icon(p, 16)} {title(p)}
                             </button>
                           </li>
@@ -268,7 +268,7 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
               <ul className="subspace-recent">
                 {recent.map((p) => (
                   <li key={p.id}>
-                    <button type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
+                    <button type="button" className="subspace-link" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                       {icon(p, 16)} <span>{title(p)}</span>
                     </button>
                     <span className="muted">{when(p)}</span>
@@ -378,7 +378,7 @@ function Cards({
           const cover = p.cover && (p.cover.startsWith("#") || imageFileId(p.cover)) ? p.cover : "";
           return (
             <li key={p.id}>
-              <button type="button" className="subspace-tile" data-cover={cover ? "" : undefined} onClick={() => onOpenPage(p.id)}>
+              <button type="button" className="subspace-tile" data-cover={cover ? "" : undefined} data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                 {cover ? (
                   <CoverFrame className="subspace-tile-cover" cover={cover} image={!cover.startsWith("#")} position={`50% ${p.cover_position ?? 50}%`} lazy>
                     <span className="subspace-tile-badge">{icon(p, 20)}</span>
@@ -573,7 +573,7 @@ function List({ top, children, icon, title, when, countOf, pagesLabel, subPages,
           {rows.map((p) => (
             <tr key={p.id}>
               <td>
-                <button type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
+                <button type="button" className="subspace-link" data-open-page={p.id} onClick={() => onOpenPage(p.id)}>
                   {icon(p, 16)} {title(p)}
                 </button>
               </td>

@@ -60,6 +60,8 @@ import {
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
 import { canHideField, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
+import { recordOpenFor } from "@/lib/page-open-pref";
+import { usePageOpen } from "@/lib/page-open-pref-client";
 import { DatabaseToolbarChips, SearchChip } from "./database-toolbar";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
@@ -199,6 +201,7 @@ import {
   Plus,
   Sparkle,
   ArrowSquareOut,
+  SidebarSimple,
   Trash,
   CalendarBlank,
   CaretLeft,
@@ -659,10 +662,13 @@ function DatabaseViewBody({
   const [freshRowId, setFreshRowId] = useState<string | null>(null);
   // The record last opened: its row or card takes the focus back after closing.
   const lastOpened = useRef<string | null>(null);
-  function setRowId(id: string | null, occurrence?: string, zone?: string) {
+  // `as`: opened as chosen in the right-click menu or the record's head (#859).
+  function setRowId(id: string | null, occurrence?: string, zone?: string, as?: RecordOpenMode) {
     if (id) lastOpened.current = id;
+    setRecordOpenAs(id ? (as ?? (rowId ? recordOpenAs : null)) : null);
+    const mode = as ? modeOnScreen(as) : openMode;
     // A record opened from a record shown as a page stays a page (#231).
-    const full = !!id && routeNavigation && !record && (openMode === "full" || pageRecord);
+    const full = !!id && routeNavigation && !record && (mode === "full" || (!as && pageRecord));
     setOccurrence(id && occurrence ? { rowId: id, date: occurrence, zone } : null);
     setLocalRowId(id);
     setFullFromUrl(full);
@@ -684,6 +690,18 @@ function DatabaseViewBody({
   // scales in like every dialog (#260: nothing flies from the card).
   function closeRecord() {
     setRowId(null);
+  }
+  // "In der Mitte / Daneben / Ganz öffnen" (#859): a record as chosen.
+  // "Ganz" where the database is not the page itself (a linked database, a
+  // frame beside, a page in the middle): the database's page with the
+  // record as its page, as "Als Seite öffnen" does.
+  function openRecordAs(id: string, mode: RecordOpenMode) {
+    if (mode === "full" && (!routeNavigation || record)) {
+      setLocalRowId(null);
+      location.hash = pageLocationHash({ pageId: page.id, rowId: id, full: true });
+      return;
+    }
+    setRowId(id, undefined, undefined, mode);
   }
   // Another field (or a new one) starts from its saved options.
   useEffect(() => setOptionsText(null), [fieldDraft.id, newField]);
@@ -922,16 +940,26 @@ function DatabaseViewBody({
     // The title stays shown (#710), also in views stored with it hidden.
     hiddenFields = viewHiddenFields(view, fields),
     visibleFields = orderedFields.filter((f) => !hiddenFields.includes(f.id));
-  const viewRecordMode = viewRecordOpenMode(view, recordLayout);
+  // How records open: as chosen in the right-click menu ("In der Mitte /
+  // Daneben / Ganz öffnen", #859) or in the open record's head, until it
+  // closes; else the person's "Seiten öffnen" (lib/page-open-pref.ts) – its
+  // default leaves the view's (or the database's) choice.
+  const pageOpenChoice = usePageOpen();
+  const [recordOpenAs, setRecordOpenAs] = useState<RecordOpenMode | null>(null);
+  // Closed by any way (Back, a link): the choice goes with it.
+  if (recordOpenAs && !rowId) setRecordOpenAs(null);
+  const viewRecordMode = recordOpenAs ?? recordOpenFor(pageOpenChoice, viewRecordOpenMode(view, recordLayout));
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
   const wrapCells = view.type === "table" && !!view.wrapCells;
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
-  const docking = viewRecordMode === "side" && recordDocks(view.type, view.sidePanel);
+  const docksIn = (mode: RecordOpenMode) => mode === "side" && recordDocks(view.type, view.sidePanel);
+  const docking = docksIn(viewRecordMode);
   const dockRoom = useRecordDock();
-  const openMode: RecordOpenMode = docking && !dockRoom ? "full" : viewRecordMode;
+  const modeOnScreen = (mode: RecordOpenMode): RecordOpenMode => (docksIn(mode) && !dockRoom ? "full" : mode);
+  const openMode: RecordOpenMode = modeOnScreen(viewRecordMode);
   // The open record as a page of its own in the main area (#231): asked
   // for by the address or by the view's setting "Ganze Seite" – only for
   // the database opened as the page itself. Elsewhere (a linked database,
@@ -1256,6 +1284,18 @@ function DatabaseViewBody({
           >
             <ArrowsOut size={17} />
           </a>
+        )}
+        {/* In the middle (#859): "Daneben öffnen" moves it beside the view. */}
+        {recordMode === "center" && !record && !pageRecord && (
+          <button
+            type="button"
+            className="icon-button record-open-beside"
+            aria-label={t("Daneben öffnen", "Open beside")}
+            title={t("Daneben öffnen", "Open beside")}
+            onClick={() => setRowId(row.id, undefined, undefined, "side")}
+          >
+            <SidebarSimple size={17} />
+          </button>
         )}
         {recordMode === "full" && (
           <button
@@ -7670,7 +7710,7 @@ function DatabaseViewBody({
           y={recordMenu.y}
           count={recordMenu.rowIds.length}
           editable={editable}
-          onOpen={() => setRowId(recordMenu.rowIds[0])}
+          onOpen={(mode) => openRecordAs(recordMenu.rowIds[0], mode)}
           onDuplicate={() => void recordsAction(recordMenu.rowIds, "duplicate")}
           onDelete={() => void recordsAction(recordMenu.rowIds, "delete")}
           onTransfer={(mode) => setTransfer({ rowIds: recordMenu.rowIds, mode })}

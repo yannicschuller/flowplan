@@ -52,6 +52,8 @@ import { commentMargin, setCommentMarginLocal, useCommentMargin } from "@/lib/co
 import { setStrikeDoneTasksLocal, strikeDoneTasks, useStrikeDoneTasks } from "@/lib/done-strike-pref-client";
 import type { WhiteboardCanvasPref } from "@/lib/whiteboard-canvas-pref";
 import { setWhiteboardCanvasLocal, useWhiteboardCanvas, whiteboardCanvas } from "@/lib/whiteboard-canvas-pref-client";
+import type { PageOpenPref } from "@/lib/page-open-pref";
+import { pageOpen as pageOpenNow, setPageOpenLocal, usePageOpen } from "@/lib/page-open-pref-client";
 import type { UpdateNotesLevel } from "@/lib/update-notes-pref";
 import type { StartScreen } from "@/lib/start-screen";
 import { setStartScreenLocal, startScreen as startScreenNow, useStartScreen } from "@/lib/start-screen-client";
@@ -229,6 +231,21 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.whiteboardCanvas", whiteboardCanvas: value });
       } catch (e) {
         setWhiteboardCanvasLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Seiten öffnen" (#859, lib/page-open-pref.ts).
+  const opening = usePageOpen();
+  const [openingStatus, runOpening] = useSaveState();
+  const chooseOpening = (value: PageOpenPref) => {
+    const before = pageOpenNow();
+    setPageOpenLocal(value);
+    void runOpening(async () => {
+      try {
+        await mutate({ action: "profile.pageOpen", pageOpen: value });
+      } catch (e) {
+        setPageOpenLocal(before);
         throw e;
       }
     });
@@ -487,6 +504,29 @@ export default function AppearanceSection() {
             ).map(([value, label]) => (
               <label key={value} data-active={start === value}>
                 <input type="radio" name="start-screen" checked={start === value} onChange={() => chooseStart(value)} /> {label}
+              </label>
+            ))}
+          </div>
+        </SettingRow>
+        <SettingRow
+          anchor="page-open"
+          label={t("Seiten öffnen", "Open pages")}
+          description={t(
+            "Wie ein Klick in Übersichten, Datenbankansichten und Suchergebnissen eine Seite oder einen Eintrag öffnet: ganz, in der Mitte als großes Fenster über der Seite, auf der du bist, oder daneben. Bei „Ganz“ öffnen Einträge so, wie ihre Ansicht es festlegt. Die Seitenleiste öffnet Seiten immer ganz; ein Rechtsklick bietet alle drei Wege an. Gilt auf allen Geräten.",
+            "How a click in overviews, database views and search results opens a page or record: full, centred as a large window over the page you are on, or beside it. With “Full”, records open as their view says. The sidebar always opens pages full; a right click offers all three ways. Applies on all devices.",
+          )}
+        >
+          <SaveState status={openingStatus} />
+          <div className="segmented" role="radiogroup" aria-label={t("Seiten öffnen", "Open pages")}>
+            {(
+              [
+                ["full", t("Ganz", "Full")],
+                ["center", t("In der Mitte", "Centred")],
+                ["side", t("Daneben", "Beside")],
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value} data-active={opening === value}>
+                <input type="radio" name="page-open" checked={opening === value} onChange={() => chooseOpening(value)} /> {label}
               </label>
             ))}
           </div>

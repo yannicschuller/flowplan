@@ -9,7 +9,7 @@ import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } 
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, type StepLook } from "./history-buttons";
-import { addBackCloser, installAppBack } from "@/lib/app-back";
+import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
 import { currentOS } from "@/lib/device-os";
@@ -370,6 +370,10 @@ import { setCommentMarginLocal } from "@/lib/comment-margin-pref-client";
 import { setStrikeDoneTasksLocal, useStrikeDoneTasks } from "@/lib/done-strike-pref-client";
 import { DONE_TASKS_PLAIN_CLASS } from "@/lib/done-strike-pref";
 import { setWhiteboardCanvasLocal } from "@/lib/whiteboard-canvas-pref-client";
+import { pageOpen as pageOpenPref, setPageOpenLocal } from "@/lib/page-open-pref-client";
+import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "@/lib/page-open-pref";
+import { CenterPage } from "./center-page";
+import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
 import { fullWidthPagesOf, showsFullWidth } from "@/lib/page-width-pref";
@@ -835,6 +839,7 @@ export default function WorkspaceApp({
   useEffect(() => setStrikeDoneTasksLocal(boot.strikeDoneTasks), [boot.strikeDoneTasks]);
   // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, lib/whiteboard-canvas-pref.ts).
   useEffect(() => setWhiteboardCanvasLocal(boot.whiteboardCanvas), [boot.whiteboardCanvas]);
+  useEffect(() => setPageOpenLocal(boot.pageOpen), [boot.pageOpen]);
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
   useEffect(() => setNotificationSoundLocal(boot.notificationSound), [boot.notificationSound]);
   // Inside the iPhone, iPad and Android app: the app's profiles from the
@@ -2145,6 +2150,83 @@ export default function WorkspaceApp({
     },
     [openPage],
   );
+  // A page in the middle (#859, components/center-page.tsx): over the page
+  // one is on, kept in the address as ?center=<id> (like ?split=, no step
+  // of the history; a reload shows it again). It closes when the page
+  // underneath changes – a link followed, "Ganz öffnen", Back.
+  const [centerId, setCenterId] = useState<string | null>(null);
+  const centerRestored = useRef(false);
+  useEffect(() => {
+    if (!centerRestored.current) {
+      centerRestored.current = true;
+      const kept = centerPageOf(location.search);
+      if (kept) return setCenterId(kept);
+    }
+    const want = withCenterPage(location.href, centerId);
+    if (want !== location.pathname + location.search + location.hash) window.history.replaceState(window.history.state, "", want);
+  }, [centerId]);
+  useEffect(() => {
+    if (!centerId) return;
+    const under = locationKey(location.hash);
+    const changed = () => {
+      const key = locationKey(location.hash);
+      if (key && key !== under) setCenterId(null);
+    };
+    window.addEventListener("hashchange", changed);
+    return () => window.removeEventListener("hashchange", changed);
+  }, [centerId]);
+  // The three ways to open a page (#859, lib/page-open-pref.ts): "beside"
+  // is the split view, where there is room for it (else the page itself).
+  const besideRoom = wide && tabs.on;
+  // Where the focus goes back to when the window closes: the element it
+  // was opened from, or – re-rendered meanwhile – the same page's entry.
+  const centerFrom = useRef<{ id: string; element: HTMLElement | null } | null>(null);
+  const centerFocusBack = (event: Event) => {
+    const from = centerFrom.current;
+    centerFrom.current = null;
+    if (!from) return;
+    const target = () => (from.element?.isConnected ? from.element : document.querySelector<HTMLElement>(`[data-open-page="${CSS.escape(from.id)}"]`));
+    if (!target()) return;
+    event.preventDefault();
+    target()?.focus({ preventScroll: true });
+    // The overview may render its entries anew right after (the address changed).
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (!now || now === document.body) target()?.focus({ preventScroll: true });
+    });
+  };
+  const openPageAs = (id: string, mode: PageOpenPref) => {
+    if (mode === "center") {
+      if (!centerId) {
+        const active = document.activeElement as HTMLElement | null;
+        centerFrom.current = { id, element: active && active !== document.body ? active : null };
+      }
+      return setCenterId(id);
+    }
+    centerFrom.current = null;
+    setCenterId(null);
+    if (mode === "side" && besideRoom) return openSplit(id);
+    void openPage(id);
+  };
+  // A click in an overview or the search: as the person chose (Settings →
+  // Appearance, "Seiten öffnen"); the sidebar's tree always opens the page.
+  const openPageByClick = (id: string, click?: Parameters<typeof pageClickOpen>[1]) =>
+    openPageAs(id, pageClickOpen(pageOpenPref(), click, { beside: besideRoom }) ?? "full");
+  // Right-click on a page of an overview (an element with data-open-page):
+  // the three ways (components/open-as-menu.tsx).
+  const [openAsMenu, setOpenAsMenu] = useState<{ x: number; y: number; id: string; title: string; origin: HTMLElement } | null>(null);
+  useEffect(() => {
+    const menu = (event: MouseEvent) => {
+      const origin = (event.target as Element | null)?.closest?.<HTMLElement>("[data-open-page]");
+      const id = origin?.dataset.openPage;
+      if (!origin || !id || event.defaultPrevented) return;
+      event.preventDefault();
+      const box = origin.getBoundingClientRect();
+      setOpenAsMenu({ x: event.clientX || box.left + 12, y: event.clientY || box.bottom, id, title: origin.dataset.openTitle || origin.textContent?.trim() || "", origin });
+    };
+    document.addEventListener("contextmenu", menu);
+    return () => document.removeEventListener("contextmenu", menu);
+  }, []);
   // `keepNav`: the drawer on phones stays open – a workspace switched in
   // the sidebar shows its pages there to pick one (see switchWorkspace).
   function go(s: Screen, keepNav = false) {
@@ -4641,6 +4723,12 @@ export default function WorkspaceApp({
     // Chosen for the split view: the page opens next to the open one.
     if (intoSplit) return openSplit(item.result.id);
     const p = item.result;
+    // A page chosen plainly: as the person's "Seiten öffnen" says (#859);
+    // records, comments and files open where they are, as before.
+    if (intoTab === null && mode === "here" && !p.rowId && p.kind !== "comment" && p.kind !== "file") {
+      const how = pageClickOpen(pageOpenPref(), null, { beside: besideRoom });
+      if (how && how !== "full") return openPageAs(p.id, how);
+    }
     // Chosen for a new tab (#444): there, in the frame it was asked for.
     if (intoTab !== null && tabs.on && tabs.openPlace(pageLocationHash({ pageId: p.id, rowId: p.rowId }).slice(1), "tab", intoTab)) return;
     // ⌘/Ctrl+Enter or -click: a new tab (with Shift the other frame); a
@@ -6744,7 +6832,7 @@ export default function WorkspaceApp({
                   clock={clock}
                   canEdit={canCreate}
                   canManage={manage}
-                  onOpenPage={(id) => void openPage(id)}
+                  onOpenPage={(id) => openPageByClick(id)}
                   onOpenSpace={openSubspace}
                   onNewPage={() => addPage("document", null, sub.id)}
                   onNewSubspace={() => setNewSubspace({ id: sub.id, name: sub.name })}
@@ -8030,6 +8118,11 @@ export default function WorkspaceApp({
                         {t("In geteilter Ansicht öffnen", "Open in split view")}
                       </Dropdown.Item>
                     )}
+                    {/* A large window over the page one is on (#859). */}
+                    <Dropdown.Item className="dropdown-item" onSelect={() => openPageAs(target.id, "center")}>
+                      <AppWindow />
+                      {openAsLabel(t, "center")}
+                    </Dropdown.Item>
                     {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
                     {branchRef.current === target.id ? (
                       <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
@@ -8290,6 +8383,51 @@ export default function WorkspaceApp({
         }}
       />
     </div>
+    {centerId && activePages.some((p) => p.id === centerId) && (
+      <CenterPage
+        key={centerId}
+        pageId={centerId}
+        title={activePages.find((p) => p.id === centerId)?.title || ""}
+        onClose={() => setCenterId(null)}
+        onCloseAutoFocus={centerFocusBack}
+        onOpenFull={() => openPageAs(centerId, "full")}
+        onOpenBeside={besideRoom ? () => openPageAs(centerId, "side") : undefined}
+        userId={boot.user.id}
+        userName={boot.user.name}
+        demo={!!boot.user.demo}
+        pages={activePages}
+        members={boot.members}
+        ai={uiAi}
+        transcription={!!boot.instance?.transcription}
+        onOpenPage={(id) => setCenterId(id)}
+        taxonomy={boot.taxonomy}
+        spaces={boot.spaces}
+        recordParents={boot.recordParents}
+        allPagesWide={allPagesWide}
+        onAddSubPage={(parentId, spaceId) => {
+          setCenterId(null);
+          addPage("document", parentId, spaceId);
+        }}
+        onChanged={() => void refresh().catch(() => {})}
+        workspaceId={boot.workspace.id}
+        cachePolicy={cachePolicy}
+        offlineQueue={offlineQueue}
+      />
+    )}
+    {openAsMenu && (
+      <OpenAsMenu
+        x={openAsMenu.x}
+        y={openAsMenu.y}
+        title={openAsMenu.title}
+        beside={besideRoom}
+        onOpen={(mode) => {
+          // The focus goes back to the entry when the window closes.
+          if (openAsMenu.origin.isConnected) openAsMenu.origin.focus({ preventScroll: true });
+          openPageAs(openAsMenu.id, mode);
+        }}
+        onClose={() => setOpenAsMenu(null)}
+      />
+    )}
     {presenting && (
       <Presentation
         html={presenting.html}

@@ -1781,6 +1781,10 @@ function migrate(d: DatabaseSync) {
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
   migrateRelatedPref(d);
+  // "Seiten öffnen" per person (#859, lib/page-open-pref.ts): a new
+  // nullable column an older version leaves alone, so the schema number
+  // stays.
+  migratePageOpenPref(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2835,6 +2839,12 @@ export function migrateRecordPropertyPrefs(d: DatabaseSync) {
 // page_view_prefs.related_collapsed: whether the person folds "Verwandte
 // Seiten" below the properties of a database's records (NULL: never chosen,
 // folded).
+// users.page_open (#859, lib/page-open-pref.ts): NULL = the default
+// ("full"), or 'center' / 'side'. Only the interface reads it.
+export function migratePageOpenPref(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "page_open"))
+    d.exec("ALTER TABLE users ADD COLUMN page_open TEXT");
+}
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))
     d.exec("ALTER TABLE page_view_prefs ADD COLUMN related_collapsed INTEGER");

@@ -1,16 +1,19 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowSquareOut, BellRinging, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
+import { BellRinging, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, PageIcon, api } from "./ui";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
+import { openAsItems } from "./open-as-menu";
+import type { PageOpenPref } from "@/lib/page-open-pref";
 import { useDatabaseEntries } from "./database-picker";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 
 type Target = { id: string; title: string; icon: string };
 const NONE: Target[] = [];
 
-// Right-click on a record (or several selected ones): open, duplicate,
+// Right-click on a record (or several selected ones): open – in the middle,
+// beside or full (#859, components/open-as-menu.tsx) –, duplicate,
 // copy or move into another database, turn into a page, its QR code or the
 // QR labels of several (#448), delete.
 export function RecordMenu({
@@ -33,7 +36,7 @@ export function RecordMenu({
   y: number;
   count: number;
   editable: boolean;
-  onOpen?: () => void;
+  onOpen?: (mode: PageOpenPref) => void;
   onDuplicate: () => void;
   onTransfer: (mode: "copy" | "move") => void;
   onToPage?: () => void;
@@ -49,7 +52,7 @@ export function RecordMenu({
   const t = useT();
   const many = count > 1;
   const items: ContextMenuItem[] = [];
-  if (onOpen && !many) items.push({ icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: onOpen });
+  if (onOpen && !many) items.push(...openAsItems(t, { beside: true }, onOpen), "separator");
   if (editable) items.push({ icon: <CopySimple />, label: many ? t(`${count} duplizieren`, `Duplicate ${count}`) : t("Duplizieren", "Duplicate"), run: onDuplicate });
   items.push({ icon: <Copy />, label: many ? t(`${count} kopieren nach …`, `Copy ${count} to …`) : t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") });
   if (onQr && !many) items.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });
