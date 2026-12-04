@@ -1,4 +1,5 @@
 "use client";
+import { postUpload } from "@/lib/upload-progress";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
@@ -2652,7 +2653,7 @@ function DatabaseViewBody({
     const body = new FormData();
     body.set("pageId", page.id);
     body.set("file", file);
-    const response = await fetch("/api/upload", { method: "POST", body, headers: idempotencyHeaders() });
+    const response = await postUpload(body, { headers: idempotencyHeaders() });
     const result = await response.json();
     if (!response.ok) throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));
     primePlaceholder(result.url, result.placeholder);

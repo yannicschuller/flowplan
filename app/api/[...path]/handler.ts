@@ -24,9 +24,8 @@ import { withMeetingNotes } from "@/lib/meeting-notes";
 import { transferTargets } from "@/lib/row-transfer";
 import { computeMetric, metricSchema, metricSources } from "@/lib/dashboard-metric";
 import { limitedRequest, readFormData, readJsonLimited, readTextLimited } from "@/lib/request-body";
-import { requireBodySize, sanitizeFileName, stripLocationFile, uploadMime } from "@/lib/upload-safety";
-import { readFileSync, statSync } from "node:fs";
-import { uploadPath, uploadsDir } from "@/lib/storage";
+import { requireBodySize } from "@/lib/upload-safety";
+import { uploadsDir } from "@/lib/storage";
 import { readMultipartStream, sweepIncoming } from "@/lib/multipart-stream";
 import { boardCursors, moveCursor, watchBoard } from "@/lib/whiteboard-presence";
 import { notebookPeers, sheetTrash } from "@/lib/notebook-organize";
@@ -48,7 +47,6 @@ import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config"
 import { buildPackage, importPackage, packageDraft, packagePreview, readPackage, MARKETPLACE_KINDS } from "@/lib/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/lib/marketplace-check";
 import { inlineThreads, inlineMentionCandidates } from "@/lib/inline-comments";
-import { imageMimes } from "@/lib/page-appearance";
 import { after } from "next/server";
 import { cookies } from "next/headers";
 import {
@@ -61,7 +59,7 @@ import { sendTestPush } from "@/lib/push-test";
 import { listPageTemplates } from "@/lib/page-templates";
 import { fileResponse } from "@/lib/file-response";
 import { readableFile } from "@/lib/file-access";
-import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor, storePlaceholder } from "@/lib/image-placeholders";
+import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor } from "@/lib/image-placeholders";
 import { publicFile } from "@/lib/publication";
 import { withShareRequest } from "@/lib/share-access";
 import { requireRow, rowDocumentData } from "@/lib/row-documents";
@@ -76,15 +74,14 @@ import { runScheduledBackup, scheduledBackupStatus } from "@/lib/scheduled-backu
 import { encryptExisting, encryptionOverview } from "@/lib/encryption-status";
 import { recordActivity, userActivity } from "@/lib/user-activity";
 import { pageShares } from "@/lib/page-share";
-import { documentLog, encryptedArchive, identityOf, isEncryptedPage, requirePlaintext, requirePlaintextSpace, spaceKeys } from "@/lib/e2ee-server";
+import { documentLog, encryptedArchive, identityOf, requirePlaintext, requirePlaintextSpace, spaceKeys } from "@/lib/e2ee-server";
 import { exportablePages, markdownExportStatus, runMarkdownExports, setMarkdownExport } from "@/lib/scheduled-markdown-export";
 import { runSpaceGitExport, spaceGitOverview, spaceGitStatus } from "@/lib/space-git-export";
 import { libraryOverview, searchLibrary, spaceLibrary } from "@/lib/library-server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { storeUpload, storeUploadFile } from "@/lib/page-upload";
-import { createFilePage, filePagePlace } from "@/lib/file-pages";
-import { claimFileId } from "@/lib/client-ids";
+import { storeUpload } from "@/lib/page-upload";
+import { acceptUpload, checkUploadFields, uploadTooLarge } from "@/lib/upload-request";
 import { createTemplate, libraryFile } from "@/lib/notebook-library";
 import { FONT_LIMITS, fontResponse, uploadWorkspaceFont, workspaceFontFile } from "@/lib/workspace-fonts";
 import {
@@ -187,10 +184,9 @@ import { ARCHIVE_LIMIT, jsonExportWorkspace } from "@/lib/archive";
 import { buildInfo } from "@/lib/build-info";
 import { plainHttpInstance } from "@/lib/instance-https";
 import { updateCheckForcedOff, updateHintFor, updateStatus } from "@/lib/update-check";
-import { enforceUserStorage, groupLimitsView, maxUploadMbFor, usersUsage } from "@/lib/user-limits";
+import { groupLimitsView, maxUploadMbFor, usersUsage } from "@/lib/user-limits";
 import { exportTemplate, importTemplate } from "@/lib/template-exchange";
 import {
-  enforceQuota,
   instanceMetrics,
   workspaceUsage,
 } from "@/lib/instance-ops";
@@ -2353,17 +2349,28 @@ async function handlePOST(
         const { requireSpace } = await import("@/lib/importers/write");
         await requireSpace(user, workspaceId, spaceId);
       });
+      // A file that came in parts (/api/uploads, purpose "import", #862)
+      // is named by its upload id instead of being sent.
+      const staged = form.file ? null : form.fields.get("upload");
       try {
-        if (!form.file?.size) throw new HttpError(400, "Datei fehlt.");
         const { workspaceId, spaceId } = target(form.fields);
+        let file: { name: string; path: string };
+        if (staged) {
+          const { requireSpace } = await import("@/lib/importers/write");
+          await requireSpace(user, workspaceId, spaceId);
+          file = { name: (form.fields.get("name") || "import.zip").slice(0, 300), path: await upload.importUploadFile(user.id, staged) };
+        } else {
+          if (!form.file?.size) throw new HttpError(400, "Datei fehlt.");
+          file = form.file;
+        }
         await requirePlaintextSpace({ id: spaceId });
-        const file = form.file;
         const result = await trackJob(user, "import", file.name, () => importZip(user, workspaceId, spaceId, { path: file.path }));
         // An import ticks "Importieren" in "Erste Schritte" (lib/getting-started.ts).
         await noteGettingStarted(user.id, workspaceId, "import").catch(() => {});
         return NextResponse.json(result);
       } finally {
         form.discard();
+        if (staged) upload.discardImportUpload(user.id, staged);
       }
     }
     // A DOI as a citation: metadata via DOI content negotiation (cached),
@@ -2442,118 +2449,23 @@ async function handlePOST(
     if (path[0] === "upload") {
       // Streamed (lib/multipart-stream.ts): the file goes to a temporary
       // file as it arrives, never into memory – uploads of up to 10 GB.
+      // Larger files come in parts (/api/uploads, lib/chunked-upload.ts,
+      // #862); both end in acceptUpload (lib/upload-request.ts).
       const maxUpload = await maxUploadMbFor(user);
-      const tooLarge = () => new HttpError(413, `Die Datei ist zu groß: Du kannst Dateien bis ${maxUpload} MB hochladen.`);
+      const tooLarge = () => uploadTooLarge(maxUpload);
       // Refused before the body is read (the form's fields add a little);
       // without a Content-Length the limit applies while it is read.
       const length = req.headers.get("content-length");
       if (length && Number(length) > maxUpload * 1024 * 1024 + 1024 * 1024) throw tooLarge();
-      const target = async (fields: Map<string, string>) => {
-        // Attachments of comments (#450, lib/comment-extras.ts): whoever may
-        // comment – read – the page, also when it is locked; a record's
-        // comment also needs the record. Limits and checks as for any upload.
-        if (fields.get("purpose") === "comment") {
-          const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")));
-          if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
-          await requireUnlocked(user, p);
-          if (fields.get("rowId")) await requireRow(user, p.id, z.uuid().parse(fields.get("rowId")));
-          if (await isEncryptedPage(p))
-            throw new HttpError(409, "Anhänge an Kommentaren gibt es in verschlüsselten Bereichen nicht.");
-          return { p, encrypted: false };
-        }
-        const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")), true);
-        if (p.locked) throw new HttpError(409, "Seite ist gesperrt");
-        // Pages of encrypted spaces take only files the browser encrypted
-        // (lib/e2ee.ts encryptFile): no name, no type, no content to inspect.
-        const encrypted = await isEncryptedPage(p);
-        if (encrypted && fields.get("purpose") !== "e2ee")
-          throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
-        return { p, encrypted };
-      };
-      // A new page for the file (#569, lib/file-pages.ts): where it goes,
-      // a space and maybe a page in it.
-      const filePlace = async (fields: Map<string, string>) =>
-        await filePagePlace(user, { spaceId: fields.get("spaceId"), parentId: fields.get("parentId") || null });
       sweepIncoming(uploadsDir());
       const data = await readMultipartStream(req.body, req.headers.get("content-type"), {
         uploads: uploadsDir(),
         maxFileBytes: maxUpload * 1024 * 1024,
         tooLarge,
-        // Fields sent before the file (the apps send pageId first): a
-        // page that refuses the upload does so before the file is read.
-        beforeFile: async (fields) => {
-          if (fields.get("purpose") === "page") {
-            if (fields.has("spaceId")) await filePlace(fields);
-          } else if (fields.has("pageId")) await target(fields);
-        },
+        beforeFile: (fields) => checkUploadFields(user, fields),
       });
       try {
-        if (data.fields.get("purpose") === "page") {
-          const place = await filePlace(data.fields);
-          const file = data.file;
-          if (!file) throw new HttpError(400, "Datei fehlt.");
-          if (file.size > maxUpload * 1024 * 1024) throw tooLarge();
-          await enforceQuota(place.workspaceId, file.size);
-          await enforceUserStorage(user, file.size);
-          const fid = id();
-          const mime = uploadMime(file.type, file.name, file.head);
-          if (await stripLocationFile(file.path, mime)) file.size = statSync(file.path).size;
-          const name = sanitizeFileName(file.name);
-          // Page and file in one transaction (checked again with the insert).
-          const page = await createFilePage(user, place, { id: fid, name, mime, size: file.size, path: file.path });
-          const placeholder = await placeholderForUpload(fid, mime, page.pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
-          return NextResponse.json({
-            id: fid,
-            url: `/api/files/${fid}`,
-            name,
-            mime,
-            ...(placeholder ? { placeholder } : {}),
-            page: { id: page.pageId, title: page.title, spaceId: place.spaceId, parentId: place.parentId },
-          });
-        }
-        const { p, encrypted } = await target(data.fields);
-        const pageId = p.id;
-        const file = data.file;
-        if (!file) throw new HttpError(400, "Datei fehlt.");
-        const purpose = data.fields.get("purpose") ?? null;
-        if (file.size > maxUpload * 1024 * 1024) throw tooLarge();
-        await enforceQuota(p.workspace_id, file.size);
-        await enforceUserStorage(user, file.size);
-        if (
-          purpose === "cover" &&
-          !imageMimes.includes(file.type as (typeof imageMimes)[number])
-        )
-          throw new HttpError(
-            400,
-            "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.",
-          );
-        // Uploaded later of a picture or file added offline (#370): the
-        // document refers to it by the id the device chose; sent again, the
-        // stored file answers (lib/client-ids.ts).
-        const claimed = data.fields.has("fileId") ? await claimFileId(user, p.id, data.fields.get("fileId")) : null;
-        if (claimed?.existing)
-          return NextResponse.json({ id: claimed.id, url: `/api/files/${claimed.id}`, name: claimed.existing.name, mime: claimed.existing.mime });
-        const fid = claimed?.id ?? id();
-        // The type must match the content (its first bytes); photos lose
-        // their location (rewritten on disk only when they have one).
-        if (encrypted && file.head.subarray(0, 4).toString("latin1") !== "FPX1") throw new HttpError(400, "Ungültige Eingabe.");
-        const mime = encrypted ? "application/octet-stream" : uploadMime(file.type, file.name, file.head);
-        if (!encrypted && (await stripLocationFile(file.path, mime))) file.size = statSync(file.path).size;
-        const name = encrypted ? "encrypted.bin" : sanitizeFileName(file.name);
-        // Checked again with the insert (parallel uploads, lib/page-upload.ts).
-        await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path });
-        // The size and blurred picture shown while the image loads; encrypted
-        // files are never looked into.
-        let placeholder = null;
-        if (encrypted) await storePlaceholder(fid, null);
-        else placeholder = await placeholderForUpload(fid, mime, pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
-        return NextResponse.json({
-          id: fid,
-          url: `/api/files/${fid}`,
-          name,
-          mime,
-          ...(placeholder ? { placeholder } : {}),
-        });
+        return NextResponse.json(await acceptUpload(user, data.fields, data.file));
       } finally {
         data.discard();
       }

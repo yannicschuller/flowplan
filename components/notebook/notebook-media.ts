@@ -6,6 +6,7 @@
 // they are), uploaded like every attachment (POST /api/upload: quota, type
 // check, size limit, placeholder), and read back as PNG/JPEG for the PDF
 // export. Calls of the sticker and template library (lib/notebook-library.ts).
+import { postUpload } from "@/lib/upload-progress";
 import { api, requireConnection } from "../ui";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import type { InkImageBytes } from "@/lib/ink/pdf-export";
@@ -63,7 +64,7 @@ export async function uploadToPage(pageId: string, file: File): Promise<Uploaded
   const form = new FormData();
   form.append("pageId", pageId);
   form.append("file", file);
-  const response = await fetch("/api/upload", { method: "POST", body: form, headers: idempotencyHeaders() });
+  const response = await postUpload(form, { headers: idempotencyHeaders() });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || "Upload failed");
   return body as Uploaded;

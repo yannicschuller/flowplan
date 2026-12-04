@@ -7,6 +7,7 @@ import { serverMessage } from "@/lib/server-message";
 import { importRefusal } from "@/lib/import-limit";
 import { deviceOffline, OfflineNotice } from "./ui";
 import { uploading } from "./import-state";
+import { needsParts } from "@/lib/upload-progress";
 
 export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, ImportRefused, type ImportLimit } from "@/lib/import-limit";
 const refusal = (status: number, data: unknown) => importRefusal(status, data, serverMessage);
@@ -17,10 +18,34 @@ export const warningText = (warning: string) => {
   return counted ? `${serverMessage(counted[1])} (${counted[2]}×)` : serverMessage(warning);
 };
 
+// A file above 64 MB goes up in parts first (#862,
+// lib/chunked-upload-client.ts, loaded only then): proxies refuse large
+// bodies (Cloudflare: 100 MB). The answer is the id of the upload kept for
+// the import, which /api/import/source and /api/import/zip take as
+// "upload" instead of the file.
+async function sendInParts(file: File, fields: Record<string, string>, onProgress: (share: number) => void) {
+  const { uploadInParts } = await import("@/lib/chunked-upload-client");
+  const sent = uploading();
+  try {
+    const response = await uploadInParts(file, { purpose: "import", fields, onProgress: ({ loaded, total }) => onProgress(total ? loaded / total : 0) });
+    const data = (await response.json().catch(() => null)) as { upload?: string } | null;
+    if (!response.ok || !data?.upload) throw refusal(response.status, data);
+    return data.upload;
+  } finally {
+    sent();
+  }
+}
+
 // POST /api/import/source with the file as the raw body (#76).
-export function sendImport(query: URLSearchParams, body: File | null, onProgress: (share: number) => void) {
+export async function sendImport(query: URLSearchParams, body: File | null, onProgress: (share: number) => void): Promise<unknown> {
   // Imports need the server (#333): offline the calm note instead.
-  if (deviceOffline()) return Promise.reject(new OfflineNotice());
+  if (deviceOffline()) throw new OfflineNotice();
+  if (body && needsParts(body.size)) {
+    const upload = await sendInParts(body, { workspaceId: query.get("workspaceId") || "", spaceId: query.get("spaceId") || "", target: "source" }, (share) => onProgress(Math.min(share, 0.999)));
+    query = new URLSearchParams(query);
+    query.set("upload", upload);
+    body = null;
+  }
   return new Promise<unknown>((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("POST", `/api/import/source?${query}`);
@@ -107,12 +132,22 @@ export async function importSourceFile(
 
 // A Markdown, CSV or Notion export as a ZIP (POST /api/import/zip): the
 // upload shows its progress, the work answers at the end.
-export function importZipFile(input: { workspaceId: string; spaceId: string; file: File }, onProgress: (progress: ImportProgress) => void) {
-  return new Promise<ImportOutcome>((resolve, reject) => {
+export async function importZipFile(input: { workspaceId: string; spaceId: string; file: File }, onProgress: (progress: ImportProgress) => void) {
+  let staged: string | null = null;
+  if (needsParts(input.file.size)) {
+    onProgress({ phase: "upload", share: 0 });
+    staged = await sendInParts(input.file, { workspaceId: input.workspaceId, spaceId: input.spaceId, target: "zip" }, (share) =>
+      onProgress({ phase: "upload", share: Math.min(share, 0.999) }),
+    );
+  }
+  return await new Promise<ImportOutcome>((resolve, reject) => {
     const body = new FormData();
     body.set("workspaceId", input.workspaceId);
     body.set("spaceId", input.spaceId);
-    body.set("file", input.file);
+    if (staged) {
+      body.set("upload", staged);
+      body.set("name", input.file.name);
+    } else body.set("file", input.file);
     const request = new XMLHttpRequest();
     request.open("POST", "/api/import/zip");
     request.responseType = "json";

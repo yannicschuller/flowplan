@@ -2,6 +2,7 @@
 // Writing a comment or reply (page, record and text comments, #314/#450):
 // formatting, "@" for people and for pages and records, attachments (button,
 // drag & drop, paste) and previews of the first links.
+import { postUpload } from "@/lib/upload-progress";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -387,7 +388,7 @@ export function CommentComposer({
         if (rowId) form.set("rowId", rowId);
         form.set("purpose", "comment");
         form.set("file", file);
-        const response = await fetch("/api/upload", { method: "POST", body: form, headers: idempotencyHeaders() });
+        const response = await postUpload(form, { headers: idempotencyHeaders() });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(serverMessage(data.error) || t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded."));
         const attachment: CommentAttachment = { src: data.url, name: data.name || file.name, mime: data.mime || file.type, size: file.size };
