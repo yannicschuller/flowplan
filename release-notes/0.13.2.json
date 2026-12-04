@@ -128,6 +128,13 @@
       "issues": [
         881
       ]
+    },
+    {
+      "de": "Bild markieren: Text, Pfeile, Rechtecke, Kreise und Striche lassen sich auch nach dem Speichern auswählen und verschieben, Text und Formen auch größer oder kleiner ziehen – mit Maus, Finger, Stift oder Pfeiltasten. Ein Doppelklick bearbeitet einen Text; Farbe und Größe bleiben.",
+      "en": "Mark up image: text, arrows, rectangles, circles and strokes can be selected and moved after saving too, and text and shapes resized – with the mouse, a finger, a pen or the arrow keys. Double-click a text to edit it; its colour and size stay.",
+      "issues": [
+        856
+      ]
     }
   ]
 }

@@ -25131,6 +25131,102 @@ h3 .block-reactions {
   font: 600 16px system-ui, sans-serif;
   line-height: 1.3;
 }
+/* White text is typed on a dark field. */
+.annotator-text[data-light] {
+  background: rgba(0, 0, 0, 0.6);
+}
+/* Picking and moving markings (#856 follow-up): the select tool, or the
+   text tool on a text, shows the move cursor over a marking. */
+.annotator-canvas canvas[data-tool="select"] {
+  cursor: default;
+}
+.annotator-canvas canvas[data-over] {
+  cursor: move;
+}
+/* A button over each marking for the keyboard (Tab, arrow keys); the
+   pointer picks markings on the canvas. Placed from script (left, top,
+   width, height in canvas pixels). */
+.annotator-mark {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  pointer-events: none;
+}
+.annotator-mark:focus-visible {
+  outline: 2px dashed var(--blue);
+  outline-offset: 3px;
+}
+/* The frame of the selected marking and its handles: move (left), resize
+   (bottom right corner), delete (top right). The handles are centred on
+   the point script gives them. */
+.annotator-frame {
+  position: absolute;
+  border: 1.5px solid var(--blue);
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  pointer-events: none;
+}
+.annotator-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--blue);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transform: translate(-50%, -50%);
+  touch-action: none;
+  cursor: move;
+}
+.annotator-handle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.annotator-handle-move {
+  transform: translate(calc(-100% - 6px), -50%);
+}
+.annotator-handle-move[data-side="right"] {
+  transform: translate(6px, -50%);
+}
+.annotator-handle-size {
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+}
+.annotator-handle-size svg {
+  transform: rotate(90deg);
+}
+.annotator-handle-delete {
+  width: 24px;
+  height: 24px;
+  border-color: var(--danger);
+  color: var(--danger);
+  cursor: pointer;
+}
+/* Fingers: larger handles, and a 44 px area around each. */
+@media (pointer: coarse) {
+  .annotator-handle {
+    width: 34px;
+    height: 34px;
+  }
+  .annotator-handle-size,
+  .annotator-handle-delete {
+    width: 32px;
+    height: 32px;
+  }
+  .annotator-handle::after {
+    content: "";
+    position: absolute;
+    inset: min(-5px, calc((100% - 44px) / 2));
+    border-radius: 50%;
+  }
+}
 .ProseMirror img {
   cursor: default;
 }
