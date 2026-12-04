@@ -45075,6 +45075,152 @@ td > span > .required-missing:only-child {
   padding: 0 14px;
   font-size: var(--text-md);
 }
+/* "Suchen …" (#865, components/my-tasks.tsx): a field as tall as "Filter"
+   in the same row; on phones a button that opens it on a row of its own. */
+.my-tasks-search {
+  display: inline-flex;
+  /* Not a form label's column. */
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  width: 220px;
+  height: 36px;
+  margin: 0;
+  padding: 0 6px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 400;
+}
+.my-tasks-search:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent);
+}
+.my-tasks-search.active {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.my-tasks-search input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  box-shadow: none;
+}
+/* Its own "×" below instead of the browser's. */
+.my-tasks-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.my-tasks-search-clear {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  color: var(--muted);
+}
+.my-tasks-search-toggle {
+  justify-content: center;
+}
+.my-tasks-search-empty .button {
+  margin-top: 4px;
+}
+/* The open tasks like the one being typed (#865): a list below the field,
+   over what follows (nothing moves). */
+.my-tasks-add {
+  position: relative;
+}
+.my-tasks-similar {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+.my-tasks-similar-head {
+  margin: 2px 8px 4px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.my-tasks-similar ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.my-tasks-similar li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 36px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.my-tasks-similar li:hover,
+.my-tasks-similar li[aria-selected="true"] {
+  background: var(--hover);
+}
+.my-tasks-similar li[aria-selected="true"] {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.my-tasks-similar-title {
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.my-tasks-similar-where {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.my-tasks-similar-where > span:not(.task-due) {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.my-tasks-similar-where .task-due {
+  margin: 0;
+}
+/* A task shown on request: highlighted for a moment. */
+.my-tasks-group li.flash,
+.my-task-card.flash {
+  animation: my-task-flash 2s ease-out;
+}
+@keyframes my-task-flash {
+  0%,
+  40% {
+    background: var(--blue-light);
+    box-shadow: inset 3px 0 0 var(--blue);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 3px 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .my-tasks-group li.flash,
+  .my-task-card.flash {
+    animation: none;
+    background: var(--blue-light);
+  }
+}
 .my-tasks-workspaces {
   display: flex;
   flex-wrap: wrap;

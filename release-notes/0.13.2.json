@@ -41,6 +41,13 @@
       "issues": [
         864
       ]
+    },
+    {
+      "de": "Meine Aufgaben, Suche: „Suchen …“ neben „Filter“ grenzt Liste und Board auf Titel und Seiten mit allen eingegebenen Wörtern ein, Akzente egal; „/“ springt hinein. Beim Tippen in „Aufgabe hinzufügen …“ erscheinen ähnliche offene Aufgaben – Enter legt weiter die neue an.",
+      "en": "My tasks, search: “Search …” next to “Filters” narrows the list and the board to titles and pages with every word you type, ignoring accents; “/” jumps into it. While you type in “Add a task …”, similar open tasks appear – Enter still adds the new one.",
+      "issues": [
+        865
+      ]
     }
   ],
   "fixes": [

@@ -70,6 +70,15 @@
 // (lib/board-due.ts, components/move-to-menu.tsx); within its own group a
 // row is not reordered (the order is by date), and neither "Überfällig" nor
 // "Erledigt" takes one.
+//
+// #865: "Suchen …" next to "Filter" narrows the list and the board to the
+// tasks whose title, or the name of whose page or database, has every word
+// typed – without case or accents (lib/task-search.ts); "/" goes to it, Esc
+// empties it, and on phones it is a button that opens the field. Kept only
+// while My tasks is open. While a new task is typed into "Aufgabe
+// hinzufügen …", up to five open tasks like it show below the field (a
+// listbox; ↓ goes into it, Enter on a chosen one shows that task in the
+// list, Enter otherwise still adds the new one).
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -77,7 +86,8 @@ import { loadView } from "./view-fallback";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CheckSquare, DotsSixVertical, FunnelSimple, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { CalendarBlank, CheckSquare, DotsSixVertical, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
@@ -282,6 +292,18 @@ export function MyTasks({
   const [targetDatabases, setTargetDatabases] = useState<TargetDatabase[] | null>(null);
   const [targetJournals, setTargetJournals] = useState<TargetDatabase[]>([]);
   const [targetBusy, setTargetBusy] = useState(false);
+  // #865: the search (only here, while My tasks is open); on phones the
+  // field opens from a button.
+  const [search, setSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchToggle = useRef<HTMLButtonElement>(null);
+  // The open tasks like the one being typed: shown while the field has the
+  // focus; the one chosen with the arrow keys (-1: none, Enter adds).
+  const [addFocused, setAddFocused] = useState(false);
+  const [similarActive, setSimilarActive] = useState(-1);
+  // A row shown on request (a similar task chosen): highlighted briefly.
+  const [flash, setFlash] = useState<string | null>(null);
   // "Neu" stays on the tasks that were new when the list opened, while it is open.
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const seen = useRef(false);
@@ -303,6 +325,20 @@ export function MyTasks({
     setLayoutState(stored<Layout>(LAYOUT_KEY, ["list", "board"], "list"));
     setChosen(storedWorkspaces());
     setReady(true);
+  }, []);
+  // "/" goes to the search – unless someone is typing or a dialog is open.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      e.preventDefault();
+      setSearchOpen(true);
+      requestAnimationFrame(() => searchInput.current?.focus());
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
   // Only with more than one workspace; a stored "all" waits for a second one.
   const everywhere = scope === "all" && workspaces.length > 1;
@@ -838,7 +874,16 @@ export function MyTasks({
       entries.push({ kind: "record", key, due: record.due, checked: record.done && !settling.has(key), record });
     }
   entries.sort((a, b) => (a.due ?? "9999").localeCompare(b.due ?? "9999"));
-  const otherShown = others.map((w) => ({ ...w, tasks: w.tasks.filter(shown) })).filter((w) => w.tasks.length);
+  // The search (#865): the title, or the name of the page or database.
+  const searching = search.trim() !== "";
+  const searchTexts = (entry: Entry) =>
+    entry.kind === "task" ? [entry.task.text, entry.task.title] : [entry.record.title, entry.record.database, entry.record.key];
+  const found = searching ? entries.filter((entry) => matchesSearch(search, searchTexts(entry))) : entries;
+  const otherShown = others
+    .map((w) => ({ ...w, tasks: w.tasks.filter((task) => shown(task) && (!searching || matchesSearch(search, [task.text, task.title]))) }))
+    .filter((w) => w.tasks.length);
+  // While a new task is typed: the open ones like it (#865).
+  const similar = addFocused && !targetOpen ? similarTasks(draft, entries.filter((entry) => !entry.checked), (entry) => searchTexts(entry)[0] || "") : [];
   const loading = !tasks || (wantRecords && !records);
   const filtered = source !== DEFAULTS.source || person !== DEFAULTS.person || range !== DEFAULTS.range || !!database || !!query;
 
@@ -896,7 +941,7 @@ export function MyTasks({
     const draggable = !phone && canDrag(m);
     return {
       draggable: draggable || undefined,
-      className: dragging === m.key ? "dragging" : undefined,
+      className: [dragging === m.key && "dragging", flash === m.key && "flash"].filter(Boolean).join(" ") || undefined,
       onDragStart: draggable
         ? (e: React.DragEvent<HTMLLIElement>) => {
             dragged.current = m.key;
@@ -1047,6 +1092,7 @@ export function MyTasks({
       const task = entry.task;
       return {
         ...mover(entry),
+        flash: flash === entry.key,
         title: task.text,
         source: { title: task.title, icon: task.icon },
         workspace: workspaceLabel(task.workspaceId),
@@ -1058,6 +1104,7 @@ export function MyTasks({
     const record = entry.record;
     return {
       ...mover(entry),
+      flash: flash === entry.key,
       title: record.title || t("Ohne Titel", "Untitled"),
       source: { title: record.database, icon: record.icon },
       workspace: workspaceLabel(record.workspaceId),
@@ -1090,13 +1137,91 @@ export function MyTasks({
   // The due groups of the list; while a row is dragged, the empty ones it
   // can go to as well, as places to drop it.
   const listGroups = (): [string, Entry[]][] => {
-    const groups = groupByDue(entries);
+    const groups = groupByDue(found);
     const m = dragging ? draggedMover() : undefined;
     if (!m) return groups;
     const order = ["Überfällig", ...DROP_TARGETS, "Erledigt"];
     const drops = DROP_TARGETS.filter((name) => !groups.some(([g]) => g === name) && takesDrop(name, m.due, day)).map((name): [string, Entry[]] => [name, []]);
     return [...groups, ...drops].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
   };
+
+  // Empties the search (#865); `focus`: back into the field (or to the
+  // phone's button, which stays when the field closes).
+  const resetSearch = (focus = false) => {
+    setSearch("");
+    if (phone) setSearchOpen(false);
+    if (focus) requestAnimationFrame(() => (phone ? searchToggle.current : searchInput.current)?.focus());
+  };
+  // A similar task chosen below "Aufgabe hinzufügen …" (#865): shown in the
+  // list or on the board – the search no longer hides it – and highlighted.
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showEntry = (key: string) => {
+    setSimilarActive(-1);
+    if (searching) setSearch("");
+    setFlash(key);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlash(null), 2000);
+    requestAnimationFrame(() =>
+      list.current
+        ?.querySelector<HTMLElement>(`[data-task-key="${CSS.escape(key)}"]`)
+        ?.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" }),
+    );
+  };
+  useEffect(() => () => void (flashTimer.current && clearTimeout(flashTimer.current)), []);
+  // The search field: in the row of "Filter"; on phones a button opens it.
+  const searchField =
+    phone && !searchOpen && !searching ? (
+      <button
+        ref={searchToggle}
+        type="button"
+        className="toolbar-chip my-tasks-search-toggle"
+        aria-label={t("Aufgaben durchsuchen", "Search tasks")}
+        aria-expanded={false}
+        onClick={() => {
+          setSearchOpen(true);
+          requestAnimationFrame(() => searchInput.current?.focus());
+        }}
+      >
+        <MagnifyingGlass size={17} aria-hidden="true" />
+      </button>
+    ) : (
+      // Not a label: WebKit passes a tap on the "×" in a label to the input.
+      // A tap beside the input still goes to it.
+      <div
+        role="search"
+        className={`my-tasks-search${searching ? " active" : ""}`}
+        onMouseDown={(e) => {
+          if (e.target !== searchInput.current && !(e.target as Element).closest("button")) {
+            e.preventDefault();
+            searchInput.current?.focus();
+          }
+        }}
+      >
+        <MagnifyingGlass size={15} aria-hidden="true" />
+        <input
+          ref={searchInput}
+          type="search"
+          value={search}
+          maxLength={200}
+          enterKeyHint="search"
+          placeholder={t("Suchen …", "Search …")}
+          aria-label={t("Aufgaben durchsuchen", "Search tasks")}
+          aria-keyshortcuts="/"
+          onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.preventDefault();
+            resetSearch(phone);
+          }}
+          onBlur={() => phone && !search.trim() && setSearchOpen(false)}
+        />
+        {searching && (
+          <button type="button" className="icon-button my-tasks-search-clear" aria-label={t("Suche zurücksetzen", "Reset search")} onClick={() => resetSearch(true)}>
+            <X size={13} />
+          </button>
+        )}
+      </div>
+    );
 
   // Why the list is empty, in the words of the filters that made it so.
   const empty = () => {
@@ -1413,8 +1538,37 @@ export function MyTasks({
             placeholder={t("Aufgabe hinzufügen …", "Add a task …")}
             aria-label={t("Aufgabe hinzufügen", "Add a task")}
             aria-describedby="my-tasks-add-hint"
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === "Escape" && setDraft("")}
+            // The open tasks like it (#865): ↓ goes into the list, Enter on
+            // an untouched list still adds the new task.
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={similar.length > 0}
+            aria-controls="my-tasks-similar"
+            aria-activedescendant={similar[similarActive] ? `my-tasks-similar-${similarActive}` : undefined}
+            onChange={(e) => {
+              setDraft(e.target.value);
+              setSimilarActive(-1);
+            }}
+            onFocus={() => setAddFocused(true)}
+            onBlur={() => {
+              setAddFocused(false);
+              setSimilarActive(-1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" && similar.length) {
+                e.preventDefault();
+                setSimilarActive((i) => Math.min(i + 1, similar.length - 1));
+              } else if (e.key === "ArrowUp" && similarActive >= 0) {
+                e.preventDefault();
+                setSimilarActive((i) => i - 1);
+              } else if (e.key === "Enter" && similar[similarActive]) {
+                e.preventDefault();
+                showEntry(similar[similarActive].key);
+              } else if (e.key === "Escape") {
+                if (similarActive >= 0) setSimilarActive(-1);
+                else setDraft("");
+              }
+            }}
           />
           {targetChip()}
           <small id="my-tasks-add-hint" className="my-tasks-add-hint">
@@ -1430,6 +1584,36 @@ export function MyTasks({
                   )
                 : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}
           </small>
+          {similar.length > 0 && (
+            <div className="my-tasks-similar">
+              <p className="my-tasks-similar-head" id="my-tasks-similar-head">
+                {t("Schon offen – ↓ zum Auswählen", "Already open – ↓ to choose")}
+              </p>
+              <ul id="my-tasks-similar" role="listbox" aria-labelledby="my-tasks-similar-head">
+                {similar.map((entry, index) => {
+                  const [title, where] = searchTexts(entry);
+                  return (
+                    <li
+                      key={entry.key}
+                      id={`my-tasks-similar-${index}`}
+                      role="option"
+                      aria-selected={index === similarActive}
+                      // The field keeps the focus.
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => showEntry(entry.key)}
+                    >
+                      <span className="my-tasks-similar-title">{title || t("Ohne Text", "No text")}</span>
+                      <span className="my-tasks-similar-where">
+                        {entry.kind === "task" ? <PageIcon name={entry.task.icon} size={13} /> : <PageIcon name={entry.record.icon} size={13} />}
+                        <span>{where || t("Ohne Titel", "Untitled")}</span>
+                        {entry.due && <span className={`task-due task-due-${dueState(entry.due, false)}`}>{dueLabel(entry.due)}</span>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
         </form>
       )}
       {personal.canAdd && target && target.kind !== "page" && target.problem && !notice && (
@@ -1509,6 +1693,7 @@ export function MyTasks({
                 {propertiesBody}
               </ChipPopover>
             ))}
+          {searchField}
           {segmented(
             "my-tasks-layout",
             t("Ansicht", "View"),
@@ -1574,13 +1759,24 @@ export function MyTasks({
       {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
       {loading ? (
         <ListSkeleton rows={4} label={t("Aufgaben werden geladen …", "Loading tasks …")} />
+      ) : searching && !found.length ? (
+        // Nothing found (#865) – unless only the other workspaces have some.
+        !otherShown.length && (
+          <div className="empty-state my-tasks-search-empty">
+            <MagnifyingGlass size={28} />
+            <p>{t(`Keine Aufgaben zu „${search.trim()}“`, `No tasks for “${search.trim()}”`)}</p>
+            <button type="button" className="button" onClick={() => resetSearch(true)}>
+              {t("Suche zurücksetzen", "Reset search")}
+            </button>
+          </div>
+        )
       ) : !entries.length ? (
         <div className="empty-state">
           <CheckSquare size={28} />
           <p>{empty()}</p>
         </div>
       ) : layout === "board" ? (
-        <MyTasksBoard cards={entries.map(card)} touch={phone} />
+        <MyTasksBoard cards={found.map(card)} touch={phone} />
       ) : (
         listGroups().map(([name, group]) => {
           const target = DROP_TARGETS.includes(name as BoardColumn);

@@ -33,6 +33,8 @@ export type BoardCard = {
   properties?: ReactNode;
   // Whether its date can be changed (a record needs a due date property).
   movable: boolean;
+  // Shown on request (a similar task chosen while typing a new one, #865).
+  flash?: boolean;
   onOpen: () => void;
   onToggle: (checked: boolean) => void;
   onMove: (due: string | null) => void;
@@ -106,7 +108,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                   <li
                     key={card.key}
                     data-task-key={card.key}
-                    className={`my-task-card${card.checked ? " checked" : ""}${dragging === card.key ? " dragging" : ""}`}
+                    className={`my-task-card${card.checked ? " checked" : ""}${dragging === card.key ? " dragging" : ""}${card.flash ? " flash" : ""}`}
                     draggable={!touch && canDrag(card)}
                     onDragStart={(e) => {
                       dragged.current = card.key;
