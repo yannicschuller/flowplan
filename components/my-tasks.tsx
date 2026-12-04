@@ -79,6 +79,15 @@
 // hinzufügen …", up to five open tasks like it show below the field (a
 // listbox; ↓ goes into it, Enter on a chosen one shows that task in the
 // list, Enter otherwise still adds the new one).
+//
+// #882: a right click on a row or card – the context-menu key or Shift+F10
+// on a focused one, a long press on touch screens – opens the task's menu
+// (components/my-task-menu.tsx): a task in a document gets the editor's
+// five states (task.update with `status`), a record its status options
+// (row.update); then "Verschieben nach …", "Öffnen", and "Aufgabe löschen"
+// (task.delete, "Rückgängig" puts it back with task.restore) or "In den
+// Papierkorb" (row.delete, "Rückgängig" restores it). Only what the person
+// may do shows: the server marks tasks and records `editable`.
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -89,6 +98,11 @@ import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
 import { CalendarBlank, CheckSquare, DotsSixVertical, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
 import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
+import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
+import { menuSections, recordStatusChoices } from "@/lib/my-task-menu";
+import type { RemovedTask } from "@/lib/doc-task-remove";
+import type { RecordStatuses } from "@/lib/cross-records";
+import { showUndo } from "./toast";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
@@ -101,7 +115,7 @@ import { ListSkeleton } from "./skeleton";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName, groupByDue } from "@/lib/due-groups";
 import { DUE_RANGES, inDueRange, type DueRange } from "@/lib/due-range";
-import { statusName, type TaskStatus } from "@/lib/task-status";
+import { isClosedStatus, statusName, type TaskStatus } from "@/lib/task-status";
 import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
 import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
@@ -129,6 +143,8 @@ type Task = {
   title: string;
   icon: string;
   workspaceId?: string;
+  // May change it (#882); older servers send none.
+  editable?: boolean;
 };
 type Others = { workspaceId: string; name: string; tasks: Task[] }[];
 type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
@@ -171,6 +187,7 @@ type AllResult = {
   tasks: Task[];
   records: (TaskRecord & { workspaceId: string })[];
   properties?: TaskPropertiesOfDatabase[];
+  statuses?: RecordStatuses[];
   limited: boolean;
   tasksLimited?: boolean;
   workspacesLimited?: boolean;
@@ -388,6 +405,8 @@ export function MyTasks({
   const [over, setOver] = useState<string | null>(null);
   const dragged = useRef<string | null>(null);
   const move = useMoveMenu();
+  // #882: the menu of a row or card.
+  const taskMenu = useTaskMenu();
   // A row's place on the screen before the empty groups to drop in come or
   // go: kept there, so nothing jumps under the pointer.
   const anchor = useRef<{ key: string; top: number } | null>(null);
@@ -476,7 +495,7 @@ export function MyTasks({
       if (turn !== allTurn.current || !everywhereNow.current) return;
       setTasks(result.tasks);
       setOthers([]);
-      setRecords({ records: result.records, databases: [], limited: result.limited, views: [], properties: result.properties });
+      setRecords({ records: result.records, databases: [], limited: result.limited, views: [], properties: result.properties, statuses: result.statuses });
       setAllWorkspaces(result.workspaces);
       setAllLimits({ tasks: !!result.tasksLimited, workspaces: !!result.workspacesLimited });
       if (result.personal) setPersonal(result.personal);
@@ -676,10 +695,12 @@ export function MyTasks({
       else n.delete(key);
       return n;
     });
-  const change = async (task: Task, patch: { checked?: boolean; due?: string | null }) => {
+  const change = async (task: Task, patch: { checked?: boolean; due?: string | null; status?: TaskStatus }) => {
     const key = taskKey(task);
     setBusy(key);
-    const leaving = patch.checked === true && !done && !task.checked;
+    // A state (#882) decides whether it is closed, as in the document.
+    const applied = patch.status ? { ...patch, checked: isClosedStatus(patch.status) } : patch.checked !== undefined ? { ...patch, status: patch.checked ? "done" as const : "open" as const } : patch;
+    const leaving = applied.checked === true && !done && !task.checked;
     if (leaving) settle(key, true);
     const same = (t: Task) => t.pageId === task.pageId && t.rowId === task.rowId && t.index === task.index;
     const put = (value: Partial<Task>) => {
@@ -690,7 +711,7 @@ export function MyTasks({
     // was and the toast shows the server's message.
     const sent = await optimistic({
       key: `task:${key}`,
-      apply: () => put(patch),
+      apply: () => put(applied),
       commit: () =>
         api("/api/command", {
           action: "task.update",
@@ -700,10 +721,10 @@ export function MyTasks({
           text: task.text,
           ...patch,
           // A task repeating "nach Erledigung" counts from my today.
-          ...(patch.checked && task.repeat ? { today: today() } : {}),
+          ...((patch.checked || patch.status === "done") && task.repeat ? { today: today() } : {}),
         }),
       rollback: () => {
-        put({ checked: task.checked, due: task.due });
+        put({ checked: task.checked, due: task.due, status: task.status });
         if (leaving) settle(key, false);
       },
       onError: (e) => onError((e as Error).message),
@@ -775,6 +796,93 @@ export function MyTasks({
       }
     } finally {
       setBusy("");
+    }
+  };
+  // "Aufgabe löschen" (#882): out of its document at once, "Rückgängig"
+  // puts it back where it was (task.restore).
+  const removeTask = async (task: Task) => {
+    const key = taskKey(task);
+    const label = task.text || t("Ohne Text", "No text");
+    const same = (x: Task) => x.pageId === task.pageId && x.rowId === task.rowId && x.index === task.index;
+    setBusy(key);
+    setTasks((list) => list?.filter((x) => !same(x)) || null);
+    setOthers((list) => list.map((w) => ({ ...w, tasks: w.tasks.filter((x) => !same(x)) })));
+    try {
+      const { removed } = await api<{ removed: RemovedTask | null }>("/api/command", {
+        action: "task.delete",
+        pageId: task.pageId,
+        rowId: task.rowId,
+        index: task.index,
+        text: task.text,
+      });
+      if (removed)
+        showUndo(t(`„${label}“ gelöscht`, `“${label}” deleted`), async () => {
+          try {
+            await api("/api/command", { action: "task.restore", pageId: task.pageId, rowId: task.rowId, removed });
+          } catch (e) {
+            onError((e as Error).message);
+          }
+          await reloadTasks();
+          onChanged();
+        });
+      onChanged();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy("");
+      await reloadTasks();
+    }
+  };
+  // A record's status (#882): through row.update with its version, like
+  // editing the cell in its database (workflow, field rights).
+  const setRecordStatus = async (record: TaskRecord, field: string, option: { name: string; color: TaskRecord["statusColor"] }) => {
+    const key = recordKey(record);
+    setBusy(key);
+    const put = (value: Partial<TaskRecord>) =>
+      setRecords((r) => r && { ...r, records: r.records.map((x) => (x.rowId === record.rowId ? { ...x, ...value } : x)) });
+    const sent = await optimistic({
+      key: `task:${key}`,
+      apply: () => put({ status: option.name, statusColor: option.color }),
+      commit: () => api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: { [field]: option.name } }),
+      rollback: () => put({ status: record.status, statusColor: record.statusColor }),
+      onError: (e) => onError((e as Error).message),
+    });
+    try {
+      if (sent) {
+        await reloadRecords();
+        onChanged();
+      }
+    } finally {
+      setBusy("");
+    }
+  };
+  // "In den Papierkorb" (#882): row.delete, as the record menu does
+  // elsewhere; "Rückgängig" takes it out of the trash again.
+  const trashRecord = async (record: TaskRecord) => {
+    const key = recordKey(record);
+    const name = record.title.trim();
+    setBusy(key);
+    setRecords((r) => r && { ...r, records: r.records.filter((x) => !(x.pageId === record.pageId && x.rowId === record.rowId)) });
+    try {
+      await api("/api/command", { action: "row.delete", pageId: record.pageId, rowId: record.rowId });
+      showUndo(
+        name ? t(`„${name}“ in den Papierkorb gelegt`, `“${name}” moved to the trash`) : t("Eintrag in den Papierkorb gelegt", "Record moved to the trash"),
+        async () => {
+          try {
+            await api("/api/command", { action: "row.trash.restore", trashId: record.rowId });
+          } catch (e) {
+            onError((e as Error).message);
+          }
+          await reloadRecords();
+          onChanged();
+        },
+      );
+      onChanged();
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy("");
+      await reloadRecords();
     }
   };
   // Lets the struck-through task be seen briefly, then folds it away.
@@ -915,7 +1023,7 @@ export function MyTasks({
         due: task.due,
         checked: task.checked || settlingNow,
         busy: busy === entry.key,
-        movable: true,
+        movable: task.editable !== false,
         onMove: (due) => void change(task, { due }),
       };
     }
@@ -926,10 +1034,55 @@ export function MyTasks({
       checked: record.done || settlingNow,
       busy: busy === entry.key,
       // Only with a due date property to write and a version to write it with.
-      movable: !!record.dueField && record.version !== undefined,
+      movable: !!record.dueField && record.version !== undefined && record.editable !== false && record.dueEditable !== false,
       onMove: (due) => void moveRecord(record, due),
     };
   };
+  // The menu of a task or record (#882): only what the person may do.
+  const statusesOf = useMemo(() => new Map((records?.statuses || []).map((s) => [s.databaseId, s])), [records?.statuses]);
+  const taskMenuTarget = (task: Task, m?: Mover): TaskMenuTarget => {
+    const key = taskKey(task);
+    const current: TaskStatus = task.status ?? (task.checked ? "done" : "open");
+    const parts = menuSections({ kind: "task", editable: task.editable, movable: !!m?.movable, checked: task.checked || settling.has(key) });
+    return {
+      key,
+      title: task.text || t("Ohne Text", "No text"),
+      status: parts.status ? { kind: "task", current, onChoose: (status) => void change(task, { status }) } : undefined,
+      move: parts.move && m ? m : undefined,
+      onOpen: () => onOpen(task.pageId, task.rowId),
+      remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
+    };
+  };
+  const recordMenuTarget = (record: TaskRecord, m: Mover): TaskMenuTarget => {
+    const statuses = statusesOf.get(record.pageId);
+    const options = record.version !== undefined ? recordStatusChoices(statuses, record.status) : [];
+    const parts = menuSections({
+      kind: "record",
+      editable: record.editable,
+      statusEditable: record.statusEditable,
+      movable: m.movable,
+      checked: m.checked,
+      statusChoices: options.length,
+    });
+    return {
+      key: m.key,
+      title: record.title || t("Ohne Titel", "Untitled"),
+      status:
+        parts.status && statuses
+          ? {
+              kind: "record",
+              current: record.status,
+              options,
+              onChoose: (name) => void setRecordStatus(record, statuses.field, options.find((o) => o.name === name) ?? { name, color: null }),
+            }
+          : undefined,
+      move: parts.move ? m : undefined,
+      onOpen: () => onOpen(record.pageId, record.rowId),
+      remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
+    };
+  };
+  const menuOf = (entry: Entry): TaskMenuRow =>
+    taskMenu.row(entry.kind === "task" ? taskMenuTarget(entry.task, mover(entry)) : recordMenuTarget(entry.record, mover(entry)));
   const endDrag = () => {
     dragged.current = null;
     setDragging(null);
@@ -986,6 +1139,8 @@ export function MyTasks({
       <li
         key={`${key}:${task.text}`}
         data-task-key={key}
+        {...taskMenu.row(taskMenuTarget(task, m))}
+        data-menu-open={taskMenu.openKey === key || undefined}
         className={[checked && "checked", drag?.className].filter(Boolean).join(" ")}
         draggable={drag?.draggable}
         onDragStart={drag?.onDragStart}
@@ -1082,6 +1237,8 @@ export function MyTasks({
         workspace={workspaceLabel(entry.record.workspaceId)}
         properties={recordProperties(entry.record)}
         row={rowDrag(mover(entry))}
+        menu={menuOf(entry)}
+        menuOpen={taskMenu.openKey === entry.key}
       >
         {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"))}
       </RecordRow>
@@ -1097,6 +1254,8 @@ export function MyTasks({
         source: { title: task.title, icon: task.icon },
         workspace: workspaceLabel(task.workspaceId),
         people: [],
+        menu: menuOf(entry),
+        menuOpen: taskMenu.openKey === entry.key,
         onOpen: () => onOpen(task.pageId, task.rowId),
         onToggle: (checked) => void change(task, { checked }),
       };
@@ -1110,6 +1269,8 @@ export function MyTasks({
       workspace: workspaceLabel(record.workspaceId),
       people: record.people,
       properties: recordProperties(record),
+      menu: menuOf(entry),
+      menuOpen: taskMenu.openKey === entry.key,
       onOpen: () => onOpen(record.pageId, record.rowId),
       onToggle: (checked) => void tick(record, checked),
     };
@@ -1811,6 +1972,7 @@ export function MyTasks({
         })
       )}
       {move.menu}
+      {taskMenu.menu}
       {wantRecords && records?.limited && (
         <p className="muted">{t("Die ersten 500 Einträge – grenze die Suche ein.", "The first 500 records – narrow the search.")}</p>
       )}

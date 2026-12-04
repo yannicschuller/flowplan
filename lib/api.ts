@@ -100,7 +100,7 @@ import { commentRecipients, commentTextMentions, mayHearComment } from "./commen
 import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
 import { saveSidebarState, sidebarState } from "./sidebar-state";
-import { changeDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, syncDocTasks, taskBadges } from "./doc-tasks";
+import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks, taskBadges } from "./doc-tasks";
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
@@ -2303,6 +2303,19 @@ async function runCommand(
       }
       case "task.update": {
         afterCommit.push(await changeDocTask(user, b));
+        if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
+        break;
+      }
+      // "Aufgabe löschen" in My tasks and its "Rückgängig" (#882).
+      case "task.delete": {
+        const deleted = await deleteDocTask(user, b);
+        afterCommit.push(deleted.publish);
+        if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
+        result = { removed: deleted.removed };
+        break;
+      }
+      case "task.restore": {
+        afterCommit.push(await restoreDocTask(user, b));
         if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
         break;
       }

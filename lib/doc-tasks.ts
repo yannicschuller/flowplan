@@ -29,6 +29,7 @@ import { TASK_STATUSES, isClosedStatus, isContinuedTask, isStoredStatus, taskSta
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { taskRepeatValue } from "./task-repeat";
 import { nextRepeatTask } from "./task-repeat-node";
+import { removeTaskAt, restoreTask, type RemovedTask } from "./doc-task-remove";
 
 // The state as doc_tasks keeps it: NULL for open and done (`checked` says which).
 const storedStatus = (status: TaskStatus) => (isStoredStatus(status) ? status : null);
@@ -311,14 +312,18 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
   // Given to the person by someone else since they last opened My tasks (#208).
   const seen = Number((await one<{ tasks_seen_at: number | null }>("SELECT tasks_seen_at FROM users WHERE id=?", user.id))?.tasks_seen_at || 0);
   const allowed = new Map<string, boolean>(),
-    hidden = new Map<string, Set<string>>();
+    hidden = new Map<string, Set<string>>(),
+    // May change the page's tasks (#882: what My tasks' menu offers).
+    writable = new Map<string, boolean>();
   // The roles of all pages of the workspaces with tasks at once (#383):
   // pageRole() below answers from them.
   if (rows.length) for (const w of new Set(rows.map((r) => r.workspace_id))) await workspaceRoles(user, w);
   return (await filterAsync(rows, async (row) => {
       if (!allowed.has(row.page_id)) {
         const page = await one<Page>("SELECT * FROM pages WHERE id=?", row.page_id);
-        allowed.set(row.page_id, !!page && !!(await pageRole(user, page)) && !(await journalLocked(user, page)));
+        const role = page ? await pageRole(user, page) : null;
+        allowed.set(row.page_id, !!page && !!role && !(await journalLocked(user, page)));
+        writable.set(row.page_id, !!page && (role === "editor" || role === "owner") && !page.locked && user.apiScope !== "read");
         // Tasks in records hidden from the person (private records) stay hidden.
         hidden.set(row.page_id, page?.kind === "database" && allowed.get(row.page_id) ? (await hiddenRowIds(user, page)) : new Set());
       }
@@ -347,6 +352,9 @@ async function taskRows(user: Identity, workspaceId: string | readonly string[] 
       title: row.title,
       icon: row.icon,
       workspaceId: row.workspace_id,
+      // The person may change it (state, date, delete) – the page's role;
+      // a read-only record's tasks are refused by the server (#882).
+      editable: writable.get(row.page_id) === true,
     }));
 }
 export async function myTasks(user: Identity, workspaceId: string, includeDone = false) {
@@ -435,14 +443,20 @@ function withAssignee(paragraph: PMNode, mention: PMNode | null) {
   }
   return paragraph.type.create(paragraph.attrs, content, paragraph.marks);
 }
-export async function changeDocTask(user: Identity, input: unknown) {
-  const change = taskChangeSchema.parse(input);
-  const page = await requirePage(user, change.pageId, true);
+// The page (and record) whose document a task of My tasks changes: edit
+// rights, not locked, a journal's PIN entered.
+async function writableTaskDocument(user: Identity, pageId: string, rowId: string | null) {
+  const page = await requirePage(user, pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   if (await journalLocked(user, page)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
-  const rowId = change.rowId || null;
   if (rowId) await requireRow(user, page.id, rowId, true);
   else if (page.kind !== "document") throw new HttpError(400, "Kein Dokument.");
+  return page;
+}
+export async function changeDocTask(user: Identity, input: unknown) {
+  const change = taskChangeSchema.parse(input);
+  const rowId = change.rowId || null;
+  const page = await writableTaskDocument(user, change.pageId, rowId);
   // Only to a member of the page's workspace.
   const assignee = change.assignee
     ? await one<{ id: string; name: string }>(
@@ -515,6 +529,56 @@ export async function changeDocTask(user: Identity, input: unknown) {
     };
     const next = edit(doc);
     if (!found) throw new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
+    return next;
+  }))!;
+  await syncDocTasks(user, page, rowId, result.ydoc);
+  return result.publish;
+}
+
+// "Aufgabe löschen" in My tasks (#882): the task item – with its subtasks –
+// leaves its document (lib/doc-task-remove.ts); found and checked like a
+// change above. The answer's `removed` puts it back (task.restore).
+export const taskDeleteSchema = z
+  .object({
+    pageId: z.uuid(),
+    rowId: z.uuid().nullable().optional(),
+    index: z.number().int().min(0).max(5000),
+    text: z.string().max(TASK_TEXT_MAX).optional(),
+    key: z.string().min(1).max(64).optional(),
+  })
+  .refine((change) => change.text !== undefined || change.key !== undefined, { message: "text or key" });
+export async function deleteDocTask(user: Identity, input: unknown) {
+  const change = taskDeleteSchema.parse(input);
+  const rowId = change.rowId || null;
+  const page = await writableTaskDocument(user, change.pageId, rowId);
+  let removed: RemovedTask | null = null;
+  const result = (await rewriteDocument(page.id, rowId, user.id, (doc) => {
+    const out = removeTaskAt(doc, change.index, (item) => sameTask(lineOf(item.toJSON() as JsonNode).text, change));
+    if (!out) throw new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
+    removed = out.removed;
+    return out.doc;
+  }))!;
+  await syncDocTasks(user, page, rowId, result.ydoc);
+  return { publish: result.publish, removed: removed as RemovedTask | null };
+}
+// "Rückgängig" after task.delete: the removed node back at its place.
+const RESTORE_MAX = 200_000;
+export const taskRestoreSchema = z.object({
+  pageId: z.uuid(),
+  rowId: z.uuid().nullable().optional(),
+  removed: z.object({
+    path: z.array(z.number().int().min(0).max(100_000)).min(1).max(64),
+    node: z.record(z.string(), z.unknown()).refine((node) => JSON.stringify(node).length <= RESTORE_MAX, { message: "too large" }),
+    placeholder: z.boolean().optional(),
+  }),
+});
+export async function restoreDocTask(user: Identity, input: unknown) {
+  const change = taskRestoreSchema.parse(input);
+  const rowId = change.rowId || null;
+  const page = await writableTaskDocument(user, change.pageId, rowId);
+  const result = (await rewriteDocument(page.id, rowId, user.id, (doc) => {
+    const next = restoreTask(doc, change.removed);
+    if (!next) throw new HttpError(409, "Die Aufgabe lässt sich nicht mehr zurückholen – das Dokument wurde inzwischen geändert.");
     return next;
   }))!;
   await syncDocTasks(user, page, rowId, result.ydoc);

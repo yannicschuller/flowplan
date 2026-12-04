@@ -69,6 +69,13 @@
       "issues": [
         653
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Ein Rechtsklick auf eine Aufgabe (Umschalt+F10, auf dem Handy lange drücken) öffnet ihr Menü: Status wie im Editor (In Arbeit, Abgebrochen …), bei Einträgen ihre Status-Optionen, dazu „Verschieben nach …“, „Öffnen“ und „Aufgabe löschen“ bzw. „In den Papierkorb“ mit Rückgängig.",
+      "en": "My tasks: right-click a task – Shift+F10 from the keyboard, long-press on phones – for its menu: the editor’s states (In progress, Cancelled, Deferred …), a record’s status options, plus “Move to …”, “Open” and “Delete task” or “Move to trash”, with Undo.",
+      "issues": [
+        882
+      ]
     }
   ],
   "fixes": [

@@ -112,8 +112,9 @@
   color: var(--secondary);
 }
 /* The chosen colour in its menu. */
-/* Block menus (components/block-menu.tsx) draw their own check. */
-.dropdown-item:not(.block-menu-item)[role="menuitemradio"][aria-checked="true"]::after {
+/* Block menus (components/block-menu.tsx) and the task states (components/
+   task-status-menu.tsx, their indicator) draw their own check. */
+.dropdown-item:not(.block-menu-item, .task-status-item)[role="menuitemradio"][aria-checked="true"]::after {
   content: "✓";
   margin-left: auto;
   padding-left: 12px;

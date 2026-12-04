@@ -116,7 +116,7 @@ export const commandActionNames = [
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "record.toPage", "page.owner", "page.review", "page.aliases",
-  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.add", "task.target", "tasks.unassigned", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
+  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.add", "task.target", "tasks.unassigned", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
   "linked.command", "document.sync", "document.markdown", "document.markdown.apply",
   "snapshot.restoreBlock", "snapshot.restore",
@@ -1448,6 +1448,36 @@ export const commandActions: ActionDoc[] = [
         .nullable()
         .optional(),
       today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    }),
+    result: okResult,
+  },
+  {
+    action: "task.delete",
+    summary: "Delete a task from its document",
+    description:
+      "Takes the task item – with its subtasks – out of the page (or of the record's document with `rowId`), found and checked like `task.update` (#882). A task list or block left without content goes with it; an otherwise empty document keeps an empty paragraph. The answer's `removed` (the node and its place) puts it back with `task.restore`. Needs edit rights.",
+    input: z.object({
+      action: z.literal("task.delete"),
+      pageId: uuid,
+      rowId: uuid.nullable().optional(),
+      index: z.number().int().min(0).max(5000),
+      text: z.string().max(500).optional(),
+      key: z.string().min(1).max(64).optional(),
+    }),
+    result: z.object({
+      removed: z.object({ path: z.array(z.number().int()), node: z.record(z.string(), z.unknown()), placeholder: z.boolean().optional() }),
+    }),
+  },
+  {
+    action: "task.restore",
+    summary: "Put a deleted task back",
+    description:
+      "Undoes `task.delete`: `removed` as that command answered goes back to its place in the page (or the record's document with `rowId`). 409 when the document changed so that it no longer fits there. Needs edit rights.",
+    input: z.object({
+      action: z.literal("task.restore"),
+      pageId: uuid,
+      rowId: uuid.nullable().optional(),
+      removed: z.object({ path: z.array(z.number().int().min(0)).min(1).max(64), node: z.record(z.string(), z.unknown()), placeholder: z.boolean().optional() }),
     }),
     result: okResult,
   },

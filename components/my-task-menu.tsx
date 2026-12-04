@@ -1,0 +1,234 @@
+"use client";
+// The menu of a task in My tasks (#882): a right click on a row of the list
+// or a card of the board, the context-menu key or Shift+F10 on a focused
+// row, a long press on touch screens (components/pointer-drag.ts
+// touchHold, as the handles do). One menu for the whole list or board.
+//
+// A task in a document gets the editor's state menu (components/task-
+// status-menu.tsx TaskStatusItems – Offen, In Arbeit, Erledigt,
+// Abgebrochen, Verschoben – and "Strg + L: nächster Status", which works on
+// a focused row here as well); a record the options of its status property
+// (lib/cross-records.ts `statuses`, its workflow's transitions). Then
+// "Verschieben nach …" (components/move-to-menu.tsx, as a submenu),
+// "Öffnen", and "Aufgabe löschen" or "In den Papierkorb". Only what the
+// person may do shows (lib/my-task-menu.ts) – never a disabled item.
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import { ArrowSquareOut, ArrowsLeftRight, CaretRight, Check, Trash } from "@phosphor-icons/react";
+import { useT } from "./i18n";
+import { safeCollisionPadding } from "./safe-area";
+import { TaskStatusHint, TaskStatusItems } from "./task-status-menu";
+import { useMoveChoices, type MoveItem } from "./move-to-menu";
+import { touchHold } from "./pointer-drag";
+import { choiceChipClass } from "@/lib/option-colors";
+import { isMenuKey, type StatusOption } from "@/lib/my-task-menu";
+import { nextStatus, type TaskStatus } from "@/lib/task-status";
+import { eventMatches, isMacPlatform } from "@/lib/keymap";
+
+export type TaskMenuStatus =
+  | { kind: "task"; current: TaskStatus; onChoose: (status: TaskStatus) => void }
+  | { kind: "record"; current: string; options: StatusOption[]; onChoose: (name: string) => void };
+export type TaskMenuTarget = {
+  // The data-task-key of its row or card.
+  key: string;
+  title: string;
+  status?: TaskMenuStatus;
+  move?: MoveItem;
+  onOpen: () => void;
+  remove?: { kind: "task" | "record"; run: () => void };
+};
+type Anchor = { left: number; top: number; width: number; height: number };
+const boxOf = (el: Element): Anchor => {
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+};
+
+export type TaskMenuRow = {
+  onContextMenu: (e: MouseEvent<HTMLElement>) => void;
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
+  onPointerDown: (e: PointerEvent<HTMLElement>) => void;
+  onPointerUp: () => void;
+  onPointerCancel: () => void;
+  onTouchEnd: (e: TouchEvent<HTMLElement>) => void;
+  onClickCapture: (e: MouseEvent<HTMLElement>) => void;
+};
+
+export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; menu: ReactNode; openKey: string | null } {
+  const t = useT();
+  const choicesOf = useMoveChoices();
+  // `keyboard`: opened with a key – an item takes the focus.
+  // `touch`: when a long press opened it.
+  const [state, setState] = useState<{ id: number; target: TaskMenuTarget; anchor: Anchor; focus: HTMLElement | null; keyboard?: boolean; touch?: number } | null>(null);
+  const opened = useRef(0);
+  // A finger is down (a long press opens the menu, not the browser's
+  // "contextmenu" that Android sends as well), the press that opened it
+  // (its click goes nowhere), and the wait for it.
+  const touching = useRef(false);
+  const held = useRef(false);
+  const waiting = useRef<(() => void) | null>(null);
+  const open = (target: TaskMenuTarget, anchor: Anchor, focus: HTMLElement | null, how: { keyboard?: boolean; touch?: number } = {}) =>
+    setState({ id: ++opened.current, target, anchor, focus, ...how });
+  const row = (target: TaskMenuTarget): TaskMenuRow => ({
+    onContextMenu: (e) => {
+      e.preventDefault();
+      if (touching.current) return;
+      open(target, { left: e.clientX, top: e.clientY, width: 0, height: 0 }, document.activeElement instanceof HTMLElement && e.currentTarget.contains(document.activeElement) ? document.activeElement : null);
+    },
+    onKeyDown: (e) => {
+      const el = e.target instanceof HTMLElement ? e.target : e.currentTarget;
+      if (isMenuKey(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        open(target, boxOf(el), el, { keyboard: true });
+        return;
+      }
+      // Mod+L: the next state, as in the editor.
+      if (target.status?.kind === "task" && eventMatches(e.nativeEvent, "Mod+L", isMacPlatform())) {
+        e.preventDefault();
+        target.status.onChoose(nextStatus(target.status.current));
+      }
+    },
+    onPointerDown: (e) => {
+      held.current = false;
+      if (e.pointerType !== "touch" || !e.isPrimary) return;
+      touching.current = true;
+      const card = e.currentTarget;
+      waiting.current?.();
+      // Below the row, never under the finger: lifting it there would
+      // choose the item it rests on.
+      waiting.current = touchHold(e, () => {
+        held.current = true;
+        open(target, boxOf(card), null, { touch: Date.now() });
+      });
+    },
+    onPointerUp: () => {
+      touching.current = false;
+    },
+    onPointerCancel: () => {
+      touching.current = false;
+    },
+    // The finger lifted after a long press: no mouse events, no click (the
+    // focus stays in the menu).
+    onTouchEnd: (e) => {
+      if (held.current && e.cancelable) e.preventDefault();
+    },
+    onClickCapture: (e) => {
+      if (!held.current) return;
+      held.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    },
+  });
+  // Opened with a key: the current state (else the first item) takes the
+  // focus, once per opening – Radix gives it to the menu itself, where a
+  // first ↓ would be needed.
+  const keyboardOpening = state?.keyboard ? state.id : 0;
+  useEffect(() => {
+    if (!keyboardOpening) return;
+    const frame = requestAnimationFrame(() =>
+      (
+        document.querySelector<HTMLElement>('.my-task-menu [role="menuitemradio"][aria-checked="true"]') ??
+        document.querySelector<HTMLElement>('.my-task-menu [role^="menuitem"]')
+      )?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [keyboardOpening]);
+  const close = () => setState(null);
+  let menu: ReactNode = null;
+  if (state) {
+    const { target, anchor } = state;
+    const status = target.status;
+    const moves = target.move ? choicesOf(target.move) : [];
+    menu = (
+      <Dropdown.Root open modal={false} onOpenChange={(next) => !next && close()}>
+        <Dropdown.Trigger asChild>
+          <span aria-hidden className="task-status-anchor" style={{ left: anchor.left, top: anchor.top, width: anchor.width, height: anchor.height }} />
+        </Dropdown.Trigger>
+        <Dropdown.Portal>
+          <Dropdown.Content
+            collisionPadding={safeCollisionPadding()}
+            className="dropdown task-status-menu my-task-menu"
+            align="start"
+            sideOffset={anchor.height ? 4 : 2}
+            aria-label={t(`Aufgabe „${target.title}“`, `Task “${target.title}”`)}
+            // What the lifted finger does right after a long press does not close it.
+            onInteractOutside={(event) => {
+              if (state.touch && Date.now() - state.touch < 1500) event.preventDefault();
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              // Back where the keyboard was – the same row after a change.
+              const was = state.focus;
+              if (!was) return;
+              if (was.isConnected) was.focus({ preventScroll: true });
+              else document.querySelector<HTMLElement>(`[data-task-key="${CSS.escape(target.key)}"] input[type="checkbox"]`)?.focus({ preventScroll: true });
+            }}
+          >
+            {status?.kind === "task" && (
+              <>
+                <TaskStatusItems current={status.current} onChoose={(next) => next !== status.current && status.onChoose(next)} />
+                <TaskStatusHint />
+              </>
+            )}
+            {status?.kind === "record" && (
+              <Dropdown.RadioGroup value={status.current} onValueChange={(next) => next !== status.current && status.onChoose(next)}>
+                {status.options.map((option) => (
+                  <Dropdown.RadioItem key={option.name} value={option.name} className="dropdown-item task-status-item my-task-menu-option">
+                    <span className="task-status-name">
+                      <span className={choiceChipClass({ type: "select", optionColors: option.color ? { [option.name]: option.color } : undefined }, option.name)}>
+                        {option.name}
+                      </span>
+                    </span>
+                    <Dropdown.ItemIndicator className="task-status-check">
+                      <Check size={14} weight="bold" />
+                    </Dropdown.ItemIndicator>
+                  </Dropdown.RadioItem>
+                ))}
+              </Dropdown.RadioGroup>
+            )}
+            {status && <Dropdown.Separator className="dropdown-separator" />}
+            {moves.length > 0 && (
+              <Dropdown.Sub>
+                <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                  <ArrowsLeftRight aria-hidden="true" />
+                  {t("Verschieben nach …", "Move to …")}
+                  <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                </Dropdown.SubTrigger>
+                <Dropdown.Portal>
+                  <Dropdown.SubContent
+                    className="dropdown page-menu-sub my-task-menu-sub"
+                    aria-label={t("Verschieben nach", "Move to")}
+                    sideOffset={4}
+                    alignOffset={-4}
+                    collisionPadding={safeCollisionPadding()}
+                  >
+                    {moves.map((choice) => (
+                      <Dropdown.Item key={choice.column} className="dropdown-item" onSelect={choice.run}>
+                        {choice.icon}
+                        {choice.label}
+                      </Dropdown.Item>
+                    ))}
+                  </Dropdown.SubContent>
+                </Dropdown.Portal>
+              </Dropdown.Sub>
+            )}
+            <Dropdown.Item className="dropdown-item" onSelect={target.onOpen}>
+              <ArrowSquareOut aria-hidden="true" />
+              {t("Öffnen", "Open")}
+            </Dropdown.Item>
+            {target.remove && (
+              <>
+                <Dropdown.Separator className="dropdown-separator" />
+                <Dropdown.Item className="dropdown-item danger" onSelect={target.remove.run}>
+                  <Trash aria-hidden="true" />
+                  {target.remove.kind === "task" ? t("Aufgabe löschen", "Delete task") : t("In den Papierkorb", "Move to trash")}
+                </Dropdown.Item>
+              </>
+            )}
+          </Dropdown.Content>
+        </Dropdown.Portal>
+      </Dropdown.Root>
+    );
+  }
+  return { row, menu, openKey: state?.target.key ?? null };
+}

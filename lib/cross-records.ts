@@ -5,10 +5,10 @@ import { optionColor, type OptionColor } from "./option-colors";
 import { z } from "zod";
 import { all, id, one, run } from "./db";
 import { HttpError } from "./auth";
-import { requireMember, requirePage } from "./permissions";
+import { pageRole, requireMember, requirePage } from "./permissions";
 import { lockedPageIds } from "./journal-extras";
 import { visibleRows } from "./row-access";
-import { hiddenFieldsFor } from "./field-access";
+import { hiddenFieldsFor, unwritableFieldIds } from "./field-access";
 import { cellText } from "./cell-text";
 import { databaseSettings } from "./database-settings";
 import { doneRule, dueField, isDone } from "./database-settings-schema";
@@ -17,6 +17,14 @@ import { priorityField, priorityRank } from "./task-order";
 import { DUE_RANGES, inDueRange, ISO_DAY } from "./due-range";
 import { chosenProperties, rawValues, resolveValues, shownProperties, tagColors, type RawValues, type TaskPropertiesOfDatabase, type TaskPropertyValue } from "./my-task-properties";
 import type { Field, Identity, Page, Row, View } from "./types";
+
+// A database's status options for My tasks' menu (#882).
+export type RecordStatuses = {
+  databaseId: string;
+  field: string;
+  options: { name: string; color: OptionColor | null }[];
+  transitions?: Record<string, string[]>;
+};
 
 export const crossFilterSchema = z.object({
   mine: z.boolean().default(true),
@@ -80,12 +88,23 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     // takes them. Null without a due date property the reader sees.
     dueField: string | null;
     version: number;
+    // #882 (My tasks' menu): the person may change the record (its role,
+    // the database not locked), its status property (a select, see
+    // `statuses` of the answer) and its due date property.
+    editable: boolean;
+    statusEditable: boolean;
+    dueEditable: boolean;
     // The record's priority (lib/task-order.ts, 0 the most urgent), null
     // without one; and its database's space (the query block, #808).
     priority: number | null;
     spaceId: string;
   }[] = [];
   const databases: { id: string; title: string }[] = [];
+  // #882: per database with a status (a select) the options to set, in
+  // order, with their colours; `transitions` of its workflow (from → the
+  // statuses allowed next; a status without an entry may change freely).
+  // Statuses only owners may set are left out for everyone else.
+  const statuses: RecordStatuses[] = [];
   // #820: per record its raw property values, per database the choice.
   const raw = new Map<string, RawValues>();
   const propertyChoices: TaskPropertiesOfDatabase[] = [];
@@ -141,6 +160,14 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
       choice = shownProperties(page, fields, Array.isArray(views) ? views : [], hidden, [found?.field.id, foundDue?.id], chosen.get(page.id));
       if (choice.full.some((f) => f.type === "multiselect" && f.tagOptions)) tagColor = await colorsIn(page.space_id);
     }
+    // What the person may change (#882).
+    const role = await pageRole(user, page);
+    const unwritable = await unwritableFieldIds(user, page, fields);
+    const statusSelect = rule && rule.field.type === "select" ? rule.field : null;
+    const statusWritable = !!statusSelect && !unwritable.has(statusSelect.id);
+    const dueWritable = !!due && !unwritable.has(due.id);
+    const writer = (rowRole: string | null | undefined) =>
+      (rowRole === "editor" || rowRole === "owner") && !page.locked && user.apiScope !== "read";
     let listed = false;
     const rows = (await visibleRows(
       user,
@@ -178,10 +205,25 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         }))],
         dueField: due?.id ?? null,
         version: Number(r.version),
+        editable: writer(r.role),
+        statusEditable: writer(r.role) && statusWritable,
+        dueEditable: writer(r.role) && dueWritable,
         priority: priority ? priorityRank(priority, r.cells[priority.id]) : null,
         spaceId: page.space_id,
       });
       if (out.length >= max) break;
+    }
+    if (statusSelect && listed) {
+      const flow = settings?.workflow?.field === statusSelect.id ? settings.workflow : undefined;
+      const ownersOnly = role === "owner" ? [] : flow?.ownersOnly || [];
+      statuses.push({
+        databaseId: page.id,
+        field: statusSelect.id,
+        options: (statusSelect.options || [])
+          .filter((name) => !ownersOnly.includes(name))
+          .map((name) => ({ name, color: optionColor(statusSelect, name) ?? null })),
+        ...(flow && Object.keys(flow.transitions).length ? { transitions: flow.transitions } : {}),
+      });
     }
     if (choice && listed) {
       const { full: _full, ...rest } = choice;
@@ -211,6 +253,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     })),
     databases,
     limited: out.length >= max,
+    statuses,
     ...(options.properties ? { properties: propertyChoices } : {}),
   };
 }
