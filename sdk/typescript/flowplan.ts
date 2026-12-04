@@ -323,6 +323,8 @@ export type Space = {
   overview_page?: string | null;
   /** JSON list of the IDs of the pinned pages of the overview */
   pinned?: string;
+  /** JSON of what the overview's cards show (`tags`, `date`, `properties`); null: the tags and the date changed */
+  card_fields?: string | null;
 };
 
 export type LibraryOverview = {
@@ -2344,7 +2346,7 @@ export type CommandSpaceCreateResult = {
   id: string;
 };
 
-/** Change the overview page of a sub-space. Needs editor rights in the space. Fields left out keep their value. `overview`: how opening the sub-space shows it – `wiki` (the default: description, pinned pages, its sub-spaces with a few pages each, recently changed, further pages), `cards`, `list` or `page` (the page `overviewPage` is the overview). `pinned` replaces the pinned pages (pages of this space only; others are left out). The bootstrap's spaces carry `description`, `overview`, `overview_page` and `pinned` (JSON list of page IDs). */
+/** Change the overview page of a sub-space. Needs editor rights in the space. Fields left out keep their value. `overview`: how opening the sub-space shows it – `wiki` (the default: description, pinned pages, its sub-spaces with a few pages each, recently changed, further pages), `cards`, `list` or `page` (the page `overviewPage` is the overview). `pinned` replaces the pinned pages (pages of this space only; others are left out). `cards`: what the cards of the `cards` overview show – the page's tags, a date (`updated`, `created` or none) and up to two page properties of the workspace or this space (computed ones are left out); their values come from GET /api/space-cards. The bootstrap's spaces carry `description`, `overview`, `overview_page`, `pinned` (JSON list of page IDs) and `card_fields` (JSON of `cards`, null for the default: tags and the date changed). */
 export type CommandSpaceOverview = {
   action: "space.overview";
   spaceId: string;
@@ -2352,6 +2354,11 @@ export type CommandSpaceOverview = {
   overview?: "wiki" | "cards" | "list" | "page";
   overviewPage?: string | null;
   pinned?: string[];
+  cards?: {
+    tags: boolean;
+    date: "" | "updated" | "created";
+    properties: string[];
+  };
 };
 
 export type CommandSpaceOverviewResult = {
@@ -2360,6 +2367,11 @@ export type CommandSpaceOverviewResult = {
   overview: "wiki" | "cards" | "list" | "page";
   overviewPage: string | null;
   pinned: string[];
+  cards: {
+    tags: boolean;
+    date: "" | "updated" | "created";
+    properties: string[];
+  };
 };
 
 /** Move a sub-space into another space. Space owners (also of a space it sits in) and workspace owners, who can see the sub-space and have editor rights in the new parent. `parentId: null` makes it a top-level space. Never into itself or below itself, and at most 3 levels below a top-level space (409). A sub-space with inherited access then follows the new parent's access. */
@@ -4923,6 +4935,11 @@ export class FlowplanClient {
   /** Choices for a query block's settings — What the settings of a query block in the page `page` offer you: your `collections`, the `spaces` and `pages` you may read, the `taxonomy` (tags and page properties you see) and the `members`. Answered with `Cache-Control: no-store`. (GET /api/query-block/options) */
   async queryBlockOptions(query: { page: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/query-block/options`, { query }, options);
+  }
+
+  /** Property values on the cards of a sub-space's overview — The values of the page properties the sub-space's cards show (`card_fields` of the space, set with `space.overview` `cards`) – or of up to two properties named in `properties` – as `values`: by page ID, then by property ID; empty values are left out. Only properties of the workspace or of this space, and only the space's top-level pages the reader may open; no pages in the trash, archived pages, journals behind a PIN not entered or end-to-end encrypted pages. Answered with `Cache-Control: no-store`. (GET /api/space-cards) */
+  async spaceCards(query: { space: string; properties?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/space-cards`, { query }, options);
   }
 
   /** Pages and records with a tag — Like /api/tags, plus `pages`: the readable pages with this tag, and `records`: the readable database records carrying it in a property with the tags as options, latest change first. A tag is one id; with `sameName=1` also the tags of the same name in other spaces. Answered with `Cache-Control: no-store`. (GET /api/tags/{id}) */

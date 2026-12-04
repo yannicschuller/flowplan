@@ -12,7 +12,7 @@ import { showView } from "@/lib/image-view-dom";
 // The vertical position ("50% 30%" → 30).
 const coverY = (position?: string) => Number(/\s(\d+(?:\.\d+)?)%\s*$/.exec(position || "")?.[1] ?? 50);
 
-export function CoverView({ src, view, position, alt = "" }: { src: string; view: ImageView; position?: string; alt?: string }) {
+export function CoverView({ src, view, position, alt = "", lazy = false }: { src: string; view: ImageView; position?: string; alt?: string; lazy?: boolean }) {
   const outer = useRef<HTMLSpanElement>(null),
     box = useRef<HTMLSpanElement>(null),
     img = useRef<HTMLImageElement>(null);
@@ -31,7 +31,7 @@ export function CoverView({ src, view, position, alt = "" }: { src: string; view
     <span ref={outer} className="fp-cover-view">
       <span ref={box}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={img} src={src} alt={alt} />
+        <img ref={img} src={src} alt={alt} loading={lazy ? "lazy" : undefined} />
       </span>
     </span>
   );
@@ -43,6 +43,7 @@ export function CoverFrame({
   image,
   alt = "",
   position,
+  lazy = false,
   children,
 }: {
   className: string;
@@ -53,6 +54,8 @@ export function CoverFrame({
   alt?: string;
   /** object-position of the image. */
   position?: string;
+  /** Loaded when it comes near the screen (the cards of an overview, #858). */
+  lazy?: boolean;
   children?: ReactNode;
 }) {
   const { src, view } = image ? splitViewSource(cover) : { src: cover, view: null };
@@ -62,10 +65,10 @@ export function CoverFrame({
     <div className={className} style={cover.startsWith("#") ? { background: cover } : placeholder.frameStyle}>
       {image &&
         (viewed ? (
-          <CoverView src={src} view={view} position={position} alt={alt} />
+          <CoverView src={src} view={view} position={position} alt={alt} lazy={lazy} />
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt={alt} style={position ? { objectPosition: position } : undefined} {...placeholder.imgProps} />
+          <img src={src} alt={alt} loading={lazy ? "lazy" : undefined} style={position ? { objectPosition: position } : undefined} {...placeholder.imgProps} />
         ))}
       {children}
     </div>

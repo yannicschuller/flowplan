@@ -93,6 +93,9 @@ export type Space = {
   overview?: string;
   overview_page?: string | null;
   pinned?: string;
+  // What the overview's cards show (#858, schema 160): JSON { tags, date,
+  // properties } (lib/subspace-tree.ts cardFieldsOf); null: the default.
+  card_fields?: string | null;
 };
 export type Page = {
   id: string;

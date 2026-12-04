@@ -2,8 +2,9 @@
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { useRef, useState } from "react";
-import { ImageSquare, Trash } from "@phosphor-icons/react";
+import { FolderSimple, ImageSquare, Trash } from "@phosphor-icons/react";
 import { DEFAULT_SPACE_ICON, spaceColors, spaceImage } from "@/lib/space-appearance";
+import { hasOwnSpaceIcon } from "@/lib/subspace-tree";
 import { PageIcon } from "./ui";
 import { squareImage } from "./workspace-icon";
 import dynamic from "next/dynamic";
@@ -14,26 +15,45 @@ const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m)
 export function SpaceIcon({
   icon,
   color = "none",
+  size = 17,
+  className = "",
 }: {
   icon: string;
   color?: string;
+  size?: number;
+  className?: string;
 }) {
   // An uploaded image (#251) fills the square; the colour does not show.
   if (spaceImage(icon))
     return (
-      <span className="space-icon has-image" aria-hidden="true">
+      <span className={`space-icon has-image ${className}`.trim()} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={icon} alt="" />
       </span>
     );
   return (
     <span
-      className={`space-icon space-color-${spaceColors.some(([value]) => value === color) ? color : "none"}`}
+      className={`space-icon space-color-${spaceColors.some(([value]) => value === color) ? color : "none"} ${className}`.trim()}
       aria-hidden="true"
     >
-      <PageIcon name={icon} size={17} />
+      <PageIcon name={icon} size={size} />
     </span>
   );
+}
+// A sub-space (#818, #858): its own symbol from its settings (and its
+// colour), else the folder – in the sidebar, the tabs, its overview and
+// the cards and lists of the space it sits in.
+export function SubspaceIcon({
+  space,
+  size = 17,
+  className = "",
+}: {
+  space: { icon?: string | null; icon_color?: string | null };
+  size?: number;
+  className?: string;
+}) {
+  if (!hasOwnSpaceIcon(space)) return <FolderSimple size={size} className={`subspace-folder-icon ${className}`.trim()} aria-hidden />;
+  return <SpaceIcon icon={space.icon!} color={space.icon_color ?? "none"} size={size} className={`subspace-own-icon ${className}`.trim()} />;
 }
 export function SpaceAppearance({
   icon,

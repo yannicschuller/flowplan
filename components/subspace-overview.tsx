@@ -1,18 +1,44 @@
 "use client";
 // The overview page of a sub-space (#818): what opening its folder in the
 // sidebar shows. "Wiki-Startseite" (the default): description, pinned
-// pages, its sub-spaces with a few pages each, recently changed and the
-// further pages; "Karten" all pages and sub-spaces as cards with a filter;
+// pages, every other page of its own, its sub-spaces with a few pages
+// each and – beside them – recently changed; "Karten" all pages and
+// sub-spaces as cards with a filter (a page's cover on top, and what the
+// sub-space chose to show: tags, a date, up to two properties – #858);
 // "Liste" a sortable table. "Eigene Seite" opens the chosen page instead
 // (components/workspace-app.tsx openSubspace()). Loaded with the screen.
-// Only what the person sees is given (the bootstrap's spaces and pages).
-import { useMemo, useState } from "react";
-import { ArrowRight, FolderSimple, FolderSimplePlus, GearSix, ListBullets, Lock, PushPin, PushPinSlash, Plus, SquaresFour, BookOpenText, SortAscending, SortDescending } from "@phosphor-icons/react";
+// Only what the person sees is given (the bootstrap's spaces and pages);
+// property values come from GET /api/space-cards, for readable pages only.
+import { useEffect, useMemo, useState } from "react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { ArrowRight, Check, FolderSimplePlus, GearSix, ListBullets, Lock, PushPin, PushPinSlash, Plus, SlidersHorizontal, SquaresFour, BookOpenText, SortAscending, SortDescending } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
-import { PageIcon } from "./ui";
+import { PageIcon, api } from "./ui";
 import { relativeTime } from "./home/format";
+import { CoverFrame } from "./cover-frame";
+import { SubspaceIcon } from "./space-appearance";
+import { safeCollisionPadding } from "./safe-area";
 import { shownPageIcon } from "@/lib/page-link-icons";
-import { childSpaces, overviewOf, pinnedIds, sortOverviewPages, spaceAncestors, spaceDescendants, SUBSPACE_DEPTH, type ListSort, type Overview } from "@/lib/subspace-tree";
+import { imageFileId } from "@/lib/page-appearance";
+import { formatDateValue } from "@/lib/date-values";
+import { contextOf, isComputedProperty, isEmptyValue, propertyText, type PagePropertyDef, type PageTag, type WorkspaceTaxonomy } from "@/lib/page-properties";
+import {
+  cardDate,
+  cardFieldsOf,
+  childSpaces,
+  hasOwnSpaceIcon,
+  MAX_CARD_PROPERTIES,
+  overviewOf,
+  pinnedIds,
+  sortOverviewPages,
+  spaceAncestors,
+  spaceDescendants,
+  SUBSPACE_DEPTH,
+  wikiLists,
+  type CardFields,
+  type ListSort,
+  type Overview,
+} from "@/lib/subspace-tree";
 import type { Page, Space } from "@/lib/types";
 
 type Props = {
@@ -20,6 +46,9 @@ type Props = {
   spaces: Space[];
   // The readable pages, trash left out, with their shown titles.
   pages: Page[];
+  // Tags of the visible pages and the property definitions (bootstrap).
+  taxonomy?: WorkspaceTaxonomy;
+  members?: { id: string; name: string }[];
   clock: number | null;
   canEdit: boolean;
   canManage: boolean;
@@ -31,7 +60,7 @@ type Props = {
   act: (command: Record<string, unknown>) => Promise<unknown>;
 };
 
-export default function SubspaceOverview({ space, spaces, pages, clock, canEdit, canManage, onOpenPage, onOpenSpace, onNewPage, onNewSubspace, onSettings, act }: Props) {
+export default function SubspaceOverview({ space, spaces, pages, taxonomy, members, clock, canEdit, canManage, onOpenPage, onOpenSpace, onNewPage, onNewSubspace, onSettings, act }: Props) {
   const t = useT();
   const locale = useLocale();
   // Someone who may not change it still switches for themselves.
@@ -47,7 +76,8 @@ export default function SubspaceOverview({ space, spaces, pages, clock, canEdit,
     return pages.filter((p) => ids.has(p.space_id)).length;
   };
   const subPages = (pid: string) => pages.filter((p) => p.parent_id === pid).length;
-  const when = (p: Page) => (p.updated_at ? relativeTime(p.updated_at, clock, locale) : "");
+  const ago = (value: string | null | undefined) => (value ? relativeTime(value, clock, locale) : "");
+  const when = (p: Page) => ago(p.updated_at);
   const depth = spaceAncestors(spaces, space).length;
   const choose = (next: Overview) => {
     setOwn(next);
@@ -67,8 +97,8 @@ export default function SubspaceOverview({ space, spaces, pages, clock, canEdit,
   return (
     <div className="subspace-overview">
       <header className="subspace-head">
-        <span className="subspace-head-icon" aria-hidden>
-          <FolderSimple size={28} />
+        <span className="subspace-head-icon" data-own={hasOwnSpaceIcon(space) ? "" : undefined} aria-hidden>
+          <SubspaceIcon space={space} size={28} />
         </span>
         <div className="subspace-head-text">
           <p className="subspace-eyebrow">{parent ? t(`Unterbereich in ${parent.name}`, `Sub-space in ${parent.name}`) : space.parent_id ? t("Unterbereich", "Sub-space") : t("Bereich", "Space")}</p>
@@ -113,7 +143,7 @@ export default function SubspaceOverview({ space, spaces, pages, clock, canEdit,
           spaces={spaces}
         />
       )}
-      {view === "cards" && <Cards {...{ top, children, icon, title, when, countOf, pagesLabel, subPages, kindName, onOpenPage, onOpenSpace }} pages={pages} />}
+      {view === "cards" && <Cards {...{ top, children, icon, title, when, ago, countOf, pagesLabel, subPages, kindName, onOpenPage, onOpenSpace, space, taxonomy, members, canEdit, act }} />}
       {view === "list" && <List {...{ top, children, icon, title, when, countOf, pagesLabel, subPages, kindName, onOpenPage, onOpenSpace, canEdit, pin }} pinnedSet={pinnedSet} />}
 
       {!top.length && !children.length && <p className="muted subspace-empty">{t("Noch keine Seiten", "No pages yet")}</p>}
@@ -139,11 +169,14 @@ type Shared = {
 
 function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet, pin, onOpenPage, onOpenSpace, icon, title, when, countOf, pagesLabel }: Shared & { pinned: Page[]; children: Space[]; top: Page[]; pages: Page[]; space: Space; spaces: Space[]; canEdit: boolean; pinnedSet: Set<string>; pin: (id: string, on: boolean) => void }) {
   const t = useT();
-  // Recently changed: in this sub-space and below.
+  // Every page of its own is listed (pinned ones above); recently changed
+  // – in this sub-space and below – is a view beside them (#858).
   const inside = new Set([space.id, ...spaceDescendants(spaces, space.id).map((s) => s.id)]);
-  const recent = sortOverviewPages(pages.filter((p) => inside.has(p.space_id) && !p.journal_date), "updated", true).slice(0, 5);
-  const shown = new Set([...pinned, ...recent].map((p) => p.id));
-  const further = top.filter((p) => !shown.has(p.id));
+  const { pages: listed, recent } = wikiLists(
+    top,
+    pages.filter((p) => inside.has(p.space_id)),
+    pinned.map((p) => p.id),
+  );
   return (
     <>
       {pinned.length > 0 && (
@@ -170,43 +203,63 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
       )}
       <div className="subspace-wiki">
         <div className="subspace-wiki-main">
-          {children.map((child) => {
-            const list = pages.filter((p) => p.space_id === child.id && !p.parent_id && !p.parent_row_id).slice(0, 4);
-            return (
-              <section key={child.id} className="subspace-card">
-                <a
-                  className="subspace-card-head"
-                  href={`#space/${child.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onOpenSpace(child.id);
-                  }}
-                >
-                  <FolderSimple size={17} aria-hidden />
-                  <span className="subspace-card-name">{child.name}</span>
-                  {child.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
-                  <span className="subspace-card-count">
-                    {pagesLabel(countOf(child.id))} <ArrowRight size={13} aria-hidden />
-                  </span>
-                </a>
-                <ul>
-                  {list.map((p) => (
-                    <li key={p.id}>
-                      <button type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
-                        {icon(p, 16)} {title(p)}
+          {listed.length > 0 && (
+            <section className="subspace-section subspace-pages" aria-labelledby={`pages-${space.id}`}>
+              <h2 id={`pages-${space.id}`}>{pinned.length ? t("Weitere Seiten", "More pages") : t("Seiten", "Pages")}</h2>
+              <ul className="subspace-page-list">
+                {listed.map((p) => (
+                  <li key={p.id}>
+                    <button type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
+                      {icon(p, 16)} <span>{title(p)}</span>
+                    </button>
+                    {canEdit && !pinnedSet.has(p.id) && (
+                      <button type="button" className="icon-button subspace-pin" title={t("Anheften", "Pin")} aria-label={t(`${title(p)} anheften`, `Pin ${title(p)}`)} onClick={() => pin(p.id, true)}>
+                        <PushPin size={12} />
                       </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-          {!children.length &&
-            top.slice(0, 8).map((p) => (
-              <button key={p.id} type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
-                {icon(p, 16)} {title(p)}
-              </button>
-            ))}
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {children.length > 0 && (
+            <section className="subspace-section" aria-labelledby={`subspaces-${space.id}`}>
+              <h2 id={`subspaces-${space.id}`}>{t("Unterbereiche", "Sub-spaces")}</h2>
+              <div className="subspace-children">
+                {children.map((child) => {
+                  const list = pages.filter((p) => p.space_id === child.id && !p.parent_id && !p.parent_row_id).slice(0, 4);
+                  return (
+                    <section key={child.id} className="subspace-card" aria-label={child.name}>
+                      <a
+                        className="subspace-card-head"
+                        href={`#space/${child.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          onOpenSpace(child.id);
+                        }}
+                      >
+                        <SubspaceIcon space={child} />
+                        <span className="subspace-card-name">{child.name}</span>
+                        {child.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
+                        <span className="subspace-card-count">
+                          {pagesLabel(countOf(child.id))} <ArrowRight size={13} aria-hidden />
+                        </span>
+                      </a>
+                      <ul>
+                        {list.map((p) => (
+                          <li key={p.id}>
+                            <button type="button" className="subspace-link" onClick={() => onOpenPage(p.id)}>
+                              {icon(p, 16)} {title(p)}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
         <aside className="subspace-wiki-side">
           {recent.length > 0 && (
@@ -224,26 +277,6 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
               </ul>
             </section>
           )}
-          {further.length > 0 && (
-            <section className="subspace-section">
-              <h2>{t("Weitere Seiten", "More pages")}</h2>
-              <p className="subspace-further">
-                {further.map((p, i) => (
-                  <span key={p.id}>
-                    {i > 0 && " · "}
-                    <button type="button" className="subspace-inline-link" onClick={() => onOpenPage(p.id)}>
-                      {title(p)}
-                    </button>
-                    {canEdit && !pinnedSet.has(p.id) && (
-                      <button type="button" className="icon-button subspace-pin" title={t("Anheften", "Pin")} aria-label={t(`${title(p)} anheften`, `Pin ${title(p)}`)} onClick={() => pin(p.id, true)}>
-                        <PushPin size={12} />
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </p>
-            </section>
-          )}
         </aside>
       </div>
     </>
@@ -251,48 +284,144 @@ function Wiki({ pinned, children, top, pages, space, spaces, canEdit, pinnedSet,
 }
 
 type Filter = "all" | "documents" | "folders" | "databases";
-function Cards({ top, children, icon, title, when, countOf, pagesLabel, subPages, kindName, onOpenPage, onOpenSpace }: Shared & { top: Page[]; children: Space[]; pages: Page[]; subPages: (id: string) => number; kindName: (kind: string) => string }) {
+type Values = Record<string, Record<string, unknown>>;
+function Cards({
+  top,
+  children,
+  icon,
+  title,
+  when,
+  ago,
+  countOf,
+  pagesLabel,
+  subPages,
+  kindName,
+  onOpenPage,
+  onOpenSpace,
+  space,
+  taxonomy,
+  members,
+  canEdit,
+  act,
+}: Shared & {
+  top: Page[];
+  children: Space[];
+  subPages: (id: string) => number;
+  kindName: (kind: string) => string;
+  ago: (value: string | null | undefined) => string;
+  space: Space;
+  taxonomy?: WorkspaceTaxonomy;
+  members?: { id: string; name: string }[];
+  canEdit: boolean;
+  act: (command: Record<string, unknown>) => Promise<unknown>;
+}) {
   const t = useT();
   const [filter, setFilter] = useState<Filter>("all");
+  // What the cards show (#858): the sub-space's choice, at once while it saves.
+  const [chosen, setChosen] = useState<CardFields | null>(null);
+  const fields = chosen ?? cardFieldsOf(space.card_fields);
+  const defs = useMemo(() => contextOf(taxonomy?.properties ?? [], space.id).filter((d) => !isComputedProperty(d.type)), [taxonomy, space.id]);
+  const shownDefs = fields.properties.flatMap((id) => defs.filter((d) => d.id === id));
+  const tagsById = useMemo(() => new Map((taxonomy?.tags ?? []).map((tag) => [tag.id, tag])), [taxonomy]);
+  const [values, setValues] = useState<Values>({});
+  // Asked again when the choice or a page changes.
+  const pagesKey = top.map((p) => `${p.id}:${p.updated_at}`).join(",");
+  const wanted = shownDefs.map((d) => d.id).join(",");
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    void api<{ values: Values }>(`/api/space-cards?${new URLSearchParams({ space: space.id, properties: wanted })}`)
+      .then((r) => live && setValues(r.values || {}))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [space.id, wanted, pagesKey]);
+  const save = (next: CardFields) => {
+    setChosen(next);
+    void act({ action: "space.overview", spaceId: space.id, cards: next }).catch(() => setChosen(null));
+  };
+  const people = (id: string) => members?.find((m) => m.id === id)?.name;
   const shownPages = top.filter((p) => filter === "all" || (filter === "documents" && p.kind === "document") || (filter === "databases" && p.kind === "database"));
   const shownFolders = filter === "all" || filter === "folders" ? children : [];
+  const valueOf = (def: PagePropertyDef, value: unknown) =>
+    def.type === "date" ? formatDateValue(value) : def.type === "checkbox" ? def.name : propertyText(def, value, people);
   return (
     <>
-      <div className="subspace-filter" role="group" aria-label={t("Filter", "Filter")}>
-        {(
-          [
-            ["all", t("Alle", "All")],
-            ["documents", t("Dokumente", "Documents")],
-            ["folders", t("Ordner", "Folders")],
-            ["databases", t("Datenbanken", "Databases")],
-          ] as const
-        ).map(([key, label]) => (
-          <button key={key} type="button" className="chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>
-            {label}
-          </button>
-        ))}
+      <div className="subspace-cards-bar">
+        <div className="subspace-filter" role="group" aria-label={t("Filter", "Filter")}>
+          {(
+            [
+              ["all", t("Alle", "All")],
+              ["documents", t("Dokumente", "Documents")],
+              ["folders", t("Ordner", "Folders")],
+              ["databases", t("Datenbanken", "Databases")],
+            ] as const
+          ).map(([key, label]) => (
+            <button key={key} type="button" className="chip" aria-pressed={filter === key} onClick={() => setFilter(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {canEdit && <CardFieldsMenu fields={fields} defs={defs} onChange={save} />}
       </div>
       <ul className="subspace-cards">
-        {shownPages.map((p) => (
-          <li key={p.id}>
-            <button type="button" className="subspace-tile" onClick={() => onOpenPage(p.id)}>
-              <span className="subspace-tile-top" data-kind={p.kind}>
-                {icon(p, 28)}
-              </span>
-              <span className="subspace-tile-name">{title(p)}</span>
-              <span className="subspace-tile-detail">
-                {kindName(p.kind)}
-                {subPages(p.id) > 0 && ` · ${subPages(p.id) === 1 ? t("1 Unterseite", "1 sub-page") : t(`${subPages(p.id)} Unterseiten`, `${subPages(p.id)} sub-pages`)}`}
-              </span>
-              <span className="subspace-tile-when muted">{when(p)}</span>
-            </button>
-          </li>
-        ))}
+        {shownPages.map((p) => {
+          const tags = fields.tags ? (taxonomy?.links[p.id] ?? []).flatMap((id) => (tagsById.has(id) ? [tagsById.get(id)!] : [])) : [];
+          const date = cardDate(p, fields);
+          const props = shownDefs.flatMap((def) => {
+            const value = values[p.id]?.[def.id];
+            return isEmptyValue(value) ? [] : [{ def, text: valueOf(def, value) }];
+          });
+          const description = props.find((x) => x.def.type === "text");
+          const others = props.filter((x) => x !== description);
+          const cover = p.cover && (p.cover.startsWith("#") || imageFileId(p.cover)) ? p.cover : "";
+          return (
+            <li key={p.id}>
+              <button type="button" className="subspace-tile" data-cover={cover ? "" : undefined} onClick={() => onOpenPage(p.id)}>
+                {cover ? (
+                  <CoverFrame className="subspace-tile-cover" cover={cover} image={!cover.startsWith("#")} position={`50% ${p.cover_position ?? 50}%`} lazy>
+                    <span className="subspace-tile-badge">{icon(p, 20)}</span>
+                  </CoverFrame>
+                ) : (
+                  <span className="subspace-tile-top" data-kind={p.kind}>
+                    {icon(p, 28)}
+                  </span>
+                )}
+                <span className="subspace-tile-name">{title(p)}</span>
+                {description && (
+                  <span className="subspace-tile-description" title={description.def.name}>
+                    {description.text}
+                  </span>
+                )}
+                {tags.length > 0 && <TileTags tags={tags} />}
+                {others.map(({ def, text }) => (
+                  <span key={def.id} className="subspace-tile-prop">
+                    {def.type === "checkbox" ? (
+                      <>
+                        <Check size={12} aria-hidden /> {text}
+                      </>
+                    ) : (
+                      <>
+                        <span className="subspace-tile-prop-name">{def.name}</span> {text}
+                      </>
+                    )}
+                  </span>
+                ))}
+                <span className="subspace-tile-detail">
+                  {kindName(p.kind)}
+                  {subPages(p.id) > 0 && ` · ${subPages(p.id) === 1 ? t("1 Unterseite", "1 sub-page") : t(`${subPages(p.id)} Unterseiten`, `${subPages(p.id)} sub-pages`)}`}
+                </span>
+                {date && <span className="subspace-tile-when muted">{fields.date === "created" ? t(`Erstellt ${ago(date)}`, `Created ${ago(date)}`) : when(p)}</span>}
+              </button>
+            </li>
+          );
+        })}
         {shownFolders.map((s) => (
           <li key={s.id}>
             <button type="button" className="subspace-tile" onClick={() => onOpenSpace(s.id)}>
               <span className="subspace-tile-top" data-kind="folder">
-                <FolderSimple size={28} aria-hidden />
+                <SubspaceIcon space={s} size={28} />
               </span>
               <span className="subspace-tile-name">
                 {s.name} {s.visibility === "private" && <Lock size={13} aria-label={t("Eigene Rechte", "Own access")} />}
@@ -303,6 +432,94 @@ function Cards({ top, children, icon, title, when, countOf, pagesLabel, subPages
         ))}
       </ul>
     </>
+  );
+}
+
+// A few tags as chips, "+2" for the rest.
+function TileTags({ tags }: { tags: PageTag[] }) {
+  const t = useT();
+  const shown = tags.slice(0, 3);
+  const more = tags.length - shown.length;
+  return (
+    <span className="subspace-tile-tags">
+      {shown.map((tag) => (
+        <span key={tag.id} className={`page-tag page-tag-small page-tag-${tag.color}`}>
+          <span className="page-tag-name">{tag.name}</span>
+        </span>
+      ))}
+      {more > 0 && (
+        <span className="subspace-tile-more">
+          <span aria-hidden>+{more}</span>
+          <span className="sr-only">{more === 1 ? t("1 weiterer Tag", "1 more tag") : t(`${more} weitere Tags`, `${more} more tags`)}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
+// "Auf den Karten" (#858): what the cards of this sub-space show – for
+// who may write in it; everyone sees the result.
+function CardFieldsMenu({ fields, defs, onChange }: { fields: CardFields; defs: PagePropertyDef[]; onChange: (next: CardFields) => void }) {
+  const t = useT();
+  const full = fields.properties.length >= MAX_CARD_PROPERTIES;
+  const label = t("Auf den Karten", "On the cards");
+  return (
+    <Dropdown.Root modal={false}>
+      <Dropdown.Trigger asChild>
+        <button type="button" className="button subspace-cards-fields">
+          <SlidersHorizontal aria-hidden /> {label}
+        </button>
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content className="dropdown subspace-cards-menu" align="end" sideOffset={6} collisionPadding={safeCollisionPadding()} aria-label={label}>
+          <Dropdown.CheckboxItem className="dropdown-item" checked={fields.tags} onSelect={(e) => {
+              e.preventDefault();
+              onChange({ ...fields, tags: !fields.tags });
+            }}
+          >
+            <span className="subspace-cards-check">{fields.tags && <Check size={14} aria-hidden />}</span>
+            {t("Tags", "Tags")}
+          </Dropdown.CheckboxItem>
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Label className="subspace-cards-menu-label">{t("Datum", "Date")}</Dropdown.Label>
+          <Dropdown.RadioGroup value={fields.date} onValueChange={(date) => onChange({ ...fields, date: date as CardFields["date"] })}>
+            {(
+              [
+                ["updated", t("Zuletzt geändert", "Recently changed")],
+                ["created", t("Erstellt", "Created")],
+                ["", t("Kein Datum", "No date")],
+              ] as const
+            ).map(([value, text]) => (
+              <Dropdown.RadioItem key={value || "none"} value={value} className="dropdown-item" onSelect={(e) => e.preventDefault()}>
+                <span className="subspace-cards-check">{fields.date === value && <Check size={14} aria-hidden />}</span>
+                {text}
+              </Dropdown.RadioItem>
+            ))}
+          </Dropdown.RadioGroup>
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Label className="subspace-cards-menu-label">{t("Eigenschaften (bis zu 2)", "Properties (up to 2)")}</Dropdown.Label>
+          {defs.length === 0 && <p className="subspace-cards-menu-empty">{t("Die Seiten haben noch keine Eigenschaften.", "The pages have no properties yet.")}</p>}
+          {defs.map((def) => {
+            const on = fields.properties.includes(def.id);
+            return (
+              <Dropdown.CheckboxItem
+                key={def.id}
+                className="dropdown-item"
+                checked={on}
+                disabled={!on && full}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  onChange({ ...fields, properties: on ? fields.properties.filter((x) => x !== def.id) : [...fields.properties, def.id] });
+                }}
+              >
+                <span className="subspace-cards-check">{on && <Check size={14} aria-hidden />}</span>
+                {def.name}
+              </Dropdown.CheckboxItem>
+            );
+          })}
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
   );
 }
 
@@ -343,7 +560,7 @@ function List({ top, children, icon, title, when, countOf, pagesLabel, subPages,
             <tr key={s.id}>
               <td>
                 <button type="button" className="subspace-link" onClick={() => onOpenSpace(s.id)}>
-                  <FolderSimple size={16} aria-hidden /> {s.name}
+                  <SubspaceIcon space={s} size={16} /> {s.name}
                 </button>
               </td>
               <td>{t("Unterbereich", "Sub-space")}</td>

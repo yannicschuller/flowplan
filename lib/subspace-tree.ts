@@ -95,3 +95,70 @@ export function sortOverviewPages<P extends { title: string; updated_at?: string
   });
   return descending ? sorted.reverse() : sorted;
 }
+
+// ---- The wiki home (#858) ----
+//
+// Its own pages (the top-level pages of the sub-space) are always listed –
+// the pinned ones above, every other one under "Seiten", in tree order.
+// "Zuletzt geändert" (in the sub-space and below) is a view of its own: a
+// page changed lately stays in the list of pages as well.
+export function wikiLists<P extends { id: string; title: string; updated_at?: string | null; created_at?: string | null; journal_date?: string | null }>(
+  own: readonly P[],
+  inside: readonly P[],
+  pinned: readonly string[],
+  recentCount = 5,
+): { pages: P[]; recent: P[] } {
+  const pinnedSet = new Set(pinned);
+  return {
+    pages: own.filter((p) => !pinnedSet.has(p.id)),
+    recent: sortOverviewPages(
+      inside.filter((p) => !p.journal_date),
+      "updated",
+      true,
+    ).slice(0, recentCount),
+  };
+}
+
+// ---- The symbol of a sub-space (#858) ----
+//
+// A sub-space shows the folder until its settings give it a symbol of its
+// own (DEFAULT_SPACE_ICON in lib/space-appearance.ts is "folder") or a
+// colour.
+export function hasOwnSpaceIcon(space: { icon?: string | null; icon_color?: string | null }): boolean {
+  return (!!space.icon && space.icon !== "folder") || (!!space.icon_color && space.icon_color !== "none");
+}
+
+// ---- What the cards show (#858) ----
+//
+// Per sub-space (spaces.card_fields, JSON; null: the default): the page's
+// tags as chips, a date (changed or created) and up to two page
+// properties (lib/page-properties.ts) – a text one reads as the card's
+// description.
+export const CARD_DATES = ["", "updated", "created"] as const;
+export type CardDate = (typeof CARD_DATES)[number];
+export type CardFields = { tags: boolean; date: CardDate; properties: string[] };
+export const MAX_CARD_PROPERTIES = 2;
+export const DEFAULT_CARD_FIELDS: CardFields = { tags: true, date: "updated", properties: [] };
+export function cardFieldsOf(raw: unknown): CardFields {
+  let value: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      value = JSON.parse(raw);
+    } catch {
+      return { ...DEFAULT_CARD_FIELDS };
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { ...DEFAULT_CARD_FIELDS };
+  const v = value as Record<string, unknown>;
+  return {
+    tags: typeof v.tags === "boolean" ? v.tags : DEFAULT_CARD_FIELDS.tags,
+    date: CARD_DATES.includes(v.date as CardDate) ? (v.date as CardDate) : DEFAULT_CARD_FIELDS.date,
+    properties: Array.isArray(v.properties)
+      ? [...new Set(v.properties.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x)))].slice(0, MAX_CARD_PROPERTIES)
+      : [],
+  };
+}
+// The date a card shows, as stored, or null.
+export function cardDate(page: { updated_at?: string | null; created_at?: string | null }, fields: CardFields): string | null {
+  return fields.date === "updated" ? page.updated_at || null : fields.date === "created" ? page.created_at || null : null;
+}

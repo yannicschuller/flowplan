@@ -390,7 +390,15 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
   const copyOverview = async (source: Space, target: string, pageIds: Map<string, string>) => {
     const pinned = pinnedIds(source.pinned).flatMap((p) => (pageIds.has(p) ? [pageIds.get(p)!] : []));
     const page = source.overview_page ? (pageIds.get(source.overview_page) ?? null) : null;
-    await run("UPDATE spaces SET pinned=?,overview_page=?,overview=? WHERE id=?", JSON.stringify(pinned), page, source.overview === "page" && !page ? "wiki" : (source.overview ?? "wiki"), target);
+    await run(
+      "UPDATE spaces SET pinned=?,overview_page=?,overview=?,card_fields=? WHERE id=?",
+      JSON.stringify(pinned),
+      page,
+      source.overview === "page" && !page ? "wiki" : (source.overview ?? "wiki"),
+      // What the cards show (#858): the same properties, in the same workspace.
+      source.card_fields ?? null,
+      target,
+    );
   };
   const target = await copySpace(space, space.parent_id ?? null, name, visibility);
   // Right after the original in the sidebar.

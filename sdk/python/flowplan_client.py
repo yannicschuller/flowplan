@@ -302,6 +302,7 @@ Space = TypedDict("Space", {
     "overview": Literal["wiki", "cards", "list", "page"],  # How a sub-space's overview page shows
     "overview_page": Optional[str],  # The page shown as overview with `overview: page`
     "pinned": str,  # JSON list of the IDs of the pinned pages of the overview
+    "card_fields": Optional[str],  # JSON of what the overview's cards show (`tags`, `date`, `properties`); null: the tags and the date changed
 }, total=False)
 
 LibraryOverview = TypedDict("LibraryOverview", {
@@ -1437,7 +1438,7 @@ CommandSpaceCreateResult = TypedDict("CommandSpaceCreateResult", {
     "id": Required[str],
 }, total=False)
 
-# Change the overview page of a sub-space. Needs editor rights in the space. Fields left out keep their value. `overview`: how opening the sub-space shows it – `wiki` (the default: description, pinned pages, its sub-spaces with a few pages each, recently changed, further pages), `cards`, `list` or `page` (the page `overviewPage` is the overview). `pinned` replaces the pinned pages (pages of this space only; others are left out). The bootstrap's spaces carry `description`, `overview`, `overview_page` and `pinned` (JSON list of page IDs).
+# Change the overview page of a sub-space. Needs editor rights in the space. Fields left out keep their value. `overview`: how opening the sub-space shows it – `wiki` (the default: description, pinned pages, its sub-spaces with a few pages each, recently changed, further pages), `cards`, `list` or `page` (the page `overviewPage` is the overview). `pinned` replaces the pinned pages (pages of this space only; others are left out). `cards`: what the cards of the `cards` overview show – the page's tags, a date (`updated`, `created` or none) and up to two page properties of the workspace or this space (computed ones are left out); their values come from GET /api/space-cards. The bootstrap's spaces carry `description`, `overview`, `overview_page`, `pinned` (JSON list of page IDs) and `card_fields` (JSON of `cards`, null for the default: tags and the date changed).
 CommandSpaceOverview = TypedDict("CommandSpaceOverview", {
     "action": Required[Literal["space.overview"]],
     "spaceId": Required[str],
@@ -1445,6 +1446,7 @@ CommandSpaceOverview = TypedDict("CommandSpaceOverview", {
     "overview": Literal["wiki", "cards", "list", "page"],
     "overviewPage": Optional[str],
     "pinned": list[str],
+    "cards": dict[str, Any],
 }, total=False)
 
 CommandSpaceOverviewResult = TypedDict("CommandSpaceOverviewResult", {
@@ -1453,6 +1455,7 @@ CommandSpaceOverviewResult = TypedDict("CommandSpaceOverviewResult", {
     "overview": Required[Literal["wiki", "cards", "list", "page"]],
     "overviewPage": Required[Optional[str]],
     "pinned": Required[list[str]],
+    "cards": Required[dict[str, Any]],
 }, total=False)
 
 # Move a sub-space into another space. Space owners (also of a space it sits in) and workspace owners, who can see the sub-space and have editor rights in the new parent. `parentId: null` makes it a top-level space. Never into itself or below itself, and at most 3 levels below a top-level space (409). A sub-space with inherited access then follows the new parent's access.
@@ -2832,6 +2835,11 @@ QueryBlockOptionsQuery = TypedDict("QueryBlockOptionsQuery", {
     "page": Required[str],  # The page the block is in
 }, total=False)
 
+SpaceCardsQuery = TypedDict("SpaceCardsQuery", {
+    "space": Required[str],  # Space ID
+    "properties": str,  # Up to two property IDs, comma-separated, instead of the stored choice
+}, total=False)
+
 TagPagesQuery = TypedDict("TagPagesQuery", {
     "workspace": Required[str],  # Workspace ID
     "sameName": Literal["0", "1"],  # 1: also the same-named tags of other spaces
@@ -3580,6 +3588,10 @@ class FlowplanClient:
     def query_block_options(self, query: "QueryBlockOptionsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Choices for a query block's settings — What the settings of a query block in the page `page` offer you: your `collections`, the `spaces` and `pages` you may read, the `taxonomy` (tags and page properties you see) and the `members`. Answered with `Cache-Control: no-store`. (GET /api/query-block/options)"""
         return self._json("GET", "/api/query-block/options", query=dict(query) if query else None, headers=headers)
+
+    def space_cards(self, query: "SpaceCardsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Property values on the cards of a sub-space's overview — The values of the page properties the sub-space's cards show (`card_fields` of the space, set with `space.overview` `cards`) – or of up to two properties named in `properties` – as `values`: by page ID, then by property ID; empty values are left out. Only properties of the workspace or of this space, and only the space's top-level pages the reader may open; no pages in the trash, archived pages, journals behind a PIN not entered or end-to-end encrypted pages. Answered with `Cache-Control: no-store`. (GET /api/space-cards)"""
+        return self._json("GET", "/api/space-cards", query=dict(query) if query else None, headers=headers)
 
     def tag_pages(self, id: str, query: "TagPagesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Pages and records with a tag — Like /api/tags, plus `pages`: the readable pages with this tag, and `records`: the readable database records carrying it in a property with the tags as options, latest change first. A tag is one id; with `sameName=1` also the tags of the same name in other spaces. Answered with `Cache-Control: no-store`. (GET /api/tags/{id})"""

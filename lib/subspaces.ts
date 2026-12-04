@@ -12,8 +12,9 @@
 // - "space.create" with `parentId`: a new sub-space (inherited access) –
 //   by whoever may write in the parent, not in an encrypted space.
 // - "space.update" with `private`: own access or the parent's (managers,
-//   as for spaces); "space.overview": description, overview kind, its page
-//   and the pinned pages (who may write in the sub-space).
+//   as for spaces); "space.overview": description, overview kind, its page,
+//   the pinned pages and what its cards show (who may write in the
+//   sub-space). GET /api/space-cards: the property values the cards show.
 // - "space.delete" of a sub-space with `pagesTo: "parent"`: its pages and
 //   sub-spaces go to the parent first (only someone who sees it and may
 //   write in the parent); otherwise it goes to the trash with everything
@@ -22,9 +23,12 @@
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { all, one, run, sql } from "./db";
-import { spaceRole } from "./permissions";
+import { pageRole, requireMember, spaceRole } from "./permissions";
 import { applyMovePlan, moveForeignMeta, parseMetaPlan } from "./meta-scope-server";
-import { OVERVIEWS, SUBSPACE_DEPTH, pinnedIds } from "./subspace-tree";
+import { lockedPageIds } from "./journal-extras";
+import { isEncryptedPage } from "./e2ee-server";
+import { isComputedProperty } from "./page-properties";
+import { CARD_DATES, MAX_CARD_PROPERTIES, OVERVIEWS, SUBSPACE_DEPTH, cardFieldsOf, pinnedIds, type CardFields } from "./subspace-tree";
 import type { Identity, Page, Space } from "./types";
 
 const uuid = z.string().uuid();
@@ -124,9 +128,11 @@ export async function moveSubspace(user: Identity, space: Space, parentId: unkno
   return { ok: true };
 }
 
-// "space.overview" { spaceId, description?, overview?, overviewPage?, pinned? }:
+// "space.overview" { spaceId, description?, overview?, overviewPage?, pinned?, cards? }:
 // the overview page of a sub-space, by who may write in it. Pages named
-// must be readable pages of the sub-space.
+// must be readable pages of the sub-space; the properties the cards show
+// (#858) must be page properties of the workspace or of this space, not
+// one of the computed ones (the cards' date covers those).
 export async function saveSpaceOverview(user: Identity, b: Record<string, unknown>) {
   const space = await one<Space>("SELECT * FROM spaces WHERE id=?", uuid.parse(b.spaceId));
   if (!space || space.deleted_at) throw new HttpError(404, "Bereich nicht gefunden.");
@@ -145,15 +151,74 @@ export async function saveSpaceOverview(user: Identity, b: Record<string, unknow
     pinned = [];
     for (const pageId of new Set(wanted)) if (await own(pageId)) pinned.push(pageId);
   }
+  let cards: CardFields = cardFieldsOf(space.card_fields);
+  if (b.cards !== undefined) {
+    const wanted = z
+      .object({ tags: z.boolean(), date: z.enum(CARD_DATES), properties: z.array(uuid).max(MAX_CARD_PROPERTIES) })
+      .strict()
+      .parse(b.cards);
+    const properties: string[] = [];
+    for (const propertyId of new Set(wanted.properties)) {
+      const def = await one<{ type: string }>(
+        "SELECT type FROM page_property_defs WHERE id=? AND workspace_id=? AND (space_id IS NULL OR space_id=?)",
+        propertyId,
+        space.workspace_id,
+        space.id,
+      );
+      if (def && !isComputedProperty(def.type)) properties.push(propertyId);
+    }
+    cards = { tags: wanted.tags, date: wanted.date, properties };
+  }
   await run(
-    "UPDATE spaces SET description=?,overview=?,overview_page=?,pinned=? WHERE id=?",
+    "UPDATE spaces SET description=?,overview=?,overview_page=?,pinned=?,card_fields=? WHERE id=?",
     description,
     overview,
     overviewPage,
     JSON.stringify(pinned),
+    b.cards === undefined ? (space.card_fields ?? null) : JSON.stringify(cards),
     space.id,
   );
-  return { ok: true, description, overview, overviewPage, pinned };
+  return { ok: true, description, overview, overviewPage, pinned, cards };
+}
+
+// GET /api/space-cards?space=…[&properties=id,id] (#858): the values of the
+// properties the sub-space's cards show (the stored choice, or the
+// properties named – the choice just made, before it is saved), for its
+// top-level pages the person may open – no page behind a journal PIN not
+// entered, nothing of an end-to-end encrypted space (pages there carry no
+// properties), nothing in the trash or archived. Values by page and
+// property id; empty ones left out. Properties named must be ones the
+// space's pages can have (of the workspace or this space); others are
+// left out.
+export async function spaceCardValues(user: Identity, spaceId: string, named?: string[]): Promise<{ values: Record<string, Record<string, unknown>> }> {
+  const space = await one<Space>("SELECT * FROM spaces WHERE id=?", spaceId);
+  if (!space || space.deleted_at) throw new HttpError(404, "Bereich nicht gefunden.");
+  await requireMember(user, space.workspace_id);
+  const properties: string[] = [];
+  for (const propertyId of named ? new Set(z.array(uuid).max(MAX_CARD_PROPERTIES).parse(named)) : cardFieldsOf(space.card_fields).properties)
+    if (await one("SELECT 1 FROM page_property_defs WHERE id=? AND workspace_id=? AND (space_id IS NULL OR space_id=?)", propertyId, space.workspace_id, space.id))
+      properties.push(propertyId);
+  const values: Record<string, Record<string, unknown>> = {};
+  if (!properties.length || (await isEncryptedPage({ space_id: space.id }))) return { values };
+  const locked = await lockedPageIds(user, space.workspace_id);
+  const pages = await all<Page>(
+    "SELECT * FROM pages WHERE space_id=? AND parent_id IS NULL AND parent_row_id IS NULL AND deleted_at IS NULL AND archived_at IS NULL AND COALESCE(synced,0)=0 AND template_draft IS NULL",
+    space.id,
+  );
+  const readable = new Set<string>();
+  for (const p of pages) if (!locked.has(p.id) && (await pageRole(user, p))) readable.add(p.id);
+  if (!readable.size) return { values };
+  for (const v of await all<{ page_id: string; property_id: string; value: string }>(
+    `SELECT v.page_id,v.property_id,v.value FROM page_property_values v JOIN pages p ON p.id=v.page_id WHERE p.space_id=? AND v.property_id IN (${properties.map(() => "?").join(",")})`,
+    space.id,
+    ...properties,
+  )) {
+    if (!readable.has(v.page_id)) continue;
+    try {
+      (values[v.page_id] ||= {})[v.property_id] = JSON.parse(v.value);
+    } catch {}
+  }
+  return { values };
 }
 
 // "space.delete" of a sub-space with pagesTo "parent": its pages (with

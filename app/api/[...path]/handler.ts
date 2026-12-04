@@ -115,6 +115,7 @@ import { recordSearchVisit } from "@/lib/search-visits";
 import { COLLECTION_RESULTS, COLLECTION_RESULTS_MAX, listCollections, previewQuery, runCollection } from "@/lib/collections";
 import { queryBlockOptions, queryBlockParams, runQueryBlock } from "@/lib/query-block-server";
 import { pageList, pageListParams } from "@/lib/page-blocks-server";
+import { spaceCardValues } from "@/lib/subspaces";
 import { pageEmbed, pageEmbedParams } from "@/lib/page-embed-server";
 import { tagListing } from "@/lib/page-properties-server";
 import { rowSnapshotChanges, snapshotChanges } from "@/lib/version-history";
@@ -484,6 +485,13 @@ async function handleGET(
           user,
           pageListParams.parse({ page: url.searchParams.get("page"), kind: url.searchParams.get("kind"), config: url.searchParams.get("config") ?? undefined }),
         ),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    // The property values the cards of a sub-space's overview show (#858,
+    // lib/subspaces.ts): only of the pages the person may open.
+    if (path.length === 1 && path[0] === "space-cards")
+      return NextResponse.json(
+        await spaceCardValues(user, z.uuid().parse(url.searchParams.get("space")), url.searchParams.has("properties") ? (url.searchParams.get("properties") || "").split(",").filter(Boolean) : undefined),
         { headers: { "Cache-Control": "no-store" } },
       );
     // Collections (#86, lib/collections.ts): the list, a collection's

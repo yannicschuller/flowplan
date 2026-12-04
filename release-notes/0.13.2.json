@@ -1,0 +1,34 @@
+{
+  "improvements": [
+    {
+      "de": "Unterbereiche, Ansicht „Karten“: Seiten mit Cover zeigen es oben auf ihrer Karte als Vorschaubild statt einer leeren Fläche.",
+      "en": "Sub-spaces, “Cards” view: pages with a cover show it at the top of their card as a thumbnail instead of a blank area.",
+      "issues": [
+        858
+      ]
+    },
+    {
+      "de": "Unterbereiche, Ansicht „Karten“: Unter „Auf den Karten“ wählst du je Unterbereich, was die Karten zeigen – Tags, Änderungs- oder Erstelldatum und bis zu zwei Seiten-Eigenschaften, etwa eine Text-Eigenschaft als Beschreibung. Alle mit Zugriff sehen deine Wahl.",
+      "en": "Sub-spaces, “Cards” view: under “On the cards” you choose per sub-space what the cards show – tags, the date changed or created and up to two page properties, such as a text property as a description. Everyone with access sees your choice.",
+      "issues": [
+        858
+      ]
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Unterbereiche: Das Symbol aus den Einstellungen eines Unterbereichs erscheint jetzt überall – in der Seitenleiste, im Tab, im Kopf seiner Übersicht und auf den Karten, in der Liste und in der Wiki-Startseite des Bereichs darüber – statt immer des Ordners.",
+      "en": "Sub-spaces: the icon set in a sub-space’s settings now shows everywhere – in the sidebar, in the tab, at the top of its overview and on the cards, in the list and on the wiki home of the space above – instead of always the folder.",
+      "issues": [
+        858
+      ]
+    },
+    {
+      "de": "Unterbereiche, Wiki-Startseite: Alle Seiten des Unterbereichs stehen jetzt unter „Seiten“ – auch die zuletzt geänderten, die bisher nur unter „Zuletzt geändert“ auftauchten, sobald es einen Unterbereich darin gab.",
+      "en": "Sub-spaces, wiki home: every page of the sub-space is now listed under “Pages” – including the recently changed ones, which only appeared under “Recently changed” as soon as it contained a sub-space.",
+      "issues": [
+        858
+      ]
+    }
+  ]
+}

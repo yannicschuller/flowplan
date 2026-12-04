@@ -40,7 +40,7 @@ import {
   notificationUrl,
   type PageLocation,
 } from "@/lib/page-location";
-import { SpaceAppearance, SpaceIcon } from "./space-appearance";
+import { SpaceAppearance, SpaceIcon, SubspaceIcon } from "./space-appearance";
 import { SpaceExportDialog } from "./space-export";
 import type { OnboardingStep } from "./onboarding";
 import { FindInPage } from "./find-in-page";
@@ -2674,8 +2674,9 @@ export default function WorkspaceApp({
       return { title: name || kept?.title || t("Bibliothek", "Library"), detail: book ? space?.name : undefined, icon: <Books size={16} />, remember: name ? { title: name } : undefined };
     }
     if (base === "space" && id) {
-      const name = boot.spaces.find((sp) => sp.id === id)?.name;
-      return { title: name || kept?.title || t("Unterbereich", "Sub-space"), icon: <FolderSimple size={16} />, remember: name ? { title: name } : undefined };
+      const sub = boot.spaces.find((sp) => sp.id === id);
+      const name = sub?.name;
+      return { title: name || kept?.title || t("Unterbereich", "Sub-space"), icon: sub ? <SubspaceIcon space={sub} size={16} /> : <FolderSimple size={16} />, remember: name ? { title: name } : undefined };
     }
     if (base === "collection") {
       const name = boot.collections?.find((c) => c.id === id)?.name;
@@ -4027,7 +4028,7 @@ export default function WorkspaceApp({
                 parentTree={level ? `space:${parentId}` : ""}
                 level={level}
                 stop={stop}
-                icon={<FolderSimple size={17} className="subspace-folder-icon" />}
+                icon={<SubspaceIcon space={sub} />}
                 label={sub.name}
                 open={open}
                 onToggle={(next) => folds.change({ [`so:${sub.id}`]: next })}
@@ -6727,6 +6728,8 @@ export default function WorkspaceApp({
                   space={sub}
                   spaces={boot.spaces}
                   pages={activePages}
+                  taxonomy={boot.taxonomy}
+                  members={boot.members}
                   clock={clock}
                   canEdit={canCreate}
                   canManage={manage}
