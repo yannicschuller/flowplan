@@ -1,0 +1,9 @@
+{
+  "fixes": [
+    {
+      "de": "Besprechungen: Antworten auf Fragen an das Transkript erscheinen formatiert – fett, Listen und Absätze statt Sternchen und Bindestrichen; die Zeitmarken bleiben anklickbar.",
+      "en": "Meetings: answers to questions about the transcript are formatted – bold, lists and paragraphs instead of asterisks and dashes; the time stamps stay clickable.",
+      "issues": []
+    }
+  ]
+}

@@ -43861,8 +43861,10 @@ html.native-app body {
   gap: 6px;
 }
 .meeting-answer {
-  white-space: pre-wrap;
   line-height: 1.5;
+}
+.meeting-answer > :first-child {
+  margin-top: 0;
 }
 .meeting-empty,
 .meeting-agenda-hint {

@@ -14,7 +14,7 @@
 // components/meeting-popover.tsx) – nothing pushes the block down. One
 // prominent action per state: before = start, during = stop, after = none
 // (a failure: process again); "continue recording" lives in the menu.
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, Fragment, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import {
@@ -92,6 +92,7 @@ import { BlockMenu, type BlockMenuClose, type BlockMenuItem, type BlockMenuView 
 import { AnchoredPopover } from "./meeting-popover";
 import { layerHost } from "./layer-host";
 import { Avatar, Modal } from "./ui";
+import { AiMarkdown } from "./ai-markdown";
 import type { User } from "@/lib/types";
 
 export type MeetingContext = {
@@ -1069,7 +1070,13 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
                 {t("Fragen", "Ask")}
               </button>
             </form>
-            {answer && <p className="meeting-answer">{answerParts(answer.text, answer.sids)}</p>}
+            {answer && (
+              // The answer is Markdown like the other AI answers: bold, lists and
+              // paragraphs render, its [S1] citations stay the transcript chips.
+              <div className="meeting-answer">
+                <AiMarkdown text={answer.text} renderText={(text, key) => <Fragment key={key}>{answerParts(text, answer.sids)}</Fragment>} />
+              </div>
+            )}
           </div>
         )}
         {tab === "summary" && summaryEmpty && (
