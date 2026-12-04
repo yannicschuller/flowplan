@@ -3,7 +3,9 @@
 // (#564, components/my-tasks-board.tsx) and on a row of the list (#864,
 // components/my-tasks.tsx), and the menu of the due groups it opens – the
 // way to move a task from the keyboard and on phones, where nothing is
-// dragged. The date each choice gives is lib/board-due.ts's.
+// dragged. The date each choice gives is lib/board-due.ts's. Its choices
+// are also the submenu "Verschieben nach …" of a task's menu (#882,
+// components/my-task-menu.tsx).
 import { useState, type ReactNode } from "react";
 import { ArrowsLeftRight, CalendarBlank, CalendarX } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -19,10 +21,10 @@ export type MoveItem = {
   onMove: (due: string | null) => void;
 };
 
-// One menu for a whole board or list: open(item, button) shows it below the button.
-export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => void; menu: ReactNode; openKey: string | null } {
+export type MoveChoice = { column: string; label: string; icon: ReactNode; run: () => void };
+// The groups an item can go to, each with what moving it there does.
+export function useMoveChoices(): (item: MoveItem) => MoveChoice[] {
   const t = useT();
-  const [state, setState] = useState<{ item: MoveItem; x: number; y: number; button: HTMLElement } | null>(null);
   const today = localToday();
   const choices: Record<string, string> = {
     Heute: t("Heute", "Today"),
@@ -30,6 +32,23 @@ export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => 
     Später: t("Später (in 8 Tagen)", "Later (in 8 days)"),
     "Ohne Datum": t("Ohne Datum (Datum entfernen)", "No date (remove the date)"),
   };
+  return (item) =>
+    moveTargets(item.due, today).map((column) => ({
+      column,
+      icon: column === "Ohne Datum" ? <CalendarX size={15} /> : <CalendarBlank size={15} />,
+      label: choices[column],
+      run: () => {
+        const due = dropDue(column, item.due, today);
+        if (due !== undefined) item.onMove(due);
+      },
+    }));
+}
+
+// One menu for a whole board or list: open(item, button) shows it below the button.
+export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => void; menu: ReactNode; openKey: string | null } {
+  const t = useT();
+  const [state, setState] = useState<{ item: MoveItem; x: number; y: number; button: HTMLElement } | null>(null);
+  const choicesOf = useMoveChoices();
   const open = (item: MoveItem, button: HTMLElement) => {
     const rect = button.getBoundingClientRect();
     setState({ item, x: rect.right - 220, y: rect.bottom + 4, button });
@@ -39,14 +58,7 @@ export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => 
       x={state.x}
       y={state.y}
       label={t("Verschieben nach", "Move to")}
-      items={moveTargets(state.item.due, today).map((column) => ({
-        icon: column === "Ohne Datum" ? <CalendarX size={15} /> : <CalendarBlank size={15} />,
-        label: choices[column],
-        run: () => {
-          const due = dropDue(column, state.item.due, today);
-          if (due !== undefined) state.item.onMove(due);
-        },
-      }))}
+      items={choicesOf(state.item).map(({ icon, label, run }) => ({ icon, label, run }))}
       onClose={() => {
         const { button, item } = state;
         setState(null);

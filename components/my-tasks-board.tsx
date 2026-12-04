@@ -14,6 +14,7 @@ import { CalendarBlank } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Avatar, PageIcon } from "./ui";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
+import type { TaskMenuRow } from "./my-task-menu";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName } from "@/lib/due-groups";
 import { TASK_DRAG_TYPE, BOARD_COLUMNS, DROP_TARGETS, canDrag, columnOf, dropDue, type BoardColumn } from "@/lib/board-due";
@@ -35,6 +36,10 @@ export type BoardCard = {
   movable: boolean;
   // Shown on request (a similar task chosen while typing a new one, #865).
   flash?: boolean;
+  // Its menu (#882, components/my-task-menu.tsx): right click, the
+  // context-menu key or Shift+F10, a long press on touch screens.
+  menu?: TaskMenuRow;
+  menuOpen?: boolean;
   onOpen: () => void;
   onToggle: (checked: boolean) => void;
   onMove: (due: string | null) => void;
@@ -107,6 +112,8 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                 return (
                   <li
                     key={card.key}
+                    {...card.menu}
+                    data-menu-open={card.menuOpen || undefined}
                     data-task-key={card.key}
                     className={`my-task-card${card.checked ? " checked" : ""}${dragging === card.key ? " dragging" : ""}${card.flash ? " flash" : ""}`}
                     draggable={!touch && canDrag(card)}

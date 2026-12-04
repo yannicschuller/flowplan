@@ -1,6 +1,8 @@
 "use client";
 // The states of a task (#201, lib/task-status.ts), opened by a right click
-// or a long press on its box (lib/document-schema.ts FlowTaskItem).
+// or a long press on its box (lib/document-schema.ts FlowTaskItem). The
+// items and the hint below them are shared with the menu of a task in My
+// tasks (#882, components/my-task-menu.tsx).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { Check } from "@phosphor-icons/react";
 import type { Editor } from "@tiptap/react";
@@ -15,6 +17,34 @@ export type TaskStatusTarget = { pos: number; anchor: DOMRect };
 // The box of a state, as in the editor (app/globals.css .task-status-icon).
 export function TaskStatusIcon({ status }: { status: TaskStatus }) {
   return <span className="task-status-icon" data-status={status} aria-hidden />;
+}
+
+// The five states as radio items of a Radix menu, the current one ticked.
+export function TaskStatusItems({ current, onChoose }: { current: TaskStatus; onChoose: (status: TaskStatus) => void }) {
+  const t = useT();
+  return (
+    <Dropdown.RadioGroup value={current} onValueChange={(value) => onChoose(value as TaskStatus)}>
+      {TASK_STATUSES.map((status) => (
+        <Dropdown.RadioItem key={status} value={status} className="dropdown-item task-status-item">
+          <TaskStatusIcon status={status} />
+          <span className="task-status-name">{statusName(t, status)}</span>
+          <kbd className="task-status-symbol">[{STATUS_SYMBOL[status]}]</kbd>
+          <Dropdown.ItemIndicator className="task-status-check">
+            <Check size={14} weight="bold" />
+          </Dropdown.ItemIndicator>
+        </Dropdown.RadioItem>
+      ))}
+    </Dropdown.RadioGroup>
+  );
+}
+// "Ctrl + L: next status" below the states.
+export function TaskStatusHint() {
+  const t = useT();
+  return (
+    <div className="task-status-hint">
+      {t(`${formatCombo("Mod+L", isMacPlatform())}: nächster Status`, `${formatCombo("Mod+L", isMacPlatform())}: next status`)}
+    </div>
+  );
 }
 
 export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | null; target: TaskStatusTarget | null; onClose: () => void }) {
@@ -47,24 +77,13 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
             editor.commands.focus(undefined, { scrollIntoView: false });
           }}
         >
-          <Dropdown.RadioGroup
-            value={current}
-            onValueChange={(value) => {
-              setTaskStatus(editor.state, editor.view.dispatch, value as TaskStatus, [target.pos]);
+          <TaskStatusItems
+            current={current}
+            onChoose={(status) => {
+              setTaskStatus(editor.state, editor.view.dispatch, status, [target.pos]);
               onClose();
             }}
-          >
-            {TASK_STATUSES.map((status) => (
-              <Dropdown.RadioItem key={status} value={status} className="dropdown-item task-status-item">
-                <TaskStatusIcon status={status} />
-                <span className="task-status-name">{statusName(t, status)}</span>
-                <kbd className="task-status-symbol">[{STATUS_SYMBOL[status]}]</kbd>
-                <Dropdown.ItemIndicator className="task-status-check">
-                  <Check size={14} weight="bold" />
-                </Dropdown.ItemIndicator>
-              </Dropdown.RadioItem>
-            ))}
-          </Dropdown.RadioGroup>
+          />
           {continued && (
             <>
               <Dropdown.Separator className="dropdown-separator" />
@@ -81,9 +100,7 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
               </Dropdown.Item>
             </>
           )}
-          <div className="task-status-hint">
-            {t(`${formatCombo("Mod+L", isMacPlatform())}: nächster Status`, `${formatCombo("Mod+L", isMacPlatform())}: next status`)}
-          </div>
+          <TaskStatusHint />
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>

@@ -20881,6 +20881,39 @@ label.task-due {
     opacity: 0;
   }
 }
+/* The menu of a task (#882, components/my-task-menu.tsx): its row or card
+   stays marked while it is open; a long press shows no callout or text
+   selection of the browser's own. */
+.my-tasks-group li[data-menu-open],
+.my-tasks-others li[data-menu-open],
+.my-task-card[data-menu-open] {
+  background: var(--hover);
+}
+@media (pointer: coarse) {
+  .my-tasks-group li,
+  .my-tasks-others li,
+  .my-task-card {
+    -webkit-touch-callout: none;
+  }
+}
+.my-task-menu {
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 16px));
+}
+.my-task-menu-option .task-status-name {
+  display: flex;
+  min-width: 0;
+}
+.my-task-menu .dropdown-item.danger {
+  color: var(--danger);
+}
+/* Fingers: every item at least 44 px high. */
+@media (pointer: coarse) {
+  .my-task-menu .dropdown-item,
+  .my-task-menu-sub .dropdown-item {
+    min-height: 44px;
+  }
+}
 /* While a row is dragged, room below the list: the empty groups to drop in
    appear above the row too, and the page scrolls by their height so the
    row stays under the pointer – even when the list is short. */

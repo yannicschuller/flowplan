@@ -13,6 +13,8 @@ import { Avatar, PageIcon } from "./ui";
 import { dueLabel, dueState } from "@/lib/task-due";
 import type { CrossFilter } from "@/lib/cross-records";
 import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/lib/my-task-properties";
+import type { RecordStatuses } from "@/lib/cross-records";
+import type { TaskMenuRow } from "./my-task-menu";
 
 export type TaskRecord = {
   pageId: string;
@@ -37,6 +39,10 @@ export type TaskRecord = {
   // The values of the properties shown for its database (#820), by
   // property id; older servers send none.
   properties?: Record<string, TaskPropertyValue>;
+  // What the person may change (#882, My tasks' menu); older servers send none.
+  editable?: boolean;
+  statusEditable?: boolean;
+  dueEditable?: boolean;
 };
 export type RecordView = { id: string; name: string; filter: CrossFilter };
 export type RecordsResult = {
@@ -46,6 +52,8 @@ export type RecordsResult = {
   views: RecordView[];
   // Per database: the properties to choose from and those shown (#820).
   properties?: TaskPropertiesOfDatabase[];
+  // Per database its status options (#882).
+  statuses?: RecordStatuses[];
 };
 
 // The status as its chip in the database's own views (#719): the option's
@@ -67,6 +75,8 @@ export function RecordRow({
   workspace,
   properties,
   row,
+  menu,
+  menuOpen,
   children,
 }: {
   record: TaskRecord;
@@ -84,12 +94,15 @@ export function RecordRow({
   // components/my-tasks.tsx): the row's drag handlers and class, and the
   // handle and the button.
   row?: Pick<LiHTMLAttributes<HTMLLIElement>, "draggable" | "onDragStart" | "onDragEnd" | "className">;
+  // Its menu (#882, components/my-task-menu.tsx): right click, keys, long press.
+  menu?: TaskMenuRow;
+  menuOpen?: boolean;
   children?: ReactNode;
 }) {
   const t = useT();
   const title = r.title || t("Ohne Titel", "Untitled");
   return (
-    <li {...row} data-task-key={taskKey} className={`my-record${checked ? " checked" : ""}${row?.className ? ` ${row.className}` : ""}`}>
+    <li {...row} {...menu} data-menu-open={menuOpen || undefined} data-task-key={taskKey} className={`my-record${checked ? " checked" : ""}${row?.className ? ` ${row.className}` : ""}`}>
       <input
         type="checkbox"
         aria-label={t(`${title} erledigt`, `${title} completed`)}
