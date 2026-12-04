@@ -27,6 +27,13 @@
       "issues": [
         859
       ]
+    },
+    {
+      "de": "Einladungen mit Gruppen: Beim Erstellen eines Einladungslinks und beim Einladen per E-Mail wählst du unter Mitglieder auf Wunsch Gruppen des Arbeitsbereichs – wer darüber beitritt, kommt mit der Rolle gleich in diese Gruppen. Die Liste der Links und Einladungen zeigt sie an.",
+      "en": "Invitations with groups: when you create an invite link or invite someone by e-mail under Members, you can pick groups of the workspace – whoever joins through it is added to those groups along with the role. The list of links and invitations shows them.",
+      "issues": [
+        861
+      ]
     }
   ],
   "fixes": [

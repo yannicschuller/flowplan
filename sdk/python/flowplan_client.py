@@ -2448,16 +2448,17 @@ CommandCommentDeleteResult = TypedDict("CommandCommentDeleteResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Invite a person to a workspace. Owners only. At most 40 invitations per hour per person (429 beyond that). An address that belongs to an account with a confirmed address becomes a member right away (with a notification); any other gets an open invitation. The answer is the same either way.
+# Invite a person to a workspace. Owners only. At most 40 invitations per hour per person (429 beyond that). An address that belongs to an account with a confirmed address becomes a member right away (with a notification); any other gets an open invitation. The answer is the same either way. `groupIds`: workspace groups (ids of this workspace's groups, at most 20; no directory groups) the person is added to when the invitation is taken – also as a member already; a group deleted meanwhile is skipped. Inviting the same address again replaces role, guest and groups.
 CommandMemberInvite = TypedDict("CommandMemberInvite", {
     "action": Required[Literal["member.invite"]],
     "workspaceId": Required[str],
     "email": Required[str],
     "role": Required[Literal["editor", "viewer"]],
     "guest": bool,
+    "groupIds": Optional[list[str]],
 }, total=False)
 
-# Create an invite link for several people. Owners only. Whoever opens `url` signs in or signs up (also while sign-ups are closed) and joins the workspace with `role` (as a guest with `guest`); never as owner. The link expires after `expires` (24h, 7d or 30d) and accepts at most `maxUses` joins (null: no limit); joining as a member already counts nothing. The URL carries the link's secret: it is answered here and to owners in GET /api/settings (`inviteLinks`), never logged. 403 while the instance has invite links switched off; at most 40 invitations per hour per person and 50 open links per workspace.
+# Create an invite link for several people. Owners only. Whoever opens `url` signs in or signs up (also while sign-ups are closed) and joins the workspace with `role` (as a guest with `guest`); never as owner. The link expires after `expires` (24h, 7d or 30d) and accepts at most `maxUses` joins (null: no limit); joining as a member already counts nothing. `groupIds`: workspace groups (ids of this workspace's groups, at most 20; no directory groups) whoever joins is added to – also a member already who opens the link while it is valid; a group deleted meanwhile is skipped. They cannot be changed later: revoke the link and create a new one. The URL carries the link's secret: it is answered here and to owners in GET /api/settings (`inviteLinks`), never logged. 403 while the instance has invite links switched off; at most 40 invitations per hour per person and 50 open links per workspace.
 CommandInviteLinkCreate = TypedDict("CommandInviteLinkCreate", {
     "action": Required[Literal["inviteLink.create"]],
     "workspaceId": Required[str],
@@ -2465,6 +2466,7 @@ CommandInviteLinkCreate = TypedDict("CommandInviteLinkCreate", {
     "guest": bool,
     "expires": Required[Literal["24h", "7d", "30d"]],
     "maxUses": Optional[int],
+    "groupIds": Optional[list[str]],
 }, total=False)
 
 CommandInviteLinkCreateResult = TypedDict("CommandInviteLinkCreateResult", {
@@ -2474,6 +2476,7 @@ CommandInviteLinkCreateResult = TypedDict("CommandInviteLinkCreateResult", {
     "maxUses": Required[Optional[float]],
     "role": Required[Literal["editor", "viewer"]],
     "guest": Required[bool],
+    "groupIds": Required[list[str]],
 }, total=False)
 
 # Revoke an invite link. Owners only. The link no longer opens; people who joined through it stay members.
@@ -3690,7 +3693,7 @@ class FlowplanClient:
         return self._json("GET", "/api/trash/rows", query=dict(query) if query else None, headers=headers)
 
     def workspace_settings(self, query: "WorkspaceSettingsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Invitations, invite links, groups and grants of a workspace — Owners only. `inviteLinks`: the open invite links (neither revoked nor expired) with uses, limit, expiry and `url` (null when the instance's secrets key changed since). (GET /api/settings)"""
+        """Invitations, invite links, groups and grants of a workspace — Owners only. `inviteLinks`: the open invite links (neither revoked nor expired) with uses, limit, expiry, `groups` (the groups whoever joins is added to, `{ id, name }`) and `url` (null when the instance's secrets key changed since); `invites` carry their `groups` the same way. (GET /api/settings)"""
         return self._json("GET", "/api/settings", query=dict(query) if query else None, headers=headers)
 
     def command(self, body: "Command", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "CommandResult":

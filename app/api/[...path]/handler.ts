@@ -200,6 +200,7 @@ import { workflowGet } from "@/lib/workflows/commands";
 import { workflowPost } from "@/lib/workflows/rest";
 import { withReadMemo } from "@/lib/read-memo";
 import { inviteLinksEnabled, inviteLinksForcedOff, listInviteLinks } from "@/lib/invite-links";
+import { inviteGroupNames, workspaceGroupMap } from "@/lib/invite-groups";
 import { starterSpaceChoices, starterSpaceStatus } from "@/lib/starter-content";
 import { feedbackFormChoices, feedbackStatus } from "@/lib/feedback-target";
 import { emergencyForcedOff, emergencyContent, emergencyExport, emergencyKeys, emergencyLog, emergencyOverview, emergencyPage } from "@/lib/emergency-access";
@@ -1030,17 +1031,19 @@ async function handleGET(
       const wid = url.searchParams.get("workspace") || "";
       await requireMember(user, wid, "owner");
       return NextResponse.json({
-        // With who invited, when, the pages waiting for them and the link.
+        // With who invited, when, the pages waiting for them, the groups
+        // that come with it (#861) and the link.
         invites: await (async () => {
-          type Invite = { id: string; email: string; role: string; guest: number; created_at: number | null; token: string; inviter: string | null; pages: string | null };
+          type Invite = { id: string; email: string; role: string; guest: number; created_at: number | null; token: string; inviter: string | null; pages: string | null; group_ids: string | null };
+          const groups = await workspaceGroupMap(wid);
           for (const open of await all<{ id: string }>("SELECT id FROM invites WHERE workspace_id=? AND token IS NULL", wid))
             await run("UPDATE invites SET token=? WHERE id=?", inviteToken(), open.id);
           return (await all<Invite>(
-          `SELECT i.id,i.email,i.role,i.guest,i.created_at,i.token,u.name inviter,
+          `SELECT i.id,i.email,i.role,i.guest,i.created_at,i.token,i.group_ids,u.name inviter,
              (SELECT ${sql.jsonGroupArray("p.title")} FROM invite_grants g JOIN pages p ON p.id=g.resource_id WHERE g.workspace_id=i.workspace_id AND lower(g.email)=lower(i.email) AND p.deleted_at IS NULL) pages
            FROM invites i LEFT JOIN users u ON u.id=i.created_by WHERE i.workspace_id=? ORDER BY i.created_at DESC`,
           wid,
-        )).map((i) => ({ ...i, pages: JSON.parse(i.pages || "[]") as string[] }));
+        )).map(({ group_ids, ...i }) => ({ ...i, pages: JSON.parse(i.pages || "[]") as string[], groups: inviteGroupNames(group_ids, groups) }));
         })(),
         // Invitation links for several people (#320, lib/invite-links.ts).
         inviteLinks: await listInviteLinks(wid),

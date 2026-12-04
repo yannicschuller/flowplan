@@ -322,6 +322,7 @@ import { securityEvent } from "./security-events";
 import { noteDangerousHtml } from "./security-events";
 import { deleteGroup, groupUsage, renameGroup, spaceAccess } from "./workspace-groups";
 import { HttpError, acceptInvite, acceptPendingInvites, inviteToken, type Invite } from "./auth";
+import { chosenInviteGroups } from "./invite-groups";
 import { createInviteLink, revokeInviteLink } from "./invite-links";
 import { documentRevision } from "./document-revision";
 import { upgradePageChips } from "./page-chip-upgrade";
@@ -4163,8 +4164,11 @@ async function runCommand(
         limitInviter(user.id);
         const email = z.email().parse(b.email).toLowerCase(),
           role = z.enum(["editor", "viewer"]).parse(b.role);
+        // Workspace groups that come with it (#861, lib/invite-groups.ts):
+        // inviting the address again replaces them, like the role.
+        const groupIds = await chosenInviteGroups(wid(), b.groupIds);
         await run(
-          "INSERT INTO invites(id,workspace_id,email,role,created_by,guest,created_at,token) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id,email) DO UPDATE SET role=excluded.role,guest=excluded.guest,created_at=excluded.created_at,token=COALESCE(invites.token,excluded.token)",
+          "INSERT INTO invites(id,workspace_id,email,role,created_by,guest,created_at,token,group_ids) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(workspace_id,email) DO UPDATE SET role=excluded.role,guest=excluded.guest,created_at=excluded.created_at,token=COALESCE(invites.token,excluded.token),group_ids=excluded.group_ids",
           id(),
           wid(),
           email,
@@ -4173,8 +4177,9 @@ async function runCommand(
           b.guest === true ? 1 : 0,
           Date.now(),
           inviteToken(),
+          groupIds,
         );
-        securityEvent("invite.created", { actorId: user.id, subject: email, detail: `${role}${b.guest === true ? " guest" : ""} workspace ${wid()}` });
+        securityEvent("invite.created", { actorId: user.id, subject: email, detail: `${role}${b.guest === true ? " guest" : ""} workspace ${wid()}${groupIds ? ` groups ${(JSON.parse(groupIds) as string[]).join(",")}` : ""}` });
         // An account whose address is confirmed (the rule of the take-over at
         // sign-in, lib/auth.ts acceptPendingInvites) becomes a member right
         // away (#320): the inbox says so with "Öffnen" and "Verlassen", the
