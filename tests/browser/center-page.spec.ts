@@ -110,7 +110,8 @@ test("right-click → in the middle: edit, close, saved; open full; Escape retur
   await entry.focus();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeVisible();
-  await expect(page.getByRole("heading", { name: `Handbuch ${tag}`, level: 1 })).toBeAttached();
+  // The overview stays underneath (hidden from screen readers meanwhile).
+  await expect(page.locator("h1", { hasText: `Handbuch ${tag}` })).toBeAttached();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(entry).toBeFocused();
@@ -144,6 +145,7 @@ test("“In der Mitte” as the default: a click in a database view opens the re
   });
   const row = (await command({ action: "row.create", pageId: db, cells: { title: `Angebot ${tag}` } })).id as string;
 
+  await command({ action: "profile.pageOpen", pageOpen: "full" });
   // The settings row.
   await page.goto("/#settings/appearance");
   const group = page.getByRole("radiogroup", { name: "Seiten öffnen" });

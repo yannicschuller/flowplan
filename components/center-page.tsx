@@ -25,6 +25,7 @@ export function CenterPage({
   onClose,
   onOpenFull,
   onOpenBeside,
+  onCloseAutoFocus,
   ...pane
 }: PaneProps & {
   title: string;
@@ -33,6 +34,8 @@ export function CenterPage({
   onOpenFull: () => void;
   // The page in the split view's other frame (absent where there is no room).
   onOpenBeside?: () => void;
+  // Where the focus goes after closing (default: where it was before).
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const t = useT();
   const name = title || t("Ohne Titel", "Untitled");
@@ -40,6 +43,7 @@ export function CenterPage({
     <Modal
       open
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={name}
       wide
       className="center-page"

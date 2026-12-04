@@ -2178,8 +2178,32 @@ export default function WorkspaceApp({
   // The three ways to open a page (#859, lib/page-open-pref.ts): "beside"
   // is the split view, where there is room for it (else the page itself).
   const besideRoom = wide && tabs.on;
+  // Where the focus goes back to when the window closes: the element it
+  // was opened from, or – re-rendered meanwhile – the same page's entry.
+  const centerFrom = useRef<{ id: string; element: HTMLElement | null } | null>(null);
+  const centerFocusBack = (event: Event) => {
+    const from = centerFrom.current;
+    centerFrom.current = null;
+    if (!from) return;
+    const target = () => (from.element?.isConnected ? from.element : document.querySelector<HTMLElement>(`[data-open-page="${CSS.escape(from.id)}"]`));
+    if (!target()) return;
+    event.preventDefault();
+    target()?.focus({ preventScroll: true });
+    // The overview may render its entries anew right after (the address changed).
+    requestAnimationFrame(() => {
+      const now = document.activeElement;
+      if (!now || now === document.body) target()?.focus({ preventScroll: true });
+    });
+  };
   const openPageAs = (id: string, mode: PageOpenPref) => {
-    if (mode === "center") return setCenterId(id);
+    if (mode === "center") {
+      if (!centerId) {
+        const active = document.activeElement as HTMLElement | null;
+        centerFrom.current = { id, element: active && active !== document.body ? active : null };
+      }
+      return setCenterId(id);
+    }
+    centerFrom.current = null;
     setCenterId(null);
     if (mode === "side" && besideRoom) return openSplit(id);
     void openPage(id);
@@ -8362,6 +8386,7 @@ export default function WorkspaceApp({
         pageId={centerId}
         title={activePages.find((p) => p.id === centerId)?.title || ""}
         onClose={() => setCenterId(null)}
+        onCloseAutoFocus={centerFocusBack}
         onOpenFull={() => openPageAs(centerId, "full")}
         onOpenBeside={besideRoom ? () => openPageAs(centerId, "side") : undefined}
         userId={boot.user.id}

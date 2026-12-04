@@ -36261,6 +36261,7 @@ html.split-resizing * {
   .modal.center-page {
     inset: 0;
     width: 100%;
+    max-width: none;
     height: 100dvh;
     max-height: none;
     margin: 0;
