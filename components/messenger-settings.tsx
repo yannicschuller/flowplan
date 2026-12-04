@@ -363,7 +363,7 @@ function ConnectForm({
           </label>
           <label>
             {t("Raum-ID", "Room ID")}
-            <input required pattern="![^:\s]+:\S+" placeholder="!abcdef:example.org" value={fields.room || ""} onChange={set("room")} />
+            <input required pattern="![^:\s]+(:\S+)?" placeholder="!abcdef:example.org" value={fields.room || ""} onChange={set("room")} />
             <small>{t("In Element unter Raumeinstellungen → Erweitert. Das Konto des Tokens muss im Raum sein.", "In Element under Room settings → Advanced. The token's account must be in the room.")}</small>
           </label>
           <label>

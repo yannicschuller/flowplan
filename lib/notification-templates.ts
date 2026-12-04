@@ -57,7 +57,9 @@ export const hookConfigSchema = z.object({
   digestTime: z.string().regex(timePattern).default("08:00"),
   timeZone: z.string().max(100).refine(validZone).default("Europe/Berlin"),
   // Matrix client API: the room (!id:server or #alias:server).
-  matrixRoom: z.string().trim().max(255).regex(/^[!#][^:\s]+:\S+$/).optional(),
+  // A room id ("!opaque:server", or "!opaque" from room version 12 on) or an
+  // alias ("#name:server", which always names its server).
+  matrixRoom: z.string().trim().max(255).regex(/^(?:![^:\s/]+(?::\S+)?|#[^:\s]+:\S+)$/).optional(),
   // Slack with a bot token: the channel ID (thread replies come back).
   slackChannel: z.string().trim().max(100).regex(/^[A-Z0-9]+$/).optional(),
   // Released by an owner for the "Chat message" node of workflows (#168).

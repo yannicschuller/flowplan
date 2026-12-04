@@ -352,7 +352,9 @@ const connectInput = z.discriminatedUnion("service", [
   z.object({
     service: z.literal("matrix"),
     homeserver: z.string().trim().min(1).max(500),
-    room: z.string().trim().max(255).regex(/^![^:\s]+:\S+$/),
+    // A room id: "!opaque:server" (room versions up to 11) or, from room
+    // version 12 on (Element's default), "!opaque" without a server name.
+    room: z.string().trim().max(255).regex(/^![^:\s/]+(?::\S+)?$/),
     token: secretText.optional(),
   }),
 ]);

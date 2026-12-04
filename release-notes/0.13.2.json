@@ -142,6 +142,13 @@
       "issues": [
         856
       ]
+    },
+    {
+      "de": "Matrix: Räume der Raumversion 12 (Elements Standard) lassen sich verbinden – ihre IDs haben kein „:server“ mehr am Ende.",
+      "en": "Matrix: rooms of room version 12 (Element's default) can be connected – their ids no longer end in “:server”.",
+      "issues": [
+        884
+      ]
     }
   ]
 }

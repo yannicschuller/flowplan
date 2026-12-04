@@ -179,6 +179,16 @@ test("Matrix: PUT with a transaction id, plain body and HTML with the link", asy
   await M.removeMessenger(ben, { id: (await M.messengerOverview(ben)).targets[0].id });
 });
 
+test("Matrix: room ids of room version 12 have no server name (!opaque)", async () => {
+  await M.connectMessenger(ben, { service: "matrix", homeserver: "https://matrix.example.test", room: "!pRz3PnJxM0aZ6qBc1Kq0dGv2lX8mYtUeR4wNsFoHiCk", token: "syt_matrix_token_value" });
+  await notify(ben, "comment", "Ada kommentiert „Plan“");
+  await flush();
+  const r = sent.filter((x) => x.url.includes("/_matrix/")).at(-1)!;
+  assert.match(r.url, /\/rooms\/!pRz3PnJxM0aZ6qBc1Kq0dGv2lX8mYtUeR4wNsFoHiCk\/send\//);
+  await M.removeMessenger(ben, { id: (await M.messengerOverview(ben)).targets[0].id });
+  await assert.rejects(M.connectMessenger(ben, { service: "matrix", homeserver: "https://matrix.example.test", room: "room-without-bang", token: "syt_matrix_token_value" }));
+});
+
 test("Telegram with an own bot: sendMessage with HTML, a custom API address", async () => {
   await assert.rejects(M.connectMessenger(ben, { service: "telegram", token: "kein-token", chatId: "42" }), /Bot-Token/);
   await M.connectMessenger(ben, { service: "telegram", token: "123456:ABCdefGHIjklMNOpqrSTUvwxYZ012345", chatId: "42", apiUrl: "https://tg-relay.example.test/" });
