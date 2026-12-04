@@ -42,12 +42,12 @@ test("right-click → in the middle: edit, close, saved; open full; Escape retur
   const { boot, command } = await setup(page);
   const tag = `${info.project.name}${Date.now()}`;
   const parent = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Firma ${tag}` })).id as string;
-  const sub = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Handbuch ${tag}`, parentId: parent })).id as string;
+  const sub = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Nachschlagen ${tag}`, parentId: parent })).id as string;
   const note = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sub, title: `Notiz ${tag}` })).id as string;
   await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: sub, title: `Urlaub ${tag}` });
 
   await page.goto(`/#space/${sub}`);
-  await expect(page.getByRole("heading", { name: `Handbuch ${tag}`, level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: `Nachschlagen ${tag}`, level: 1 })).toBeVisible({ timeout: 60_000 });
   const entry = page.locator(`[data-open-page="${note}"]`).first();
   await expect(entry).toBeVisible();
 
@@ -87,7 +87,7 @@ test("right-click → in the middle: edit, close, saved; open full; Escape retur
   await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   // The overview stays underneath, the address without the page.
-  await expect(page.getByRole("heading", { name: `Handbuch ${tag}`, level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Nachschlagen ${tag}`, level: 1 })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/#space/${sub}$`));
   await expect.poll(() => html(page, note), { timeout: 20_000 }).toContain(`Schnell notiert ${tag}`);
 
@@ -111,7 +111,7 @@ test("right-click → in the middle: edit, close, saved; open full; Escape retur
   await page.keyboard.press("Enter");
   await expect(dialog).toBeVisible();
   // The overview stays underneath (hidden from screen readers meanwhile).
-  await expect(page.locator("h1", { hasText: `Handbuch ${tag}` })).toBeAttached();
+  await expect(page.locator("h1", { hasText: `Nachschlagen ${tag}` })).toBeAttached();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(entry).toBeFocused();
