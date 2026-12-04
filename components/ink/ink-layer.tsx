@@ -15,6 +15,7 @@
 // to an editable shape (lib/ink/shapes.ts); the shape tool draws them; the
 // ruler, set square and compass (ink-ruler.tsx) guide strokes along them.
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowsOutCardinal, ArrowsOutSimple } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { clientToPage, type PageSize } from "@/lib/ink/coords";
 import {
@@ -34,7 +35,19 @@ import {
   type Pt,
 } from "@/lib/ink/geometry";
 import { inkFontFamily } from "@/lib/ink/fonts";
-import { lineHeightOf, svgAnchor, textAnchorX, textLook, withTextLook, type TextLook, type TextLookPatch } from "@/lib/ink/text-style";
+import {
+  clampTextSize,
+  lineHeightOf,
+  movedTextBox,
+  placedText,
+  resizedTextSize,
+  svgAnchor,
+  textAnchorX,
+  textLook,
+  withTextLook,
+  type TextLook,
+  type TextLookPatch,
+} from "@/lib/ink/text-style";
 import { FloatingTextBar, TextStyleBar } from "./text-style-bar";
 import { inkId, type InkDoc, type InkImage, type InkItem, type InkStroke, type InkText } from "@/lib/ink/model";
 import { HIGHLIGHTER_OPACITY, type PenStyle } from "@/lib/ink/presets";
@@ -315,6 +328,10 @@ export function InkLayer({
   const textField = useRef<HTMLTextAreaElement>(null);
   const textBar = useRef<HTMLDivElement>(null);
   const barTouched = useRef(0);
+  // The frame around the box being typed: its handles move it and change
+  // its size (#856), with a pen, a finger, the mouse or the arrow keys.
+  const textFrame = useRef<HTMLDivElement>(null);
+  const textDrag = useRef<{ kind: "move" | "size"; pointer: number; start: XY; x: number; y: number; size: number; width: number } | null>(null);
   const [laser, setLaser] = useState<(XY & { t: number })[]>([]);
   // Ink ends at the edge of the page, as on paper. The layer itself shows
   // beyond it (selection handles near the edge), so the ink is clipped.
@@ -925,7 +942,8 @@ export function InkLayer({
         const current = list.find((i): i is InkText => i.id === entry.id && i.type === "text");
         if (!current) return list;
         if (!text) return list.filter((i) => i.id !== entry.id);
-        const styled = withTextLook(current.text === text ? current : { ...current, text }, entry.look);
+        const placed = placedText(current, entry);
+        const styled = withTextLook(placed.text === text ? placed : { ...placed, text }, entry.look);
         return styled === current ? list : list.map((i) => (i.id === entry.id ? styled : i));
       }
       if (!text) return list;
@@ -936,15 +954,62 @@ export function InkLayer({
   // between them, or the bar was just tapped (the field gets it back).
   function textFocusLeft(to: EventTarget | null) {
     const node = to as Node | null;
-    if (node && (node === textField.current || textBar.current?.contains(node))) return;
+    if (node && (node === textField.current || textBar.current?.contains(node) || textFrame.current?.contains(node))) return;
     if (Date.now() - barTouched.current < 600) {
       setTimeout(() => {
         const now = document.activeElement;
-        if (typingRef.current && now !== textField.current && !textBar.current?.contains(now)) textField.current?.focus({ preventScroll: true });
+        if (typingRef.current && now !== textField.current && !textBar.current?.contains(now) && !textFrame.current?.contains(now)) textField.current?.focus({ preventScroll: true });
       }, 0);
       return;
     }
     commitText();
+  }
+  // The frame's handles: dragged (pointer captured) or with the arrow keys.
+  function startTextDrag(kind: "move" | "size", e: React.PointerEvent<HTMLElement>) {
+    e.stopPropagation();
+    const now = typingRef.current;
+    if (!now || (e.pointerType === "mouse" && e.button !== 0)) return;
+    // The text field keeps the focus (and the keyboard stays open).
+    e.preventDefault();
+    barTouched.current = Date.now();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const width = (textField.current?.offsetWidth ?? 0) / (scale || 1);
+    textDrag.current = { kind, pointer: e.pointerId, start: toPage(e.clientX, e.clientY), x: now.x, y: now.y, size: now.look.size, width };
+  }
+  function moveTextDrag(e: React.PointerEvent<HTMLElement>) {
+    const drag = textDrag.current;
+    const now = typingRef.current;
+    if (!drag || drag.pointer !== e.pointerId || !now) return;
+    e.stopPropagation();
+    const at = toPage(e.clientX, e.clientY);
+    if (drag.kind === "move") setTyping({ ...now, ...movedTextBox(drag, drag.start, at) });
+    else setTyping({ ...now, look: { ...now.look, size: resizedTextSize(drag.size, drag.width, drag.start, at, now.rotation) } });
+  }
+  function endTextDrag(e: React.PointerEvent<HTMLElement>) {
+    if (textDrag.current?.pointer !== e.pointerId) return;
+    e.stopPropagation();
+    textDrag.current = null;
+    barTouched.current = Date.now();
+    textField.current?.focus({ preventScroll: true });
+  }
+  function keyTextHandle(kind: "move" | "size", e: React.KeyboardEvent<HTMLElement>) {
+    const now = typingRef.current;
+    if (!now) return;
+    if (e.key === "Escape" || e.key === "Enter") {
+      e.preventDefault();
+      e.stopPropagation();
+      textField.current?.focus({ preventScroll: true });
+      return;
+    }
+    const dx = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    const dy = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const step = e.shiftKey ? 10 : 1;
+    if (kind === "move") setTyping({ ...now, ...movedTextBox(now, { x: 0, y: 0 }, { x: dx * step, y: dy * step }) });
+    // Right and up: larger; left and down: smaller.
+    else setTyping({ ...now, look: { ...now.look, size: clampTextSize(now.look.size + (dx || -dy) * (e.shiftKey ? 4 : 1)) } });
   }
 
   const shown = preview ?? items;
@@ -1081,15 +1146,22 @@ export function InkLayer({
         />
       )}
       {typing && (
-        <textarea
-          ref={textField}
-          autoFocus
-          className="ink-ui ink-text-input"
-          aria-label={t("Text auf der Seite", "Text on the page")}
-          rows={Math.max(1, typing.text.split("\n").length)}
+        <div
+          ref={textFrame}
+          className="ink-ui ink-text-frame"
           style={{
             left: percent(typing.x, size.width),
             top: percent(typing.y, size.height),
+            ...(typing.rotation ? { transform: `rotate(${typing.rotation}deg)`, transformOrigin: "0 0" } : {}),
+          }}
+        >
+        <textarea
+          ref={textField}
+          autoFocus
+          className="ink-text-input"
+          aria-label={t("Text auf der Seite", "Text on the page")}
+          rows={Math.max(1, typing.text.split("\n").length)}
+          style={{
             fontSize: typing.look.size * scale,
             fontFamily: inkFontFamily(typing.look.font),
             color: typing.look.color,
@@ -1098,7 +1170,6 @@ export function InkLayer({
             ...(typing.look.italic ? { fontStyle: "italic" } : {}),
             ...(typing.look.underline ? { textDecoration: "underline" } : {}),
             ...(typing.look.align !== "left" ? { textAlign: typing.look.align } : {}),
-            ...(typing.rotation ? { transform: `rotate(${typing.rotation}deg)`, transformOrigin: "0 0" } : {}),
           }}
           value={typing.text}
           maxLength={1000}
@@ -1132,6 +1203,36 @@ export function InkLayer({
             textFocusLeft(e.relatedTarget);
           }}
         />
+          {/* Move and resize (#856): drag, or focus and use the arrow keys. */}
+          <button
+            type="button"
+            className="ink-text-handle ink-text-move"
+            aria-label={t("Textfeld verschieben (Pfeiltasten)", "Move text box (arrow keys)")}
+            title={t("Verschieben", "Move")}
+            onPointerDown={(e) => startTextDrag("move", e)}
+            onPointerMove={moveTextDrag}
+            onPointerUp={endTextDrag}
+            onPointerCancel={endTextDrag}
+            onKeyDown={(e) => keyTextHandle("move", e)}
+            onBlur={(e) => textFocusLeft(e.relatedTarget)}
+          >
+            <ArrowsOutCardinal size={16} weight="bold" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="ink-text-handle ink-text-size"
+            aria-label={t("Textgröße ändern (Pfeiltasten)", "Resize text (arrow keys)")}
+            title={t("Größe ändern", "Resize")}
+            onPointerDown={(e) => startTextDrag("size", e)}
+            onPointerMove={moveTextDrag}
+            onPointerUp={endTextDrag}
+            onPointerCancel={endTextDrag}
+            onKeyDown={(e) => keyTextHandle("size", e)}
+            onBlur={(e) => textFocusLeft(e.relatedTarget)}
+          >
+            <ArrowsOutSimple size={14} weight="bold" aria-hidden="true" />
+          </button>
+        </div>
       )}
       {typing && editor && (
         <FloatingTextBar

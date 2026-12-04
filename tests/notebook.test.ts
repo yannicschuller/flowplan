@@ -217,6 +217,20 @@ test("page ink: versions, three-way merge of concurrent saves, permissions, lock
   assert.deepEqual(await store.pageInkVersions(viewer, pid), { [sheet]: 3 });
   assert.equal((await store.pageInkHistory(owner, pid, sheet))[0].version, 3);
   assert.deepEqual((await store.pageInkVersion(owner, pid, sheet, 2)).doc.pages[sheet].map((i) => i.id), ["s1", "s2", "s3"]);
+  // One's own earlier save, not known yet (a save still on its way when the
+  // sheet was opened again, another tab, #856): merged, but no conflict.
+  const first = await store.savePageInk(editor, pid, sheet, { base: 3, doc: on(sheet, pen(2), pen(3), pen(4), pen(7)) });
+  assert.deepEqual(first, { version: 4, conflict: null });
+  const own = await store.savePageInk(editor, pid, sheet, { base: 3, doc: on(sheet, pen(2), pen(3), pen(4), pen(8)) });
+  assert.equal(own.version, 5);
+  assert.equal(own.conflict, null);
+  assert.deepEqual(own.doc!.pages[sheet].map((i) => i.id), ["s2", "s3", "s4", "s7", "s8"]);
+  // Someone else among the saves in between still counts.
+  await store.savePageInk(owner, pid, sheet, { base: 5, doc: on(sheet, pen(2), pen(3), pen(4), pen(7), pen(8), pen(9)) });
+  await store.savePageInk(editor, pid, sheet, { base: 6, doc: on(sheet, pen(2), pen(3), pen(4), pen(7), pen(8), pen(9), pen(10)) });
+  const mixed = await store.savePageInk(editor, pid, sheet, { base: 5, doc: on(sheet, pen(2), pen(3), pen(4), pen(7), pen(8), pen(11)) });
+  assert.equal(mixed.conflict?.by, "nb-owner");
+  assert.deepEqual(mixed.doc!.pages[sheet].map((i) => i.id), ["s2", "s3", "s4", "s7", "s8", "s9", "s10", "s11"]);
   // Other page keys are not stored.
   await store.savePageInk(owner, pid, sheet, { base: 3, doc: { ...on(sheet, pen(5)), pages: { [sheet]: [pen(5)], other: [pen(6)] } } });
   assert.deepEqual(Object.keys((await store.readPageInk(owner, pid, sheet)).doc.pages), [sheet]);
