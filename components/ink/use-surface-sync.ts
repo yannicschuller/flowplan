@@ -37,6 +37,22 @@ function pageVersions(pageId: string, url = `/api/pages/${pageId}/ink`) {
   promise.catch(() => versionRequests.delete(url));
   return promise;
 }
+// Saves still on their way, per page (and record): a sheet or block opened
+// again while the save made on leaving it runs asks for the versions once
+// that save is through, so it shows it (#856).
+const pendingSaves = new Map<string, Set<Promise<unknown>>>();
+const pendingKey = (pageId: string, rowId?: string) => `${pageId}:${rowId || ""}`;
+function keepPending(key: string, promise: Promise<unknown>) {
+  const set = pendingSaves.get(key) ?? new Set();
+  pendingSaves.set(key, set);
+  set.add(promise);
+  void promise
+    .catch(() => undefined)
+    .finally(() => {
+      set.delete(promise);
+      if (!set.size) pendingSaves.delete(key);
+    });
+}
 // Other addresses for the same exchange: guests of an edit link (#280,
 // app/api/share/[token]/notebook).
 export type SurfaceUrls = { versions: string; surface: (surface: string) => string };
@@ -124,7 +140,11 @@ export function useSurfaceSync({
         const doc = emptyInk();
         if (snapshot.length) doc.pages[surface] = snapshot;
         // `knows`: this version handles pictures (the server keeps them for older ones).
-        const result = await api<SaveAnswer>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId), { base: base.version, doc, knows: ["image"] });
+        const request = api<SaveAnswer>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId), { base: base.version, doc, knows: ["image"] });
+        keepPending(pendingKey(page, live.current.rowId), request);
+        const result = await request;
+        // The versions asked for a moment ago no longer hold.
+        versionRequests.delete(live.current.urls?.versions ?? versionsUrl(page, live.current.rowId));
         let items = snapshot;
         if (result.doc) {
           // Someone saved in between: theirs merged with ours (server), and
@@ -198,12 +218,24 @@ export function useSurfaceSync({
     timer.current = setTimeout(() => void flush(), delay);
   }, [doc, canEdit, delay, dirtySurfaces, flush]);
 
+  // A newer saved state of a surface (from the server: following others,
+  // or the page's fresh data after its kept copy was shown): taken over,
+  // merged with what was drawn here since the state it was based on.
+  const adopt = useCallback((surface: string, version: number, theirs: InkItem[] = NONE) => {
+    const current = saved.current.get(surface);
+    if (!current || version <= current.version || inflight.current.has(surface)) return false;
+    const ed = live.current.editor;
+    const now = ed.docRef.current.pages[surface] || NONE;
+    ed.applyRemote(surface, now === current.items ? theirs : mergePage(current.items, now, theirs));
+    saved.current.set(surface, { version, items: theirs });
+    return true;
+  }, []);
+
   // Changes of others.
-  useEffect(() => {
-    if (!poll) return;
-    const follow = async () => {
-      if (document.visibilityState !== "visible") return;
-      const { editor: ed, pageId: page, surfaces: wanted } = live.current;
+  const follow = useCallback(
+    async (always = false) => {
+      if (!always && document.visibilityState !== "visible") return;
+      const { pageId: page, surfaces: wanted } = live.current;
       let versions: Record<string, number>;
       try {
         versions = await pageVersions(page, live.current.urls?.versions ?? versionsUrl(page, live.current.rowId));
@@ -216,20 +248,33 @@ export function useSurfaceSync({
         if (!state || version <= state.version || inflight.current.has(surface)) continue;
         try {
           const remote = await api<{ doc: InkDoc; version: number }>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId));
-          const current = saved.current.get(surface);
-          if (!current || remote.version <= current.version || inflight.current.has(surface)) continue;
-          const theirs = parseInk(remote.doc).pages[surface] || NONE;
-          const now = ed.docRef.current.pages[surface] || NONE;
-          ed.applyRemote(surface, now === current.items ? theirs : mergePage(current.items, now, theirs));
-          saved.current.set(surface, { version: remote.version, items: theirs });
+          adopt(surface, remote.version, parseInk(remote.doc).pages[surface] || NONE);
         } catch {}
       }
-    };
+    },
+    [adopt],
+  );
+  useEffect(() => {
+    if (!poll) return;
     const id = setInterval(() => void follow(), poll);
     return () => clearInterval(id);
-  }, [poll]);
+  }, [poll, follow]);
+  // Opened again while the save made on leaving still runs: once it is
+  // through, what it saved is shown (not only at the next poll).
+  useEffect(() => {
+    const waiting = pendingSaves.get(pendingKey(pageId, rowId));
+    if (!waiting?.size) return;
+    let alive = true;
+    void Promise.allSettled([...waiting]).then(() => {
+      if (alive) void follow(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [pageId, rowId, follow]);
 
-  // Unsaved strokes are not lost by leaving: saved when the tab hides,
+  // Unsaved strokes are not lost by leaving: saved when the tab hides or
+  // the page goes (pagehide: also where visibilitychange does not come),
   // a warning before closing.
   useEffect(() => {
     const hide = () => {
@@ -238,10 +283,13 @@ export function useSurfaceSync({
     const warn = (event: BeforeUnloadEvent) => {
       if (dirtySurfaces().length || inflight.current.size) event.preventDefault();
     };
+    const gone = () => void flush();
     document.addEventListener("visibilitychange", hide);
+    window.addEventListener("pagehide", gone);
     window.addEventListener("beforeunload", warn);
     return () => {
       document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("pagehide", gone);
       window.removeEventListener("beforeunload", warn);
     };
   }, [flush, dirtySurfaces]);
@@ -257,5 +305,5 @@ export function useSurfaceSync({
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
-  return { status, error, flush, prime, forget, known };
+  return { status, error, flush, prime, forget, known, adopt };
 }

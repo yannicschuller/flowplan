@@ -359,7 +359,8 @@ export function FloatingTextBar({
         height = el.offsetHeight;
       const left = Math.max(4, Math.min(at.left - box.left, layer.clientWidth - width - 4));
       const above = at.top - box.top - 8 - height;
-      const top = above >= 4 ? above : at.bottom - box.top + 8;
+      // Below: clear of the frame's corner handle (ink-layer.tsx, #856).
+      const top = above >= 4 ? above : at.bottom - box.top + 26;
       setPlace((now) => (now && Math.abs(now.left - left) < 0.5 && Math.abs(now.top - top) < 0.5 ? now : { left, top }));
     };
     measure();

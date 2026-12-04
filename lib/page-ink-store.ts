@@ -268,9 +268,25 @@ export async function writePageInk(
     // Strokes saved back unchanged by a version without shapes keep theirs.
     let doc = current ? keepShapes(surfaceDoc(parseInk(current.data), surface), ours) : ours;
     let merged = false;
-    const conflict =
-      current && current.version !== base ? { by: await userName(current.updated_by), at: current.updated_at, version: current.version } : null;
-    if (current && conflict) {
+    // Saved since `base`: always merged; a conflict to tell about only when
+    // someone else saved in between – one's own earlier save (another tab,
+    // a save still on its way when the sheet was opened again, #856) is no
+    // one "writing at the same time". Guests have no id: any save counts.
+    const stale = !!current && current.version !== base;
+    let conflict: SavePageInkResult["conflict"] = null;
+    if (current && stale) {
+      const other = writer.id
+        ? ((await one<{ who: string | null; stamp: number; version: number }>(
+            "SELECT created_by who,created_at stamp,version FROM page_ink_versions WHERE page_id=? AND surface=? AND version>? AND (created_by IS NULL OR created_by<>?) ORDER BY version DESC LIMIT 1",
+            page.id,
+            surface,
+            base,
+            writer.id,
+          )) ?? (current.updated_by !== writer.id ? { who: current.updated_by, stamp: current.updated_at, version: current.version } : null))
+        : { who: current.updated_by, stamp: current.updated_at, version: current.version };
+      if (other) conflict = { by: await userName(other.who), at: other.stamp, version: other.version };
+    }
+    if (current && stale) {
       // Three-way: what was saved at `base` (if still kept), ours, theirs.
       const original =
         base === 0

@@ -6,6 +6,13 @@
       "issues": [
         817
       ]
+    },
+    {
+      "de": "Notizbücher und PDF-Anmerkungen: Textfelder lassen sich verschieben und in der Größe ändern – tippe ein Textfeld mit dem Text-Werkzeug an und zieh es am Griff links, die Ecke unten rechts macht die Schrift größer oder kleiner; mit den Pfeiltasten geht es auch.",
+      "en": "Notebooks and PDF annotations: text boxes can be moved and resized – tap a text box with the text tool and drag it by the handle on its left; the bottom right corner makes the text larger or smaller; the arrow keys work too.",
+      "issues": [
+        856
+      ]
     }
   ],
   "fixes": [
@@ -13,6 +20,20 @@
       "de": "Besprechungen: Antworten auf Fragen an das Transkript erscheinen formatiert – fett, Listen und Absätze statt Sternchen und Bindestrichen; die Zeitmarken bleiben anklickbar.",
       "en": "Meetings: answers to questions about the transcript are formatted – bold, lists and paragraphs instead of asterisks and dashes; the time stamps stay clickable.",
       "issues": []
+    },
+    {
+      "de": "Notizbücher: Wer ein Notizbuch verlässt und gleich wieder öffnet, sieht sofort den zuletzt geschriebenen Text in seiner Schrift, Größe und Farbe – nicht mehr einen älteren Stand.",
+      "en": "Notebooks: leaving a notebook and opening it again right away shows the text written last, in its font, size and colour – no longer an older state.",
+      "issues": [
+        856
+      ]
+    },
+    {
+      "de": "Notizbücher und Zeichnungen: Die eigene frühere Speicherung gilt nicht mehr als „hat gleichzeitig geschrieben“ – beides wird still zusammengeführt; der Hinweis erscheint nur noch, wenn wirklich jemand anderes dazwischen geschrieben hat.",
+      "en": "Notebooks and drawings: your own earlier save no longer counts as “wrote at the same time” – both are merged quietly; the notice only appears when someone else really wrote in between.",
+      "issues": [
+        856
+      ]
     }
   ]
 }

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { PDFDocument, PDFName } from "pdf-lib";
 import { samplePdf } from "./helpers/pdf";
 import { cleanItem, emptyInk, parseInk, serializeInk, withPage, type InkItem, type InkStroke, type InkText } from "../lib/ink/model";
-import { applyTextLook, baselineY, sharedTextLook, textAnchorX, textLook, textWidth, withTextLook } from "../lib/ink/text-style";
+import { applyTextLook, baselineY, clampTextSize, movedTextBox, placedText, resizedTextSize, sharedTextLook, textAnchorX, textLook, textWidth, withTextLook } from "../lib/ink/text-style";
 import { textBox } from "../lib/ink/geometry";
 import { inkSvgElements } from "../lib/ink/svg";
 import { inkPdfFont } from "../lib/ink/fonts";
@@ -16,6 +16,22 @@ import { transformItem, translation, setItemsWidth } from "../lib/ink/selection"
 
 const text = (id: string, extra: Partial<InkText> = {}): InkText => ({ id, type: "text", color: "#1f1f1f", size: 20, x: 100, y: 100, text: "Hallo\nWelt!", ...extra });
 const pen: InkStroke = { id: "p", type: "pen", color: "#1f1f1f", width: 2, points: [0, 0, 0.5, 10, 10, 0.5] };
+
+test("moving and resizing the box being typed (#856)", () => {
+  // Moved with the pointer, rounded as stored.
+  assert.deepEqual(movedTextBox({ x: 100, y: 100 }, { x: 10, y: 10 }, { x: 40.123, y: 5 }), { x: 130.12, y: 95 });
+  // The corner: the text grows with the box's width, along its turn.
+  assert.equal(resizedTextSize(20, 100, { x: 0, y: 0 }, { x: 50, y: 30 }), 30);
+  assert.equal(resizedTextSize(20, 100, { x: 0, y: 0 }, { x: 0, y: 50 }, 90), 30);
+  assert.equal(resizedTextSize(20, 100, { x: 0, y: 0 }, { x: -1000, y: 0 }), 2);
+  assert.equal(resizedTextSize(20, 100, { x: 0, y: 0 }, { x: 1e6, y: 0 }), 400);
+  assert.equal(clampTextSize(14.456), 14.46);
+  // The box at its new place keeps its look; unmoved, the same item.
+  const box = text("a", { font: "caveat", bold: true, color: "#d61f9a" });
+  assert.equal(placedText(box, { x: 100, y: 100 }), box);
+  assert.deepEqual(placedText(box, { x: 120.004, y: 80 }), { ...box, x: 120, y: 80 });
+  assert.deepEqual(Object.keys(placedText(box, { x: 1, y: 2 })), Object.keys(box));
+});
 
 test("the look is stored, junk dropped, defaults left out", () => {
   const item = cleanItem({ ...text("a"), font: "serif", bold: true, italic: true, underline: true, align: "center", lineHeight: 1.5, rotation: 30 }) as InkText;

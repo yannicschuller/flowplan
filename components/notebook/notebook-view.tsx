@@ -209,6 +209,16 @@ export default function NotebookView({
     primed.current = true;
     for (const sheet of notebook.sheets) sync.prime(sheet.id, sheet.version, initial.pages[sheet.id]);
   }
+  // The page opened from its kept copy (lib/swr-cache.ts) gets the fresh
+  // data a moment later: newer ink of a sheet is taken over, merged with
+  // what was written since (#856) – not only at the next poll.
+  const loaded = useRef(notebook);
+  const adoptInk = sync.adopt;
+  useEffect(() => {
+    if (loaded.current === notebook) return;
+    loaded.current = notebook;
+    for (const sheet of notebook.sheets) adoptInk(sheet.id, sheet.version, parseInk(sheet.ink).pages[sheet.id]);
+  }, [notebook, adoptInk]);
   const [canRecognize, setCanRecognize] = useState(false);
   useEffect(() => setCanRecognize(recognitionAvailable()), []);
 

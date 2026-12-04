@@ -25183,9 +25183,66 @@ h3 .block-reactions {
 .ink-ai-convert-actions {
   flex-wrap: wrap;
 }
-.ink-text-input {
+/* The box being typed and its handles (#856): move on the left, the
+   corner scales the text. Placed from script (left/top in %). */
+.ink-text-frame {
   position: absolute;
+}
+.ink-text-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid var(--blue);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--blue);
+  box-shadow: 0 1px 4px #0003;
+  touch-action: none;
+  cursor: move;
+}
+.ink-text-handle:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.ink-text-move {
+  left: -36px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ink-text-size {
+  right: -14px;
+  bottom: -14px;
+  width: 24px;
+  height: 24px;
+  cursor: nwse-resize;
+}
+.ink-text-size svg {
+  transform: rotate(90deg);
+}
+@media (pointer: coarse) {
+  .ink-text-handle {
+    width: 36px;
+    height: 36px;
+  }
+  .ink-text-move {
+    left: -44px;
+  }
+  .ink-text-size {
+    right: -18px;
+    bottom: -18px;
+    width: 32px;
+    height: 32px;
+  }
+}
+.ink-text-input {
+  position: relative;
+  display: block;
   min-width: 120px;
+  /* As tall as its lines: the frame's corner handle sits at the text. */
+  min-height: 0;
   margin: 0;
   padding: 0 2px;
   border: 1px dashed var(--blue);

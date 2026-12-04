@@ -120,3 +120,28 @@ export function applyTextLook(items: InkItem[], ids: Set<string>, patch: TextLoo
   });
   return changed ? next : items;
 }
+
+// Moving and resizing the box being typed (#856, components/ink/ink-layer.tsx):
+// its frame's handle moves it with the pointer, the corner handle scales
+// its text with the box's width (the box has no width of its own: it is as
+// wide as its longest line). In page units; (x, y) stays the top left.
+type Point = { x: number; y: number };
+export const TEXT_SIZE_LIMITS = { min: 2, max: 400 };
+export const clampTextSize = (size: number) => round2(Math.min(TEXT_SIZE_LIMITS.max, Math.max(TEXT_SIZE_LIMITS.min, size)));
+export function movedTextBox(from: Point, start: Point, at: Point): Point {
+  return { x: round2(from.x + at.x - start.x), y: round2(from.y + at.y - start.y) };
+}
+// The new size when the corner moved from `start` to `at`: the box's width
+// grows by the way along its (turned) baseline.
+export function resizedTextSize(size: number, width: number, start: Point, at: Point, rotation = 0): number {
+  const a = (rotation * Math.PI) / 180;
+  const along = (at.x - start.x) * Math.cos(a) + (at.y - start.y) * Math.sin(a);
+  const w = Math.max(1, width);
+  return clampTextSize(size * Math.max(0.01, (w + along) / w));
+}
+// The box at its new place; the same item when it stays.
+export function placedText(item: InkText, at: Point): InkText {
+  const x = round2(at.x),
+    y = round2(at.y);
+  return item.x === x && item.y === y ? item : { ...item, x, y };
+}
