@@ -12,13 +12,24 @@
 // is only drawn – markings are always kept in image pixels. With pen-only
 // drawing (lib/stylus.ts, shared with PDFs and whiteboards) one finger pans
 // and never draws; without it one finger draws and two zoom.
+//
+// Markings stay editable (#856 follow-up, lib/image-markup-edit.ts): the
+// select tool – and the text tool on a text – picks one with a tap or click
+// and shows a frame; dragging it or its move handle moves it, the corner
+// handle resizes text (its font size) and shapes, the arrow keys nudge,
+// Delete removes, Esc lets go, a double-click or double-tap edits a text in
+// its own colour and size. Tab goes from marking to marking. Each change is
+// one undo step.
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowArcLeft,
   ArrowArcRight,
   ArrowUpRight,
+  ArrowsOutCardinal,
+  ArrowsOutSimple,
   Circle,
+  Cursor,
   Eraser,
   HighlighterCircle,
   MagnifyingGlassMinus,
@@ -27,42 +38,66 @@ import {
   Square,
   TextT,
   Trash,
+  X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { drawsWith, isEraser, notePen, notePenActivity, onPencilAction, palmLikely, penOnlySetting, samples, stylusTouch } from "@/lib/stylus";
 import { FRAME_VIEW, distance, frameZoom, framePan, framePinch, midpoint, pinchFactor, resizeView, settleView, wheelFactor, type FrameView, type XY } from "@/lib/pinch-zoom";
 import { MARKUP_ZOOM, clampView, imageToScreen, pixelScale, screenToImage, stepView, wheelPan } from "@/lib/image-markup-view";
+import {
+  MAX_SHAPES,
+  TEXT_FONT,
+  TEXT_LINE,
+  TEXT_SIZE_LIMITS,
+  boxOnScreen,
+  canUndo,
+  estimateWidth,
+  parseShapes,
+  halfLine,
+  historyOf,
+  markAt,
+  movedShape,
+  recordChange,
+  redoChange,
+  replaced,
+  resizable,
+  resizedShape,
+  shapeBounds,
+  shapeHit,
+  textSize,
+  undoChange,
+  type Box,
+  type MarkupHistory,
+  type Measure,
+  type Point,
+  type Shape,
+} from "@/lib/image-markup-edit";
 import { Modal } from "./ui";
 import { shortcutLetter } from "@/lib/keymap";
 
-type Tool = "pen" | "marker" | "arrow" | "rect" | "ellipse" | "text" | "eraser";
-type Point = [number, number];
-export type Shape =
-  | { type: "pen" | "marker"; color: string; width: number; points: Point[] }
-  | { type: "arrow" | "rect" | "ellipse"; color: string; width: number; from: Point; to: Point }
-  | { type: "text"; color: string; width: number; at: Point; text: string };
+export { parseShapes, shapeHit, type Shape };
+type Tool = "select" | "pen" | "marker" | "arrow" | "rect" | "ellipse" | "text" | "eraser";
 
 const COLORS = ["#e03131", "#f08c00", "#fab005", "#2f9e44", "#1c7ed6", "#212529", "#ffffff"];
 const WIDTHS = [1, 2, 4];
-const MAX_SHAPES = 500;
 // A finger that moves less than this (screen pixels) taps.
 const TAP_MOVE = 10;
+// How near (screen pixels) a tap or click must be to select a marking.
+const PICK = { mouse: 6, touch: 14 };
+// The frame of a selected marking is at least this big (screen pixels), so
+// its handles never lie on top of each other.
+const FRAME_MIN = 64;
+// Room the move handle needs beside the frame (screen pixels).
+const MOVE_ROOM = 46;
+// Two taps on the same text within this time (ms) edit it.
+const DOUBLE_TAP = 500;
 
 type Layout = { fit: number; width: number; height: number };
 type Gesture =
   | { kind: "pinch"; start: FrameView & { mid: XY; distance: number } }
-  | { kind: "pan"; id: number; from: XY; view: FrameView; moved: boolean };
-
-// Parses stored markings; anything unexpected is dropped.
-export function parseShapes(value: unknown): Shape[] {
-  if (typeof value !== "string" || !value) return [];
-  try {
-    const list = JSON.parse(value);
-    return Array.isArray(list) ? list.filter((s) => s && typeof s === "object" && typeof s.type === "string").slice(0, MAX_SHAPES) : [];
-  } catch {
-    return [];
-  }
-}
+  // `onImage`: it began on the image (the stage captures the pointer, so
+  // the pointer's later events name the stage, not the canvas).
+  | { kind: "pan"; id: number; from: XY; view: FrameView; moved: boolean; onImage?: boolean };
 
 // Draws the markings; `unit` is the line width of size 1 in image pixels.
 function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], unit: number) {
@@ -107,8 +142,8 @@ function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], unit: number
       ctx.closePath();
       ctx.fill();
     } else if (shape.type === "text") {
-      const size = Math.round(14 * unit * (1 + shape.width / 2));
-      ctx.font = `600 ${size}px system-ui, sans-serif`;
+      const size = textSize(shape, unit);
+      ctx.font = TEXT_FONT(size);
       ctx.textBaseline = "top";
       // A light outline keeps the text readable on any photo.
       ctx.lineWidth = Math.max(2, size / 8);
@@ -120,38 +155,23 @@ function drawShapes(ctx: CanvasRenderingContext2D, shapes: Shape[], unit: number
   }
 }
 
-// Is a marking within `tolerance` image pixels of the point (eraser)?
-export function shapeHit(shape: Shape, [x, y]: Point, tolerance: number) {
-  const near = (a: Point, b: Point) => {
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1];
-    const length = dx * dx + dy * dy;
-    const t = length ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / length)) : 0;
-    return Math.hypot(x - (a[0] + t * dx), y - (a[1] + t * dy)) <= tolerance;
-  };
-  if (shape.type === "pen" || shape.type === "marker")
-    return shape.points.length === 1 ? near(shape.points[0], shape.points[0]) : shape.points.some((p, i) => i > 0 && near(shape.points[i - 1], p));
-  if (shape.type === "arrow") return near(shape.from, shape.to);
-  if (shape.type === "text") {
-    const [tx, ty] = shape.at;
-    return x >= tx - tolerance && y >= ty - tolerance && y <= ty + 40 + tolerance && x <= tx + shape.text.length * 12 + tolerance;
-  }
-  const { from, to } = shape as Extract<Shape, { from: Point }>;
-  const [x1, y1] = from,
-    [x2, y2] = to;
-  const [left, right, top, bottom] = [Math.min(x1, x2), Math.max(x1, x2), Math.min(y1, y2), Math.max(y1, y2)];
-  if (shape.type === "rect")
-    return (
-      near([left, top], [right, top]) || near([right, top], [right, bottom]) || near([right, bottom], [left, bottom]) || near([left, bottom], [left, top])
-    );
-  // Ellipse: distance to the outline, normalised by the radii.
-  const rx = Math.max(1, (right - left) / 2),
-    ry = Math.max(1, (bottom - top) / 2);
-  const d = Math.hypot((x - (left + rx)) / rx, (y - (top + ry)) / ry);
-  return Math.abs(d - 1) * Math.min(rx, ry) <= tolerance;
-}
-
 export type AnnotationResult = { blob: Blob; shapes: string; original: string };
+
+// A text being typed: a new one, or the text marking `index` edited again.
+type Typing = { at: Point; text: string; index: number | null };
+// A selected marking being moved or resized, by dragging it or a handle.
+type Drag = {
+  kind: "move" | "size";
+  pointer: number;
+  index: number;
+  start: Point;
+  screen: XY;
+  shape: Shape;
+  box: Box;
+  before: Shape[];
+  moved: boolean;
+  handle: boolean;
+};
 
 export function ImageAnnotator({
   src,
@@ -174,15 +194,18 @@ export function ImageAnnotator({
   const image = useRef<HTMLImageElement | null>(null);
   const [ready, setReady] = useState(false),
     [failed, setFailed] = useState(false),
-    [shapes, setShapes] = useState<Shape[]>(() => (original ? parseShapes(annotations) : [])),
-    [undone, setUndone] = useState<Shape[]>([]),
+    // The markings and their undo history (lib/image-markup-edit.ts).
+    [history, setHistory] = useState<MarkupHistory>(() => historyOf(original ? parseShapes(annotations) : [])),
     [tool, setTool] = useState<Tool>("pen"),
     [color, setColor] = useState(COLORS[0]),
     [width, setWidth] = useState(2),
     [draft, setDraftState] = useState<Shape | null>(null),
-    [typing, setTyping] = useState<{ at: Point; text: string } | null>(null),
+    [typing, setTypingState] = useState<Typing | null>(null),
+    [selected, setSelected] = useState<number | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const shapes = history.shapes;
+  const current = selected !== null && selected < shapes.length ? selected : null;
   // How the image fits the dialog, and the zoom and pan inside that frame.
   const [layout, setLayout] = useState<Layout>({ fit: 1, width: 0, height: 0 });
   const [view, setView] = useState<FrameView>(FRAME_VIEW);
@@ -193,6 +216,13 @@ export function ImageAnnotator({
   const setDraft = (next: Shape | null) => {
     draftRef.current = next;
     setDraftState(next);
+  };
+  // The text being typed, current between renders (Enter and the blur that
+  // follows commit it once).
+  const typingRef = useRef<Typing | null>(null);
+  const setTyping = (next: Typing | null) => {
+    typingRef.current = next;
+    setTypingState(next);
   };
   const layoutRef = useRef(layout);
   const apply = useCallback((next: FrameView) => {
@@ -207,9 +237,27 @@ export function ImageAnnotator({
   // Pen-only drawing (lib/stylus.ts): once a pen draws, fingers do not.
   const penOnly = useRef(penOnlySetting() === "on");
   const erasing = useRef(false);
+  // The markings when an eraser stroke began (one undo step).
+  const eraseBefore = useRef<Shape[] | null>(null);
   // The pointer drawing or erasing: a palm next to the pen is ignored.
   const active = useRef<number | null>(null);
   const previousTool = useRef<Tool>("pen");
+  // Moving or resizing the selected marking; the last tap on a marking
+  // (a second one on a text edits it); arrow keys in a row (one undo step).
+  const drag = useRef<Drag | null>(null);
+  const lastTap = useRef<{ index: number; time: number } | null>(null);
+  const nudging = useRef<{ index: number; time: number } | null>(null);
+  const markButtons = useRef(new Map<number, HTMLButtonElement>());
+  const keysHint = useId();
+  // Text is measured as the canvas draws it.
+  const measureContext = useRef<CanvasRenderingContext2D | null>(null);
+  const measure = useCallback<Measure>((text, size) => {
+    measureContext.current ??= document.createElement("canvas").getContext("2d");
+    const ctx = measureContext.current;
+    if (!ctx) return estimateWidth(text, size);
+    ctx.font = TEXT_FONT(size);
+    return ctx.measureText(text).width;
+  }, []);
 
   useEffect(() => {
     const img = new window.Image();
@@ -226,7 +274,7 @@ export function ImageAnnotator({
   const unit = image.current ? Math.max(1, Math.min(image.current.naturalWidth, image.current.naturalHeight) / 500) : 1;
   useEffect(() => {
     if (!ready) return;
-    const measure = () => {
+    const measureFrame = () => {
       const img = image.current;
       if (!img) return;
       // Within the stage (its padding: 8 px) and the dialog (at most 85 % of
@@ -244,10 +292,12 @@ export function ImageAnnotator({
       layoutRef.current = next;
       setLayout(next);
     };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    measureFrame();
+    window.addEventListener("resize", measureFrame);
+    return () => window.removeEventListener("resize", measureFrame);
   }, [ready, apply]);
+  // The text being edited again is shown in its field, not on the canvas.
+  const editing = typing?.index ?? null;
   useEffect(() => {
     const el = canvas.current,
       img = image.current;
@@ -267,8 +317,9 @@ export function ImageAnnotator({
     const k = pixelScale(view, layout.fit) * ratio;
     ctx.setTransform(k, 0, 0, k, view.pan.x * ratio, view.pan.y * ratio);
     ctx.drawImage(img, 0, 0);
-    drawShapes(ctx, draft ? [...shapes, draft] : shapes, unit);
-  }, [ready, layout, view, shapes, draft, unit]);
+    const shown = editing === null ? shapes : shapes.filter((_, i) => i !== editing);
+    drawShapes(ctx, draft ? [...shown, draft] : shown, unit);
+  }, [ready, layout, view, shapes, draft, unit, editing]);
 
   const size = () => ({ width: layoutRef.current.width, height: layoutRef.current.height });
   // A point of the screen on the canvas (CSS pixels from its top left).
@@ -281,16 +332,51 @@ export function ImageAnnotator({
     return [p.x, p.y];
   };
   const point = (event: React.PointerEvent): Point => toImage(event.clientX, event.clientY);
-  const add = (shape: Shape) => {
-    setShapes((list) => [...list, shape].slice(-MAX_SHAPES));
-    setUndone([]);
-  };
-  function commitText() {
-    if (typing?.text.trim()) add({ type: "text", color, width, at: typing.at, text: typing.text.trim().slice(0, 200) });
+  // Image pixels per screen pixel now.
+  const screenPixel = () => 1 / (pixelScale(viewRef.current, layoutRef.current.fit) || 1);
+  const add = (shape: Shape) => setHistory((h) => recordChange(h, [...h.shapes, shape].slice(-MAX_SHAPES)));
+  // The marking under a point, as a tap or click picks it.
+  const pickAt = (p: Point, pointerType: string) => markAt(shapes, p, (pointerType === "mouse" ? PICK.mouse : PICK.touch) * screenPixel(), unit, measure);
+
+  // Ends the text being typed: a new text is added, a text edited again
+  // keeps its colour and size (only its words change; emptied, it goes).
+  // `select`: the text stays selected (Enter).
+  function commitText(select = false) {
+    const now = typingRef.current;
+    if (!now) return;
     setTyping(null);
+    const text = now.text.trim().slice(0, 200);
+    if (now.index !== null) {
+      const index = now.index;
+      setHistory((h) => {
+        const shape = h.shapes[index];
+        if (shape?.type !== "text") return h;
+        if (!text) return recordChange(h, h.shapes.filter((_, i) => i !== index));
+        return shape.text === text ? h : recordChange(h, replaced(h.shapes, index, { ...shape, text }));
+      });
+      setSelected(text ? index : null);
+      return;
+    }
+    if (!text) return;
+    add({ type: "text", color, width, at: now.at, text });
+    if (select) setSelected(Math.min(shapes.length, MAX_SHAPES - 1));
+  }
+  // Esc while typing: a new text is dropped, an edited one stays as it was.
+  function cancelText() {
+    const now = typingRef.current;
+    setTyping(null);
+    if (now?.index !== null && now?.index !== undefined) setSelected(now.index);
+  }
+  function editText(index: number) {
+    const shape = shapes[index];
+    if (shape?.type !== "text") return;
+    commitText();
+    setSelected(index);
+    setTyping({ at: shape.at, text: shape.text, index });
   }
   function choose(next: Tool) {
     commitText();
+    if (next !== "select") setSelected(null);
     setTool((now) => {
       if (now !== next) previousTool.current = now;
       return next;
@@ -305,32 +391,165 @@ export function ImageAnnotator({
         else if (preferred !== "ignore") choose("pen");
       }),
   );
+  // Erasing changes the list as the eraser moves; the stroke is recorded as
+  // one undo step when it ends.
   function erase(points: Point[]) {
-    const tolerance = 8 / pixelScale(viewRef.current, layoutRef.current.fit);
-    setShapes((list) => {
-      const kept = list.filter((shape) => !points.some((p) => shapeHit(shape, p, tolerance + shape.width)));
-      if (kept.length !== list.length) setUndone((u) => [...u, ...list.filter((shape) => !kept.includes(shape))]);
-      return kept.length === list.length ? list : kept;
+    const tolerance = 8 * screenPixel();
+    setHistory((h) => {
+      const kept = h.shapes.filter((shape) => !points.some((p) => shapeHit(shape, p, tolerance + halfLine(shape, unit), unit, measure)));
+      return kept.length === h.shapes.length ? h : { ...h, shapes: kept };
     });
+  }
+  function endErase() {
+    const before = eraseBefore.current;
+    eraseBefore.current = null;
+    if (before) setHistory((h) => recordChange(h, h.shapes, before));
   }
   function placeText(event: React.PointerEvent) {
     commitText();
-    setTyping({ at: point(event), text: "" });
+    setSelected(null);
+    setTyping({ at: point(event), text: "", index: null });
+  }
+
+  // The selected marking (or a handle of its frame) follows the pointer;
+  // the drag is one undo step.
+  function beginDrag(kind: Drag["kind"], index: number, event: React.PointerEvent, handle: boolean) {
+    const shape = shapes[index];
+    if (!shape) return;
+    drag.current = {
+      kind,
+      pointer: event.pointerId,
+      index,
+      start: point(event),
+      screen: local(event.clientX, event.clientY),
+      shape,
+      box: shapeBounds(shape, unit, measure),
+      before: shapes,
+      moved: false,
+      handle,
+    };
+  }
+  function moveDrag(event: React.PointerEvent) {
+    const d = drag.current;
+    if (!d || d.pointer !== event.pointerId) return false;
+    if (!d.moved) {
+      // A click or tap that wobbles a little moves nothing.
+      const s = local(event.clientX, event.clientY);
+      const still = d.handle ? 1 : event.pointerType === "mouse" ? 3 : TAP_MOVE;
+      if (Math.hypot(s.x - d.screen.x, s.y - d.screen.y) < still) return true;
+      d.moved = true;
+    }
+    const p = point(event);
+    const dx = p[0] - d.start[0],
+      dy = p[1] - d.start[1];
+    const next = d.kind === "move" ? movedShape(d.shape, dx, dy) : resizedShape(d.shape, d.box, dx, dy, unit);
+    setHistory((h) => (h.shapes[d.index] ? { ...h, shapes: replaced(h.shapes, d.index, next) } : h));
+    return true;
+  }
+  function endDrag(event: React.PointerEvent, cancel = false) {
+    const d = drag.current;
+    if (!d || d.pointer !== event.pointerId) return null;
+    drag.current = null;
+    if (cancel) setHistory((h) => ({ ...h, shapes: d.before }));
+    else if (d.moved) setHistory((h) => recordChange(h, h.shapes, d.before));
+    return d;
+  }
+  // A tap or click on a marking; the second on the same text edits it.
+  function tapMark(index: number) {
+    const now = Date.now(),
+      last = lastTap.current;
+    lastTap.current = { index, time: now };
+    if (last && last.index === index && now - last.time < DOUBLE_TAP && shapes[index]?.type === "text") {
+      lastTap.current = null;
+      editText(index);
+    }
+  }
+  // Does a tap or click with this tool pick the marking (or place text)?
+  const picks = (index: number | null) => index !== null && (tool === "select" || (tool === "text" && shapes[index]?.type === "text"));
+  // A finger that only pans (pen-only drawing) taps: it selects a marking
+  // with the select or text tool, or places text.
+  function fingerTap(event: React.PointerEvent) {
+    if (tool !== "select" && tool !== "text") return;
+    if (typingRef.current) {
+      const wasEdit = typingRef.current.index !== null;
+      commitText();
+      if (wasEdit) return;
+    }
+    const index = pickAt(point(event), event.pointerType);
+    if (picks(index)) {
+      setSelected(index);
+      tapMark(index!);
+      return;
+    }
+    setSelected(null);
+    if (tool === "text") placeText(event);
+  }
+  // Changes the selected marking: one undo step, or – arrow keys pressed in
+  // a row – together with the change before.
+  function changeSelected(change: (shape: Shape) => Shape, inARow = false) {
+    if (current === null) return;
+    const index = current,
+      now = Date.now(),
+      last = nudging.current;
+    const together = inARow && !!last && last.index === index && now - last.time < 1000;
+    nudging.current = inARow ? { index, time: now } : null;
+    setHistory((h) => {
+      const shape = h.shapes[index];
+      if (!shape) return h;
+      const next = replaced(h.shapes, index, change(shape));
+      return together ? { ...h, shapes: next } : recordChange(h, next);
+    });
+  }
+  function removeSelected() {
+    if (current === null) return;
+    const index = current;
+    setHistory((h) => recordChange(h, h.shapes.filter((_, i) => i !== index)));
+    setSelected(null);
+  }
+  // The arrow keys: one screen pixel, ten with Shift.
+  const arrow = (event: { key: string; shiftKey: boolean }) => {
+    const dx = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    const dy = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    const step = (event.shiftKey ? 10 : 1) * screenPixel();
+    return dx || dy ? { dx: dx * step, dy: dy * step } : null;
+  };
+  // A colour or line width picked while a marking is selected changes it too.
+  function pickColor(next: string) {
+    setColor(next);
+    if (current !== null && shapes[current].color !== next) changeSelected((shape) => ({ ...shape, color: next }));
+  }
+  function pickWidth(next: number) {
+    setWidth(next);
+    if (current === null || shapes[current].width === next) return;
+    changeSelected((shape) => {
+      // A resized text keeps its proportion to the line width.
+      if (shape.type === "text" && shape.size) {
+        const size = Math.min(TEXT_SIZE_LIMITS.max, Math.max(TEXT_SIZE_LIMITS.min, (shape.size * (1 + next / 2)) / (1 + shape.width / 2)));
+        return { ...shape, width: next, size: Math.round(size * 100) / 100 };
+      }
+      return { ...shape, width: next };
+    });
   }
   // Two fingers: from now on they zoom and pan.
   function startPinch() {
     const [a, b] = [...touches.current.values()];
     gesture.current = { kind: "pinch", start: { ...viewRef.current, mid: midpoint(a, b), distance: distance(a, b) } };
   }
-  // A drawing or erasing pointer stops (a second finger came).
+  // A drawing, erasing or moving pointer stops (a second finger came).
   function stopDrawing() {
+    if (erasing.current) endErase();
     active.current = null;
     erasing.current = false;
     activePen.current = false;
     setDraft(null);
+    const d = drag.current;
+    if (d) {
+      drag.current = null;
+      setHistory((h) => ({ ...h, shapes: d.before }));
+    }
   }
   function onDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (!ready || !canvas.current || (event.target as Element).closest("input")) return;
+    if (!ready || !canvas.current || (event.target as Element).closest("input, .annotator-handle")) return;
     notePenActivity(event);
     if (notePen(event)) penOnly.current = true;
     if (event.pointerType === "touch") {
@@ -340,31 +559,58 @@ export function ImageAnnotator({
       event.currentTarget.setPointerCapture?.(event.pointerId);
       if (touches.current.size >= 2) {
         event.preventDefault();
-        // A stroke the first finger began is no stroke.
-        if (active.current !== null) stopDrawing();
+        // A stroke (or a move) the first finger began is none.
+        if (active.current !== null || drag.current) stopDrawing();
         if (touches.current.size === 2) startPinch();
         return;
       }
-      // Pen-only: a finger pans (and taps text in place).
+      // Pen-only: a finger pans (and taps text in place, or a marking).
       if (!drawsWith(event, penOnly.current)) {
         event.preventDefault();
-        gesture.current = { kind: "pan", id: event.pointerId, from: local(event.clientX, event.clientY), view: viewRef.current, moved: false };
+        const onImage = event.target === canvas.current;
+        gesture.current = { kind: "pan", id: event.pointerId, from: local(event.clientX, event.clientY), view: viewRef.current, moved: false, onImage };
         return;
       }
     }
     if (event.target !== canvas.current) return;
     if (active.current !== null && active.current !== event.pointerId) return;
+    if (drag.current) return;
     event.preventDefault();
     const p = point(event);
     if (tool === "eraser" || isEraser(event)) {
+      commitText();
+      setSelected(null);
       event.currentTarget.setPointerCapture?.(event.pointerId);
       active.current = event.pointerId;
       activePen.current = event.pointerType === "pen";
       erasing.current = true;
+      eraseBefore.current = shapes;
       erase([p]);
       return;
     }
-    if (tool === "text") return placeText(event);
+    if (tool === "select" || tool === "text") {
+      // A click or tap while typing first ends the text (an edited one
+      // may go when emptied: nothing else happens then).
+      if (typingRef.current) {
+        const wasEdit = typingRef.current.index !== null;
+        commitText();
+        if (wasEdit) return;
+      }
+      const index = pickAt(p, event.pointerType);
+      if (picks(index)) {
+        setSelected(index);
+        event.currentTarget.setPointerCapture?.(event.pointerId);
+        beginDrag("move", index!, event, false);
+        return;
+      }
+      setSelected(null);
+      if (tool === "text") return placeText(event);
+      // The select tool on the image itself: the mouse or pen pans it.
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      gesture.current = { kind: "pan", id: event.pointerId, from: local(event.clientX, event.clientY), view: viewRef.current, moved: false };
+      return;
+    }
+    setSelected(null);
     event.currentTarget.setPointerCapture?.(event.pointerId);
     active.current = event.pointerId;
     activePen.current = event.pointerType === "pen";
@@ -373,22 +619,29 @@ export function ImageAnnotator({
   function onMove(event: React.PointerEvent<HTMLDivElement>) {
     notePenActivity(event);
     if (!canvas.current) return;
+    const g = gesture.current;
     if (touches.current.has(event.pointerId)) {
-      const now = local(event.clientX, event.clientY);
-      touches.current.set(event.pointerId, now);
-      const g = gesture.current;
+      touches.current.set(event.pointerId, local(event.clientX, event.clientY));
       if (g?.kind === "pinch") {
         const [a, b] = [...touches.current.values()];
         apply(framePinch(g.start, midpoint(a, b), pinchFactor(g.start.distance, distance(a, b)), MARKUP_ZOOM, size()));
         return;
       }
-      if (g?.kind === "pan") {
-        if (g.id !== event.pointerId) return;
-        const delta = { x: now.x - g.from.x, y: now.y - g.from.y };
-        if (Math.hypot(delta.x, delta.y) > TAP_MOVE) g.moved = true;
-        apply(framePan(g.view, delta, size()));
-        return;
-      }
+    }
+    if (g?.kind === "pan") {
+      if (g.id !== event.pointerId) return;
+      const now = local(event.clientX, event.clientY);
+      const delta = { x: now.x - g.from.x, y: now.y - g.from.y };
+      if (Math.hypot(delta.x, delta.y) > TAP_MOVE) g.moved = true;
+      apply(framePan(g.view, delta, size()));
+      return;
+    }
+    if (moveDrag(event)) return;
+    // The mouse over a marking it can pick: the move cursor.
+    if (event.pointerType === "mouse" && !event.buttons && active.current === null) {
+      const over = (tool === "select" || tool === "text") && event.target === canvas.current && picks(pickAt(point(event), "mouse"));
+      if (over) canvas.current.dataset.over = "";
+      else delete canvas.current.dataset.over;
     }
     if (active.current === null || active.current !== event.pointerId) return;
     const all = () => samples(event).map((s): Point => toImage(s.clientX, s.clientY));
@@ -402,28 +655,35 @@ export function ImageAnnotator({
   }
   function onUp(event: React.PointerEvent<HTMLDivElement>) {
     notePenActivity(event);
-    if (touches.current.delete(event.pointerId)) {
-      const g = gesture.current;
-      if (g?.kind === "pinch") {
-        if (touches.current.size >= 2) return startPinch();
-        // Hardly zoomed is not zoomed; a finger left on the screen pans on.
-        const settled = settleView(viewRef.current, MARKUP_ZOOM);
-        apply(settled);
-        const [rest] = [...touches.current.entries()];
-        gesture.current = rest ? { kind: "pan", id: rest[0], from: rest[1], view: settled, moved: true } : null;
-        return;
-      }
-      if (g?.kind === "pan") {
-        if (g.id !== event.pointerId) return;
-        gesture.current = null;
-        if (!g.moved && event.type === "pointerup" && tool === "text" && event.target === canvas.current) placeText(event);
-        return;
-      }
+    const g = gesture.current;
+    if (touches.current.delete(event.pointerId) && g?.kind === "pinch") {
+      if (touches.current.size >= 2) return startPinch();
+      // Hardly zoomed is not zoomed; a finger left on the screen pans on.
+      const settled = settleView(viewRef.current, MARKUP_ZOOM);
+      apply(settled);
+      const [rest] = [...touches.current.entries()];
+      gesture.current = rest ? { kind: "pan", id: rest[0], from: rest[1], view: settled, moved: true } : null;
+      return;
+    }
+    if (g?.kind === "pan") {
+      if (g.id !== event.pointerId) return;
+      gesture.current = null;
+      if (!g.moved && event.type === "pointerup" && g.onImage && event.pointerType === "touch") fingerTap(event);
+      return;
+    }
+    const d = endDrag(event, event.type === "pointercancel");
+    if (d) {
+      if (!d.moved && !d.handle && event.type === "pointerup") tapMark(d.index);
+      return;
     }
     if (active.current === null || active.current !== event.pointerId) return;
     active.current = null;
     activePen.current = false;
-    erasing.current = false;
+    if (erasing.current) {
+      erasing.current = false;
+      endErase();
+      return;
+    }
     const draft = draftRef.current;
     if (!draft) return;
     const tiny =
@@ -431,6 +691,39 @@ export function ImageAnnotator({
       Math.hypot(draft.to[0] - draft.from[0], draft.to[1] - draft.from[1]) < 3;
     if (!tiny) add(draft);
     setDraft(null);
+  }
+  // The handles of the frame: any pointer (a finger too, with pen-only
+  // drawing) drags them; focused, the arrow keys move or resize.
+  function handleDown(kind: Drag["kind"], event: React.PointerEvent<HTMLButtonElement>) {
+    event.stopPropagation();
+    if (current === null || drag.current || (event.pointerType === "mouse" && event.button !== 0)) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    beginDrag(kind, current, event, true);
+  }
+  const handleEvents = (kind: Drag["kind"]) => ({
+    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => handleDown(kind, event),
+    onPointerMove: (event: React.PointerEvent<HTMLButtonElement>) => {
+      if (drag.current?.pointer !== event.pointerId) return;
+      event.stopPropagation();
+      moveDrag(event);
+    },
+    onPointerUp: (event: React.PointerEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      endDrag(event);
+    },
+    onPointerCancel: (event: React.PointerEvent<HTMLButtonElement>) => {
+      event.stopPropagation();
+      endDrag(event, true);
+    },
+  });
+  // The corner handle with the arrow keys: right and down larger.
+  function resizeKey(event: React.KeyboardEvent<HTMLButtonElement>) {
+    const by = arrow(event);
+    if (!by || event.metaKey || event.ctrlKey || event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    changeSelected((shape) => resizedShape(shape, shapeBounds(shape, unit, measure), by.dx, by.dy, unit), true);
   }
   // Zooming with the wheel, a trackpad and Safari's gesture events.
   useEffect(() => {
@@ -480,6 +773,12 @@ export function ImageAnnotator({
     const onTouchMove = (event: TouchEvent) => {
       if ((event.touches.length > 1 || penOnCanvas(event)) && event.cancelable) event.preventDefault();
     };
+    // A finger lifted from the image: no click and no focus change after it,
+    // which took the focus from the text field a tap had just opened (a new
+    // text, or one edited again by a double-tap).
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.cancelable && event.target === canvas.current) event.preventDefault();
+    };
     const options = { passive: false } as const;
     box.addEventListener("wheel", onWheel, options);
     box.addEventListener("gesturestart", onGestureStart, options);
@@ -487,7 +786,9 @@ export function ImageAnnotator({
     box.addEventListener("gestureend", onGestureEnd, options);
     box.addEventListener("touchstart", onTouchStart, options);
     box.addEventListener("touchmove", onTouchMove, options);
+    box.addEventListener("touchend", onTouchEnd, options);
     return () => {
+      box.removeEventListener("touchend", onTouchEnd);
       box.removeEventListener("touchstart", onTouchStart);
       box.removeEventListener("wheel", onWheel);
       box.removeEventListener("gesturestart", onGestureStart);
@@ -499,30 +800,50 @@ export function ImageAnnotator({
   const zoomBy = (direction: 1 | -1) => apply(stepView(viewRef.current, direction, size()));
   const fitView = () => apply(clampView(FRAME_VIEW, size()));
   function undo() {
-    setShapes((list) => {
-      if (!list.length) return list;
-      setUndone((u) => [...u, list[list.length - 1]]);
-      return list.slice(0, -1);
-    });
+    setSelected(null);
+    setHistory(undoChange);
   }
   function redo() {
-    setUndone((u) => {
-      if (!u.length) return u;
-      setShapes((list) => [...list, u[u.length - 1]]);
-      return u.slice(0, -1);
-    });
+    setSelected(null);
+    setHistory(redoChange);
+  }
+  function clearAll() {
+    setSelected(null);
+    setHistory((h) => recordChange(h, []));
   }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (typing) return;
+      if (typingRef.current) return;
       if ((event.metaKey || event.ctrlKey) && shortcutLetter(event) === "z") {
         event.preventDefault();
         if (event.shiftKey) redo();
         else undo();
         return;
       }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as Element | null;
       // + / − / 0: zoom in, out and fit (not while typing in a field).
-      if (event.metaKey || event.ctrlKey || event.altKey || (event.target as Element | null)?.closest?.("input, textarea, [contenteditable=true]")) return;
+      if (target?.closest?.("input, textarea, [contenteditable=true]")) return;
+      // The selected marking: the arrow keys move it, Delete removes it
+      // (not while a tool button or the dialog's buttons have the focus).
+      if (current !== null && !target?.closest?.(".annotator-tools, .modal-actions")) {
+        const by = arrow(event);
+        if (by) {
+          event.preventDefault();
+          changeSelected((shape) => movedShape(shape, by.dx, by.dy), true);
+          return;
+        }
+        if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          const index = current;
+          const focusHere = !!target?.closest?.(".annotator-canvas");
+          removeSelected();
+          // From a marking or a handle: the focus stays among the markings.
+          if (focusHere)
+            setTimeout(() => (markButtons.current.get(index) ?? markButtons.current.get(index - 1))?.focus({ preventScroll: true }), 0);
+          return;
+        }
+      }
       if (event.key === "+" || event.key === "=") zoomBy(1);
       else if (event.key === "-" || event.key === "−") zoomBy(-1);
       else if (event.key === "0") fitView();
@@ -532,6 +853,22 @@ export function ImageAnnotator({
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
+  // Esc lets go of the text being typed, then of the selected marking; only
+  // then it closes the dialog.
+  function escape(event: KeyboardEvent) {
+    if (typingRef.current) {
+      event.preventDefault();
+      cancelText();
+      return;
+    }
+    if (current === null) return;
+    event.preventDefault();
+    const index = current;
+    // A handle with the focus goes with the frame: the marking keeps it.
+    const focusHere = !!document.activeElement?.closest(".annotator-handle");
+    setSelected(null);
+    if (focusHere) markButtons.current.get(index)?.focus({ preventScroll: true });
+  }
 
   async function save() {
     const img = image.current;
@@ -559,12 +896,31 @@ export function ImageAnnotator({
 
   // A single key in a title, where keyboard hints are shown.
   const plainKey = (key: string) => (keyHints.visible ? ` (${key})` : "");
-  // Where the text being typed sits on the canvas (it follows the view).
-  const textAt = ([x, y]: Point) => {
-    const at = imageToScreen(view, layout.fit, { x, y });
-    return { left: at.x, top: at.y };
+  const scale = pixelScale(view, layout.fit);
+  // Where the text being typed sits on the canvas (it follows the view), in
+  // the size it is drawn in.
+  const typingShape = typing?.index !== null && typing?.index !== undefined ? shapes[typing.index] : null;
+  const typingLook =
+    typingShape?.type === "text" ? { color: typingShape.color, size: textSize(typingShape, unit) } : { color, size: textSize({ type: "text", color, width, at: [0, 0], text: "" }, unit) };
+  const textStyle = (at: Point): React.CSSProperties => {
+    const p = imageToScreen(view, layout.fit, { x: at[0], y: at[1] });
+    const fontSize = Math.max(8, typingLook.size * scale);
+    // The field's border and padding lie around the text, which stays where it is drawn.
+    return { left: p.x - 7, top: p.y - 3 - (fontSize * (TEXT_LINE - 1)) / 2, fontSize, lineHeight: TEXT_LINE, color: typingLook.color };
   };
+  // A box of the image on the canvas, kept within it (nothing sticks out of
+  // the zoomed image into the dialog).
+  const within = (b: { left: number; top: number; width: number; height: number }) => {
+    const left = Math.max(0, Math.min(layout.width, b.left)),
+      top = Math.max(0, Math.min(layout.height, b.top));
+    const right = Math.max(left, Math.min(layout.width, b.left + b.width)),
+      bottom = Math.max(top, Math.min(layout.height, b.top + b.height));
+    return { left, top, width: right - left, height: bottom - top };
+  };
+  const clampX = (x: number, margin: number) => Math.max(margin, Math.min(layout.width - margin, x));
+  const clampY = (y: number, margin: number) => Math.max(margin, Math.min(layout.height - margin, y));
   const tools: [Tool, string, React.ReactNode][] = [
+    ["select", t("Auswählen", "Select"), <Cursor key="s" size={18} />],
     ["pen", t("Stift", "Pen"), <PencilSimple key="p" size={18} />],
     ["marker", t("Textmarker", "Highlighter"), <HighlighterCircle key="m" size={18} />],
     ["arrow", t("Pfeil", "Arrow"), <ArrowUpRight key="a" size={18} />],
@@ -573,8 +929,69 @@ export function ImageAnnotator({
     ["text", t("Text", "Text"), <TextT key="t" size={18} />],
     ["eraser", t("Radierer", "Eraser"), <Eraser key="x" size={18} />],
   ];
+  const kindName = (shape: Shape) =>
+    shape.type === "text" ? t(`Text „${shape.text}“`, `Text “${shape.text}”`) : (tools.find(([id]) => id === shape.type)?.[1] ?? shape.type);
+  // The frame of the selected marking and its handles.
+  function frame(index: number) {
+    const shape = shapes[index];
+    const box = shapeBounds(shape, unit, measure);
+    const on = boxOnScreen(view, layout.fit, box);
+    const pad = halfLine(shape, unit) * scale + 4;
+    const w = Math.max(FRAME_MIN, on.width + pad * 2),
+      h = Math.max(FRAME_MIN, on.height + pad * 2);
+    const outline = { left: on.left + on.width / 2 - w / 2, top: on.top + on.height / 2 - h / 2, width: w, height: h };
+    const right = outline.left + outline.width,
+      bottom = outline.top + outline.height;
+    // The move handle sits left of the frame – right of it where the image
+    // leaves no room on the left (it would cover a small marking there).
+    const moveRight = outline.left < MOVE_ROOM && right + MOVE_ROOM <= layout.width;
+    return (
+      <>
+        <div className="annotator-frame" aria-hidden="true" style={within(outline)} />
+        <button
+          type="button"
+          className="annotator-handle annotator-handle-move"
+          aria-label={t("Markierung verschieben (Pfeiltasten)", "Move marking (arrow keys)")}
+          title={t("Verschieben", "Move")}
+          data-side={moveRight ? "right" : undefined}
+          style={{ left: moveRight ? clampX(right, 16) : clampX(outline.left, MOVE_ROOM), top: clampY(outline.top + outline.height / 2, 16) }}
+          {...handleEvents("move")}
+        >
+          <ArrowsOutCardinal size={16} weight="bold" aria-hidden="true" />
+        </button>
+        {resizable(shape) && (
+          <button
+            type="button"
+            className="annotator-handle annotator-handle-size"
+            aria-label={shape.type === "text" ? t("Textgröße ändern (Pfeiltasten)", "Resize text (arrow keys)") : t("Größe ändern (Pfeiltasten)", "Resize (arrow keys)")}
+            title={t("Größe ändern", "Resize")}
+            style={{ left: clampX(right, 16), top: clampY(bottom, 16) }}
+            onKeyDown={resizeKey}
+            {...handleEvents("size")}
+          >
+            <ArrowsOutSimple size={14} weight="bold" aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          className="annotator-handle annotator-handle-delete"
+          aria-label={t("Markierung löschen", "Delete marking")}
+          title={t("Löschen", "Delete") + keyHints.suffix("Delete")}
+          style={{ left: clampX(right, 16), top: clampY(outline.top, 16) }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            removeSelected();
+            // From the keyboard: the focus stays among the markings.
+            if (event.detail === 0) setTimeout(() => (markButtons.current.get(index) ?? markButtons.current.get(index - 1))?.focus({ preventScroll: true }), 0);
+          }}
+        >
+          <X size={14} weight="bold" aria-hidden="true" />
+        </button>
+      </>
+    );
+  }
   return (
-    <Modal open wide title={t("Bild markieren", "Mark up image")} onClose={onClose}>
+    <Modal open wide title={t("Bild markieren", "Mark up image")} onClose={onClose} onEscapeKeyDown={escape}>
       <div className="annotator">
         <div className="annotator-tools" role="toolbar" aria-label={t("Werkzeuge", "Tools")}>
           <div role="radiogroup" aria-label={t("Werkzeug", "Tool")}>
@@ -603,7 +1020,7 @@ export function ImageAnnotator({
                 aria-label={t(`Farbe ${c}`, `Colour ${c}`)}
                 className={`annotator-color${color === c ? " active" : ""}`}
                 style={{ "--swatch": c } as React.CSSProperties}
-                onClick={() => setColor(c)}
+                onClick={() => pickColor(c)}
               />
             ))}
           </div>
@@ -616,17 +1033,17 @@ export function ImageAnnotator({
                 aria-checked={width === w}
                 aria-label={t(`Strichstärke ${w}`, `Line width ${w}`)}
                 className={width === w ? "active" : ""}
-                onClick={() => setWidth(w)}
+                onClick={() => pickWidth(w)}
               >
                 <span className="annotator-width" style={{ height: w * 2 + 1 }} />
               </button>
             ))}
           </div>
           <div>
-            <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} disabled={!shapes.length} onClick={undo}>
+            <button type="button" aria-label={t("Rückgängig", "Undo")} title={t("Rückgängig", "Undo") + keyHints.suffix("Mod+Z")} disabled={!canUndo(history)} onClick={undo}>
               <ArrowArcLeft size={18} />
             </button>
-            <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} disabled={!undone.length} onClick={redo}>
+            <button type="button" aria-label={t("Wiederholen", "Redo")} title={t("Wiederholen", "Redo") + keyHints.suffix("Mod+Shift+Z")} disabled={!history.future.length} onClick={redo}>
               <ArrowArcRight size={18} />
             </button>
             <button
@@ -634,10 +1051,7 @@ export function ImageAnnotator({
               aria-label={t("Alle Markierungen entfernen", "Remove all markings")}
               title={t("Alle Markierungen entfernen", "Remove all markings")}
               disabled={!shapes.length}
-              onClick={() => {
-                setUndone([...shapes].reverse());
-                setShapes([]);
-              }}
+              onClick={clearAll}
             >
               <Trash size={18} />
             </button>
@@ -688,27 +1102,60 @@ export function ImageAnnotator({
                 data-tool={tool}
                 data-zoomed={view.scale > 1 ? "" : undefined}
               />
+              {/* Each marking: a button over it for the keyboard (Tab goes
+                  from one to the next, focus selects it); the pointer picks
+                  markings on the canvas. */}
+              {layout.width > 0 &&
+                shapes.map((shape, i) =>
+                  i === editing ? null : (
+                    <Fragment key={i}>
+                      <button
+                        type="button"
+                        ref={(el) => {
+                          if (el) markButtons.current.set(i, el);
+                          else markButtons.current.delete(i);
+                        }}
+                        className="annotator-mark"
+                        aria-label={t(`${kindName(shape)} (Markierung ${i + 1} von ${shapes.length})`, `${kindName(shape)} (marking ${i + 1} of ${shapes.length})`)}
+                        aria-pressed={current === i}
+                        aria-describedby={keysHint}
+                        style={within(boxOnScreen(view, layout.fit, shapeBounds(shape, unit, measure)))}
+                        onFocus={() => {
+                          if (current !== i) setSelected(i);
+                        }}
+                        onClick={() => {
+                          setSelected(i);
+                          if (shape.type === "text") editText(i);
+                        }}
+                      />
+                      {current === i && frame(i)}
+                    </Fragment>
+                  ),
+                )}
               {typing && (
                 <input
                   autoFocus
                   className="annotator-text"
+                  data-light={typingLook.color === "#ffffff" ? "" : undefined}
                   aria-label={t("Text auf dem Bild", "Text on the image")}
-                  style={{ ...textAt(typing.at), color }}
+                  style={textStyle(typing.at)}
                   value={typing.text}
                   maxLength={200}
                   onChange={(e) => setTyping({ ...typing, text: e.target.value })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") commitText();
-                    if (e.key === "Escape") {
-                      e.stopPropagation();
-                      setTyping(null);
-                    }
+                    if (e.key === "Enter") commitText(true);
                   }}
-                  onBlur={commitText}
+                  onBlur={() => commitText()}
                 />
               )}
             </div>
           )}
+          <p id={keysHint} className="sr-only">
+            {t(
+              "Pfeiltasten verschieben, Umschalt für größere Schritte, Entf löscht, Eingabe bearbeitet einen Text, Esc hebt die Auswahl auf.",
+              "Arrow keys move, Shift for bigger steps, Delete removes, Enter edits a text, Esc deselects.",
+            )}
+          </p>
         </div>
         {error && (
           <p role="alert" className="field-error">
