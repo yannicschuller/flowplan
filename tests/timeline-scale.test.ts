@@ -19,6 +19,8 @@ import {
   LAST_END,
   MAX_WINDOW_DAYS,
   readScrollDay,
+  scheduleSlot,
+  scheduleSpan,
   scaleOf,
   scrollFor,
   settleDayWidth,
@@ -275,4 +277,32 @@ test("milestones: one-day records or marked ones, a diamond on its day", () => {
   assert.equal(milestoneBox(-1, period), null);
   assert.ok(timelineSchema.safeParse({ scale: "month", showWeekends: true, milestoneField: "done", labelFields: ["no", "owner"] }).success);
   assert.ok(!timelineSchema.safeParse({ scale: "month", showWeekends: true, labelFields: ["a", "b", "c", "d", "e"] }).success);
+});
+
+test("scheduling by pointer snaps to the grid's unit (#869)", () => {
+  const d = (key: string) => keyDay(key)!;
+  // Day, week, two-week and month scales: one day.
+  for (const width of [120, 80, 48, 32, 24]) assert.deepEqual(scheduleSlot(d("2026-12-09") + 0.7, width), { start: d("2026-12-09"), end: d("2026-12-09") });
+  // Quarter scale: the ISO week (Monday to Sunday).
+  assert.deepEqual(scheduleSlot(d("2026-12-09"), 14), { start: d("2026-12-07"), end: d("2026-12-13") });
+  // Year scale: the month; five years: the quarter.
+  assert.deepEqual(scheduleSlot(d("2026-02-14"), 5), { start: d("2026-02-01"), end: d("2026-02-28") });
+  assert.deepEqual(scheduleSlot(d("2026-05-14"), 0.6), { start: d("2026-04-01"), end: d("2026-06-30") });
+  // Never outside the supported days.
+  assert.deepEqual(scheduleSlot(FIRST_DAY - 40, 32), { start: FIRST_DAY, end: FIRST_DAY });
+  assert.equal(scheduleSlot(LAST_END + 40, 5).end, LAST_END - 1);
+});
+
+test("a drawn period runs from slot to slot, either way (#869)", () => {
+  const d = (key: string) => keyDay(key)!;
+  // A drop or a click: one slot.
+  assert.deepEqual(scheduleSpan(d("2026-12-09"), d("2026-12-09"), 32, true), { start: d("2026-12-09"), end: d("2026-12-09") });
+  // Drawn to the right or to the left: the same period.
+  assert.deepEqual(scheduleSpan(d("2026-12-09"), d("2026-12-12"), 32, true), { start: d("2026-12-09"), end: d("2026-12-12") });
+  assert.deepEqual(scheduleSpan(d("2026-12-12"), d("2026-12-09"), 32, true), { start: d("2026-12-09"), end: d("2026-12-12") });
+  // Whole weeks at the quarter scale.
+  assert.deepEqual(scheduleSpan(d("2026-12-09"), d("2026-12-16"), 14, true), { start: d("2026-12-07"), end: d("2026-12-20") });
+  // Without an end property only the start: the slot under the pointer.
+  assert.deepEqual(scheduleSpan(d("2026-12-09"), d("2026-12-12"), 32, false), { start: d("2026-12-12"), end: d("2026-12-12") });
+  assert.deepEqual(scheduleSpan(d("2026-12-09"), d("2026-12-16"), 14, false), { start: d("2026-12-14"), end: d("2026-12-14") });
 });

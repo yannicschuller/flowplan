@@ -5109,6 +5109,7 @@ function DatabaseViewBody({
           editable={editable}
           viewEditable={viewEditable}
           selectedId={dockedId}
+          readOnlyFields={data.readOnlyFields}
           onOpen={setRowId}
           onView={updateView}
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}

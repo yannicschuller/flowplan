@@ -55,6 +55,13 @@
       "issues": [
         868
       ]
+    },
+    {
+      "de": "Timeline: Einträge ohne Datum planst du jetzt mit der Maus – zieh den Titel links auf den gewünschten Tag oder zieh den Zeitraum in seiner leeren Zeile auf; ein Klick dort setzt einen Tag. Ein Vorschaubalken zeigt, wo er landet. Auf Telefonen bleibt der Dialog.",
+      "en": "Timeline: schedule records without dates with the mouse – drag the title on the left onto the day you want, or draw the period in its empty row; a click there sets one day. A ghost bar shows where it lands. Phones keep the dialog.",
+      "issues": [
+        869
+      ]
     }
   ],
   "fixes": [

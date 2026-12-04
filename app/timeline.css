@@ -379,6 +379,51 @@
   margin-right: 8px;
 }
 
+/* ---- scheduling a record without a period by pointer (#869) ---- */
+/* Its title in the outline is dragged onto the timeline; its empty lane
+   takes a press-drag or a click (components/database-timeline.tsx). */
+.timeline-name.is-placeable {
+  cursor: grab;
+  user-select: none;
+}
+.timeline-grid .timeline-lane.is-open {
+  pointer-events: auto;
+  cursor: cell;
+}
+/* The ghost bar where the record would land, snapped to the grid. */
+.timeline-ghost {
+  position: absolute;
+  top: 10px;
+  height: 28px;
+  min-width: 6px;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+  border: 2px dashed var(--blue);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--blue) 18%, transparent);
+  box-sizing: border-box;
+  z-index: 1;
+}
+.timeline-grid .timeline-lane > .timeline-ghost {
+  pointer-events: none;
+}
+/* Only the slot a click would set, under a hovering mouse. */
+.timeline-ghost.is-hint {
+  border-width: 1px;
+  background: color-mix(in srgb, var(--blue) 8%, transparent);
+}
+.timeline-ghost-text {
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px var(--bg),
+    0 0 4px var(--bg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .timeline-dependencies > path {
     transition: none;
