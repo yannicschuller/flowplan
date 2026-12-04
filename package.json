@@ -79,7 +79,7 @@
     "@typst-wasm/fonts": "^1.0.0",
     "@xyflow/react": "^12.12.1",
     "aws4fetch": "^1.0.20",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.1",
     "dxf-parser": "^1.1.2",
     "emojibase-data": "^18.0.0",
     "happy-dom": "^21.0.4",

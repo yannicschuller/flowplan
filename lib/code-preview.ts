@@ -81,7 +81,8 @@ async function inertHtml(html: string) {
     // Forms, media and pictures keep their place (without addresses), as
     // they show in the frame.
     FORBID_TAGS: ["link", "meta", "base", "iframe", "frame", "object", "embed"],
-  });
+    // DOMPurify 3.5 types the result as possibly null: nothing to show then.
+  }) ?? document.createDocumentFragment();
   for (const element of fragment.querySelectorAll("*")) {
     for (const name of REMOTE_ATTRIBUTES) {
       const value = element.getAttribute(name);
