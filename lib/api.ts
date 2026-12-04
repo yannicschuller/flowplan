@@ -1,3 +1,4 @@
+import { MAX_PROPERTIES } from "./page-properties";
 import { fillPagePlaceholders } from "./page-placeholders";
 import { withReadMemo } from "./read-memo";
 import { duplicateNewOptions } from "./option-search";
@@ -255,6 +256,7 @@ import {
   managePageTemplate,
   copyPageTemplate,
   pageTemplateDependencies,
+  pageTemplateProperties,
   requireTemplateScope,
   spaceRefsMessage,
   stripSpaceRefs,
@@ -1904,6 +1906,14 @@ async function runCommand(
         const savedTemplate = b.templateId
           ? (await requireTemplate(user, b.templateId, wid()))
           : undefined;
+        // The new page's property values, by property id or name (#653).
+        const initialValues =
+          b.properties === undefined || b.properties === null
+            ? undefined
+            : z
+                .record(z.string().max(200), z.unknown())
+                .refine((values) => Object.keys(values).length <= MAX_PROPERTIES, "Zu viele Eigenschaften.")
+                .parse(b.properties);
         const kind =
           savedTemplate?.kind ||
           z
@@ -1961,6 +1971,15 @@ async function runCommand(
             // Tags and definitions of the template's space (#136).
             parseMetaPlan(b.meta),
           );
+        // Values typed in the "New page" dialog (#653): over the template's,
+        // before its placeholders are filled, checked like page.properties
+        // – with the same rights on the new page. All in this command's
+        // transaction: a refused value creates nothing.
+        if (initialValues && Object.keys(initialValues).length) {
+          const page = await requirePage(user, created, true);
+          if (await isEncryptedPage(page)) throw new HttpError(409, "Seiten verschlüsselter Bereiche haben keine Tags und Eigenschaften.");
+          await setPageValues(page, initialValues);
+        }
         // Placeholders of a document template, filled once from the new
         // page's title and properties (#653), in the creator's time zone.
         if (savedTemplate?.kind === "document")
@@ -4539,6 +4558,10 @@ async function runCommand(
       case "template.dependencies":
         result = await pageTemplateDependencies(user, b);
         break;
+      // The properties the "New page" dialog offers for a template (#653).
+      case "template.properties":
+        result = await pageTemplateProperties(user, b);
+        break;
       case "template.purge":
         result = await purgeTemplate(user, b);
         break;
@@ -4837,6 +4860,8 @@ async function runCommand(
         "group.delete",
         "group.usage",
         "space.access",
+        // Only reads what a template would bring (#653).
+        "template.properties",
         // Written once per import (lib/settings-file.ts); a dry run changes nothing.
         "admin.settingsImport",
         "document.sync",
@@ -5132,6 +5157,7 @@ import {
   memberByName,
   pageMetaFor,
   pagePropertiesCommand,
+  setPageValues,
   portableMeta,
   workspaceTaxonomy,
 } from "./page-properties-server";

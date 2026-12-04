@@ -1862,6 +1862,36 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // A saved template with page properties (#653): "Property values", an
+    // input per property with the template's value. Nothing is made.
+    id: "new-page-template-values",
+    group: "Dialogs",
+    title: "New page: a template's property values",
+    steps: async (page, ctx) => {
+      // Shared by the variants: whoever comes second finds them there.
+      const properties: [string, string, string[]?][] = [
+        ["Client", "text"],
+        ["Deal size", "number"],
+        ["Stage", "select", ["Lead", "Proposal", "Won"]],
+        ["Kickoff date", "date"],
+        ["Signed", "checkbox"],
+        ["Website", "url"],
+      ];
+      for (const [name, type, options] of properties)
+        await ctx.command({ action: "property.save", workspaceId: ctx.ids.workspaceId, name, type, ...(options ? { options } : {}) }).catch(() => undefined);
+      const source = await ctx.fixture({ title: "Kickoff {{Client}}", html: "<h1>Kickoff with {{Client}}</h1><p>Deal size {{Deal size}}, stage {{Stage}}.</p>" });
+      await ctx.command({
+        action: "page.properties",
+        pageId: source,
+        values: { Client: "ACME", "Deal size": 1500, Stage: "Lead", "Kickoff date": "2026-05-04", Signed: true, Website: "https://acme.example" },
+      });
+      const template = await ctx.command({ action: "template.save", pageId: source, name: `Customer kickoff ${ctx.variant.id}` });
+      await ctx.open(`/?useTemplate=${template.id}#home`);
+      await waitDialog(page, "New page");
+      await page.locator(".np-props .np-prop").first().waitFor();
+    },
+  },
+  {
     // "Upload file…" with the kind Database (#779): a workbook with several
     // sheets asks which one becomes the database. Nothing is made.
     id: "new-page-sheet-database",

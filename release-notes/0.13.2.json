@@ -62,6 +62,13 @@
       "issues": [
         869
       ]
+    },
+    {
+      "de": "Vorlagen mit Eigenschaften: Wählst du bei „Neue Seite“ eine eigene Vorlage, listet „Eigenschaftswerte“ ihre Eigenschaften mit dem Wert der Vorlage. Was du dort einträgst, bekommt die neue Seite – und ihre Platzhalter wie {{Kunde}} füllen sich damit.",
+      "en": "Templates with properties: choose one of your templates under “New page” and “Property values” lists its properties with the template’s values. What you enter there goes to the new page – and fills its placeholders such as {{Customer}}.",
+      "issues": [
+        653
+      ]
     }
   ],
   "fixes": [

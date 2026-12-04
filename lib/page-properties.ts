@@ -51,6 +51,18 @@ export type PagePropertyDef = { id: string; name: string; type: PagePropertyType
 export type PageInfo = { createdAt: string | null; createdBy: string | null; updatedAt: string | null; updatedBy: string | null };
 // What a page carries (in pageData as `properties`).
 export type PageMeta = { tags: string[]; values: Record<string, unknown>; info: PageInfo };
+// One property a saved template brings, as the "New page" dialog offers it
+// (#653, "template.properties"): `key` is what page.create's `properties`
+// takes – the property's id where the space has it, else the name of the
+// copy the template creates there – and `value` the template's.
+export type TemplatePropertyField = {
+  key: string;
+  id: string | null;
+  name: string;
+  type: PagePropertyType;
+  options: string[];
+  value: unknown;
+};
 // Definitions and the tags of the pages one sees (in the bootstrap).
 export type WorkspaceTaxonomy = {
   tags: PageTag[];

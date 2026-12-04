@@ -114,6 +114,87 @@
   margin-top: 12px;
 }
 
+/* "Eigenschaftswerte" (#653): a saved template's page properties, each
+   with its editor – the name on the start side, the input beside it. More
+   than about eight scroll inside the section; while the on-screen keyboard
+   is open the whole sheet scrolls instead (below), so the field typed in
+   stays above the keyboard and the buttons. */
+.np-props {
+  gap: 8px;
+}
+.np-props-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--secondary);
+}
+.np-props-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 352px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Room for focus rings inside the scrolling box. */
+  margin-inline: -4px;
+  padding: 2px 4px;
+}
+/* Rows keep their height: the list scrolls instead of squeezing them. */
+.np-prop {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: minmax(84px, 34%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 36px;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 400;
+  color: var(--text);
+}
+/* Multi-select options and dates may take more than one line: the name
+   stays on the first. */
+.np-prop[data-type="multiselect"],
+.np-prop[data-type="date"] {
+  align-items: start;
+}
+.np-prop[data-type="multiselect"] .np-prop-name,
+.np-prop[data-type="date"] .np-prop-name {
+  padding-top: 8px;
+}
+.np-prop-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--secondary);
+}
+.np-prop-name > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.np-prop-name svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.np-prop > :not(.np-prop-name) {
+  min-width: 0;
+}
+.np-prop input:not([type="checkbox"]),
+.np-prop .fp-select {
+  width: 100%;
+  padding: 7px 10px;
+  font-size: var(--text-md-plus);
+}
+.np-prop input[type="checkbox"] {
+  justify-self: start;
+}
+.np-prop .multi-options {
+  gap: 4px 12px;
+  padding: 6px 0;
+}
+
 /* Rows: the label on the start side, the control beside it. */
 .np-row,
 .np-kind {
@@ -279,6 +360,45 @@
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
+  }
+  /* Property values (#653): rows a finger can hit (44 px), 16 px text
+     (iOS zooms into smaller fields), at most about half the screen before
+     the section scrolls. */
+  .np-props-list {
+    max-height: min(352px, 42dvh);
+    gap: 4px;
+  }
+  .np-prop {
+    grid-template-columns: minmax(72px, 32%) minmax(0, 1fr);
+    min-height: 44px;
+  }
+  .np-prop input:not([type="checkbox"]),
+  .np-prop .fp-select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .np-prop .multi-options label {
+    min-height: 44px;
+  }
+  /* A date's "remove" and "add time" below its field. */
+  .np-prop .date-clear {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .np-prop[data-type="multiselect"] .np-prop-name,
+  .np-prop[data-type="date"] .np-prop-name {
+    padding-top: 13px;
+  }
+  /* With the keyboard open the sheet's middle scrolls, not the section: a
+     focused field is scrolled into view above the buttons. */
+  html.keyboard-docked .np-props-list {
+    max-height: none;
+    overflow: visible;
+  }
+  html.keyboard-docked .np-prop :is(input, .fp-select) {
+    scroll-margin-block: 12px 84px;
   }
   /* The on-screen keyboard is open (useSoftKeyboard, components/mobile-tab-
      bar.tsx): the sheet ends right at the keyboard and is as high as its

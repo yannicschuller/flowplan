@@ -76,7 +76,7 @@ import type { CollectionDraft } from "./collection-editor";
 import type { CollectionInfo } from "@/lib/collections";
 import { TagOptionsContext } from "./tag-options-context";
 import { DatabaseLabelsContext } from "./database-picker";
-import { contextOf } from "@/lib/page-properties";
+import { contextOf, type TemplatePropertyField } from "@/lib/page-properties";
 import { Tag as TagIcon, type Icon } from "@phosphor-icons/react";
 import { SidebarMore, SidebarToolRow, type SidebarTool } from "./sidebar-tools";
 import { FeedbackSheetPart, feedbackEntries, HelpMenu, openFeedbackEntry } from "./help-menu";
@@ -1132,6 +1132,37 @@ export default function WorkspaceApp({
   // category in the gallery, hidden while there are none (#132).
   const [savedTemplateCount, setSavedTemplateCount] = useState(0);
   const shownCategory = galleryCategory === "mine" && !savedTemplateCount ? "all" : galleryCategory;
+  // The chosen saved template's page properties in the "New page" dialog
+  // (#653), as a page from it in the dialog's space gets them, and the
+  // values typed there (by `key`; only those changed).
+  const [templateFields, setTemplateFields] = useState<TemplatePropertyField[] | null>(null),
+    [templateValues, setTemplateValues] = useState<Record<string, unknown>>({});
+  const templateFieldsSpace = savedTemplate && create ? spaceId : null;
+  const templateFieldsMeta = savedTemplate?.meta && savedTemplate.metaSpace === spaceId ? savedTemplate.meta : undefined;
+  // Pages of encrypted spaces carry no properties.
+  const templateSpaceEncrypted = !!(boot.spaces.find((s) => s.id === templateFieldsSpace) as { encrypted?: number } | undefined)?.encrypted;
+  useEffect(() => {
+    setTemplateFields(null);
+    setTemplateValues({});
+    if (!savedTemplate || !templateFieldsSpace || templateSpaceEncrypted) return;
+    let live = true;
+    api<{ properties: TemplatePropertyField[] }>("/api/command", {
+      action: "template.properties",
+      workspaceId: boot.workspace.id,
+      templateId: savedTemplate.id,
+      spaceId: templateFieldsSpace,
+      ...(templateFieldsMeta ? { meta: templateFieldsMeta } : {}),
+    }).then(
+      (result) => {
+        if (live) setTemplateFields(result.properties);
+      },
+      // Without them the page is made as before: with the template's values.
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [savedTemplate, templateFieldsSpace, templateFieldsMeta, templateSpaceEncrypted, boot.workspace.id]);
   const [versionChanges, setVersionChanges] = useState<{
     id: string;
     label: string;
@@ -7338,6 +7369,16 @@ export default function WorkspaceApp({
           setNewTitle(name);
           setSuggestedTitle(name);
         }}
+        templateValues={
+          savedTemplate && templateFields?.length
+            ? {
+                fields: templateFields,
+                values: templateValues,
+                members: boot.members,
+                onChange: (key, value) => setTemplateValues((values) => ({ ...values, [key]: value })),
+              }
+            : null
+        }
         onTemplates={() => {
           setTemplatesFor({ spaceId, parent });
           setCreate(false);
@@ -7441,6 +7482,9 @@ export default function WorkspaceApp({
                   // Decided for the space the template was chosen for; in
                   // another one the server's default.
                   ...(savedTemplate.meta && savedTemplate.metaSpace === spaceId ? { meta: savedTemplate.meta } : {}),
+                  // The values typed under "Eigenschaftswerte" (#653): over
+                  // the template's, before its placeholders are filled.
+                  ...(templateFields && Object.keys(templateValues).length ? { properties: templateValues } : {}),
                 }
               : { starterTemplate }),
             ...(newKind === "database" && !starterTemplate && !savedTemplate

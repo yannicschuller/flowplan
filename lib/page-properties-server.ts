@@ -425,6 +425,18 @@ export async function setPageValue(pageId: string, propertyId: string, value: un
       JSON.stringify(value),
     );
 }
+// Values by property id or name, of the definitions of the page's context
+// (#136), each checked against its type: page.properties, and the values
+// typed in the "New page" dialog for a template's properties (#653). The
+// caller has checked that the person may edit the page.
+export async function setPageValues(page: Pick<Page, "id" | "workspace_id" | "space_id">, values: Record<string, unknown>) {
+  const defs = await contextProperties(page.workspace_id, page.space_id);
+  for (const [key, value] of Object.entries(values)) {
+    const def = defs.find((d) => d.id === key) ?? defs.find((d) => foldName(d.name) === foldName(key));
+    if (!def) throw new HttpError(400, "Unbekannte Eigenschaft.");
+    await setPageValue(page.id, def.id, await parsePropertyValue(def, value, page.workspace_id));
+  }
+}
 
 // The names of a page's tags, in its order.
 export async function pageTagNames(pageId: string): Promise<string[]> {
@@ -481,15 +493,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
         const removed = new Set(await mapAsync((b.removeTags || []), async (ref) => await findTag(scopeOf(page), ref)));
         if (ids.some((tagId) => removed.has(tagId))) await setPageTags(user, page, ids.filter((tagId) => !removed.has(tagId)));
       }
-      if (b.values) {
-        // The definitions of the page's context (#136).
-        const defs = await contextProperties(page.workspace_id, page.space_id);
-        for (const [key, value] of Object.entries(b.values)) {
-          const def = defs.find((d) => d.id === key) ?? defs.find((d) => foldName(d.name) === foldName(key));
-          if (!def) throw new HttpError(400, "Unbekannte Eigenschaft.");
-          await setPageValue(page.id, def.id, await parsePropertyValue(def, value, page.workspace_id));
-        }
-      }
+      if (b.values) await setPageValues(page, b.values);
       await touch(page.id);
       return await metaAnswer(page.id);
     }

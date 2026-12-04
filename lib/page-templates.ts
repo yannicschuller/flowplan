@@ -7,10 +7,30 @@ import { quotaCheckpoint } from "./instance-ops";
 import { applyAppearance } from "./page-covers";
 import { remapViewReferences } from "./view-references";
 import { instantiateTemplateFiles } from "./template-files";
-import { applyPortableMeta, canManageTaxonomy, contextTags, portableMetaSchema } from "./page-properties-server";
+import {
+  applyPortableMeta,
+  canManageTaxonomy,
+  cleanOptions,
+  contextProperties,
+  contextTags,
+  convertValue,
+  parsePropertyValue,
+  portableMetaSchema,
+} from "./page-properties-server";
 import { canSeeScopedTemplate, createTemplateCopies, parseMetaPlan, resolveTemplatePayload, templateDependencies, type MoveTarget } from "./meta-scope-server";
 import { metaKey, type ForeignMeta, type MetaKind, type MetaPlan } from "./meta-scope";
-import { foldName, isTagField, type PortableMeta } from "./page-properties";
+import {
+  cleanName,
+  foldName,
+  isComputedProperty,
+  isTagField,
+  MAX_OPTIONS,
+  MAX_PROPERTY_NAME,
+  type PagePropertyDef,
+  type PortableMeta,
+  type TemplatePropertyField,
+} from "./page-properties";
+import { isEncryptedPage } from "./e2ee-server";
 import { z } from "zod";
 import { all, one, run, id, nowText, sql } from "./db";
 import { HttpError } from "./auth";
@@ -623,4 +643,51 @@ export async function pageTemplateDependencies(user: Identity, input: Record<str
   // tags of a space they cannot open.
   await requireTemplateSpace(user, workspaceId, spaceId);
   return { items: template.workspace_id === workspaceId ? (await templateDependencies(template, { workspaceId, spaceId })) : [] };
+}
+
+// "template.properties": { workspaceId, templateId, spaceId, meta? } – the
+// page properties a page made from the template in that space gets, in the
+// template's order, with their values: as applyPageTemplate puts them
+// (applyPortableMeta in lib/page-properties-server.ts), only without
+// creating anything. The computed ones (created/edited at/by) are left
+// out. Pages of end-to-end encrypted spaces carry no properties: none.
+export async function pageTemplateProperties(user: Identity, input: Record<string, unknown>): Promise<{ properties: TemplatePropertyField[] }> {
+  const workspaceId = z.string().uuid().parse(input.workspaceId);
+  const template = await requireTemplate(user, input.templateId, workspaceId);
+  const spaceId = z.string().uuid().parse(input.spaceId);
+  await requireTemplateSpace(user, workspaceId, spaceId);
+  if (await isEncryptedPage({ space_id: spaceId })) return { properties: [] };
+  const scope = { workspaceId, spaceId };
+  const resolved = await resolveTemplatePayload(template.payload, await templateDependencies(template, scope), parseMetaPlan(input.meta), scope);
+  const meta = z.object({ meta: portableMetaSchema }).safeParse(JSON.parse(resolved.payload));
+  if (!meta.success) return { properties: [] };
+  const defs = await contextProperties(workspaceId, spaceId);
+  const fields = new Map<string, TemplatePropertyField>();
+  for (const property of meta.data.meta?.properties ?? []) {
+    if (isComputedProperty(property.type)) continue;
+    const name = cleanName(property.name, MAX_PROPERTY_NAME);
+    if (!name) continue;
+    const stored = defs.find((d) => foldName(d.name) === foldName(name));
+    const copy = resolved.createProperties.has(foldName(name));
+    // Neither there nor created for the page: applying leaves it out.
+    if (!stored && !copy) continue;
+    if (stored && isComputedProperty(stored.type)) continue;
+    let def: PagePropertyDef = stored ?? { id: "", name, type: property.type, options: [], position: 0 };
+    // A copy gets the options its value needs.
+    if (copy && ["select", "multiselect"].includes(def.type)) {
+      const wanted = [...(property.options || []), ...(Array.isArray(property.value) ? property.value : [property.value])].filter(
+        (v): v is string => typeof v === "string" && !!v.trim(),
+      );
+      def = { ...def, options: cleanOptions([...def.options, ...wanted].slice(0, MAX_OPTIONS)) };
+    }
+    let value: unknown = null;
+    try {
+      value = await parsePropertyValue(def, convertValue({ ...def, type: property.type }, def, property.value), workspaceId);
+    } catch {
+      // A value that does not fit is left out, as when applying.
+    }
+    const key = stored?.id ?? name;
+    fields.set(key, { key, id: stored?.id ?? null, name: def.name, type: def.type, options: def.options, value });
+  }
+  return { properties: [...fields.values()] };
 }

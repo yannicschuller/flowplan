@@ -181,6 +181,44 @@ async function setup(page: Page, title = `Tabelle ${Date.now()}`) {
   return { doc, db, row };
 }
 
+// A saved page template with seven page properties of different types
+// (#653); `cleanup` removes the properties again.
+async function templateWithProperties(page: Page) {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const stamp = Date.now();
+  const kinds: [string, string, string[]?][] = [
+    ["Kunde", "text"],
+    ["Budget", "number"],
+    ["Phase", "select", ["Anfrage", "Angebot"]],
+    ["Labels", "multiselect", ["A", "B"]],
+    ["Kickoff", "date"],
+    ["Fertig", "checkbox"],
+    ["Person", "person"],
+  ];
+  const ids: string[] = [];
+  const values: Record<string, unknown> = {};
+  for (const [name, type, options] of kinds) {
+    const { id } = await command({ action: "property.save", workspaceId: boot.workspace.id, name: `${name} ${stamp}`, type, ...(options ? { options } : {}) });
+    ids.push(id);
+    values[id] = type === "number" ? 1 : type === "select" ? "Anfrage" : type === "multiselect" ? ["A"] : type === "date" ? "2026-12-01" : type === "checkbox" ? true : type === "person" ? boot.user.id : "ACME";
+  }
+  const source = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Vorlage ${stamp}` });
+  await command({ action: "page.properties", pageId: source.id, values });
+  const template = await command({ action: "template.save", pageId: source.id, name: `Vorlage ${stamp}` });
+  return {
+    id: template.id as string,
+    cleanup: async () => {
+      for (const propertyId of ids) await command({ action: "property.delete", workspaceId: boot.workspace.id, propertyId });
+    },
+  };
+}
+
 const report = (screen: string, small: Small[]) => small.map((s) => `${screen}: ${s.name} ${s.width}×${s.height}`);
 
 // The app's screens one after another; on a phone the navigation drawer as
@@ -227,6 +265,16 @@ async function measureScreens(page: Page, prefix = "") {
     await expect(page.locator(".nav-open .sidebar")).toBeVisible();
     await page.waitForTimeout(300);
     found.push(...report(`${prefix}sidebar`, await smallTargets(page, ".sidebar", dense)));
+
+    // "Neue Seite" with a saved template's property values (#653): a
+    // field of every kind.
+    const template = await templateWithProperties(page);
+    await page.goto(`/?useTemplate=${template.id}#home`);
+    const dialog = page.getByRole("dialog", { name: "Neue Seite" });
+    await expect(dialog.locator(".np-prop")).toHaveCount(7, { timeout: 30_000 });
+    await page.waitForTimeout(300);
+    found.push(...report(`${prefix}new page with property values`, await smallTargets(page, '[role="dialog"]', dense)));
+    await template.cleanup();
   }
   return found;
 }

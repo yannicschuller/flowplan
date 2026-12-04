@@ -5,7 +5,7 @@
 // bottom edge of the dialog – on phones above the on-screen keyboard, the
 // sheet ends at it, as high as its content, and its middle scrolls when the
 // content does not fit (app/new-page-dialog.css).
-import { useEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, type FormEvent, type KeyboardEvent } from "react";
 import {
   FileText,
   FlowArrow,
@@ -29,7 +29,10 @@ import { DatabaseKindPicker, rememberedDatabaseKind, type DatabaseChoice } from 
 import { aiUsable } from "@/lib/ai/client";
 import { moduleShownIn, PAGE_KIND_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
-import type { Bootstrap, PageKind } from "@/lib/types";
+import type { TemplatePropertyField } from "@/lib/page-properties";
+import type { Bootstrap, Field, PageKind, User } from "@/lib/types";
+import { CellInput } from "./cell-input";
+import { TYPE_ICONS } from "./page-properties";
 
 type Choice = PageKind | "template";
 
@@ -64,6 +67,7 @@ export function NewPageDialog({
   template,
   titleFromTemplate,
   onTemplateTitle,
+  templateValues,
   onTemplates,
   databaseChoice,
   onDatabaseChoice,
@@ -94,6 +98,10 @@ export function NewPageDialog({
   titleFromTemplate: boolean;
   // A database template in the kind picker: its name, unless one was typed.
   onTemplateTitle: (name: string) => void;
+  // The chosen saved template's page properties (#653), each with an input
+  // prefilled with the template's value; `values` holds those changed
+  // (by `key`). null: none to show.
+  templateValues?: TemplateValues | null;
   // "Aus Vorlage": the template gallery takes over (#112).
   onTemplates: () => void;
   databaseChoice: DatabaseChoice;
@@ -245,6 +253,7 @@ export function NewPageDialog({
         <p className="np-desc" id="np-desc" aria-live="polite">
           {description}
         </p>
+        {chosen === "template" && templateValues && templateValues.fields.length > 0 && <TemplatePropertyValues {...templateValues} />}
         {database && (
           <div className="np-options">
             {aiDatabase && (
@@ -340,5 +349,67 @@ export function NewPageDialog({
         </div>
       </form>
     </Modal>
+  );
+}
+
+export type TemplateValues = {
+  fields: TemplatePropertyField[];
+  values: Record<string, unknown>;
+  members: User[];
+  onChange: (key: string, value: unknown) => void;
+};
+// "Eigenschaftswerte" (#653): the template's page properties in its order,
+// each with the editor of its type (components/cell-input.tsx, as on the
+// page) and the template's value in it – left alone, the page gets that.
+// What is typed becomes the new page's value, and so what {{Name}} in the
+// template's text turns into. More than about eight scroll inside the
+// section (app/new-page-dialog.css).
+function TemplatePropertyValues({ fields, values, members, onChange }: TemplateValues) {
+  const t = useT();
+  const titleId = useId();
+  return (
+    <section className="np-options np-props" aria-labelledby={titleId}>
+      <h3 className="np-props-title" id={titleId}>
+        {t("Eigenschaftswerte", "Property values")}
+      </h3>
+      <div className="np-props-list">
+        {fields.map((property) => {
+          const field: Field = { id: property.key, name: property.name, type: property.type, options: property.options };
+          const TypeIcon = TYPE_ICONS[property.type];
+          const value = Object.hasOwn(values, property.key) ? values[property.key] : property.value;
+          const input = (
+            <CellInput
+              field={field}
+              value={value ?? (property.type === "multiselect" ? [] : property.type === "checkbox" ? false : "")}
+              members={members}
+              related={{}}
+              commit="change"
+              placeholder={t("Wert eingeben …", "Enter value…")}
+              onChange={(next) => onChange(property.key, next === "" ? null : next)}
+            />
+          );
+          const name = (
+            <span className="np-prop-name">
+              <TypeIcon size={14} aria-hidden="true" />
+              <span>{property.name}</span>
+            </span>
+          );
+          // Several controls (a date with its buttons, the options of a
+          // multi-select) are a group: a <label> would pass a tap on its
+          // name to the first of them.
+          return property.type === "date" || property.type === "multiselect" ? (
+            <div key={property.key} className="np-prop" data-type={property.type} role="group" aria-label={property.name}>
+              {name}
+              {input}
+            </div>
+          ) : (
+            <label key={property.key} className="np-prop" data-type={property.type}>
+              {name}
+              {input}
+            </label>
+          );
+        })}
+      </div>
+    </section>
   );
 }

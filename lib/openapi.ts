@@ -145,7 +145,7 @@ export const commandActionNames = [
   "time.start", "time.stop", "time.add", "time.delete", "ticket.reply",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest",
   "sso.mapping.add", "sso.mapping.delete", "grant.set", "group.create", "group.member", "group.rename", "group.delete", "group.usage", "space.access",
-  "template.save", "template.update", "template.delete", "template.restore", "template.purge", "template.apply", "template.copy", "template.dependencies", "template.draft", "template.draft.discard", "template.content",
+  "template.save", "template.update", "template.delete", "template.restore", "template.purge", "template.apply", "template.copy", "template.dependencies", "template.properties", "template.draft", "template.draft.discard", "template.content",
   "capture.record", "capture.target", "bookmarks.import",
   "calendar.feed", "calendar.feed.revoke", "calendar.caldav", "calendar.caldav.revoke",
   "webhook.delete", "inbound.save", "inbound.rotate", "inbound.delete",
@@ -806,6 +806,12 @@ export const commandActions: ActionDoc[] = [
       templateId: z.string().max(100).optional().describe("A saved page template of the workspace. A document template's placeholders (`{{Title}}`, `{{Today}}`, `{{Now}}`, `{{Creator}}`, `{{Me}}`, `{{Space}}` and `{{Property name}}`) in its title, text and text properties are filled once, from the new page"),
       timeZone: z.string().max(100).optional().describe("IANA time zone: a workflow's schedule, and the day of a template's `{{Today}}` and `{{Now}}` (default UTC)"),
       meta: metaPlanInput.optional().describe("With a template of another space: what to do with its space's tags and properties (see template.dependencies); default `auto`"),
+      properties: z
+        .record(z.string().max(200), z.unknown())
+        .optional()
+        .describe(
+          "Property values of the new page by property ID or name (the `key`s of template.properties), as in page.properties `values`; `null` removes the template's value. Set after the template's values and before its placeholders are filled, so `{{Property name}}` gets these values. Checked like page.properties, with the same rights; a refused value creates nothing. Not for pages of end-to-end encrypted spaces (409). Without it the page keeps the template's values",
+        ),
       starterTemplate: z.string().max(100).optional().describe("A built-in starter template key"),
       pageId: uuid.optional().describe("The new page's id, chosen by the client (pages made offline): a UUID nobody uses yet. Sent again by the same person for the same space, the existing page answers and nothing is created twice"),
       rowIds: z.array(uuid).max(1000).optional().describe("With `starterTemplate` of a database: the ids of its example records, one per record"),
@@ -1114,6 +1120,31 @@ export const commandActions: ActionDoc[] = [
       "The tags and properties of the template's own space (and names the target lacks) when it is used in `spaceId`: each with `sameName` (the same-named one there) and `candidates`. Their ids (`tag:<name>`, `property:<name>`) are the keys of `meta` in page.create, template.apply and template.copy. Empty for templates of the whole workspace or of that space. Changes nothing.",
     input: z.object({ action: z.literal("template.dependencies"), workspaceId: uuid, templateId: uuid, spaceId: uuid }),
     result: z.object({ items: z.array(z.object({}).passthrough()) }),
+  },
+  {
+    action: "template.properties",
+    summary: "The page properties a template brings into a space",
+    description:
+      "The page properties a page created from the template in `spaceId` gets, in the template's order, with the template's values – as the New page dialog offers them. `key` is what page.create's `properties` takes: the property's ID, or for a property the template creates there (`id` null) its name. Read-only properties (created/edited at/by) are left out; empty for end-to-end encrypted spaces. Needs editor rights in the space. Changes nothing.",
+    input: z.object({
+      action: z.literal("template.properties"),
+      workspaceId: uuid,
+      templateId: uuid,
+      spaceId: uuid,
+      meta: metaPlanInput.optional().describe("As in page.create: what to do with the tags and properties of the template's space"),
+    }),
+    result: z.object({
+      properties: z.array(
+        z.object({
+          key: z.string(),
+          id: uuid.nullable(),
+          name: z.string(),
+          type: z.enum(["text", "number", "date", "select", "multiselect", "checkbox", "person", "url", "email", "phone"]),
+          options: z.array(z.string()),
+          value: z.unknown(),
+        }),
+      ),
+    }),
   },
   {
     action: "row.repeat",
