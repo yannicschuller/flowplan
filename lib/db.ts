@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 162;
+export const SCHEMA_VERSION = 163;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1780,6 +1780,10 @@ function migrate(d: DatabaseSync) {
   // Schema 162 – groups that come with an invitation (#861,
   // lib/invite-groups.ts): invite_links.group_ids and invites.group_ids.
   migrateInviteGroups(d);
+  // Schema 163 – every option of a select or multi-select has its colour
+  // (#868, lib/option-colors.ts): the options from before get theirs in
+  // the data step option-colors-163 (lib/data-steps.ts, on both
+  // databases). No table changes; the number marks the stored colours.
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.

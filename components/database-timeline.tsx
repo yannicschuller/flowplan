@@ -48,6 +48,7 @@ import {
 import { anchoredLinks, descendants, groupRange, summaryRanges, timelineOutline, type OutlineLine } from "@/lib/timeline-tree";
 import { barColor, timelineColorField, timelineGroupField, timelineGroups } from "@/lib/timeline-groups";
 import type { Field, Row, View } from "@/lib/types";
+import { tagByName, useTagOptions } from "./tag-options-context";
 import { dragCursor } from "./pointer-drag";
 import { glide, layoutPosition, motionAllowed, prefersReducedMotion, type Point } from "@/lib/motion";
 import { dataRange, keyDay, outsideLabel, RESIZE_MIN_WIDTH, SCALE_DAY_WIDTH, scaleOf, type SavedRange } from "@/lib/timeline-scale";
@@ -221,6 +222,9 @@ export default function DatabaseTimeline({
   const hierarchyField = relations.find((f) => f.id === config.hierarchyField && f.id !== dependencyField?.id),
     groupField = timelineGroupField(fields, view.groupBy),
     colorField = timelineColorField(fields, config.colorField);
+  // A tag-backed property colours its bars like its chips: the tags' colours (#868).
+  const tagOptions = useTagOptions(),
+    tagColor = (name: string) => tagByName(tagOptions.tags, name).color;
   // While dragging, the bars show where they would land; under the shift
   // mode the records waiting for the dragged one move along.
   const shownDrag =
@@ -783,7 +787,7 @@ export default function DatabaseTimeline({
       bar = placed?.box,
       milestone = !!placed?.milestone,
       more = detail(row),
-      color = barColor(colorField, row),
+      color = barColor(colorField, row, tagColor),
       // A bar too short for its title (a day in the month scale showed
       // "O…") has it beside it instead: right of the bar, or left where
       // the period ends (#346).

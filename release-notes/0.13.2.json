@@ -48,6 +48,13 @@
       "issues": [
         865
       ]
+    },
+    {
+      "de": "Optionsfarben: Jede neue Auswahl-Option bekommt beim Anlegen eine Farbe, die in ihrer Eigenschaft noch frei ist, bestehende ohne Farbe einmalig auch („Erledigt“ bleibt grün, „Hoch“ rot). So zeigen Tabelle, Board und Zeitleiste mit „Farbe nach“ dieselben Farben – bei Tags die Farbe des Tags.",
+      "en": "Option colours: every new select option gets a colour its property does not use yet when it is created, existing ones without a colour get one once (“Done” stays green, “High” red). So table, board and the timeline’s “Colour by” show the same colours – for tags the tag’s colour.",
+      "issues": [
+        868
+      ]
     }
   ],
   "fixes": [

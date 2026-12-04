@@ -11,6 +11,7 @@ import { applyStarterTemplate } from "./starter-templates";
 import { dayTitle } from "./journal";
 import { indexPageTasks } from "./doc-tasks";
 import { ct } from "./content-locale";
+import { colorOptions } from "./option-colors";
 import type { Field, View } from "./types";
 import type { WhiteboardItem } from "./whiteboard-model";
 import { mapAsync } from "./each-async";
@@ -40,6 +41,8 @@ async function setDocument(pageId: string, html: string, icon?: string) {
   if (icon) await run("UPDATE pages SET icon=? WHERE id=?", icon, pageId);
 }
 async function setDatabase(pageId: string, fields: Field[], views: View[], icon: string) {
+  // Options with their colours, in place: later writes of `fields` keep them (#868).
+  colorOptions(fields);
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pageId);
   await run("UPDATE pages SET icon=? WHERE id=?", icon, pageId);
 }

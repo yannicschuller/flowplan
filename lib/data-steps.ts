@@ -39,6 +39,7 @@ export const INCIDENT_NOTICE_STEP = "incident-notice-wording-535";
 export const MODEL_CHOICE_STEP = "model-choice-538";
 export const DISABLED_REASON_STEP = "disabled-reason-144";
 export const FORM_FINGERPRINT_STEP = "form-fingerprints-848";
+export const OPTION_COLORS_STEP = "option-colors-163";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -62,7 +63,36 @@ export const dataSteps = (): DataStep[] => [
   { name: MODEL_CHOICE_STEP, run: modelChoiceForAllModels },
   { name: DISABLED_REASON_STEP, run: disabledBeforeCountsAsLocked },
   { name: FORM_FINGERPRINT_STEP, run: clearPlainFormFingerprints },
+  { name: OPTION_COLORS_STEP, run: storeOptionColors },
 ];
+
+// Schema 163 (#868): options of selects and multi-selects get their colour
+// when they are created; the options from before get one now – the colour
+// the timeline's "Farbe nach" gave them (that of their place in the list),
+// the fixed words the colour tables gave them (Done green, In progress
+// blue, High red, Medium yellow …), so neither the timeline nor the tables
+// change much. Tag-backed properties and options with a colour stay as
+// they are. The version goes up, so devices with an older copy load the
+// properties again before they change them.
+async function storeOptionColors() {
+  const { fillOptionColors } = await import("./option-colors");
+  let after = "";
+  for (;;) {
+    const batch = await all<{ page_id: string; fields: string }>("SELECT page_id,fields FROM databases WHERE page_id>? ORDER BY page_id LIMIT 500", after);
+    if (!batch.length) return;
+    for (const d of batch) {
+      let fields: unknown;
+      try {
+        fields = JSON.parse(d.fields);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(fields) || !fillOptionColors(fields as Field[])) continue;
+      await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields), d.page_id);
+    }
+    after = batch[batch.length - 1].page_id;
+  }
+}
 
 // #848: answers stored before it carry a plain hash of form and address
 // (or account) as their fingerprint. Only "one answer per person" surveys
