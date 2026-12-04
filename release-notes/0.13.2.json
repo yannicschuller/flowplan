@@ -114,6 +114,13 @@
       "issues": [
         881
       ]
+    },
+    {
+      "de": "Kalender-Synchronisierung: Ein eintägiger ganztägiger Termin aus dem Kalender leerte beim Eintrag das End-Datum (etwa „Deadline“, wenn Start und Deadline gleich sind). Er behält es jetzt – auch wenn der Termin im Kalender verschoben wird.",
+      "en": "Calendar sync: a one-day all-day event from the calendar cleared the record's end date (such as “Deadline” when Start and Deadline are the same). The record now keeps it – also when the event is moved in the calendar.",
+      "issues": [
+        881
+      ]
     }
   ]
 }

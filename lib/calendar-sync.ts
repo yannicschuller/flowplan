@@ -1320,7 +1320,9 @@ function patchOf(ctx: Context, event: EventContent, row?: Row) {
   const { start, end } = scheduleFields(ctx.fields, ctx.view);
   const patch: Record<string, unknown> = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
   patch[start!.id] = event.start;
-  if (end) patch[end.id] = event.allDay && event.end === event.start ? "" : event.end;
+  // A one-day event: the end is the start (Start = Deadline, #881). Only a
+  // record that had no end keeps it empty – the same one day.
+  if (end) patch[end.id] = event.allDay && event.end === event.start && row && !row.cells[end.id] ? "" : event.end;
   return patch;
 }
 const stamp = (sqlTime: string) => Date.parse(`${sqlTime.replace(" ", "T")}${/Z|[+-]\d\d:\d\d$/.test(sqlTime) ? "" : "Z"}`) || 0;

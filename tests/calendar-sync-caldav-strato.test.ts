@@ -212,3 +212,91 @@ test("a calendar that refuses every write: shown in the sync status, gone once w
   assert.equal(await lastError(), null);
   assert.match(mock.event(cal, fileOf((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE row_id=?", rid))!.event_id))!.ics, new RegExp(`DTSTART;VALUE=DATE:${compact(soon(10))}`));
 });
+
+// Events made in Strato's calendar, as it stores them (organiser, attendee, DTSTAMP).
+const stratoEvent = (uid: string, lines: string[]) =>
+  strato(["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Strato//EN", "BEGIN:VEVENT", `UID:${uid}`, "SUMMARY:Aus Strato", ...lines, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n"));
+
+test("events pulled from the calendar keep an end: one day, several days, no DTEND, DURATION, timed", async () => {
+  mock.options = { syncCollection: true, omitEtagOnPut: true, expiredBefore: 0, rewriteOnPut: strato };
+  const pageId = await projectDatabase("Strato pull");
+  const cal = `cal${randomBytes(3).toString("hex")}`;
+  mock.addCalendar(cal, { name: "pull" });
+  const day = (n: number) => compact(soon(n));
+  const events: Record<string, string[]> = {
+    "one.ics": [`DTSTART;VALUE=DATE:${day(5)}`, `DTEND;VALUE=DATE:${day(6)}`],
+    "three.ics": [`DTSTART;VALUE=DATE:${day(7)}`, `DTEND;VALUE=DATE:${day(10)}`],
+    "bare.ics": [`DTSTART;VALUE=DATE:${day(11)}`],
+    "p1d.ics": [`DTSTART;VALUE=DATE:${day(12)}`, "DURATION:P1D"],
+    "p2d.ics": [`DTSTART;VALUE=DATE:${day(13)}`, "DURATION:P2D"],
+    "timed.ics": [`DTSTART:${day(14)}T080000Z`, `DTEND:${day(14)}T093000Z`],
+    "timed-bare.ics": [`DTSTART:${day(15)}T080000Z`],
+    "timed-duration.ics": [`DTSTART:${day(16)}T080000Z`, "DURATION:PT45M"],
+  };
+  for (const [file, lines] of Object.entries(events)) mock.putEvent(cal, file, stratoEvent(file, lines));
+  const mapping = (await act({ action: "calendarSync.map", connectionId, pageId, viewId: "cal", calendarId: mock.calendarUrl(cal), calendarName: "pull" })).id as string;
+  let result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.created, Object.keys(events).length);
+  const rowOf = async (file: string) => (await one<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE event_id=?", `${mock.home}${cal}/${file}`))!.row_id;
+  const range = async (file: string) => {
+    const c = await cells(await rowOf(file));
+    return [c.start, c.deadline];
+  };
+  assert.deepEqual(await range("one.ics"), [soon(5), soon(5)]);
+  assert.deepEqual(await range("three.ics"), [soon(7), soon(9)]);
+  assert.deepEqual(await range("bare.ics"), [soon(11), soon(11)]);
+  assert.deepEqual(await range("p1d.ics"), [soon(12), soon(12)]);
+  assert.deepEqual(await range("p2d.ics"), [soon(13), soon(14)]);
+  assert.deepEqual(await range("timed.ics"), [`${soon(14)}T08:00Z`, `${soon(14)}T09:30Z`]);
+  // No end and no duration: an hour, as Google and Microsoft are read (a timed range cannot be empty).
+  assert.deepEqual(await range("timed-bare.ics"), [`${soon(15)}T08:00Z`, `${soon(15)}T09:00Z`]);
+  assert.deepEqual(await range("timed-duration.ics"), [`${soon(16)}T08:00Z`, `${soon(16)}T08:45Z`]);
+  // Nothing goes back out: the round trip changes nothing.
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed, result.conflicts], [0, 0, 0]);
+  assert.deepEqual(await range("one.ics"), [soon(5), soon(5)]);
+
+  // Moved in the calendar (one day, still one day): the end moves along.
+  mock.putEvent(cal, "one.ics", stratoEvent("one.ics", [`DTSTART;VALUE=DATE:${day(3)}`, `DTEND;VALUE=DATE:${day(4)}`]));
+  mock.putEvent(cal, "bare.ics", stratoEvent("bare.ics", [`DTSTART;VALUE=DATE:${day(2)}`]));
+  result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.updated, 2);
+  assert.deepEqual(await range("one.ics"), [soon(3), soon(3)]);
+  assert.deepEqual(await range("bare.ics"), [soon(2), soon(2)]);
+});
+
+test("a one-day record (Start = Deadline) made in Flowplan and moved in the calendar keeps its Deadline", async () => {
+  mock.options = { syncCollection: true, omitEtagOnPut: true, expiredBefore: 0, rewriteOnPut: strato };
+  const pageId = await projectDatabase("Strato roundtrip");
+  const cal = `cal${randomBytes(3).toString("hex")}`;
+  mock.addCalendar(cal, { name: "roundtrip" });
+  const both = (await act({ action: "row.create", pageId, cells: { title: "Beide", start: soon(14), deadline: soon(14) } })).id as string;
+  // Without a Deadline: a one-day event as well; it stays without one.
+  const startOnly = (await act({ action: "row.create", pageId, cells: { title: "Nur Start", start: soon(15) } })).id as string;
+  const mapping = (await act({ action: "calendarSync.map", connectionId, pageId, viewId: "cal", calendarId: mock.calendarUrl(cal), calendarName: "roundtrip" })).id as string;
+  let result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 2);
+  const fileFor = async (rid: string) => fileOf((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE row_id=?", rid))!.event_id);
+  // Pushed as one day: DTEND the day after (exclusive).
+  assert.match(unfold(mock.event(cal, await fileFor(both))!.ics), new RegExp(`DTSTART;VALUE=DATE:${compact(soon(14))}\r\nDTEND;VALUE=DATE:${compact(soon(15))}`));
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed], [0, 0]);
+  assert.deepEqual([(await cells(both)).start, (await cells(both)).deadline], [soon(14), soon(14)]);
+
+  // Moved a day earlier in the calendar, also renamed.
+  for (const [rid, from, to] of [[both, 14, 13], [startOnly, 15, 12]] as const) {
+    const file = await fileFor(rid);
+    mock.putEvent(
+      cal,
+      file,
+      mock.event(cal, file)!.ics.replace(new RegExp(`DTSTART;VALUE=DATE:${compact(soon(from))}`), `DTSTART;VALUE=DATE:${compact(soon(to))}`).replace(new RegExp(`DTEND;VALUE=DATE:${compact(soon(from + 1))}`), `DTEND;VALUE=DATE:${compact(soon(to + 1))}`),
+    );
+  }
+  result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.updated, 2);
+  assert.deepEqual([(await cells(both)).start, (await cells(both)).deadline], [soon(13), soon(13)]);
+  assert.deepEqual([(await cells(startOnly)).start, (await cells(startOnly)).deadline ?? ""], [soon(12), ""]);
+  // Quiet afterwards: nothing goes back and forth.
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed, result.conflicts], [0, 0, 0]);
+});
