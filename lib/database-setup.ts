@@ -4,6 +4,7 @@
 // same ids, so records made offline fit the database the server creates.
 // Client-safe: plain data only; `tr` is ct() on the server, the reader's
 // language in the browser.
+import { colorOptions } from "./option-colors";
 import type { Field, View } from "./types";
 import { studySettingsSchema } from "./study-schema";
 
@@ -111,7 +112,14 @@ export function flashcardsSetup(tr: Translate) {
     settings: { study: studySettingsSchema.parse({ version: 1, type: { field: "type" }, front: { field: "title" }, back: { field: "back" }, tags: { field: "tags" } }) },
   };
 }
+// A new database of a kind: its options with their colours (#868), also
+// for a database made offline (lib/offline-local-database.ts).
 export function databaseSetup(kind: DatabaseKind, tr: Translate): { fields: Field[]; views: View[]; recordLayout?: object; settings?: object } {
+  const setup = setupOf(kind, tr);
+  colorOptions(setup.fields);
+  return setup;
+}
+function setupOf(kind: DatabaseKind, tr: Translate): { fields: Field[]; views: View[]; recordLayout?: object; settings?: object } {
   if (kind === "flashcards") return flashcardsSetup(tr);
   if (kind === "documents")
     return {

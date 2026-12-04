@@ -35,6 +35,7 @@ import { claimTicketPrefix } from "./ticket-refs";
 import { databaseSettings, storeSettings } from "./database-settings";
 import { fittingStudySettings } from "./study-schema";
 import { cleanRecordLayout, parseRecordLayout } from "./record-layout";
+import { withOptionColors } from "./option-colors";
 
 export const savedRowTemplateSchema = z.object({
   name: z.string().min(1).max(500),
@@ -345,7 +346,8 @@ export async function applyPageTemplate(
     await run("DELETE FROM row_templates WHERE page_id=?", page.id);
     await run(
       "UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?",
-      JSON.stringify(nextFields),
+      // Templates saved before #868: their options get their colours.
+      JSON.stringify(withOptionColors(nextFields)),
       JSON.stringify(
         remapViewReferences(source.database.views, fields, rowMap),
       ),

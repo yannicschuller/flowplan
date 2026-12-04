@@ -22,6 +22,7 @@ import { ct } from "./content-locale";
 import { cellText } from "./cell-text";
 import { parseRecordLayout } from "./record-layout";
 import { emptyContact, type VCardContact } from "./vcard";
+import { colorOptions } from "./option-colors";
 import type { Field } from "./types";
 import { CONTACT_FIELDS, contactsSetup as setupOfContacts } from "./database-setup";
 
@@ -117,6 +118,8 @@ export async function ensureOptions(pageId: string, fieldId: string, values: str
   const missing = [...new Set(values)].filter((v) => v && !options.includes(v));
   if (!missing.length) return;
   field.options = [...options, ...missing].slice(0, 500);
+  // The new options get their colours (#868).
+  colorOptions(fields, JSON.parse(raw.fields) as Field[]);
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields), pageId);
 }
 

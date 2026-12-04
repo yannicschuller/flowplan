@@ -316,7 +316,7 @@ import { all, one, run, id, transaction, transactionKeepingRefusals, audit, db, 
 import { convertFormattedValues } from "./formatted-text";
 import { applyOptionRenames } from "./option-renames-server";
 import { optionRenamesSchema } from "./option-renames";
-import { colorOptions } from "./option-colors";
+import { colorOptions, fillOptionColors, withOptionColors } from "./option-colors";
 import { restoreVersionSettings } from "./database-version-settings";
 import { securityEvent } from "./security-events";
 import { noteDangerousHtml } from "./security-events";
@@ -1723,6 +1723,8 @@ async function runCommand(
                 ? mapped.get(f.relationPage)
                 : undefined,
             }));
+            // Exports from before #868: their options get their colours.
+            fillOptionColors(fields);
             await run(
               "UPDATE databases SET fields=?,views=? WHERE page_id=?",
               JSON.stringify(fields),
@@ -2868,7 +2870,8 @@ async function runCommand(
             );
           await run(
             "UPDATE databases SET fields=?,views=?,version=version+1 WHERE page_id=?",
-            JSON.stringify(data.database.fields),
+            // A version from before #868: its options get their colours.
+            JSON.stringify(withOptionColors(data.database.fields)),
             JSON.stringify(data.database.views),
             p.id,
           );

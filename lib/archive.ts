@@ -104,6 +104,7 @@ import type { Identity, Page, Field, Space } from "./types";
 import { MANIFEST_LIMIT, MANIFEST_TOO_LARGE, MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { publishUpload, uploadSource } from "./storage";
+import { withOptionColors } from "./option-colors";
 
 export const ARCHIVE_LIMIT = 100 * 1024 * 1024;
 // Workspace archives stream files from and to disk, so they may be large.
@@ -1569,7 +1570,8 @@ async function importEntries(
           await run(
             "INSERT INTO databases(page_id,fields,views,record_layout) VALUES(?,?,?,?)",
             pid,
-            JSON.stringify(rewriteFields(d.fields)),
+            // Options of archives from before #868 get their colours (lib/option-colors.ts).
+            JSON.stringify(withOptionColors(rewriteFields(d.fields))),
             JSON.stringify(
               remapViewReferences(d.views, d.fields, rowMap, d.rows),
             ),

@@ -2,10 +2,13 @@
 // Each option may have one of the workspace tags' colours
 // (lib/page-properties.ts PAGE_TAG_COLORS), stored next to the options as
 // `optionColors: { [option]: colour }` in the property (the database's
-// fields JSON). Options without one keep the look they had before (the
-// fixed words of components/database-view.tsx, otherwise grey), so existing
-// databases look as they did; options added later – by hand, through the
-// API, an import or the AI – get the next colour in turn. Client-safe.
+// fields JSON). Since #868 every option gets one when it is created – by
+// hand, in a cell, on the board, through the API, an import, a template or
+// the AI: the fixed words keep their earlier colour (Done green, High
+// red …), the others take the next colour in turn. Options from before got
+// theirs once (data step option-colors-163, lib/data-steps.ts); an option
+// whose colour was removed ("{}") shows the earlier look (the fixed words,
+// otherwise grey). Client-safe.
 import { isTagField, PAGE_TAG_COLORS, type PageTagColor } from "./page-properties";
 import type { Field } from "./types";
 
@@ -33,6 +36,44 @@ export function nextColor(previous: OptionColor | undefined, index: number): Opt
   return AUTO_COLORS[at >= 0 ? (at + 1) % AUTO_COLORS.length : index % AUTO_COLORS.length];
 }
 
+// The colour a new option gets (#868): a fixed word keeps the colour it
+// always had (legacyOptionColor), the others the colour after the
+// previous option's, or the one for this place in the list.
+export function newOptionColor(option: string, previous: OptionColor | undefined, index: number): OptionColor {
+  const legacy = legacyOptionColor(option);
+  return legacy !== "gray" ? legacy : nextColor(previous, index);
+}
+
+// The colour an option without one had on the timeline before #868 (the
+// colour of its place) – or, for a fixed word, the colour tables gave it.
+// Options from before #868 get it once (lib/data-steps.ts), and options of
+// old copies (backups, versions) when they come back.
+export function placeColor(option: string, index: number): OptionColor {
+  const legacy = legacyOptionColor(option);
+  return legacy !== "gray" ? legacy : AUTO_COLORS[index % AUTO_COLORS.length];
+}
+// Gives the options of own selects and multi-selects without a colour
+// their placeColor, in place; tag-backed properties and coloured options
+// stay as they are. Whether anything changed.
+export function fillOptionColors(fields: Field[]): boolean {
+  let changed = false;
+  for (const f of fields) {
+    if (!hasOwnOptions(f) || !Array.isArray(f.options) || !f.options.length) continue;
+    const missing = f.options.flatMap((option, i) => (optionColor(f, option) ? [] : [[option, placeColor(option, i)] as const]));
+    if (!missing.length) continue;
+    f.optionColors = { ...f.optionColors, ...Object.fromEntries(missing) };
+    changed = true;
+  }
+  return changed;
+}
+
+// fillOptionColors on a copy, for what is about to be stored.
+export function withOptionColors(fields: Field[]): Field[] {
+  const copy = structuredClone(fields);
+  fillOptionColors(copy);
+  return copy;
+}
+
 // Every option coloured in turn from the start ("Assign colours
 // automatically"); replaces the colours set so far.
 export function autoColors(options: readonly string[]): Record<string, OptionColor> {
@@ -56,7 +97,7 @@ export function carryColors(
 //   client that does not know them leaves them alone; `{}` clears them);
 // - renamed options (`renames`, as database.update's optionRenames) take
 //   their colour along;
-// - options that are new to the property get the next colour in turn,
+// - options that are new to the property get one (newOptionColor),
 //   options it had before stay as they are (coloured or not);
 // - colours of options that are gone are dropped; no colours, no key.
 // `before` is the stored state (omitted: every option is new).
@@ -85,7 +126,7 @@ export function colorOptions(
     const options = f.options || [];
     const next: Record<string, OptionColor> = {};
     options.forEach((option, i) => {
-      const color = colors[option] ?? (known.has(option) ? undefined : nextColor(next[options[i - 1]], i));
+      const color = colors[option] ?? (known.has(option) ? undefined : newOptionColor(option, next[options[i - 1]], i));
       if (color) next[option] = color;
     });
     if (Object.keys(next).length) f.optionColors = next;

@@ -6,6 +6,7 @@
 // out by the outline (lib/timeline-tree.ts).
 import { canGroupField, databaseGroups, groupKey } from "./database-groups";
 import { AUTO_COLORS, optionColor, type OptionColor } from "./option-colors";
+import { isTagField } from "./page-properties";
 import type { Field, Row } from "./types";
 
 // Properties a timeline groups by: their values read without the related
@@ -15,16 +16,23 @@ export const timelineGroupField = (fields: Field[], id: string | undefined) =>
   id ? fields.find((f) => f.id === id && canGroupField(f) && TIMELINE_GROUP_TYPES.has(f.type)) : undefined;
 
 // "Farbe nach" (#394): the colour of a record's (first) option – its own,
-// or for options without one the colour the option's place gives it, so a
-// property without colours still tells its values apart. Grey for values
-// that are no option; nothing without a value.
+// the same colour as its chip in tables and boards (#868). A tag-backed
+// property takes the tag's colour (`tagColor`, as choiceChipClass). Every
+// option has a colour since #868; one without (removed with "{}") still
+// gets the colour its place gives it, so the values stay apart. Grey for
+// values that are no option; nothing without a value.
 export const timelineColorField = (fields: Field[], id: string | undefined) =>
   id ? fields.find((f) => f.id === id && (f.type === "select" || f.type === "multiselect")) : undefined;
-export function barColor(field: Field | undefined, row: Pick<Row, "cells">): OptionColor | undefined {
+export function barColor(
+  field: Field | undefined,
+  row: Pick<Row, "cells">,
+  tagColor?: (name: string) => OptionColor,
+): OptionColor | undefined {
   if (!field) return undefined;
   const raw = row.cells[field.id];
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (typeof value !== "string" || !value) return undefined;
+  if (isTagField(field)) return tagColor?.(value) ?? "gray";
   const at = (field.options || []).indexOf(value);
   return optionColor(field, value) ?? (at < 0 ? "gray" : AUTO_COLORS[at % AUTO_COLORS.length]);
 }

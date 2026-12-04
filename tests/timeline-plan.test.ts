@@ -293,6 +293,13 @@ test("groups and colours by a property", () => {
   assert.equal(barColor(level, rows[2]), undefined);
   assert.equal(barColor(level, { cells: { level: "Other" } }), "gray");
   assert.equal(barColor(tags, rows[0]), "green");
+  // A tag-backed property (#868): the tag's colour, as its chip in tables;
+  // grey without the tags (as an unknown tag's chip).
+  const tagField: Field = { id: "tags", name: "Tags", type: "multiselect", tagOptions: true, options: ["x", "y"] };
+  const tagColors: Record<string, "teal" | "pink"> = { y: "teal", x: "pink" };
+  assert.equal(barColor(tagField, rows[0], (name) => tagColors[name]), "teal");
+  assert.equal(barColor(tagField, rows[0]), "gray");
+  assert.equal(barColor(tagField, rows[1], (name) => tagColors[name]), undefined);
   const grouped = timelineGroups(rows, tags, (de) => de);
   assert.deepEqual(grouped.groups.map((g) => g.label), ["x", "y", "Ohne Gruppe"]);
   assert.equal(grouped.keyOf.get("1"), JSON.stringify("y"));

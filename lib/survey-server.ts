@@ -12,6 +12,7 @@ import { formSettings } from "./forms";
 import { cleanFormConfigTexts, cleanSurveyTexts } from "./form-text";
 import { isQuestion, questionFields, storageType, surveySchema, type Survey, type SurveyItem } from "./survey";
 import { newQuestion } from "./survey";
+import { colorOptions } from "./option-colors";
 import type { Field, Page } from "./types";
 
 const inputSchema = z.object({
@@ -40,6 +41,7 @@ export async function saveSurvey(page: Pick<Page, "id">, raw: unknown) {
   if (!db) throw new HttpError(404, "Datenbank nicht gefunden.");
   if (db.version !== b.version) throw new HttpError(409, "Die Datenbank wurde zwischenzeitlich geändert. Bitte neu laden.");
   const fields: Field[] = JSON.parse(db.fields);
+  const before: Field[] = JSON.parse(db.fields);
   const refs = new Map<string, string>();
   const want = (ref: string, name: string, type: Field["type"], options?: string[]) => {
     const existing = ref.startsWith("new:") ? undefined : fields.find((f) => f.id === ref);
@@ -80,6 +82,8 @@ export async function saveSurvey(page: Pick<Page, "id">, raw: unknown) {
     if (isQuestion(item)) questionFields(item).forEach((f) => seen.add(f));
   }
   const survey: Survey = cleanSurveyTexts({ ...b.survey, items });
+  // Answers that are new options get their colours (#868).
+  colorOptions(fields, before);
   const stored = z.array(fieldSchema).max(80).parse(fields);
   await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(stored), page.id);
 
