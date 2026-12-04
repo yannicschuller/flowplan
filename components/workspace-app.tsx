@@ -344,6 +344,9 @@ import { Archive, BellRinging, Books, Broom, CloudCheck, Compass, ListChecks, Lo
 import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "./page-reminder-open";
 import { queueDrawioOpen, setDrawioEditor } from "@/lib/drawio-prefs";
 import { PersonalFontStyle } from "./personal-font-style";
+import { TextSizeStyle } from "./text-size-style";
+import { setTextSizeLocal, useTextSize } from "@/lib/text-size-pref-client";
+import { textSizeOf } from "@/lib/text-size-pref";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { WorkspaceFavicon } from "./workspace-favicon";
 import { shownLook as lookShown } from "@/lib/workspace-theme";
@@ -816,6 +819,12 @@ export default function WorkspaceApp({
   useEffect(() => setMotionPrefLocal(boot.motion), [boot.motion]);
   useEffect(() => () => void delete document.documentElement.dataset.motion, []);
   const motion = useMotionPref(motionPrefOf(boot.motion));
+  // "Textgröße" (#857, lib/text-size-pref.ts): the factor of this person's
+  // text size as a style element (components/text-size-style.tsx); from the
+  // bootstrap until the browser's copy is set, so the first paint has it.
+  // Gone with the app.
+  useEffect(() => setTextSizeLocal(boot.textSize), [boot.textSize]);
+  const textSize = useTextSize(textSizeOf(boot.textSize));
   // "Seiten in voller Breite anzeigen" (#257, lib/page-width-pref.ts): every
   // page at full width for this person; from the bootstrap until the
   // browser's copy is set, so the first paint has the width.
@@ -4821,6 +4830,8 @@ export default function WorkspaceApp({
       <WorkspaceFavicon theme={shownLook?.theme} />
       {/* This person's typeface (#512), over the look's interface font. */}
       <PersonalFontStyle font={boot.uiFont} />
+      {/* This person's text size (#857) for pages, records and comments. */}
+      <TextSizeStyle size={textSize} />
       {focusMode && screen === "page" && data && (
         <FocusBar
           pageId={data.page.id}

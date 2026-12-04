@@ -1,6 +1,13 @@
 {
   "improvements": [
     {
+      "de": "Textgröße: Unter Einstellungen → Darstellung & Sprache liest du Seiten, Einträge und Kommentare klein, normal, groß oder sehr groß – auf allen Geräten. Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind; geteilte und veröffentlichte Seiten sehen andere unverändert.",
+      "en": "Text size: under Settings → Appearance & language, read pages, records and comments small, normal, large or extra large – on all devices. Menus, the sidebar and toolbars stay as they are; shared and published pages look unchanged to others.",
+      "issues": [
+        857
+      ]
+    },
+    {
       "de": "Unterbereiche, Ansicht „Karten“: Seiten mit Cover zeigen es oben auf ihrer Karte als Vorschaubild statt einer leeren Fläche.",
       "en": "Sub-spaces, “Cards” view: pages with a cover show it at the top of their card as a thumbnail instead of a blank area.",
       "issues": [

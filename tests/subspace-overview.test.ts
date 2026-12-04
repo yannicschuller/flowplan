@@ -2,7 +2,7 @@
 // the wiki home lists every page of its own (a recently changed one too),
 // a sub-space's own symbol replaces the folder, and what the cards show –
 // tags, a date, up to two page properties – is the sub-space's choice
-// (spaces.card_fields, schema 160, "space.overview" { cards }), with the
+// (spaces.card_fields, schema 161, "space.overview" { cards }), with the
 // values from GET /api/space-cards for readable pages only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -69,8 +69,8 @@ test("what the cards show: the stored choice, read leniently", () => {
   assert.equal(cardDate(page, { ...DEFAULT_CARD_FIELDS, date: "" }), null);
 });
 
-test("schema 160: spaces.card_fields, also in the PostgreSQL schema", async () => {
-  assert.ok(SCHEMA_VERSION >= 160);
+test("schema 161: spaces.card_fields, also in the PostgreSQL schema", async () => {
+  assert.ok(SCHEMA_VERSION >= 161);
   const columns = (await all<{ name: string }>("SELECT name FROM pragma_table_info('spaces')")).map((c) => c.name);
   assert.ok(columns.includes("card_fields"));
   assert.match(readFileSync("lib/db-driver/postgres-schema.json", "utf8"), /card_fields TEXT/);
