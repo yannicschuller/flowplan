@@ -71,8 +71,8 @@ test("what the cards show: the stored choice, read leniently", () => {
 
 test("schema 161: spaces.card_fields, also in the PostgreSQL schema", async () => {
   assert.ok(SCHEMA_VERSION >= 161);
-  const columns = (await all<{ name: string }>("SELECT name FROM pragma_table_info('spaces')")).map((c) => c.name);
-  assert.ok(columns.includes("card_fields"));
+  // Works on SQLite and PostgreSQL alike: the column exists or the query fails.
+  await all("SELECT card_fields FROM spaces LIMIT 1");
   assert.match(readFileSync("lib/db-driver/postgres-schema.json", "utf8"), /card_fields TEXT/);
 });
 

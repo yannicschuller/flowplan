@@ -36268,7 +36268,7 @@ html.split-resizing * {
     border-radius: 0;
     border: 0;
     outline: 0;
-    padding-top: env(safe-area-inset-top);
+    padding-top: var(--safe-top);
   }
   .center-pane .page-content:not(.database-page):not(.whiteboard-page) {
     padding: 12px 16px 48px;

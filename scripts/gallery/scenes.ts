@@ -715,6 +715,20 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #859: a page opened in the middle, over the page underneath (kept in
+    // the address as ?center=<id>).
+    id: "center-page",
+    group: "Documents & editor",
+    title: "Page opened in the middle",
+    covers: ["components/center-page.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ html: RICH_HTML, title: "Quick read" });
+      await ctx.open(`?center=${id}#page=${ctx.ids.documentId}`);
+      await page.locator(".center-page").first().waitFor();
+      await editor(page).last().waitFor();
+    },
+  },
+  {
     // #804: cropping a picture of a document, the right edge dragged in.
     id: "image-crop",
     group: "Documents & editor",
