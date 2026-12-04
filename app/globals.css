@@ -36201,6 +36201,73 @@ html.split-resizing * {
 .split-row.split-active .document-outline {
   display: none;
 }
+/* A page in the middle (#859, components/center-page.tsx): a large window
+   over the page one is on – most of the height, the page's own layout
+   inside (components/split-pane.tsx, variant "center"); the dialog is the
+   scroll box. On phones it fills the screen. */
+.modal.center-page {
+  width: min(980px, calc(100% - 48px));
+  height: 90dvh;
+  max-height: 90dvh;
+  padding-inline: 0;
+}
+.modal.center-page > .modal-heading {
+  margin-bottom: 0;
+  padding-inline: var(--modal-pad);
+}
+.modal.center-page > .modal-heading :is(h2, [id^="radix-"]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.center-pane {
+  background: var(--modal-bg);
+}
+.center-pane .page-layout {
+  min-height: 0;
+}
+.center-pane .page-content:not(.database-page):not(.whiteboard-page) {
+  padding: 16px 40px 60px;
+  padding-left: max(40px, calc(var(--block-gutter) - 26px));
+}
+.center-pane .page-content.database-page,
+.center-pane .page-content.whiteboard-page {
+  padding: 8px var(--modal-pad) 24px;
+}
+/* The fixed outline beside the text would sit outside the window. */
+.center-pane .document-outline {
+  display: none;
+}
+@media (max-width: 767.98px) {
+  .modal.center-page {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+    border: 0;
+    outline: 0;
+    padding-top: env(safe-area-inset-top);
+  }
+  .center-pane .page-content:not(.database-page):not(.whiteboard-page) {
+    padding: 12px 16px 48px;
+  }
+  /* Title, "Ganz öffnen" and × in one row (other dialogs give their
+     actions a row of their own on phones). */
+  .modal.center-page > .modal-heading {
+    flex-wrap: nowrap;
+  }
+  .modal.center-page .modal-heading-actions {
+    order: 0;
+    flex-basis: auto;
+    margin-left: auto;
+  }
+  .modal.center-page > .modal-heading > .icon-button {
+    margin-left: 2px;
+  }
+}
 .split-unsupported {
   display: grid;
   justify-items: start;

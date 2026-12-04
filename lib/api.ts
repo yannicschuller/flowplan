@@ -16,6 +16,7 @@ import { setUserFullWidthPages, userFullWidthPages } from "./user-page-width";
 import { setUserCommentMargin, userCommentMargin } from "./user-comment-margin";
 import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "./user-done-strike";
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "./user-whiteboard-canvas";
+import { setUserPageOpen, userPageOpen } from "./user-page-open";
 import { setUserFont, userFont } from "./user-font";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
@@ -511,6 +512,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     strikeDoneTasks: await userStrikeDoneTasks(user.id),
     // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, lib/whiteboard-canvas-pref.ts).
     whiteboardCanvas: await userWhiteboardCanvas(user.id),
+    // "Seiten öffnen: ganz / in der Mitte / daneben" (#859, lib/page-open-pref.ts).
+    pageOpen: await userPageOpen(user.id),
     // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
     notificationSound: await userNotificationSound(user.id),
     // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
@@ -1310,6 +1313,10 @@ async function runCommand(
       // The whiteboard canvas dark in dark mode or always light (#399, lib/whiteboard-canvas-pref.ts).
       case "profile.whiteboardCanvas":
         result = await setUserWhiteboardCanvas(user, b.whiteboardCanvas);
+        break;
+      // How clicks in overviews, database views and the search open pages (#859, lib/page-open-pref.ts).
+      case "profile.pageOpen":
+        result = await setUserPageOpen(user, b.pageOpen);
         break;
       // The sound for new notifications in the open app, or none (#401, lib/notification-sound.ts).
       case "profile.notificationSound":

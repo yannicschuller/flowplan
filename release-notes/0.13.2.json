@@ -1,0 +1,11 @@
+{
+  "improvements": [
+    {
+      "de": "Seiten in der Mitte öffnen: Ein Rechtsklick auf eine Seite in einer Übersicht oder einen Datenbankeintrag bietet „In der Mitte“, „Daneben“ und „Ganz öffnen“ – ein großes Fenster über deiner Seite, schnell gelesen und wieder zu. Den Standard für Klicks wählst du unter Darstellung → „Seiten öffnen“.",
+      "en": "Open pages centred: right-click a page in an overview or a database record for “Open centred”, “Open beside” and “Open full” – a large window over your page, read quickly and closed again. Choose the default for clicks under Appearance → “Open pages”.",
+      "issues": [
+        859
+      ]
+    }
+  ]
+}

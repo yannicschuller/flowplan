@@ -22,6 +22,7 @@ import { strikeDoneTasksSchema } from "./done-strike-pref";
 import { unassignedTasksSchema } from "./unassigned-tasks-pref";
 import { MY_TASK_PROPERTIES_MAX, taskPropertiesSchema } from "./my-task-properties";
 import { whiteboardCanvasSchema } from "./whiteboard-canvas-pref";
+import { pageOpenSchema } from "./page-open-pref";
 import { PERSONAL_FONTS, personalFontSchema } from "./personal-font";
 import { SIDEBAR_TOOL_IDS, hiddenSidebarToolsSchema } from "./sidebar-tools-pref";
 import { notificationSoundSchema } from "./notification-sound";
@@ -107,7 +108,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.overview", "space.move",
@@ -604,6 +605,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: \"theme\" (the default) shows whiteboards on a dark canvas while the dark colour scheme is used – very dark strokes and text shown light, light fills toned down; \"light\" keeps the canvas light. Display only: the boards' colours are stored unchanged, others see their own choice and exports stay light.",
     input: z.object({ action: z.literal("profile.whiteboardCanvas"), whiteboardCanvas: whiteboardCanvasSchema }),
     result: z.object({ whiteboardCanvas: whiteboardCanvasSchema }),
+  },
+  {
+    action: "profile.pageOpen",
+    summary: "Choose how clicks open pages: full, centred or beside",
+    description: "For the caller, on all devices: how a click in an overview (a sub-space's wiki, cards or list), a database view or the search results opens a page or record in the web app – \"full\" (the default: the page itself; records as their view says), \"center\" (a large window over the current page, with buttons to open it full or beside) or \"side\" (pages in the split view's other frame, records in the side panel). The page tree in the sidebar always opens pages full. Delivered with the bootstrap as `pageOpen`.",
+    input: z.object({ action: z.literal("profile.pageOpen"), pageOpen: pageOpenSchema }),
+    result: z.object({ pageOpen: pageOpenSchema }),
   },
   {
     action: "profile.notificationSound",

@@ -150,6 +150,7 @@ export function SplitPane({
   workspaceId,
   cachePolicy,
   offlineQueue,
+  variant = "split",
 }: {
   pageId: string;
   userId: string;
@@ -160,7 +161,7 @@ export function SplitPane({
   ai?: AiStatus;
   transcription: boolean;
   // The frame's tabs (components/frame-tabs.tsx).
-  tabBar: React.ReactNode;
+  tabBar?: React.ReactNode;
   // Shows the page in the main view instead (its tab moves there).
   onOpenMain: (id: string) => void;
   onOpenPage: (id: string) => void;
@@ -182,6 +183,9 @@ export function SplitPane({
   cachePolicy: (data: unknown) => CachePolicy;
   // Changes made offline that wait for the connection (lib/offline-queue.ts).
   offlineQueue: { queue: QueuedChange[]; syncing: boolean };
+  // "center": the page in the middle (#859, components/center-page.tsx) –
+  // the same page, inside its dialog instead of the right frame.
+  variant?: "split" | "center";
 }) {
   const t = useT();
   // The page's kept copy (lib/swr-cache.ts): the one the main frame keeps
@@ -374,10 +378,14 @@ export function SplitPane({
   // The document editor with block handles: its head starts where the text
   // starts (#603, .with-block-room in app/globals.css).
   const blockRoom = editable && data?.page.kind === "document" && !data.locked && !data.journal;
+  const center = variant === "center";
   return (
-    <section className="split-pane" aria-label={t(`Geteilte Ansicht: ${page?.title || t("Seite", "Page")}`, `Split view: ${page?.title || t("Seite", "Page")}`)}>
+    <section
+      className={center ? "center-pane" : "split-pane"}
+      aria-label={center ? undefined : t(`Geteilte Ansicht: ${page?.title || t("Seite", "Page")}`, `Split view: ${page?.title || t("Seite", "Page")}`)}
+    >
       {tabBar}
-      <div className="split-pane-scroll" id="frame-panel-1" role="tabpanel">
+      <div className={center ? "center-pane-scroll" : "split-pane-scroll"} {...(center ? {} : { id: "frame-panel-1", role: "tabpanel" })}>
         {/* The same layout and classes as the main frame's page (#652). */}
         <div className="page-layout">
           {!data ? (

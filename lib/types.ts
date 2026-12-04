@@ -423,6 +423,8 @@ export type Bootstrap = {
   strikeDoneTasks?: boolean;
   // "Whiteboard-Fläche" (#399, lib/whiteboard-canvas-pref.ts).
   whiteboardCanvas?: import("./whiteboard-canvas-pref").WhiteboardCanvasPref;
+  // "Seiten öffnen" (#859, lib/page-open-pref.ts).
+  pageOpen?: import("./page-open-pref").PageOpenPref;
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
   notificationSound?: import("./notification-sound").NotificationSound;
   // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
