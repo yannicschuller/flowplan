@@ -2,6 +2,35 @@
 
 All releases of Flowplan, newest first. Written by the release workflow: the curated notes of release-notes/ where a release has them, and its commits.
 
+## v0.13.1 – 2026-12-04
+
+### Improved
+
+- Transcription limits in the limits file (Limits & retention → Export / Import): set the minutes a month, the longest recording and live transcription – and the public-sharing limits – per plan and group in one go; “Check” lists every change ([#817](https://github.com/yannicschuller/flowplan/issues/817)).
+- Notebooks and PDF annotations: text boxes can be moved and resized – tap a text box with the text tool and drag it by the handle on its left; the bottom right corner makes the text larger or smaller; the arrow keys work too ([#856](https://github.com/yannicschuller/flowplan/issues/856)).
+
+### Bug fixes
+
+- Meetings: answers to questions about the transcript are formatted – bold, lists and paragraphs instead of asterisks and dashes; the time stamps stay clickable.
+- Import: your limit is shown by the file buttons; a file that is too large is refused at once, with the limit and a way out (split the export, leave out attachments) – instead of a bare “413” after uploading or a stop at 1 %. An import keeps running when you open another settings section ([#855](https://github.com/yannicschuller/flowplan/issues/855)).
+- Notebooks: leaving a notebook and opening it again right away shows the text written last, in its font, size and colour – no longer an older state ([#856](https://github.com/yannicschuller/flowplan/issues/856)).
+- Notebooks and drawings: your own earlier save no longer counts as “wrote at the same time” – both are merged quietly; the notice only appears when someone else really wrote in between ([#856](https://github.com/yannicschuller/flowplan/issues/856)).
+
+<details>
+<summary>All commits</summary>
+
+- Help docs: text boxes (#856) ([60b9127](https://github.com/yannicschuller/flowplan/commit/60b9127ba88b5719e583d7ee31531d01f3fb6b8a))
+- Notebooks: text boxes move and resize, reopening shows the latest ink, no conflict with oneself (#856) ([d94af79](https://github.com/yannicschuller/flowplan/commit/d94af79d1206d0b5f707a92a68c8b01d2b0eb5c4))
+- French: the new import-limit texts use "vous" (#855) ([9c284cf](https://github.com/yannicschuller/flowplan/commit/9c284cfdbafeff7582a6e7e5cae02b04def0067d))
+- Help docs: import limit before uploading (#855) ([5b7f392](https://github.com/yannicschuller/flowplan/commit/5b7f3924e0198e3160b0e23c53c05ec17b1ebf53))
+- Import: check the size before uploading, explain a bare 413, keep running across settings sections (#855) ([6f9b2e0](https://github.com/yannicschuller/flowplan/commit/6f9b2e029c54d537a2d9cc3e6b3cb5a3232057ef))
+- Browser spec block selection: retry Esc and the mark together with the click ([01eaee1](https://github.com/yannicschuller/flowplan/commit/01eaee160f312b56b027c28c5b5aae7aee360627))
+- Limits file: transcription and public-sharing limits per plan and group (#817) ([d7cdaed](https://github.com/yannicschuller/flowplan/commit/d7cdaed7618df9fea23d53237dcf20b6989253b4))
+- Update dompurify to 3.5.1; its result may be typed null ([f695d88](https://github.com/yannicschuller/flowplan/commit/f695d888960088e2edee8208a6ce7ec5143ea288))
+- Meetings: render answers to transcript questions as Markdown ([11633f2](https://github.com/yannicschuller/flowplan/commit/11633f27eb14910bfcbb61d4a3f25df762f0da73))
+
+</details>
+
 ## v0.13.0 – 2026-12-04
 
 ### New
