@@ -9,7 +9,7 @@ import { ArrowRight, CheckCircle, Equals, Minus, Sparkle, UploadSimple, WarningC
 import { MIGRATION_SOURCES, migrationSource, type MigrationSource } from "@/lib/migration-sources";
 import { MIGRATION_GLOSSARY, SHARED_HABITS, type GlossaryEntry } from "@/lib/migration-glossary";
 import type { OnboardingSource } from "@/lib/getting-started-items";
-import { importSourceFile, importZipFile, waitForJob, type ImportOutcome, type ImportProgress } from "./import-client";
+import { importErrorText, importSourceFile, importTooLargeText, importZipFile, waitForJob, type ImportLimit, type ImportOutcome, type ImportProgress } from "./import-client";
 import { ImportBookStack } from "./import-bookstack";
 import { useT } from "./i18n";
 
@@ -38,6 +38,7 @@ export function ImportPanel({
   space,
   canWrite,
   imported,
+  importLimit = null,
   onBusy,
   onImported,
 }: {
@@ -46,6 +47,8 @@ export function ImportPanel({
   space: { id: string; name: string } | undefined;
   canWrite: boolean;
   imported: Imported | null;
+  // The largest file an import takes (components/import-client.ts).
+  importLimit?: ImportLimit | null;
   onBusy: (busy: boolean) => void;
   onImported: (result: Imported) => Promise<void> | void;
 }) {
@@ -55,6 +58,9 @@ export function ImportPanel({
   const [error, setError] = useState("");
   const run = async (file: File) => {
     if (!space) return;
+    // Too large: said at once, not after uploading it all (#855).
+    const tooLarge = importTooLargeText(t, file, importLimit);
+    if (tooLarge) return setError(tooLarge);
     setError("");
     onBusy(true);
     try {
@@ -75,8 +81,7 @@ export function ImportPanel({
       }
       await onImported({ ...result, source: source.id });
     } catch (e) {
-      const message = (e as Error).message;
-      setError(message === "network" ? t("Keine Verbindung zum Server.", "No connection to the server.") : message || t("Import fehlgeschlagen.", "Import failed."));
+      setError(importErrorText(t, e, importLimit));
     } finally {
       setProgress(null);
       onBusy(false);

@@ -13,6 +13,13 @@
       "de": "Besprechungen: Antworten auf Fragen an das Transkript erscheinen formatiert – fett, Listen und Absätze statt Sternchen und Bindestrichen; die Zeitmarken bleiben anklickbar.",
       "en": "Meetings: answers to questions about the transcript are formatted – bold, lists and paragraphs instead of asterisks and dashes; the time stamps stay clickable.",
       "issues": []
+    },
+    {
+      "de": "Import: Deine Grenze steht bei den Dateiknöpfen; eine zu große Datei wird sofort abgelehnt, mit Grenze und Ausweg (Export aufteilen, Anhänge weglassen) – statt bloßer „413“ nach dem Hochladen oder Stillstand bei 1 %. Ein Import läuft weiter, wenn du einen anderen Einstellungsbereich öffnest.",
+      "en": "Import: your limit is shown by the file buttons; a file that is too large is refused at once, with the limit and a way out (split the export, leave out attachments) – instead of a bare “413” after uploading or a stop at 1 %. An import keeps running when you open another settings section.",
+      "issues": [
+        855
+      ]
     }
   ]
 }

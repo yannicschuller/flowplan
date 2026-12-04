@@ -478,12 +478,20 @@ test("the import limit follows the upload limit, at least 100 MB; FLOWPLAN_IMPOR
     assert.equal(await upload.importLimitFor(admin), 400);
     await setUserLimits(person.id, { uploadMb: 600 });
     assert.equal(await upload.importLimitFor(person), 600, "a person's own upload limit counts");
+    // The import page knows the limit before a file is uploaded (#855).
+    const limits = async (who: Identity) => (await bootstrap(who, wid)).myLimits;
+    assert.deepEqual(await limits(owner).then((l) => [l?.importMb, l?.importMbFixed]), [400, false]);
+    await setUserLimits(owner.id, { uploadMb: 600 });
+    assert.deepEqual(await limits(owner).then((l) => [l?.importMb, l?.importMbFixed]), [600, false], "the person's own limit, as the server applies it");
+    assert.equal((await limits(owner))?.importMb, await upload.importLimitFor(owner));
     process.env.FLOWPLAN_IMPORT_MAX_MB = "250";
     assert.equal(await upload.importLimitFor(person), 250);
+    assert.deepEqual(await limits(owner).then((l) => [l?.importMb, l?.importMbFixed]), [250, true]);
   } finally {
     if (env === undefined) delete process.env.FLOWPLAN_IMPORT_MAX_MB;
     else process.env.FLOWPLAN_IMPORT_MAX_MB = env;
     await saveInstanceSettings({ maxUploadMb: 10 });
+    await setUserLimits(owner.id, {});
   }
   // The refusal names the limit and where to change it, in every language.
   const refusal = upload.importTooLarge(512, null);

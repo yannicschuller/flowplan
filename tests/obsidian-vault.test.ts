@@ -251,3 +251,44 @@ test("an imported vault: highlights, dates, icon and cover on the page; properti
   assert.equal(book.imp_created, "2024-02-03");
   assert.equal(rows.find((r) => r.title === "Drittes")[byName.status.id], "offen");
 });
+
+// #855: a whole vault as the app sends it – a ZIP with the vault's folder,
+// its .obsidian settings and plugins, linked notes and an attachment –
+// read from disk like an upload, chosen as "Obsidian" or detected.
+test("a zipped vault with its .obsidian folder imports the same as Obsidian and detected", async () => {
+  const { writeFileSync } = await import("node:fs");
+  const owner = await account("obsidian-whole");
+  const wid = await createWorkspace(owner.id, "Ganzer Tresor");
+  const space = (await bootstrap(owner, wid)).spaces[0].id;
+  const path = join(process.env.FLOWPLAN_DATA_DIR!, "vault-855.zip");
+  writeFileSync(
+    path,
+    await writeZip(
+      vault({
+        "Tresor/.obsidian/app.json": '{"attachmentFolderPath":"Anhänge"}',
+        "Tresor/.obsidian/workspace.json": "{}",
+        "Tresor/.obsidian/plugins/dataview/main.js": "module.exports = {}",
+        "Tresor/Start 855.md": "# Start\n\nSiehe [[Plan 855]] und ![[bild.png]]\n",
+        "Tresor/Projekte/Plan 855.md": "---\ntags: [arbeit]\n---\n- [ ] Aufgabe\n\nZurück zu [[Start 855]]\n",
+        "Tresor/Anhänge/bild.png": png,
+      }),
+    ),
+  );
+  for (const source of ["obsidian", "auto"] as const) {
+    const preview = await importFromSource(owner, wid, space, { name: "Tresor.zip", path }, { source, dryRun: true });
+    assert.equal(preview.source, "obsidian", `${source}: detected as Obsidian`);
+    assert.equal(preview.pages, 2, `${source}: the notes, not the settings`);
+    assert.equal(preview.files, 1, `${source}: the image, not the plugin`);
+    const result = await importFromSource(owner, wid, space, { name: "Tresor.zip", path }, { source });
+    assert.ok(result.rootIds.length > 0);
+    const pages = await all<{ id: string; title: string; parent_id: string | null }>("SELECT id,title,parent_id FROM pages WHERE workspace_id=? AND deleted_at IS NULL", wid);
+    const start = pages.find((p) => p.title === "Start 855")!;
+    const plan = pages.find((p) => p.title === "Plan 855")!;
+    assert.equal(pages.find((p) => p.id === plan.parent_id)?.title, "Projekte", `${source}: folders become pages`);
+    assert.ok(!pages.some((p) => /obsidian|workspace|main|app/i.test(p.title)), `${source}: nothing of .obsidian`);
+    const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", start.id))!.html;
+    assert.match(html, new RegExp(`#page=${plan.id}`), `${source}: the link leads to the imported note`);
+    assert.match(html, /\/api\/files\/[0-9a-f-]{36}/, `${source}: the image is uploaded`);
+    for (const p of pages) await run("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", p.id);
+  }
+});

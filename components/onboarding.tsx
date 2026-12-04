@@ -60,7 +60,7 @@ import { ImportPanel, SourcePicker, TermsTable } from "./onboarding-import";
 import { AdminSetup } from "./onboarding-admin";
 import { OfflineOfferPanel, useOfflineOffer } from "./offline-offer";
 import { readOfferAnswer, saveOfferAnswer } from "@/lib/offline-offer";
-import type { ImportOutcome } from "./import-client";
+import { importLimitOf, type ImportOutcome } from "./import-client";
 import { suggestedLevel, type SettingsLevel } from "@/lib/settings-level";
 import { setOwnSettingsLevel } from "@/lib/settings-level-client";
 import { SquaresFour } from "@phosphor-icons/react";
@@ -79,6 +79,8 @@ export type OnboardingBoot = {
   instance?: { mail?: boolean };
   sampleSpace?: { spaceId: string; name: string; pages: number; trashed: boolean } | null;
   settingsLevel?: { level: string; own: boolean };
+  // The largest import (#855): a larger file is refused before uploading.
+  myLimits?: import("@/lib/limits-summary").MyLimits | null;
   ai?: AiStatus | null;
 };
 
@@ -465,6 +467,7 @@ export function Onboarding({
                 space={space}
                 canWrite={canCreate}
                 imported={imported}
+                importLimit={importLimitOf(boot.myLimits)}
                 onBusy={setImporting}
                 onImported={async (result) => {
                   setImported(result);

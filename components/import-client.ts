@@ -4,7 +4,12 @@
 // waiting for a background import (#163). The work itself is the server's
 // (lib/importers, lib/zip-import.ts).
 import { serverMessage } from "@/lib/server-message";
+import { importRefusal } from "@/lib/import-limit";
 import { deviceOffline, OfflineNotice } from "./ui";
+import { uploading } from "./import-state";
+
+export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, ImportRefused, type ImportLimit } from "@/lib/import-limit";
+const refusal = (status: number, data: unknown) => importRefusal(status, data, serverMessage);
 
 // Warnings carry a count ("… (3×)"); the text before it is translated.
 export const warningText = (warning: string) => {
@@ -24,11 +29,16 @@ export function sendImport(query: URLSearchParams, body: File | null, onProgress
     request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     request.upload.onload = () => onProgress(1);
     request.onload = () => {
-      const data = request.response as { error?: string } | null;
-      if (request.status >= 200 && request.status < 300) resolve(data);
-      else reject(new Error(serverMessage(data?.error) || String(request.status)));
+      if (request.status >= 200 && request.status < 300) resolve(request.response);
+      else reject(refusal(request.status, request.response));
     };
     request.onerror = () => reject(new Error("network"));
+    // Until the file is sent, leaving the page asks first (components/import-state.ts).
+    if (body) {
+      const sent = uploading();
+      request.upload.addEventListener("loadend", sent);
+      request.addEventListener("loadend", sent);
+    }
     request.send(body);
   });
 }
@@ -59,7 +69,7 @@ export async function waitForJob(job: string, onProgress: (share: number | null,
     failures = 0;
     lastAnswer = Date.now();
     const data = (await response.json().catch(() => null)) as { status?: string; progress?: number | null; step?: JobStep; result?: unknown; error?: string; code?: number } | null;
-    if (!response.ok) throw new Error(serverMessage(data?.error) || String(response.status));
+    if (!response.ok) throw refusal(response.status, data);
     if (data?.status === "done") return data.result;
     if (data?.status === "failed") throw new Error(serverMessage(data.error) || String(data.code || 500));
     onProgress(typeof data?.progress === "number" ? data.progress : null, data?.step);
@@ -67,7 +77,8 @@ export async function waitForJob(job: string, onProgress: (share: number | null,
 }
 
 export type ImportProgress = { phase: "upload" | "work"; share: number | null };
-export type ImportOutcome = { rootIds: string[]; pages: number; rows: number; files: number };
+// `report`: the import report's page (lib/importers/report.ts).
+export type ImportOutcome = { rootIds: string[]; pages: number; rows: number; files: number; report?: { pageId: string; total: number } };
 
 // The import of a file from another tool (lib/importers) as a background
 // job: upload, then the server's work.
@@ -109,12 +120,15 @@ export function importZipFile(input: { workspaceId: string; spaceId: string; fil
     request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded >= e.total ? { phase: "work", share: null } : { phase: "upload", share: e.loaded / e.total });
     request.upload.onload = () => onProgress({ phase: "work", share: null });
     request.onload = () => {
-      const data = request.response as ({ error?: string } & Partial<ImportOutcome>) | null;
+      const data = request.response as Partial<ImportOutcome> | null;
       if (request.status >= 200 && request.status < 300)
-        resolve({ rootIds: data?.rootIds || [], pages: data?.pages || 0, rows: data?.rows || 0, files: data?.files || 0 });
-      else reject(new Error(serverMessage(data?.error) || String(request.status)));
+        resolve({ rootIds: data?.rootIds || [], pages: data?.pages || 0, rows: data?.rows || 0, files: data?.files || 0, ...(data?.report ? { report: data.report } : {}) });
+      else reject(refusal(request.status, data));
     };
     request.onerror = () => reject(new Error("network"));
+    const sent = uploading();
+    request.upload.addEventListener("loadend", sent);
+    request.addEventListener("loadend", sent);
     request.send(body);
   });
 }
