@@ -118,7 +118,7 @@ test("#677: a record in My tasks has a 16 px box on the title's first line", asy
   await command({ action: "task.target", workspaceId, databaseId: db.id });
   try {
     await page.goto("/#tasks");
-    const field = page.getByRole("textbox", { name: "Aufgabe hinzufügen" });
+    const field = page.getByRole("combobox", { name: "Aufgabe hinzufügen" });
     await expect(field).toBeVisible({ timeout: 30_000 });
     const text = `Angebot 677 ${Date.now()} mit einem langen Titel, der auf schmalen Bildschirmen umbricht`;
     await field.fill(text);

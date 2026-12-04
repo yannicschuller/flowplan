@@ -4,7 +4,7 @@
 // tasks from documents. Here are a record's row and the controls that only
 // apply to records – the database, a search and the saved views
 // (lib/cross-records.ts).
-import { useState, type ReactNode } from "react";
+import { useState, type LiHTMLAttributes, type ReactNode } from "react";
 import { BookmarkSimple, CalendarBlank, Database, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { choiceChipClass, type OptionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
@@ -66,6 +66,8 @@ export function RecordRow({
   onOpen,
   workspace,
   properties,
+  row,
+  children,
 }: {
   record: TaskRecord;
   taskKey: string;
@@ -78,11 +80,16 @@ export function RecordRow({
   workspace?: ReactNode;
   // Its properties (#820, components/task-properties.tsx).
   properties?: ReactNode;
+  // Dragging the row to another due group and "Verschieben nach …" (#864,
+  // components/my-tasks.tsx): the row's drag handlers and class, and the
+  // handle and the button.
+  row?: Pick<LiHTMLAttributes<HTMLLIElement>, "draggable" | "onDragStart" | "onDragEnd" | "className">;
+  children?: ReactNode;
 }) {
   const t = useT();
   const title = r.title || t("Ohne Titel", "Untitled");
   return (
-    <li data-task-key={taskKey} className={`my-record${checked ? " checked" : ""}`}>
+    <li {...row} data-task-key={taskKey} className={`my-record${checked ? " checked" : ""}${row?.className ? ` ${row.className}` : ""}`}>
       <input
         type="checkbox"
         aria-label={t(`${title} erledigt`, `${title} completed`)}
@@ -133,6 +140,7 @@ export function RecordRow({
         )}
       </span>
       {properties}
+      {children}
     </li>
   );
 }

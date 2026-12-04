@@ -34,6 +34,20 @@
       "issues": [
         861
       ]
+    },
+    {
+      "de": "Meine Aufgaben, Liste: Aufgaben und Einträge lassen sich wie im Board mit der Maus in eine andere Gruppe ziehen – „Heute“, „Nächste 7 Tage“, „Später“ oder „Ohne Datum“ – und bekommen deren Datum. Mit der Tastatur und auf dem Handy geht das über „Verschieben nach …“ am Ende jeder Zeile.",
+      "en": "My tasks, list: drag tasks and records with the mouse into another group – “Today”, “Next 7 days”, “Later” or “No date” – as on the board, and they get its date. From the keyboard and on phones, use “Move to …” at the end of each row.",
+      "issues": [
+        864
+      ]
+    },
+    {
+      "de": "Meine Aufgaben, Suche: „Suchen …“ neben „Filter“ grenzt Liste und Board auf Titel und Seiten mit allen eingegebenen Wörtern ein, Akzente egal; „/“ springt hinein. Beim Tippen in „Aufgabe hinzufügen …“ erscheinen ähnliche offene Aufgaben – Enter legt weiter die neue an.",
+      "en": "My tasks, search: “Search …” next to “Filters” narrows the list and the board to titles and pages with every word you type, ignoring accents; “/” jumps into it. While you type in “Add a task …”, similar open tasks appear – Enter still adds the new one.",
+      "issues": [
+        865
+      ]
     }
   ],
   "fixes": [

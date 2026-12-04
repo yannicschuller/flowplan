@@ -29,7 +29,7 @@ test("Aufgabe hinzufügen writes into today's journal day", async ({ page }, inf
   await command(page, { action: "journal.settings", workspaceId, pageId: journal.id, template: "<h3>Vorlage heute</h3><p></p>" });
   try {
     await page.goto("/#tasks");
-    const field = page.getByRole("textbox", { name: "Aufgabe hinzufügen" });
+    const field = page.getByRole("combobox", { name: "Aufgabe hinzufügen" });
     await expect(field).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Ziel: Aufgaben" }).click();
     const panel = page.getByRole("dialog", { name: "Neue Aufgaben landen in" });

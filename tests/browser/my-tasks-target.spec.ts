@@ -27,7 +27,7 @@ test("Aufgabe hinzufügen writes into the chosen task database, and back to the 
   const db = await command(page, { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: name, kind: "database", databaseKind: "tasks" });
   try {
     await page.goto("/#tasks");
-    const field = page.getByRole("textbox", { name: "Aufgabe hinzufügen" });
+    const field = page.getByRole("combobox", { name: "Aufgabe hinzufügen" });
     await expect(field).toBeVisible({ timeout: 30_000 });
     // The chip names the own page; its panel offers the task database.
     const chip = page.getByRole("button", { name: "Ziel: Aufgaben" });

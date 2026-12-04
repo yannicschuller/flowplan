@@ -1232,6 +1232,37 @@ label.hit-check {
     height: 40px;
     margin-left: -8px;
   }
+  /* "Verschieben nach …" of a row (#864): 44 × 44 px to hit, the row as high
+     as before. */
+  .my-tasks-group li {
+    --my-task-move: 44px;
+  }
+  .my-task-move {
+    width: 44px;
+    height: 44px;
+    margin-block: -10px;
+  }
+  /* "Suchen …" (#865): 44 px to hit – the field, its "×" and the phone's button. */
+  .my-tasks-search {
+    height: 44px;
+    padding-right: 0;
+  }
+  .my-tasks-search-clear {
+    width: 44px;
+    height: 44px;
+  }
+  .toolbar-chip.my-tasks-search-toggle {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+}
+/* On phones the opened search field takes a row of its own. */
+@media (max-width: 600px) {
+  .my-tasks-modes-row .my-tasks-search {
+    flex: 1 1 100%;
+    width: auto;
+  }
 }
 /* Fields below 16 px make iOS zoom into the page when they take the focus
    (#690): the record search, a saved view's name and a record's properties
@@ -1239,7 +1270,8 @@ label.hit-check {
 @media (max-width: 767.98px), (pointer: coarse) {
   .record-search input,
   .record-view-name input,
-  .row-property input {
+  .row-property input,
+  .my-tasks-search input {
     font-size: 16px;
   }
 }

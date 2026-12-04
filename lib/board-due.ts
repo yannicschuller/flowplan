@@ -12,13 +12,20 @@
 //   past on purpose, and ticking off is the checkbox.
 //
 // The same column changes nothing (undefined).
+//
+// The list of "Meine Aufgaben" (#864, components/my-tasks.tsx) moves its
+// rows between the same groups by the same rules: a row dragged to another
+// group, or "Verschieben nach …" (components/move-to-menu.tsx).
 import { localToday } from "./task-due";
 
 export const BOARD_COLUMNS = ["Überfällig", "Heute", "Nächste 7 Tage", "Später", "Ohne Datum"] as const;
 export type BoardColumn = (typeof BOARD_COLUMNS)[number];
 export const DROP_TARGETS: readonly BoardColumn[] = ["Heute", "Nächste 7 Tage", "Später", "Ohne Datum"];
 
-export const shiftDay = (day: string, days: number) => {
+// What a dragged card or row carries: its data-task-key.
+export const TASK_DRAG_TYPE = "application/x-flowplan-task";
+
+export const shiftDay =(day: string, days: number) => {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
@@ -49,3 +56,17 @@ export function dropDue(column: string, due: string | null, today = localToday()
       return null;
   }
 }
+
+// What "Verschieben nach …" offers for a card or row with `due`: every drop
+// target but the column it stands in.
+export const moveTargets = (due: string | null, today = localToday()): BoardColumn[] => DROP_TARGETS.filter((c) => columnOf(due, today) !== c);
+
+// Whether a card or row can be dragged now: its date can be changed, it is
+// open, and no change of it is under way.
+export const canDrag = (item: { movable: boolean; checked: boolean; busy: boolean }) => item.movable && !item.checked && !item.busy;
+
+// Whether dropping a card or row with `due` on `column` changes its date –
+// the list (#864) takes a drop only then: its own group is no target (the
+// order within a group is by date, there is nothing to reorder), nor are
+// "Überfällig" and "Erledigt".
+export const takesDrop = (column: string, due: string | null, today = localToday()) => dropDue(column, due, today) !== undefined;

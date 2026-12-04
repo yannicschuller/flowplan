@@ -6,15 +6,17 @@
 // due.ts), and "Verschieben nach …" on every card does the same from the
 // keyboard and on phones, where the columns scroll sideways and cards are
 // moved with the menu only (touch dragging would fight the scrolling).
+// The list moves its rows the same way since #864 (components/my-tasks.tsx,
+// components/move-to-menu.tsx).
 // Loaded only when the board is chosen (components/my-tasks.tsx).
 import { useRef, useState, type ReactNode } from "react";
-import { ArrowsLeftRight, CalendarBlank, CalendarX } from "@phosphor-icons/react";
+import { CalendarBlank } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Avatar, PageIcon } from "./ui";
-import { ContextMenu, type ContextMenuItem } from "./context-menu";
+import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName } from "@/lib/due-groups";
-import { BOARD_COLUMNS, DROP_TARGETS, columnOf, dropDue, type BoardColumn } from "@/lib/board-due";
+import { TASK_DRAG_TYPE, BOARD_COLUMNS, DROP_TARGETS, canDrag, columnOf, dropDue, type BoardColumn } from "@/lib/board-due";
 
 export type BoardCard = {
   key: string;
@@ -31,19 +33,22 @@ export type BoardCard = {
   properties?: ReactNode;
   // Whether its date can be changed (a record needs a due date property).
   movable: boolean;
+  // Shown on request (a similar task chosen while typing a new one, #865).
+  flash?: boolean;
   onOpen: () => void;
   onToggle: (checked: boolean) => void;
   onMove: (due: string | null) => void;
 };
 
-const DRAG_TYPE = "application/x-flowplan-task";
+// The list's rows use the same type (#864, lib/board-due.ts).
+const DRAG_TYPE = TASK_DRAG_TYPE;
 
 export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: boolean }) {
   const t = useT();
   const today = localToday();
   const [over, setOver] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
-  const [menu, setMenu] = useState<{ card: BoardCard; x: number; y: number; button: HTMLElement } | null>(null);
+  const move = useMoveMenu();
   const dragged = useRef<string | null>(null);
   const columns: { name: string; cards: BoardCard[] }[] = BOARD_COLUMNS.map((name) => ({ name, cards: [] as BoardCard[] }));
   const done: BoardCard[] = [];
@@ -56,18 +61,6 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
     const due = dropDue(column, card.due, today);
     if (due !== undefined) card.onMove(due);
   };
-  const choices: Record<string, string> = {
-    Heute: t("Heute", "Today"),
-    "Nächste 7 Tage": t("Nächste 7 Tage (morgen)", "Next 7 days (tomorrow)"),
-    Später: t("Später (in 8 Tagen)", "Later (in 8 days)"),
-    "Ohne Datum": t("Ohne Datum (Datum entfernen)", "No date (remove the date)"),
-  };
-  const menuItems = (card: BoardCard): ContextMenuItem[] =>
-    DROP_TARGETS.filter((c) => columnOf(card.due, today) !== c).map((c) => ({
-      icon: c === "Ohne Datum" ? <CalendarX size={15} /> : <CalendarBlank size={15} />,
-      label: choices[c],
-      run: () => moveTo(card, c),
-    }));
   const drop = (column: string) => (e: React.DragEvent) => {
     e.preventDefault();
     setOver(null);
@@ -115,8 +108,8 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                   <li
                     key={card.key}
                     data-task-key={card.key}
-                    className={`my-task-card${card.checked ? " checked" : ""}${dragging === card.key ? " dragging" : ""}`}
-                    draggable={!touch && card.movable && !card.checked && !card.busy}
+                    className={`my-task-card${card.checked ? " checked" : ""}${dragging === card.key ? " dragging" : ""}${card.flash ? " flash" : ""}`}
+                    draggable={!touch && canDrag(card)}
                     onDragStart={(e) => {
                       dragged.current = card.key;
                       e.dataTransfer.setData(DRAG_TYPE, card.key);
@@ -143,20 +136,13 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                         {title}
                       </button>
                       {card.movable && !card.checked && (
-                        <button
-                          type="button"
-                          className="icon-button my-task-card-move"
-                          aria-haspopup="menu"
-                          aria-label={t(`${title} verschieben nach …`, `Move ${title} to …`)}
-                          title={t("Verschieben nach …", "Move to …")}
+                        <MoveToButton
+                          title={title}
+                          className="my-task-card-move"
                           disabled={card.busy}
-                          onClick={(e) => {
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            setMenu({ card, x: rect.right - 220, y: rect.bottom + 4, button: e.currentTarget });
-                          }}
-                        >
-                          <ArrowsLeftRight size={14} />
-                        </button>
+                          expanded={move.openKey === card.key}
+                          onOpen={(button) => move.open(card, button)}
+                        />
                       )}
                     </div>
                     <div className="my-task-card-meta">
@@ -189,19 +175,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
           </section>
         );
       })}
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          label={t("Verschieben nach", "Move to")}
-          items={menuItems(menu.card)}
-          onClose={() => {
-            const button = menu.button;
-            setMenu(null);
-            requestAnimationFrame(() => button.isConnected && button.focus());
-          }}
-        />
-      )}
+      {move.menu}
     </div>
   );
 }

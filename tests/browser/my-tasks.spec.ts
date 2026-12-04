@@ -125,7 +125,7 @@ test("Aufgabe hinzufügen: Enter writes into the own page, the filter narrows to
   // Past the introduction, which would take the focus.
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
   await page.goto("/#tasks");
-  const field = page.getByRole("textbox", { name: "Aufgabe hinzufügen" });
+  const field = page.getByRole("combobox", { name: "Aufgabe hinzufügen" });
   await expect(field).toBeVisible();
   const text = `Zahnarzt anrufen ${info.project.name} ${Date.now()}`;
   await field.fill(`${text} morgen`);
