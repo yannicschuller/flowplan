@@ -36,32 +36,67 @@ export function nextColor(previous: OptionColor | undefined, index: number): Opt
   return AUTO_COLORS[at >= 0 ? (at + 1) % AUTO_COLORS.length : index % AUTO_COLORS.length];
 }
 
-// The colour a new option gets (#868): a fixed word keeps the colour it
-// always had (legacyOptionColor), the others the colour after the
-// previous option's, or the one for this place in the list.
-export function newOptionColor(option: string, previous: OptionColor | undefined, index: number): OptionColor {
+// A fixed word's colour (legacyOptionColor), none for the other words.
+const fixedColor = (option: string): OptionColor | undefined => {
   const legacy = legacyOptionColor(option);
-  return legacy !== "gray" ? legacy : nextColor(previous, index);
+  return legacy === "gray" ? undefined : legacy;
+};
+// The first colour of the round from `start` on that no option of the
+// property has yet (`taken`); when all are taken, `start` itself.
+function freeColor(start: OptionColor, taken: ReadonlySet<string>): OptionColor {
+  const at = Math.max(0, AUTO_COLORS.indexOf(start));
+  for (let k = 0; k < AUTO_COLORS.length; k++) {
+    const color = AUTO_COLORS[(at + k) % AUTO_COLORS.length];
+    if (!taken.has(color)) return color;
+  }
+  return start;
+}
+// The colours a property's options show: their own, else a fixed word's.
+function takenColors(options: readonly string[], colors: Record<string, string | undefined>): Set<string> {
+  const taken = new Set<string>();
+  for (const option of options) {
+    const color = colors[option] ?? fixedColor(option);
+    if (color) taken.add(color);
+  }
+  return taken;
 }
 
-// The colour an option without one had on the timeline before #868 (the
-// colour of its place) – or, for a fixed word, the colour tables gave it.
-// Options from before #868 get it once (lib/data-steps.ts), and options of
-// old copies (backups, versions) when they come back.
-export function placeColor(option: string, index: number): OptionColor {
-  const legacy = legacyOptionColor(option);
-  return legacy !== "gray" ? legacy : AUTO_COLORS[index % AUTO_COLORS.length];
+// The colour a new option gets (#868): a fixed word keeps the colour it
+// always had (Done green, In progress blue, High red …); the others take
+// the colour after the previous option's (or the one of their place), or
+// the next one in the round that no other option of the property has
+// (`taken`: their colours and the fixed words' colours).
+export function newOptionColor(option: string, previous: OptionColor | undefined, index: number, taken: ReadonlySet<string> = new Set()): OptionColor {
+  return fixedColor(option) ?? freeColor(nextColor(previous, index), taken);
+}
+
+// The colour an option without one gets once (#868, lib/data-steps.ts),
+// and options of old copies (backups, versions) when they come back: a
+// fixed word its colour, the others the colour of their place – as the
+// timeline showed them before – or the next one in the round that is not
+// `taken` by another option of the property.
+export function placeColor(option: string, index: number, taken: ReadonlySet<string> = new Set()): OptionColor {
+  return fixedColor(option) ?? freeColor(AUTO_COLORS[index % AUTO_COLORS.length], taken);
 }
 // Gives the options of own selects and multi-selects without a colour
-// their placeColor, in place; tag-backed properties and coloured options
-// stay as they are. Whether anything changed.
+// their placeColor, in the order of the options, in place; tag-backed
+// properties and coloured options stay as they are. Whether anything
+// changed.
 export function fillOptionColors(fields: Field[]): boolean {
   let changed = false;
   for (const f of fields) {
     if (!hasOwnOptions(f) || !Array.isArray(f.options) || !f.options.length) continue;
-    const missing = f.options.flatMap((option, i) => (optionColor(f, option) ? [] : [[option, placeColor(option, i)] as const]));
-    if (!missing.length) continue;
-    f.optionColors = { ...f.optionColors, ...Object.fromEntries(missing) };
+    const options = f.options;
+    const own = (option: string) => optionColor(f, option);
+    if (options.every(own)) continue;
+    const taken = takenColors(options, Object.fromEntries(options.map((o) => [o, own(o)])));
+    const colors: Record<string, OptionColor> = { ...f.optionColors };
+    options.forEach((option, i) => {
+      if (own(option)) return;
+      colors[option] = placeColor(option, i, taken);
+      taken.add(colors[option]);
+    });
+    f.optionColors = colors;
     changed = true;
   }
   return changed;
@@ -125,9 +160,14 @@ export function colorOptions(
     }
     const options = f.options || [];
     const next: Record<string, OptionColor> = {};
+    // New options skip the colours the others already show (#868).
+    const taken = takenColors(options, colors);
     options.forEach((option, i) => {
-      const color = colors[option] ?? (known.has(option) ? undefined : newOptionColor(option, next[options[i - 1]], i));
-      if (color) next[option] = color;
+      const color = colors[option] ?? (known.has(option) ? undefined : newOptionColor(option, next[options[i - 1]], i, taken));
+      if (color) {
+        next[option] = color;
+        taken.add(color);
+      }
     });
     if (Object.keys(next).length) f.optionColors = next;
     else delete f.optionColors;

@@ -29,11 +29,24 @@ test("existing options keep their look, new ones get the next colour in turn", (
   assert.deepEqual(after.optionColors, { Offen: "purple", Neu: nextColor("purple", 1) });
   assert.equal(nextColor("purple", 1), "pink");
   // A new property: every option coloured; the fixed words keep the
-  // colour tables always gave them (#868), the others go in turn.
+  // colour tables always gave them (#868), the others go in turn and skip
+  // the colours already taken – never blue twice.
   const [created] = colorOptions([status()]);
-  assert.deepEqual(created.optionColors, { Offen: "blue", "In Arbeit": "blue", Erledigt: "green" });
+  assert.deepEqual(created.optionColors, { Offen: "red", "In Arbeit": "blue", Erledigt: "green" });
   const [phases] = colorOptions([status({ options: ["Idee", "Review", "Done", "Später", "High", "Archiv"] })]);
-  assert.deepEqual(phases.optionColors, { Idee: "blue", Review: "green", Done: "green", Später: "red", High: "red", Archiv: "yellow" });
+  assert.deepEqual(phases.optionColors, { Idee: "blue", Review: "yellow", Done: "green", Später: "orange", High: "red", Archiv: "purple" });
+  // Mixed: a stored colour and a fixed word's (uncoloured, known) both count as taken.
+  const [mixed] = colorOptions(
+    [status({ options: ["Offen", "Erledigt", "Neu"], optionColors: { Offen: "blue" } })],
+    [status({ options: ["Offen", "Erledigt"], optionColors: { Offen: "blue" } })],
+  );
+  assert.deepEqual(mixed.optionColors, { Offen: "blue", Neu: "red" });
+  // More options than colours: the round goes on (nextColor) once all are taken.
+  const many = Array.from({ length: AUTO_COLORS.length + 2 }, (_, i) => `Option ${i + 1}`);
+  const [full] = colorOptions([status({ options: many })]);
+  assert.deepEqual(Object.values(full.optionColors!), [...AUTO_COLORS, AUTO_COLORS[0], AUTO_COLORS[1]]);
+  // Deterministic: the same property, the same colours.
+  assert.deepEqual(colorOptions([status()])[0].optionColors, created.optionColors);
   assert.deepEqual(autoColors(["a", "b"]), { a: "blue", b: "green" });
   assert.equal(AUTO_COLORS.includes("gray"), false);
 });
@@ -87,7 +100,8 @@ test("options from before get the colour of their place, once; tags and coloured
     { id: "empty", name: "Leer", type: "select", options: [] },
   ];
   assert.equal(fillOptionColors(fields), true);
-  assert.deepEqual(fields[1].optionColors, { Offen: AUTO_COLORS[0], "In Arbeit": "blue", Erledigt: "green", Wartet: "teal" });
+  // Offen's place (blue) is In Arbeit's, green Erledigt's: the next free one.
+  assert.deepEqual(fields[1].optionColors, { Offen: "red", "In Arbeit": "blue", Erledigt: "green", Wartet: "teal" });
   assert.equal(fields[2].optionColors, undefined);
   assert.deepEqual(fields[3].optionColors, { Web: AUTO_COLORS[0], App: AUTO_COLORS[1], Hoch: "red" });
   assert.equal(fields[4].optionColors, undefined);
@@ -95,7 +109,11 @@ test("options from before get the colour of their place, once; tags and coloured
   assert.equal(fillOptionColors(fields), false);
   // A copy for storing; the original stays.
   const old = [status()];
-  assert.deepEqual(withOptionColors(old)[0].optionColors, { Offen: AUTO_COLORS[0], "In Arbeit": "blue", Erledigt: "green" });
+  assert.deepEqual(withOptionColors(old)[0].optionColors, { Offen: "red", "In Arbeit": "blue", Erledigt: "green" });
+  // A stored colour and a fixed word's together.
+  const mixed: Field[] = [status({ options: ["A", "Done", "B", "C"], optionColors: { A: "red" } })];
+  fillOptionColors(mixed);
+  assert.deepEqual(mixed[0].optionColors, { A: "red", Done: "green", B: "yellow", C: "orange" });
   assert.equal(old[0].optionColors, undefined);
 });
 
@@ -106,7 +124,13 @@ test("new databases and the templates' databases come with colours (#868)", () =
       if ((f.type === "select" || f.type === "multiselect") && !f.tagOptions)
         for (const o of f.options || []) assert.ok(f.optionColors?.[o], `${kind}: ${f.name} – ${o}`);
   const status = databaseSetup("tasks", tr).fields.find((f) => f.name === "Status")!;
-  assert.deepEqual(status.optionColors, { "Nicht begonnen": "blue", "In Arbeit": "blue", Erledigt: "green" });
+  assert.deepEqual(status.optionColors, { "Nicht begonnen": "red", "In Arbeit": "blue", Erledigt: "green" });
+  // No colour twice in a property of the built-in kinds and templates (fewer options than colours).
+  const distinct = (f: Field, where: string) => {
+    const colors = (f.options || []).map((o) => f.optionColors?.[o]);
+    if (colors.length <= AUTO_COLORS.length) assert.equal(new Set(colors).size, colors.length, `${where}: ${f.name} ${JSON.stringify(f.optionColors)}`);
+  };
+  for (const kind of ["tasks", "documents", "contacts", "flashcards", "empty"] as const) databaseSetup(kind, tr).fields.forEach((f) => distinct(f, kind));
   for (const locale of ["de", "en"] as const)
     for (const [key, t] of Object.entries(catalogFor(locale)))
       for (const f of t.fields || [])
@@ -171,7 +195,7 @@ test("database.update stores, colours, renames and checks the colours", async ()
   const status = (extra: Partial<Field> = {}): Field => ({ id: "phase", name: "Phase", type: "select", options: ["Offen", "In Arbeit", "Erledigt"], ...extra });
   // A new property through the API: every option coloured in turn.
   await update([title, status()]);
-  assert.deepEqual((await database(pageId)).fields[1].optionColors, { Offen: "blue", "In Arbeit": "blue", Erledigt: "green" });
+  assert.deepEqual((await database(pageId)).fields[1].optionColors, { Offen: "red", "In Arbeit": "blue", Erledigt: "green" });
   // Colours set; an option added without one gets the next.
   await update([title, status({ options: ["Offen", "In Arbeit", "Erledigt", "Wartet"], optionColors: { Offen: "teal", "In Arbeit": "green", Erledigt: "red" } })]);
   assert.deepEqual((await database(pageId)).fields[1].optionColors, { Offen: "teal", "In Arbeit": "green", Erledigt: "red", Wartet: "yellow" });
@@ -208,7 +232,9 @@ test("options created in a cell, on the board, by an import, a survey or the con
   // A value typed into a cell or a new board column: database.update with the option added.
   await act({ action: "database.update", pageId, version: (await database(pageId)).version, fields: fields.map((f) => (f.id === status.id ? { ...f, options: [...f.options!, "Blockiert"] } : f)), views: (await database(pageId)).views });
   const after = (await database(pageId)).fields.find((f) => f.id === status.id)!;
-  assert.equal(after.optionColors?.Blockiert, nextColor(after.optionColors?.[after.options![after.options!.length - 2]], after.options!.length - 1));
+  // After Erledigt (green) comes red – Nicht begonnen's – so the next free one.
+  assert.equal(after.optionColors?.Blockiert, "yellow");
+  assert.equal(new Set(Object.values(after.optionColors!)).size, after.options!.length);
   // rows.import (the API's and MCP's newOptions).
   const imported = await act({ action: "rows.import", pageId, rows: [{ [status.id]: "Wartet auf Kunde" }] });
   assert.deepEqual(imported.newOptions[0].options, ["Wartet auf Kunde"]);
@@ -254,7 +280,9 @@ test("data step option-colors-163: options from before get their colours once (#
   const step = dataSteps().find((s) => s.name === OPTION_COLORS_STEP)!;
   await step.run();
   const fields = (await database(pageId)).fields;
-  assert.deepEqual(fields[1].optionColors, { Offen: AUTO_COLORS[0], "In Arbeit": "blue", Erledigt: "green", Wartet: AUTO_COLORS[3], Hoch: "red" });
+  // "Offen / In Arbeit" not both blue: the places' colours skip the taken ones.
+  assert.deepEqual(fields[1].optionColors, { Offen: "yellow", "In Arbeit": "blue", Erledigt: "green", Wartet: "orange", Hoch: "red" });
+  assert.equal(new Set(Object.values(fields[1].optionColors!)).size, 5);
   assert.deepEqual(fields[2].optionColors, { Web: AUTO_COLORS[0], App: "teal" });
   assert.equal(fields[3].optionColors, undefined);
   // The version goes up: an older copy on a device is loaded again first.
@@ -263,9 +291,11 @@ test("data step option-colors-163: options from before get their colours once (#
   // Again: nothing changes.
   await step.run();
   assert.equal(Number((await one<{ version: number }>("SELECT version FROM databases WHERE page_id=?", pageId))!.version), Number(version) + 1);
-  // The bar on the timeline keeps the colour it had (its place); the chip in the table shows it now.
+  // The bar on the timeline and the chip in the table show the same colour.
   const { barColor } = await import("../lib/timeline-groups");
-  assert.equal(barColor(fields[1], { cells: { phase: "Wartet" } }), AUTO_COLORS[3]);
-  assert.equal(choiceChipClass(fields[1], "Wartet"), `tag tag-choice tag-colored opt-${AUTO_COLORS[3]}`);
+  assert.equal(barColor(fields[1], { cells: { phase: "Wartet" } }), "orange");
+  assert.equal(choiceChipClass(fields[1], "Wartet"), "tag tag-choice tag-colored opt-orange");
+  // The bar's safety net (an option without a colour) follows the same rule.
+  assert.equal(barColor(old[1], { cells: { phase: "Offen" } }), "yellow");
   assert.equal(choiceChipClass(fields[1], "Erledigt"), "tag tag-choice tag-colored opt-green");
 });

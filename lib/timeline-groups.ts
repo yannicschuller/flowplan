@@ -5,7 +5,7 @@
 // order, checked after unchecked, "No group" last); empty ones are left
 // out by the outline (lib/timeline-tree.ts).
 import { canGroupField, databaseGroups, groupKey } from "./database-groups";
-import { AUTO_COLORS, optionColor, type OptionColor } from "./option-colors";
+import { optionColor, withOptionColors, type OptionColor } from "./option-colors";
 import { isTagField } from "./page-properties";
 import type { Field, Row } from "./types";
 
@@ -18,8 +18,8 @@ export const timelineGroupField = (fields: Field[], id: string | undefined) =>
 // "Farbe nach" (#394): the colour of a record's (first) option – its own,
 // the same colour as its chip in tables and boards (#868). A tag-backed
 // property takes the tag's colour (`tagColor`, as choiceChipClass). Every
-// option has a colour since #868; one without (removed with "{}") still
-// gets the colour its place gives it, so the values stay apart. Grey for
+// option has a colour since #868; one without (removed with "{}") gets the
+// colour it would be given (placeColor), so the values stay apart. Grey for
 // values that are no option; nothing without a value.
 export const timelineColorField = (fields: Field[], id: string | undefined) =>
   id ? fields.find((f) => f.id === id && (f.type === "select" || f.type === "multiselect")) : undefined;
@@ -33,8 +33,10 @@ export function barColor(
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (typeof value !== "string" || !value) return undefined;
   if (isTagField(field)) return tagColor?.(value) ?? "gray";
-  const at = (field.options || []).indexOf(value);
-  return optionColor(field, value) ?? (at < 0 ? "gray" : AUTO_COLORS[at % AUTO_COLORS.length]);
+  const own = optionColor(field, value);
+  if (own) return own;
+  // Safety net: the colour the option would get (lib/option-colors.ts placeColor).
+  return (field.options || []).includes(value) ? (withOptionColors([field])[0].optionColors?.[value] ?? "gray") : "gray";
 }
 
 export function timelineGroups(rows: Row[], field: Field, t?: (de: string, en: string) => string) {
