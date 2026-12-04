@@ -56,7 +56,7 @@ test("timeline bars take the colour of the option's chip, also for tags", async 
 
   await page.goto(`/#page=${p.id}`);
   // The chips in the table.
-  const table = page.locator(".database-view").first();
+  const table = page.locator(".data-table").first();
   const featureChip = table.locator(".tag-choice", { hasText: /^Feature$/ }).first();
   const doneChip = table.locator(".tag-choice", { hasText: /^Erledigt$/ }).first();
   const tagChip = table.locator(".tag-choice", { hasText: tag }).first();
