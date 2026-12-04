@@ -6086,11 +6086,81 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/backup`, { query, raw: body, contentType: "application/zip" }, options);
   }
 
+  /** Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`). The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads) */
+  async startChunkedUpload(body: {
+    purpose: "upload" | "import";
+    name: string;
+    size: number;
+    type?: string;
+    fields?: Record<string, string>;
+    partSize?: number;
+  }, options?: RequestOptions): Promise<{
+    id: string;
+    partSize: number;
+    received: number;
+    size: number;
+  }> {
+    return this.json<{
+    id: string;
+    partSize: number;
+    received: number;
+    size: number;
+  }>("POST", `/api/uploads`, { json: body, idempotent: true }, options);
+  }
+
+  /** How much of an upload in parts has arrived — `received`: the bytes the server has – the offset of the next part, also to resume after a dropped connection. Only for the person who started it. Answered with `Cache-Control: no-store`. (GET /api/uploads/{uploadId}) */
+  async chunkedUploadStatus(uploadId: string, options?: RequestOptions): Promise<{
+    id: string;
+    name: string;
+    size: number;
+    received: number;
+    partSize: number;
+    purpose: "upload" | "import";
+  }> {
+    return this.json<{
+    id: string;
+    name: string;
+    size: number;
+    received: number;
+    partSize: number;
+    purpose: "upload" | "import";
+  }>("GET", `/api/uploads/${encodeURIComponent(uploadId)}`, {}, options);
+  }
+
+  /** Send one part of an upload — The part as the raw body with its `Content-Length`, at `offset`: the bytes received so far (a new part) or an earlier part's offset (a part whose answer was lost: what came after it is dropped and sent again). Every part but the last has exactly the part size. 409 for a part out of order, 400 for one of the wrong size or cut off on the way (nothing of it counts), 413 beyond the part or the file. (PUT /api/uploads/{uploadId}) */
+  async sendUploadPart(uploadId: string, query: { offset: number }, body: Blob | ArrayBuffer, options?: RequestOptions): Promise<{
+    received: number;
+    size: number;
+  }> {
+    return this.json<{
+    received: number;
+    size: number;
+  }>("PUT", `/api/uploads/${encodeURIComponent(uploadId)}`, { query, raw: body, contentType: "application/octet-stream" }, options);
+  }
+
+  /** Cancel an upload in parts — Removes what has arrived. (DELETE /api/uploads/{uploadId}) */
+  async cancelChunkedUpload(uploadId: string, options?: RequestOptions): Promise<{
+    ok?: boolean;
+  }> {
+    return this.json<{
+    ok?: boolean;
+  }>("DELETE", `/api/uploads/${encodeURIComponent(uploadId)}`, {}, options);
+  }
+
+  /** Complete an upload in parts — Checks that every part has arrived and that `size` matches, then hands the file on: `purpose: "upload"` answers as POST /api/upload (the limits are checked again), `purpose: "import"` with `upload` – the id to name in the import, kept for six hours. The parts are removed either way. (POST /api/uploads/{uploadId}/complete) */
+  async completeChunkedUpload(uploadId: string, body: {
+    size: number;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/uploads/${encodeURIComponent(uploadId)}/complete`, { json: body, idempotent: true }, options);
+  }
+
   /** Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. (POST /api/import/zip) */
   async importZip(form: {
     workspaceId: string;
     spaceId: string;
-    file: Blob;
+    file?: Blob;
+    upload?: string;
+    name?: string;
   }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("POST", `/api/import/zip`, { form, idempotent: true }, options);
   }

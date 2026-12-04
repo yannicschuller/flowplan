@@ -1,0 +1,138 @@
+// What POST /api/upload does with a file once it is on disk – shared by the
+// single request (a multipart form streamed to disk, lib/multipart-stream.ts)
+// and the upload in parts (POST /api/uploads/{id}/complete,
+// lib/chunked-upload.ts, #862), so both answer alike. The fields are the
+// form's: pageId (or purpose "page" with spaceId and parentId), purpose
+// (cover, comment, e2ee, page), rowId, fileId.
+import { readFileSync, statSync } from "node:fs";
+import { z } from "zod";
+import { HttpError } from "./auth";
+import { claimFileId } from "./client-ids";
+import { id } from "./db";
+import { isEncryptedPage } from "./e2ee-server";
+import { createFilePage, filePagePlace } from "./file-pages";
+import { placeholderForUpload, storePlaceholder } from "./image-placeholders";
+import { enforceQuota } from "./instance-ops";
+import { requireUnlocked } from "./journal-extras";
+import { imageMimes } from "./page-appearance";
+import { storeUploadFile } from "./page-upload";
+import { requirePage } from "./permissions";
+import { requireRow } from "./row-documents";
+import { uploadPath } from "./storage";
+import type { Identity } from "./types";
+import { sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety";
+import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
+
+export type UploadFields = { get(name: string): string | undefined; has(name: string): boolean };
+export type UploadedFile = { name: string; type: string; path: string; size: number; head: Buffer };
+
+export const uploadTooLarge = (maxUploadMb: number) => new HttpError(413, `Die Datei ist zu groß: Du kannst Dateien bis ${maxUploadMb} MB hochladen.`);
+
+// The page a file goes to, with the rights for it.
+export async function uploadTarget(user: Identity, fields: UploadFields) {
+  // Attachments of comments (#450, lib/comment-extras.ts): whoever may
+  // comment – read – the page, also when it is locked; a record's
+  // comment also needs the record. Limits and checks as for any upload.
+  if (fields.get("purpose") === "comment") {
+    const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")));
+    if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+    await requireUnlocked(user, p);
+    if (fields.get("rowId")) await requireRow(user, p.id, z.uuid().parse(fields.get("rowId")));
+    if (await isEncryptedPage(p)) throw new HttpError(409, "Anhänge an Kommentaren gibt es in verschlüsselten Bereichen nicht.");
+    return { p, encrypted: false };
+  }
+  const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")), true);
+  if (p.locked) throw new HttpError(409, "Seite ist gesperrt");
+  // Pages of encrypted spaces take only files the browser encrypted
+  // (lib/e2ee.ts encryptFile): no name, no type, no content to inspect.
+  const encrypted = await isEncryptedPage(p);
+  if (encrypted && fields.get("purpose") !== "e2ee") throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
+  return { p, encrypted };
+}
+
+// A new page for the file (#569, lib/file-pages.ts): where it goes, a
+// space and maybe a page in it.
+export const uploadFilePlace = async (user: Identity, fields: UploadFields) =>
+  await filePagePlace(user, { spaceId: fields.get("spaceId"), parentId: fields.get("parentId") || null });
+
+// Fields sent before the file (the apps send pageId first): a page that
+// refuses the upload does so before the file is read.
+export async function checkUploadFields(user: Identity, fields: UploadFields) {
+  if (fields.get("purpose") === "page") {
+    if (fields.has("spaceId")) await uploadFilePlace(user, fields);
+  } else if (fields.has("pageId")) await uploadTarget(user, fields);
+}
+
+const COVER_TYPES = "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.";
+
+// Everything that can be known before the file is sent (the start of an
+// upload in parts): the size against the person's limit, the target's
+// rights, the workspace's and the person's storage, a cover's type.
+export async function checkUploadStart(user: Identity, fields: UploadFields, file: { size: number; type: string }) {
+  const maxUpload = await maxUploadMbFor(user);
+  if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
+  if (fields.get("purpose") === "page") {
+    const place = await uploadFilePlace(user, fields);
+    await enforceQuota(place.workspaceId, file.size);
+  } else {
+    const { p } = await uploadTarget(user, fields);
+    await enforceQuota(p.workspace_id, file.size);
+    if (fields.get("purpose") === "cover" && !imageMimes.includes(file.type as (typeof imageMimes)[number])) throw new HttpError(400, COVER_TYPES);
+  }
+  await enforceUserStorage(user, file.size);
+}
+
+// The file into its place: the answer of POST /api/upload.
+export async function acceptUpload(user: Identity, fields: UploadFields, file: UploadedFile | null) {
+  const maxUpload = await maxUploadMbFor(user);
+  if (fields.get("purpose") === "page") {
+    const place = await uploadFilePlace(user, fields);
+    if (!file) throw new HttpError(400, "Datei fehlt.");
+    if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
+    await enforceQuota(place.workspaceId, file.size);
+    await enforceUserStorage(user, file.size);
+    const fid = id();
+    const mime = uploadMime(file.type, file.name, file.head);
+    if (await stripLocationFile(file.path, mime)) file.size = statSync(file.path).size;
+    const name = sanitizeFileName(file.name);
+    // Page and file in one transaction (checked again with the insert).
+    const page = await createFilePage(user, place, { id: fid, name, mime, size: file.size, path: file.path });
+    const placeholder = await placeholderForUpload(fid, mime, page.pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
+    return {
+      id: fid,
+      url: `/api/files/${fid}`,
+      name,
+      mime,
+      ...(placeholder ? { placeholder } : {}),
+      page: { id: page.pageId, title: page.title, spaceId: place.spaceId, parentId: place.parentId },
+    };
+  }
+  const { p, encrypted } = await uploadTarget(user, fields);
+  const pageId = p.id;
+  if (!file) throw new HttpError(400, "Datei fehlt.");
+  const purpose = fields.get("purpose") ?? null;
+  if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
+  await enforceQuota(p.workspace_id, file.size);
+  await enforceUserStorage(user, file.size);
+  if (purpose === "cover" && !imageMimes.includes(file.type as (typeof imageMimes)[number])) throw new HttpError(400, COVER_TYPES);
+  // Uploaded later of a picture or file added offline (#370): the
+  // document refers to it by the id the device chose; sent again, the
+  // stored file answers (lib/client-ids.ts).
+  const claimed = fields.has("fileId") ? await claimFileId(user, p.id, fields.get("fileId")) : null;
+  if (claimed?.existing) return { id: claimed.id, url: `/api/files/${claimed.id}`, name: claimed.existing.name, mime: claimed.existing.mime };
+  const fid = claimed?.id ?? id();
+  // The type must match the content (its first bytes); photos lose
+  // their location (rewritten on disk only when they have one).
+  if (encrypted && file.head.subarray(0, 4).toString("latin1") !== "FPX1") throw new HttpError(400, "Ungültige Eingabe.");
+  const mime = encrypted ? "application/octet-stream" : uploadMime(file.type, file.name, file.head);
+  if (!encrypted && (await stripLocationFile(file.path, mime))) file.size = statSync(file.path).size;
+  const name = encrypted ? "encrypted.bin" : sanitizeFileName(file.name);
+  // Checked again with the insert (parallel uploads, lib/page-upload.ts).
+  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path });
+  // The size and blurred picture shown while the image loads; encrypted
+  // files are never looked into.
+  let placeholder = null;
+  if (encrypted) await storePlaceholder(fid, null);
+  else placeholder = await placeholderForUpload(fid, mime, pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
+  return { id: fid, url: `/api/files/${fid}`, name, mime, ...(placeholder ? { placeholder } : {}) };
+}

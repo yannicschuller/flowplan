@@ -43,6 +43,14 @@
       "issues": [
         858
       ]
+    },
+    {
+      "de": "Große Dateien und Importe: Dateien und Importe über 100 MB scheiterten hinter Cloudflare und anderen Proxys mit einer Größengrenze (Fehler 413). Flowplan sendet Dateien über 64 MB jetzt in Teilen von 50 MB; bricht die Verbindung ab, geht es dort weiter, wo es aufgehört hat, statt von vorn.",
+      "en": "Large files and imports: files and imports over 100 MB failed behind Cloudflare and other proxies with a size limit (error 413). Flowplan now sends files over 64 MB in parts of 50 MB; if the connection drops, the upload resumes where it stopped instead of starting over.",
+      "issues": [
+        862,
+        855
+      ]
     }
   ]
 }

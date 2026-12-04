@@ -14,7 +14,7 @@
 //   the import does not upload it again. It is deleted after the import, on
 //   "discard", and at the latest six hours later (swept on every upload).
 import { IN_MEMORY_FILE_MB } from "../upload-limit";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { staging, stagingInBucket } from "../staging";
 import { createHash, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
@@ -100,18 +100,54 @@ export async function saveImportUpload(userId: string, body: ReadableStream<Uint
     rmSync(dir, { recursive: true, force: true });
     throw new HttpError(400, "Datei fehlt.");
   }
-  // Cluster mode: the import after the preview may reach another instance –
-  // the file also goes into the bucket's staging, in parts (lib/staging.ts).
-  if (stagingInBucket())
-    try {
-      await stageInBucket(`${owner(userId)}-${id}`, path);
-    } catch (error) {
-      rmSync(dir, { recursive: true, force: true });
-      await staging("imports").remove(`${owner(userId)}-${id}`);
-      console.error("Import: Datei nicht im Bucket abgelegt", (error as Error)?.message || error);
-      throw new HttpError(503, "Die Datei konnte nicht zwischengespeichert werden (Objektspeicher nicht erreichbar). Bitte versuche es gleich noch einmal.");
-    }
+  await keepInBucket(userId, id, dir, path);
   return { id, path, size };
+}
+
+// Cluster mode: the import after the preview may reach another instance –
+// the file also goes into the bucket's staging, in parts (lib/staging.ts).
+async function keepInBucket(userId: string, id: string, dir: string, path: string) {
+  if (!stagingInBucket()) return;
+  try {
+    await stageInBucket(`${owner(userId)}-${id}`, path);
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true });
+    await staging("imports").remove(`${owner(userId)}-${id}`);
+    console.error("Import: Datei nicht im Bucket abgelegt", (error as Error)?.message || error);
+    throw new HttpError(503, "Die Datei konnte nicht zwischengespeichert werden (Objektspeicher nicht erreichbar). Bitte versuche es gleich noch einmal.");
+  }
+}
+
+// A file that came in parts (POST /api/uploads/{id}/complete, purpose
+// "import", lib/chunked-upload.ts, #862) becomes an upload kept for the
+// import, as if it had been sent to /api/import/source: moved here (on
+// the same file system never copied), named by its id afterwards.
+export async function adoptImportUpload(userId: string, file: string) {
+  sweepImportUploads();
+  void sweepStagedImports().catch(() => {});
+  const id = randomUUID();
+  const dir = folderOf(userId, id);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const path = resolve(dir, "upload");
+  try {
+    moveFile(file, path);
+  } catch (error) {
+    rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
+  const size = statSync(path).size;
+  await keepInBucket(userId, id, dir, path);
+  return { id, path, size };
+}
+// rename(), or a copy where the folders are on different file systems.
+export function moveFile(from: string, to: string) {
+  try {
+    renameSync(from, to);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    copyFileSync(from, to);
+    rmSync(from, { force: true });
+  }
 }
 
 // A multipart form with the file streamed into a new upload folder

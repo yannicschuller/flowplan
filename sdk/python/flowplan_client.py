@@ -3216,10 +3216,16 @@ ImportBackupQuery = TypedDict("ImportBackupQuery", {
     "workspace": Required[str],  # Workspace ID
 }, total=False)
 
+SendUploadPartQuery = TypedDict("SendUploadPartQuery", {
+    "offset": Required[int],  # Where the part starts in the file (bytes)
+}, total=False)
+
 ImportZipForm = TypedDict("ImportZipForm", {
     "workspaceId": Required[str],
     "spaceId": Required[str],
-    "file": Required[FormFile],
+    "file": FormFile,
+    "upload": str,
+    "name": str,
 }, total=False)
 
 ImportSourceForm = TypedDict("ImportSourceForm", {
@@ -4016,6 +4022,26 @@ class FlowplanClient:
     def import_backup(self, body: bytes, query: "ImportBackupQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Restore a workspace backup — Write tokens of an editor. The body is the ZIP itself, up to 2 GB. (POST /api/backup)"""
         return self._json("POST", "/api/backup", raw=body, content_type="application/zip", query=dict(query) if query else None, headers=headers)
+
+    def start_chunked_upload(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
+        """Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`). The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads)"""
+        return self._json("POST", "/api/uploads", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
+
+    def chunked_upload_status(self, upload_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """How much of an upload in parts has arrived — `received`: the bytes the server has – the offset of the next part, also to resume after a dropped connection. Only for the person who started it. Answered with `Cache-Control: no-store`. (GET /api/uploads/{uploadId})"""
+        return self._json("GET", "/api/uploads/" + _p(upload_id), headers=headers)
+
+    def send_upload_part(self, upload_id: str, body: bytes, query: "SendUploadPartQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Send one part of an upload — The part as the raw body with its `Content-Length`, at `offset`: the bytes received so far (a new part) or an earlier part's offset (a part whose answer was lost: what came after it is dropped and sent again). Every part but the last has exactly the part size. 409 for a part out of order, 400 for one of the wrong size or cut off on the way (nothing of it counts), 413 beyond the part or the file. (PUT /api/uploads/{uploadId})"""
+        return self._json("PUT", "/api/uploads/" + _p(upload_id), raw=body, content_type="application/octet-stream", query=dict(query) if query else None, headers=headers)
+
+    def cancel_chunked_upload(self, upload_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Cancel an upload in parts — Removes what has arrived. (DELETE /api/uploads/{uploadId})"""
+        return self._json("DELETE", "/api/uploads/" + _p(upload_id), headers=headers)
+
+    def complete_chunked_upload(self, upload_id: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
+        """Complete an upload in parts — Checks that every part has arrived and that `size` matches, then hands the file on: `purpose: "upload"` answers as POST /api/upload (the limits are checked again), `purpose: "import"` with `upload` – the id to name in the import, kept for six hours. The parts are removed either way. (POST /api/uploads/{uploadId}/complete)"""
+        return self._json("POST", "/api/uploads/" + _p(upload_id) + "/complete", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def import_zip(self, form: "ImportZipForm", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """Import a ZIP of Markdown, HTML or Notion pages into a space — The form is streamed and the file saved to disk (send `workspaceId` and `spaceId` before `file`: the rights are checked before the file is read), then read from there – also the part ZIPs of a large Notion export – with attachments only when they are written; unpacked at most 2 GB or twice the ZIP, whichever is more. The file may be as large as the import limit: the person's largest upload, at least 100 MB, or `FLOWPLAN_IMPORT_MAX_MB`; the request must state its `Content-Length`. (POST /api/import/zip)"""

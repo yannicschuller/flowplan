@@ -106,6 +106,7 @@ import * as siteInfo from "../site-info/handler";
 import * as ticketsToken from "../tickets/[token]/handler";
 import * as timeReports from "../time-reports/handler";
 import * as transcribePath from "../transcribe/[...path]/handler";
+import * as uploadsPath from "../uploads/[[...path]]/handler";
 import * as webhooksSlackId from "../webhooks/slack/[id]/handler";
 import * as whiteboardsIdComments from "../whiteboards/[id]/comments/handler";
 import * as whiteboardsIdFacilitation from "../whiteboards/[id]/facilitation/handler";
@@ -201,6 +202,7 @@ const routes = apiRoutes([
   ["tickets/[token]", ticketsToken],
   ["time-reports", timeReports],
   ["transcribe/[...path]", transcribePath],
+  ["uploads/[[...path]]", uploadsPath],
   ["webhooks/slack/[id]", webhooksSlackId],
   ["whiteboards/[id]/comments", whiteboardsIdComments],
   ["whiteboards/[id]/facilitation", whiteboardsIdFacilitation],

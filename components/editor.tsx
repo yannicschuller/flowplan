@@ -299,7 +299,7 @@ import { PageLinkIcons } from "./page-link-icons";
 import { IssueLinkStates, issueStateLabel } from "./issue-links";
 import { chipTitle, pageChipContent } from "@/lib/page-chip";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
-import { isCancelled, sendWithProgress } from "@/lib/upload-progress";
+import { isCancelled, sendWithProgress, postUpload } from "@/lib/upload-progress";
 import { addPlaceholder, announce, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
 import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/lib/block-paste";
 import { shortcutLetter } from "@/lib/keymap";
@@ -2968,7 +2968,7 @@ export default function DocumentEditor({
       const form = new FormData();
       form.set("pageId", pageId);
       form.set("file", file);
-      const r = await fetch("/api/upload", { method: "POST", body: form, headers: idempotencyHeaders() });
+      const r = await postUpload(form, { headers: idempotencyHeaders() });
       const data = await r.json();
       if (!r.ok) throw new Error(serverMessage(data.error));
       primePlaceholder(data.url, data.placeholder);
@@ -3039,7 +3039,7 @@ export default function DocumentEditor({
     const form = new FormData();
     form.set("pageId", pageId);
     form.set("file", new File([result.blob], `${(current.attrs.alt || "bild").replace(/\.[a-z0-9]+$/i, "")}-markiert.${result.blob.type === "image/png" ? "png" : "jpg"}`, { type: result.blob.type }));
-    const response = await fetch("/api/upload", { method: "POST", body: form, headers: idempotencyHeaders() });
+    const response = await postUpload(form, { headers: idempotencyHeaders() });
     const data = await response.json();
     if (!response.ok) throw new Error(serverMessage(data.error));
     primePlaceholder(data.url, data.placeholder);

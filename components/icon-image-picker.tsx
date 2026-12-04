@@ -1,4 +1,5 @@
 "use client";
+import { postUpload } from "@/lib/upload-progress";
 import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { needsConnection } from "./ui";
@@ -80,11 +81,7 @@ export function IconImagePicker({
               body.set("pageId", pageId);
               body.set("file", file);
               body.set("purpose", "cover");
-              const response = await fetch("/api/upload", {
-                method: "POST",
-                body,
-                headers: idempotencyHeaders(),
-              });
+              const response = await postUpload(body, { headers: idempotencyHeaders() });
               const result = await response.json();
               if (!response.ok)
                 throw new Error(serverMessage(result.error) || t("Upload fehlgeschlagen.", "Upload failed."));

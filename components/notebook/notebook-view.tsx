@@ -11,6 +11,7 @@
 // (workspace-app.tsx), with the ink code. Tape (#814, sheet-tapes.tsx):
 // strips over the handwriting, tapped to reveal; their sheet can become
 // image occlusion flashcards (tape-cards.tsx).
+import { postUpload } from "@/lib/upload-progress";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -615,7 +616,7 @@ export default function NotebookView({
         const form = new FormData();
         form.append("pageId", pageId);
         form.append("file", file);
-        const response = await fetch("/api/upload", { method: "POST", body: form, headers: idempotencyHeaders() });
+        const response = await postUpload(form, { headers: idempotencyHeaders() });
         const uploaded = await response.json();
         if (!response.ok) throw new Error(uploaded.error || t("Das PDF konnte nicht hochgeladen werden.", "The PDF could not be uploaded."));
         if (uploaded.mime !== "application/pdf") throw new Error(t("Bitte ein PDF wählen.", "Please choose a PDF."));

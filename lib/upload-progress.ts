@@ -26,7 +26,40 @@ type Options = {
   Request?: typeof XMLHttpRequest;
 };
 
+// Files above 64 MB for POST /api/upload go in parts (#862,
+// lib/chunked-upload-client.ts, loaded only then): same answer, same
+// progress, same cancel.
+const CHUNKED_THRESHOLD = 64 * 1024 * 1024;
+const partsHook = () => (globalThis as unknown as { __flowplanChunkedUpload?: { threshold?: number } }).__flowplanChunkedUpload;
+export const needsParts = (size: number) => size > (partsHook()?.threshold ?? CHUNKED_THRESHOLD);
+export function inParts(url: string, body: FormData) {
+  const file = body.get("file");
+  return url === "/api/upload" && file instanceof Blob && needsParts(file.size);
+}
+
+async function readAnswer<T>(response: Response): Promise<T> {
+  const data = (await response.json()) as { error?: string };
+  if (response.ok) return data as T;
+  throw new Error(serverMessage(data?.error));
+}
+
 export function sendWithProgress<T = unknown>(url: string, body: FormData, options: Options = {}) {
+  if (inParts(url, body) && !options.Request) {
+    const controller = new AbortController();
+    const done = (async () => {
+      const { uploadInParts, partsOfForm } = await import("./chunked-upload-client");
+      const { file, fields } = partsOfForm(body);
+      try {
+        return await readAnswer<T>(
+          await uploadInParts(file!, { purpose: "upload", fields, headers: options.headers, onProgress: options.onProgress, onStatus: options.onStatus, signal: controller.signal }),
+        );
+      } catch (error) {
+        if (controller.signal.aborted) throw new UploadCancelled();
+        throw error;
+      }
+    })();
+    return { done, cancel: () => controller.abort() };
+  }
   const Request = options.Request ?? XMLHttpRequest;
   const request = new Request();
   let cancelled = false;
@@ -58,4 +91,13 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
       request.abort();
     },
   };
+}
+
+// fetch("/api/upload", { method: "POST", body: form }) for callers without
+// progress: a file above the threshold goes in parts, with the same answer.
+export async function postUpload(form: FormData, init: { headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<Response> {
+  if (!inParts("/api/upload", form)) return await fetch("/api/upload", { method: "POST", body: form, headers: init.headers, signal: init.signal });
+  const { uploadInParts, partsOfForm } = await import("./chunked-upload-client");
+  const { file, fields } = partsOfForm(form);
+  return await uploadInParts(file!, { purpose: "upload", fields, headers: init.headers, signal: init.signal });
 }

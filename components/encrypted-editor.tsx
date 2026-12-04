@@ -9,6 +9,7 @@
 // comments. In the Flowplan apps on Apple devices the writing assistant and
 // the summary run on the device (lib/ai/device.ts) – the decrypted text
 // never leaves it.
+import { postUpload } from "@/lib/upload-progress";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
@@ -401,7 +402,7 @@ export default function EncryptedEditor({
       form.set("pageId", pageId);
       form.set("purpose", "e2ee");
       form.set("file", new Blob([sealed as Uint8Array<ArrayBuffer>], { type: "application/octet-stream" }), "encrypted.bin");
-      const response = await fetch("/api/upload", { method: "POST", body: form, headers: idempotencyHeaders() });
+      const response = await postUpload(form, { headers: idempotencyHeaders() });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || t("Hochladen fehlgeschlagen.", "Upload failed."));
       editor
