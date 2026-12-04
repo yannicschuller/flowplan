@@ -75,7 +75,7 @@
     "@tiptap/html": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
-    "@tiptap/y-tiptap": "^3.3.0",
+    "@tiptap/y-tiptap": "^3.3.1",
     "@typst-wasm/fonts": "^1.0.0",
     "@xyflow/react": "^12.12.1",
     "aws4fetch": "^1.0.20",
