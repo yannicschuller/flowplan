@@ -135,6 +135,13 @@
       "issues": [
         928
       ]
+    },
+    {
+      "de": "Timeline: „Gehe zu“ in den Ansichtseinstellungen springt auch zu heute, und ‹, › und „Heute“ verschieben den Zeitraum auch ohne gültige Datumsfelder. Vorher blieb die Ansicht dort stehen.",
+      "en": "Timeline: “Go to” in the view settings also jumps to today, and ‹, › and “Today” move the period even without valid date fields. Before, the view stayed where it was.",
+      "issues": [
+        934
+      ]
     }
   ]
 }
