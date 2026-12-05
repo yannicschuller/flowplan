@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Bootstrap, Identity, Space } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-subspace-order-"));
-const { id, run, all, one } = await import("../lib/db");
+const { id, run, all, one, nowText } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { reorderPositions } = await import("../lib/space-order");
@@ -105,7 +105,7 @@ test("viewers, read tokens and people without access are refused; hidden and unk
   const foreignTop = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", foreignWid))!.id;
   const foreign = (await act(foreignOwner, { action: "space.create", workspaceId: foreignWid, name: "Foreign sub", parentId: foreignTop })).id as string;
   const trashed = await f.create(f.editor, "Trashed", f.firma);
-  await run("UPDATE spaces SET deleted_at=datetime('now') WHERE id=?", trashed);
+  await run("UPDATE spaces SET deleted_at=? WHERE id=?", nowText(), trashed);
   const answers: string[] = [];
   for (const odd of [f.personal, id(), f.firma, f.other, grandchild, foreign, trashed]) {
     const error = await reorder(f.editor, f.firma, [odd, f.a]).then(
@@ -145,6 +145,35 @@ test("a sub-space with its own access: its editors reorder inside it, its viewer
   await act(f.owner, { action: "grant.set", resourceId: f.personal, userId: f.editor.id, role: "editor" });
   await reorder(f.editor, f.personal, [y, x]);
   assert.deepEqual(await shown(f.editor, f.wid, f.personal), ["Y", "X"]);
+});
+
+test("the bootstrap lists the spaces the person may write in, as the server decides", async () => {
+  const f = await fixture();
+  const writable = async (who: Identity) => new Set((await boot(who, f.wid)).writableSpaces);
+  const owner = await writable(f.owner);
+  for (const sid of [f.firma, f.other, f.a, f.b, f.c, f.personal]) assert.ok(owner.has(sid));
+  // An editor: the team spaces and their sub-spaces, not Personal.
+  const editor = await writable(f.editor);
+  for (const sid of [f.firma, f.other, f.a, f.b, f.c]) assert.ok(editor.has(sid));
+  assert.equal(editor.has(f.personal), false);
+  // A viewer writes nowhere – no menu entries, no dragging (the browser spec).
+  assert.deepEqual([...(await writable(f.viewer))], []);
+  // A viewer's grant on Personal: the editor sees it but may not write;
+  // an editor's grant: they may.
+  await act(f.owner, { action: "grant.set", resourceId: f.personal, userId: f.editor.id, role: "viewer" });
+  assert.equal((await writable(f.editor)).has(f.personal), false);
+  assert.ok((await boot(f.editor, f.wid)).spaces.some((s) => s.id === f.personal));
+  await act(f.owner, { action: "grant.set", resourceId: f.personal, userId: f.editor.id, role: "editor" });
+  assert.ok((await writable(f.editor)).has(f.personal));
+  // Every id listed is one the server lets them reorder in.
+  for (const sid of await writable(f.editor)) {
+    const children = childSpaces((await boot(f.editor, f.wid)).spaces, sid).map((s) => s.id);
+    if (children.length) await reorder(f.editor, sid, children);
+  }
+  await assert.rejects(reorder(f.viewer, f.firma, [f.a, f.b, f.c]));
+  // Spaces in the trash are not listed.
+  await run("UPDATE spaces SET deleted_at=? WHERE id=?", nowText(), f.c);
+  assert.equal((await writable(f.owner)).has(f.c), false);
 });
 
 test("ties and missing positions are spread out first", async () => {

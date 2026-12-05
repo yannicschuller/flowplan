@@ -51,7 +51,7 @@ import { LimitsNotice } from "./limits-notice";
 import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
 import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
-import { PageEdgeDrop, SplitDivider, SplitPane, SplitUnsupported, useSplitRatio } from "./split-pane";
+import { PageEdgeDrop, useSplitRatio } from "./split-edge";
 import { TabBar, TabEdgeDrop, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
 import { setSubPageCreator, type SubPageCreator } from "./sub-page-create";
 import { placeOf, tabOf } from "@/lib/frame-tabs";
@@ -139,7 +139,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { indexById, structuralPath } from "@/lib/page-path";
 import { e2eBuild } from "@/lib/e2e-build";
 import { PageBreadcrumb } from "./page-breadcrumb";
-import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges, subspaceFoldChanges } from "@/lib/sidebar-folds";
+import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/lib/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/lib/sidebar-branch";
 import type { UndoPlan } from "@/lib/undo";
 import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/lib/swr-cache";
@@ -375,7 +375,6 @@ import { DONE_TASKS_PLAIN_CLASS } from "@/lib/done-strike-pref";
 import { setWhiteboardCanvasLocal } from "@/lib/whiteboard-canvas-pref-client";
 import { pageOpen as pageOpenPref, setPageOpenLocal } from "@/lib/page-open-pref-client";
 import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "@/lib/page-open-pref";
-import { CenterPage } from "./center-page";
 import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
@@ -429,6 +428,19 @@ const LibraryHome = dynamic(() => loadView(() => import("./library-home")), { ss
 // A sub-space's overview page and "Unterbereich hinzufügen" (#818): loaded when opened.
 const SubspaceOverview = dynamic(() => loadView(() => import("./subspace-overview")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 const SubspaceCreate = dynamic(() => import("./subspace-create"), { ssr: false });
+// The split view's second frame and its divider (#279, #910) and a page in
+// the middle (#859): loaded when one opens.
+const SplitPane = dynamic(() => loadView(() => import("./split-pane").then((m) => ({ default: m.SplitPane }))), {
+  ssr: false,
+  loading: () => (
+    <section className="split-pane">
+      <PageSkeleton compact />
+    </section>
+  ),
+});
+const SplitDivider = dynamic(() => import("./split-pane").then((m) => m.SplitDivider), { ssr: false });
+const SplitUnsupported = dynamic(() => import("./split-pane").then((m) => m.SplitUnsupported), { ssr: false });
+const CenterPage = dynamic(() => loadView(() => import("./center-page")), { ssr: false });
 // The menu of a sub-space's row in the sidebar (#909).
 const SubspaceMenu = dynamic(() => import("./subspace-menu"), { ssr: false });
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
@@ -2877,6 +2889,9 @@ export default function WorkspaceApp({
   const hasLibrary = boot.spaces.some((sp) => sp.library && !sp.deleted_at);
   // Shelves whose access the person may change ("Wer sieht dieses Regal?").
   const manageableSpaces = useMemo(() => new Set((boot.managedSpaces || []).map((sp) => sp.id)), [boot.managedSpaces]);
+  // The spaces the person may write in (#909, lib/permissions.ts
+  // writableSpaceIds); without the list (older servers) the workspace role.
+  const writableSpaces = useMemo(() => (boot.writableSpaces ? new Set(boot.writableSpaces) : null), [boot.writableSpaces]);
   const pageLibrary = screen === "page" && data && !data.journalDay ? boot.spaces.find((sp) => sp.id === data.page.space_id && sp.library) : undefined;
   // Drafts of saved templates (#461) are opened from the templates only:
   // not in the tree, the pickers or the lists.
@@ -2936,6 +2951,7 @@ export default function WorkspaceApp({
         (data.page.kind === "whiteboard" && !!data.whiteboard)
       ),
     canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest,
+    writesIn = (spaceId: string) => canCreate && (!writableSpaces || writableSpaces.has(spaceId)),
     favorites = activePages.filter((p) => boot.favorites.includes(p.id)),
     // Journals whose "Heute" link is a favourite (#537), at the journal's
     // place among the favourites.
@@ -4211,7 +4227,7 @@ export default function WorkspaceApp({
             const open = !!filterMatches || folds.has(`so:${sub.id}`);
             const count = activePages.filter((p) => p.space_id === sub.id).length;
             const order = shown.map((s) => s.id),
-              reorderable = canCreate && !filterMatches && order.length > 1;
+              reorderable = writesIn(parentId) && !filterMatches && order.length > 1;
             const menuAt = (x: number, y: number) => setSubspaceMenu({ id: sub.id, x, y });
             return (
               <JournalTreeItem
@@ -4309,7 +4325,7 @@ export default function WorkspaceApp({
           })}
         {/* Only once, at the end of a space: deeper sub-spaces are added
             from a sub-space's overview ("Unterbereich hinzufügen" there). */}
-        {level === 0 && canCreate && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
+        {level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
           <button type="button" role="treeitem" aria-selected={false} className="page-nav add-subspace" onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
             <span className="tree-toggle" aria-hidden="true" />
             <Plus size={15} aria-hidden />
@@ -4333,20 +4349,22 @@ export default function WorkspaceApp({
     return (
       <SubspaceMenu
         key={`${menu.id}:${menu.x}:${menu.y}`}
+        id={sub.id}
         name={sub.name}
         x={menu.x}
         y={menu.y}
-        place={canCreate && !filterMatches && order.length > 1 ? { at: order.indexOf(sub.id), of: order.length } : null}
+        place={writesIn(parentId) && !filterMatches && order.length > 1 ? { at: order.indexOf(sub.id), of: order.length } : null}
         offline={offlineKeep.enabled ? { kept: offlineKeep.kept(item), encrypted } : undefined}
         onOpen={() => {
           setMobile(false);
           openSubspace(sub.id);
         }}
-        onSettings={manage || canCreate ? () => setSpaceManager({ space: sub }) : undefined}
-        onNewPage={canCreate ? () => void addPage("document", null, sub.id) : undefined}
-        onNewSubspace={canCreate && !encrypted && chain.length - 1 < SUBSPACE_DEPTH ? () => setNewSubspace({ id: sub.id, name: sub.name }) : undefined}
+        onSettings={manage || writesIn(sub.id) ? () => setSpaceManager({ space: sub }) : undefined}
+        onNewPage={writesIn(sub.id) ? () => void addPage("document", null, sub.id) : undefined}
+        onNewSubspace={writesIn(sub.id) && !encrypted && chain.length - 1 < SUBSPACE_DEPTH ? () => setNewSubspace({ id: sub.id, name: sub.name }) : undefined}
         onMove={(delta) => void reorderSubspaces(parentId, moveSpaceBy(order, sub.id, delta), sub.id)}
-        onFold={(open) => folds.change(subspaceFoldChanges(boot.pages, boot.spaces, sub.id, open))}
+        tree={{ pages: boot.pages, spaces: boot.spaces }}
+        onFold={(changes) => folds.change(changes)}
         onCopyLink={async () => {
           try {
             await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`);

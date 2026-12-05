@@ -109,7 +109,10 @@ test("an editor reorders sub-spaces with the menu; the order holds for everyone"
   // A viewer sees the same order and only what they may do.
   await page.context().clearCookies();
   await signIn(page, f.viewer.token);
+  // Reloaded: going to "/#home" from "/#…" only changes the hash and would
+  // keep the editor's app (and its bootstrap) loaded.
   await page.goto("/#home");
+  await page.reload();
   await expect.poll(() => names(page)).toEqual(["Beta", "Gamma", "Alpha"]);
   await row(page, "Beta").click({ button: "right" });
   const viewerMenu = page.getByRole("menu", { name: "Aktionen für Beta" });
