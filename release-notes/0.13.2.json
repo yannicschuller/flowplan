@@ -163,6 +163,13 @@
       "issues": [
         901
       ]
+    },
+    {
+      "de": "Word-Export: Besprechungsblöcke behalten ihren Titel, die Überschriften Zusammenfassung, Notizen und Transkript sowie den ganzen Text des Transkripts mit Zeit und sprechender Person.",
+      "en": "Word export: meeting blocks keep their title, the Summary, Notes and Transcript headings and the whole transcript text with its times and speakers.",
+      "issues": [
+        900
+      ]
     }
   ]
 }
