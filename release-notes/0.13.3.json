@@ -107,6 +107,13 @@
       "issues": [
         926
       ]
+    },
+    {
+      "de": "Bilder in einer Dateien-Eigenschaft öffnen sich in der Bildansicht, die du mit Escape, dem Schließen-Knopf oder einem Klick daneben schließt – Flowplan bleibt, wo es war. In der Desktop-App ersetzte das Bild vorher das Fenster ohne Weg zurück.",
+      "en": "Images in a Files property open in the image viewer, which closes with Escape, the close button or a click beside it – Flowplan stays where it was. In the desktop app the image used to replace the window with no way back.",
+      "issues": [
+        928
+      ]
     }
   ]
 }

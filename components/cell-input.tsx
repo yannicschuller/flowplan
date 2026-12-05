@@ -35,6 +35,7 @@ import { isPreviewableSheet } from "@/lib/sheet-files";
 import { openSheet } from "./sheet-viewer";
 import { isPreviewableOffice } from "@/lib/office-files";
 import { openOffice } from "./office-viewer";
+import { fileImageProps } from "./file-image-viewer";
 export type CellFile = { url: string; name: string; mime: string };
 // The editor of formatted text (#126) loads with the first text cell that
 // is edited (TipTap is shared with the comment composer's chunk). Without a
@@ -675,7 +676,8 @@ function FilesInput({
               )}
               {/* A 3D file (#384): the link opens the 3D viewer. */}
               {!image(url) && isModelName(fileLabel(url, names)) && <Cube size={16} aria-hidden className="file-model-icon" />}
-              <a href={url} target="_blank" rel="noreferrer noopener">
+              {/* An uploaded image opens the in-app viewer (#928, file-image-viewer.tsx). */}
+              <a href={url} target="_blank" rel="noreferrer noopener" {...(fileIdOf(url) ? fileImageProps(files.find((file) => file.url === url)?.mime) : {})}>
                 {fileLabel(url, names)}
               </a>
               {/* An HTML file (#398): its sandboxed preview (the link opens it too). */}
