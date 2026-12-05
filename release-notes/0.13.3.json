@@ -19,6 +19,13 @@
   ],
   "improvements": [
     {
+      "de": "MCP: KI-Assistenten können Bilder und Dateien hochladen – als Base64 oder von einer öffentlichen https-Adresse – mit denselben Grenzen und Prüfungen wie im Browser, und bekommen das fertige Markdown für die Seite zurück.",
+      "en": "MCP: AI assistants can upload pictures and files – as base64 or from a public https address – with the same limits and checks as in the browser, and get the ready Markdown for the page back.",
+      "issues": [
+        924
+      ]
+    },
+    {
       "de": "Admins können unter Name & Version mit „Jetzt prüfen“ sofort nach einer neuen Version suchen und sehen, wann zuletzt geprüft wurde. Der Update-Hinweis zeigt den passenden Befehl für Docker Compose oder Helm.",
       "en": "Admins can check for a new version right away with “Check now” under Name & version and see when it was last checked. The update hint shows the matching command for Docker Compose or Helm."
     }
