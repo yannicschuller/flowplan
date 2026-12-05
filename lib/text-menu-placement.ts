@@ -55,3 +55,31 @@ export function textMenuSide({
   if (toolbar && overlaps(box, toolbar)) return "below";
   return bars.some((bar) => overlaps(box, bar)) ? "below" : "above";
 }
+
+// After a selection made by touch (#917: a long press, the handles) the
+// menu keeps clear of what the system draws around it: the handles hang
+// below the selected text, Android's own selection bar (Copy, Paste …)
+// sits above it. So the menu goes below the handles; where there is no
+// room for that, above the system's bar; failing both, as far down as
+// fits. Returns the menu's top (window coordinates).
+export const TOUCH_HANDLE_ROOM = 36;
+export const TOUCH_SYSTEM_BAR_ROOM = 64;
+export function touchMenuTop({
+  selection,
+  height,
+  minTop,
+  maxBottom,
+}: {
+  selection: { top: number; bottom: number };
+  height: number;
+  // The visible area (below the bars at the top, above the keyboard and a
+  // toolbar docked on it).
+  minTop: number;
+  maxBottom: number;
+}): number {
+  const below = selection.bottom + TOUCH_HANDLE_ROOM;
+  if (below + height <= maxBottom) return below;
+  const above = selection.top - TOUCH_SYSTEM_BAR_ROOM - height;
+  if (above >= minTop) return above;
+  return Math.max(minTop, Math.min(below, maxBottom - height));
+}

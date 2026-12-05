@@ -22,5 +22,21 @@
       "de": "Admins können unter Name & Version mit „Jetzt prüfen“ sofort nach einer neuen Version suchen und sehen, wann zuletzt geprüft wurde. Der Update-Hinweis zeigt den passenden Befehl für Docker Compose oder Helm.",
       "en": "Admins can check for a new version right away with “Check now” under Name & version and see when it was last checked. The update hint shows the matching command for Docker Compose or Helm."
     }
+  ],
+  "fixes": [
+    {
+      "de": "Android: Tippen mit Gboard direkt hinter einem Seiten-Chip, einer Erwähnung oder einem Status wiederholt nicht mehr dessen Text („GlossaryGlossary…“), und die Rücktaste löscht dort wieder an der richtigen Stelle.",
+      "en": "Android: typing with Gboard right after a page chip, a mention or a status no longer repeats its text (“GlossaryGlossary…”), and Backspace deletes in the right place there again.",
+      "issues": [
+        916
+      ]
+    },
+    {
+      "de": "Handy: Langes Drücken im Text markiert wieder das Wort mit seinen Griffen. Das Textmenü erscheint erst, wenn die Auswahl steht – unter ihr statt sofort über dem Text.",
+      "en": "Phones: a long press in the text selects the word with its handles again. The text menu appears only once the selection is made – below it instead of right over the text.",
+      "issues": [
+        917
+      ]
+    }
   ]
 }

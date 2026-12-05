@@ -43,7 +43,7 @@ export const StatusBadge = Node.create({
       tag: "span[data-status-badge]",
       getAttrs: (element) => {
         const el = element as HTMLElement;
-        return { color: badgeColor(el.getAttribute("data-status-badge")), text: badgeText(el.textContent) };
+        return { color: badgeColor(el.getAttribute("data-status-badge")), text: badgeText((el.textContent || "").replace(/\u200b/g, "")) };
       },
     },
   ],

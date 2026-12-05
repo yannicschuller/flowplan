@@ -7,7 +7,8 @@
 // selection made with a mouse, trackpad or keyboard – on a phone or tablet
 // the system's selection menu and the toolbar docked on the keyboard
 // (formatting, comment) take over. The right click (a long press where the
-// browser reports it as one, e.g. Android) opens it in every mode.
+// browser reports it as one, e.g. Android) opens it in every mode – after a
+// long press only once the browser's selection has settled, below it (#917).
 // Reactions for the paragraph, quick formatting (bold, italic, code, link –
 // the toolbar has all of it), calculating a selected
 // expression (insert or copy the result), a comment, copying. "Umwandeln in" changes the type
@@ -17,7 +18,7 @@
 // suggestions at the top (the app's own menu does not appear over this one).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { desktopApp } from "@/lib/native-app";
-import { pointerInput, showsMenuOnSelection, type SelectionInput } from "@/lib/text-menu-pref";
+import { longPressContext, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, type SelectionInput } from "@/lib/text-menu-pref";
 import { textMenuPref } from "@/lib/text-menu-pref-client";
 import { wordAt } from "@/lib/spelling-word";
 import { useLocale, useT } from "./i18n";
@@ -88,12 +89,14 @@ import { mathActionResult } from "@/lib/math-action";
 import type { MathAction } from "@/lib/math-solve";
 import { showToast } from "./toast";
 import { safeCollisionPadding, safeInsets } from "./safe-area";
-import { textMenuMarks, textMenuSide, type MenuRect } from "@/lib/text-menu-placement";
+import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/lib/text-menu-placement";
 import { toolbarLayout } from "@/lib/toolbar-layout-client";
 
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
-// For a selection: x its middle, y its top, bottom its bottom.
-type Place = { x: number; y: number; bottom?: number; mode: "selection" | "context" };
+// For a selection: x its middle, y its top, bottom its bottom. `touch`: for
+// a selection made by touch (#917) – below the handles, clear of the
+// system's selection bar (lib/text-menu-placement.ts touchMenuTop).
+type Place = { x: number; y: number; bottom?: number; mode: "selection" | "context"; touch?: boolean };
 // The space between a selection and the menu.
 const GAP = 10;
 
@@ -206,7 +209,18 @@ export function TextMenu({
     const onPointerDown = (event: PointerEvent) => {
       lastInput = pointerInput(event.pointerType, coarse);
     };
-    const showForSelection = () => {
+    // A finger on the screen: a touch selection is still being made (#917).
+    let touching = false;
+    // A long press that asked for the menu (Android reports it as a right
+    // click): the menu opens once its selection has settled.
+    let longPress: { x: number; y: number } | null = null;
+    const selectionBox = () => {
+      const { from, to } = editor.state.selection;
+      const start = editor.view.coordsAtPos(from);
+      const end = editor.view.coordsAtPos(to);
+      return { x: (start.left + end.right) / 2, y: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom) };
+    };
+    const showForSelection = (touch = false) => {
       if (!mounted()) return;
       if (!showsMenuOnSelection(textMenuPref(), lastInput)) return;
       const { empty, from, to } = editor.state.selection;
@@ -214,9 +228,7 @@ export function TextMenu({
       // Selected table cells have their own menu (#240, components/table-controls.tsx).
       if (editor.state.selection instanceof CellSelection) return;
       if (!editor.state.doc.textBetween(from, to, " ").trim()) return;
-      const start = editor.view.coordsAtPos(from);
-      const end = editor.view.coordsAtPos(to);
-      setPlace({ x: (start.left + end.right) / 2, y: Math.min(start.top, end.top), bottom: Math.max(start.bottom, end.bottom), mode: "selection" });
+      setPlace({ ...selectionBox(), mode: "selection", ...(touch ? { touch } : {}) });
     };
     // The browser reports a new selection shortly after the mouse or key is
     // released; the editor knows it only then.
@@ -224,6 +236,39 @@ export function TextMenu({
     const later = () => {
       clearTimeout(timer);
       timer = setTimeout(showForSelection, 40);
+    };
+    // Touch: selecting by long press or dragging the handles sends no
+    // mouseup; the menu follows the selection once it settles – unchanged
+    // for a moment and no finger on the screen (#917: shown at once, it
+    // covered the text and the handles being dragged).
+    // Only a selection that changed: after an action the same one stays.
+    let shown = "";
+    const settle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        // The lifted finger settles it again.
+        if (!mounted() || touching) return;
+        const { from, to, empty } = editor.state.selection;
+        const press = longPress;
+        longPress = null;
+        if (press) {
+          shown = `${from}-${to}`;
+          setSpelling(null);
+          setPlace(empty ? { x: press.x, y: press.y, bottom: press.y, mode: "context", touch: true } : { ...selectionBox(), mode: "context", touch: true });
+          return;
+        }
+        if (empty || `${from}-${to}` === shown) return;
+        shown = `${from}-${to}`;
+        showForSelection(lastInput === "touch" || lastInput === "pen");
+      }, TOUCH_SETTLE_MS);
+    };
+    const onTouchStart = () => {
+      touching = true;
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length) return;
+      touching = false;
+      if (longPress) settle();
     };
     // In this editor (its element can be replaced while the editor lives).
     const inEditor = (event: Event) => mounted() && editor.view.dom.contains(event.target as Node);
@@ -271,6 +316,15 @@ export function TextMenu({
       // Images, videos and embedded files keep the browser's own menu
       // (copy image, save image …).
       if ((event.target as HTMLElement | null)?.closest?.("img, video, audio, canvas, iframe, object, embed")) return;
+      // A long press (#917): the browser selects the word and shows its
+      // handles and its own bar – nothing of that is prevented, and the
+      // menu waits until the selection has settled (settle).
+      if (longPressContext((event as Partial<PointerEvent>).pointerType, lastInput)) {
+        longPress = { x: event.clientX, y: event.clientY };
+        setPlace(null);
+        settle();
+        return;
+      }
       event.preventDefault();
       // Right click outside the selection moves the caret there first.
       const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
@@ -280,25 +334,22 @@ export function TextMenu({
       setPlace({ x: event.clientX, y: event.clientY, mode: "context" });
     };
     const onSelection = () => {
-      if (editor.state.selection.empty) setPlace((p) => (p?.mode === "selection" ? null : p));
+      if (editor.state.selection.empty) setPlace((p) => (p?.mode === "selection" || p?.touch ? null : p));
     };
-    // Touch: selecting by long press or dragging the handles sends no
-    // mouseup; follow the document's selection once it settles.
-    // Only a selection that changed: after an action the same one stays.
-    let shown = "";
     const onSelectionChange = () => {
+      if (!coarse && !longPress && lastInput !== "touch" && lastInput !== "pen") return;
       const sel = document.getSelection();
-      if (!sel || sel.isCollapsed || !mounted() || !editor.view.dom.contains(sel.anchorNode)) return;
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (!mounted()) return;
-        const { from, to } = editor.state.selection;
-        if (`${from}-${to}` === shown) return;
-        shown = `${from}-${to}`;
-        showForSelection();
-      }, 250);
+      if (!sel || (sel.isCollapsed && !longPress) || !mounted() || !editor.view.dom.contains(sel.anchorNode)) return;
+      // A handle being dragged: a menu shown for the selection before
+      // steps aside until the new one settles.
+      const { from, to } = editor.state.selection;
+      if (`${from}-${to}` !== shown) setPlace((p) => (p?.touch ? null : p));
+      settle();
     };
-    if (coarse) document.addEventListener("selectionchange", onSelectionChange);
+    document.addEventListener("selectionchange", onSelectionChange);
+    document.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+    document.addEventListener("touchend", onTouchEnd, { capture: true, passive: true });
+    document.addEventListener("touchcancel", onTouchEnd, { capture: true, passive: true });
     // On the document: layers over the text (block handles) may take the event.
     document.addEventListener("pointerdown", onPointerDown, true);
     document.addEventListener("mousedown", onMouseDown, true);
@@ -314,7 +365,10 @@ export function TextMenu({
       document.removeEventListener("keyup", onKeyUp);
       document.removeEventListener("contextmenu", onContext);
       editor.off("selectionUpdate", onSelection);
-      if (coarse) document.removeEventListener("selectionchange", onSelectionChange);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      document.removeEventListener("touchstart", onTouchStart, true);
+      document.removeEventListener("touchend", onTouchEnd, true);
+      document.removeEventListener("touchcancel", onTouchEnd, true);
     };
   }, [editor]);
   useEffect(() => {
@@ -333,9 +387,10 @@ export function TextMenu({
     document.addEventListener("mousedown", outside, true);
     document.addEventListener("keydown", key);
     document.addEventListener("keydown", typing);
-    // A selection menu follows its text; the right-click menu closes.
+    // A selection menu follows its text (also the one a long press opened,
+    // #917); the right-click menu closes.
     const moved = () => {
-      if (place.mode !== "selection" || !editor) return close();
+      if ((place.mode !== "selection" && !place.touch) || !editor) return close();
       const { from, to, empty } = editor.state.selection;
       if (empty) return close();
       const start = editor.view.coordsAtPos(from);
@@ -344,7 +399,7 @@ export function TextMenu({
       const x = (start.left + end.right) / 2;
       const bottom = Math.max(start.bottom, end.bottom);
       if (Math.abs(y - place.y) > 1 || Math.abs(x - place.x) > 1 || Math.abs(bottom - (place.bottom ?? bottom)) > 1)
-        setPlace({ x, y, bottom, mode: "selection" });
+        setPlace({ x, y, bottom, mode: place.mode, ...(place.touch ? { touch: true } : {}) });
     };
     window.addEventListener("scroll", moved, true);
     window.addEventListener("resize", close);
@@ -403,8 +458,9 @@ export function TextMenu({
       // Where the menu sits without a shift, from its layout size: the
       // opening animation scales it, so its on-screen box would mislead.
       const rect = { width: el.offsetWidth, height: el.offsetHeight };
-      const left = place.mode === "selection" ? place.x - rect.width / 2 : place.x + 2;
-      const top = place.mode === "selection" ? place.y - rect.height - GAP : place.y + 2;
+      const centered = place.mode === "selection" || !!place.touch;
+      const left = centered ? place.x - rect.width / 2 : place.x + 2;
+      const top = centered ? place.y - rect.height - GAP : place.y + 2;
       const vv = window.visualViewport;
       // Clear of the safe areas (#708), like the toolbar's menus.
       const safe = safeInsets();
@@ -413,6 +469,19 @@ export function TextMenu({
       const maxX = (vv?.width ?? window.innerWidth) - safe.right - 8;
       let maxY = (vv ? vv.offsetTop + vv.height : window.innerHeight) - safe.bottom - 8;
       const x = left < minX || rect.width > maxX - minX ? minX - left : left + rect.width > maxX ? maxX - left - rect.width : 0;
+      // A selection made by touch (#917): below its handles, or above the
+      // system's selection bar – never over the selected text.
+      if (place.touch && editor && !editor.isDestroyed) {
+        const around = surroundings(editor);
+        const bottom = place.bottom ?? place.y;
+        if (around.toolbar && around.toolbar.top >= bottom) maxY = Math.min(maxY, around.toolbar.top - 8);
+        let minTop = Math.max(minY, around.minTop);
+        for (const bar of [...around.bars, ...(around.toolbar && around.toolbar.bottom <= place.y ? [around.toolbar] : [])])
+          if (bar.bottom <= place.y) minTop = Math.max(minTop, bar.bottom + 8);
+        const y = touchMenuTop({ selection: { top: place.y, bottom }, height: rect.height, minTop, maxBottom: maxY }) - top;
+        if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
+        return;
+      }
       if (place.mode !== "selection" || !editor || editor.isDestroyed) {
         const y = top < minY ? minY - top : top + rect.height > maxY ? maxY - top - rect.height : 0;
         if (x !== shiftRef.current.x || y !== shiftRef.current.y) setShift({ x, y });
@@ -615,7 +684,7 @@ export function TextMenu({
     <div
       ref={menu}
       // Below the selection it unfolds from its top edge (app/globals.css).
-      className={`text-menu ${place.mode}${place.mode === "selection" && shift.y > 0 ? " below" : ""}`}
+      className={`text-menu ${place.mode}${(place.mode === "selection" || place.touch) && shift.y > 0 ? " below" : ""}${place.touch ? " touch" : ""}`}
       role="menu"
       aria-label={t("Textmenü", "Text menu")}
       style={{

@@ -48,6 +48,9 @@ export function chipFromElement(el: ElementLike): { href: string; title: string 
   const href = el.getAttribute("href");
   if (!isPageChipHref(href)) return null;
   let text = el.textContent || "";
+  // Without the zero-width spaces the editor puts at both ends of a chip on
+  // Android (#916, lib/ime-guard.ts).
+  if (text.length > 2 && text.startsWith("\u200b") && text.endsWith("\u200b")) text = text.slice(1, -1);
   for (const child of Array.from(el.children)) {
     if (child.classList?.contains("page-link-icon")) text = text.replace(child.textContent || "", "");
     else return null;

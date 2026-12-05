@@ -45,3 +45,18 @@ export function pointerInput(pointerType: string | null | undefined, coarse: boo
   if (pointerType === "pen") return "pen";
   return coarse ? "touch" : "mouse";
 }
+
+// A context menu event that is the long press of a finger or pen (#917):
+// Android reports the long press that selects a word as a right click.
+// The browser's selection (the word, its handles, the system's bar) is
+// left alone then; the text menu follows once the selection has settled.
+// `pointerType` is the event's own (Chrome sends a PointerEvent; "" or
+// missing elsewhere), `last` the input of the latest press.
+export function longPressContext(pointerType: string | null | undefined, last: SelectionInput): boolean {
+  if (pointerType === "touch" || pointerType === "pen") return true;
+  if (pointerType === "mouse") return false;
+  return last === "touch" || last === "pen";
+}
+// How long a touch selection stays unchanged, with no finger on the
+// screen, before the text menu shows for it.
+export const TOUCH_SETTLE_MS = 400;

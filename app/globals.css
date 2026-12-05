@@ -23709,6 +23709,15 @@ h3 .block-reactions {
   translate: 2px 2px;
   transform-origin: top left;
 }
+/* After a long press (#917) it is placed for the selection like the
+   selection menu: centred, below the handles (or above the system's bar). */
+.text-menu.context.touch {
+  translate: -50% calc(-100% - 10px);
+  transform-origin: bottom center;
+}
+.text-menu.context.touch.below {
+  transform-origin: top center;
+}
 .text-menu-reactions,
 .text-menu-format {
   display: flex;
