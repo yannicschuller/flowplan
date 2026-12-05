@@ -719,3 +719,11 @@ test("up to three further group levels nest below the subgroups", async () => {
   );
   assert.equal(viewSchema.safeParse(nested).success, true);
 });
+test("moving a card between alias columns swaps the alias and keeps the others (#889)", async () => {
+  const { parseAliases } = await import("../lib/page-aliases");
+  const aliases: Field = { id: "aka", name: "Aliasse", type: "aliases" };
+  const moved = groupCellValue(aliases, "Beta", ["Alpha", "Keep"], groupKey("Alpha"));
+  assert.deepEqual(moved, ["Keep", "Beta"]);
+  assert.deepEqual(parseAliases(moved), ["Keep", "Beta"], "the server takes it");
+  assert.deepEqual(groupCellValue(aliases, null, ["Alpha"], groupKey("Alpha")), [], "No group: no aliases");
+});

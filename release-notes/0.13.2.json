@@ -170,6 +170,13 @@
       "issues": [
         888
       ]
+    },
+    {
+      "de": "Datenbank-Board: Ist das Board nach einer Aliasse-Eigenschaft gruppiert, lassen sich Karten wieder in eine andere Spalte oder nach „Ohne Gruppe“ ziehen – bisher kam eine Fehlermeldung.",
+      "en": "Database board: when the board is grouped by an aliases property, cards can be dragged into another column or to “No group” again – until now this showed an error.",
+      "issues": [
+        889
+      ]
     }
   ]
 }

@@ -90,7 +90,8 @@ export function groupCellValue(
 ) {
   // People of a property with "Mehrere Personen" (#535) like options of a
   // multi-select: the card leaves the source column's person for the target's.
-  if (["relation", "multiselect"].includes(field.type) || isMultiPerson(field)) {
+  // Aliases are a list as well (#889).
+  if (["relation", "multiselect", "aliases"].includes(field.type) || isMultiPerson(field)) {
     if (value === null) return [];
     const selected = field.type === "person" ? personIds(current) : Array.isArray(current) ? current : [];
     return [
