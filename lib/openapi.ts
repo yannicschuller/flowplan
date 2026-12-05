@@ -115,7 +115,7 @@ export const commandActionNames = [
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
-  "page.toRecord", "record.toPage", "page.owner", "page.review", "page.aliases",
+  "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
   "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.add", "task.target", "tasks.unassigned", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
   "linked.command", "document.sync", "document.markdown", "document.markdown.apply",
@@ -1642,6 +1642,37 @@ export const commandActions: ActionDoc[] = [
       createFileField: z.boolean().optional().describe("For a file page: add a Files property when the database has none you may change"),
     }),
     result: z.object({ id: uuid.describe("The database"), rowId: uuid.describe("The new record"), pageId: uuid.optional().describe("mode `subpage`: the page, now below the record") }),
+  },
+  {
+    action: "pages.toRecordsPlan",
+    summary: "What moving several pages into a database would change",
+    description:
+      "For up to 1000 pages of the workspace: per page what page.toRecord would change (`mode`, `file`, `subpages`, `grants`, `shareLinks`, `published`, `comments`, `versions`), the pages that cannot go with the reason (`refused`: no edit rights, locked, behind a journal PIN, encrypted, a database, journal day or synced block; `title` only for a page you may read) and the databases you may write to (with `fileFields` and `canAddFileField` when a file page is among them). Changes nothing.",
+    input: z.object({ action: z.literal("pages.toRecordsPlan"), workspaceId: uuid, pageIds: z.array(uuid).min(1).max(1000) }),
+    result: z.object({
+      pages: z.array(z.object({ id: uuid, title: z.string(), kind: z.string(), mode: z.enum(["document", "file", "subpage"]) }).passthrough()),
+      refused: z.array(z.object({ id: uuid, title: z.string().nullable(), status: z.number().int(), reason: z.string() })),
+      databases: z.array(z.object({ id: uuid, title: z.string(), space: z.string() }).passthrough()),
+    }),
+  },
+  {
+    action: "pages.toRecords",
+    summary: "Move several pages into a database",
+    description:
+      "page.toRecord for up to 1000 pages of the workspace, in one transaction: every page is checked and converted like a single one (same rights and modes; `fileField` and `createFileField` apply to the file pages among them). A page that cannot go is skipped and listed in `skipped` with the reason, without stopping the others; a database you may not write to refuses the whole call (400). A page below another selected one becomes a record too.",
+    input: z.object({
+      action: z.literal("pages.toRecords"),
+      workspaceId: uuid,
+      pageIds: z.array(uuid).min(1).max(1000).describe("The pages to move, in this order"),
+      databaseId: uuid.describe("Page ID of the database"),
+      fileField: z.string().max(100).optional().describe("For file pages: the Files property their files go into"),
+      createFileField: z.boolean().optional().describe("For file pages: add a Files property when the database has none you may change"),
+    }),
+    result: z.object({
+      id: uuid.describe("The database"),
+      records: z.array(z.object({ pageId: uuid, rowId: uuid, mode: z.enum(["document", "file", "subpage"]) })),
+      skipped: z.array(z.object({ pageId: uuid, status: z.number().int(), reason: z.string() })),
+    }),
   },
   {
     action: "page.tasksToDatabase",

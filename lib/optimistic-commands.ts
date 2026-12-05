@@ -322,6 +322,24 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
                 : boot.favorites.filter((id) => !ids.includes(id)),
           }),
         };
+      // Beside a page (#926): the first before or after it, each further
+      // one after the previous, as the server does.
+      if (b.operation === "move" && str(b.targetId) && (b.placement === "before" || b.placement === "after")) {
+        const placement = b.placement;
+        return {
+          boot: (boot) => {
+            const chosen = new Set(ids);
+            const roots = ids.filter((id) => !boot.pages.some((p) => p.id !== id && chosen.has(p.id) && subtree(boot.pages, p.id).has(id)));
+            let previous: string | undefined;
+            const pages = roots.reduce((pages, id) => {
+              const next = movePages(pages, previous ? { pageId: id, targetId: previous, placement: "after" } : { pageId: id, targetId: str(b.targetId), placement });
+              previous = id;
+              return next;
+            }, boot.pages);
+            return { ...boot, pages };
+          },
+        };
+      }
       if (b.operation === "move")
         return {
           boot: (boot) => ({

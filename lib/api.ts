@@ -110,7 +110,7 @@ import { linkMention } from "./page-graph";
 import { followRename } from "./link-titles";
 import { captureRecord, setCaptureTarget } from "./capture";
 import { deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "./inbound-mail";
-import { pageToRecord } from "./page-to-record";
+import { pageToRecord, pagesToRecords, pagesToRecordsPlan } from "./page-to-record";
 import { fileFieldChoiceSchema } from "./file-records";
 import { recordToPage } from "./record-to-page";
 import { textBacklinks } from "./text-backlinks";
@@ -2236,7 +2236,10 @@ async function runCommand(
                   : {
                       action: "page.move",
                       pageId: p.id,
-                      ...(b.parentId
+                      // Dropped before or after a page (#926): beside it.
+                      ...(b.targetId && (b.placement === "before" || b.placement === "after")
+                        ? { targetId: b.targetId, placement: b.placement }
+                        : b.parentId
                         ? { targetId: b.parentId, placement: "inside", ...(b.parentRowId ? { parentRowId: b.parentRowId } : {}) }
                         : { spaceId: b.spaceId, parentId: null }),
                       ...(b.meta !== undefined ? { meta: b.meta } : {}),
@@ -4723,6 +4726,21 @@ async function runCommand(
         result = moved.result;
         break;
       }
+      // Several pages into a database (#926): what changes, then the move.
+      case "pages.toRecordsPlan":
+      case "pages.toRecords": {
+        if (Array.isArray(b.pageIds) && b.pageIds.length > PAGES_BULK_MAX) throw new HttpError(400, "Höchstens 1000 Seiten auf einmal.");
+        const ids = [...new Set(z.array(uuid).min(1).max(PAGES_BULK_MAX).parse(b.pageIds))];
+        await requireMember(user, wid());
+        if (action === "pages.toRecordsPlan") {
+          result = await pagesToRecordsPlan(user, wid(), ids);
+          break;
+        }
+        const moved = await pagesToRecords(user, wid(), ids, uuid.parse(b.databaseId), fileFieldChoiceSchema.parse({ fileField: b.fileField, createFileField: b.createFileField }));
+        afterCommit.push(...moved.publish);
+        result = moved.result;
+        break;
+      }
       case "record.toPage": {
         // The reverse: a record becomes a page (lib/record-to-page.ts).
         const moved = await recordToPage(user, pid(), uuid.parse(b.rowId), {
@@ -4935,6 +4953,8 @@ async function runCommand(
         "space.access",
         // Only reads what a template would bring (#653).
         "template.properties",
+        // Only reads what moving pages into a database would change (#926).
+        "pages.toRecordsPlan",
         // Written once per import (lib/settings-file.ts); a dry run changes nothing.
         "admin.settingsImport",
         "document.sync",

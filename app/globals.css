@@ -29334,6 +29334,35 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .page-to-record p {
   margin: 0 0 12px;
 }
+/* Several pages (#926): what happens to which of them, and the pages that
+   are skipped. */
+.page-to-record-summary {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.page-to-record-ends .page-to-record-summary {
+  margin: 6px 0 0;
+}
+/* The bulk move into a database: as records or as sub-pages (#926). */
+.bulk-move-as {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  min-width: 0;
+}
+.bulk-move-as legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bulk-move-as .checkbox-label {
+  margin: 0;
+}
 /* Turning a record into a page: the properties that stay as a list. */
 .record-to-page-properties {
   margin: 0 0 12px;
