@@ -156,6 +156,13 @@
       "issues": [
         884
       ]
+    },
+    {
+      "de": "Verschlüsselte Bereiche: Ein Ende-zu-Ende-verschlüsseltes Dokument zeigt in der geteilten Ansicht und in der Mitte „In der Hauptansicht öffnen“ statt eines leeren Textes, der sich nicht speichern lässt.",
+      "en": "Encrypted spaces: an end-to-end encrypted document in split view or opened centred shows “Open in the main view” instead of an empty text that cannot be saved.",
+      "issues": [
+        885
+      ]
     }
   ]
 }

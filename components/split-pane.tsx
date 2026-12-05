@@ -347,7 +347,9 @@ export function SplitPane({
     );
   else if (data.page.kind === "notebook" && data.notebook)
     body = <NotebookView key={data.page.id} pageId={data.page.id} userId={userId} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={onError} />;
-  else if (data.page.kind === "document" && !data.locked && !data.journal)
+  // An end-to-end encrypted document is decrypted only in the main view
+  // (components/e2ee.tsx): here the fallback below (#885).
+  else if (data.page.kind === "document" && !data.locked && !data.journal && !data.encrypted)
     body = (
       <DocumentEditor
         key={`${data.page.id}-${data.generation}`}
@@ -377,7 +379,7 @@ export function SplitPane({
     );
   // The document editor with block handles: its head starts where the text
   // starts (#603, .with-block-room in app/globals.css).
-  const blockRoom = editable && data?.page.kind === "document" && !data.locked && !data.journal;
+  const blockRoom = editable && data?.page.kind === "document" && !data.locked && !data.journal && !data.encrypted;
   const center = variant === "center";
   return (
     <section
@@ -422,7 +424,7 @@ export function SplitPane({
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
               <PageDiscovery
                 page={data.page}
-                closed={!!data.locked}
+                closed={!!data.locked || !!data.encrypted}
                 editable={editable}
                 backlinks={data.backlinks}
                 onOpenRelated={openHere}
