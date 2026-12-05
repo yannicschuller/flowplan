@@ -163,6 +163,13 @@
       "issues": [
         893
       ]
+    },
+    {
+      "de": "Besprechungen: Das stündliche Aufräumen abgelaufener Aufnahmen läuft im Cluster und mit mehreren Prozessen nur noch auf einer Instanz und pausiert, solange die Instanz für einen Umzug oder eine Wiederherstellung schreibgeschützt ist.",
+      "en": "Meetings: the hourly clean-up of expired recordings now runs on one instance only in a cluster or with several processes, and pauses while the instance is read-only for a move or restore.",
+      "issues": [
+        896
+      ]
     }
   ]
 }
