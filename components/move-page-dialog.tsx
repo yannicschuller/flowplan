@@ -1,12 +1,14 @@
 "use client";
 import { useT } from "./i18n";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Modal, api } from "./ui";
 import { Select } from "./select";
 import { MetaResolution, moveIntro } from "./meta-scope";
 import { planFrom, type ForeignMeta, type MetaChoice, type MetaPlan } from "@/lib/meta-scope";
 import type { Field, Page, Space } from "@/lib/types";
 import { cellText } from "@/lib/cell-text";
+import { moveTargets, parseTargetValue, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
+import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
 
 type Workspace = { id: string; name: string; role: string; guest?: number };
 type Place = { spaces: Space[]; pages: Page[] };
@@ -16,6 +18,9 @@ type Place = { spaces: Space[]; pages: Page[] };
 // properties of its space the destination lacks, a second step lists them
 // with a choice each – map, copy (the default) or remove (#136). A database
 // as the parent offers its records (#231): the page then sits below one.
+// The destination comes from one searchable list (#929,
+// components/move-target-picker.tsx): Enter on a found page moves at once,
+// a database first asks for the record.
 export function MovePageDialog({
   open,
   onClose,
@@ -35,6 +40,8 @@ export function MovePageDialog({
 }) {
   const t = useT();
   const writable = workspaces.filter((w) => !w.guest && ["owner", "editor"].includes(w.role));
+  const search = useRef<HTMLInputElement>(null),
+    recordSelect = useRef<HTMLSelectElement>(null);
   const [workspaceId, setWorkspaceId] = useState(currentWorkspace),
     [spaceId, setSpaceId] = useState(page?.space_id || ""),
     [parentId, setParentId] = useState(""),
@@ -72,21 +79,30 @@ export function MovePageDialog({
   }, [open, foreign, workspaceId]);
   const place = foreign ? other : current;
   // The page cannot go below itself or one of its own sub pages.
-  const excluded = useMemo(() => {
-    const set = new Set<string>();
-    if (!page) return set;
-    set.add(page.id);
-    let grew = true;
-    while (grew) {
-      grew = false;
-      for (const p of current.pages)
-        if (p.parent_id && set.has(p.parent_id) && !set.has(p.id)) {
-          set.add(p.id);
-          grew = true;
-        }
-    }
-    return set;
-  }, [page, current.pages]);
+  const excluded = useMemo(() => (page ? withDescendants(current.pages, [page.id]) : new Set<string>()), [page, current.pages]);
+  // Every destination: spaces (their top level), pages and databases –
+  // without journal days and the page's own branch.
+  const untitled = t("Ohne Titel", "Untitled");
+  const targets = useMemo(
+    () => (place ? moveTargets({ spaces: place.spaces, pages: place.pages, exclude: excluded, untitled }) : []),
+    [place, excluded, untitled],
+  );
+  const target = parentId ? `page:${parentId}` : spaceId ? `space:${spaceId}` : "";
+  // A chosen value as space and parent (null: not a destination here).
+  const placeOf = (value: string) => {
+    const parsed = parseTargetValue(value);
+    if (!parsed || !targets.some((o) => o.value === value && !o.disabled)) return null;
+    if (parsed.kind === "space") return { spaceId: parsed.id, parentId: "", database: false };
+    const parent = place?.pages.find((p) => p.id === parsed.id);
+    return parent ? { spaceId: parent.space_id, parentId: parent.id, database: parent.kind === "database" } : null;
+  };
+  const choose = (value: string) => {
+    const next = placeOf(value);
+    if (!next) return;
+    if (next.parentId !== parentId) setRowId("");
+    setSpaceId(next.spaceId);
+    setParentId(next.parentId);
+  };
   const parents = (place?.pages || []).filter(
     (p) => p.space_id === spaceId && !p.deleted_at && !excluded.has(p.id) && !p.journal_date,
   );
@@ -115,11 +131,37 @@ export function MovePageDialog({
       alive = false;
     };
   }, [open, parentDatabase]);
-  const move = async (meta?: MetaPlan) => {
+  type Destination = { spaceId: string; parentId: string; rowId: string };
+  const chosen: Destination = { spaceId, parentId, rowId: parentDatabase ? rowId : "" };
+  const move = async (meta?: MetaPlan, to: Destination = chosen) => {
     setBusy(true);
-    const ok = await onMove({ spaceId, parentId: parentId || null, parentRowId: parentDatabase && rowId ? rowId : null, workspaceId, ...(meta ? { meta } : {}) });
+    const ok = await onMove({ spaceId: to.spaceId, parentId: to.parentId || null, parentRowId: to.parentId && to.rowId ? to.rowId : null, workspaceId, ...(meta ? { meta } : {}) });
     setBusy(false);
-    if (ok) onClose();
+    if (!ok) return;
+    // "Zuletzt benutzt" of the picker, in this browser only.
+    rememberMoveTarget(workspaceId, to.parentId ? `page:${to.parentId}` : `space:${to.spaceId}`);
+    onClose();
+  };
+  const submit = async (to: Destination = chosen) => {
+    if (!page) return;
+    // Into another space: first what the destination lacks (#136).
+    if (to.spaceId !== page.space_id) {
+      setBusy(true);
+      const check = await api<{ foreign: ForeignMeta[] }>("/api/command", {
+        action: "page.moveCheck",
+        workspaceId: currentWorkspace,
+        pageId: page.id,
+        spaceId: to.spaceId,
+        ...(to.parentId ? { parentId: to.parentId } : {}),
+      }).catch(() => ({ foreign: [] }));
+      setBusy(false);
+      if (check.foreign.length) {
+        setChoices({});
+        setResolve(check.foreign);
+        return;
+      }
+    }
+    await move(undefined, to);
   };
   if (resolve)
     return (
@@ -139,7 +181,19 @@ export function MovePageDialog({
       </Modal>
     );
   return (
-    <Modal open={open} sheet onClose={onClose} title={t("Seite verschieben", "Move page")}>
+    <Modal
+      open={open}
+      sheet
+      onClose={onClose}
+      title={t("Seite verschieben", "Move page")}
+      // The search on desktops; on touch screens no keyboard pops up.
+      onOpenAutoFocus={(e) => {
+        if (touchInput()) return;
+        e.preventDefault();
+        search.current?.focus();
+      }}
+      onEscapeKeyDown={searchHoldsEscape}
+    >
       <div className="move-page-dialog">
         {writable.length > 1 && (
           <label>
@@ -169,47 +223,30 @@ export function MovePageDialog({
             </Select>
           </label>
         )}
-        <label>
-          {t("Bereich", "Space")}
-          <Select
-            value={spaceId}
+        <div className="move-page-target">
+          <span className="move-page-label" aria-hidden="true">
+            {t("Ziel", "Destination")}
+          </span>
+          <MoveTargetPicker
+            options={targets}
+            value={target}
+            workspaceId={workspaceId}
             disabled={!place}
-            onChange={(e) => {
-              setSpaceId(e.target.value);
-              setParentId("");
+            inputRef={search}
+            onChange={choose}
+            onConfirm={(value) => {
+              const next = placeOf(value);
+              if (!next || busy || !page) return;
+              // A database: first which record (or none).
+              if (next.database) requestAnimationFrame(() => recordSelect.current?.focus());
+              else void submit({ spaceId: next.spaceId, parentId: next.parentId, rowId: "" });
             }}
-          >
-            {(place?.spaces || [])
-              .filter((s) => !s.deleted_at)
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-          </Select>
-        </label>
-        <label>
-          {t("Übergeordnete Seite", "Parent page")}
-          <Select
-            value={parentId}
-            disabled={!place}
-            onChange={(e) => {
-              setParentId(e.target.value);
-              setRowId("");
-            }}
-          >
-            <option value="">{t("Auf oberste Ebene", "To the top level")}</option>
-            {parents.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title || t("Ohne Titel", "Untitled")}
-              </option>
-            ))}
-          </Select>
-        </label>
+          />
+        </div>
         {parentDatabase && (
           <label>
             {t("Unter Eintrag", "Below record")}
-            <Select value={rowId} disabled={!records} onChange={(e) => setRowId(e.target.value)}>
+            <Select ref={recordSelect} value={rowId} disabled={!records} onChange={(e) => setRowId(e.target.value)}>
               <option value="">{records ? t("Keiner – direkt in der Datenbank", "None – directly in the database") : t("Wird geladen …", "Loading …")}</option>
               {(records || []).map((r) => (
                 <option key={r.id} value={r.id}>
@@ -231,27 +268,7 @@ export function MovePageDialog({
           <button
             className="button primary"
             disabled={busy || !spaceReady || !page}
-            onClick={async () => {
-              if (!page) return;
-              // Into another space: first what the destination lacks (#136).
-              if (spaceId !== page.space_id) {
-                setBusy(true);
-                const check = await api<{ foreign: ForeignMeta[] }>("/api/command", {
-                  action: "page.moveCheck",
-                  workspaceId: currentWorkspace,
-                  pageId: page.id,
-                  spaceId,
-                  ...(parentId ? { parentId } : {}),
-                }).catch(() => ({ foreign: [] }));
-                setBusy(false);
-                if (check.foreign.length) {
-                  setChoices({});
-                  setResolve(check.foreign);
-                  return;
-                }
-              }
-              await move();
-            }}
+            onClick={() => void submit()}
           >
             {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}
           </button>

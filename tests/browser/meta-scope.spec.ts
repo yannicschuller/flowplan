@@ -58,7 +58,9 @@ test("moving a page into another space asks what becomes of its space's tags", a
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Seite verschieben" });
-  await dialog.getByRole("combobox", { name: "Bereich", exact: true }).selectOption({ label: other.name });
+  // The other space's top level, found by its name (#929).
+  await dialog.getByRole("combobox", { name: "Ziel suchen" }).fill(other.name);
+  await dialog.getByRole("option").filter({ hasText: other.name }).first().click();
   await dialog.getByRole("button", { name: "Verschieben", exact: true }).click();
   // The step: the space's tag, copied by default.
   const step = page.getByRole("dialog", { name: "Tags und Eigenschaften mitnehmen" });

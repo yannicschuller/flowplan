@@ -19,6 +19,13 @@
   ],
   "improvements": [
     {
+      "de": "Seite verschieben: Ein Suchfeld findet Bereiche, Unterbereiche, Seiten und Datenbanken nach Name und Pfad, Enter verschiebt sofort. Ganz oben stehen die zuletzt benutzten Ziele.",
+      "en": "Move page: a search field finds spaces, sub-spaces, pages and databases by name and path, and Enter moves right away. The destinations used last are at the top.",
+      "issues": [
+        929
+      ]
+    },
+    {
       "de": "MCP: KI-Assistenten können Bilder und Dateien hochladen – als Base64 oder von einer öffentlichen https-Adresse – mit denselben Grenzen und Prüfungen wie im Browser, und bekommen das fertige Markdown für die Seite zurück.",
       "en": "MCP: AI assistants can upload pictures and files – as base64 or from a public https address – with the same limits and checks as in the browser, and get the ready Markdown for the page back.",
       "issues": [
