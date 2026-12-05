@@ -4657,9 +4657,12 @@ async function runCommand(
           const dbPage = await requirePage(user, db, true);
           await requireUnlocked(user, dbPage);
           if (dbPage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
-          const saved = await addBookmarks(db, user.id, [
-            { title: title.slice(0, 300), url: safeLink, note: text.slice(0, 2000), content: article },
-          ]);
+          const saved = await addBookmarks(
+            db,
+            user.id,
+            [{ title: title.slice(0, 300), url: safeLink, note: text.slice(0, 2000), content: article }],
+            await hiddenRowIds(user, dbPage),
+          );
           if (!saved.added) throw new HttpError(409, "Dieser Link ist schon unter den Lesezeichen.");
           result = { id: db, rowId: saved.ids[0] };
           break;
@@ -4707,7 +4710,7 @@ async function runCommand(
         const dbPage = await requirePage(user, db, true);
         await requireUnlocked(user, dbPage);
         if (dbPage.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
-        const saved = await addBookmarks(db, user.id, items);
+        const saved = await addBookmarks(db, user.id, items, await hiddenRowIds(user, dbPage));
         result = { id: db, added: saved.added, skipped: saved.skipped };
         break;
       }

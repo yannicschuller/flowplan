@@ -27,7 +27,7 @@ import { serverError } from "@/lib/request-context";
 import { uploadsDir } from "@/lib/storage";
 import type { Identity } from "@/lib/types";
 import { acceptUpload, checkUploadStart, uploadTooLarge } from "@/lib/upload-request";
-import { maxUploadMbFor } from "@/lib/user-limits";
+import { enforceUserStorage, maxUploadMbFor } from "@/lib/user-limits";
 
 const noStore = { headers: { "Cache-Control": "private, no-store" } };
 type Context = { params: Promise<{ path?: string[] }> };
@@ -105,8 +105,14 @@ async function handlePOST(req: Request, { params }: Context) {
         await startUpload(
           user.id,
           { purpose: body.purpose, name: body.name, size: body.size, type: file.type, fields: body.fields ?? {}, partSize: body.partSize },
-          // Two of the largest files at once, e.g. one being retried.
-          { ...limits, maxOpenBytes: 2 * limits.maxBytes },
+          // Two of the largest files at once, e.g. one being retried. A file
+          // for the person's storage also needs room next to their other
+          // unfinished ones.
+          {
+            ...limits,
+            maxOpenBytes: 2 * limits.maxBytes,
+            ...(body.purpose === "upload" ? { room: (openBytes: number) => enforceUserStorage(user, body.size + openBytes) } : {}),
+          },
         ),
         noStore,
       );

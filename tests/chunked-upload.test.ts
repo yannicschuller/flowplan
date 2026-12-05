@@ -161,6 +161,52 @@ test("the start checks size, fields, the number of open uploads and their bytes"
   await startUpload(randomUUID(), { purpose: "upload", name: "d", size: MB, type: "", fields: {} }, limits());
 });
 
+// Parallel starts of one person take turns (a lock per person): they cannot
+// all pass the count of open uploads and their bytes.
+for (const mode of ["disk", "bucket"] as const)
+  test(`${mode}: parallel starts of one person accept at most MAX_OPEN_UPLOADS`, async () => {
+    if (mode === "bucket") process.env.FLOWPLAN_CLUSTER = "1";
+    try {
+      const user = randomUUID();
+      const input = { purpose: "upload" as const, name: "a.bin", size: 2 * MB, type: "", fields: {}, partSize: 2 * MB };
+      const small = { maxBytes: 2 * MB, tooLarge: () => new HttpError(413, "zu groß"), maxOpenBytes: 100 * MB };
+      const results = await Promise.all(Array.from({ length: 10 }, () => status(startUpload(user, input, small))));
+      assert.equal(results.filter((s) => s === 200).length, chunked.MAX_OPEN_UPLOADS);
+      assert.ok(results.every((s) => s === 200 || s === 429));
+      assert.equal((await openUploads(user)).length, chunked.MAX_OPEN_UPLOADS);
+      // The bytes together: two of the largest file, not ten.
+      const other = randomUUID();
+      const bytes = await Promise.all(Array.from({ length: 10 }, () => status(startUpload(other, input, { ...small, maxOpenBytes: 4 * MB }))));
+      assert.equal(bytes.filter((s) => s === 200).length, 2);
+      assert.equal(bytes.filter((s) => s === 413).length, 8);
+      for (const person of [user, other]) for (const u of await openUploads(person)) await cancelUpload(person, u.id);
+      // One after another, as before: three, then refused.
+      const one = [];
+      for (let i = 0; i < 4; i++) one.push(await status(startUpload(user, input, small)));
+      assert.deepEqual(one, [200, 200, 200, 429]);
+    } finally {
+      delete process.env.FLOWPLAN_CLUSTER;
+    }
+  });
+
+test("the start asks for room with the bytes of the person's unfinished uploads to store", async () => {
+  const user = randomUUID();
+  const seen: number[] = [];
+  const room = async (open: number) => {
+    seen.push(open);
+    if (open + 10 * MB > 15 * MB) throw new HttpError(413, "Dein Speicher ist voll.");
+  };
+  // As the route: only a file for the person's storage asks.
+  const at = (purpose: "upload" | "import") =>
+    startUpload(user, { purpose, name: "a", size: 10 * MB, type: "", fields: {} }, { ...limits(), ...(purpose === "upload" ? { room } : {}) });
+  await at("import");
+  // The unfinished import is not counted; the unfinished upload is.
+  await at("upload");
+  assert.equal(await status(at("upload")), 413);
+  assert.deepEqual(seen, [0, 10 * MB]);
+  assert.equal((await openUploads(user)).length, 2);
+});
+
 test("unfinished uploads are swept after six hours", async () => {
   const user = randomUUID();
   const { id } = await start(user, 2 * MB);

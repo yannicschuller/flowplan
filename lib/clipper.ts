@@ -20,6 +20,7 @@ import { cleanHtml, htmlState } from "./document-server";
 import { captureRecord } from "./capture";
 import { unwritableFieldIds } from "./field-access";
 import { addBookmarks, bookmarksDatabase } from "./web-clip";
+import { hiddenRowIds } from "./row-access";
 import { appendHtmlToPage } from "./mcp";
 import { ct } from "./content-locale";
 import { encryptedSpace, requirePlaintext, requirePlaintextSpace } from "./e2ee-server";
@@ -280,7 +281,7 @@ export async function saveClip(user: Identity, raw: unknown) {
       // locked and not behind a journal PIN the person has not entered.
       const dbPage = await requirePage(user, db, true);
       if (!(await writable(user, dbPage))) throw new HttpError(403, "In diese Seite kann nicht gespeichert werden.");
-      const saved = await addBookmarks(db, user.id, [{ title, url: input.url, note: input.description?.slice(0, 2000) }]);
+      const saved = await addBookmarks(db, user.id, [{ title, url: input.url, note: input.description?.slice(0, 2000) }], await hiddenRowIds(user, dbPage));
       if (!saved.added) throw new HttpError(409, "Dieser Link ist schon unter den Lesezeichen.");
       const rowId = saved.ids[0];
       const favicon = input.favicon && /^https:\/\//i.test(input.favicon) ? input.favicon : "";
@@ -308,7 +309,7 @@ export async function saveClip(user: Identity, raw: unknown) {
       const body = `<blockquote>${quote}<p>— ${link(input.url, title)}</p></blockquote>`;
       if (target?.kind === "database") {
         // The same passage of the same source is not recorded twice (#913).
-        if (await highlightedInRecords(target.id, input.url, quote)) return { pageId: target.id, duplicate: true };
+        if (await highlightedInRecords(user, target, input.url, quote)) return { pageId: target.id, duplicate: true };
         const saved = await captureRecord(user, { pageId: target.id, title, url: input.url, article: body });
         await tagRecord(user, target, saved.rowId, tags);
         return { pageId: target.id, rowId: saved.rowId, truncated: picked.truncated };
@@ -392,16 +393,18 @@ function highlighted(html: string, url: string, quote: string) {
   }
   return false;
 }
-// Records of a database that already quote this passage of this source.
-async function highlightedInRecords(pageId: string, url: string, quote: string) {
+// Records of a database the person sees that already quote this passage of
+// this source (private records of others neither count nor tell).
+async function highlightedInRecords(user: Identity, page: Page, url: string, quote: string) {
   const parsed = new URL(url);
   const like = `%${(parsed.host + parsed.pathname).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-  const rows = await all<{ html: string }>(
-    "SELECT d.html FROM rows r JOIN row_documents d ON d.row_id=r.id WHERE r.page_id=? AND d.html LIKE ? ESCAPE '\\' LIMIT 500",
-    pageId,
+  const hidden = await hiddenRowIds(user, page);
+  const rows = await all<{ id: string; html: string }>(
+    "SELECT r.id,d.html FROM rows r JOIN row_documents d ON d.row_id=r.id WHERE r.page_id=? AND d.html LIKE ? ESCAPE '\\' LIMIT 500",
+    page.id,
     like,
   );
-  return rows.some((row) => highlighted(row.html, url, quote));
+  return rows.some((row) => !hidden.has(row.id) && highlighted(row.html, url, quote));
 }
 // Whether the page's text has the tag as #tag already (any case).
 function hasTag(html: string, tag: string) {

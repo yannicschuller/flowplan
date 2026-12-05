@@ -215,15 +215,21 @@ function site(url: string) {
   }
 }
 // Adds options to the select fields as needed and stores the records.
+// A link is skipped when a record the person sees has it already; `hidden`
+// (hiddenRowIds of the person) are records they may not see – private ones
+// of others – which neither block nor reveal a link.
 export async function addBookmarks(
   pageId: string,
   userId: string,
   items: { title: string; url: string; folder?: string; note?: string; added?: string; content?: string }[],
+  hidden: ReadonlySet<string>,
 ) {
   const db = (await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))!;
   const fields = JSON.parse(db.fields) as Field[];
   const known = new Set(
-    (await all<{ url: string }>(`SELECT ${sql.jsonText("cells", "$.bm_url")} url FROM rows WHERE page_id=?`, pageId)).map((r) => r.url),
+    (await all<{ id: string; url: string }>(`SELECT id,${sql.jsonText("cells", "$.bm_url")} url FROM rows WHERE page_id=?`, pageId))
+      .filter((r) => !hidden.has(r.id))
+      .map((r) => r.url),
   );
   const addOption = (fieldId: string, value: string) => {
     const field = fields.find((f) => f.id === fieldId);

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity } from "../lib/types";
+import type { Field, Identity, Page } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-clipper-rules-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const { run, id, one } = await import("../lib/db");
@@ -88,7 +88,7 @@ test("no clipped bookmark through the space into a database behind a PIN or lock
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(BOOKMARK_FIELDS), db);
   // The oldest bookmarks database of the space is the one resolved.
   await run("UPDATE pages SET created_at='2000-01-01 00:00:00' WHERE id=?", db);
-  await addBookmarks(db, owner.id, [{ title: "geheim", url: "https://secret.example/plan" }]);
+  await addBookmarks(db, owner.id, [{ title: "geheim", url: "https://secret.example/plan" }], new Set());
   const viaSpace = (url: string) => saveClip(clip, { mode: "bookmark", target: { workspaceId: wid, spaceId: space }, url });
   assert.equal(await status(() => viaSpace("https://x.example/2")), 403);
   // No duplicate answer either.
@@ -108,4 +108,57 @@ test("no clipped bookmark through the space into a database behind a PIN or lock
   await command(editor, { action: "page.fromShare", workspaceId: wid, spaceId: space, as: "bookmark", url: "https://x.example/4" });
   await command(editor, { action: "bookmarks.import", workspaceId: wid, spaceId: space, html });
   assert.equal(await rowCount(db), 4);
+});
+
+// Audit (Dec 2026): the duplicate checks of a clip looked at every record
+// of the database – also another member's private ones, so "already there"
+// told whether a hidden record quotes a passage or has a link.
+test("a hidden private highlight or bookmark of another member neither blocks nor flags a clip", async () => {
+  const { hiddenRowIds } = await import("../lib/row-access");
+  const ws = await createWorkspace(owner.id, "Privat");
+  await run("INSERT INTO members VALUES(?,?,?)", ws, editor.id, "editor");
+  const home = (await bootstrap(owner, ws)).spaces[0].id;
+  const research = await createPage(ws, home, owner.id, "Research", "database");
+  const page = (await one<Page>("SELECT * FROM pages WHERE id=?", research))!;
+  const highlight = (who: Identity, text: string) =>
+    saveClip(who, { mode: "highlight", target: { workspaceId: ws, pageId: research }, url: "https://secret.example/merger", title: "x", text });
+  // The owner's highlight, then private.
+  const mine = await highlight(owner, "Target is ACME");
+  await run("UPDATE rows SET access='private' WHERE id=?", mine.rowId!);
+  assert.ok((await hiddenRowIds(editor, page)).has(mine.rowId!));
+  // The same passage from the editor: recorded, not "already there".
+  const theirs = await highlight(clip, "Target is ACME");
+  assert.equal(theirs.duplicate, undefined);
+  assert.ok(theirs.rowId);
+  // Their own (visible) one does count, as does the owner's for the owner.
+  assert.equal((await highlight(clip, "Target is ACME")).duplicate, true);
+  assert.equal((await highlight(owner, "Target is ACME")).duplicate, true);
+  // A visible record of another member counts too.
+  const open = await highlight(owner, "Price is 40M");
+  assert.equal((await highlight(clip, "Price is 40M")).duplicate, true);
+  assert.equal(open.duplicate, undefined);
+
+  // Bookmarks: the clipper, a shared link and an import.
+  const saved = await saveClip(owner, { mode: "bookmark", target: { workspaceId: ws, spaceId: home }, url: "https://jobs.example/competitor" });
+  const bookmarks = saved.pageId;
+  await run("UPDATE rows SET access='private' WHERE id=?", saved.rowId!);
+  const bmPage = (await one<Page>("SELECT * FROM pages WHERE id=?", bookmarks))!;
+  assert.ok((await hiddenRowIds(editor, bmPage)).has(saved.rowId!));
+  const viaClip = (who: Identity, url: string) => saveClip(who, { mode: "bookmark", target: { workspaceId: ws, pageId: bookmarks }, url });
+  assert.equal(await status(() => viaClip(clip, "https://jobs.example/competitor")), 200);
+  // Now the editor's own one is there: refused for them.
+  assert.equal(await status(() => viaClip(clip, "https://jobs.example/competitor")), 409);
+  // The owner's private one counts for the owner.
+  assert.equal(await status(() => viaClip(owner, "https://jobs.example/competitor")), 409);
+  const shared = (url: string) => command(editor, { action: "page.fromShare", workspaceId: ws, spaceId: home, as: "bookmark", url });
+  const hiddenOne = await saveClip(owner, { mode: "bookmark", target: { workspaceId: ws, pageId: bookmarks }, url: "https://jobs.example/two" });
+  await run("UPDATE rows SET access='private' WHERE id=?", hiddenOne.rowId!);
+  assert.equal(await status(() => shared("https://jobs.example/two")), 200);
+  assert.equal(await status(() => shared("https://jobs.example/two")), 409);
+  const hiddenThree = await saveClip(owner, { mode: "bookmark", target: { workspaceId: ws, pageId: bookmarks }, url: "https://jobs.example/three" });
+  await run("UPDATE rows SET access='private' WHERE id=?", hiddenThree.rowId!);
+  const html = '<DL><DT><A HREF="https://jobs.example/three">Drei</A><DT><A HREF="https://jobs.example/two">Zwei</A></DL>';
+  const imported = (await command(editor, { action: "bookmarks.import", workspaceId: ws, spaceId: home, html })) as { added: number; skipped: number };
+  // "three" is new for the editor; "two" is theirs already.
+  assert.deepEqual([imported.added, imported.skipped], [1, 1]);
 });

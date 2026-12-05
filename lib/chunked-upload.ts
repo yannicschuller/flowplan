@@ -31,13 +31,17 @@
 //   digest (a JavaScript SHA-256 costs seconds per GB on a phone).
 // - At most MAX_OPEN_UPLOADS unfinished uploads per person and, together,
 //   no more than the route allows; unfinished ones are swept after six
-//   hours (on every start), like the import staging. No IP addresses, no
-//   database rows.
+//   hours (on every start), like the import staging. A start counts, checks
+//   and writes its meta.json under a lock per person (lockFor in a
+//   transaction: an advisory lock on PostgreSQL, the single writer on
+//   SQLite), so parallel starts – also on other instances – take turns. No
+//   IP addresses, no database rows.
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { HttpError } from "./auth";
+import { lockFor, transaction } from "./db";
 import { HEAD_BYTES } from "./multipart-stream";
 import { staging, stagingInBucket } from "./staging";
 
@@ -127,8 +131,31 @@ export async function sweepChunkedUploads(now = Date.now()) {
     if (now - folder.at > KEEP_MS && !busy.has(folder.name)) await area().remove(folder.name);
 }
 
-// The person's unfinished uploads.
+// The person's unfinished uploads. On disk read synchronously: the start
+// counts them inside a transaction, which on SQLite holds the one
+// connection and must not wait for I/O.
+function openOnDisk(userId: string, now: number) {
+  const prefix = `${owner(userId)}-`;
+  const out: UploadMeta[] = [];
+  let names: string[] = [];
+  try {
+    names = readdirSync(root());
+  } catch {
+    return out;
+  }
+  for (const name of names)
+    if (name.startsWith(prefix))
+      try {
+        const dir = resolve(root(), name);
+        const at = Math.max(statSync(dir).mtimeMs, ...readdirSync(dir).map((file) => statSync(resolve(dir, file)).mtimeMs));
+        if (now - at <= KEEP_MS) out.push(JSON.parse(readFileSync(resolve(dir, "meta.json"), "utf8")) as UploadMeta);
+      } catch {
+        /* removed meanwhile, or not yet written */
+      }
+  return out;
+}
 export async function openUploads(userId: string, now = Date.now()) {
+  if (!stagingInBucket()) return openOnDisk(userId, now);
   const prefix = `${owner(userId)}-`;
   const out: UploadMeta[] = [];
   for (const folder of await area().folders("").catch(() => []))
@@ -149,11 +176,14 @@ export type StartInput = { purpose: UploadPurpose; name: string; size: number; t
 
 // A new upload, after the route checked the person's rights and limits
 // for the whole file. `maxBytes`: the largest file for this purpose,
-// `maxOpenBytes`: all unfinished uploads of the person together.
+// `maxOpenBytes`: all unfinished uploads of the person together. `room`,
+// asked under the lock with the bytes of the person's unfinished uploads
+// of purpose "upload": throws when the file and those would not fit into
+// what the person may still store.
 export async function startUpload(
   userId: string,
   input: StartInput,
-  limits: { maxBytes: number; tooLarge: () => HttpError; maxOpenBytes: number },
+  limits: { maxBytes: number; tooLarge: () => HttpError; maxOpenBytes: number; room?: (openUploadBytes: number) => Promise<void> },
   now = Date.now(),
 ) {
   if (!UPLOAD_PURPOSES.includes(input.purpose)) throw new HttpError(400, "Ungültige Eingabe.");
@@ -162,11 +192,22 @@ export async function startUpload(
   const fields = Object.entries(input.fields || {});
   if (fields.length > 20 || fields.some(([k, v]) => !field.test(k) || typeof v !== "string" || v.length > 300)) throw new HttpError(400, "Ungültige Eingabe.");
   await sweepChunkedUploads(now);
-  const open = await openUploads(userId, now);
-  if (open.length >= MAX_OPEN_UPLOADS)
-    throw new HttpError(429, "Du hast schon drei unfertige Uploads. Warte, bis einer fertig ist, oder brich einen ab.");
-  if (open.reduce((sum, u) => sum + u.size, 0) + input.size > limits.maxOpenBytes)
-    throw new HttpError(413, "Deine unfertigen Uploads sind zusammen zu groß. Warte, bis einer fertig ist, oder brich einen ab.");
+  // Count, check and write in turns with the person's other starts.
+  return await transaction(async () => {
+    await lockFor(`chunked-upload:${userId}`);
+    // In the bucket (cluster mode: PostgreSQL) the advisory lock is held
+    // across the requests to it.
+    const open = await openUploads(userId, now);
+    if (open.length >= MAX_OPEN_UPLOADS)
+      throw new HttpError(429, "Du hast schon drei unfertige Uploads. Warte, bis einer fertig ist, oder brich einen ab.");
+    if (open.reduce((sum, u) => sum + u.size, 0) + input.size > limits.maxOpenBytes)
+      throw new HttpError(413, "Deine unfertigen Uploads sind zusammen zu groß. Warte, bis einer fertig ist, oder brich einen ab.");
+    await limits.room?.(open.filter((u) => u.purpose === "upload").reduce((sum, u) => sum + u.size, 0));
+    return await createUpload(userId, input, fields, now);
+  });
+}
+
+async function createUpload(userId: string, input: StartInput, fields: [string, string][], now: number) {
   const id = randomUUID();
   const folder = folderOf(userId, id);
   const meta: UploadMeta = {
@@ -183,8 +224,12 @@ export async function startUpload(
     updated: now,
     ...(stagingInBucket() ? { pieces: [] } : {}),
   };
-  if (!stagingInBucket()) mkdirSync(resolve(root(), folder), { recursive: true, mode: 0o700 });
-  await writeMeta(folder, meta);
+  if (stagingInBucket()) await writeMeta(folder, meta);
+  else {
+    // Synchronously, as openOnDisk() reads.
+    mkdirSync(resolve(root(), folder), { recursive: true, mode: 0o700 });
+    writeFileSync(resolve(root(), folder, "meta.json"), JSON.stringify(meta));
+  }
   return { id, partSize: meta.partSize, received: 0, size: meta.size };
 }
 
