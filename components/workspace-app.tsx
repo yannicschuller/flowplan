@@ -308,7 +308,7 @@ import { PageGraph } from "./page-graph";
 import { QuickCapture } from "./quick-capture";
 import { printPage } from "./print-page";
 import { PrintDialogHost, requestPrint } from "./print-dialog";
-import type { FileFieldOptions } from "./page-to-record";
+import type { FileFieldOptions, PagesMoved } from "./page-to-record";
 import {
   databaseChoicePayload,
   rememberDatabaseKind,
@@ -484,6 +484,7 @@ const TasksToDatabase = dynamic(() => import("./tasks-to-database"), { ssr: fals
 // "In Datenbank verschieben …" and files dropped on a database whose Files
 // property is not clear (#905), loaded when they open.
 const PageToRecord = dynamic(() => import("./page-to-record").then((m) => m.PageToRecord), { ssr: false });
+const PagesToRecords = dynamic(() => import("./page-to-record").then((m) => m.PagesToRecords), { ssr: false });
 const DroppedFilesToRecords = dynamic(() => import("./page-to-record").then((m) => m.DroppedFilesToRecords), { ssr: false });
 // Opened by an action: the presentation (KaTeX and the read-only document
 // renderer), the Ask panel, the AI summary, the space manager.
@@ -697,6 +698,9 @@ export default function WorkspaceApp({
     // "In Datenbank verschieben …" for a page, with a database chosen when
     // the page was dropped onto one (#905).
     [toRecord, setToRecord] = useState<{ pageId: string; databaseId?: string } | null>(null),
+    // The same for several selected pages (#926): dragged onto a database,
+    // or "Move" with a database and "as records".
+    [toRecords, setToRecords] = useState<{ pageIds: string[]; databaseId?: string } | null>(null),
     [tasksToDatabase, setTasksToDatabase] = useState(false),
     [parent, setParent] = useState<string | null>(null),
     [parentRow, setParentRow] = useState<string | null>(null),
@@ -1107,6 +1111,8 @@ export default function WorkspaceApp({
     [selecting, setSelecting] = useState(false),
     [bulkDialog, setBulkDialog] = useState<"move" | "delete" | null>(null),
     [bulkTarget, setBulkTarget] = useState(""),
+    // Into a database (#926): the pages become records (default) or sub-pages.
+    [bulkAsRecords, setBulkAsRecords] = useState(true),
     [bulkBusy, setBulkBusy] = useState(false),
     // A move into another space that brings tags or properties of the
     // source space: the step that resolves them (#136).
@@ -3575,6 +3581,8 @@ export default function WorkspaceApp({
   // Bulk actions run all or nothing on the server, up to PAGES_BULK_MAX
   // pages (#675): above it they are disabled instead of failing.
   const tooManyPages = selectedPages.length > PAGES_BULK_MAX;
+  // The bulk move's destination when it is a database (#926).
+  const bulkIntoDatabase = bulkTarget.startsWith("page:") ? activePages.find((p) => p.id === bulkTarget.slice(5) && p.kind === "database") : undefined;
   // More actions for the selected pages (#275): in the selection bar's
   // "…" menu and in the context menu of a selected page. Locking is offered
   // like the single "Seite sperren" (members who may create pages); the
@@ -3687,7 +3695,9 @@ export default function WorkspaceApp({
           ? { pageId: destination.slice(5) }
           : destination.startsWith("record:")
             ? { pageId: destination.split(":")[1] }
-            : { spaceId: destination.slice(6) },
+            : destination.startsWith("beside:")
+              ? { pageId: destination.split(":")[2] }
+              : { spaceId: destination.slice(6) },
         (plan) => bulkPages("move", destination, plan ?? ({} as MetaPlan)),
       );
     }
@@ -3704,6 +3714,8 @@ export default function WorkspaceApp({
           ? { parentId: destination.slice(5) }
           : destination?.startsWith("record:")
             ? { parentId: destination.split(":")[1], parentRowId: destination.split(":")[2] }
+            : destination?.startsWith("beside:")
+            ? { placement: destination.split(":")[1], targetId: destination.split(":")[2] }
             : destination?.startsWith("space:")
             ? { spaceId: destination.slice(6) }
             : {}),
@@ -3780,9 +3792,25 @@ export default function WorkspaceApp({
       treeHaptic("light");
     }
   }
+  // A dragged page that is part of the selection takes every selected page
+  // along (#926); any other page goes alone.
+  const draggedPages = (source: string) => (selectedPages.length > 1 && selectedPages.includes(source) ? selectedPages : [source]);
+  // Several pages dropped onto a database: they become records, after one
+  // confirmation for all (the database itself stays out).
+  function dropOnDatabase(source: string, databaseId: string) {
+    const pages = draggedPages(source).filter((id) => id !== databaseId);
+    if (pages.length > 1) setToRecords({ pageIds: pages, databaseId });
+    else if (pages.length) setToRecord({ pageId: pages[0], databaseId });
+  }
   // Moves a page dropped onto a row of the tree (by the handle or the
   // browser's drag); "success" in the app once it has moved (#777).
   function moveInTree(source: string, targetId: string, placement: "before" | "after" | "inside") {
+    // Several selected pages: as the bulk move, inside or beside the target.
+    if (draggedPages(source).length > 1) {
+      if (selectedPages.includes(targetId)) return;
+      void bulkPages("move", placement === "inside" ? `page:${targetId}` : `beside:${placement}:${targetId}`);
+      return;
+    }
     void movingChecked([source], { pageId: targetId }, async (meta) => {
       markTreeMove();
       const result = await act({ action: "page.move", pageId: source, targetId, placement, ...(meta ? { meta } : {}) });
@@ -4009,8 +4037,9 @@ export default function WorkspaceApp({
       if (source && source !== p.id) {
         const placement = treeDrops.get()?.placement;
         // Into a database (#905): the page becomes a record, after asking.
-        if (p.kind === "database" && placement !== "before" && placement !== "after" && activePages.find((x) => x.id === source)?.kind !== "database")
-          setToRecord({ pageId: source, databaseId: p.id });
+        // Several selected pages go together (#926).
+        if (p.kind === "database" && placement !== "before" && placement !== "after" && (draggedPages(source).length > 1 || activePages.find((x) => x.id === source)?.kind !== "database"))
+          dropOnDatabase(source, p.id);
         else moveInTree(source, p.id, placement === "before" || placement === "after" ? placement : "inside");
       }
       setTreeDrop(null);
@@ -4511,10 +4540,13 @@ export default function WorkspaceApp({
     const key = `${database.id}:${r.rowId}`;
     const open = !!filterMatches || recordOpen(key);
     const moveHere = (source: string) =>
-      void movingChecked([source], { pageId: database.id }, (meta) => {
-        markTreeMove();
-        return act({ action: "page.move", pageId: source, targetId: database.id, placement: "inside", parentRowId: r.rowId, ...(meta ? { meta } : {}) });
-      });
+      // Several selected pages: all below the record (#926).
+      draggedPages(source).length > 1
+        ? void bulkPages("move", `record:${database.id}:${r.rowId}`)
+        : void movingChecked([source], { pageId: database.id }, (meta) => {
+            markTreeMove();
+            return act({ action: "page.move", pageId: source, targetId: database.id, placement: "inside", parentRowId: r.rowId, ...(meta ? { meta } : {}) });
+          });
     return (
       <RecordTreeItem
         key={`record:${key}`}
@@ -5541,6 +5573,7 @@ export default function WorkspaceApp({
                   disabled={!selectedPages.length || bulkBusy || tooManyPages}
                   onClick={() => {
                     setBulkTarget("");
+                    setBulkAsRecords(true);
                     setBulkDialog("move");
                   }}
                 >
@@ -6787,7 +6820,7 @@ export default function WorkspaceApp({
                         mutate={mutate}
                         onError={notifyError}
                         onRecordView={setRecordView}
-                        onPageDrop={phone ? undefined : (source) => setToRecord({ pageId: source, databaseId: data.page.id })}
+                        onPageDrop={phone ? undefined : (source) => dropOnDatabase(source, data.page.id)}
                         onFilesDrop={phone ? undefined : (dropped) => dropFilesOnDatabase(dropped, data.page)}
                       />
                     </>
@@ -7384,7 +7417,15 @@ export default function WorkspaceApp({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (bulkTarget) void bulkPages("move", bulkTarget);
+            if (!bulkTarget) return;
+            // Into a database as records (#926): the confirmation for all
+            // pages first.
+            if (bulkIntoDatabase && bulkAsRecords) {
+              setBulkDialog(null);
+              setToRecords({ pageIds: selectedPages.filter((id) => id !== bulkIntoDatabase.id), databaseId: bulkIntoDatabase.id });
+              return;
+            }
+            void bulkPages("move", bulkTarget);
           }}
         >
           <label>
@@ -7432,8 +7473,26 @@ export default function WorkspaceApp({
               ))}
             </Select>
           </label>
+          {bulkIntoDatabase && (
+            <fieldset className="bulk-move-as">
+              <legend>{t("In die Datenbank", "Into the database")}</legend>
+              <label className="checkbox-label">
+                <input type="radio" name="bulk-move-as" checked={bulkAsRecords} onChange={() => setBulkAsRecords(true)} />
+                {t("Als Einträge", "As records")}
+              </label>
+              <label className="checkbox-label">
+                <input type="radio" name="bulk-move-as" checked={!bulkAsRecords} onChange={() => setBulkAsRecords(false)} />
+                {t("Als Unterseiten", "As sub-pages")}
+              </label>
+            </fieldset>
+          )}
           <p className="muted">
-            {selectedPages.length} {t("Seiten mit ihren Unterseiten verschieben.", "Move pages with their sub-pages.")}
+            {bulkIntoDatabase && bulkAsRecords
+              ? t(
+                  `${selectedPages.length} Seiten werden Einträge der Datenbank. Was sich dabei ändert, siehst du im nächsten Schritt.`,
+                  `${selectedPages.length} pages become records of the database. The next step shows what changes.`,
+                )
+              : `${selectedPages.length} ${t("Seiten mit ihren Unterseiten verschieben.", "Move pages with their sub-pages.")}`}
           </p>
           <div className="modal-actions">
             <button
@@ -7719,6 +7778,26 @@ export default function WorkspaceApp({
             void refresh().catch(() => {});
             window.dispatchEvent(new Event("flowplan:pages-changed"));
             location.hash = pageLocationHash({ pageId: db, rowId });
+          }}
+        />
+      )}
+      {toRecords && (
+        <PagesToRecords
+          workspaceId={boot.workspace.id}
+          pageIds={toRecords.pageIds}
+          databaseId={toRecords.databaseId}
+          titleOf={(id) => activePages.find((p) => p.id === id)?.title ?? ""}
+          onClose={() => setToRecords(null)}
+          onError={notifyError}
+          onMoved={(moved: PagesMoved) => {
+            setToRecords(null);
+            clearSelection();
+            const done = t(`${pagesLabel(moved.records.length)} als Einträge in die Datenbank verschoben.`, `${pagesLabel(moved.records.length)} moved into the database as records.`);
+            const skipped = moved.skipped.length;
+            notify(skipped ? `${done} ${t(`${pagesLabel(skipped)} übersprungen.`, `${pagesLabel(skipped)} skipped.`)}` : done);
+            void refresh().catch(() => {});
+            window.dispatchEvent(new Event("flowplan:pages-changed"));
+            if (moved.records.length) location.hash = pageLocationHash({ pageId: moved.id });
           }}
         />
       )}
@@ -8314,6 +8393,7 @@ export default function WorkspaceApp({
                         disabled={bulkBusy || tooManyPages}
                         onSelect={() => {
                           setBulkTarget("");
+                          setBulkAsRecords(true);
                           setBulkDialog("move");
                         }}
                       >

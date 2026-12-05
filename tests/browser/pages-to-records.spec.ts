@@ -1,0 +1,63 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// Several selected pages dragged onto a database in the sidebar (#926):
+// all of them go, after one confirmation that sums up what changes, and
+// each becomes a record.
+test.beforeEach(({}, info) => test.skip(info.project.name !== "desktop", "Dragging in the sidebar: desktop."));
+
+async function hydrated(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 20_000 })
+    .toBeGreaterThan(0);
+}
+
+test("two selected pages dragged onto a database become two records", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  await command({ action: "profile.onboarded" });
+  const stamp = String(Date.now());
+  const create = async (title: string, kind: string, extra: Record<string, unknown> = {}) =>
+    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind, ...extra })).id as string;
+  const database = await create(`Sammlung ${stamp}`, "database", { databaseKind: "documents" });
+  const first = await create(`Erste ${stamp}`, "document");
+  const second = await create(`Zweite ${stamp}`, "document");
+
+  await page.goto(`/#page=${database}`);
+  const row = (id: string) => page.locator(`.page-nav[data-page-id="${id}"]`);
+  await expect(row(second)).toBeVisible({ timeout: 20_000 });
+  await hydrated(page);
+  // Ctrl/⌘-click selects pages in the sidebar.
+  await row(first).click({ modifiers: ["ControlOrMeta"] });
+  await row(second).click({ modifiers: ["ControlOrMeta"] });
+  await expect(page.getByText("2 ausgewählt")).toBeVisible();
+  await row(second).dragTo(row(database));
+
+  const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" });
+  await expect(dialog).toContainText("2 Seite(n) kommen in die gewählte Datenbank.");
+  await expect(dialog).toContainText("2 Dokument(e) werden Einträge");
+  await expect(dialog.getByLabel("Datenbank")).toHaveValue(database);
+  await page.screenshot({ path: "test-results/pages-to-records.png" });
+  await dialog.getByRole("button", { name: "2 Seite(n) verschieben" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect
+    .poll(async () => {
+      const data = await (await page.request.get(`/api/pages/${database}`)).json();
+      return (data.rows as { cells: Record<string, unknown> }[]).map((r) => String(Object.values(r.cells)[0] ?? "")).sort();
+    })
+    .toEqual(expect.arrayContaining([`Erste ${stamp}`, `Zweite ${stamp}`]));
+  const after = await (await page.request.get("/api/bootstrap")).json();
+  // The pages went to the trash.
+  const ids = (after.pages as { id: string; deleted_at: string | null }[]).filter((p) => !p.deleted_at).map((p) => p.id);
+  expect(ids).not.toContain(first);
+  expect(ids).not.toContain(second);
+  expect(errors).toEqual([]);
+});

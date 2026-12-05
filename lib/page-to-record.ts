@@ -21,7 +21,7 @@
 import { aliasField, pageAliases } from "./aliases";
 import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
-import { all, id, one, run, nowText, sql } from "./db";
+import { all, id, inSavepoint, one, run, nowText, sql } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
@@ -82,17 +82,19 @@ async function pageFile(page: Page) {
   return (await one<{ id: string; name: string; mime: string }>("SELECT id,name,mime FROM files WHERE id=? AND page_id=? AND deleted_at IS NULL", fid, page.id)) ?? null;
 }
 
-// What the move changes, for the confirmation.
-export async function pageToRecordPlan(user: Identity, pageId: string) {
+// The checks and what the move changes for one page, without the
+// databases it can go into (the same for every page of a workspace).
+async function pagePlan(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
   if (page.kind === "database") throw new HttpError(400, "Eine Datenbank lässt sich nicht in eine Datenbank verschieben.");
   if (page.synced || page.journal_date)
     throw new HttpError(400, "Synchronisierte Blöcke und Journaltage lassen sich nicht in eine Datenbank verschieben.");
+  // A locked page stays as it is (as for page.move).
+  if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   const file = await pageFile(page);
   const mode: ToRecordMode = page.kind !== "document" ? "subpage" : file ? "file" : "document";
-  const databases = (await captureTargets(user, page.workspace_id)).databases;
   const count = async (sql: string, ...args: string[]) => (await one<{ n: number }>(sql, ...args))!.n;
   return {
     page,
@@ -107,12 +109,70 @@ export async function pageToRecordPlan(user: Identity, pageId: string) {
     versions: await count("SELECT COUNT(*) n FROM snapshots WHERE page_id=?", page.id),
     mode,
     file: file ? { id: file.id, name: file.name, mime: file.mime } : null,
-    // For a file: the Files properties of each database it can go into.
-    databases:
-      mode === "file"
-        ? await mapAsync(databases, async (d) => ({ ...d, ...(await fileFieldOptions(user, (await one<Page>("SELECT * FROM pages WHERE id=?", d.id))!)) }))
-        : databases,
   };
+}
+type Databases = Awaited<ReturnType<typeof captureTargets>>["databases"];
+// For a file: the Files properties of each database it can go into.
+async function withFileFields(user: Identity, databases: Databases) {
+  return await mapAsync(databases, async (d) => ({ ...d, ...(await fileFieldOptions(user, (await one<Page>("SELECT * FROM pages WHERE id=?", d.id))!)) }));
+}
+
+// What the move changes, for the confirmation.
+export async function pageToRecordPlan(user: Identity, pageId: string) {
+  const plan = await pagePlan(user, pageId);
+  const databases = (await captureTargets(user, plan.page.workspace_id)).databases;
+  return { ...plan, databases: plan.mode === "file" ? await withFileFields(user, databases) : databases };
+}
+
+// Several pages at once (#926), for one confirmation: what each one
+// changes, the pages that cannot go (with the reason; the title only of a
+// page the person may read) and the databases. All pages of one workspace,
+// up to PAGES_BULK_MAX (checked by the command).
+const SKIPPABLE = [400, 403, 404, 409, 423];
+export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pageIds: string[]) {
+  const pages: (Omit<Awaited<ReturnType<typeof pagePlan>>, "page"> & { id: string; title: string; kind: string })[] = [];
+  const refused: { id: string; title: string | null; status: number; reason: string }[] = [];
+  for (const pageId of pageIds) {
+    try {
+      const { page, ...plan } = await pagePlan(user, pageId);
+      if (page.workspace_id !== workspaceId) throw new HttpError(400, "Seiten aus einem anderen Arbeitsbereich.");
+      pages.push({ ...plan, id: page.id, title: page.title, kind: page.kind });
+    } catch (error) {
+      if (!(error instanceof HttpError) || !SKIPPABLE.includes(error.status)) throw error;
+      const readable = await requirePage(user, pageId).catch(() => null);
+      refused.push({ id: pageId, title: readable && readable.workspace_id === workspaceId ? readable.title : null, status: error.status, reason: error.message });
+    }
+  }
+  const databases = (await captureTargets(user, workspaceId)).databases;
+  return { pages, refused, databases: pages.some((p) => p.mode === "file") ? await withFileFields(user, databases) : databases };
+}
+
+// Converts several pages (#926) in the command's transaction, one by one
+// with the single conversion and its checks, each in a savepoint: a page
+// that cannot go (no edit rights, locked, behind a journal PIN, encrypted,
+// a database or journal day, a file without a Files property) is rolled
+// back and reported in `skipped`, the others are converted. The database
+// is checked once for all. A page below another selected one is converted
+// too: its ancestor took it along, and it is still a page.
+export async function pagesToRecords(user: Identity, workspaceId: string, pageIds: string[], databaseId: string, choice: FileFieldChoice = {}) {
+  const database = await requirePage(user, databaseId, true);
+  const databases = (await captureTargets(user, workspaceId)).databases;
+  if (database.workspace_id !== workspaceId || !databases.some((d) => d.id === database.id)) throw new HttpError(400, "In diese Datenbank kann nicht verschoben werden.");
+  if (await isEncryptedPage(database)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
+  const records: { pageId: string; rowId: string; mode: ToRecordMode }[] = [];
+  const skipped: { pageId: string; status: number; reason: string }[] = [];
+  const publish: (() => void)[] = [];
+  for (const pageId of pageIds) {
+    try {
+      const moved = await inSavepoint(async () => await pageToRecord(user, pageId, databaseId, choice, databases));
+      records.push({ pageId, rowId: moved.result.rowId, mode: moved.mode });
+      publish.push(...moved.publish);
+    } catch (error) {
+      if (!(error instanceof HttpError) || !SKIPPABLE.includes(error.status)) throw error;
+      skipped.push({ pageId, status: error.status, reason: error.message });
+    }
+  }
+  return { result: { id: database.id, records, skipped }, publish };
 }
 
 // The page's aliases and tags as cells of a new record: into the aliases
@@ -217,11 +277,19 @@ function relinked(doc: PMNode, pageId: string, target: string) {
   });
 }
 
-export async function pageToRecord(user: Identity, pageId: string, databaseId: string, choice: FileFieldChoice = {}) {
-  const plan = await pageToRecordPlan(user, pageId);
+export async function pageToRecord(
+  user: Identity,
+  pageId: string,
+  databaseId: string,
+  choice: FileFieldChoice = {},
+  // The databases the person may write to, when known (several pages).
+  known?: Databases,
+) {
+  const plan = await pagePlan(user, pageId);
   const page = plan.page;
   const database = await requirePage(user, databaseId, true);
-  if (!plan.databases.some((d) => d.id === database.id) || database.workspace_id !== page.workspace_id)
+  const databases = known ?? (await captureTargets(user, page.workspace_id)).databases;
+  if (!databases.some((d) => d.id === database.id) || database.workspace_id !== page.workspace_id)
     throw new HttpError(400, "In diese Datenbank kann nicht verschoben werden.");
   if (await isEncryptedPage(database)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   // Runs inside the command's transaction; the updates for open editors go
@@ -236,7 +304,7 @@ export async function pageToRecord(user: Identity, pageId: string, databaseId: s
     await command(user, { action: "page.move", pageId: page.id, targetId: database.id, placement: "inside", parentRowId: rid, meta: "auto" }, true);
     await grantsToSubPages(page);
     await endPageSharing(page);
-    return { result: { id: database.id, rowId: rid, pageId: page.id }, publish };
+    return { result: { id: database.id, rowId: rid, pageId: page.id }, publish, mode: plan.mode };
   }
   const rowId = await (async () => {
     await autoDatabaseSnapshot(user, database);
@@ -245,7 +313,7 @@ export async function pageToRecord(user: Identity, pageId: string, databaseId: s
     if (plan.mode === "document") await rowCreated(user, database, rid);
     return rid;
   })();
-  return { result: { id: database.id, rowId }, publish };
+  return { result: { id: database.id, rowId }, publish, mode: plan.mode };
 }
 
 // A document page: the record with its text, cells as the default record

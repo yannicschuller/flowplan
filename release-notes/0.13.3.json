@@ -93,6 +93,13 @@
       "issues": [
         919
       ]
+    },
+    {
+      "de": "Ziehst du mehrere ausgewählte Seiten, kommen alle mit: auf eine Seite als Unterseiten, auf eine Datenbank als Einträge. Beim Verschieben in eine Datenbank wählst du „Als Einträge“ oder „Als Unterseiten“, und ein Dialog zeigt, was sich für alle Seiten ändert.",
+      "en": "Dragging several selected pages takes them all along: onto a page as sub-pages, onto a database as records. Moving them into a database asks “As records” or “As sub-pages”, and one dialog shows what changes for all of them.",
+      "issues": [
+        926
+      ]
     }
   ]
 }

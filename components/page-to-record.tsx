@@ -6,8 +6,10 @@
 // property (FileFieldPicker: chosen, the only one, or a new one); a
 // whiteboard, notebook, journal, dashboard or workflow stays a page below a
 // new record. Opened from "Seitenaktionen" and by dragging a page from the
-// sidebar onto a database (then with that database chosen).
+// sidebar onto a database (then with that database chosen). Several
+// selected pages at once (#926): PagesToRecords below.
 import { useEffect, useState } from "react";
+import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { api, Modal } from "./ui";
@@ -258,6 +260,197 @@ export function PageToRecord({
             </button>
             <button className="button primary" disabled={busy || !target || fileBlocked}>
               {busy ? t("Wird verschoben …", "Moving …") : t("Verschieben", "Move")}
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+// Several pages (#926): what pages.toRecordsPlan answers.
+type PagesPlan = {
+  pages: (Omit<Plan, "databases"> & { id: string; kind: string })[];
+  refused: { id: string; title: string | null; status: number; reason: string }[];
+  databases: Plan["databases"];
+};
+export type PagesMoved = { id: string; records: { pageId: string; rowId: string }[]; skipped: { pageId: string; reason: string }[] };
+
+// "Move into database" for several selected pages (#926): one confirmation
+// that sums up what changes for all of them (sharing that ends, published
+// pages, sub-pages, file pages and their Files property, pages of other
+// kinds that stay a page below a new record) and names the pages that
+// cannot go; those are skipped, the others are moved.
+export function PagesToRecords({
+  workspaceId,
+  pageIds,
+  databaseId,
+  titleOf,
+  onClose,
+  onMoved,
+  onError,
+}: {
+  workspaceId: string;
+  pageIds: string[];
+  // Chosen already (pages dropped onto a database, or the move dialog).
+  databaseId?: string;
+  // The title of a page the server does not name.
+  titleOf: (pageId: string) => string;
+  onClose: () => void;
+  onMoved: (moved: PagesMoved) => void;
+  onError: (message: string) => void;
+}) {
+  const t = useT();
+  const [plan, setPlan] = useState<PagesPlan | null>(null);
+  const [target, setTarget] = useState("");
+  const [fileField, setFileField] = useState<FileFieldValue>(null);
+  const [busy, setBusy] = useState(false);
+  const choose = (p: PagesPlan, id: string) => {
+    setTarget(id);
+    const d = p.databases.find((x) => x.id === id);
+    setFileField(d && d.fileFields ? initialFileField(d as FileFieldOptions) : null);
+  };
+  useEffect(() => {
+    api<PagesPlan>("/api/command", { action: "pages.toRecordsPlan", workspaceId, pageIds })
+      .then((p) => {
+        setPlan(p);
+        choose(p, databaseId && p.databases.some((d) => d.id === databaseId) ? databaseId : p.databases[0]?.id || "");
+      })
+      .catch((e) => {
+        onError((e as Error).message);
+        onClose();
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageIds.join(",")]);
+  const sum = (key: "subpages" | "grants" | "shareLinks") => plan?.pages.reduce((n, p) => n + p[key], 0) ?? 0;
+  const of = (mode: Plan["mode"]) => plan?.pages.filter((p) => p.mode === mode).length ?? 0;
+  const documents = of("document"),
+    files = of("file"),
+    others = of("subpage"),
+    subpages = sum("subpages"),
+    grants = sum("grants"),
+    shareLinks = sum("shareLinks"),
+    published = plan?.pages.filter((p) => p.published).length ?? 0;
+  const ends = [
+    grants ? t(`${grants} Seitenfreigabe(n) für Personen`, `${grants} page permission(s) for people`) : "",
+    shareLinks ? t(`${shareLinks} Freigabelink(s)`, `${shareLinks} share link(s)`) : "",
+    published ? t(`die Veröffentlichung im Web von ${published} Seite(n)`, `the publication on the web of ${published} page(s)`) : "",
+  ].filter(Boolean);
+  const chosen = plan?.databases.find((d) => d.id === target);
+  const refusedTarget = !!plan && !!databaseId && !plan.databases.some((d) => d.id === databaseId);
+  const count = plan?.pages.length ?? 0;
+  return (
+    <Modal open onClose={onClose} title={t("In Datenbank verschieben", "Move into database")} sheet>
+      {!plan ? (
+        <p className="muted">{t("Wird geladen …", "Loading …")}</p>
+      ) : !plan.databases.length ? (
+        <p className="muted">{t("Es gibt keine Datenbank, in die du schreiben darfst.", "There is no database you may write to.")}</p>
+      ) : (
+        <form
+          className="page-to-record"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            try {
+              const moved = await api<PagesMoved>("/api/command", {
+                action: "pages.toRecords",
+                workspaceId,
+                pageIds: plan.pages.map((p) => p.id),
+                databaseId: target,
+                ...(files && fileField ? fileField : {}),
+              });
+              onMoved(moved);
+            } catch (error) {
+              onError((error as Error).message);
+              setBusy(false);
+            }
+          }}
+        >
+          <p>
+            {t(
+              `${count} Seite(n) kommen in die gewählte Datenbank. Links auf sie zeigen danach auf die Einträge, die Standardvorlage der Datenbank wird übernommen.`,
+              `${count} page(s) go into the chosen database. Links to them then point to the records, and the database's default record template applies.`,
+            )}
+          </p>
+          <ul className="page-to-record-summary">
+            {documents > 0 && (
+              <li>
+                {t(
+                  `${documents} Dokument(e) werden Einträge – mit Inhalt, Dateien, Kommentaren und Versionen.`,
+                  `${documents} document(s) become records – with their content, files, comments and versions.`,
+                )}
+              </li>
+            )}
+            {files > 0 && (
+              <li>
+                {t(
+                  `${files} Datei-Seite(n) werden Einträge, ihre Datei kommt in eine Dateien-Eigenschaft.`,
+                  `${files} file page(s) become records, their file goes into a Files property.`,
+                )}
+              </li>
+            )}
+            {others > 0 && (
+              <li>
+                {t(
+                  `${others} Seite(n) anderer Art (Whiteboard, Notizbuch, Journal, Dashboard, Workflow) bleiben Seiten, jede unter einem neuen Eintrag mit ihrem Titel und Symbol.`,
+                  `${others} page(s) of another kind (whiteboard, notebook, journal, dashboard, workflow) stay pages, each below a new record with its title and icon.`,
+                )}
+              </li>
+            )}
+            {subpages > 0 && (
+              <li>
+                {t(
+                  `${subpages} Unterseite(n) bleiben Seiten und werden Unterseiten der Einträge – bei einer Datenbank in einem anderen Bereich rücken die Unterseiten von Dokumenten und Datei-Seiten eine Ebene nach oben.`,
+                  `${subpages} sub-page(s) stay pages and become sub-pages of the records – with a database in another space the sub-pages of documents and file pages move up one level.`,
+                )}
+              </li>
+            )}
+          </ul>
+          {refusedTarget && (
+            <p className="file-field-missing" role="note">
+              {t("In die Datenbank, auf die du die Seiten gezogen hast, darfst du nicht schreiben. Wähle eine andere.", "You may not write to the database you dropped the pages on. Choose another one.")}
+            </p>
+          )}
+          <label>
+            {t("Datenbank", "Database")}
+            <Select value={target} onChange={(e) => choose(plan, e.target.value)}>
+              {plan.databases.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.title || t("Ohne Titel", "Untitled")}
+                  {d.space ? ` · ${d.space}` : ""}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {files > 0 && chosen?.fileFields && <FileFieldPicker options={chosen as FileFieldOptions} value={fileField} onChange={setFileField} />}
+          {files > 0 && chosen?.fileFields && !fileField && (
+            <p className="muted small">{t("Ohne Dateien-Eigenschaft werden die Datei-Seiten übersprungen.", "Without a Files property the file pages are skipped.")}</p>
+          )}
+          {ends.length > 0 && (
+            <div className="page-to-record-ends" role="note">
+              <strong>{t("Das endet:", "This ends:")}</strong> {ends.join(", ")}.{" "}
+              {t("Die Einträge folgen den Rechten der Datenbank.", "The records follow the database's permissions.")}
+            </div>
+          )}
+          {plan.refused.length > 0 && (
+            <div className="page-to-record-ends" role="note">
+              <strong>{t(`${plan.refused.length} Seite(n) werden übersprungen:`, `${plan.refused.length} page(s) are skipped:`)}</strong>
+              <ul className="page-to-record-summary">
+                {plan.refused.map((r) => (
+                  <li key={r.id}>
+                    {r.title || titleOf(r.id) || t("Ohne Titel", "Untitled")}: {serverMessage(r.reason)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {documents + files > 0 && <p className="muted small">{t("Dokumente und Datei-Seiten kommen danach in den Papierkorb.", "Documents and file pages then go to the trash.")}</p>}
+          <div className="modal-actions">
+            <button type="button" className="button" onClick={onClose}>
+              {t("Abbrechen", "Cancel")}
+            </button>
+            <button className="button primary" disabled={busy || !target || !count}>
+              {busy ? t("Wird verschoben …", "Moving …") : t(`${count} Seite(n) verschieben`, `Move ${count} page(s)`)}
             </button>
           </div>
         </form>
