@@ -63,6 +63,8 @@ export function DatabaseToolbarChips({
   onConfigure,
   query,
   onQuery,
+  groupOpen,
+  onGroupOpenChange,
 }: {
   view: View;
   fields: Field[];
@@ -78,6 +80,9 @@ export function DatabaseToolbarChips({
   onConfigure: () => void;
   query: string;
   onQuery: (query: string) => void;
+  // The Group chip opened from elsewhere (a board's hint, #933).
+  groupOpen?: boolean;
+  onGroupOpenChange?: (open: boolean) => void;
 }) {
   const t = useT();
   const filter = filterChipLabel(view, t),
@@ -137,6 +142,8 @@ export function DatabaseToolbarChips({
           active={group.active}
           panelLabel={t("Gruppierung", "Grouping")}
           panelClassName="group-chip-popover"
+          open={groupOpen}
+          onOpenChange={onGroupOpenChange}
         >
           {(close) => (
             <GroupChipBody

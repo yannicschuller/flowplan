@@ -9,6 +9,7 @@ import { filterSchema, filterGroupSchema } from "./database-filters";
 import { z } from "zod";
 import { OPTION_COLORS } from "./option-colors";
 import { MAX_ORDERED_ROWS } from "./row-order";
+import { LIST_TITLE_MAX, LIST_TITLE_MIN } from "./list-title-width";
 import { rollupAggregates } from "./rollups";
 import { calculationsSchema } from "./database-summary";
 import { fieldDefaultSchema } from "./field-defaults";
@@ -184,6 +185,9 @@ export const view = z
     columnWidths: z
       .record(z.string(), z.number().int().min(80).max(800))
       .optional(),
+    // List: the width of the title part of the rows (#932,
+    // lib/list-title-width.ts); unset is the automatic layout.
+    listTitleWidth: z.number().int().min(LIST_TITLE_MIN).max(LIST_TITLE_MAX).optional(),
     calculations: calculationsSchema.optional(),
     recordOpen: z.enum(["center", "side", "full"]).optional(),
     // "Seitenleiste" beside the view or over it (#392, lib/side-panel.ts).

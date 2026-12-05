@@ -321,6 +321,8 @@ export type View = {
   // Board only: card order per column (group key → row ids).
   groupRowOrder?: Record<string, string[]>;
   columnWidths?: Record<string, number>;
+  // List: the width of the title part of the rows (#932); unset: automatic.
+  listTitleWidth?: number;
   calculations?: Record<string, import("./database-summary").CalculationChoice>;
   // How this view opens its records; unset means the database default
   // (recordLayout.open).

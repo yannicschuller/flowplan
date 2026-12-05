@@ -1,0 +1,111 @@
+import { test, expect, type Page } from "@playwright/test";
+
+// #932: in a list view the properties sat at the far right of the row, far
+// from the title. Dragging the titles' edge gives the titles a width of
+// their own, the properties follow right after it, and the width is saved
+// with the view; a double-click goes back to automatic. Phones keep the
+// stacked rows.
+async function setup(page: Page, title: string, listTitleWidth?: number) {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
+  const read = async () => (await page.request.get(`/api/pages/${db.id}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: (await read()).database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "note", name: "Notiz", type: "text" },
+    ],
+    views: [{ id: "list", name: "Liste", type: "list", filters: [], sorts: [], ...(listTitleWidth ? { listTitleWidth } : {}) }],
+  });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Kurz", note: "Erste Notiz" } });
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Etwas länger", note: "Zweite Notiz" } });
+  const stored = async () => (await read()).database.views[0].listTitleWidth as number | undefined;
+  return { db, stored };
+}
+
+// The first row's title and properties on screen.
+const firstRow = (page: Page) =>
+  page.locator(".record-list-item").first().evaluate((row) => {
+    const title = row.querySelector(".record-list-title")!.getBoundingClientRect();
+    const props = row.querySelector("button > span:last-child")!.getBoundingClientRect();
+    return { titleLeft: title.left, titleRight: title.right, titleBottom: title.bottom, propsLeft: props.left, propsTop: props.top };
+  });
+
+test("dragging the titles' edge brings the properties closer and is saved", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "phones keep the stacked rows (next test)");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { db, stored } = await setup(page, `Listentitel ${Date.now()}`);
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".record-list-item")).toHaveCount(2, { timeout: 30_000 });
+
+  // Automatic: the properties at the far edge of the row.
+  const before = await firstRow(page);
+  expect(before.propsLeft - before.titleRight).toBeGreaterThan(150);
+
+  const handle = page.getByRole("separator", { name: "Breite des Titels" });
+  await page.locator(".record-list").hover();
+  await expect(handle).toBeVisible();
+  const box = (await handle.boundingBox())!;
+  const startX = box.x + box.width / 2,
+    y = box.y + Math.min(box.height / 2, 20);
+  // The drag starts from the widest title and moves the edge to 300 px.
+  const target = before.titleLeft + 300 + (startX - box.x);
+  await page.mouse.move(startX, y);
+  await page.mouse.down();
+  await page.mouse.move(target, y, { steps: 8 });
+  await page.mouse.up();
+
+  await expect.poll(stored).toBeGreaterThan(290);
+  const width = (await stored())!;
+  expect(width).toBeLessThan(310);
+  const after = await firstRow(page);
+  expect(Math.round(after.titleRight - after.titleLeft)).toBe(width);
+  // The properties follow right after the title (the row's 12 px gap).
+  expect(after.propsLeft - after.titleRight).toBeLessThan(20);
+  expect(after.propsLeft).toBeLessThan(before.propsLeft);
+
+  // Kept after a reload.
+  await page.reload();
+  await expect(page.locator(".record-list-item")).toHaveCount(2, { timeout: 30_000 });
+  const reloaded = await firstRow(page);
+  expect(Math.round(reloaded.titleRight - reloaded.titleLeft)).toBe(width);
+  expect(reloaded.propsLeft - reloaded.titleRight).toBeLessThan(20);
+
+  // The arrow keys change it in steps of 20 px.
+  await handle.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(stored).toBe(width + 20);
+
+  // A double-click goes back to automatic.
+  await page.locator(".record-list").hover();
+  await handle.dblclick();
+  await expect.poll(stored).toBeUndefined();
+  await expect.poll(async () => {
+    const row = await firstRow(page);
+    return row.propsLeft - row.titleRight;
+  }).toBeGreaterThan(150);
+  expect(errors).toEqual([]);
+});
+
+test("on a phone a saved title width keeps the stacked rows, without a handle", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "the phone layout");
+  test.setTimeout(120_000);
+  const { db } = await setup(page, `Listentitel mobil ${Date.now()}`, 300);
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".record-list-item")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator(".list-title-resizer")).toBeHidden();
+  const row = await firstRow(page);
+  // The properties below the title, as before.
+  expect(row.propsTop).toBeGreaterThanOrEqual(row.titleBottom - 1);
+});

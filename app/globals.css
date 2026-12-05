@@ -10632,12 +10632,70 @@ tr.order-drop-after > td {
   gap: 8px;
   margin: 18px 0;
 }
+/* A list's title width (#932, components/list-title-width.tsx): the titles
+   take --list-title-width (less where the row is narrower) and the
+   properties follow right after them. The handle sits on the titles' edge
+   (--list-title-edge) over the whole list. */
+.record-list {
+  position: relative;
+}
+.record-list-sized .record-list-item > button:not(.row-order-handle) {
+  justify-content: flex-start;
+}
+.record-list-sized .record-list-title {
+  flex: 0 1 var(--list-title-width);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.list-title-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--list-title-edge);
+  z-index: 2;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  border-left: 2px solid transparent;
+}
+/* No title on screen (every group folded): nowhere to put it. */
+.record-list:not([data-title-edge]) > .list-title-resizer {
+  display: none;
+}
+.record-list:hover > .list-title-resizer,
+.list-title-resizer:focus-visible,
+.list-title-resizer.dragging {
+  border-color: var(--blue);
+  outline: 0;
+}
+/* Fingers: a wider handle, always hinted at. */
+@media (hover: none) {
+  .list-title-resizer {
+    width: 24px;
+    border-color: var(--border);
+  }
+}
 @media (max-width: 600px) {
   .row-order-handle {
     min-height: 38px;
   }
   .record-list-item > button:not(.row-order-handle) {
     flex-direction: column;
+  }
+  /* Phones keep the stacked rows: no title width there. */
+  .record-list-sized .record-list-title,
+  .record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+    flex: none;
+  }
+  .list-title-resizer {
+    display: none;
   }
 }
 @container main (max-width: 600px) {
@@ -10646,6 +10704,13 @@ tr.order-drop-after > td {
   }
   .record-list-item > button:not(.row-order-handle) {
     flex-direction: column;
+  }
+  .record-list-sized .record-list-title,
+  .record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+    flex: none;
+  }
+  .list-title-resizer {
+    display: none;
   }
 }
 
@@ -21820,6 +21885,21 @@ button.board-add-group:hover {
 }
 .board-add-group-actions {
   display: flex;
+  gap: 6px;
+}
+/* A board with nothing to group by (#933): where its columns come from. */
+.board-group-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 4px 0 10px;
+  color: var(--secondary);
+  font-size: 14px;
+}
+.board-group-hint .button {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
 }
 
