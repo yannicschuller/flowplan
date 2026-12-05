@@ -1,0 +1,186 @@
+/* The destination picker of "Verschieben" (#929, components/move-target-picker.tsx):
+   a search field over a list that scrolls inside the dialog. */
+.move-page-target {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.move-page-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.move-target-picker {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.move-target-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+}
+.move-target-search:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.move-target-search > input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  box-shadow: none;
+  outline: none;
+}
+/* Positioned: the options' offsetTop counts from here (scrolling them into view). */
+.move-target-list {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 1px;
+  max-height: min(360px, 45vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.move-target-group {
+  display: grid;
+  gap: 1px;
+}
+.move-target-group + .move-target-group {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.move-target-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+/* Indented by its level in the tree (data-level, at most 12). */
+.move-target-option {
+  --move-level: 0;
+  --move-step: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 8px;
+  padding-inline-start: calc(8px + var(--move-level) * var(--move-step));
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+}
+.move-target-option.active {
+  background: var(--hover);
+}
+.move-target-option[aria-selected="true"] {
+  color: var(--blue);
+  font-weight: 500;
+}
+.move-target-option[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.move-target-option[data-kind="space"] {
+  font-weight: 600;
+}
+.move-target-icon {
+  flex: none;
+  color: var(--muted);
+}
+.move-target-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.move-target-label,
+.move-target-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.move-target-hint,
+.move-target-path {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.move-target-check {
+  flex: none;
+}
+.move-target-hit {
+  padding: 0;
+  border-radius: 2px;
+  background: var(--mark-bg);
+  color: var(--mark-fg);
+}
+.move-target-empty {
+  margin: 0;
+  padding: 7px 8px;
+}
+/* Phones: a smaller indent; touch: larger rows to tap. */
+@media (max-width: 600px) {
+  .move-target-option {
+    --move-step: 10px;
+  }
+  .move-target-list {
+    max-height: min(360px, 40dvh);
+  }
+}
+@media (pointer: coarse) {
+  .move-target-option {
+    min-height: 44px;
+  }
+}
+.move-target-option[data-level="1"] {
+  --move-level: 1;
+}
+.move-target-option[data-level="2"] {
+  --move-level: 2;
+}
+.move-target-option[data-level="3"] {
+  --move-level: 3;
+}
+.move-target-option[data-level="4"] {
+  --move-level: 4;
+}
+.move-target-option[data-level="5"] {
+  --move-level: 5;
+}
+.move-target-option[data-level="6"] {
+  --move-level: 6;
+}
+.move-target-option[data-level="7"] {
+  --move-level: 7;
+}
+.move-target-option[data-level="8"] {
+  --move-level: 8;
+}
+.move-target-option[data-level="9"] {
+  --move-level: 9;
+}
+.move-target-option[data-level="10"] {
+  --move-level: 10;
+}
+.move-target-option[data-level="11"] {
+  --move-level: 11;
+}
+.move-target-option[data-level="12"] {
+  --move-level: 12;
+}

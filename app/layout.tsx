@@ -20,6 +20,7 @@ import "./backup-restore.css";
 import "./admin-monitoring.css";
 import "./admin-users.css";
 import "./new-page-dialog.css";
+import "./move-target-picker.css";
 import "katex/dist/katex.min.css";
 import "./share-dialog.css";
 import "./notebook-panels.css";

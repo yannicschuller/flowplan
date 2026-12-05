@@ -84,7 +84,12 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await page.getByRole("menuitem", { name: "Verschieben", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Seite verschieben" });
-  await dialog.getByLabel("Übergeordnete Seite").selectOption({ label: `Anforderungen ${tag}` });
+  // The database found by its name (#929); Enter on a database asks for the record.
+  const search = dialog.getByRole("combobox", { name: "Ziel suchen" });
+  await search.fill(`Anforderungen ${tag}`);
+  await expect(dialog.getByRole("option").first()).toContainText(`Anforderungen ${tag}`);
+  await search.press("Enter");
+  await expect(dialog.getByLabel("Unter Eintrag")).toBeVisible();
   await dialog.getByLabel("Unter Eintrag").selectOption({ label: `U3a Schnittstelle ${tag}` });
   await dialog.getByRole("button", { name: "Verschieben", exact: true }).click();
   await expect(dialog).toHaveCount(0);
