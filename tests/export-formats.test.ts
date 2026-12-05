@@ -145,6 +145,15 @@ test("a record and a database become Word files with their properties", async ()
   await assert.rejects(exportDocx(owner, { pageId: table, rowId: id() }), { status: 404 });
 });
 
+test("Word keeps links to files the person may read, and only those (#901)", async () => {
+  const attachments = await page("Anhänge");
+  const pdf = await file(attachments, "plan.pdf", "application/pdf", Buffer.from("%PDF-1.4"));
+  await write(attachments, `<p><a href="${pdf.url}">Plan</a> <a href="${secretFile.url}">Geheim</a></p>`);
+  const rels = (await readExportZip((await exportDocx(viewer, { pageId: attachments })).bytes)).get("word/_rels/document.xml.rels")!.toString("utf8");
+  assert.match(rels, new RegExp(`Target="https://flowplan.example.test/api/files/${pdf.id}" TargetMode="External"`));
+  assert.doesNotMatch(rels, new RegExp(secretFile.id));
+});
+
 test("the Word generator reads picture sizes and keeps nested lists inside quotes", async () => {
   assert.deepEqual(imageSize(png), { width: 800, height: 400 });
   assert.deepEqual(imageSize(Buffer.from("GIF89a\x10\x00\x20\x00", "latin1")), { width: 16, height: 32 });

@@ -156,6 +156,13 @@
       "issues": [
         884
       ]
+    },
+    {
+      "de": "Word-Export: Links auf hochgeladene Dateien – etwa PDFs, Anhänge, Audio und Video – bleiben anklickbar, wenn du die Datei lesen darfst, statt als „(nicht verfügbar)“ zu erscheinen.",
+      "en": "Word export: links to uploaded files – such as PDFs, attachments, audio and video – stay clickable when you may read the file, instead of showing “(not available)”.",
+      "issues": [
+        901
+      ]
     }
   ]
 }

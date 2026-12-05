@@ -759,7 +759,7 @@ async function docxHere(user: Identity, options: { pageId: string; rowId?: strin
     creator: user.name,
     sections: [{ title: page.title, html: page.html, svg: page.svg, cover: page.cover, ink: (attrs) => content.ink(page.page.id, attrs), captionNumbers: !!page.page.caption_numbers }],
     file: content.file,
-    url: (raw) => exportUrl(raw, content.readable, content.pageUrl),
+    url: (raw) => exportUrl(raw, content.readable, content.pageUrl, content.fileInfo),
     whiteboard: (pageId) => {
       const board = content.readable(pageId);
       return board && board.kind === "whiteboard" ? { title: board.title, url: content.pageUrl(board.id) } : null;
