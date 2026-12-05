@@ -255,8 +255,11 @@ export function matches(
   }
   if (f.op === "between") {
     const dateField = !!field && dateTypes.includes(field.type);
+    // Formulas and rollups compute numbers or dates: dates when the bounds
+    // are dates (#888).
+    const computed = !field || ["formula", "rollup"].includes(field.type);
     const [a, b, x] =
-      dateField || (!field && Number.isFinite(calendarDay(f.value)))
+      dateField || (computed && Number.isFinite(calendarDay(f.value)))
         ? [
             calendarDay(f.value),
             calendarDay(f.to),

@@ -79,6 +79,21 @@ test("conditions saved without a zone keep comparing the UTC day", () => {
   assert.equal(filterSchema.safeParse({ field: "c", op: "eq", value: "2026-11-06", timeZone: "Mars/Base" }).success, false);
 });
 
+test("between on formulas and rollups compares dates when they compute dates, numbers otherwise (#888)", () => {
+  for (const type of ["formula", "rollup"] as const) {
+    const computed: Field = { id: "f", name: "Computed", type };
+    const between = (value: unknown, from: string, to: string, timeZone?: string) =>
+      is({ f: value }, computed, { op: "between", value: from, to, timeZone });
+    assert.equal(between("2026-01-15", "2026-01-01", "2026-01-31"), true);
+    assert.equal(between("2026-02-01", "2026-01-01", "2026-01-31"), false);
+    assert.equal(between("2026-01-31", "2026-01-31", "2026-01-01"), true, "reversed bounds");
+    assert.equal(between("2026-11-07 02:00:00", "2026-11-01", "2026-11-06", LA), true, "a timestamp by the zone's day");
+    // Numbers stay numbers.
+    assert.equal(between(5, "1", "10"), true);
+    assert.equal(between(11, "1", "10"), false);
+  }
+});
+
 test("DST boundaries: the day follows the zone's offset on each side of the switch", () => {
   // US fall back: Nov 1, 2026, 02:00 PDT -> 01:00 PST.
   // 11:30 pm PDT on Oct 31 = Nov 1, 06:30 UTC.

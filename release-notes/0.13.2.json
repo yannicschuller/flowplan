@@ -163,6 +163,13 @@
       "issues": [
         886
       ]
+    },
+    {
+      "de": "Datenbankfilter: „liegt zwischen“ findet bei Formeln und Rollups, die ein Datum ergeben, wieder die passenden Einträge – bisher blieb die Liste leer.",
+      "en": "Database filters: “is between” on formulas and rollups that result in a date finds the matching records again – until now the list stayed empty.",
+      "issues": [
+        888
+      ]
     }
   ]
 }
