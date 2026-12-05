@@ -59,7 +59,11 @@ test("instance administrators see a newer release, its security notes and can pu
   };
   try {
     const page = admin.page;
-    const { build } = await (await page.request.get(`${origin}/api/admin`)).json();
+    const { build, installMethod } = await (await page.request.get(`${origin}/api/admin`)).json();
+    // The command fits the way the test server runs (lib/update-howto.ts):
+    // Docker Compose in a container, none without one.
+    const { updateHowTo } = await import("../../lib/update-howto");
+    const command = updateHowTo(installMethod).command;
     await page.goto(`${origin}/#settings/instance`);
     const hint = page.locator(".update-hint");
     await expect(hint.getByRole("heading", { name: `Flowplan 99.0.0 ist verfügbar (du hast ${build.version})` })).toBeVisible({ timeout: 15000 });
@@ -67,7 +71,8 @@ test("instance administrators see a newer release, its security notes and can pu
     await expect(hint.getByRole("listitem")).toHaveText(["Share links no longer reveal the workspace name (#900)."]);
     await expect(hint.getByRole("link", { name: "Versionshinweise" })).toHaveAttribute("href", html);
     await expect(hint.getByRole("link", { name: "So aktualisierst du" })).toHaveAttribute("href", "https://docs.flowplan.org/de/updates");
-    await expect(hint.getByRole("textbox")).toHaveValue("docker compose pull && docker compose up -d");
+    if (command) await expect(hint.getByRole("textbox")).toHaveValue(command);
+    else await expect(hint.getByRole("textbox")).toHaveCount(0);
     await shot(mobile ? "update-hint-phone" : "update-hint-light");
     if (!mobile) {
       await page.emulateMedia({ colorScheme: "dark" });
@@ -88,6 +93,9 @@ test("instance administrators see a newer release, its security notes and can pu
     await page.goto(`${origin}/#settings/instance/general`);
     await expect(page.locator(".update-hint h3")).toHaveText(`Flowplan 99.0.0 ist verfügbar (du hast ${build.version})`);
     await expect(page.locator(".update-hint").getByRole("button", { name: "Später" })).toHaveCount(0);
+    // "Jetzt prüfen" beside the state, with the time of the last check.
+    await expect(page.locator(".update-check-now").getByRole("button", { name: "Jetzt prüfen" })).toBeVisible();
+    await expect(page.locator(".update-check-now")).toContainText(/Zuletzt geprüft: (gerade eben|vor \d+ Min\.)/);
     // "Später" hides this version on the overview, also after a reload.
     await page.goto(`${origin}/#settings/instance`);
     await hint.getByRole("button", { name: "Später" }).click();

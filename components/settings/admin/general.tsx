@@ -23,6 +23,7 @@ import { InstanceModules, InstanceModulesOff } from "./modules-default";
 import { SettingsFile } from "./settings-file";
 import { DiagnosticsCopy } from "../diagnostics-copy";
 import UpdateHintCard from "./update-hint";
+import UpdateCheckNow from "./update-check-now";
 
 export default function GeneralSection() {
   const t = useT();
@@ -34,6 +35,8 @@ export default function GeneralSection() {
   if (!data) return <AdminLoading />;
   const build = data.build;
   const update = data.update;
+  // "Jetzt prüfen" only while the check is on and the build has a version.
+  const checkOn = !data.updateCheckForcedOff && data.settings.updateCheck !== false && !!build?.version;
   return (
     <>
       <AdminStatus
@@ -50,6 +53,7 @@ export default function GeneralSection() {
             : { tone: "ok", label: t("Aktuell", "Up to date") },
           ...(data.plainHttp ? [{ tone: "warn" as const, label: t("Ohne HTTPS", "Without HTTPS") }] : []),
         ]}
+        action={checkOn ? <UpdateCheckNow checkedAt={data.updateCheckedAt ?? null} /> : undefined}
       />
       {data.plainHttp && (
         // APP_URL is plain http (#62): fine for trying it out, not for real use.
@@ -66,7 +70,7 @@ export default function GeneralSection() {
         </div>
       )}
       {/* A newer release (lib/update-check.ts): always here, "Später" only on the overview. */}
-      {update && <UpdateHintCard hint={update} />}
+      {update && <UpdateHintCard hint={update} installMethod={data.installMethod} />}
       <SettingGroup
         id="instance"
         title={t("Instanz", "Instance")}

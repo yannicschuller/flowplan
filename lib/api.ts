@@ -55,7 +55,7 @@ import { markdownToHtml } from "./markdown-import";
 import { legalLinks } from "./legal-links";
 import { aboutInfo } from "./about";
 import { backendDiagnostics } from "./diagnostics";
-import { knownUpdate, putOffUpdate } from "./update-check";
+import { checkUpdateNow, knownUpdate, putOffUpdate, updateHintFor } from "./update-check";
 import { deleteAccount, deleteOwnAccount, deletionPlan, ownDeletionPlan, setUserDisabled } from "./account-deletion";
 import { mergeAccounts, mergePreview } from "./account-merge";
 import { confirmAddress } from "./local-auth";
@@ -1061,6 +1061,14 @@ function signalCommand(user: Identity, action: string, input: unknown) {
   if (typeof pageId === "string") pagesChanged([pageId]);
   if (action.startsWith("notification.")) notificationsChanged([user.id]);
 }
+// "Jetzt prüfen" (lib/update-check.ts): administrators only; asks GitHub
+// now, at most once a minute per instance; the hint with this
+// administrator's "Später".
+async function updateCheckNow(user: Identity) {
+  requireAdmin(user);
+  const checked = await checkUpdateNow();
+  return { ...checked, update: await updateHintFor(user.id, checked.update) };
+}
 const LIVE_ACTIONS = new Set(["document.sync", "row.document.sync", "whiteboard.sync", "e2ee.append"]);
 async function runCommand(
   user: Identity,
@@ -1094,6 +1102,8 @@ async function runCommand(
   // Fitting FSRS parameters takes up to half a minute (#344): never inside
   // a transaction – it reads, and stores its result in one of its own.
   if (action === "study.optimize" && !withinTransaction) return await studyOptimize(user, b);
+  // "Jetzt prüfen" asks GitHub (up to 5 s): never inside a transaction.
+  if (action === "admin.updateCheck" && !withinTransaction) return await updateCheckNow(user);
   // "Bei dieser Datei immer zulassen" (#425): the file's hash is read from
   // disk before the transaction, not inside it.
   const htmlHash = action === "profile.htmlScripts" && b.allow === true && !withinTransaction ? await htmlScriptsHash(user, b) : undefined;
@@ -1190,6 +1200,11 @@ async function runCommand(
       case "admin.updateLater":
         requireAdmin(user);
         result = await putOffUpdate(user.id, b.version);
+        break;
+      // "Jetzt prüfen" (lib/update-check.ts); normally answered before the
+      // transaction (above), here only within a batch.
+      case "admin.updateCheck":
+        result = await updateCheckNow(user);
         break;
       // AI (lib/ai): administration, own settings, what the AI may read.
       case "admin.ai":

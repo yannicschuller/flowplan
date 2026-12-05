@@ -2,6 +2,8 @@ import { buildInfo } from "./build-info";
 import { releaseChannel } from "./about";
 import { all, one, run } from "./db";
 import { instanceSettings } from "./instance-settings";
+import { HttpError } from "./auth";
+import { ct } from "./content-locale";
 
 // Whether a newer Flowplan release than the running one exists, for the
 // instance's administrators (Settings → Instanz auf einen Blick, Instanz →
@@ -15,6 +17,8 @@ import { instanceSettings } from "./instance-settings";
 // good answer stays, nothing fails. Off with FLOWPLAN_UPDATE_CHECK=off (wins)
 // or the setting updateCheck (Administration → Name & Version);
 // FLOWPLAN_UPDATE_URL asks a mirror instead (and the tests a local mock).
+// "Jetzt prüfen" (checkUpdateNow) asks right away, ignoring the day, but at
+// most once a minute per instance – the same stored row is the claim.
 export type UpdateStatus = {
   current: string;
   latest: string;
@@ -33,6 +37,8 @@ type Stored = { checkedAt: number; release: Release | null };
 
 export const RELEASES_URL = "https://api.github.com/repos/yannicschuller/flowplan/releases/latest";
 export const DAY_MS = 24 * 60 * 60 * 1000;
+// "Jetzt prüfen": at most one question to GitHub per minute and instance.
+export const CHECK_NOW_MS = 60 * 1000;
 const TIMEOUT_MS = 5000;
 const STATE_KEY = "updateCheck";
 const LATER_PREFIX = "updateLater:";
@@ -239,6 +245,45 @@ export async function updateStatus(fetcher: typeof fetch = fetch, now = Date.now
   } catch {
     return null;
   }
+}
+
+// When GitHub was last asked (whether it answered or not); null: never, or
+// the check is off.
+export async function lastUpdateCheck(): Promise<number | null> {
+  if (!parse(buildInfo().version) || !(await checkOn())) return null;
+  return (await readStored())?.checkedAt ?? null;
+}
+
+// "Jetzt prüfen" of an administrator (the caller checks the role): asks
+// GitHub now instead of waiting for the day to pass – right after a release
+// the daily answer may still say "up to date". At most once a minute per
+// instance: the compare-and-set on the stored row that claims the day
+// claims the minute too, so replicas and double clicks share it. The answer
+// is stored like the daily one (the daily check then waits a day from now);
+// a failed question keeps the last good answer. Refused while the check is
+// off (FLOWPLAN_UPDATE_CHECK=off or the setting) and for builds without a
+// release version; the request is the same as the daily one.
+export type CheckNowResult = { update: UpdateStatus | null; checkedAt: number; reached: boolean };
+export async function checkUpdateNow(fetcher: typeof fetch = fetch, now = Date.now()): Promise<CheckNowResult> {
+  if (updateCheckForcedOff())
+    throw new HttpError(409, ct("Die Suche nach neuen Versionen ist mit FLOWPLAN_UPDATE_CHECK=off ausgeschaltet.", "Checking for new versions is switched off with FLOWPLAN_UPDATE_CHECK=off."));
+  if (!(await checkOn()))
+    throw new HttpError(409, ct("Die Suche nach neuen Versionen ist ausgeschaltet – schalte „Nach neuen Versionen suchen“ ein.", "Checking for new versions is switched off – switch on “Check for new versions”."));
+  if (!parse(buildInfo().version))
+    throw new HttpError(409, ct("Dieser Build hat keine Release-Version, mit der sich vergleichen ließe.", "This build has no release version to compare with."));
+  const url = process.env.FLOWPLAN_UPDATE_URL || RELEASES_URL;
+  const raw = await rawStored();
+  const stored = storedFrom(raw);
+  const tooSoon = (since: number) => {
+    const wait = Math.max(1, Math.ceil((CHECK_NOW_MS - (now - since)) / 1000));
+    return new HttpError(429, ct(`Gerade eben erst geprüft – versuch es in ${wait} s noch einmal.`, `Checked just now – try again in ${wait} s.`));
+  };
+  if (stored && now >= stored.checkedAt && now - stored.checkedAt < CHECK_NOW_MS) throw tooSoon(stored.checkedAt);
+  // Another replica or click claimed the minute in the meantime.
+  if (!(await claim({ raw }, { checkedAt: now, release: stored?.release ?? null }))) throw tooSoon(now);
+  const asked = await ask(fetcher, url);
+  if (asked) await run("UPDATE instance_state SET value=? WHERE key=?", JSON.stringify({ checkedAt: now, release: asked } satisfies Stored), STATE_KEY);
+  return { update: statusOf(asked ?? stored?.release ?? null), checkedAt: now, reached: !!asked };
 }
 
 // What the last check found, without asking GitHub (Settings → Über
