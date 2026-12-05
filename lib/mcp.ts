@@ -41,7 +41,7 @@ import { extractTasks, myTasks, taskKey } from "./doc-tasks";
 import { lockedPageIds, requireUnlocked } from "./journal-extras";
 import { validateCellPatch } from "./database-operations";
 import { readableDatabase, stripHiddenCells } from "./field-access";
-import { ensureRowDocument, requireRow } from "./row-documents";
+import { ensureRowDocument, requireRow, rowDocumentRevision } from "./row-documents";
 import { localizedMessage } from "./i18n-errors";
 import { contentLocale } from "./content-locale";
 import { buildInfo } from "./build-info";
@@ -65,6 +65,8 @@ import {
   type PropertyChange,
   type PropertySpec,
 } from "./mcp-properties";
+// Views (#921) and spaces (#922): lib/mcp-structure.ts.
+import { structureTools, viewInfo } from "./mcp-structure";
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 // Answers longer than this are cut, so one call cannot flood the client.
@@ -261,7 +263,12 @@ async function readPage(user: Identity, args: { pageId: string }) {
   }
   // A database's properties with ID and type: what update_property and
   // delete_property name (#912).
-  if (page.kind === "database") facts.properties = (await readableDatabase(user, page, await database(page.id))).fields.map(fieldInfo);
+  if (page.kind === "database") {
+    const schema = await readableDatabase(user, page, await database(page.id));
+    facts.properties = schema.fields.map(fieldInfo);
+    // The views with ID, layout and settings: what set_view names (#921).
+    facts.views = schema.views.map((v) => viewInfo(v, schema.fields));
+  }
   return new Parts([markdown, JSON.stringify(facts, null, 2)]);
 }
 // Plain links only; links to other pages and files stay addresses that need
@@ -353,7 +360,8 @@ export async function queryDatabase(
   return {
     database: { id: page.id, title: page.title, url: pageLink(page.id) },
     fields: schema.fields.map(fieldInfo),
-    views: schema.views.map((v) => ({ id: v.id, name: v.name, type: v.type })),
+    // With layout and settings (#921): what set_view changes.
+    views: schema.views.map((v) => viewInfo(v, schema.fields)),
     total: found.total,
     offset,
     records: found.rows.map((r) => ({
@@ -377,6 +385,7 @@ async function getRecord(user: Identity, args: { databaseId: string; recordId: s
   const stored = await one<{ html: string; state: Uint8Array | null }>("SELECT html,state FROM row_documents WHERE row_id=?", row.id);
   const html = stored?.html || row.content || "";
   const people = new Map((await members(page.workspace_id)).map((m) => [m.id, m.name]));
+  const source = { state: stored?.html ? stored.state : null, html };
   return {
     id: row.id,
     databaseId: page.id,
@@ -385,8 +394,12 @@ async function getRecord(user: Identity, args: { databaseId: string; recordId: s
     fields: schema.fields.map(fieldInfo),
     properties: recordProperties(cells, schema.fields, people),
     document: html ? htmlToMarkdown(html, plainLinks) : "",
+    // What update_record writes against (#925): the document's revision
+    // and its headings (`section`), as read_page gives them for a page.
+    documentRevision: await rowDocumentRevision(row),
+    headings: html ? sectionHeadings(documentNode(source)).map((h) => ({ level: h.level, text: h.text })) : [],
     // The tasks of the record's document, as set_task names them.
-    tasks: html ? await documentTasks({ state: stored?.html ? stored.state : null, html }, page.workspace_id) : [],
+    tasks: html ? await documentTasks(source, page.workspace_id) : [],
     url: `${pageLink(page.id)}&row=${row.id}`,
   };
 }
@@ -522,21 +535,38 @@ function documentRewrite(state: Uint8Array | null, html: string, change: (doc: P
 // A record's document (Markdown) written like an edit in the record's
 // editor ("row.document.sync"): versions, mentions, tasks, live editors,
 // the activity and the same access checks (lib/row-documents.ts).
+// `section` replaces one section, `revision` (from get_record) refuses the
+// write when the document changed since (#925), as update_page does.
 async function writeRecordDocument(
   user: Identity,
-  args: { databaseId: string; recordId: string; markdown: string; mode?: "append" | "replace" },
+  args: { databaseId: string; recordId: string; markdown: string; mode?: "append" | "replace"; section?: string; occurrence?: number; revision?: string },
 ) {
   const { row } = await requireRow(user, args.databaseId, args.recordId, true);
+  if (args.revision !== undefined && args.revision !== (await rowDocumentRevision(row))) throw staleRecordRevision();
   const stored = await ensureRowDocument(row);
-  const update = documentUpdate(stored.state, stored.html, mcpMarkdownToHtml(args.markdown), args.mode || "replace");
-  await command(user, {
-    action: "row.document.sync",
-    pageId: args.databaseId,
-    rowId: row.id,
-    generation: stored.generation,
-    update: Buffer.from(update).toString("base64"),
-  });
+  const html = mcpMarkdownToHtml(args.markdown);
+  const update =
+    args.section !== undefined
+      ? documentRewrite(stored.state, stored.html, (doc) => replaceSection(doc, htmlNode(html), args.section!, args.occurrence))
+      : documentUpdate(stored.state, stored.html, html, args.mode || "replace");
+  try {
+    await command(user, {
+      action: "row.document.sync",
+      pageId: args.databaseId,
+      rowId: row.id,
+      generation: stored.generation,
+      update: Buffer.from(update).toString("base64"),
+      // Checked again under the document's lock (lib/row-documents.ts).
+      ...(args.revision !== undefined ? { revision: documentRevision(stored) } : {}),
+    });
+  } catch (e) {
+    if (args.revision !== undefined && e instanceof HttpError && e.status === 409 && /Dokumentversion|inzwischen geändert/.test(e.message))
+      throw staleRecordRevision();
+    throw e;
+  }
 }
+const staleRecordRevision = () =>
+  new HttpError(409, "Das Dokument des Eintrags wurde geändert, seit du es gelesen hast (veraltete Revision). Lies es mit get_record neu und wende deine Änderung auf den aktuellen Text an.");
 // The same for HTML (highlights from the browser extension, lib/clipper.ts).
 export async function appendHtmlToPage(user: Identity, args: { pageId: string; html: string }) {
   const page = await requirePage(user, args.pageId, true);
@@ -961,10 +991,18 @@ async function updateRecord(
     version?: number;
     document?: string;
     documentMode?: "append" | "replace";
+    section?: string;
+    occurrence?: number;
+    revision?: string;
   },
 ) {
   if (args.properties === undefined && args.document === undefined)
     throw new HttpError(400, "Nothing to change: pass properties or document.");
+  if (args.document === undefined && (args.section !== undefined || args.revision !== undefined || args.documentMode !== undefined))
+    throw new HttpError(400, "section, revision und documentMode brauchen document.");
+  if (args.section !== undefined && args.documentMode === "append")
+    throw new HttpError(400, "section ersetzt einen Abschnitt; lass documentMode „append“ weg.");
+  if (args.occurrence !== undefined && args.section === undefined) throw new HttpError(400, "occurrence braucht section.");
   const { page, row } = await requireRow(user, args.databaseId, args.recordId, true);
   await requireUnlocked(user, page);
   if (args.properties !== undefined) {
@@ -980,9 +1018,22 @@ async function updateRecord(
     });
   }
   if (args.document !== undefined)
-    await writeRecordDocument(user, { databaseId: page.id, recordId: row.id, markdown: args.document, mode: args.documentMode });
-  const version = (await one<{ version: number }>("SELECT version FROM rows WHERE id=?", row.id))?.version ?? row.version;
-  return { ok: true, id: row.id, version };
+    await writeRecordDocument(user, {
+      databaseId: page.id,
+      recordId: row.id,
+      markdown: args.document,
+      mode: args.documentMode,
+      section: args.section,
+      occurrence: args.occurrence,
+      revision: args.revision,
+    });
+  const after = (await one<Row>("SELECT * FROM rows WHERE id=?", row.id)) ?? row;
+  return {
+    ok: true,
+    id: row.id,
+    version: after.version,
+    ...(args.document !== undefined ? { documentRevision: await rowDocumentRevision(after) } : {}),
+  };
 }
 
 // ---- Tool catalogue ----
@@ -1104,7 +1155,7 @@ const tools: Tool[] = [
     name: "read_page",
     title: "Read a page as Markdown",
     description:
-      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property).",
+      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property) and the `views` with ID, layout, grouping, filters, sorts, visible properties and settings (set_view).",
     input: z.object({ pageId: id("Page ID") }),
     write: false,
     thirdParty: true,
@@ -1114,7 +1165,7 @@ const tools: Tool[] = [
     name: "query_database",
     title: "Query a database",
     description:
-      "Lists records of a database with their properties (by name), the property definitions and views. Optional text filter, a saved view (its filters and sorting) and paging.",
+      "Lists records of a database with their properties (by name), the property definitions and the views (ID, layout, grouping, filters, sorts, visible properties, settings – set_view changes them). Optional text filter, a saved view (its filters and sorting) and paging.",
     input: z.object({
       databaseId: id("Page ID of the database"),
       query: z.string().max(200).optional().describe("Only records containing this text"),
@@ -1132,7 +1183,7 @@ const tools: Tool[] = [
     name: "get_record",
     title: "Read a database record",
     description:
-      "Returns one database record with all properties and its record document (the page-like text of the record) as Markdown. Write the document with create_record or update_record (`document`), not with a separate page.",
+      "Returns one database record with all properties and its record document (the page-like text of the record) as Markdown, with the document's `documentRevision` and `headings` (for update_record `revision` and `section`) and its tasks (set_task). Write the document with create_record or update_record (`document`), not with a separate page.",
     input: z.object({ databaseId: id("Page ID of the database"), recordId: id("Record ID") }),
     write: false,
     thirdParty: true,
@@ -1321,7 +1372,7 @@ const tools: Tool[] = [
     name: "update_record",
     title: "Update a database record",
     description:
-      "Changes properties and/or the document of an existing record; properties not named stay as they are. Text properties with `markdown: true` take inline Markdown as in create_record. Pass the version from get_record or query_database to avoid overwriting a newer change of the properties. `document` (Markdown) replaces the record's document, or with documentMode \"append\" adds to its end; the previous text is kept as a version.",
+      "Changes properties and/or the document of an existing record; properties not named stay as they are. Text properties with `markdown: true` take inline Markdown as in create_record. Pass the version from get_record or query_database to avoid overwriting a newer change of the properties. `document` (Markdown) replaces the record's document, or with documentMode \"append\" adds to its end; with `section` it replaces only that section, as update_page does (the heading and everything below it up to the next heading of the same or a higher level). Pass `revision` (documentRevision from get_record): if the document changed since, the call is refused – read it again. The previous text is kept as a version; the answer has the new documentRevision.",
     input: z.object({
       databaseId: id("Page ID of the database"),
       recordId: id("Record ID"),
@@ -1329,8 +1380,13 @@ const tools: Tool[] = [
       version: z.number().int().min(0).optional(),
       document: z.string().max(MAX_TEXT).optional().describe(`The record's document as Markdown. ${CODE_FENCES}`),
       documentMode: z.enum(["replace", "append"]).optional().describe("Default: replace"),
+      section: z.string().trim().min(1).max(500).optional().describe("Heading text of the section of the document to replace, as in get_record's headings"),
+      occurrence: z.number().int().min(1).max(1000).optional().describe("Which of several headings with that text (1 = first)"),
+      revision: z.string().max(64).optional().describe("documentRevision from get_record"),
     }),
     write: true,
+    // Replaces the document or a section of it (kept as a version), as update_page.
+    destructive: true,
     run: updateRecord as Tool["run"],
   },
   {
@@ -1393,6 +1449,8 @@ const tools: Tool[] = [
     destructive: true,
     run: deletePropertyTool as Tool["run"],
   },
+  // set_view, create_space, update_space (#921, #922).
+  ...structureTools,
   {
     name: "create_meeting_note",
     title: "Create a meeting note",

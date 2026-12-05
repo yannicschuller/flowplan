@@ -3404,6 +3404,7 @@ async function runCommand(
           uuid.parse(b.rowId),
           b.generation,
           b.update,
+          b.revision,
         )) as { state: string };
         {
           const stored = await one<{ state: Uint8Array }>(
