@@ -10,7 +10,7 @@ import type { Identity } from "../lib/types";
 // admin.updateCheck) against a local mock of GitHub's Releases API – never
 // the network.
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-update-check-now-"));
-const { run, id } = await import("../lib/db");
+const { run, id, one } = await import("../lib/db");
 const { checkUpdateNow, knownUpdate, lastUpdateCheck, resetUpdateCheck, updateStatus, CHECK_NOW_MS, DAY_MS } = await import("../lib/update-check");
 const { updateHowTo, DOCKER_UPDATE_COMMAND, HELM_UPDATE_COMMAND } = await import("../lib/update-howto");
 const { saveInstanceSettings } = await import("../lib/instance-settings");
@@ -165,7 +165,9 @@ test("admin.updateCheck: administrators only, with their own Später", async () 
   await assert.rejects(command(admin, { action: "admin.updateCheck" }), { status: 429 });
   assert.equal(requests.length, 1);
   // Later, "Später" still holds for this version.
-  await run("UPDATE instance_state SET value=json_set(value,'$.checkedAt',?) WHERE key='updateCheck'", Date.now() - CHECK_NOW_MS - 1);
+  // Portable (SQLite and PostgreSQL): the JSON is changed here, not in SQL.
+  const stored = await one<{ value: string }>("SELECT value FROM instance_state WHERE key='updateCheck'");
+  await run("UPDATE instance_state SET value=? WHERE key='updateCheck'", JSON.stringify({ ...JSON.parse(stored!.value), checkedAt: Date.now() - CHECK_NOW_MS - 1 }));
   assert.equal(((await command(admin, { action: "admin.updateCheck" })) as { update: { later: boolean } }).update.later, true);
   assert.equal(requests.length, 2);
 });
