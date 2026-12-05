@@ -14,8 +14,10 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   ArrowLeft,
+  ArrowLineDown,
   ArrowLineLeft,
   ArrowLineRight,
+  ArrowLineUp,
   ArrowRight,
   CaretDown,
   CaretRight,
@@ -26,6 +28,7 @@ import {
   PushPin,
   PushPinSlash,
   SquareSplitHorizontal,
+  SquareSplitVertical,
   Stack,
   StackMinus,
   StackPlus,
@@ -78,6 +81,8 @@ import { OPEN_PLACE_EVENT, type OpenRequest } from "@/lib/open-place";
 import { inAppPageHash, parsePageLocation } from "@/lib/page-location";
 import { eventKey, isMacPlatform } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
+import { parseSplitDirection, SPLIT_DIRECTION_KEY, STACK_MEDIA, type SplitDirection } from "@/lib/split-layout";
+import { useMedia } from "./use-media";
 
 const storeKey = (userId: string, workspaceId: string) => `flowplan-tabs:${userId}:${workspaceId}`;
 const readStored = (storage: () => Storage, key: string) => {
@@ -502,6 +507,23 @@ export function useFrameTabs({
     };
   }, [flushSave]);
 
+  // The two frames side by side or stacked (#910), kept per device; stacked
+  // only in a window high enough for it (lib/split-layout.ts).
+  const [direction, setDirectionState] = useState<SplitDirection>(() => {
+    try {
+      return parseSplitDirection(localStorage.getItem(SPLIT_DIRECTION_KEY));
+    } catch {
+      return "side";
+    }
+  });
+  const canStack = useMedia(STACK_MEDIA);
+  const setDirection = useCallback((next: SplitDirection) => {
+    setDirectionState(next);
+    try {
+      localStorage.setItem(SPLIT_DIRECTION_KEY, next);
+    } catch {}
+  }, []);
+
   // The tab being dragged and where it would land (set only on a change:
   // every render here renders the workspace).
   const [drag, setDragState] = useState<Drop | null>(null);
@@ -554,10 +576,14 @@ export function useFrameTabs({
       }),
     drag,
     setDrag,
+    // Stacked top and bottom (else side by side), and whether it can be.
+    stacked: direction === "stacked" && canStack,
+    canStack,
+    setDirection,
   };
 }
 
-export type Drop = { tab: string; from: number; frame: number; index: number } | { tab: string; from: number; edge: true };
+export type Drop = { tab: string; from: number; frame: number; index: number } | { tab: string; from: number; edge: SplitDirection };
 
 // ---------------------------------------------------------------------------
 // The tab bar of a frame.
@@ -600,7 +626,8 @@ export function TabBar({
   // Where a dragged tab would land under the pointer.
   const dropAt = (x: number, y: number, id: string): Drop | null => {
     const under = document.elementFromPoint(x, y);
-    if (under?.closest(".tab-edge-drop")) return { tab: id, from: index, edge: true };
+    const edge = under?.closest<HTMLElement>(".tab-edge-drop");
+    if (edge) return { tab: id, from: index, edge: edge.dataset.edge === "stacked" ? "stacked" : "side" };
     const bar = under?.closest<HTMLElement>("[data-tab-frame]");
     if (!bar) return null;
     const target = Number(bar.dataset.tabFrame);
@@ -647,7 +674,12 @@ export function TabBar({
       ref={list}
       className="frame-tab-list"
       role="tablist"
-      aria-label={frames > 1 ? (index === 0 ? t("Tabs links", "Tabs on the left") : t("Tabs rechts", "Tabs on the right")) : t("Tabs", "Tabs")}
+      aria-label={
+        frames < 2 ? t("Tabs", "Tabs")
+        : tabs.stacked ? (index === 0 ? t("Tabs oben", "Tabs at the top") : t("Tabs unten", "Tabs at the bottom"))
+        : index === 0 ? t("Tabs links", "Tabs on the left")
+        : t("Tabs rechts", "Tabs on the right")
+      }
       aria-orientation="horizontal"
     >
       {frame.tabs.map((tab, i) => {
@@ -808,7 +840,10 @@ export function TabBar({
               const target = dropAt(e.clientX, e.clientY, p.id);
               tabs.setDrag(null);
               if (!target) return;
-              if ("edge" in target) tabs.move(index, p.id, 1, 0);
+              if ("edge" in target) {
+                tabs.setDirection(target.edge);
+                tabs.move(index, p.id, 1, 0);
+              }
               else if (target.frame >= 0) tabs.move(index, p.id, target.frame, target.index);
               // The click after the drag is no activation of its own.
               setTimeout(() => (dragged.current = false), 0);
@@ -881,14 +916,20 @@ export function TabBar({
               >
                 {wide && (frames > 1 || frame.tabs.length > 1) && (
                   <Dropdown.Item className="dropdown-item" onSelect={() => tabs.move(index, tab.id, other, Number.MAX_SAFE_INTEGER)}>
-                    {index === 0 ? <ArrowLineRight /> : <ArrowLineLeft />}
-                    {index === 0 ? t("In die rechte Ansicht verschieben", "Move to the right view") : t("In die linke Ansicht verschieben", "Move to the left view")}
+                    {tabs.stacked ? index === 0 ? <ArrowLineDown /> : <ArrowLineUp /> : index === 0 ? <ArrowLineRight /> : <ArrowLineLeft />}
+                    {tabs.stacked
+                      ? index === 0 ? t("In die untere Ansicht verschieben", "Move to the bottom view") : t("In die obere Ansicht verschieben", "Move to the top view")
+                      : index === 0 ? t("In die rechte Ansicht verschieben", "Move to the right view")
+                      : t("In die linke Ansicht verschieben", "Move to the left view")}
                   </Dropdown.Item>
                 )}
                 {wide && (
                   <Dropdown.Item className="dropdown-item" onSelect={() => tabs.duplicateToSide(index, tab.id)}>
-                    {frames > 1 ? <Copy /> : <SquareSplitHorizontal />}
-                    {index === 0 ? t("Rechts daneben noch einmal öffnen", "Open again on the right") : t("Links daneben noch einmal öffnen", "Open again on the left")}
+                    {frames > 1 ? <Copy /> : tabs.stacked ? <SquareSplitVertical /> : <SquareSplitHorizontal />}
+                    {tabs.stacked
+                      ? index === 0 ? t("Unten noch einmal öffnen", "Open again at the bottom") : t("Oben noch einmal öffnen", "Open again at the top")
+                      : index === 0 ? t("Rechts daneben noch einmal öffnen", "Open again on the right")
+                      : t("Links daneben noch einmal öffnen", "Open again on the left")}
                   </Dropdown.Item>
                 )}
                 <Dropdown.Item className="dropdown-item" onSelect={() => tabs.pin(index, tab.id, !tab.pinned)}>
@@ -939,6 +980,13 @@ export function TabBar({
                   <Dropdown.Item className="dropdown-item" onSelect={() => tabs.closeOthers(index, tab.id)}>
                     <XSquare />
                     {t("Andere Tabs schließen", "Close other tabs")}
+                  </Dropdown.Item>
+                )}
+                {/* The split's direction (#910): stacked only in a high enough window. */}
+                {frames > 1 && tabs.canStack && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.setDirection(tabs.stacked ? "side" : "stacked")}>
+                    {tabs.stacked ? <SquareSplitHorizontal /> : <SquareSplitVertical />}
+                    {tabs.stacked ? t("Nebeneinander anzeigen", "Show side by side") : t("Untereinander anzeigen", "Stack top and bottom")}
                   </Dropdown.Item>
                 )}
                 {frames > 1 && (
@@ -1031,14 +1079,23 @@ export function TabBar({
   );
 }
 
-// The drop zone at the right edge while a tab is dragged in a single frame.
+// The drop zones at the right edge (side by side) and the bottom edge
+// (stacked, #910) while a tab is dragged in a single frame.
 export function TabEdgeDrop({ tabs }: { tabs: FrameTabs }) {
   const t = useT();
-  const over = !!tabs.drag && "edge" in tabs.drag;
+  const over = tabs.drag && "edge" in tabs.drag ? tabs.drag.edge : null;
   return (
-    <div className={`split-dropzone tab-edge-drop${over ? " over" : ""}`} aria-hidden="true">
-      <SquareSplitHorizontal size={24} />
-      <span>{t("Hier ablegen, um den Tab daneben zu öffnen", "Drop here to open the tab beside it")}</span>
-    </div>
+    <>
+      <div className={`split-dropzone tab-edge-drop${over === "side" ? " over" : ""}`} data-edge="side" aria-hidden="true">
+        <SquareSplitHorizontal size={24} />
+        <span>{t("Hier ablegen, um den Tab daneben zu öffnen", "Drop here to open the tab beside it")}</span>
+      </div>
+      {tabs.canStack && (
+        <div className={`split-dropzone bottom tab-edge-drop${over === "stacked" ? " over" : ""}`} data-edge="stacked" aria-hidden="true">
+          <SquareSplitVertical size={24} />
+          <span>{t("Hier ablegen, um den Tab darunter zu öffnen", "Drop here to open the tab below it")}</span>
+        </div>
+      )}
+    </>
   );
 }

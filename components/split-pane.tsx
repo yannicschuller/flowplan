@@ -1,7 +1,8 @@
 "use client";
-// Split view: the right frame of the tabs (#279, components/frame-tabs.tsx)
+// Split view: the second frame of the tabs (#279, components/frame-tabs.tsx)
 // – opened with "In geteilter Ansicht öffnen", Ctrl/⌘+Shift-click on a
-// link or in the page tree, dragging a page or a tab to the right edge. The
+// link or in the page tree, dragging a page or a tab to the right edge
+// (side by side) or the bottom edge (stacked, #910, lib/split-layout.ts). The
 // pane loads and shows its active tab's page on its own – documents with
 // their editor, databases, whiteboards and dashboards – under the frame's
 // tab bar, framed as in the main frame (components/page-chrome.tsx, #652):
@@ -10,12 +11,14 @@
 // does: a kept copy (lib/swr-cache.ts, the same one the main frame keeps)
 // shows at once and stays when the fresh one cannot be fetched – offline,
 // or while the server restarts (#652). The divider resizes both frames
-// with the pointer or the arrow keys. components/workspace-app.tsx keeps
+// with the pointer or the arrow keys (←/→ side by side, ↑/↓ stacked), its
+// share kept per device and direction. components/workspace-app.tsx keeps
 // which page is open in the address (?split=<id>) and hides the frame on
 // narrow screens.
 import dynamic from "next/dynamic";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SquareSplitHorizontal, SquareSplitVertical } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, ApiError, PageSkeleton, reportError } from "./ui";
 import type { DatabaseData } from "./database-view";
@@ -33,6 +36,7 @@ import { pageLocationHash } from "@/lib/page-location";
 import type { WorkspaceTaxonomy } from "@/lib/page-properties";
 import type { Page, Role, User } from "@/lib/types";
 import type { AiStatus } from "@/lib/ai/features";
+import { parseSplitRatio, SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, splitRatioKey, type SplitDirection } from "@/lib/split-layout";
 
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false, loading: () => <PageSkeleton compact /> });
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <ViewSkeleton /> });
@@ -61,45 +65,64 @@ type PaneData = DatabaseData & {
 
 // The editor's HTML is not needed here; one function, so the editor does not restart.
 const ignoreHtml = () => {};
-// The share of the width the first pane takes, in percent.
-export const SPLIT_MIN = 25,
-  SPLIT_MAX = 75;
-export const clampSplit = (value: number) => Math.round(Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, value)));
+
+// The share the first frame takes, in percent – kept per device, one for
+// each direction (lib/split-layout.ts).
+export function useSplitRatio(direction: SplitDirection) {
+  const read = (d: SplitDirection) => {
+    try {
+      return parseSplitRatio(localStorage.getItem(splitRatioKey(d)));
+    } catch {
+      return 50;
+    }
+  };
+  const [ratios, setRatios] = useState(() => ({ side: read("side"), stacked: read("stacked") }));
+  const set = useCallback(
+    (value: number) => {
+      setRatios((r) => ({ ...r, [direction]: value }));
+      try {
+        localStorage.setItem(splitRatioKey(direction), String(value));
+      } catch {}
+    },
+    [direction],
+  );
+  return [ratios[direction], set] as const;
+}
 
 export function SplitDivider({
   value,
   onChange,
   container,
+  direction = "side",
 }: {
   value: number;
   onChange: (value: number) => void;
   container: () => HTMLElement | null;
+  direction?: SplitDirection;
 }) {
   const t = useT();
   const dragging = useRef<number | null>(null);
+  const stacked = direction === "stacked";
   return (
     <div
-      className="split-divider"
+      className={`split-divider${stacked ? " stacked" : ""}`}
       role="separator"
-      aria-orientation="vertical"
-      aria-label={t("Breite der geteilten Ansicht", "Width of the split view")}
+      aria-orientation={stacked ? "horizontal" : "vertical"}
+      aria-label={stacked ? t("Höhe der geteilten Ansicht", "Height of the split view") : t("Breite der geteilten Ansicht", "Width of the split view")}
       aria-valuenow={value}
       aria-valuemin={SPLIT_MIN}
       aria-valuemax={SPLIT_MAX}
-      aria-valuetext={t(`${value} % links, ${100 - value} % rechts`, `${value} % left, ${100 - value} % right`)}
+      aria-valuetext={
+        stacked
+          ? t(`${value} % oben, ${100 - value} % unten`, `${value} % top, ${100 - value} % bottom`)
+          : t(`${value} % links, ${100 - value} % rechts`, `${value} % left, ${100 - value} % right`)
+      }
       tabIndex={0}
       onKeyDown={(e) => {
-        const step = e.shiftKey ? 10 : 2;
-        const next =
-          e.key === "ArrowLeft" ? value - step
-          : e.key === "ArrowRight" ? value + step
-          : e.key === "Home" ? SPLIT_MIN
-          : e.key === "End" ? SPLIT_MAX
-          : e.key === "Enter" ? 50
-          : null;
+        const next = splitKeyValue(e.key, e.shiftKey, value, direction);
         if (next === null) return;
         e.preventDefault();
-        onChange(clampSplit(next));
+        onChange(next);
       }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -107,21 +130,22 @@ export function SplitDivider({
         e.currentTarget.setPointerCapture(e.pointerId);
         dragging.current = e.pointerId;
         document.documentElement.classList.add("split-resizing");
+        document.documentElement.classList.toggle("split-resizing-stacked", stacked);
       }}
       onPointerMove={(e) => {
         if (dragging.current !== e.pointerId) return;
         const box = container()?.getBoundingClientRect();
-        if (!box?.width) return;
-        onChange(clampSplit(((e.clientX - box.left) / box.width) * 100));
+        const next = box ? splitAtPointer(box, e.clientX, e.clientY, direction) : null;
+        if (next !== null) onChange(next);
       }}
       onPointerUp={(e) => {
         if (dragging.current !== e.pointerId) return;
         dragging.current = null;
-        document.documentElement.classList.remove("split-resizing");
+        document.documentElement.classList.remove("split-resizing", "split-resizing-stacked");
       }}
       onPointerCancel={() => {
         dragging.current = null;
-        document.documentElement.classList.remove("split-resizing");
+        document.documentElement.classList.remove("split-resizing", "split-resizing-stacked");
       }}
       onDoubleClick={() => onChange(50)}
     />
@@ -466,18 +490,61 @@ export function SplitPane({
   );
 }
 
-// A screen of the app (start page, inbox, settings …) in the right frame:
-// those show in the left frame only.
-export function SplitUnsupported({ tabBar, title, onOpenMain }: { tabBar: React.ReactNode; title: string; onOpenMain: () => void }) {
+// While a page from the tree is dragged: the drop zones at the right edge
+// (side by side) and, in a window high enough, the bottom edge (stacked).
+export function PageEdgeDrop({ canStack, onDrop }: { canStack: boolean; onDrop: (id: string, direction: SplitDirection) => void }) {
+  const t = useT();
+  const [over, setOver] = useState<SplitDirection | null>(null);
+  const zone = (direction: SplitDirection) => (
+    <div
+      key={direction}
+      className={`split-dropzone${direction === "stacked" ? " bottom" : ""}${over === direction ? " over" : ""}`}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        setOver(direction);
+      }}
+      onDragLeave={() => setOver((o) => (o === direction ? null : o))}
+      onDrop={(e) => {
+        e.preventDefault();
+        const id = e.dataTransfer.getData("application/x-flowplan-page");
+        setOver(null);
+        if (id) onDrop(id, direction);
+      }}
+    >
+      {direction === "stacked" ? <SquareSplitVertical size={24} aria-hidden="true" /> : <SquareSplitHorizontal size={24} aria-hidden="true" />}
+      <span>
+        {direction === "stacked"
+          ? t("Hier ablegen, um die Seite darunter zu öffnen", "Drop here to open the page below it")
+          : t("Hier ablegen, um die Seite daneben zu öffnen", "Drop here to open the page beside it")}
+      </span>
+    </div>
+  );
+  return (
+    <>
+      {zone("side")}
+      {canStack && zone("stacked")}
+    </>
+  );
+}
+
+// A screen of the app (start page, inbox, settings …) in the second frame:
+// those show in the first frame only.
+export function SplitUnsupported({ tabBar, title, onOpenMain, stacked }: { tabBar: React.ReactNode; title: string; onOpenMain: () => void; stacked?: boolean }) {
   const t = useT();
   return (
     <section className="split-pane" aria-label={t(`Geteilte Ansicht: ${title}`, `Split view: ${title}`)}>
       {tabBar}
       <div className="split-pane-scroll" id="frame-panel-1" role="tabpanel">
         <div className="page-content split-unsupported">
-          <p>{t(`„${title}“ lässt sich nur in der linken Ansicht zeigen.`, `“${title}” can only be shown in the left view.`)}</p>
+          <p>
+            {stacked
+              ? t(`„${title}“ lässt sich nur in der oberen Ansicht zeigen.`, `“${title}” can only be shown in the top view.`)
+              : t(`„${title}“ lässt sich nur in der linken Ansicht zeigen.`, `“${title}” can only be shown in the left view.`)}
+          </p>
           <button type="button" className="button" onClick={onOpenMain}>
-            {t("In der linken Ansicht öffnen", "Open in the left view")}
+            {stacked ? t("In der oberen Ansicht öffnen", "Open in the top view") : t("In der linken Ansicht öffnen", "Open in the left view")}
           </button>
         </div>
       </div>
