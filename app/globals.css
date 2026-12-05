@@ -45929,3 +45929,8 @@ td > span > .required-missing:only-child {
   flex-wrap: wrap;
   gap: 4px 10px;
 }
+/* A file that can't be deleted says why instead of losing its trash (#911). */
+.media-delete-blocked {
+  cursor: help;
+  opacity: 0.7;
+}

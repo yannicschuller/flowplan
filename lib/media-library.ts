@@ -24,6 +24,9 @@ export type MediaItem = {
   unused: boolean;
   // This person may move it to the trash (lib/file-trash.ts).
   canDelete: boolean;
+  // Why not, so the card can say it instead of leaving the trash out (#911):
+  // the page is locked, or this person may only read it.
+  deleteBlocked?: "locked" | "read-only";
   // A .csv, .xlsx or .numbers this person may make a database of, as in
   // its viewer (#796, lib/sheet-database.ts canMakeDatabase); only on
   // spreadsheets.
@@ -57,7 +60,15 @@ const kindSql: Record<Exclude<MediaKind, "all">, string> = {
 // members only: guests, viewers and read-only tokens never; a locked page
 // keeps its files.
 export async function mayDeleteFiles(user: Identity, page: Page) {
-  if (page.deleted_at || page.locked || user.apiScope === "read") return false;
+  return !(await deleteBlockedFor(user, page));
+}
+// Why this person may not move the page's files to the trash, or null.
+export async function deleteBlockedFor(user: Identity, page: Page): Promise<MediaItem["deleteBlocked"] | null> {
+  if (page.locked) return "locked";
+  return (await mayEditFiles(user, page)) ? null : "read-only";
+}
+async function mayEditFiles(user: Identity, page: Page) {
+  if (page.deleted_at || user.apiScope === "read") return false;
   const member = await memberRole(user, page.workspace_id);
   if (!member || member === "viewer" || (await isGuest(user, page.workspace_id))) return false;
   const role = await pageRole(user, page);
@@ -101,7 +112,7 @@ export async function mediaEntries(
     ...(query ? [query] : []),
   );
   const readable = new Map<string, boolean>(),
-    deletable = new Map<string, boolean>(),
+    deletable = new Map<string, MediaItem["deleteBlocked"] | null>(),
     hiddenFiles = new Map<string, Set<string>>(),
     locked = await lockedPageIds(user, workspaceId);
   const visible: (typeof rows)[number][] = [];
@@ -119,7 +130,8 @@ export async function mediaEntries(
   const entries: Entry[] = [];
   for (const row of visible) {
     const { file_id, file_name, mime, size, file_created, encrypted, ...page } = row;
-    if (!deletable.has(page.id)) deletable.set(page.id, await mayDeleteFiles(user, page as Page));
+    if (!deletable.has(page.id)) deletable.set(page.id, await deleteBlockedFor(user, page as Page));
+    const blocked = deletable.get(page.id);
     entries.push({
       id: file_id,
       name: file_name || "Datei",
@@ -131,7 +143,8 @@ export async function mediaEntries(
       pageTitle: page.title,
       kind: kindOf(mime || ""),
       unused: !encrypted && !used.has(file_id.toLowerCase()),
-      canDelete: deletable.get(page.id)!,
+      canDelete: !blocked,
+      ...(blocked ? { deleteBlocked: blocked } : {}),
       page: page as Page,
     });
   }

@@ -117,3 +117,20 @@ test("the media overview pages through large libraries", async () => {
     MEDIA_PAGE + 5,
   );
 });
+
+test("a file that can't be deleted says why: a locked page, or a page this person can only read (#911)", async () => {
+  const locked = await page("Gesperrte Seite mit einem sehr langen Namen, der nicht auf die Karte passt");
+  await file(locked, "gesperrt.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  await act({ action: "page.update", pageId: locked, patch: { locked: true } });
+  const open = await page("Offene Seite");
+  await file(open, "offen.pdf", "application/pdf");
+  const mine = (await mediaLibrary(owner, wid, { query: "gesperrt" })).items[0];
+  assert.equal(mine.canDelete, false);
+  assert.equal(mine.deleteBlocked, "locked");
+  const free = (await mediaLibrary(owner, wid, { query: "offen.pdf" })).items[0];
+  assert.equal(free.canDelete, true);
+  assert.equal(free.deleteBlocked, undefined);
+  const viewer = (await mediaLibrary(member, wid, { query: "offen.pdf" })).items[0];
+  assert.equal(viewer.canDelete, false);
+  assert.equal(viewer.deleteBlocked, "read-only");
+});

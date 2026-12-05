@@ -303,6 +303,13 @@
       "issues": [
         799
       ]
+    },
+    {
+      "de": "Medien: Eine Datei, die du nicht löschen kannst, zeigt jetzt ein Schloss mit dem Grund (Seite gesperrt oder nur Leserechte), statt dass der Papierkorb einfach fehlt.",
+      "en": "Media: a file you can't delete now shows a lock with the reason (page locked or read-only access) instead of the trash simply missing.",
+      "issues": [
+        911
+      ]
     }
   ]
 }

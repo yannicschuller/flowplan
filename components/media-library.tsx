@@ -28,6 +28,7 @@ import {
   FileXls,
   Images,
   SidebarSimple,
+  LockSimple,
   Trash,
   UploadSimple,
 } from "@phosphor-icons/react";
@@ -70,6 +71,10 @@ export function MediaLibrary({
   onUpload?: () => void;
 }) {
   const t = useT();
+  const blockedReason = (why: NonNullable<MediaItem["deleteBlocked"]>) =>
+    why === "locked"
+      ? t("Die Seite ist gesperrt: Entsperre sie, um die Datei zu löschen.", "The page is locked: unlock it to delete the file.")
+      : t("Du kannst diese Seite nur lesen und die Datei deshalb nicht löschen.", "You can only read this page, so you can't delete the file.")
   const [kind, setKind] = useState<MediaKind>("all"),
     [usage, setUsage] = useState<MediaUsage>("all"),
     [query, setQuery] = useState(""),
@@ -437,6 +442,17 @@ export function MediaLibrary({
                 >
                   <Trash size={15} />
                 </button>
+              )}
+              {!item.canDelete && item.deleteBlocked && (
+                // Said instead of leaving the trash out (#911).
+                <span
+                  className="icon-button media-delete media-delete-blocked"
+                  role="img"
+                  title={blockedReason(item.deleteBlocked)}
+                  aria-label={blockedReason(item.deleteBlocked)}
+                >
+                  <LockSimple size={15} />
+                </span>
               )}
             </span>
           </li>
