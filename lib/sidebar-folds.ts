@@ -87,6 +87,31 @@ export function spaceFoldChanges(pages: readonly TreePage[], spaceId: string, op
   return changes;
 }
 
+// "Alle aufklappen" / "Alle zuklappen" of a sub-space (#909): its pages and
+// every sub-space below it with their pages. The sub-space itself opens with
+// "aufklappen" and stays as it is with "zuklappen" (as a space does).
+export function subspaceFoldChanges(
+  pages: readonly TreePage[],
+  spaces: readonly { id: string; parent_id?: string | null; deleted_at?: string | null }[],
+  spaceId: string,
+  open: boolean,
+): Record<string, boolean> {
+  const below: string[] = [];
+  const seen = new Set([spaceId]);
+  for (let level = [spaceId]; level.length; ) {
+    const next = spaces.filter((s) => !s.deleted_at && s.parent_id && level.includes(s.parent_id) && !seen.has(s.id)).map((s) => s.id);
+    for (const id of next) seen.add(id);
+    below.push(...next);
+    level = next;
+  }
+  const changes: Record<string, boolean> = open ? { [`so:${spaceId}`]: true } : {};
+  for (const id of below) changes[`so:${id}`] = open;
+  for (const id of [spaceId, ...below])
+    for (const [key, value] of Object.entries(spaceFoldChanges(pages, id, open)))
+      if (Object.keys(changes).length < SIDEBAR_CHANGES_LIMIT) changes[key] = value;
+  return changes;
+}
+
 // Journal folder keys of lib/journal-nav.ts ("journal:<id>:<y|m>") and back.
 export const journalFoldKey = (folder: string, open: boolean) => `${open ? "jo" : "jc"}:${folder.slice("journal:".length)}`;
 export function journalFolds(keys: Iterable<string>) {

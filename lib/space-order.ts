@@ -10,12 +10,22 @@
 // positions – between their new neighbours, so spaces the caller cannot see
 // (private spaces of others, encrypted spaces without access, the trash)
 // keep theirs. Their ids and names never appear in the request or the answer.
+//
+// "space.reorderChildren" { parentId, order: [spaceIds] } (#909): the
+// sub-spaces directly in one space, by whoever may write in that space (as
+// for its pages). `order` lists the sub-spaces of the parent the caller sees
+// in the sidebar; they get new positions among their siblings only (the
+// same spaces.position, so the sidebar, the overview and every other list
+// follow). An unknown parent, one the caller cannot see and any id that is
+// not a visible sub-space of it answer the same 404. Reordering never moves
+// a sub-space into another space (that is "space.move").
 import { z } from "zod";
 import { all, one, run } from "./db";
 import { HttpError } from "./auth";
 import { pageRole, requireMember, spaceRole, workspaceRoles } from "./permissions";
 import type { Identity, Page, Space } from "./types";
 import { filterAsync, forEachAsync, someAsync } from "./each-async";
+import { treeChanged } from "./workspace-live";
 
 // ORDER BY for every query that lists spaces for people.
 export const SPACE_ORDER = "position,seq";
@@ -96,7 +106,14 @@ export function reorderPositions(slots: Slot[], order: string[]): Map<string, nu
 // All spaces of a workspace in their order, with distinct positions: ties
 // and missing values (data from before, imports) are spread out to 1…n first.
 async function slots(workspaceId: string, spread = false): Promise<Slot[]> {
-  const list = await all<Slot>(`SELECT id,position FROM spaces WHERE workspace_id=? ORDER BY ${SPACE_ORDER}`, workspaceId);
+  return await spreadSlots(await all<Slot>(`SELECT id,position FROM spaces WHERE workspace_id=? ORDER BY ${SPACE_ORDER}`, workspaceId), spread);
+}
+// The same for the sub-spaces directly in one space (trash included): only
+// their order among each other counts.
+async function childSlots(parentId: string, spread = false): Promise<Slot[]> {
+  return await spreadSlots(await all<Slot>(`SELECT id,position FROM spaces WHERE parent_id=? ORDER BY ${SPACE_ORDER}`, parentId), spread);
+}
+async function spreadSlots(list: Slot[], spread: boolean): Promise<Slot[]> {
   const distinct = list.every((s, i) => s.position !== null && (i === 0 || s.position > list[i - 1].position!));
   if (distinct && !spread) return list;
   await forEachAsync(list, async (s, i) => {
@@ -128,6 +145,35 @@ export async function reorderSpaces(user: Identity, input: unknown) {
     order: (await all<{ id: string }>(`SELECT id FROM spaces WHERE workspace_id=? ORDER BY ${SPACE_ORDER}`, workspaceId))
       .map((s) => s.id)
       .filter((id) => ids.has(id)),
+  };
+}
+
+const reorderChildrenInput = z.object({
+  parentId: z.uuid(),
+  order: z.array(z.uuid()).min(1).max(1000),
+});
+export async function reorderChildSpaces(user: Identity, input: unknown) {
+  const { parentId, order } = reorderChildrenInput.parse(input);
+  const parent = await one<Space>("SELECT * FROM spaces WHERE id=?", parentId);
+  const role = parent && !parent.deleted_at ? await spaceRole(user, parent) : null;
+  // Unknown and hidden spaces get the same answer.
+  if (!parent || !role) throw new HttpError(404, "Bereich nicht gefunden.");
+  if (role !== "editor" && role !== "owner") throw new HttpError(403, "Keine Schreibrechte in diesem Bereich.");
+  if (new Set(order).size !== order.length) throw new HttpError(400, "Ein Bereich steht mehrfach in der Reihenfolge.");
+  // The sub-spaces of the parent the caller sees in the sidebar.
+  const ids = new Set(
+    (await visibleSpaces(user, parent.workspace_id)).filter((s) => s.parent_id === parent.id && !s.deleted_at).map((s) => s.id),
+  );
+  if (order.some((id) => !ids.has(id))) throw new HttpError(404, "Bereich nicht gefunden.");
+  let changes = reorderPositions(await childSlots(parent.id), order);
+  if (!changes) changes = reorderPositions(await childSlots(parent.id, true), order);
+  if (!changes) throw new HttpError(409, "Die Reihenfolge ließ sich nicht speichern. Bitte neu laden.");
+  for (const [id, position] of changes) await run("UPDATE spaces SET position=? WHERE id=?", position, id);
+  // Other members' sidebars ask for the new order.
+  if (changes.size) treeChanged(parent.workspace_id);
+  return {
+    ok: true as const,
+    order: (await all<{ id: string }>(`SELECT id FROM spaces WHERE parent_id=? ORDER BY ${SPACE_ORDER}`, parent.id)).map((s) => s.id).filter((id) => ids.has(id)),
   };
 }
 

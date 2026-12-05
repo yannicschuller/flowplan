@@ -597,3 +597,29 @@
   width: 16px;
   margin: 3px 0 0;
 }
+
+/* Reordering sub-spaces among their siblings (#909): the line where the
+   dragged one lands, as between pages; its "…" like a page row's "+". */
+.subspace-row {
+  position: relative;
+}
+.subspace-row[data-drop]::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--blue);
+  pointer-events: none;
+}
+.subspace-row[data-drop="before"]::before {
+  top: -2px;
+}
+.subspace-row[data-drop="after"]::before {
+  bottom: -2px;
+}
+.subspace-row:focus-visible .subspace-more,
+.subspace-row:focus-within .subspace-more {
+  opacity: 1;
+}

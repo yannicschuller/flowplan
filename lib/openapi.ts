@@ -112,7 +112,7 @@ export const commandActionNames = [
   "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
-  "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.overview", "space.move",
+  "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "record.toPage", "page.owner", "page.review", "page.aliases",
@@ -787,6 +787,18 @@ export const commandActions: ActionDoc[] = [
       action: z.literal("space.reorder"),
       workspaceId: uuid,
       order: z.array(uuid).min(1).max(1000).describe("Space IDs in the new order"),
+    }),
+    result: z.object({ ok: z.literal(true), order: z.array(uuid) }),
+  },
+  {
+    action: "space.reorderChildren",
+    summary: "Change the order of the sub-spaces in a space",
+    description:
+      "Needs edit rights on the parent space (as for its pages). `order` lists the sub-spaces directly in `parentId` that the caller sees, in their new order; only those move, among their siblings. Sub-spaces left out keep their place. An unknown or hidden parent, and any ID that is not a visible sub-space of it, answer 404. Never moves a sub-space into another space (see `space.move`). The answer lists the visible sub-spaces in their new order.",
+    input: z.object({
+      action: z.literal("space.reorderChildren"),
+      parentId: uuid.describe("The space whose sub-spaces are reordered"),
+      order: z.array(uuid).min(1).max(1000).describe("Sub-space IDs in the new order"),
     }),
     result: z.object({ ok: z.literal(true), order: z.array(uuid) }),
   },
