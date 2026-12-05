@@ -6857,6 +6857,7 @@ export default function WorkspaceApp({
                         onRecordView={setRecordView}
                         onPageDrop={phone ? undefined : (source) => dropOnDatabase(source, data.page.id)}
                         onFilesDrop={phone ? undefined : (dropped) => dropFilesOnDatabase(dropped, data.page)}
+                        onFilesPick={(files) => dropFilesOnDatabase(files.map((file) => ({ file })), data.page)}
                       />
                     </>
                   ) : data.locked ? (

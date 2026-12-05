@@ -162,6 +162,7 @@ import { DuplicateHint, RelatedPages } from "./related-pages";
 import { useDiscoveryPanelsShown } from "@/lib/discovery-panels-prefs";
 import { MarkdownRecordsImport } from "./markdown-records-import";
 import { DatabaseExportMenu, RecordExportMenu } from "./record-export";
+import { DatabaseImportMenu } from "./database-import-menu";
 import { ContactCard, ContactsMenu, LdapMarker, contactLocked, type ContactsData } from "./contacts";
 import { RecordToPage } from "./record-to-page";
 import { RollupValue } from "./rollup-value";
@@ -211,7 +212,6 @@ import {
   CaretLeft,
   CaretRight,
   Check,
-  UploadSimple,
   SlidersHorizontal,
   Link as LinkIcon,
   DotsSixVertical,
@@ -538,6 +538,7 @@ function DatabaseViewBody({
   onRecordView,
   onPageDrop,
   onFilesDrop,
+  onFilesPick,
 }: {
   // Dropped on the view's background (#905): a page from the sidebar (the
   // workspace asks before it moves it into the database), or files from the
@@ -545,6 +546,9 @@ function DatabaseViewBody({
   // keeps what it did before.
   onPageDrop?: (pageId: string) => void;
   onFilesDrop?: (dropped: Dropped) => void;
+  // Files picked with "Importieren" → "Dateien (je ein Eintrag)" (#931):
+  // the same flow as files dropped, also where nothing can be dragged.
+  onFilesPick?: (files: File[]) => void;
   // The open record as the workspace shows it (#231): the breadcrumb's last
   // segment and, as a page of its own ("full"), in place of the database's
   // title and actions. null once no record is open. Only with routeNavigation.
@@ -4278,13 +4282,7 @@ function DatabaseViewBody({
           )}
           {editable && (
             <>
-              <button
-                title={t("CSV, Excel, Numbers oder Markdown importieren", "Import CSV, Excel, Numbers or Markdown")}
-                aria-label={t("CSV, Excel, Numbers oder Markdown importieren", "Import CSV, Excel, Numbers or Markdown")}
-                onClick={() => importRef.current?.click()}
-              >
-                <UploadSimple size={17} />
-              </button>
+              <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
               <button
                 className="button primary compact"
                 onClick={() => createRow()}

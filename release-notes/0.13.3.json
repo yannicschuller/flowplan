@@ -70,6 +70,20 @@
       "issues": [
         923
       ]
+    },
+    {
+      "de": "Wird eine Datei-Seite mit einem Bild zum Datenbankeintrag, zeigt auch das Dokument des Eintrags das Bild – dieselbe Datei wie in der Dateien-Eigenschaft, ohne Kopie. PDFs und andere angezeigte Dateien bleiben ebenso sichtbar.",
+      "en": "When a file page with a picture becomes a database record, the record's document shows the picture too – the same file as in the Files property, no copy. PDFs and other shown files stay visible as well.",
+      "issues": [
+        930
+      ]
+    },
+    {
+      "de": "Der Import-Knopf einer Datenbank bietet „Dateien (je ein Eintrag)“: Wähle mehrere Dateien aus, jede wird ein Eintrag – wie beim Hineinziehen, auch auf dem Smartphone und in der App.",
+      "en": "A database's Import button offers “Files (one record each)”: pick several files and each becomes a record – as when dropping them, also on phones and in the app.",
+      "issues": [
+        931
+      ]
     }
   ],
   "fixes": [

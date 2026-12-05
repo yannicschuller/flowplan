@@ -5,7 +5,7 @@ import { test, expect, type Page } from "@playwright/test";
 // database chosen, and after the confirmation the record holds the picture
 // in its Files property; files dropped from the computer onto a gallery
 // become one record each. On phones nothing is dragged; the page menu's
-// entry does the same.
+// entry does the same, and the Import button picks files (#931).
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
@@ -110,6 +110,39 @@ test.describe("desktop", () => {
     const data = await (await page.request.get(`/api/pages/${db}`)).json();
     expect((data.rows as unknown[]).length).toBe(2);
   });
+});
+
+// Import → "Dateien (je ein Eintrag)" (#931): the file picker runs the
+// same flow as dropping files – on phones too, where nothing is dragged.
+test("the Import button picks files, one record each, on desktop and phones", async ({ page }, info) => {
+  const { command, database } = await setup(page);
+  const stamp = Date.now();
+  const db = await database(`Belege ${stamp}`, "empty");
+  await page.goto(`/#page=${db}`);
+  await expect(page.locator(".database")).toBeVisible({ timeout: 20_000 });
+  await hydrated(page);
+  await page.getByRole("button", { name: "Importieren", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "CSV, Excel, Numbers oder Markdown" })).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: "Dateien (je ein Eintrag)" }).click();
+  const picker = await chooser;
+  expect(picker.isMultiple()).toBe(true);
+  await picker.setFiles([
+    { name: `Quittung ${stamp}.png`, mimeType: "image/png", buffer: png },
+    { name: `Vertrag ${stamp}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") },
+  ]);
+  // No Files property yet: the same question as for dropped files.
+  const dialog = page.getByRole("dialog", { name: "Dateien als Einträge anlegen" });
+  await expect(dialog.getByText("Jede der 2 Dateien wird ein Eintrag")).toBeVisible({ timeout: 20_000 });
+  await expect(dialog.getByLabel("Dateien-Eigenschaft anlegen")).toBeChecked();
+  await page.screenshot({ path: `test-results/database-import-files-${info.project.name}.png` });
+  await dialog.getByRole("button", { name: "Einträge anlegen" }).click();
+  const panel = page.getByRole("region", { name: "Dateien als Einträge hochladen" });
+  await expect(panel.getByText("2 Einträge angelegt")).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => r.cells.title).sort())
+    .toEqual([`Quittung ${stamp}`, `Vertrag ${stamp}`]);
+  await command({ action: "page.delete", pageId: db });
 });
 
 test("phones: no drop onto the view, the page menu moves the page", async ({ page }, info) => {

@@ -93,8 +93,8 @@ test("a file page goes into the only Files property: same file, now the database
   // The same file and bytes, owned by the database now.
   assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", fileId))!.page_id, db);
   assert.ok(existsSync(uploadPath(fileId)));
-  // The record's text does not repeat the picture.
-  assert.doesNotMatch(String((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))?.html ?? ""), /api\/files/);
+  // The record's text shows the same picture too (#930, tests/file-page-record-document.test.ts).
+  assert.match(String((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))?.html ?? ""), new RegExp(`<img[^>]+src="/api/files/${fileId}"`));
   assert.equal((await one<{ row_id: string }>("SELECT row_id FROM comments WHERE body='Nice light'"))!.row_id, rid);
   assert.ok(await one("SELECT 1 FROM row_favorites WHERE user_id=? AND row_id=?", anna.id, rid));
   assert.match(String((await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", other))!.html), new RegExp(`href="/#page=${db}&amp;row=${rid}"`));

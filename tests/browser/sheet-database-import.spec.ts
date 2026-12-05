@@ -169,7 +169,7 @@ test("import with headers the database does not have: the mapping step, new prop
   });
   await page.goto(`/#page=${database}`);
   await dismissWelcome(page);
-  await expect(page.getByRole("button", { name: "CSV, Excel, Numbers oder Markdown importieren" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Importieren", exact: true })).toBeVisible({ timeout: 20_000 });
   await page.locator('input[type=file][accept*=".xlsx"]').setInputFiles({ name: "ausgaben.xlsx", mimeType: XLSX, buffer: book });
   const mapping = page.getByRole("dialog", { name: "Spalten zuordnen" });
   await expect(mapping).toBeVisible({ timeout: 20_000 });

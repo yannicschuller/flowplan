@@ -3,7 +3,9 @@
 // The dialog says first what changes: sharing that ends, sub-pages that
 // move up, and what comes along (content, files, comments, versions).
 // Pages of every kind (#905): a file page's file goes into a Files
-// property (FileFieldPicker: chosen, the only one, or a new one); a
+// property (FileFieldPicker: chosen, the only one, or a new one), and a
+// picture, PDF or other file the page showed stays in the record's
+// document too (#930); a
 // whiteboard, notebook, journal, dashboard or workflow stays a page below a
 // new record. Opened from "Seitenaktionen" and by dragging a page from the
 // sidebar onto a database (then with that database chosen). Several
@@ -22,7 +24,8 @@ export type FileFieldValue = { fileField?: string; createFileField?: boolean } |
 type Plan = {
   title: string;
   mode: "document" | "file" | "subpage";
-  file: { name: string; mime: string } | null;
+  // `shown`: the record's document shows the file too (#930).
+  file: { name: string; mime: string; shown?: boolean } | null;
   subpages: number;
   grants: number;
   shareLinks: number;
@@ -207,10 +210,15 @@ export function PageToRecord({
                   `“${plan.title}” stays a page and becomes a sub-page of a new record of the chosen database, with the same title and icon. The database's default record template applies.`,
                 )
               : plan.mode === "file"
-                ? t(
-                    `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file?.name ?? ""}“ kommt in eine Dateien-Eigenschaft, mit Kommentaren und ${plan.versions} Version(en). Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
-                    `“${plan.title}” becomes a record of the chosen database. The file “${plan.file?.name ?? ""}” goes into a Files property, with its comments and ${plan.versions} version(s). Links to the page then point to the record, and the database's default record template applies.`,
-                  )
+                ? plan.file?.shown
+                  ? t(
+                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file.name}“ kommt in eine Dateien-Eigenschaft und bleibt oben im Dokument des Eintrags zu sehen, mit Kommentaren und ${plan.versions} Version(en). Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file.name}” goes into a Files property and still shows at the top of the record's document, with its comments and ${plan.versions} version(s). Links to the page then point to the record, and the database's default record template applies.`,
+                    )
+                  : t(
+                      `„${plan.title}“ wird ein Eintrag der gewählten Datenbank. Die Datei „${plan.file?.name ?? ""}“ kommt in eine Dateien-Eigenschaft, mit Kommentaren und ${plan.versions} Version(en). Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
+                      `“${plan.title}” becomes a record of the chosen database. The file “${plan.file?.name ?? ""}” goes into a Files property, with its comments and ${plan.versions} version(s). Links to the page then point to the record, and the database's default record template applies.`,
+                    )
                 : t(
                     `„${plan.title}“ wird ein Eintrag der gewählten Datenbank – mit Inhalt, Dateien, Kommentaren und ${plan.versions} Version(en). Links auf die Seite zeigen danach auf den Eintrag, die Standardvorlage der Datenbank wird übernommen.`,
                     `“${plan.title}” becomes a record of the chosen database – with its content, files, comments and ${plan.versions} version(s). Links to the page then point to the record, and the database's default record template applies.`,
@@ -326,6 +334,7 @@ export function PagesToRecords({
   const of = (mode: Plan["mode"]) => plan?.pages.filter((p) => p.mode === mode).length ?? 0;
   const documents = of("document"),
     files = of("file"),
+    shown = plan?.pages.filter((p) => p.mode === "file" && p.file?.shown).length ?? 0,
     others = of("subpage"),
     subpages = sum("subpages"),
     grants = sum("grants"),
@@ -386,7 +395,12 @@ export function PagesToRecords({
                 {t(
                   `${files} Datei-Seite(n) werden Einträge, ihre Datei kommt in eine Dateien-Eigenschaft.`,
                   `${files} file page(s) become records, their file goes into a Files property.`,
-                )}
+                )}{" "}
+                {shown > 0 &&
+                  t(
+                    `Bilder, PDFs und andere angezeigte Dateien (${shown}) bleiben zusätzlich oben im Dokument des Eintrags zu sehen.`,
+                    `Pictures, PDFs and other shown files (${shown}) also stay visible at the top of the record's document.`,
+                  )}
               </li>
             )}
             {others > 0 && (
