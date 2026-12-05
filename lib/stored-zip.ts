@@ -2,6 +2,8 @@
 // once for the GoodNotes import (components/import-sources.tsx) go to the
 // server as one archive, which lib/archive.ts readZip reads with its usual
 // limits. Names are UTF-8 (flag bit 11); a name chosen twice gets " (2)".
+// A folder dropped as a package (a Pages document, lib/package-zip.ts,
+// #799) keeps its paths ("Bericht.pages/Index/Document.iwa").
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n++) {
@@ -17,25 +19,43 @@ export function crc32(data: Uint8Array) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// Plain file names: no folders, no characters a ZIP reader refuses.
-function entryName(name: string, taken: Set<string>) {
-  const clean = (name.split(/[\\/]/).pop() || "").replace(/[\u0000-\u001f]/g, "").trim() || "datei";
+// Plain file names (with `paths` in their folders, without "." or "..") and
+// no characters a ZIP reader refuses.
+function entryName(name: string, taken: Set<string>, paths = false) {
+  const segments = name
+    .split(/[\\/]/)
+    .map((s) => s.replace(/[\u0000-\u001f]/g, "").trim())
+    .filter((s) => s && s !== "." && s !== "..");
+  const clean = segments.pop() || "datei";
+  const folder = paths && segments.length ? `${segments.join("/")}/` : "";
   const dot = clean.lastIndexOf(".");
   const [stem, ext] = dot > 0 ? [clean.slice(0, dot), clean.slice(dot)] : [clean, ""];
-  let candidate = clean;
-  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${stem} (${n})${ext}`;
+  let candidate = folder + clean;
+  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = `${folder}${stem} (${n})${ext}`;
   taken.add(candidate.toLowerCase());
   return candidate;
 }
 
 export function storedZip(files: { name: string; data: Uint8Array }[]): Uint8Array {
+  const parts = storedZipParts(files);
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
+  }
+  return out;
+}
+
+// The archive's parts in order, for a Blob without one more copy.
+export function storedZipParts(files: { name: string; data: Uint8Array }[], options: { paths?: boolean } = {}): Uint8Array[] {
   const encoder = new TextEncoder();
   const taken = new Set<string>();
   const locals: Uint8Array[] = [];
   const centrals: Uint8Array[] = [];
   let offset = 0;
   for (const file of files) {
-    const name = encoder.encode(entryName(file.name, taken));
+    const name = encoder.encode(entryName(file.name, taken, options.paths));
     const crc = crc32(file.data);
     const size = file.data.length;
     const local = new Uint8Array(30 + name.length);
@@ -73,11 +93,5 @@ export function storedZip(files: { name: string; data: Uint8Array }[]): Uint8Arr
   e.setUint16(10, files.length, true);
   e.setUint32(12, directory, true);
   e.setUint32(16, offset, true);
-  const out = new Uint8Array(offset + directory + end.length);
-  let at = 0;
-  for (const part of [...locals, ...centrals, end]) {
-    out.set(part, at);
-    at += part.length;
-  }
-  return out;
+  return [...locals, ...centrals, end];
 }

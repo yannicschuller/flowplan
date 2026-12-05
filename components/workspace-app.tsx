@@ -320,6 +320,7 @@ import { htmlHasContent } from "@/lib/title-hint";
 import { NewPageDialog } from "./new-page-dialog";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
+import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import {
   FollowButton,
   ReadersButton,
@@ -3246,8 +3247,14 @@ export default function WorkspaceApp({
     }
     return true;
   };
-  const uploadFilePages = (files: File[], sid: string, parentId: string | null) => {
-    if (files.length && filePagesAllowed(sid, parentId)) filePages.upload(files, { spaceId: sid, parentId });
+  // Files dropped on the tree: a package (a Pages document that is a
+  // folder) goes up zipped, another folder gets a message (#799).
+  const uploadFilePages = (dropped: Dropped, sid: string, parentId: string | null) => {
+    if (!dropped.length || !filePagesAllowed(sid, parentId)) return;
+    void resolveDropped(dropped).then(({ files, errors }) => {
+      for (const error of errors) reportError(error);
+      if (files.length) filePages.upload(files, { spaceId: sid, parentId });
+    });
   };
   // The file picker, from a click.
   // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).
@@ -3921,7 +3928,7 @@ export default function WorkspaceApp({
         e.preventDefault();
         e.stopPropagation();
         setFileDrop(null);
-        uploadFilePages([...e.dataTransfer.files], p.space_id, p.id);
+        uploadFilePages(takeDropped(e.dataTransfer), p.space_id, p.id);
         return;
       }
       // A space dropped onto one of its pages: its section handles it.
@@ -5429,7 +5436,7 @@ export default function WorkspaceApp({
                   e.preventDefault();
                   e.stopPropagation();
                   setFileDrop(null);
-                  uploadFilePages([...e.dataTransfer.files], space.id, null);
+                  uploadFilePages(takeDropped(e.dataTransfer), space.id, null);
                   return;
                 }
                 const source = e.dataTransfer.getData("application/x-flowplan-space");

@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { useState, type DragEvent } from "react";
 import { loadView } from "@/components/view-fallback";
 import { useT } from "./i18n";
+import { takeDropped, type Dropped } from "@/lib/dropped-files";
 
 const PageCommentForm = dynamic(() => loadView(() => import("./page-comment-form")), { ssr: false });
 
@@ -25,7 +26,8 @@ export function PageCommentField({
   submitLabel?: string;
 }) {
   const t = useT();
-  const [start, setStart] = useState<{ text: string; files: File[] } | null>(null);
+  // Folders kept apart (#799): the composer zips a package, refuses a folder.
+  const [start, setStart] = useState<{ text: string; files: Dropped } | null>(null);
   if (start)
     return (
       <PageCommentForm pageId={pageId} rowId={rowId} act={act} submitLabel={submitLabel} initialText={start.text} initialFiles={start.files} />
@@ -33,7 +35,7 @@ export function PageCommentField({
   const files = (event: DragEvent<HTMLTextAreaElement>) => {
     if (!event.dataTransfer.files.length) return;
     event.preventDefault();
-    setStart({ text: "", files: [...event.dataTransfer.files] });
+    setStart({ text: "", files: takeDropped(event.dataTransfer) });
   };
   return (
     <div className="page-comment-field">
@@ -51,7 +53,7 @@ export function PageCommentField({
         onPaste={(e) => {
           if (!e.clipboardData.files.length) return;
           e.preventDefault();
-          setStart({ text: "", files: [...e.clipboardData.files] });
+          setStart({ text: "", files: takeDropped(e.clipboardData) });
         }}
       />
     </div>

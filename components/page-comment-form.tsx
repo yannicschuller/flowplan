@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { CommentComposer } from "./comment-composer";
 import { useT } from "./i18n";
+import type { Dropped } from "@/lib/dropped-files";
 import { commentReady, plainCommentContent, type CommentNode } from "@/lib/comment-content";
 import { draftKey, draftSent, keyed } from "@/lib/idempotency-key";
 
@@ -29,7 +30,7 @@ export default function PageCommentForm({
   submitLabel?: string;
   // What was typed, dropped or pasted into the field before.
   initialText?: string;
-  initialFiles?: File[];
+  initialFiles?: Dropped;
 }) {
   const t = useT();
   const [draft, setDraft] = useState<{ body: string; content: CommentNode | null }>({ body: initialText, content: null });

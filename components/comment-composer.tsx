@@ -3,6 +3,7 @@
 // formatting, "@" for people and for pages and records, attachments (button,
 // drag & drop, paste) and previews of the first links.
 import { postUpload } from "@/lib/upload-progress";
+import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -148,7 +149,8 @@ export function CommentComposer({
   // Files can be attached (#450); off where uploads are not possible.
   attachments?: boolean;
   // Files to attach right away (dropped on the field before it opened).
-  initialFiles?: File[];
+  // Dropped or pasted on the plain field before (lib/dropped-files.ts).
+  initialFiles?: Dropped;
 }) {
   const t = useT();
   const keyHints = useKeyboardHints();
@@ -235,17 +237,19 @@ export function CommentComposer({
         "aria-multiline": "true",
       },
       // Files dropped or pasted into the text become attachments (#450).
+      // A dropped package (a Pages document that is a folder) goes up
+      // zipped, another folder gets a message (#799).
       handlePaste(_view, event) {
-        const pasted = [...(event.clipboardData?.files || [])];
+        const pasted = takeDropped(event.clipboardData);
         if (!pasted.length || !attachments) return false;
-        void upload.current(pasted);
+        uploadDropped.current(pasted);
         return true;
       },
       handleDrop(_view, event) {
-        const dropped = [...((event as DragEvent).dataTransfer?.files || [])];
+        const dropped = takeDropped((event as DragEvent).dataTransfer);
         if (!dropped.length || !attachments) return false;
         event.preventDefault();
-        void upload.current(dropped);
+        uploadDropped.current(dropped);
         return true;
       },
       handleKeyDown(view, event) {
@@ -373,6 +377,12 @@ export function CommentComposer({
   // Uploads go one after the other to the comment's page (POST /api/upload,
   // purpose=comment): the same checks and limits as every upload.
   const upload = useRef<(picked: File[]) => Promise<void>>(async () => {});
+  const uploadDropped = useRef((dropped: Dropped) =>
+    void resolveDropped(dropped).then(({ files, errors }) => {
+      if (errors.length) setError(errors.map((e) => e.message).join(" "));
+      return upload.current(files);
+    }),
+  );
   upload.current = async (picked: File[]) => {
     if (!editor || disabled || !picked.length) return;
     const room = MAX_COMMENT_ATTACHMENTS - live.current.files.length - uploading.length;
@@ -407,7 +417,7 @@ export function CommentComposer({
   useEffect(() => {
     if (!editor || started.current || !initialFiles?.length || !attachments) return;
     started.current = true;
-    void upload.current(initialFiles);
+    uploadDropped.current(initialFiles);
   }, [editor, initialFiles, attachments]);
   const removeFile = (index: number) => {
     if (!editor) return;
@@ -725,7 +735,7 @@ export function CommentComposer({
         onDrop={(e) => {
           if (!attachments || disabled || !e.dataTransfer.files.length || e.defaultPrevented) return;
           e.preventDefault();
-          void upload.current([...e.dataTransfer.files]);
+          uploadDropped.current(takeDropped(e.dataTransfer));
         }}
       >
         <EditorContent editor={editor} />

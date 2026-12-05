@@ -10,6 +10,7 @@
 // the summary run on the device (lib/ai/device.ts) – the decrypted text
 // never leaves it.
 import { postUpload } from "@/lib/upload-progress";
+import { ensureReadable } from "@/lib/unreadable-file";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent, useEditorState } from "@tiptap/react";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
@@ -397,6 +398,8 @@ export default function EncryptedEditor({
     if (needsConnection()) return;
     setUploading(true);
     try {
+      // A file that cannot be read (#799): named, not a raw browser error.
+      await ensureReadable(file);
       const sealed = await e2ee.encryptFile(key, pageId, { name: file.name, mime: file.type, bytes: new Uint8Array(await file.arrayBuffer()) });
       const form = new FormData();
       form.set("pageId", pageId);

@@ -4,6 +4,7 @@
 // server's message (lib/server-message.ts), no connection as fetch()'s
 // TypeError – and the request can be cancelled.
 import { serverMessage } from "./server-message";
+import { explainFailure } from "./unreadable-file";
 
 export type Progress = { loaded: number; total: number };
 // Cancelled by the person: not an error to report.
@@ -79,7 +80,9 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
       if (request.status >= 200 && request.status < 300) resolve(data as T);
       else reject(new Error(serverMessage(data?.error)));
     };
-    request.onerror = () => reject(new TypeError("Failed to fetch"));
+    // A file that cannot be read (a folder handed over as a file, #799)
+    // fails the request like a lost connection: named as what it is.
+    request.onerror = () => void explainFailure(new TypeError("Failed to fetch"), body.get("file")).then(reject);
     request.ontimeout = () => reject(new TypeError("Failed to fetch"));
     request.onabort = () => reject(cancelled ? new UploadCancelled() : new TypeError("Failed to fetch"));
     request.send(body);
@@ -96,7 +99,10 @@ export function sendWithProgress<T = unknown>(url: string, body: FormData, optio
 // fetch("/api/upload", { method: "POST", body: form }) for callers without
 // progress: a file above the threshold goes in parts, with the same answer.
 export async function postUpload(form: FormData, init: { headers?: Record<string, string>; signal?: AbortSignal } = {}): Promise<Response> {
-  if (!inParts("/api/upload", form)) return await fetch("/api/upload", { method: "POST", body: form, headers: init.headers, signal: init.signal });
+  if (!inParts("/api/upload", form))
+    return await fetch("/api/upload", { method: "POST", body: form, headers: init.headers, signal: init.signal }).catch(async (error) => {
+      throw init.signal?.aborted ? error : await explainFailure(error, form.get("file"));
+    });
   const { uploadInParts, partsOfForm } = await import("./chunked-upload-client");
   const { file, fields } = partsOfForm(form);
   return await uploadInParts(file!, { purpose: "upload", fields, headers: init.headers, signal: init.signal });

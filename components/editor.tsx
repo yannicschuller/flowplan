@@ -300,6 +300,8 @@ import { IssueLinkStates, issueStateLabel } from "./issue-links";
 import { chipTitle, pageChipContent } from "@/lib/page-chip";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { isCancelled, sendWithProgress, postUpload } from "@/lib/upload-progress";
+import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
+import { ensureReadable } from "@/lib/unreadable-file";
 import { addPlaceholder, announce, placeholderPosition, removePlaceholder, UploadPlaceholders } from "@/lib/upload-placeholders";
 import { blockPaste, syncDomSelection, syncDomSelectionOnKey } from "@/lib/block-paste";
 import { shortcutLetter } from "@/lib/keymap";
@@ -896,6 +898,8 @@ export default function DocumentEditor({
     [plugins],
   );
   const uploadFile = useRef(async (_file: File, _caption?: { text: string; href: string }) => {});
+  // Dropped or pasted files, a package zipped and a folder refused (#799).
+  const uploadDropped = useRef((_dropped: Dropped) => {});
   const slashPick = useRef((_index: number) => {});
   const slashBack = useRef(() => {});
   // Keeps the typed query in step with the text; leaving the "/…" word,
@@ -1168,11 +1172,12 @@ export default function DocumentEditor({
           // Copied web content brings text along; then paste it as usual.
           if (data?.getData("text/plain").trim()) return false;
           event.preventDefault();
-          for (const file of files) void uploadFile.current(file);
+          uploadDropped.current(takeDropped(data));
           return true;
         },
         handleDrop: (view, event, _slice, moved) => {
-          const files = [...(event.dataTransfer?.files || [])];
+          // Folders apart (#799): a Pages package goes up zipped.
+          const dropped = takeDropped(event.dataTransfer);
           // A region of a PDF from the side panel (#392, lib/pdf-clip.ts).
           const clip = editable && !moved ? getClip(event.dataTransfer?.getData(CLIP_TYPE) || "") : null;
           if (clip) {
@@ -1182,7 +1187,7 @@ export default function DocumentEditor({
             void insertClip.current(clip);
             return true;
           }
-          if (!editable || moved || !files.length) return false;
+          if (!editable || moved || !dropped.length) return false;
           event.preventDefault();
           const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
           if (at)
@@ -1191,7 +1196,7 @@ export default function DocumentEditor({
                 Selection.near(view.state.doc.resolve(at.pos)),
               ),
             );
-          for (const file of files) void uploadFile.current(file);
+          uploadDropped.current(dropped);
           return true;
         },
         // Double-clicking a photo opens it for marking up.
@@ -1899,6 +1904,11 @@ export default function DocumentEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, !!draft]);
   uploadFile.current = (file: File, caption?: { text: string; href: string }) => upload(file, caption);
+  uploadDropped.current = (dropped: Dropped) =>
+    void resolveDropped(dropped).then(({ files, errors }) => {
+      for (const error of errors) onError(error.message);
+      for (const file of files) void upload(file);
+    });
   async function importDrawing(file: File) {
     const host = pages.find((p) => p.id === pageId);
     if (!host || needsConnection()) return;
@@ -1973,6 +1983,13 @@ export default function DocumentEditor({
     };
   }, [editor, editable, pageId, rowId]);
   async function upload(original: File, caption?: { text: string; href: string }) {
+    // A file that cannot be read (#799): its own message, not "No connection".
+    try {
+      await ensureReadable(original);
+    } catch (error) {
+      onError((error as Error).message);
+      return;
+    }
     // Excalidraw and draw.io drawings become a new whiteboard shown here.
     if (
       boardFileName(original.name) ||

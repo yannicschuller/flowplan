@@ -8,6 +8,7 @@ import { importRefusal } from "@/lib/import-limit";
 import { deviceOffline, OfflineNotice } from "./ui";
 import { uploading } from "./import-state";
 import { needsParts } from "@/lib/upload-progress";
+import { explainFailure } from "@/lib/unreadable-file";
 
 export { importErrorText, importLimitLine, importLimitOf, importTooLargeText, ImportRefused, type ImportLimit } from "@/lib/import-limit";
 const refusal = (status: number, data: unknown) => importRefusal(status, data, serverMessage);
@@ -57,7 +58,8 @@ export async function sendImport(query: URLSearchParams, body: File | null, onPr
       if (request.status >= 200 && request.status < 300) resolve(request.response);
       else reject(refusal(request.status, request.response));
     };
-    request.onerror = () => reject(new Error("network"));
+    // A file that cannot be read (#799) fails like a lost connection.
+    request.onerror = () => void explainFailure(new Error("network"), body).then(reject);
     // Until the file is sent, leaving the page asks first (components/import-state.ts).
     if (body) {
       const sent = uploading();

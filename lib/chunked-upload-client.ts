@@ -8,6 +8,7 @@
 // for an upload the same as POST /api/upload's – so callers read it as
 // they read fetch()'s. Loaded only when a file is that large.
 import type { Progress } from "./upload-progress";
+import { ensureReadable } from "./unreadable-file";
 
 // Which files go in parts: needsParts (lib/upload-progress.ts, 64 MB). The
 // browser specs make small files go in small parts through this global
@@ -52,8 +53,11 @@ const safely = <T>(work: () => T) => {
 
 // Sends `file` in parts and returns the completion's answer. A refusal at
 // the start (too large, no rights) is that answer too, as with one request;
-// no connection after the retries rejects like fetch() (TypeError).
+// no connection after the retries rejects like fetch() (TypeError). A file
+// that cannot be read (#799) rejects with UnreadableFile before anything is
+// sent – not after the retries as a lost connection.
 export async function uploadInParts(file: Blob & { name?: string; lastModified?: number }, options: PartsOptions): Promise<Response> {
+  await ensureReadable(file);
   const send = options.fetch ?? globalThis.fetch.bind(globalThis);
   const wait = options.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const storage = options.storage === undefined ? deviceStorage() : options.storage;

@@ -275,6 +275,13 @@
       "issues": [
         902
       ]
+    },
+    {
+      "de": "Pages-Dokumente, die auf dem Mac ein Ordner sind, lassen sich jetzt auch in der Desktop-App und in Chrome hineinziehen: Flowplan packt sie wie Safari als „….pages.zip“. Andere Ordner und Dateien, die sich nicht lesen lassen, melden jetzt genau das statt „Keine Verbindung“.",
+      "en": "Pages documents that are a folder on the Mac can now be dropped in the desktop app and in Chrome too: Flowplan zips them as “….pages.zip”, like Safari. Other folders and files that can't be read now say exactly that instead of “No connection”.",
+      "issues": [
+        799
+      ]
     }
   ]
 }
