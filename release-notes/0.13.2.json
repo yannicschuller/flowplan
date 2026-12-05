@@ -170,6 +170,13 @@
       "issues": [
         891
       ]
+    },
+    {
+      "de": "Whiteboards, Abstimmung: Stimmen auf Elementen in eingeklappten Rahmen zählen mit – niemand kann mehr Stimmen als erlaubt vergeben, und „Du hast noch …“ stimmt.",
+      "en": "Whiteboards, voting: votes on elements inside collapsed frames count too – nobody can cast more votes than allowed, and “You have … left” is right.",
+      "issues": [
+        892
+      ]
     }
   ]
 }

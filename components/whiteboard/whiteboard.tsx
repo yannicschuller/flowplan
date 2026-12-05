@@ -1445,7 +1445,8 @@ export default function Whiteboard({
       change(() => itemsMap.delete(commentOpen));
     setCommentOpen(null);
   }
-  const myVotes = items.filter((i) => i.votes?.[userId]).length;
+  // Over every element: votes inside collapsed frames count too (#892).
+  const myVotes = allItems.filter((i) => i.votes?.[userId]).length;
   function toggleVote(id: string) {
     const voting = meta.voting;
     const map = itemsMap.get(id);
