@@ -1177,6 +1177,22 @@ export default function Whiteboard({
     };
     // The board is a new element after entering or leaving full screen.
   }, [fullscreen]);
+  // The middle mouse button pans the board; the browser's own autoscroll
+  // (Windows, Linux) must not start at the same time and scroll the page
+  // (#915). Its default action is on mousedown, so it's cancelled there.
+  useEffect(() => {
+    const el = container.current;
+    if (!el) return;
+    const middle = (e: MouseEvent) => {
+      if (e.button === 1) e.preventDefault();
+    };
+    el.addEventListener("mousedown", middle);
+    el.addEventListener("auxclick", middle);
+    return () => {
+      el.removeEventListener("mousedown", middle);
+      el.removeEventListener("auxclick", middle);
+    };
+  }, [fullscreen]);
   // Phones: the page opens with the whole board in view – the title just
   // above, the tools above the tab bar – not with the tools below the fold.
   useEffect(() => {
