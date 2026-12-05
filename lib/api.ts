@@ -337,6 +337,8 @@ import {
   markdownHtml,
   escaped,
 } from "./document-server";
+import { importDocument, importedDocument, type ImportFormat } from "./document-import";
+import { assertDocumentFits } from "./document-limits";
 import {
   isGuest,
   requireAdmin,
@@ -1097,6 +1099,9 @@ async function runCommand(
   // "Bei dieser Datei immer zulassen" (#425): the file's hash is read from
   // disk before the transaction, not inside it.
   const htmlHash = action === "profile.htmlScripts" && b.allow === true && !withinTransaction ? await htmlScriptsHash(user, b) : undefined;
+  // An imported text is converted before the transaction (#383): a long
+  // one in a worker thread, and the database is not held meanwhile.
+  const preImported = action === "page.import" && !withinTransaction ? await pageImportConversion(user, b) : undefined;
   const pid = () => uuid.parse(b.pageId);
   const wid = () => uuid.parse(b.workspaceId);
   const write = async () => {
@@ -1558,6 +1563,7 @@ async function runCommand(
         )
           throw new HttpError(403, "Kein Zugriff");
         const content = z.string().max(2_000_000).parse(b.content);
+        const title = str.parse(b.title);
         // Markdown: tags and properties of the frontmatter (#70); a
         // frontmatter with nothing else is not repeated in the text.
         const front = b.format === "markdown" ? splitFrontmatter(content) : null;
@@ -1568,13 +1574,13 @@ async function runCommand(
           !!front &&
           Object.keys(front.data).length > 0 &&
           Object.keys(front.data).every((key) => frontMeta!.consumed.includes(key) || ["aliases", "alias"].includes(key.trim().toLowerCase()));
-        const html =
-          b.format === "html"
-            ? (noteDangerousHtml(content, { actorId: user.id, detail: "page import" }), cleanHtml(content))
-            : b.format === "markdown"
-              ? markdownHtml(frontTaken ? front!.body : content)
-              : `<p>${escaped(content).replaceAll("\n", "</p><p>")}</p>`;
-        const np = await createPage(wid(), sid, user.id, str.parse(b.title));
+        if (b.format === "html") noteDangerousHtml(content, { actorId: user.id, detail: "page import" });
+        // Converted before the page is made (a text beyond the limits of
+        // lib/document-limits.ts leaves nothing behind), a long one in a
+        // worker thread.
+        const text = b.format === "markdown" && frontTaken ? front!.body : content;
+        const converted = preImported?.text === text ? preImported.converted : importedDocument(pageImportFormat(b.format), text);
+        const np = await createPage(wid(), sid, user.id, title);
         if (front && frontMeta) {
           await applyPortableMeta(user, { id: np, workspace_id: wid(), space_id: sid }, frontMeta.meta, { createDefinitions: await canManageScope(user, wid(), sid) });
           const aliases = frontmatterAliases(front.data);
@@ -1582,8 +1588,8 @@ async function runCommand(
         }
         await run(
           "UPDATE documents SET html=?,state=? WHERE page_id=?",
-          html,
-          htmlState(html),
+          converted.html,
+          converted.state,
           np,
         );
         // Tasks in the imported text appear under "Meine Aufgaben".
@@ -1699,6 +1705,7 @@ async function runCommand(
             const doc = z
               .object({ html: z.string().max(2_000_000) })
               .parse(p.data);
+            assertDocumentFits(doc.html);
             const html = rewriteHtml(doc.html);
             await run(
               "UPDATE documents SET html=?,state=? WHERE page_id=?",
@@ -4979,6 +4986,21 @@ async function runCommand(
       console.error("Nachlauf eines Befehls fehlgeschlagen", error);
     }
   return result;
+}
+// page.import: the text's format, and its conversion ahead of the
+// transaction – of the text the command will most likely take (the
+// Markdown without its frontmatter when it has one; the command converts
+// again in the rare case it keeps the frontmatter as text).
+function pageImportFormat(format: unknown): ImportFormat {
+  return format === "html" ? "html" : format === "markdown" ? "markdown" : "text";
+}
+async function pageImportConversion(user: Identity, b: Record<string, unknown>) {
+  await requireMember(user, uuid.parse(b.workspaceId), "editor");
+  const content = z.string().max(2_000_000).parse(b.content);
+  str.parse(b.title);
+  const front = b.format === "markdown" ? splitFrontmatter(content) : null;
+  const text = front && Object.keys(front.data).length > 0 ? front.body : content;
+  return { text, converted: await importDocument(pageImportFormat(b.format), text, { owner: user.id }) };
 }
 // One emoji (with modifiers and joiners), nothing else.
 const reactionEmoji = z

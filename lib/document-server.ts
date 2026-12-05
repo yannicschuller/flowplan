@@ -1,4 +1,5 @@
 import { Window } from "happy-dom";
+import * as HappyDom from "happy-dom/lib/PropertySymbol.js";
 import { DOMParser as SchemaParser, DOMSerializer, Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { embedHosts, embedProvider } from "./embed-providers";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
@@ -392,24 +393,90 @@ function serverDom() {
   };
   return shared;
 }
+// happy-dom finds a node's siblings and removes a child by searching the
+// parent's list of children (indexOf), so walking a long list with
+// nextSibling – as ProseMirror's parser does – or taking it apart child by
+// child costs the square of its length: 60,000 paragraphs held the one
+// event loop for half a minute. The children of a long list get their
+// position remembered and their siblings answered from it (checked on every
+// call, so a parse rule that moves nodes still gets the right answer);
+// shorter lists keep happy-dom's own lookup.
+type DomNode = Record<PropertyKey, unknown>;
+const LONG_CHILD_LIST = 64;
+const SIBLING_INDEX = Symbol("siblingIndex");
+function siblingOf(node: DomNode, offset: 1 | -1) {
+  const parent = node[HappyDom.parentNode] as DomNode | null;
+  const list = parent?.[HappyDom.nodeArray] as DomNode[] | undefined;
+  if (!list) return null;
+  const self = (node[HappyDom.proxy] as DomNode | undefined) || node;
+  let index = node[SIBLING_INDEX] as number;
+  if (list[index] !== self) {
+    for (let i = 0; i < list.length; i++) list[i][SIBLING_INDEX] = i;
+    index = list.indexOf(self);
+    if (index < 0) return null;
+  }
+  return list[index + offset] ?? null;
+}
+const fastSiblings: PropertyDescriptorMap = {
+  nextSibling: {
+    configurable: true,
+    get(this: DomNode) {
+      return siblingOf(this, 1);
+    },
+  },
+  previousSibling: {
+    configurable: true,
+    get(this: DomNode) {
+      return siblingOf(this, -1);
+    },
+  },
+};
+// Whether this happy-dom keeps children as we expect (its internals); if
+// not, everything falls back to its public API.
+function happyDomInternals(node: DomNode) {
+  return Array.isArray(node[HappyDom.nodeArray]) && typeof node[HappyDom.destroy] === "function";
+}
+function indexLongChildLists(root: DomNode) {
+  const stack = [root];
+  while (stack.length) {
+    const list = stack.pop()![HappyDom.nodeArray] as DomNode[];
+    const long = list.length > LONG_CHILD_LIST;
+    for (let i = 0; i < list.length; i++) {
+      const child = list[i];
+      if (long) {
+        child[SIBLING_INDEX] = i;
+        Object.defineProperties(child, fastSiblings);
+      }
+      if ((child[HappyDom.nodeArray] as DomNode[]).length) stack.push(child);
+    }
+  }
+}
 // What @tiptap/html/server's generateJSON(html, documentExtensions) gives.
 // The parsed nodes are taken apart afterwards: happy-dom keeps query results
 // (querySelector, as parse rules of figures and details use it) in WeakRefs,
 // and V8 keeps every WeakRef's target until the running task ends – in a
-// synchronous import that would again be every page's whole DOM.
+// synchronous import that would again be every page's whole DOM. happy-dom's
+// own teardown (the one its window runs when it closes) unlinks every node
+// in one pass; removing the children one by one would again search the
+// parent's list for each.
 export function htmlJson(html: string): Record<string, unknown> {
   const { window, schema } = serverDom();
   const body = window.document.createElement("body");
   body.innerHTML = html;
+  const internals = happyDomInternals(body as unknown as DomNode);
   try {
+    if (internals) indexLongChildLists(body as unknown as DomNode);
     return SchemaParser.fromSchema(schema).parse(body as unknown as globalThis.Node).toJSON();
   } finally {
-    const stack: { lastChild: unknown; removeChild: (child: never) => unknown }[] = [body];
-    while (stack.length) {
-      const node = stack.pop()!;
-      for (let child = node.lastChild; child; child = node.lastChild) {
-        node.removeChild(child as never);
-        stack.push(child as (typeof stack)[number]);
+    if (internals) (body as unknown as { [HappyDom.destroy]: () => void })[HappyDom.destroy]();
+    else {
+      const stack: { lastChild: unknown; removeChild: (child: never) => unknown }[] = [body];
+      while (stack.length) {
+        const node = stack.pop()!;
+        for (let child = node.lastChild; child; child = node.lastChild) {
+          node.removeChild(child as never);
+          stack.push(child as (typeof stack)[number]);
+        }
       }
     }
   }

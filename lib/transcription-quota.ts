@@ -93,11 +93,20 @@ export type TranscriptionQuotaView = Awaited<ReturnType<typeof transcriptionQuot
 const minutesText = (seconds: number) => String(Math.max(0, Math.floor(seconds / 60)));
 export const QUOTA_USED_UP = "Deine Transkriptionsminuten für diesen Monat sind aufgebraucht.";
 
-// Refuses a recording longer than the person may record (413).
-export async function assertRecordingLength(user: QuotaUser, seconds: number) {
+// A file whose length cannot be read is taken to be as long as its bytes
+// can hold (lib/audio-split.ts audioLengthBound): the refusals say so, and
+// what helps.
+const UNKNOWN_LENGTH = "Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen";
+const CONVERT = "Wandle sie in WebM, Ogg, MP3, M4A oder WAV um oder kürze sie.";
+
+// Refuses a recording longer than the person may record (413). `bound`:
+// `seconds` is only the most the file can hold.
+export async function assertRecordingLength(user: QuotaUser, seconds: number, bound = false) {
   const { recordingMaxMinutes } = await transcriptionLimits(user);
   // A second of slack for rounding of the recorder's clock.
-  if (seconds > recordingMaxMinutes * 60 + 1) throw new HttpError(413, `Die Aufnahme ist zu lang: höchstens ${recordingMaxMinutes} Minuten je Aufnahme.`);
+  if (seconds <= recordingMaxMinutes * 60 + 1) return;
+  if (bound) throw new HttpError(413, `${UNKNOWN_LENGTH} und könnte länger sein als die erlaubten ${recordingMaxMinutes} Minuten je Aufnahme. ${CONVERT}`);
+  throw new HttpError(413, `Die Aufnahme ist zu lang: höchstens ${recordingMaxMinutes} Minuten je Aufnahme.`);
 }
 
 // Refuses (429) before a recording is uploaded when nothing is left this month.
@@ -107,8 +116,9 @@ export async function assertMinutesLeft(user: QuotaUser, now = Date.now()) {
 }
 
 // Reserves `seconds` of the person's month, or refuses (429) when they are
-// not left. `ttlMs`: how long the request may take at most.
-export async function reserveTranscription(user: QuotaUser, seconds: number, ttlMs: number, now = Date.now()): Promise<TranscriptionReservation> {
+// not left. `ttlMs`: how long the request may take at most. `bound`:
+// `seconds` is only the most the file can hold.
+export async function reserveTranscription(user: QuotaUser, seconds: number, ttlMs: number, now = Date.now(), bound = false): Promise<TranscriptionReservation> {
   const want = Math.max(0, Math.ceil(seconds));
   const { minutes } = await transcriptionLimits(user);
   return await transaction(async () => {
@@ -121,7 +131,9 @@ export async function reserveTranscription(user: QuotaUser, seconds: number, ttl
       if (used + want > limit)
         throw new HttpError(
           429,
-          `Deine Transkriptionsminuten reichen für diese Aufnahme nicht (noch ${minutesText(limit - used)} von ${minutes} Minuten in diesem Monat, benötigt ${Math.ceil(want / 60)}).`,
+          bound
+            ? `${UNKNOWN_LENGTH}; sie könnte bis zu ${Math.ceil(want / 60)} Minuten lang sein, dir bleiben noch ${minutesText(limit - used)} von ${minutes} Minuten in diesem Monat. ${CONVERT}`
+            : `Deine Transkriptionsminuten reichen für diese Aufnahme nicht (noch ${minutesText(limit - used)} von ${minutes} Minuten in diesem Monat, benötigt ${Math.ceil(want / 60)}).`,
         );
     }
     const reservation = { id: randomUUID(), userId: user.id, month: usageMonth(now), seconds: want };

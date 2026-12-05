@@ -94,6 +94,27 @@ test("the proxy: no session on the public host, redirects both ways", async () =
   assert.equal(forged.headers.get(`x-middleware-request-${pages.PUBLIC_HOST_HEADER}`), null);
 });
 
+test("requests with a body (not seen by the proxy): on the public host every other API answers 404", async () => {
+  const route = await import("../app/api/[...path]/route");
+  const post = (host: string, path: string) => {
+    const body = JSON.stringify({ x: 1 });
+    const request = new NextRequest(`https://${host}/api/${path}`, {
+      method: "POST",
+      headers: { host, origin: `https://${host}`, "content-type": "application/json", "content-length": String(body.length), cookie: "flowplan_session=abc" },
+      body,
+    });
+    return route.POST(request, { params: Promise.resolve({ path: path.split("/") }) });
+  };
+  // The separately handled APIs too: sign-in, uploads, MCP, files, SCIM, commands.
+  for (const path of ["auth/login", "uploads", "uploads/x/part", "mcp", `files/${T}`, `files/${T}/office`, "scim/v2/Users", "command", "transcribe", "import/zip"]) {
+    const res = await post("share.example.org", path);
+    assert.equal(res.status, 404, path);
+    assert.equal(await res.text(), "Not found");
+  }
+  // The public APIs reach their handlers.
+  assert.notEqual((await post("share.example.org", "report")).status, 404);
+});
+
 test("the origin check: the public host sends only to the public APIs", async () => {
   const from = (origin: string, path: string) =>
     checkOrigin(new Request(`https://app.example.org${path}`, { method: "POST", headers: { origin } })).then(

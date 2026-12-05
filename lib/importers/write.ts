@@ -21,6 +21,8 @@ import { boardState, storeBoardImages } from "../whiteboard-import-server";
 import { writeWhiteboard } from "../whiteboard";
 import { importNotebook } from "../notebook";
 import { cleanHtml, cleanHtmlState, htmlState } from "../document-server";
+import { DOCUMENT_TOO_LARGE, MAX_DOCUMENT_HTML, assertDocumentFits, documentFits, importedDocumentTooLarge } from "../document-limits";
+import { preparedDocumentState } from "../document-import";
 import { withToggleIds } from "../block-ids";
 import { enforceQuota } from "../instance-ops";
 import { enforceUserStorage } from "../user-limits";
@@ -122,6 +124,45 @@ function referencedFiles(tree: ImportTree, mode: ImportMode = "pages") {
 // The files only templates refer to (#116): stored with the template, not
 // as uploads of a page.
 const templateHtml = (template: ImportTemplate) => [template.html, ...(template.database?.rows.map((r) => r.html) || [])];
+// Every document of the import within the limits of lib/document-limits.ts
+// before anything is prepared or written: a note of 50,000 paragraphs, or
+// an embed repeated as often, held the whole instance for minutes. One
+// pass over each text.
+function assertDocumentsFit(tree: ImportTree) {
+  for (const page of tree.pages) {
+    if (page.html && !documentFits(page.html)) throw new HttpError(413, importedDocumentTooLarge(page.title));
+    for (const row of page.database?.rows || []) if (row.html && !documentFits(row.html)) throw new HttpError(413, importedDocumentTooLarge(String(row.cells.title ?? page.title)));
+  }
+  for (const template of tree.templates || [])
+    for (const html of templateHtml(template)) if (html && !documentFits(html)) throw new HttpError(413, importedDocumentTooLarge(template.name));
+}
+// Whether the place `offset` of `html` lies inside a paragraph (a <p> open
+// before it): the replacements call it with growing offsets on the same
+// text, so the text is read once, not again before every embed.
+function paragraphTracker() {
+  const tag = /<p[ >]|<\/p>/g;
+  let source = "",
+    last = 0,
+    open = -1,
+    close = -1,
+    // The next tag not yet passed (null: none left).
+    next: RegExpExecArray | null = null;
+  return (html: string, offset: number) => {
+    if (html !== source || offset < last) {
+      source = html;
+      open = close = -1;
+      tag.lastIndex = 0;
+      next = tag.exec(html);
+    }
+    last = offset;
+    while (next && next.index + next[0].length <= offset) {
+      if (next[0] === "</p>") close = next.index;
+      else open = next.index;
+      next = tag.exec(html);
+    }
+    return open > close;
+  };
+}
 function templateFiles(tree: ImportTree, used: Map<string, string>) {
   const keys = new Set<string>();
   for (const template of tree.templates || [])
@@ -247,8 +288,10 @@ const isDocument = (page: ImportPage) =>
 const PUBLISH_AT_ONCE = 8;
 // Rows of `files` per INSERT.
 const FILE_ROWS = 100;
-// Documents prepared between two turns of the event loop.
+// Documents prepared between two turns of the event loop – or fewer, once
+// their HTML adds up to this many characters.
 const PREPARE_TURN = 10;
+const PREPARE_TURN_CHARS = 200_000;
 
 export async function writeImport(
   user: Identity,
@@ -264,6 +307,7 @@ export async function writeImport(
     throw new HttpError(413, mode === "database" ? tooManyRecords(preview.pages) : tooManyPages(pagesFor(tree, mode).length));
   await enforceQuota(workspaceId, preview.bytes);
   await enforceUserStorage(user, preview.bytes);
+  assertDocumentsFit(tree);
   const used = referencedFiles(tree, mode);
   const pagesOf = pagesFor(tree, mode);
   const byKey = new Map(pagesOf.map((p) => [p.key, p]));
@@ -337,13 +381,19 @@ export async function writeImport(
   // The placeholders of the import as links, images and attachments.
   // Embedded databases and whiteboards name their page by id.
   // Toggles get a block id of their own (lib/block-ids.ts, #230).
-  const resolveLinks = (html: string, files = fileUrls) =>
-    withToggleIds(html)
+  const resolveLinks = (html: string, files = fileUrls) => {
+    // The copies of synced blocks count towards the document's limit.
+    let copied = html.length;
+    const inParagraph = paragraphTracker();
+    return withToggleIds(html)
       // Synced blocks of the import (#807): the block names the page made
       // for its content, or – not made – a copy of the content stands there.
-      .replace(/<div data-synced-block="fp-import:\/\/page\/([^"]*)"><\/div>/g, (_, key: string) =>
-        pageIds.has(decodeKey(key)) ? `<div data-synced-block="${pageIds.get(decodeKey(key))}"></div>` : sources.get(decodeKey(key))?.html || "",
-      )
+      .replace(/<div data-synced-block="fp-import:\/\/page\/([^"]*)"><\/div>/g, (_, key: string) => {
+        if (pageIds.has(decodeKey(key))) return `<div data-synced-block="${pageIds.get(decodeKey(key))}"></div>`;
+        const copy = sources.get(decodeKey(key))?.html || "";
+        if ((copied += copy.length) > MAX_DOCUMENT_HTML) throw new HttpError(413, DOCUMENT_TOO_LARGE);
+        return copy;
+      })
       // Live embeds of imported pages and sections (#809, the Obsidian
       // import): the page by id, the heading by the block id it got here.
       // A page this import did not make as a page (a record) is a link.
@@ -381,9 +431,7 @@ export async function writeImport(
           if (open && close) return block;
           if (open) return `${block}<p>`;
           // Inside a paragraph: closed before the block, opened again after it.
-          const before = html.slice(Math.max(0, offset - 100_000), offset);
-          const inParagraph = Math.max(before.lastIndexOf("<p>"), before.lastIndexOf("<p ")) > before.lastIndexOf("</p>");
-          return inParagraph ? `</p>${block}${close ? "" : "<p>"}` : `${block}${close || ""}`;
+          return inParagraph(html, offset) ? `</p>${block}${close ? "" : "<p>"}` : `${block}${close || ""}`;
         },
       )
       // Images of files that are no pictures become links.
@@ -410,12 +458,20 @@ export async function writeImport(
         if (blockId) target += `&block=${blockId}`;
         return target ? `${name}="${esc(target)}"` : "";
       });
-  const resolveHtml = (html: string, files = fileUrls) => cleanHtml(resolveLinks(html, files));
+  };
+  // Resolved and cleaned – and still within the limits (embeds become
+  // blocks of their own, synced blocks copies).
+  const fitting = (html: string, message?: string) => {
+    assertDocumentFits(html, message);
+    return html;
+  };
+  const resolveHtml = (html: string, files = fileUrls) => fitting(cleanHtml(fitting(resolveLinks(html, files))));
   // A document's HTML as it is stored: a link to where it came from above
   // its content, cleaned once.
   const documentBody = (page: ImportPage) => {
     const source = page.url && /^https?:\/\//i.test(page.url) ? `<p><a href="${esc(page.url)}">${esc(page.url)}</a></p>` : "";
-    return cleanHtml(source + resolveLinks(prepared(page.key).html));
+    const tooLarge = importedDocumentTooLarge(page.title);
+    return fitting(cleanHtml(fitting(source + resolveLinks(prepared(page.key).html), tooLarge)), tooLarge);
   };
   // The documents prepared before the writing (early), by page key.
   const ready = new Map<string, { body: string; state: Uint8Array }>();
@@ -428,13 +484,18 @@ export async function writeImport(
       // only once, when it is written below (#673).
       fileUrls.set(key, { url: `/api/files/${id()}`, name: sanitizeFileName(file.name, "datei"), mime: verifiedMime(file.mime, importFileHead(file)) });
     }
-    let done = 0;
+    let done = 0,
+      since = 0;
     for (const { page } of documents) {
       const body = documentBody(page);
-      ready.set(page.key, { body, state: cleanHtmlState(body) });
-      // Every few pages a turn of the event loop: other requests and the
-      // poll of the page that waits are answered meanwhile.
-      if (++done % PREPARE_TURN === 0 || done === documents.length) {
+      // The editor state in a worker thread when one is free (#383).
+      ready.set(page.key, { body, state: await preparedDocumentState(body) });
+      // Every few pages (or after a large one) a turn of the event loop:
+      // other requests and the poll of the page that waits are answered
+      // meanwhile.
+      since += body.length;
+      if (++done % PREPARE_TURN === 0 || done === documents.length || since >= PREPARE_TURN_CHARS) {
+        since = 0;
         await progress("prepare", done, documents.length);
         await new Promise((resolve) => setImmediate(resolve));
       }

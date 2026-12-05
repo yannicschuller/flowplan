@@ -1244,6 +1244,9 @@ const exact: Record<string, string> = {
   "Die XML-Datei ist unvollständig.": "The XML file is incomplete.",
   "Die XML-Datei ist fehlerhaft.": "The XML file is malformed.",
   "Die Datei enthält zu viele Elemente.": "The file contains too many elements.",
+  // Imported documents beyond the limits (lib/document-limits.ts).
+  "Das Dokument ist zu umfangreich für eine Seite (höchstens 50.000 Absätze, Listeneinträge, Links und andere Elemente und 4 MB). Teile es auf mehrere Seiten auf.":
+    "The document is too large for one page (at most 50,000 paragraphs, list items, links and other elements, and 4 MB). Split it into several pages.",
   "Die XML-Datei ist zu tief verschachtelt.": "The XML file is nested too deeply.",
   "Komprimierte Diagramme werden hier nicht unterstützt.": "Compressed diagrams are not supported here.",
   "Das entpackte Diagramm ist zu groß.": "The unpacked diagram is too large.",
@@ -2082,6 +2085,15 @@ const patterns: [RegExp, string][] = [
     "The file is too large: you can upload files up to $1 MB. You can raise the limit in the administration under “Limits & retention” (Largest upload).",
   ],
   [/^Die Aufnahme ist zu lang: höchstens (\d+) Minuten je Aufnahme\.$/, "The recording is too long: at most $1 minutes per recording."],
+  // A recording whose length the file does not tell (#817, lib/transcription-quota.ts).
+  [
+    /^Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen und könnte länger sein als die erlaubten (\d+) Minuten je Aufnahme\. Wandle sie in WebM, Ogg, MP3, M4A oder WAV um oder kürze sie\.$/,
+    "The length of this recording cannot be read from the file, and it could be longer than the $1 minutes allowed per recording. Convert it to WebM, Ogg, MP3, M4A or WAV, or shorten it.",
+  ],
+  [
+    /^Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen; sie könnte bis zu (\d+) Minuten lang sein, dir bleiben noch (\d+) von (\d+) Minuten in diesem Monat\. Wandle sie in WebM, Ogg, MP3, M4A oder WAV um oder kürze sie\.$/,
+    "The length of this recording cannot be read from the file; it could be up to $1 minutes long, and you have $2 of $3 minutes left this month. Convert it to WebM, Ogg, MP3, M4A or WAV, or shorten it.",
+  ],
   [
     /^Deine Transkriptionsminuten reichen für diese Aufnahme nicht \(noch (\d+) von (\d+) Minuten in diesem Monat, benötigt (\d+)\)\.$/,
     "Your transcription minutes are not enough for this recording ($1 of $2 minutes left this month, $3 needed).",
@@ -2179,6 +2191,10 @@ const patterns: [RegExp, string][] = [
   [/^Der Git-Anbieter antwortet mit HTTP (\d+)\.$/, "The Git provider answers with HTTP $1."],
   [/^Das Manifest ist ungültig: (.+)$/, "The manifest is invalid: $1"],
   // Import previews (lib/importers).
+  [
+    /^„(.+)“ ist zu umfangreich für eine Seite \(höchstens 50\.000 Absätze, Listeneinträge, Links und andere Elemente und 4 MB\)\. Teile die Datei auf und importiere sie erneut\.$/s,
+    "“$1” is too large for one page (at most 50,000 paragraphs, list items, links and other elements, and 4 MB). Split the file and import it again.",
+  ],
   [/^Das Buch „(.+)“ steht in mehreren Regalen und wird nur einmal unter „(.+)“ importiert\.$/, "The book “$1” is on several shelves and is imported once, below “$2”."],
   [/^Die Datei ergibt (\d+) Seiten; erlaubt sind höchstens (\d+) je Import \(FLOWPLAN_IMPORT_MAX_DOCS\)\.$/, "The file makes $1 pages; at most $2 are allowed per import (FLOWPLAN_IMPORT_MAX_DOCS)."],
   [/^Die Datei ergibt (\d+) Einträge; erlaubt sind höchstens (\d+) je Import \(FLOWPLAN_IMPORT_MAX_DOCS\)\.$/, "The file makes $1 records; at most $2 are allowed per import (FLOWPLAN_IMPORT_MAX_DOCS)."],
