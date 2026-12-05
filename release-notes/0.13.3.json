@@ -3,6 +3,10 @@
     {
       "de": "Sicherheitsupdate: Die Grenze für unfertige große Uploads gilt auch bei vielen gleichzeitigen Starts, unfertige Uploads zählen zu deinem Speicher, und der Web-Clipper meldet „schon vorhanden“ nur für Einträge und Lesezeichen, die du sehen darfst. Update empfohlen.",
       "en": "Security update: the limit on unfinished large uploads also holds when many start at once, unfinished uploads count towards your storage, and the web clipper only reports “already there” for records and bookmarks you may see. Updating is recommended."
+    },
+    {
+      "de": "Sicherheitsupdate: Lernansichten mit Filtern behandeln Eigenschaften, die du nicht lesen darfst, wie die normale Datenbankansicht als leer, und neue Filter auf solche Eigenschaften werden nicht gespeichert. Update empfohlen.",
+      "en": "Security update: flashcard views with filters treat properties you may not read as empty, like the regular database view, and new filters on such properties are not saved. Updating is recommended."
     }
   ],
   "improvements": [

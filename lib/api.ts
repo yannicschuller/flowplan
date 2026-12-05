@@ -169,6 +169,7 @@ import {
 import {
   assertFieldsWritable,
   hasFieldAccess,
+  hiddenFieldsFor,
   mergeHiddenFields,
   publicHiddenFieldIds,
   readOnlyFieldIds,
@@ -3099,13 +3100,33 @@ async function runCommand(
           deletedFields = new Set(
             d.fields.filter((f) => !currentFields.has(f.id)).map((f) => f.id),
           );
-        const cleanFilter = (f: Filter) => {
+        // Conditions on properties hidden from this person: the ones a view
+        // already had stay (they are its owner's), new ones are left out –
+        // the person cannot see what they would select, and every read
+        // treats those properties as empty for them (lib/field-access.ts).
+        const hiddenProps = await hiddenFieldsFor(user, await write(), d.fields);
+        const conditionKey = (f: Filter) =>
+          JSON.stringify([f.field, f.op, f.value, f.timeZone ?? null, f.days ?? null, f.values ?? null, f.to ?? null]);
+        const keptHidden = new Map<string, Set<string>>();
+        if (hiddenProps.size)
+          for (const old of d.views) {
+            const keys = new Set<string>();
+            const collect = (f: Filter) => {
+              if (hiddenProps.has(f.field)) keys.add(conditionKey(f));
+              return f;
+            };
+            (old.filters || []).forEach(collect);
+            if (old.filterGroup) transformFilterGroup(old.filterGroup, collect);
+            keptHidden.set(old.id, keys);
+          }
+        const cleanFilter = (viewId: string) => (f: Filter) => {
           if (deletedFields.has(f.field)) return null;
           if (!currentFields.has(f.field))
             throw new HttpError(
               400,
               "Filter verweist auf eine unbekannte Eigenschaft.",
             );
+          if (hiddenProps.has(f.field) && !keptHidden.get(viewId)?.has(conditionKey(f))) return null;
           return f;
         };
         const views = z
@@ -3115,7 +3136,7 @@ async function runCommand(
           .parse(b.views)
           .map((v) => ({
             ...v,
-            filters: v.filters.flatMap((f) => (cleanFilter(f) ? [f] : [])),
+            filters: v.filters.flatMap((f) => (cleanFilter(v.id)(f) ? [f] : [])),
             sorts: v.sorts.filter((s) => !deletedFields.has(s.field)),
             ...(v.groupLevels
               ? {
@@ -3126,7 +3147,7 @@ async function runCommand(
               : {}),
             ...(v.filterGroup
               ? {
-                  filterGroup: transformFilterGroup(v.filterGroup, cleanFilter),
+                  filterGroup: transformFilterGroup(v.filterGroup, cleanFilter(v.id)),
                 }
               : {}),
           }));
