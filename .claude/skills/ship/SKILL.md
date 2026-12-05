@@ -17,7 +17,7 @@ Tool noise is never committed: restore `next-env.d.ts` and a reformatted `tsconf
 
 | Repo | Checks |
 |---|---|
-| `flowplan` | `npx tsc --noEmit -p .`, `npm test`, relevant `npx playwright test …` for UI changes (dev server: `FLOWPLAN_DATA_DIR=<scratch> APP_URL=http://127.0.0.1:<port> npx next dev --hostname 127.0.0.1 -p <port>`; Chromium `/opt/pw-browsers/chromium`) |
+| `flowplan` | `npm run check:fast` first (under a minute: gallery coverage, French style, CSS tokens, release notes, i18n, help docs against the local flowplan-docs), then `npx tsc --noEmit -p .`, `npm test`, relevant `npx playwright test …` for UI changes (dev server: `FLOWPLAN_DATA_DIR=<scratch> APP_URL=http://127.0.0.1:<port> npx next dev --hostname 127.0.0.1 -p <port>`; Chromium `/opt/pw-browsers/chromium`) |
 | `flowplan-docs` | `npm test`; docs changed → run `npm run help-docs` in `flowplan` and commit `lib/ai/help-docs.json` there too |
 | `flowplan-admin` | `npm test`, `npm run -s lint` (biome; `npx biome check --write` formats), `npx tsc --noEmit -p .` |
 | `flowplan-app` | `npm test` (imports without `.ts`) |

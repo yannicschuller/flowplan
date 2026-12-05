@@ -13,6 +13,7 @@ import { pipeline } from "node:stream/promises";
 import { crc32, deflateRawSync } from "node:zlib";
 import { ZipFile } from "yazl";
 import type { Identity } from "../lib/types";
+import { liveMemory } from "./helpers/live-memory";
 
 const dataDir = mkdtempSync(join(tmpdir(), "flowplan-zip-disk-"));
 process.env.FLOWPLAN_DATA_DIR = dataDir;
@@ -190,13 +191,13 @@ test("a vault ZIP larger than 100 MB imports from disk with flat memory", async 
   zip.end();
   await written;
   assert.ok(statSync(path).size > ARCHIVE_LIMIT, "larger than the in-memory limit");
-  const used = () => {
-    const m = process.memoryUsage();
-    return m.heapUsed + m.arrayBuffers;
-  };
-  const base = used();
+  // What the import holds alive, not garbage the collector has yet to take
+  // (tests/helpers/live-memory.ts): read without collecting, the figure
+  // reached the limit on the PostgreSQL runners (97-99 MB, mostly 1 MB
+  // chunks read and dropped), while an import that held the ZIP holds its
+  // 144 MB live.
+  const memory = liveMemory();
   let peak = 0;
-  const sampler = setInterval(() => (peak = Math.max(peak, used() - base)), 5);
   try {
     const preview = await importFromSource(owner, wid, space, { name: "Großer Tresor.zip", path }, { dryRun: true });
     assert.equal(preview.files, count);
@@ -204,10 +205,9 @@ test("a vault ZIP larger than 100 MB imports from disk with flat memory", async 
     const result = await importFromSource(owner, wid, space, { name: "Großer Tresor.zip", path });
     assert.equal(result.files, count);
   } finally {
-    clearInterval(sampler);
+    peak = memory.stop();
     delete process.env.FLOWPLAN_WORKERS;
   }
-  peak = Math.max(peak, used() - base);
   const stored = await all<{ id: string; size: number; mime: string }>("SELECT f.id,f.size,f.mime FROM files f JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=? AND f.name LIKE 'Dokument %.pdf'", wid);
   assert.equal(stored.length, count);
   assert.ok(stored.every((f) => f.size === each && f.mime === "application/pdf"));
@@ -217,6 +217,7 @@ test("a vault ZIP larger than 100 MB imports from disk with flat memory", async 
   assert.equal(createHash("sha256").update(readFileSync(join(uploadsDir(), seven.id))).digest("hex"), expected.digest("hex"));
   // The ZIP is 144 MB; what the import held at any time stays far below.
   assert.ok(peak < 96 * 1024 * 1024, `memory grew by ${Math.round(peak / 1024 / 1024)} MB`);
+  console.log(`# vault ZIP: ${Math.round(statSync(path).size / 1024 / 1024)} MB imported, live memory grew by at most ${Math.round(peak / 1024 / 1024)} MB`);
   // The stored attachments are this test's: gone with its data folder.
   for (const f of stored) rmSync(join(uploadsDir(), f.id), { force: true });
   rmSync(path, { force: true });

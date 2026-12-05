@@ -73,16 +73,22 @@ type Frame = {
   rows: { key: string; y: number; x: number; transform: string; scale: string; translate: string; pressing: string[]; lines: string[] }[];
 };
 
-// Every frame: each sidebar row's box, its transforms, which of its
-// elements are pressed, and whether it has drop line boxes.
-function record(page: Page) {
-  return page.evaluate(() => {
+// Every frame: the box of each sidebar row of this test (its pages and the
+// favourite – the shared demo workspace holds the rows of other specs too,
+// and reading all of them every frame took most of the test's minute), its
+// transforms, which of its elements are pressed, and whether it has drop
+// line boxes.
+function record(page: Page, titles: string[]) {
+  return page.evaluate((titles) => {
     const frames: Frame[] = [];
     (window as unknown as { __frames: Frame[] }).__frames = frames;
     const t0 = performance.now();
     const snap = () => {
       const drawer = document.querySelector(".app-shell > .sidebar")!;
-      const rows = [...document.querySelectorAll<HTMLElement>(".sidebar .page-nav, .sidebar .favorite-nav")].map((el, i) => {
+      const ours = [...document.querySelectorAll<HTMLElement>(".sidebar .page-nav, .sidebar .favorite-nav")].filter((el) =>
+        titles.some((title) => (el.textContent ?? "").includes(title)),
+      );
+      const rows = ours.map((el, i) => {
         const r = el.getBoundingClientRect();
         const style = getComputedStyle(el);
         const pressing = [el, ...el.querySelectorAll("*")]
@@ -107,7 +113,7 @@ function record(page: Page) {
       if (performance.now() - t0 < 1200) requestAnimationFrame(snap);
     };
     requestAnimationFrame(snap);
-  });
+  }, titles);
 }
 const frames = (page: Page) => page.evaluate(() => (window as unknown as { __frames: Frame[] }).__frames.slice());
 
@@ -116,14 +122,14 @@ const touch = (cdp: CDPSession, type: "touchStart" | "touchEnd", at?: { x: numbe
 
 // Holds a finger on `target` (long enough for the press to show), checks
 // it is dimmed without a transition, lets go, and checks every frame.
-async function tapAndCheck(page: Page, target: Locator, pressedClass: string) {
+async function tapAndCheck(page: Page, target: Locator, pressedClass: string, titles: string[]) {
   await expect(target).toBeVisible();
   // The demo workspace is shared by the specs: the row may lie further down.
   await target.scrollIntoViewIfNeeded();
   await page.waitForTimeout(200);
   const box = (await target.boundingBox())!;
   const at = { x: box.x + Math.min(80, box.width / 2), y: box.y + box.height / 2 };
-  await record(page);
+  await record(page, titles);
   await page.waitForTimeout(50);
   const cdp = await page.context().newCDPSession(page);
   // The finger rests just past the press delay (PRESS_DELAY_MS, 60 ms) and
@@ -153,24 +159,34 @@ async function tapAndCheck(page: Page, target: Locator, pressedClass: string) {
   const all = await frames(page);
   expect(all.length).toBeGreaterThan(10);
   const [first] = all;
+  // The test's own rows (four pages, the favourite) are all there.
+  expect(first.rows.length).toBeGreaterThanOrEqual(titles.length);
+  // Collected over every frame and row, checked once: an expect() per value
+  // and frame made the test take most of its minute on a busy runner.
+  const violations: string[] = [];
   for (const frame of all) {
     // The drawer slides away after the tap: rows may move sideways with
     // it, all by the same amount – never up or down, and never on their own.
     const dx = frame.drawerX - first.drawerX;
-    expect(frame.rows.map((r) => r.key)).toEqual(first.rows.map((r) => r.key));
+    const keys = frame.rows.map((r) => r.key).join(" / ");
+    if (keys !== first.rows.map((r) => r.key).join(" / ")) violations.push(`${frame.t} ms: rows ${keys}`);
     frame.rows.forEach((row, i) => {
       const was = first.rows[i];
+      if (!was) return;
       const where = `${row.key} at ${frame.t} ms`;
-      expect(row.y, where).toBe(was.y);
-      expect(Math.abs(row.x - was.x - dx), where).toBeLessThan(0.05);
-      expect([row.transform, row.scale, row.translate], where).toEqual(["none", "none", "none"]);
-      expect(row.lines, where).toEqual([]);
+      if (row.y !== was.y) violations.push(`${where}: y ${was.y} -> ${row.y}`);
+      if (!(Math.abs(row.x - was.x - dx) < 0.05)) violations.push(`${where}: x ${was.x} -> ${row.x}, drawer moved ${dx}`);
+      if (row.transform !== "none" || row.scale !== "none" || row.translate !== "none")
+        violations.push(`${where}: transform ${row.transform}, scale ${row.scale}, translate ${row.translate}`);
+      if (row.lines.length) violations.push(`${where}: drop line ${row.lines.join(", ")}`);
     });
     // Only the tapped row reacts.
     const pressed = frame.rows.filter((r) => r.pressing.length);
-    expect(pressed.length, `${frame.t} ms: ${pressed.map((r) => r.key).join(", ")}`).toBeLessThanOrEqual(1);
-    for (const row of pressed) expect(row.pressing.every((p) => p.startsWith(pressedClass)), `${row.key}: ${row.pressing}`).toBe(true);
+    if (pressed.length > 1) violations.push(`${frame.t} ms: pressed ${pressed.map((r) => r.key).join(", ")}`);
+    for (const row of pressed)
+      if (!row.pressing.every((p) => p.startsWith(pressedClass))) violations.push(`${frame.t} ms: ${row.key} pressed as ${row.pressing}`);
   }
+  expect(violations).toEqual([]);
   // And it did react.
   expect(all.some((f) => f.rows.some((r) => r.pressing.length))).toBe(true);
 }
@@ -185,7 +201,7 @@ test("a tap on a sidebar page or favourite: only that row dims, no row moves (#8
   // A page of the tree.
   await openDrawer(page);
   const row = page.locator(`.sidebar .page-nav[data-page-id="${ids[2]}"] .page-nav-title`);
-  await tapAndCheck(page, row, "page-nav-title");
+  await tapAndCheck(page, row, "page-nav-title", titles);
   // The tap opened the page and closed the drawer.
   await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
   await expect(page.locator(`.sidebar .page-nav[data-page-id="${ids[2]}"]`)).toHaveClass(/\bselected\b/);
@@ -197,6 +213,6 @@ test("a tap on a sidebar page or favourite: only that row dims, no row moves (#8
   const favourite = page.locator(".sidebar #favorites-list .favorite-nav", { hasText: titles[0] });
   await expect(favourite).toBeVisible();
   await page.waitForTimeout(300);
-  await tapAndCheck(page, favourite, "favorite-nav");
+  await tapAndCheck(page, favourite, "favorite-nav", titles);
   await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
 });

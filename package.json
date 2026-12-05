@@ -25,6 +25,7 @@
     "build:e2e": "node scripts/build-e2e.mjs",
     "check:standalone": "node scripts/check-standalone.mjs",
     "check:offline": "node scripts/check-offline.mjs",
+    "check:fast": "node scripts/check-fast.mjs",
     "i18n": "node scripts/i18n.mjs",
     "i18n:readme": "node scripts/i18n-readme.mjs",
     "facts": "node --import tsx scripts/facts.mjs",

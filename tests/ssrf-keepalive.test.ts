@@ -38,7 +38,9 @@ test("an untrusted request never reuses a connection a trusted one opened to an 
   try {
     const url = `https://localhost:${(server.address() as { port: number }).port}/`;
     await assert.rejects(safeFetch(url), /Interne/);
-    assert.equal((await safeFetch(url, { allowPrivate: true })).body, "internal");
+    // What is checked is the connection count, not the speed: a busy CI
+    // runner once paused this local TLS exchange past the default 5 s.
+    assert.equal((await safeFetch(url, { allowPrivate: true, timeout: 30_000 })).body, "internal");
     await assert.rejects(safeFetch(url), /Interne/);
     await assert.rejects(safeSend(url, "", {}), /Interne/);
     assert.equal(connections, 1);

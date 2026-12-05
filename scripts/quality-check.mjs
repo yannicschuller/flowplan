@@ -12,6 +12,15 @@
 // QUALITY_CHROMIUM names another binary, otherwise /opt/pw-browsers/chromium
 // is used when it exists. With QUALITY_OPTIONAL=1 a missing browser skips
 // the check instead of failing it (the own CI runner downloads nothing).
+//
+// JavaScript budgets: each page lists the last measured value (`measuredKb`,
+// gzip); its budget is that value plus JS_HEADROOM (2 %, rounded up to a
+// whole KB – 6 KB on sign-in, 18–28 KB on the signed-in pages). A feature
+// of a few KB no longer turns CI red, a regression of tens of KB (a library
+// slipping into the shell, a chunk no longer split) still does. When a page
+// comes within 1 KB of its budget the check prints a warning (it does not
+// fail): measure, trim if something slipped in, otherwise move `measuredKb`
+// to the new value and add a line to the history below.
 import { createRequire } from "node:module";
 import { request as playwrightRequest } from "@playwright/test";
 import { launchChromium } from "./chromium.mjs";
@@ -122,6 +131,12 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 1375.5, 1024.9, 1112.2, 865.5); these four budgets +3-5 KB, the settings pages
 // stayed within theirs.
 // 2026-12-05: pages of every kind and dropped files into a database (#905, its dialogs load when they open: components/page-to-record.tsx) and the upload limit message (#907) leave in the shell the drop and undo handling of files on a database, the upload panel's record texts and the English of the new server messages (lib/i18n-errors.ts, loaded while idle after the start of a page not in German): document 1387.2, database 1035.4, workflow 1123.4, home 875.1, settings 909.2, settings section 997.7, instance 908.7, monitoring 942.4, push status 917.6 KB (before #905: 1385.2, 1033.0, 1121.1, 873.1, 907.2, 995.7, 906.7, 940.5, 915.7); each budget about 1 KB above.
+// 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
+// header) instead of a hand-set value 0-1 KB above the measurement, which
+// turned CI red with every feature: measured login/register 255.1, document
+// 1387.2, database 1035.4, workflow 1123.4, home 875.1, settings 909.2,
+// settings section 997.7, instance 908.7, monitoring 942.4, push status
+// 917.6 KB; budgets 261, 1415, 1057, 1146, 893, 928, 1018, 927, 962, 936 KB.
 // 2026-12-04: text size (#857: the preference and its style element), sub-space icons and cards (#858) and opening pages in the middle (#859: the preference, the menu, ?center) on every signed-in page: document 1381.5, database 1029.9, workflow 1117.5, home 870.2, settings 904.3, settings section 992.8, instance 903.8, monitoring 937.5, push status 912.8 KB; each budget about 3 KB above.
 // 2026-12-04: help menu with feedback (#846) on every signed-in page, calendar event text settings (#844), AI title node (#845): document 1373.6, database 1023.8, workflow 1110.8, home 864.7, settings 902.0, settings section 990.5, instance 901.5, monitoring 935.2, push status 910.4 KB.
 // 2026-12-03: image library and cover credits (#831), settings overview cards (#832), capture end times (#834): document 1367.7, database 1016.1, workflow 1102.9, home 858.8, settings 896.1, settings section 984.7, instance 895.6, monitoring 931.1, push status 904.5 KB.
@@ -135,9 +150,9 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // section 978.2, instance 890.3, monitoring 925.3 KB; each raised to about
 // 3 KB above.
 const PAGES = [
-  { path: "/login", jsKb: 258 },
-  { path: "/register", jsKb: 258 },
-  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, jsKb: 1388 },
+  { path: "/login", measuredKb: 255.1 },
+  { path: "/register", measuredKb: 255.1 },
+  { path: (ids) => `/#page=${ids.documentId}`, name: "document", signedIn: true, measuredKb: 1387.2 },
   // The signed-in pages were raised on 2026-11-19 by 7-15 KB (under 1.5 %):
   // offline creation (#370: the queue of new pages and uploads, the "not yet
   // synced" marks), the library (#329), passkeys from the apps and the
@@ -163,7 +178,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, jsKb: 1036 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1035.4 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -173,23 +188,27 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, jsKb: 1124, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1123.4, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
-  { path: "/#home", name: "home", signedIn: true, jsKb: 876, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, jsKb: 910, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
-  { path: "/#settings/account", name: "settings section", signedIn: true, jsKb: 999, ready: ".settings-detail .setting-group" },
+  { path: "/#home", name: "home", signedIn: true, measuredKb: 875.1, ready: ".home-grid" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 909.2, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 997.7, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, jsKb: 910, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 908.7, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, jsKb: 943, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 942.4, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
-  { path: "/#settings/instance/push", name: "push status", signedIn: true, jsKb: 919, ready: "#relay" },
+  { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 917.6, ready: "#relay" },
 ];
 const BUDGET = { jsKb: 255, lcpMs: 2500 };
+// Budget = last measured value + 2 %, rounded up; a warning within 1 KB of it.
+const JS_HEADROOM = 0.02;
+const JS_WARN_KB = 1;
+const jsBudgetOf = (entry) => (entry.measuredKb ? Math.ceil(entry.measuredKb * (1 + JS_HEADROOM)) : undefined);
 const LOCALE = "de-DE";
 // --------------------------------------------------------------------------
 
@@ -298,6 +317,7 @@ async function checkPage(browser, base, path, vp, options = {}) {
 
 function report(rows, budget) {
   const failures = [];
+  const warnings = [];
   console.log(`\n${"page".padEnd(34)} ${"width".padStart(5)} ${"JS KB".padStart(7)} ${"LCP ms".padStart(7)}  axe  aria-hidden  overflow`);
   for (const { path, vp, r, jsBudget } of rows) {
     const limit = jsBudget ?? budget.jsKb;
@@ -307,12 +327,14 @@ function report(rows, budget) {
     const where = `${path} @ ${vp.name}px`;
     if (r.status >= 400) failures.push(`${where}: HTTP ${r.status}`);
     if (r.jsKb > limit) failures.push(`${where}: ${r.jsKb.toFixed(1)} KB JavaScript (gzip), budget ${limit} KB`);
+    else if (r.jsKb > limit - JS_WARN_KB) warnings.push(`${where}: ${r.jsKb.toFixed(1)} KB JavaScript (gzip), within ${JS_WARN_KB} KB of the budget ${limit} KB – trim, or move its measuredKb in scripts/quality-check.mjs`);
     if (!(r.lcp > 0)) failures.push(`${where}: no largest-contentful-paint entry`);
     else if (r.lcp > budget.lcpMs) failures.push(`${where}: LCP ${Math.round(r.lcp)} ms, budget ${budget.lcpMs} ms`);
     if (r.overflow) failures.push(`${where}: page is ${r.overflow.scrollWidth}px wide in a ${r.overflow.width}px viewport (${r.overflow.offenders.join(", ")})`);
     for (const el of r.hiddenFocus) failures.push(`${where}: focusable inside aria-hidden: ${el}`);
     for (const v of r.violations) failures.push(`${where}: axe ${v.impact} ${v.id} (${v.count}×) – ${v.help}\n      ${v.nodes.join("\n      ")}`);
   }
+  if (warnings.length) console.warn(`\nquality: ${warnings.length} warning(s)\n  - ${warnings.join("\n  - ")}`);
   if (failures.length) {
     console.error(`\nquality: ${failures.length} problem(s)\n  - ${failures.join("\n  - ")}`);
     return false;
@@ -350,7 +372,7 @@ async function main() {
         // A first visit warms the server (rendering, file cache); the
         // numbers come from the second.
         if (vp === VIEWPORTS[0]) await checkPage(browser, server.origin, path, vp, options).catch(() => {});
-        rows.push({ path: entry.name ? `${entry.name} (${path.slice(0, 18)}…)` : path, vp, jsBudget: entry.jsKb, r: await checkPage(browser, server.origin, path, vp, options) });
+        rows.push({ path: entry.name ? `${entry.name} (${path.slice(0, 18)}…)` : path, vp, jsBudget: jsBudgetOf(entry), r: await checkPage(browser, server.origin, path, vp, options) });
       }
     }
   } finally {

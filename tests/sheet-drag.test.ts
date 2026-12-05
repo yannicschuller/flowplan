@@ -8,6 +8,7 @@ import {
   backPreview,
   dismissDistance,
   dragOffset,
+  eventTime,
   FLING_VELOCITY,
   projectedOffset,
   releaseVelocity,
@@ -71,6 +72,37 @@ test("the release velocity is the one of the last 100 ms", () => {
   assert.equal(releaseVelocity([...samples, { t: 600, y: 130 }]), 0);
   // Upwards is negative.
   assert.equal(releaseVelocity([{ t: 0, y: 100 }, { t: 20, y: 80 }]), -1);
+});
+
+test("the release velocity is timed by the events, not by when they were handled", () => {
+  // A flick: touchstart, four moves 8 ms apart, the release 8 ms later –
+  // handled on a busy device, the release only 150 ms after the last move.
+  const stamps = [1000, 1008, 1016, 1024, 1032];
+  const handled = [1000, 1010, 1020, 1030, 1180];
+  const ys = [0, 30, 60, 90, 120];
+  const release = 1040,
+    releaseHandled = 1180;
+  const byEvent = ys.map((y, i) => ({ t: eventTime(stamps[i], handled[i]), y }));
+  byEvent.push({ t: eventTime(release, releaseHandled), y: 120 });
+  assert.equal(releaseVelocity(byEvent), 3);
+  assert.equal(shouldDismiss({ offset: 120, velocity: releaseVelocity(byEvent), height: 500 }), true);
+  // Timed by handling, the same flick read as a pause before letting go.
+  const byHandling = ys.map((y, i) => ({ t: handled[i], y }));
+  byHandling.push({ t: releaseHandled, y: 120 });
+  assert.equal(releaseVelocity(byHandling), 0);
+  // A real pause of the finger still reads as standing still.
+  const paused = ys.map((y, i) => ({ t: stamps[i], y }));
+  paused.push({ t: eventTime(1032 + 200, 1032 + 210), y: 120 });
+  assert.equal(releaseVelocity(paused), 0);
+});
+
+test("an event's time: its timeStamp on performance.now()'s clock, else the time of handling", () => {
+  assert.equal(eventTime(1234.5, 1300), 1234.5);
+  assert.equal(eventTime(undefined, 1300), 1300);
+  assert.equal(eventTime(0, 1300), 1300);
+  assert.equal(eventTime(Number.NaN, 1300), 1300);
+  // An epoch time (old WebViews) is not on that clock.
+  assert.equal(eventTime(1_765_000_000_000, 5000), 5000);
 });
 
 test("settling keeps the finger's speed within limits; nothing moves with reduced motion", () => {

@@ -49,21 +49,42 @@ function tab(person: Identity, workspaceId = wid) {
     },
   };
 }
-// One round of the signal (it also runs on its own every 250 ms).
-const settle = async () => {
-  for (let i = 0; i < 100; i++) {
+// At least one round of the signal (it also runs on its own every 250 ms),
+// then more until what the test waits for has arrived – at most 10 s. A
+// change may be seen only a round later (on PostgreSQL its cache version
+// can move after the round that ran first), and stopping at the first round
+// left it for the next assertion, or the next test.
+const settle = async (arrived: () => boolean = () => true) => {
+  const deadline = Date.now() + 10_000;
+  let ran = false;
+  while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 5));
-    if (await tick()) return;
+    if (await tick()) ran = true;
+    if (ran && arrived()) return;
   }
 };
+// Whether a tab got a signal with this part (and naming this page).
+const heard =
+  (t: { got: Signal[] }, part: string, page?: string) =>
+  () =>
+    t.got.some((s) => s.type === "changed" && !!s.parts?.includes(part) && (!page || !!s.pages?.includes(page)));
+const each =
+  (...checks: (() => boolean)[]) =>
+  () =>
+    checks.every((check) => check());
 
 const ownerTab = tab(owner),
   memberTab = tab(member),
   otherTab = tab(member, other);
-// Everything so far delivered and forgotten.
+// Everything so far delivered and forgotten: rounds until two in a row
+// bring nothing (at most 40).
 const drain = async () => {
-  await settle();
-  for (const t of [ownerTab, memberTab, otherTab]) t.take();
+  for (let quiet = 0, round = 0; quiet < 2 && round < 40; round++) {
+    await settle();
+    let changed = false;
+    for (const t of [ownerTab, memberTab, otherTab]) if (t.take().length) changed = true;
+    quiet = changed ? 0 : quiet + 1;
+  }
 };
 await drain();
 // The parts of what a tab got, and the pages named.
@@ -79,17 +100,17 @@ test("a tab starts with ready", () => {
 test("a changed record names its database – only to those who may read it", async () => {
   await drain();
   const row = ((await command(owner, { action: "row.create", pageId: tasks, cells: { title: "A" } })) as { id: string }).id;
-  await settle();
+  await settle(each(heard(memberTab, "pages", tasks), heard(ownerTab, "pages", tasks)));
   assert.deepEqual(named(memberTab.take()), [tasks]);
   assert.deepEqual(named(ownerTab.take()), [tasks]);
   assert.deepEqual(named(otherTab.take()), [], "another workspace hears no page");
   await command(owner, { action: "row.update", pageId: tasks, rowId: row, version: 1, cells: { title: "B" } });
-  await settle();
+  await settle(heard(memberTab, "pages", tasks));
   assert.deepEqual(named(memberTab.take()), [tasks]);
   await drain();
   // The private database: its id goes to the owner only.
   await command(owner, { action: "row.create", pageId: secret, cells: { title: "S" } });
-  await settle();
+  await settle(heard(ownerTab, "pages", secret));
   assert.deepEqual(named(ownerTab.take()), [secret]);
   assert.deepEqual(named(memberTab.take()), [], "nothing about a page the member cannot see");
 });
@@ -97,38 +118,38 @@ test("a changed record names its database – only to those who may read it", as
 test("the tree: a new page, a rename, a permission", async () => {
   await drain();
   const page = await create({ title: "Neu" });
-  await settle();
+  await settle(heard(memberTab, "tree"));
   assert.ok(parts(memberTab.take()).includes("tree"), "new page");
   await drain();
   await command(owner, { action: "page.update", pageId: page, patch: { title: "Umbenannt" } });
-  await settle();
+  await settle(heard(memberTab, "tree"));
   assert.ok(parts(memberTab.take()).includes("tree"), "rename");
   assert.deepEqual(otherTab.take(), [], "a rename: not another workspace's tabs");
   ownerTab.take();
   // Permissions anywhere: every workspace looks again (no ids in it).
   await run("INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id) VALUES(?,?,?,?,?,?)", secret, member.id, "", "viewer", "page", wid);
-  await settle();
+  await settle(each(heard(memberTab, "tree"), heard(otherTab, "tree")));
   assert.deepEqual(memberTab.take(), [{ type: "changed", parts: ["tree"] }]);
   assert.deepEqual(otherTab.take(), [{ type: "changed", parts: ["tree"] }]);
   ownerTab.take();
   await run("DELETE FROM grants WHERE resource_id=? AND user_id=?", secret, member.id);
-  await settle();
+  await settle(each(heard(memberTab, "tree"), heard(otherTab, "tree")));
   for (const t of [ownerTab, memberTab, otherTab]) t.take();
 });
 
 test("the tree: a space moved, renamed or given another icon (schema 118)", async () => {
   await drain();
   await run("UPDATE spaces SET position=? WHERE id=?", 7, team);
-  await settle();
+  await settle(heard(memberTab, "tree"));
   assert.ok(parts(memberTab.take()).includes("tree"), "moved");
   assert.deepEqual(otherTab.take(), [], "not another workspace's tabs");
   await drain();
   await run("UPDATE spaces SET name=? WHERE id=?", "Team neu", team);
-  await settle();
+  await settle(heard(memberTab, "tree"));
   assert.ok(parts(memberTab.take()).includes("tree"), "renamed");
   await drain();
   await run("UPDATE spaces SET icon=? WHERE id=?", "star", team);
-  await settle();
+  await settle(heard(memberTab, "tree"));
   assert.ok(parts(memberTab.take()).includes("tree"), "icon");
   await drain();
 });
@@ -136,14 +157,14 @@ test("the tree: a space moved, renamed or given another icon (schema 118)", asyn
 test("notifications: to the recipient's tabs only, from wherever they are inserted", async () => {
   await drain();
   await run("INSERT INTO notifications(id,user_id,body,kind) VALUES(?,?,?,'mention')", id(), member.id, "Hallo");
-  await settle();
+  await settle(each(heard(memberTab, "notifications"), heard(otherTab, "notifications")));
   const got = memberTab.take();
   assert.deepEqual(got, [{ type: "changed", parts: ["notifications"] }]);
   assert.deepEqual(otherTab.take(), [{ type: "changed", parts: ["notifications"] }], "the person's tab in another workspace too");
   assert.deepEqual(ownerTab.take(), [], "not someone else's");
   // Marking read through a command.
   await command(member, { action: "notification.read" }).catch(() => undefined);
-  await settle();
+  await settle(heard(memberTab, "notifications"));
   assert.ok(memberTab.take().some((s) => s.parts?.includes("notifications")));
   otherTab.take();
   ownerTab.take();
@@ -152,7 +173,7 @@ test("notifications: to the recipient's tabs only, from wherever they are insert
 test("changes outside commands (documentChanged) and from other instances (bus)", async () => {
   await drain();
   documentChanged(tasks, null);
-  await settle();
+  await settle(heard(memberTab, "pages", tasks));
   assert.deepEqual(memberTab.take(), [{ type: "changed", parts: ["pages"], pages: [tasks] }]);
   ownerTab.take();
   // What another instance saw arrives on the bus.
@@ -160,7 +181,7 @@ test("changes outside commands (documentChanged) and from other instances (bus)"
   const handlers = bus?.handlers.get("workspace");
   assert.ok(handlers?.size, "listening on the bus");
   for (const handler of handlers!) handler({ trees: [], people: [member.id], pages: [tasks, secret] }, "other-instance");
-  await settle();
+  await settle(each(heard(memberTab, "notifications"), heard(memberTab, "pages", tasks), heard(ownerTab, "pages", secret)));
   const memberGot = memberTab.take();
   assert.deepEqual([parts(memberGot), named(memberGot)], [["notifications", "pages"], [tasks]], "the private page is left out here too");
   assert.deepEqual(named(ownerTab.take()), [tasks, secret].sort());
@@ -173,29 +194,29 @@ test("the instance's notices: a maintenance or a move reaches every tab, also fr
   await drain();
   const now = Date.now();
   await saveMaintenance(owner.id, { message: "Update", start: now + 60_000, end: now + 3_600_000 });
-  await settle();
+  await settle(each(...[ownerTab, memberTab, otherTab].map((t) => heard(t, "maintenance"))));
   for (const t of [ownerTab, memberTab, otherTab]) assert.deepEqual(t.take(), [{ type: "changed", parts: ["maintenance"] }], "every workspace, every person");
   await saveMaintenance(owner.id, null);
-  await settle();
+  await settle(heard(memberTab, "maintenance"));
   assert.deepEqual(parts(memberTab.take()), ["maintenance"], "called off");
   // A move: read-only, then unfrozen.
   const prepared = await prepareMove(owner);
   await drain();
   await freezeSource({ id: prepared.id } as never);
-  await settle();
+  await settle(heard(otherTab, "maintenance"));
   assert.deepEqual(parts(otherTab.take()), ["maintenance"]);
   await unfreezeSource(owner);
-  await settle();
+  await settle(heard(ownerTab, "maintenance"));
   assert.deepEqual(parts(ownerTab.take()), ["maintenance"]);
   // From another instance, over the bus.
   await drain();
   const bus = (globalThis as unknown as { flowplanBus?: { handlers: Map<string, Set<(p: unknown, o: string) => void>> } }).flowplanBus;
   for (const handler of bus!.handlers.get("workspace")!) handler({ trees: [], people: [], pages: [], notices: true }, "other-instance");
-  await settle();
+  await settle(each(...[ownerTab, memberTab, otherTab].map((t) => heard(t, "maintenance"))));
   for (const t of [ownerTab, memberTab, otherTab]) assert.deepEqual(parts(t.take()), ["maintenance"]);
   // Nothing about notices: no part.
   documentChanged(tasks, null);
-  await settle();
+  await settle(heard(memberTab, "pages", tasks));
   assert.ok(memberTab.take().every((s) => !s.parts?.includes("maintenance")));
   await drain();
 });
@@ -205,16 +226,17 @@ test("a stopped tab hears nothing; a deleted page is not named", async () => {
   const t = tab(member);
   t.stop();
   pagesChanged([tasks]);
-  await settle();
+  // The open tab of the same person hears it: the round has run.
+  await settle(heard(memberTab, "pages", tasks));
   assert.deepEqual(t.take(), []);
   memberTab.take();
   ownerTab.take();
   const gone = await create({ title: "Weg" });
-  await settle();
+  await settle(heard(memberTab, "tree"));
   for (const x of [ownerTab, memberTab, otherTab]) x.take();
   await run("UPDATE pages SET deleted_at=CURRENT_TIMESTAMP WHERE id=?", gone);
   pagesChanged([gone]);
-  await settle();
+  await settle(heard(memberTab, "tree"));
   const got = memberTab.take();
   assert.ok(got.every((s) => !s.pages?.includes(gone)), "a page in the trash is not named");
   assert.ok(got.some((s) => s.parts?.includes("tree")), "the tree changed");

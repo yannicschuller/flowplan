@@ -5,11 +5,14 @@
 //
 //   npm run help-docs                       # ../flowplan-docs next to this repository
 //   FLOWPLAN_DOCS_DIR=/path/to/flowplan-docs npm run help-docs
+//   npm run help-docs -- --check            # compare only (npm run check:fast):
+//                                           # exit 1 when the file is out of date,
+//                                           # skipped without a docs checkout
 //
 // Each section: the page (slug and title), the heading and its anchor (as
 // docs.flowplan.org builds it, lib/docs.ts headingId there) and the text as
 // paragraphs without Markdown, images or HTML.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +23,11 @@ const docs = resolve(
   "docs",
 );
 const out = join(root, "lib", "ai", "help-docs.json");
+const check = process.argv.includes("--check");
+if (check && !existsSync(docs)) {
+  console.log(`help-docs: skipped – no flowplan-docs checkout at ${docs} (set FLOWPLAN_DOCS_DIR).`);
+  process.exit(0);
+}
 // Counts the docs fill in ({{facts.templates}}, lib/facts.ts there).
 let facts = {};
 try {
@@ -146,6 +154,16 @@ for (const [locale, dir] of [
     .flatMap((f) =>
       sections(f.replace(/\.md$/, ""), readFileSync(join(dir, f), "utf8")),
     );
+}
+if (check) {
+  if (readFileSync(out, "utf8") === JSON.stringify(result) + "\n") {
+    console.log(`help-docs: lib/ai/help-docs.json matches ${docs}.`);
+    process.exit(0);
+  }
+  console.error(
+    `help-docs: lib/ai/help-docs.json is out of date with ${docs} – with that checkout on flowplan-docs main, run \`npm run help-docs\` and commit the file (a push to main fails CI otherwise).`,
+  );
+  process.exit(1);
 }
 writeFileSync(out, JSON.stringify(result) + "\n");
 console.log(

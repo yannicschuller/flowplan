@@ -47,14 +47,28 @@ async function setup(page: Page, name: string) {
 // Answers of the server come late: the next change is made while the
 // previous one is still on its way. `staleReload()` starts the app's reload
 // now; its read of the database answers only once `release()` is called.
+// It holds the first read of the page that comes, whoever asked – so it
+// starts only once nothing is on its way (the record's creation and the
+// reload after it are through; the tests also wait for those): a change
+// waits for the reload after it (components/workspace-app.tsx `mutate`) and
+// the next change of the record waits for that change (lib/row-queue.ts).
+// Had the hold caught the creation's reload, the title and the status would
+// have waited for release(), and the test for them until its timeout.
 async function slowServer(page: Page, pageId: string) {
   let hold: { fetched: () => void; release: Promise<void> } | null = null;
+  // Requests of the two routes not answered yet, and since when none is.
+  let open = 0,
+    idleSince = Date.now();
   const late = async (route: Route, ms: number) => {
+    open++;
     try {
       const response = await route.fetch();
       await new Promise((r) => setTimeout(r, ms));
       await route.fulfill({ response });
-    } catch {}
+    } catch {
+    } finally {
+      if (--open === 0) idleSince = Date.now();
+    }
   };
   await page.route("**/api/command", (route) => late(route, 500));
   await page.route(
@@ -73,6 +87,12 @@ async function slowServer(page: Page, pageId: string) {
   );
   return {
     async staleReload() {
+      // Quiet for 300 ms: a reload after a change follows its answer at once.
+      const deadline = Date.now() + 15000;
+      while (open > 0 || Date.now() - idleSince < 300) {
+        if (Date.now() > deadline) throw new Error(`staleReload: ${open} request(s) still on their way after 15 s`);
+        await page.waitForTimeout(20);
+      }
       let release!: () => void;
       const released = new Promise<void>((r) => (release = r));
       const fetched = new Promise<void>((r) => {
@@ -85,13 +105,16 @@ async function slowServer(page: Page, pageId: string) {
   };
 }
 
-// The change of `cell` was answered, and the app's own reload after it
-// came back – if it starts one: while the held stale reload is still on its
-// way the app may fold the two into that one, which only answers on
-// release(). So the reload is waited for briefly, never for the whole test.
-function reloadedAfter(page: Page, pageId: string, cell: string) {
+// The command whose body names `marker` (a property id, an action) was
+// answered, and the app's own reload after it came back – if it starts one:
+// while the held stale reload is still on its way the app may fold the two
+// into that one, which only answers on release(). So the reload is waited
+// for briefly, never for the whole test; the command for at most 15 s, so a
+// change that is never sent fails here and says so instead of running into
+// the test's timeout.
+function reloadedAfter(page: Page, pageId: string, marker: string) {
   return page
-    .waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes(`"${cell}"`))
+    .waitForResponse((r) => r.url().endsWith("/api/command") && !!r.request().postData()?.includes(`"${marker}"`), { timeout: 15000 })
     .then(() =>
       page
         .waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${pageId}` && r.request().method() === "GET", { timeout: 3000 })
@@ -124,11 +147,13 @@ test("a new record: title, then status and priority right away", async ({ page }
   await expect(page.locator(".database")).toBeVisible();
   const server = await slowServer(page, db.id);
 
+  const created = reloadedAfter(page, db.id, "row.create");
   await page.getByRole("button", { name: "Neu", exact: true }).first().click();
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });
   await title.fill("test");
+  await created;
   const release = await server.staleReload();
   // Straight on to the status: the title saves on the way (blur).
   // The values' buttons open the option search (#423).
@@ -175,11 +200,13 @@ test("a new record: title, then right away the table's cells", async ({ page }, 
   await expect(table).toBeVisible();
   const server = await slowServer(page, db.id);
 
+  const created = reloadedAfter(page, db.id, "row.create");
   await page.getByRole("button", { name: "Neu", exact: true }).first().click();
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });
   await title.fill("Zeile");
+  await created;
   const release = await server.staleReload();
   // Enter saves the title; the dialog closes and the row's cells follow.
   await title.press("Enter");

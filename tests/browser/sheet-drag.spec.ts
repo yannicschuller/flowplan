@@ -26,18 +26,31 @@ async function setup(page: Page) {
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
 }
 
+// Every touch event carries the time the finger would send it at (`ms`
+// over the moves, at least 8 ms apart – a 120 Hz screen – then `hold`
+// before letting go): the sheet times its release velocity by the events'
+// own timeStamp (components/sheet-gesture.ts), so a busy runner that
+// delivers them late does not turn a flick into a pause. The clock starts
+// 100 ms back (after the page's time origin, before now), so no event lies
+// in the future even for a flick sent faster than its 8 ms steps.
 type Point = { x: number; y: number };
 async function touchDrag(page: Page, from: Point, to: Point, { steps = 12, ms = 240, hold = 0 } = {}) {
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from.x, y: from.y, id: 1 }] });
+  const step = Math.max(8, ms / steps);
+  let at = Date.now() - 100;
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: { x: number; y: number; id: number }[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints, timestamp: at / 1000 });
+  await touch("touchStart", [{ x: from.x, y: from.y, id: 1 }]);
   for (let i = 1; i <= steps; i++) {
     const x = from.x + ((to.x - from.x) * i) / steps;
     const y = from.y + ((to.y - from.y) * i) / steps;
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y, id: 1 }] });
+    at += step;
+    await touch("touchMove", [{ x, y, id: 1 }]);
     if (ms) await page.waitForTimeout(ms / steps);
   }
   if (hold) await page.waitForTimeout(hold);
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  at += Math.max(8, hold);
+  await touch("touchEnd", []);
   await cdp.detach();
 }
 

@@ -58,8 +58,19 @@ export function settleDuration(distance: number, velocity: number, reducedMotion
 }
 
 // The finger's speed from its last positions (time, y): over the last
-// 100 ms, so a pause before letting go reads as standing still.
+// 100 ms, so a pause before letting go reads as standing still. The times
+// are the events' own (Event.timeStamp, see eventTime): when the touch
+// happened, not when the page got round to handling it – on a busy phone
+// (or test runner) the last move and the release can arrive far apart
+// although the finger let go mid-flick, which read as a pause.
 export type Sample = { t: number; y: number };
+
+// The time of an input event on performance.now()'s clock: its timeStamp,
+// unless that is missing or implausible (not on that clock – off by more
+// than a minute), then the time of handling.
+export function eventTime(timeStamp: number | undefined, now: number): number {
+  return typeof timeStamp === "number" && Number.isFinite(timeStamp) && timeStamp > 0 && Math.abs(now - timeStamp) < 60_000 ? timeStamp : now;
+}
 export function releaseVelocity(samples: readonly Sample[], window = 100): number {
   if (samples.length < 2) return 0;
   const last = samples[samples.length - 1];

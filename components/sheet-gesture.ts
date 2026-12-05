@@ -3,7 +3,7 @@
 // loads it when a sheet opens; lib/sheet-drag.ts has the arithmetic).
 import { prefersReducedMotion } from "@/lib/motion";
 import { nativeHaptic } from "@/lib/native-app";
-import { backdropOpacity, dragOffset, releaseVelocity, settleDuration, shouldDismiss, type Sample } from "@/lib/sheet-drag";
+import { backdropOpacity, dragOffset, eventTime, releaseVelocity, settleDuration, shouldDismiss, type Sample } from "@/lib/sheet-drag";
 import { SHEET_HANDLE, type SheetDragOptions } from "./sheet-drag";
 
 // Elements in which a drag means something else (selecting text, sliders,
@@ -15,6 +15,10 @@ const LEAVE = "cubic-bezier(0.2, 0.7, 0.4, 1)";
 
 // The system's "reduce motion" and the person's "Animationen" (#260).
 const reducedMotion = () => prefersReducedMotion();
+
+// When an event happened (lib/sheet-drag.ts eventTime): the samples of the
+// release velocity are timed by the events, not by when they were handled.
+const timeOf = (e: Event) => eventTime(e.timeStamp, performance.now());
 
 function scrollerOf(target: Element, sheet: HTMLElement): HTMLElement | null {
   for (let el: Element | null = target; el; el = el.parentElement) {
@@ -180,7 +184,7 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
     after(ms, close);
   };
 
-  const begin = (x: number, y: number, target: Element) => {
+  const begin = (x: number, y: number, target: Element, t: number) => {
     if (state === "leaving" || !presented()) return false;
     fromHandle = !!target.closest(`.${SHEET_HANDLE}`);
     if (!fromHandle && target.closest(OWN_GESTURES)) return false;
@@ -188,7 +192,7 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
     if (!sheet.hasAttribute("data-sheet-moved")) measurePin();
     startX = x;
     startY = y;
-    samples = [{ t: performance.now(), y }];
+    samples = [{ t, y }];
     scroller = scrollerOf(target, sheet);
     if (state === "settling") {
       // Caught on its way back: it follows the finger from where it is.
@@ -207,7 +211,7 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
     return true;
   };
   // false: the gesture is not the sheet's (anymore).
-  const move = (x: number, y: number) => {
+  const move = (x: number, y: number, t: number) => {
     const dx = x - startX,
       dy = y - startY;
     if (state === "pending") {
@@ -222,19 +226,20 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
     }
     if (state !== "dragging") return false;
     offset = dragOffset(base + dy);
-    samples.push({ t: performance.now(), y });
+    samples.push({ t, y });
     if (samples.length > 20) samples.splice(0, samples.length - 20);
     apply(offset);
     return true;
   };
-  const end = (cancelled: boolean) => {
+  const end = (cancelled: boolean, t: number) => {
     if (state === "pending") state = "idle";
     if (state !== "dragging") return;
     // The release ends a drag, not a tap on what lies under the finger.
     if (Math.abs(offset - base) > 4) suppressClick = performance.now();
-    // Letting go after a pause is letting go standing still.
+    // Letting go after a pause is letting go standing still – a pause of
+    // the finger (the release's own time), not of the page.
     const last = samples[samples.length - 1];
-    if (last) samples.push({ t: performance.now(), y: last.y });
+    if (last) samples.push({ t: Math.max(t, last.t), y: last.y });
     const velocity = releaseVelocity(samples);
     if (!cancelled && shouldDismiss({ offset, velocity, height: sheet.offsetHeight })) dismiss(velocity);
     else springBack(velocity);
@@ -244,25 +249,25 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
   // scroll (or bounce) under it.
   const touchStart = (e: TouchEvent) => {
     if (e.touches.length !== 1) {
-      if (state === "dragging") end(true);
+      if (state === "dragging") end(true, timeOf(e));
       return;
     }
     const touch = e.touches[0];
-    begin(touch.clientX, touch.clientY, e.target as Element);
+    begin(touch.clientX, touch.clientY, e.target as Element, timeOf(e));
   };
   const touchMove = (e: TouchEvent) => {
     if (state !== "pending" && state !== "dragging") return;
     const touch = e.touches[0];
     if (!touch) return;
-    if (state === "dragging" && !e.cancelable) return end(true);
-    if (move(touch.clientX, touch.clientY) && state === "dragging" && e.cancelable) e.preventDefault();
+    if (state === "dragging" && !e.cancelable) return end(true, timeOf(e));
+    if (move(touch.clientX, touch.clientY, timeOf(e)) && state === "dragging" && e.cancelable) e.preventDefault();
   };
-  const touchEnd = (e: TouchEvent) => end(e.type === "touchcancel");
+  const touchEnd = (e: TouchEvent) => end(e.type === "touchcancel", timeOf(e));
   // Mouse and pen: only on the handle (the content keeps selecting text).
   const pointerDown = (e: PointerEvent) => {
     if (e.pointerType === "touch" || e.button !== 0) return;
     const target = e.target as Element;
-    if (!target.closest(`.${SHEET_HANDLE}`) || !begin(e.clientX, e.clientY, target)) return;
+    if (!target.closest(`.${SHEET_HANDLE}`) || !begin(e.clientX, e.clientY, target, timeOf(e))) return;
     pointerId = e.pointerId;
     try {
       sheet.setPointerCapture(e.pointerId);
@@ -270,12 +275,12 @@ export function attachSheetDrag(sheet: HTMLElement, options: () => SheetDragOpti
   };
   const pointerMove = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
-    if (move(e.clientX, e.clientY)) e.preventDefault();
+    if (move(e.clientX, e.clientY, timeOf(e))) e.preventDefault();
   };
   const pointerUp = (e: PointerEvent) => {
     if (e.pointerId !== pointerId) return;
     pointerId = null;
-    end(e.type === "pointercancel");
+    end(e.type === "pointercancel", timeOf(e));
   };
   const click = (e: MouseEvent) => {
     if (suppressClick && performance.now() - suppressClick < 400) {
