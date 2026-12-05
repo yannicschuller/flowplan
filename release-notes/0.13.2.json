@@ -156,6 +156,13 @@
       "issues": [
         884
       ]
+    },
+    {
+      "de": "Datenbankvorlagen: Beim Anwenden einer Vorlage bleiben die Personen in Personen-Eigenschaften mit „Mehrere Personen“ erhalten – nur wer kein Mitglied des Arbeitsbereichs ist, fällt weg. Bisher wurden diese Felder geleert.",
+      "en": "Database templates: applying a template keeps the people in person properties with “Several people” – only those who aren't members of the workspace are dropped. Until now these fields were emptied.",
+      "issues": [
+        886
+      ]
     }
   ]
 }

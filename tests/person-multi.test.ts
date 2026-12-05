@@ -184,3 +184,15 @@ test("the listing gives both shapes as stored", async () => {
   assert.equal(row.cells.owner, ben.id);
   assert.deepEqual(row.cells.team, [ada.id, cleo.id]);
 });
+
+test("applying a database template keeps the members among several people (#886)", async () => {
+  const rid = await create({ title: "Vorlage", owner: ben.id, team: [ben.id, cleo.id] });
+  // A person who is no member (e.g. left since): dropped, the others stay.
+  await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify({ ...(await cells(rid)), team: [ben.id, stranger.id, cleo.id] }), rid);
+  const tid = (await act({ action: "template.save", pageId, name: "Personen-Vorlage" })).id as string;
+  const target = (await act({ action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, kind: "database", title: "Kopie" })).id as string;
+  await act({ action: "template.apply", pageId: target, templateId: tid, version: (await database(target)).version });
+  const copy = (await rows(target)).find((r) => r.cells.title === "Vorlage")!;
+  assert.deepEqual(copy.cells.team, [ben.id, cleo.id]);
+  assert.equal(copy.cells.owner, ben.id);
+});

@@ -51,6 +51,7 @@ import { formConfigSchema } from "./form-settings";
 import { importNotebook, notebookArchiveSchema } from "./notebook";
 import type { Identity, Page, Field, Space } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
+import { personCell, personIds } from "./person-values";
 import { claimTicketPrefix } from "./ticket-refs";
 import { databaseSettings, storeSettings } from "./database-settings";
 import { fittingStudySettings } from "./study-schema";
@@ -322,15 +323,18 @@ export async function applyPageTemplate(
                   ? [rid]
                   : [];
               });
-            } else if (
-              f.type === "person" &&
-              !(await one(
-                "SELECT user_id FROM members WHERE workspace_id=? AND user_id=?",
-                page.workspace_id,
-                typeof value === "string" ? value : "",
-              ))
-            )
-              value = "";
+            } else if (f.type === "person") {
+              // One id or, with "Mehrere Personen", a list (#535): keep the
+              // people who are members of this workspace (#886).
+              const kept = await filterAsync(personIds(value), async (uid) =>
+                !!(await one(
+                  "SELECT user_id FROM members WHERE workspace_id=? AND user_id=?",
+                  page.workspace_id,
+                  uid,
+                )),
+              );
+              value = personCell(f, kept);
+            }
             return [f.id, value];
           }),
       );
