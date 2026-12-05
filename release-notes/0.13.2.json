@@ -156,6 +156,13 @@
       "issues": [
         884
       ]
+    },
+    {
+      "de": "Workflows: Wenn, Unterscheiden, Für jedes und Freigabe, die bei einem Fehler den Fehler übergehen, gehen jetzt über „nein“, „sonst“, „fertig“ bzw. „abgelehnt“ weiter, statt den Lauf dort still zu beenden.",
+      "en": "Workflows: an If, Switch, For each or Approval set to skip errors now goes on through “no”, “otherwise”, “done” or “rejected” instead of silently ending the run there.",
+      "issues": [
+        893
+      ]
     }
   ]
 }
