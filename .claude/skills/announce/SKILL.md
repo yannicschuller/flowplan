@@ -38,6 +38,8 @@ Read everything, then choose **3–5 highlights**: what most people will notice 
 
 Discord Markdown: `#`/`##` headings, `**bold**`, `-` bullets, `> ` quotes, emoji sparingly as section markers. Links in `<…>` so Discord doesn't unfurl previews (except one main link that should preview, if Yannic wants it). Keep each message **under 2,000 characters** (Discord's limit); if it's longer, split into numbered parts (`1/2`, `2/2`) at a section boundary and say so.
 
+No dashes as punctuation ("–", "—", " - " between clauses): use a comma, colon or full stop instead.
+
 Tone: warm, energetic, concrete – like a maintainer who is happy to ship, not marketing fluff. No superlatives without substance, no "revolutionary", no exclamation-mark storms (one or two are fine). Use "you". German version with "du", natural German, not a word-for-word translation; French/Chinese only on request.
 
 Template (adapt freely):
