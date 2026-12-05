@@ -15,6 +15,14 @@ const android =
 test.use({ userAgent: android });
 
 async function documentWithText(page: Page) {
+  // The one-time hint that Flowplan is an Android app (components/app-promo.tsx)
+  // opens 1.5 s after the workspace, as a dialog: over the typing below it
+  // takes the focus and the keys, and the text never arrives.
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("flowplan-app-promo", "1");
+    } catch {}
+  });
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   // The default "Menü bei Textauswahl" (#200): a long press opens the menu

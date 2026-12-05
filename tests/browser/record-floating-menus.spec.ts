@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { TOUCH_HANDLE_ROOM, TOUCH_SYSTEM_BAR_ROOM } from "../../lib/text-menu-placement";
 
 // Issue #75: in a scrolled record (centred dialog or bottom sheet, side
 // panel; "Ganze Seite" is a page of its own since #231, as any page) the "/" menu, the text menu and the table of contents
@@ -105,7 +106,7 @@ test("menus and outline stay at the text in a scrolled record", async ({ page },
     await expect(slash).toHaveCount(0);
     await page.keyboard.press("Backspace");
 
-    // A selected word gets the text menu right above it.
+    // A selected word gets the text menu right at it.
     const word = await paragraph.evaluate((p) => {
       const text = p.firstChild!;
       const at = text.textContent!.indexOf("Wort");
@@ -129,9 +130,15 @@ test("menus and outline stay at the text in a scrolled record", async ({ page },
     await page.waitForTimeout(200); // the opening animation
     const bar = (await textMenu.boundingBox())!;
     expect(bar.y, `text menu ${mode}`).toBeGreaterThanOrEqual(0);
-    const barGap = bar.y + bar.height <= word.top + 1 ? word.top - (bar.y + bar.height) : bar.y - word.bottom;
+    const above = bar.y + bar.height <= word.top + 1;
+    const barGap = above ? word.top - (bar.y + bar.height) : bar.y - word.bottom;
     expect(barGap, `text menu ${mode}: ${JSON.stringify({ word, bar })}`).toBeGreaterThanOrEqual(-1);
-    expect(barGap).toBeLessThan(20);
+    if (phone) {
+      // A selection on a phone is a touch selection (no mouse, no keys):
+      // since #917 the menu keeps clear of the handles below it and of the
+      // system's selection bar above it (lib/text-menu-placement.ts).
+      expect(Math.abs(barGap - (above ? TOUCH_SYSTEM_BAR_ROOM : TOUCH_HANDLE_ROOM)), `text menu ${mode}: ${JSON.stringify({ word, bar })}`).toBeLessThan(4);
+    } else expect(barGap).toBeLessThan(20);
     await page.keyboard.press("ArrowRight");
 
     // The table of contents is in the window and on top.
