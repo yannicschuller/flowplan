@@ -18,7 +18,7 @@ import { requirePlaintext } from "./e2ee-server";
 import { trashDays } from "./trash";
 import { TASK_STATUSES } from "./task-status";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
-import { all, one } from "./db";
+import { all, one, transaction } from "./db";
 import { captureHandledError } from "./error-details";
 import { HttpError, appUrl } from "./auth";
 import { pageRole, requireMember, requirePage, spaceRole } from "./permissions";
@@ -51,6 +51,19 @@ import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { workflowTools } from "./workflows/mcp-tools";
 import { featureTools } from "./feature-assistant/mcp-tools";
 import { offThread } from "./worker-pool";
+import { rewriteFormulaReferences } from "./formula";
+import {
+  PROPERTY_TYPES,
+  PROPERTY_TYPE_TEXT,
+  addProperty,
+  deleteProperty,
+  propertySettings,
+  propertySpec,
+  setUpProperties,
+  updateProperty,
+  type PropertyChange,
+  type PropertySpec,
+} from "./mcp-properties";
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 // Answers longer than this are cut, so one call cannot flood the client.
@@ -245,6 +258,9 @@ async function readPage(user: Identity, args: { pageId: string }) {
     facts.headings = sectionHeadings(documentNode(stored)).map((h) => ({ level: h.level, text: h.text }));
     facts.tasks = await documentTasks(stored, page.workspace_id);
   }
+  // A database's properties with ID and type: what update_property and
+  // delete_property name (#912).
+  if (page.kind === "database") facts.properties = (await readableDatabase(user, page, await database(page.id))).fields.map(fieldInfo);
   return new Parts([markdown, JSON.stringify(facts, null, 2)]);
 }
 // Plain links only; links to other pages and files stay addresses that need
@@ -290,6 +306,14 @@ const fieldInfo = (f: Field, _: number, fields: Field[]) => ({
   // Several people (#535): the value is a list.
   ...(isMultiPerson(f) ? { multiple: true } : {}),
   ...(f.relationPage ? { relationDatabaseId: f.relationPage } : {}),
+  // What add_property/update_property set (#912).
+  ...(f.type === "rollup" && f.relationField ? { relationProperty: f.relationField, rollupProperty: f.rollupField, aggregate: f.aggregate || "count" } : {}),
+  ...(f.type === "formula" && f.formula ? { formula: rewriteFormulaReferences(f.formula, fields, "display") } : {}),
+  ...(f.format ? { format: f.format } : {}),
+  ...(f.decimals !== undefined ? { decimals: f.decimals } : {}),
+  ...(f.unit ? { unit: f.unit } : {}),
+  ...(f.type === "id" && f.prefix ? { prefix: f.prefix } : {}),
+  ...(f.ai ? { ai: true } : {}),
 });
 // Properties keyed by name, as an AI reads them; people by name.
 function recordProperties(cells: Record<string, unknown>, fields: Field[], people: Map<string, string>) {
@@ -812,11 +836,12 @@ async function setTask(
 }
 async function createPage(
   user: Identity,
-  args: { workspaceId: string; spaceId: string; parentId?: string; parentRowId?: string; title: string; kind?: string; markdown?: string },
+  args: { workspaceId: string; spaceId: string; parentId?: string; parentRowId?: string; title: string; kind?: string; markdown?: string; properties?: PropertySpec[] },
 ) {
   const kind = args.kind || "document";
   if (args.markdown && kind !== "document") throw new HttpError(400, "Inhalt nur für Dokumente.");
-  const { id } = (await command(user, {
+  if (args.properties && kind !== "database") throw new HttpError(400, "Eigenschaften gibt es nur bei Datenbanken.");
+  const create = {
     action: "page.create",
     workspaceId: args.workspaceId,
     spaceId: args.spaceId,
@@ -824,9 +849,66 @@ async function createPage(
     ...(args.parentRowId ? { parentRowId: args.parentRowId } : {}),
     title: args.title,
     kind,
-  })) as { id: string };
+  };
+  if (args.properties) {
+    // Own properties (#912): a database with only its title, then the
+    // list as the property dialog saves it – one transaction, so a refused
+    // property creates nothing. Not in encrypted spaces, like every other
+    // change of a database through MCP.
+    await requirePlaintext({ space_id: args.spaceId });
+    const properties = args.properties;
+    const id = await transaction(async () => {
+      const { id } = (await command(user, { ...create, databaseKind: "empty" }, true)) as { id: string };
+      await setUpProperties(user, (await one<Page>("SELECT * FROM pages WHERE id=?", id))!, properties);
+      return id;
+    }, user);
+    const page = (await one<Page>("SELECT * FROM pages WHERE id=?", id))!;
+    return { id, kind, url: pageLink(id), properties: (await readableDatabase(user, page, await database(id))).fields.map(fieldInfo) };
+  }
+  const { id } = (await command(user, create)) as { id: string };
   if (args.markdown) await appendToPage(user, { pageId: id, markdown: args.markdown });
   return { id, kind, url: pageLink(id) };
+}
+// Properties of a database (#912): the same change as in the property
+// dialog, on databases this person may change (not locked, not encrypted).
+async function propertyAnswer(user: Identity, page: Page, propertyId?: string) {
+  const fields = (await readableDatabase(user, page, await database(page.id))).fields.map(fieldInfo);
+  return {
+    ok: true,
+    databaseId: page.id,
+    ...(propertyId ? { property: fields.find((f) => f.id === propertyId) } : {}),
+    properties: fields,
+  };
+}
+async function changeableDatabase(user: Identity, databaseId: string) {
+  const page = await changeable(user, databaseId);
+  if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
+  return page;
+}
+async function addPropertyTool(
+  user: Identity,
+  args: PropertySpec & { databaseId: string; position?: number; twoWay?: boolean; inverseName?: string },
+) {
+  const { databaseId, ...spec } = args;
+  const page = await changeableDatabase(user, databaseId);
+  return await propertyAnswer(user, page, await addProperty(user, page, spec));
+}
+async function updatePropertyTool(user: Identity, args: PropertyChange & { databaseId: string; property: string }) {
+  const { databaseId, property, ...change } = args;
+  if (!Object.values(change).some((v) => v !== undefined))
+    throw new HttpError(400, "Nothing to change: pass name, type, position or a setting.");
+  const page = await changeableDatabase(user, databaseId);
+  return await propertyAnswer(user, page, await updateProperty(user, page, property, change));
+}
+async function deletePropertyTool(user: Identity, args: { databaseId: string; property: string }) {
+  const page = await changeableDatabase(user, args.databaseId);
+  const gone = await deleteProperty(user, page, args.property);
+  return {
+    ...(await propertyAnswer(user, page)),
+    deleted: { id: gone.id, name: gone.name, type: gone.type },
+    restore:
+      "The property and the values in its column are gone from the database. The database as it was before is kept as a version: in Flowplan, Version history → Restore brings it back (the whole database as it was then).",
+  };
 }
 // Properties by name or id; people by e-mail or name, lists from one value.
 // `before`: the record's cells when it exists (a date with a time may keep it, #327).
@@ -1021,7 +1103,7 @@ const tools: Tool[] = [
     name: "read_page",
     title: "Read a page as Markdown",
     description:
-      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task).",
+      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property).",
     input: z.object({ pageId: id("Page ID") }),
     write: false,
     thirdParty: true,
@@ -1126,7 +1208,7 @@ const tools: Tool[] = [
     name: "create_page",
     title: "Create a page",
     description:
-      "Creates a page in a space, optionally below a parent page or below a record (parentId: its database, parentRowId: the record). Documents can start with Markdown content. Needs editor rights on the space (and on the record).",
+      "Creates a page in a space, optionally below a parent page or below a record (parentId: its database, parentRowId: the record). Documents can start with Markdown content. A database starts as a task list (Task, Status, Priority, Due, Assignee, Tags); with `properties` it gets exactly those after its title property \"Name\" (rename that with update_property) instead – all or nothing: a refused property creates no page. Needs editor rights on the space (and on the record).",
     input: z.object({
       workspaceId: id("Workspace ID"),
       spaceId: id("Space ID from list_workspaces"),
@@ -1135,6 +1217,11 @@ const tools: Tool[] = [
       title: z.string().trim().min(1).max(500),
       kind: z.enum(["document", "database", "whiteboard"]).optional().describe("Default: document"),
       markdown: z.string().max(1_000_000).optional().describe(`Initial content (documents only). ${CODE_FENCES}`),
+      properties: z
+        .array(propertySpec)
+        .max(79)
+        .optional()
+        .describe(`Databases only: the properties after the title, in this order, each with name, type and the settings of its type (as in add_property; formulas and rollups may name properties of this list). ${PROPERTY_TYPE_TEXT}`),
     }),
     write: true,
     run: createPage as Tool["run"],
@@ -1254,6 +1341,56 @@ const tools: Tool[] = [
     write: true,
     destructive: true,
     run: trashRecord as Tool["run"],
+  },
+  {
+    name: "add_property",
+    title: "Add a database property",
+    description:
+      `Adds a property (column) to a database, like \"Add property\" in Flowplan: name, type and the settings of its type – options for select and multiselect (also a status), number format, decimals and unit, date without time, several people, the linked database of a relation (twoWay adds the property back in the linked database), relation property, property and aggregate of a rollup, the expression of a formula. ${PROPERTY_TYPE_TEXT} Existing records get no value. Needs edit rights on the database; not for locked or encrypted databases; at most 80 properties.`,
+    input: z.object({
+      databaseId: id("Page ID of the database"),
+      ...propertySpec.shape,
+      position: z.number().int().min(1).max(80).optional().describe("Place in the property list: 1 = right after the title; default: at the end"),
+      twoWay: z.boolean().optional().describe("relation: also add the property back in the linked database"),
+      inverseName: z.string().trim().min(1).max(100).optional().describe("relation with twoWay: name of that property (default: this database's title)"),
+    }),
+    write: true,
+    run: addPropertyTool as Tool["run"],
+  },
+  {
+    name: "update_property",
+    title: "Change a database property",
+    description:
+      `Changes a property of a database as the property dialog in Flowplan does: rename it, change its type, move it, change the settings of its type (as in add_property). Name it by ID or name (read_page or query_database list them). \`options\` replaces the option list; records with an option that is no longer listed keep their value. \`renameOptions\` renames options and takes the records, filters and defaults along. Changing the type keeps the stored values as they are, as in Flowplan (they are not converted) – check the records with query_database and fix values with update_record where needed. ${PROPERTY_TYPE_TEXT} The title property (the first one) can be renamed but stays first and cannot become an ID or an automatic property. Needs edit rights on the database; not for locked or encrypted databases.`,
+    input: z.object({
+      databaseId: id("Page ID of the database"),
+      property: z.string().min(1).max(500).describe("ID or name of the property"),
+      name: z.string().trim().min(1).max(200).optional().describe("New name"),
+      type: z.enum(PROPERTY_TYPES).optional().describe("New type"),
+      position: z.number().int().min(1).max(80).optional().describe("New place in the property list: 1 = right after the title"),
+      ...propertySettings,
+      renameOptions: z
+        .array(z.object({ from: z.string().min(1).max(100), to: z.string().trim().min(1).max(100) }))
+        .max(100)
+        .optional()
+        .describe("select/multiselect: options to rename; records with the old name get the new one"),
+    }),
+    write: true,
+    destructive: true,
+    run: updatePropertyTool as Tool["run"],
+  },
+  {
+    name: "delete_property",
+    title: "Delete a database property",
+    description:
+      "Deletes a property (column) of a database, like Delete in its property dialog in Flowplan: THE VALUES IN THAT COLUMN ARE REMOVED from every record, and views, filters and sorts lose it. The database as it was before is kept as a version, so it can be restored in Flowplan (Version history → Restore – that brings back the whole database as it was then). The title property cannot be deleted. Needs edit rights on the database; not for locked or encrypted databases.",
+    input: z.object({
+      databaseId: id("Page ID of the database"),
+      property: z.string().min(1).max(500).describe("ID or name of the property"),
+    }),
+    write: true,
+    destructive: true,
+    run: deletePropertyTool as Tool["run"],
   },
   {
     name: "create_meeting_note",

@@ -1,0 +1,336 @@
+// Database properties through MCP (#912): create_page with own properties,
+// add_property, update_property and delete_property (lib/mcp.ts). Every
+// change is the command the property dialog of a database sends
+// ("database.update" with the whole list of properties, lib/api.ts), so the
+// same checks apply: edit rights, locked pages, at most 80 properties, the
+// title rules, option renames that take the records along, relations,
+// rollups, AI properties, hidden properties kept as they are. What the
+// dialog checks in the browser before it sends (formulas) is checked here.
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { HttpError } from "./auth";
+import { command, database } from "./api";
+import { databaseSnapshot } from "./database-operations";
+import { readableDatabase } from "./field-access";
+import { dateFormats, numberFormats } from "./field-format";
+import { FORMULA_MAX_LENGTH, rewriteFormulaReferences, validateFormula } from "./formula";
+import { OPTION_COLORS } from "./option-colors";
+import { cleanOptions, type OptionRename } from "./option-renames";
+import { requirePage } from "./permissions";
+import { rollupAggregates } from "./rollups";
+import { suggestedPrefix } from "./ticket-ids";
+import type { Field, FieldType, Identity, Page } from "./types";
+
+// The types a property can get through MCP. Progress, time and sprint
+// properties need the subtask, time tracking or sprint settings of the
+// database and are set up in Flowplan.
+export const PROPERTY_TYPES = [
+  "text",
+  "number",
+  "date",
+  "select",
+  "multiselect",
+  "checkbox",
+  "url",
+  "email",
+  "phone",
+  "checklist",
+  "person",
+  "relation",
+  "rollup",
+  "formula",
+  "files",
+  "id",
+  "aliases",
+  "created_at",
+  "updated_at",
+  "created_by",
+  "updated_by",
+] as const satisfies readonly FieldType[];
+export const PROPERTY_TYPE_TEXT =
+  "Types: text (formatted text; the title is plain text), number, date, select (one option – also for a status), multiselect (several options or tags), checkbox, url, email, phone, checklist, person, relation (records of a database), rollup (a value computed over a relation), formula, files, id (a ticket number like WEB-12), aliases (other names of the record, one per database), created_at, updated_at, created_by, updated_by (filled automatically).";
+
+// Which setting fits which type.
+const SETTING_TYPES: Record<string, readonly FieldType[]> = {
+  options: ["select", "multiselect"],
+  optionColors: ["select", "multiselect"],
+  renameOptions: ["select", "multiselect"],
+  tagOptions: ["multiselect"],
+  format: ["number", "formula", "date", "created_at", "updated_at"],
+  decimals: ["number", "formula", "rollup"],
+  unit: ["number", "formula"],
+  noTime: ["date"],
+  timeFormat: ["date", "created_at", "updated_at"],
+  multiple: ["person"],
+  relationDatabaseId: ["relation"],
+  twoWay: ["relation"],
+  inverseName: ["relation"],
+  relationProperty: ["rollup"],
+  rollupProperty: ["rollup"],
+  aggregate: ["rollup"],
+  formula: ["formula"],
+  prefix: ["id"],
+};
+const option = z.string().trim().min(1).max(100);
+export const propertySettings = {
+  options: z.array(option).max(1000).optional().describe("select/multiselect: the options in their order (replaces the list)"),
+  optionColors: z
+    .record(option, z.enum(OPTION_COLORS))
+    .optional()
+    .describe(`select/multiselect: a colour per option (${OPTION_COLORS.join(", ")}); new options without one get the next free colour`),
+  tagOptions: z.boolean().optional().describe("multiselect: the workspace's tags are the options (a new value creates a tag)"),
+  format: z
+    .string()
+    .max(40)
+    .optional()
+    .describe(
+      `number/formula: "" (plain number), ${Object.keys(numberFormats).filter(Boolean).join(", ")}; date/created_at/updated_at: "" (short), ${Object.keys(dateFormats).filter(Boolean).join(", ")}`,
+    ),
+  decimals: z.number().int().min(0).max(10).optional().describe("number/formula/rollup: fixed number of decimal places"),
+  unit: z.string().trim().max(12).optional().describe("number/formula: own unit such as kg (not for currencies and percent); empty removes it"),
+  noTime: z.boolean().optional().describe("date: only a day, no time of day"),
+  timeFormat: z.enum(["24", "12"]).optional().describe("date/created_at/updated_at: 24- or 12-hour clock"),
+  multiple: z.boolean().optional().describe("person: several people per record"),
+  relationDatabaseId: z.uuid().optional().describe("relation: page ID of the database it links to (in the same workspace; the database itself for links between its own records)"),
+  relationProperty: z.string().max(500).optional().describe("rollup: the relation property of this database (name or ID)"),
+  rollupProperty: z.string().max(500).optional().describe("rollup: the property of the linked database to compute over (name or ID); not needed for aggregate count"),
+  aggregate: z.enum(rollupAggregates).optional().describe("rollup: what to compute (default count)"),
+  formula: z
+    .string()
+    .max(FORMULA_MAX_LENGTH)
+    .optional()
+    .describe("formula: the expression as in Flowplan's formula editor, properties as {Name} or prop(\"Name\"), e.g. {Price} * {Quantity} or if({Done}, \"✓\", \"\"); read_page shows formulas in the prop(\"Name\") form"),
+  prefix: z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/).optional().describe("id: the ticket prefix in capitals, e.g. WEB for WEB-12 (default: from the database's title)"),
+};
+const name = z.string().trim().min(1).max(200);
+export const propertySpec = z.object({
+  name: name.describe("Property name (unique in the database)"),
+  type: z.enum(PROPERTY_TYPES),
+  ...propertySettings,
+});
+export type PropertySpec = z.infer<typeof propertySpec>;
+export type PropertyChange = Partial<PropertySpec> & {
+  renameOptions?: { from: string; to: string }[];
+  position?: number;
+};
+
+const fold = (text: string) => text.trim().toLocaleLowerCase();
+// A property by its ID or its name (letter case aside).
+export function findProperty(fields: Field[], key: string): Field {
+  const found = fields.find((f) => f.id === key) || fields.find((f) => fold(f.name) === fold(key));
+  if (!found)
+    throw new HttpError(
+      404,
+      `Die Eigenschaft „${key}“ gibt es in dieser Datenbank nicht. Vorhanden: ${fields.map((f) => f.name).join(", ")}.`,
+    );
+  return found;
+}
+function assertUniqueName(fields: Field[], wanted: string, self?: string) {
+  if (fields.some((f) => f.id !== self && fold(f.name) === fold(wanted)))
+    throw new HttpError(400, `Die Eigenschaft „${wanted.trim()}“ gibt es schon.`);
+}
+// Settings that do not belong to the type are refused, so a typo in the
+// type does not go by unnoticed.
+function assertSettings(type: FieldType, change: PropertyChange) {
+  for (const [key, types] of Object.entries(SETTING_TYPES))
+    if ((change as Record<string, unknown>)[key] !== undefined && !types.includes(type))
+      throw new HttpError(400, `Die Einstellung „${key}“ passt nicht zum Typ „${type}“.`);
+  if (change.format !== undefined) {
+    const formats = ["date", "created_at", "updated_at"].includes(type) ? dateFormats : numberFormats;
+    if (!Object.hasOwn(formats, change.format))
+      throw new HttpError(400, `Unbekanntes Format „${change.format}“ für den Typ „${type}“.`);
+  }
+}
+// The plain settings of a change on the property (relations, rollups and
+// formulas follow in links()).
+function applySettings(field: Field, change: PropertyChange) {
+  if (change.options !== undefined) field.options = cleanOptions(change.options);
+  if (change.optionColors !== undefined) field.optionColors = { ...field.optionColors, ...change.optionColors };
+  if (change.tagOptions !== undefined) field.tagOptions = change.tagOptions || undefined;
+  if (change.format !== undefined) field.format = change.format || undefined;
+  if (change.decimals !== undefined) field.decimals = change.decimals;
+  if (change.unit !== undefined) field.unit = change.unit || undefined;
+  if (change.noTime !== undefined) field.noTime = change.noTime || undefined;
+  if (change.timeFormat !== undefined) field.timeFormat = change.timeFormat;
+  if (change.multiple !== undefined) field.multiPerson = change.multiple || undefined;
+  if (change.relationDatabaseId !== undefined) field.relationPage = change.relationDatabaseId;
+  if (change.aggregate !== undefined) field.aggregate = change.aggregate;
+  if (change.prefix !== undefined) field.prefix = change.prefix;
+  if (field.type === "select" || field.type === "multiselect") field.options ??= [];
+  // Colours only for options the property has (#242).
+  if (field.optionColors)
+    field.optionColors = Object.fromEntries(Object.entries(field.optionColors).filter(([o]) => field.options?.includes(o)));
+}
+// Rollups and formulas name other properties: resolved once every
+// property of the list is there.
+async function links(user: Identity, page: Page, fields: Field[], field: Field, change: PropertyChange) {
+  if (field.type === "relation" && !field.relationPage)
+    throw new HttpError(400, "Eine Relation braucht die Zieldatenbank (relationDatabaseId).");
+  if (field.type === "rollup") {
+    if (change.relationProperty !== undefined) {
+      const relation = findProperty(fields, change.relationProperty);
+      if (relation.type !== "relation")
+        throw new HttpError(400, `„${relation.name}“ ist keine Relation.`);
+      field.relationField = relation.id;
+    }
+    const relation = fields.find((f) => f.id === field.relationField && f.type === "relation");
+    if (!relation?.relationPage) throw new HttpError(400, "Für den Rollup zuerst eine Relation wählen.");
+    if (change.rollupProperty !== undefined) {
+      const targetFields =
+        relation.relationPage === page.id
+          ? fields
+          : (await readableDatabase(user, await requirePage(user, relation.relationPage), await database(relation.relationPage))).fields;
+      try {
+        field.rollupField = findProperty(targetFields, change.rollupProperty).id;
+      } catch {
+        throw new HttpError(400, `Die Eigenschaft „${change.rollupProperty}“ gibt es in der verknüpften Datenbank nicht.`);
+      }
+    }
+    field.aggregate ??= "count";
+  }
+  if (field.type === "formula") {
+    const source = change.formula ?? (field.formula ? rewriteFormulaReferences(field.formula, fields, "display") : "");
+    // As the property dialog checks it before saving: every property it
+    // names exists, stored by ID so a rename keeps it.
+    const problem = validateFormula(source, fields.flatMap((f) => [f.id, f.name]));
+    if (problem) throw new HttpError(400, problem.message);
+    const stored = rewriteFormulaReferences(source, fields, "store");
+    if (stored.length > FORMULA_MAX_LENGTH) throw new HttpError(400, "Die Formel enthält zu viele Eigenschaftsbezüge.");
+    field.formula = stored;
+  }
+}
+function newField(page: Page, spec: PropertySpec): Field {
+  assertSettings(spec.type, spec);
+  const field: Field = { id: randomUUID(), name: spec.name, type: spec.type };
+  // A ticket number starts with a prefix from the database's title, as in the dialog.
+  if (spec.type === "id" && !spec.prefix) field.prefix = suggestedPrefix(page.title);
+  applySettings(field, spec);
+  return field;
+}
+
+// The database as this person sees it, with the version to write against.
+async function current(user: Identity, page: Page) {
+  const stored = await database(page.id);
+  const readable = await readableDatabase(user, page, stored);
+  return { version: stored.version, views: stored.views, fields: readable.fields.map((f) => structuredClone(f)) };
+}
+async function save(
+  user: Identity,
+  page: Page,
+  db: Awaited<ReturnType<typeof current>>,
+  fields: Field[],
+  extra: { optionRenames?: OptionRename[]; relation?: Record<string, unknown> } = {},
+  withinTransaction = false,
+) {
+  await command(
+    user,
+    { action: "database.update", pageId: page.id, version: db.version, fields, views: db.views, ...extra },
+    withinTransaction,
+  );
+}
+const place = (fields: Field[], field: Field, position?: number) => {
+  const at = position === undefined ? fields.length : Math.min(Math.max(position, 1), fields.length);
+  fields.splice(at, 0, field);
+};
+
+// A new database's properties (create_page): the title stays, the list
+// takes the place of the default ones. Inside the transaction of the
+// page's creation.
+export async function setUpProperties(user: Identity, page: Page, specs: PropertySpec[]) {
+  const db = await current(user, page);
+  const fields = db.fields.slice(0, 1);
+  const added: [Field, PropertySpec][] = [];
+  for (const spec of specs) {
+    assertUniqueName(fields, spec.name);
+    const field = newField(page, spec);
+    fields.push(field);
+    added.push([field, spec]);
+  }
+  for (const [field, spec] of added) await links(user, page, fields, field, spec);
+  await save(user, page, db, fields, {}, true);
+}
+
+export async function addProperty(
+  user: Identity,
+  page: Page,
+  spec: PropertySpec & { position?: number; twoWay?: boolean; inverseName?: string },
+) {
+  const db = await current(user, page);
+  assertUniqueName(db.fields, spec.name);
+  const field = newField(page, spec);
+  const fields = [...db.fields];
+  place(fields, field, spec.position);
+  await links(user, page, fields, field, spec);
+  // A two-way relation (lib/two-way-relations.ts): the linked database
+  // gets the property back, as "In beide Richtungen" in the dialog.
+  const relation =
+    spec.twoWay && field.relationPage
+      ? {
+          fieldId: field.id,
+          enabled: true,
+          name: spec.inverseName?.trim() || page.title.slice(0, 100),
+          targetVersion: field.relationPage === page.id ? db.version : (await database(field.relationPage)).version,
+        }
+      : undefined;
+  await save(user, page, db, fields, relation ? { relation } : {});
+  return field.id;
+}
+
+export async function updateProperty(user: Identity, page: Page, key: string, change: PropertyChange) {
+  const db = await current(user, page);
+  const old = findProperty(db.fields, key);
+  const type = change.type ?? old.type;
+  if (change.name !== undefined) assertUniqueName(db.fields, change.name, old.id);
+  assertSettings(type, change);
+  if (change.position !== undefined && db.fields[0]?.id === old.id)
+    throw new HttpError(400, "Der Titel bleibt die erste Eigenschaft.");
+  let field: Field = structuredClone(old);
+  if (change.name !== undefined) field.name = change.name;
+  if (type !== old.type) {
+    // Another type as in the dialog: no AI or parent relation any more,
+    // no default; a ticket number gets a prefix. The values stay stored.
+    const { ai: _ai, parent: _parent, defaultValue: _default, ...rest } = field;
+    field = { ...rest, type };
+    if (type === "id" && !field.prefix && change.prefix === undefined) field.prefix = suggestedPrefix(page.title);
+  }
+  // Renamed options take their records, views and defaults along (the
+  // dialog's "Einträge anpassen").
+  const renames: OptionRename[] = [];
+  if (change.renameOptions?.length) {
+    const before = old.options || [];
+    let options = change.options !== undefined ? cleanOptions(change.options) : [...before];
+    for (const { from, to } of change.renameOptions) {
+      if (!before.includes(from)) throw new HttpError(400, `Die Option „${from}“ gibt es in „${old.name}“ nicht.`);
+      if (change.options === undefined) options = options.map((o) => (o === from ? to : o));
+      renames.push({ field: old.id, from, to: to.trim() });
+    }
+    change = { ...change, options: [...new Set(options)] };
+    // A renamed option keeps its colour.
+    if (old.optionColors)
+      field.optionColors = Object.fromEntries(
+        Object.entries(old.optionColors).map(([o, c]) => [renames.find((r) => r.from === o)?.to ?? o, c]),
+      );
+  }
+  applySettings(field, change);
+  const fields = db.fields.map((f) => (f.id === old.id ? field : f));
+  if (change.position !== undefined) {
+    fields.splice(fields.indexOf(field), 1);
+    place(fields, field, change.position);
+  }
+  // A formula is checked again when its expression or its type changes.
+  if (!(field.type === "formula" && change.formula === undefined && type === old.type)) await links(user, page, fields, field, change);
+  await save(user, page, db, fields, renames.length ? { optionRenames: renames } : {});
+  return field.id;
+}
+
+export async function deleteProperty(user: Identity, page: Page, key: string) {
+  const db = await current(user, page);
+  const gone = findProperty(db.fields, key);
+  if (db.fields[0]?.id === gone.id) throw new HttpError(400, "Die Titel-Eigenschaft lässt sich nicht löschen.");
+  // The database as it was is kept as a version (Versionsverlauf →
+  // Wiederherstellen): with the property and its values. In the browser
+  // the same deletion can be undone right after it.
+  await databaseSnapshot(user, page);
+  await save(user, page, db, db.fields.filter((f) => f.id !== gone.id));
+  return gone;
+}

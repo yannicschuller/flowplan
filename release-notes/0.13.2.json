@@ -104,6 +104,13 @@
       "issues": [
         910
       ]
+    },
+    {
+      "de": "KI-Assistenten (MCP) richten Datenbanken selbst ein: Eine neue Datenbank bekommt auf Wunsch eigene Eigenschaften statt Status, Priorität & Co., und Eigenschaften lassen sich hinzufügen, umbenennen, in Typ und Optionen ändern und löschen – mit denselben Rechten und Regeln wie in Flowplan.",
+      "en": "AI assistants (MCP) set up databases themselves: a new database can get its own properties instead of Status, Priority and the rest, and properties can be added, renamed, changed in type and options and deleted – with the same rights and rules as in Flowplan.",
+      "issues": [
+        912
+      ]
     }
   ],
   "fixes": [

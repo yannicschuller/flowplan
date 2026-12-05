@@ -6,6 +6,12 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Database properties through MCP (#912, lib/mcp-properties.ts).
+  "Eine Relation braucht die Zieldatenbank (relationDatabaseId).": "A relation needs its target database (relationDatabaseId).",
+  "Die Titel-Eigenschaft lässt sich nicht löschen.": "The title property cannot be deleted.",
+  "Der Titel bleibt die erste Eigenschaft.": "The title stays the first property.",
+  "Eigenschaften gibt es nur bei Datenbanken.": "Only databases have properties.",
+  "Die Formel enthält zu viele Eigenschaftsbezüge.": "The formula contains too many property references.",
   // Uploads in parts (#862, lib/chunked-upload.ts).
   "Dieser Upload ist nicht mehr vorhanden. Bitte wähle die Datei erneut aus.": "This upload is no longer there. Please choose the file again.",
   "Dieser Upload nimmt gerade schon einen Teil an.": "This upload is already receiving a part.",
@@ -1872,6 +1878,13 @@ const exact: Record<string, string> = {
   "Nicht erreichbar": "Not reachable",
 };
 const patterns: [RegExp, string][] = [
+  // Database properties through MCP (#912, lib/mcp-properties.ts).
+  [/^Die Eigenschaft „(.+)“ gibt es in dieser Datenbank nicht\. Vorhanden: (.*)\.$/s, "The property “$1” does not exist in this database. Its properties: $2."],
+  [/^Die Eigenschaft „(.+)“ gibt es in der verknüpften Datenbank nicht\.$/, "The property “$1” does not exist in the linked database."],
+  [/^Die Einstellung „(.+)“ passt nicht zum Typ „(.+)“\.$/, "The setting “$1” does not fit the type “$2”."],
+  [/^Unbekanntes Format „(.*)“ für den Typ „(.+)“\.$/, "Unknown format “$1” for the type “$2”."],
+  [/^„(.+)“ ist keine Relation\.$/, "“$1” is not a relation."],
+  [/^Die Option „(.+)“ gibt es in „(.+)“ nicht\.$/, "The option “$1” does not exist in “$2”."],
   // The MCP feature tools (#839, lib/feature-assistant/mcp-tools.ts).
   [/^„([\w-]+)“ ist immer an und lässt sich nicht ausblenden\.$/, "“$1” is always on and cannot be hidden."],
   [/^„([\w-]+)“ steht bei hide und show\.$/, "“$1” is in both hide and show."],
