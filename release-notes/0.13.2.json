@@ -97,6 +97,13 @@
       "issues": [
         909
       ]
+    },
+    {
+      "de": "Geteilte Ansicht untereinander: Ziehst du eine Seite oder einen Tab an den unteren Rand, öffnet sich die zweite Ansicht darunter. Im Tab-Menü wechselst du mit „Untereinander anzeigen“ und „Nebeneinander anzeigen“; die Trennlinie verschiebst du mit Maus oder ↑/↓. Jedes Gerät merkt sich die Richtung.",
+      "en": "Split view stacked: drag a page or a tab to the bottom edge and the second view opens below. In a tab’s menu, switch with “Stack top and bottom” and “Show side by side”; move the divider with the mouse or ↑/↓. Each device remembers the direction.",
+      "issues": [
+        910
+      ]
     }
   ],
   "fixes": [

@@ -51,7 +51,7 @@ import { LimitsNotice } from "./limits-notice";
 import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
 import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
-import { SplitDivider, SplitPane, SplitUnsupported, clampSplit } from "./split-pane";
+import { PageEdgeDrop, SplitDivider, SplitPane, SplitUnsupported, useSplitRatio } from "./split-pane";
 import { TabBar, TabEdgeDrop, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
 import { setSubPageCreator, type SubPageCreator } from "./sub-page-create";
 import { placeOf, tabOf } from "@/lib/frame-tabs";
@@ -1001,22 +1001,12 @@ export default function WorkspaceApp({
   const [presenting, setPresenting] = useState<{ html: string; title: string } | null>(null);
   // Split view (components/split-pane.tsx): the right frame of the tabs
   // (components/frame-tabs.tsx, #279) – its active page is kept in the
-  // address as ?split=<id>. The share of the width the left frame takes,
-  // in percent (kept per device; only shown once the window is known to be
-  // wide, after the first render).
-  const [splitRatio, setSplitRatio] = useState(() => {
-      try {
-        const stored = Number(localStorage.getItem("flowplan-split-ratio"));
-        return stored ? clampSplit(stored) : 50;
-      } catch {
-        return 50;
-      }
-    }),
-    // Wider than 1024 px: split view is possible.
-    [wide, setWide] = useState(false),
-    // A page from the tree is being dragged: the drop zone at the right edge shows.
-    [pageDrag, setPageDrag] = useState(false),
-    [splitDropOver, setSplitDropOver] = useState(false);
+  // address as ?split=<id>. Side by side or stacked (#910, tabs.stacked);
+  // only shown once the window is known to be wide, after the first render.
+  // Wider than 1024 px: split view is possible.
+  const [wide, setWide] = useState(false),
+    // A page from the tree is being dragged: the drop zones at the right and bottom edges show.
+    [pageDrag, setPageDrag] = useState(false);
   // Tabs and frames (#279): on tablets and computers, not on phones.
   const tabletUp = useMedia(TABLET_UP_MEDIA);
   const newTabSearch = useRef<(frame: number) => void>(() => {});
@@ -1038,6 +1028,8 @@ export default function WorkspaceApp({
     valid: validPlaceIn(boot.pages, !!boot.user.isAdmin),
   });
   const split = tabs.side ? pageOfPlace(placeOf(tabOf(tabs.side))) : null;
+  // The share the first frame takes, in percent (per device and direction).
+  const [splitRatio, setSplitRatio] = useSplitRatio(tabs.stacked ? "stacked" : "side");
   const sidePlace = tabs.side ? placeOf(tabOf(tabs.side)) : null;
   // The drag of a tree entry ended (its dragend), even before pageDrag was set.
   const pageDragEnded = useRef(true);
@@ -1053,7 +1045,6 @@ export default function WorkspaceApp({
       pageDragEnded.current = true;
       treeDragSource.current = null;
       setPageDrag(false);
-      setSplitDropOver(false);
     };
     const moved = (e: MouseEvent) => {
       if (e.buttons === 0) end();
@@ -1088,11 +1079,6 @@ export default function WorkspaceApp({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  useEffect(() => {
-    try {
-      localStorage.setItem("flowplan-split-ratio", String(splitRatio));
-    } catch {}
-  }, [splitRatio]);
   // The address follows the split page (the hash stays the main page's).
   useEffect(() => {
     const url = new URL(location.href);
@@ -6549,11 +6535,11 @@ export default function WorkspaceApp({
             </span>
           )}
         </header>
-        {/* Split view: the open page (left) and a second one (right). */}
+        {/* Split view: the open page (left or top) and a second one (right or bottom). */}
         <div
-          className={`split-row${splitShown ? " split-active" : ""}`}
+          className={`split-row${splitShown ? " split-active" : ""}${splitShown && tabs.stacked ? " split-stacked" : ""}`}
           ref={splitRow}
-          style={splitShown ? ({ "--split": `${splitRatio}%` } as React.CSSProperties) : undefined}
+          style={splitShown ? ({ "--split": `${splitRatio}%`, "--split-share": splitRatio / 100 } as React.CSSProperties) : undefined}
         >
           <div className="split-primary">
         {tabBars && tabs.layout && (
@@ -7185,7 +7171,7 @@ export default function WorkspaceApp({
           </div>
           {splitShown && tabs.side && (
             <>
-              <SplitDivider value={splitRatio} onChange={setSplitRatio} container={() => splitRow.current} />
+              <SplitDivider value={splitRatio} onChange={setSplitRatio} container={() => splitRow.current} direction={tabs.stacked ? "stacked" : "side"} />
               {(() => {
                 const bar = (
                   <TabBar
@@ -7206,6 +7192,7 @@ export default function WorkspaceApp({
                     <SplitUnsupported
                       tabBar={bar}
                       title={sidePlace ? describeTab(sidePlace).title : ""}
+                      stacked={tabs.stacked}
                       onOpenMain={() => tabs.move(1, tabs.side!.active, 0, Number.MAX_SAFE_INTEGER)}
                     />
                   );
@@ -7240,26 +7227,14 @@ export default function WorkspaceApp({
           )}
           {tabs.drag && wide && tabs.layout?.frames.length === 1 && <TabEdgeDrop tabs={tabs} />}
           {pageDrag && wide && (
-            <div
-              className={`split-dropzone${splitDropOver ? " over" : ""}`}
-              onDragOver={(e) => {
-                if (!e.dataTransfer.types.includes("application/x-flowplan-page")) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = "copy";
-                setSplitDropOver(true);
-              }}
-              onDragLeave={() => setSplitDropOver(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = e.dataTransfer.getData("application/x-flowplan-page");
-                setSplitDropOver(false);
+            <PageEdgeDrop
+              canStack={tabs.canStack}
+              onDrop={(id, direction) => {
                 setPageDrag(false);
-                if (id) openSplit(id, 0);
+                tabs.setDirection(direction);
+                openSplit(id, 0);
               }}
-            >
-              <SquareSplitHorizontal size={24} aria-hidden="true" />
-              <span>{t("Hier ablegen, um die Seite daneben zu öffnen", "Drop here to open the page beside it")}</span>
-            </div>
+            />
           )}
         </div>
       </main>
