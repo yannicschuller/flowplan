@@ -135,6 +135,8 @@ export function inboxExamples(r: Refs): Seed[] {
 export function seedInboxNotifications(dataDir: string, refs: Refs, now: Date) {
   const sqlite = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
   try {
+    // The gallery's server writes to the same file meanwhile: wait for its lock.
+    sqlite.exec("PRAGMA busy_timeout = 15000");
     const at = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString().replace("T", " ").slice(0, 19);
     const insert = sqlite.prepare(
       "INSERT INTO notifications(id,user_id,body,page_id,row_id,kind,link,created_at,read_at,actor_id,subtype,severity,params,excerpt) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",

@@ -11,6 +11,10 @@ export const GALLERY_ERROR_NAME = "GalleryExampleError";
 export function seedErrorGroups(dataDir: string, now = Date.now()) {
   const sqlite = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
   try {
+    // The gallery's server writes to the same file at the same time (its
+    // workers start with it): wait for its lock instead of failing at once
+    // with "database is locked".
+    sqlite.exec("PRAGMA busy_timeout = 15000");
     const hour = Math.floor(now / 3_600_000) * 3_600_000;
     const five = Math.floor(now / 300_000) * 300_000;
     const frames = [
