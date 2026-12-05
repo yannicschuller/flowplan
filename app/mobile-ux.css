@@ -576,6 +576,17 @@ label.hit-check {
     margin: -8px -4px -8px 0;
     padding: 11px;
   }
+  /* A date's "Jetzt", "Datum entfernen" and "+ Uhrzeit" (#904): 44 px to
+     hit, in a table cell's popover and a record's property as in "Neue
+     Seite" (app/new-page-dialog.css). */
+  .date-actions .date-clear {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    padding-inline: 12px;
+  }
   /* "Suchen und Filter als Sammlung speichern" in an empty sidebar. */
   .collection-nav-empty {
     min-height: 44px;

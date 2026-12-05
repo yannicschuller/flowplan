@@ -76,6 +76,13 @@
       "issues": [
         882
       ]
+    },
+    {
+      "de": "Datum mit Uhrzeit: „Jetzt“ neben dem Datum setzt mit einem Klick das heutige Datum und die aktuelle Uhrzeit in deiner Zeitzone – in Tabellen, Einträgen, Seiten-Eigenschaften und im Kalender. Der Wert bleibt danach frei änderbar.",
+      "en": "Date with time: “Now” next to the date fills in today's date and the current time in your time zone with one click – in tables, records, page properties and the calendar. The value stays editable afterwards.",
+      "issues": [
+        904
+      ]
     }
   ],
   "fixes": [

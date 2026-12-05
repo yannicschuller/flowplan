@@ -119,6 +119,7 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
             value={typeof value === "string" ? value : ""}
             disabled={disabled}
             allowTime={!draft.noTime}
+            now={false}
             commit="change"
             onChange={(next) => set({ kind: "value", value: next })}
           />

@@ -3741,7 +3741,7 @@ tr:hover .row-open,
 .date-input:has(> .date-time) > :not(input) {
   grid-column: 1 / -1;
 }
-/* "Datum entfernen" and "+ Uhrzeit" / "Uhrzeit entfernen" in one row. */
+/* "Jetzt", "Datum entfernen" and "+ Uhrzeit" / "Uhrzeit entfernen" in one row. */
 .date-actions {
   display: flex;
   flex-wrap: wrap;
@@ -20294,7 +20294,9 @@ label.task-due {
   align-items: center;
   gap: 3px;
 }
-.date-time-add:hover {
+/* "Jetzt" (#904) adds, like "+ Uhrzeit": no red of "remove" on hover. */
+.date-time-add:hover,
+.date-now:hover {
   color: var(--accent-strong);
   background: var(--blue-light);
 }

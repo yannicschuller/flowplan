@@ -147,6 +147,28 @@ export function formatDateValue(
 export function dateInZone(zone: string) {
   return Temporal.Now.zonedDateTimeISO(zone).toPlainDate().toString();
 }
+// "Jetzt" in a date field with a time (#904): today and the current time of
+// day in `zone`, as the field's draft ("2026-12-05T14:37"). With minute
+// steps (`step` > 1, a divisor of 60) the time is rounded to the nearest
+// step, which can be the next day; otherwise it is the current minute, as a
+// clock shows it (seconds dropped). In the hour the clocks go back twice,
+// `occurrence` says which of the two it is, so the field need not ask.
+export function nowInZone(
+  zone: string,
+  step = 1,
+  now: Temporal.Instant = Temporal.Now.instant(),
+): { local: string; occurrence: TimeChoice } {
+  const increment = Number.isInteger(step) && step > 1 && 60 % step === 0 ? step : 1;
+  const at = now.toZonedDateTimeISO(zone).round({
+    smallestUnit: "minute",
+    roundingIncrement: increment,
+    roundingMode: increment > 1 ? "halfExpand" : "trunc",
+  });
+  const local = at.toPlainDateTime().toString({ smallestUnit: "minute" });
+  if (!repeatedLocalTime(local, zone)) return { local, occurrence: "reject" };
+  const earlier = Temporal.PlainDateTime.from(local).toZonedDateTime(zone, { disambiguation: "earlier" });
+  return { local, occurrence: earlier.epochMilliseconds === at.epochMilliseconds ? "earlier" : "later" };
+}
 export { Temporal };
 
 // ---- The value handling of a date field (components/date-input.tsx) ----

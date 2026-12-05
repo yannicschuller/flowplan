@@ -7,6 +7,7 @@ import { serverMessage } from "@/lib/server-message";
 import {
   browserZone,
   dateInZone,
+  nowInZone,
   isTimed,
   fieldValue,
   dateToSave,
@@ -24,6 +25,7 @@ export default function DateInput({
   commit = "blur",
   timeZone,
   allowTime = true,
+  now: offerNow = true,
 }: {
   name: string;
   value: unknown;
@@ -32,6 +34,9 @@ export default function DateInput({
   // false: a date property without time ("Mit Uhrzeit" off, #327). A value
   // that has a time keeps it and can lose it; "+ Uhrzeit" is not offered.
   allowTime?: boolean;
+  // false: no "Jetzt" button (a property's fixed default value, which has
+  // its own dynamic "Jetzt" choice, components/field-default-editor.tsx).
+  now?: boolean;
   onChange: (value: string) => void | Promise<unknown>;
   commit?: "blur" | "change";
 }) {
@@ -157,6 +162,16 @@ export default function DateInput({
       requestAnimationFrame(() => timeInput.current?.focus({ preventScroll: true }));
     }
   }
+  // "Jetzt" (#904): today and the current time in the field's zone, filled
+  // in once and editable like any other value – no automatic timestamp.
+  // The native time field takes no letters, so there is no typed "jetzt".
+  // Keyboard users go on in the time field (Enter saves in a table cell); a
+  // tap keeps the focus on the button, so no picker opens.
+  function setNow(keyboard: boolean) {
+    const { local, occurrence } = nowInZone(zone);
+    update(local, true, occurrence);
+    if (keyboard) requestAnimationFrame(() => timeInput.current?.focus({ preventScroll: true }));
+  }
   return (
     <div
       className="date-input"
@@ -202,6 +217,21 @@ export default function DateInput({
       )}
       {!disabled && (
         <span className="date-actions">
+          {offerNow && allowTime && (
+            <button
+              type="button"
+              className="date-clear date-now"
+              aria-label={t(`Jetzt: ${name}`, `Now: ${name}`)}
+              title={t("Heutiges Datum und aktuelle Uhrzeit einsetzen", "Fill in today's date and the current time")}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setNow(e.detail === 0);
+              }}
+            >
+              {t("Jetzt", "Now")}
+            </button>
+          )}
           {draft && (
             <button
               type="button"
