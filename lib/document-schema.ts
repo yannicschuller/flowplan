@@ -44,6 +44,7 @@ import Image from "@tiptap/extension-image";
 import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import { FlowCode, Subscript, Superscript, TextColor } from "./text-marks";
+import { MarkShortcuts } from "./mark-shortcuts";
 import { MermaidBlock } from "./mermaid-node";
 import { DrawioBlock } from "./drawio-node";
 import { FunctionPlot } from "./function-plot-node";
@@ -1027,6 +1028,8 @@ export const documentExtensions = [
   TableHeader,
   AnnotatedImage.configure({ allowBase64: false }),
   Highlight.configure({ multicolor: true }),
+  // Markdown shortcuts with Android keyboards (#918).
+  MarkShortcuts,
   TextColor,
   Superscript,
   Subscript,

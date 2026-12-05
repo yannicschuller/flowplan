@@ -37,6 +37,13 @@
       "issues": [
         917
       ]
+    },
+    {
+      "de": "Android: Markdown-Kürzel für fett, kursiv, durchgestrichen und Code greifen mit Gboard zuverlässig, auch wenn Leerzeichen oder Komma gleich mitkommen, und die Formatierung endet nach dem schließenden Zeichen. Formatieren aus dem Menü lässt Leerzeichen am Rand der Auswahl aus.",
+      "en": "Android: Markdown shortcuts for bold, italic, strikethrough and code work reliably with Gboard, also when a space or comma comes along, and the formatting ends after the closing character. Formatting from the menu leaves out spaces at the edges of the selection.",
+      "issues": [
+        918
+      ]
     }
   ]
 }

@@ -297,6 +297,7 @@ import { ListTidy, TabStaysInText } from "@/lib/list-tidy";
 import { MarkdownSourceView } from "./markdown-source";
 import { PageLinkIcons } from "./page-link-icons";
 import { ImeGuards } from "@/lib/ime-guard";
+import { MarkShortcuts } from "@/lib/mark-shortcuts";
 import { IssueLinkStates, issueStateLabel } from "./issue-links";
 import { chipTitle, pageChipContent } from "@/lib/page-chip";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
@@ -1067,6 +1068,9 @@ export default function DocumentEditor({
         PageLinkIcons,
         // Android keyboards next to mentions and badges (#916).
         ImeGuards,
+        // Markdown shortcuts with Android keyboards, menu formatting without
+        // the spaces at the ends of a selection (#918).
+        MarkShortcuts,
         // The status of linked issues and pull requests (#654).
         IssueLinkStates.configure({ label: (state) => issueStateLabel(state, t) }),
         Columns,
