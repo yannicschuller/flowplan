@@ -60,6 +60,7 @@ import { siteUrl } from "@/lib/seo";
 import { LocaleProvider } from "@/components/i18n";
 import { catalogScript } from "@/lib/i18n-catalogs-server";
 import { PdfViewerHost } from "@/components/pdf-viewer";
+import { FileImageHost } from "@/components/file-image-viewer";
 import { ModelViewerHost } from "@/components/model-viewer";
 import { HtmlViewerHost } from "@/components/html-viewer";
 import { SheetViewerHost } from "@/components/sheet-viewer";
@@ -174,6 +175,8 @@ export default async function RootLayout({
           <TouchFeedback />
           {children}
           <PdfViewerHost />
+          {/* Images of a Files property (#928). */}
+          <FileImageHost />
           <ModelViewerHost />
           <HtmlViewerHost />
           <SheetViewerHost />

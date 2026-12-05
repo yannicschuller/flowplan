@@ -98,6 +98,7 @@ import {
 import { defaultGallery, galleryImage } from "@/lib/database-gallery";
 import { cardFields } from "@/lib/card-fields";
 import { GalleryCover } from "./gallery-cover";
+import { fileImageProps } from "./file-image-viewer";
 import { DOCKABLE_VIEWS as dockableViews, neighbourRecord, recordDocks } from "@/lib/side-panel";
 import { useRecordDock } from "./record-dock";
 // The docked side panel (#392) loads with its first record.
@@ -2969,7 +2970,7 @@ function DatabaseViewBody({
     return (
       <span className="record-value-links">
         {fileUrls(v).map((url) => (
-          <a key={url} className="file-chip" href={url} target="_blank" rel="noreferrer noopener">
+          <a key={url} className="file-chip" href={url} target="_blank" rel="noreferrer noopener" {...fileImageProps(data.files?.find((x) => x.url === url)?.mime)}>
             {data.files?.find((x) => x.url === url)?.mime.startsWith("image/") && (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={url} alt="" />
