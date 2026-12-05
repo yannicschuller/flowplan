@@ -177,6 +177,13 @@
       "issues": [
         898
       ]
+    },
+    {
+      "de": "Geteilte und veröffentlichte Datenbanken, Ansicht „Feed“: Einträge zeigen Handschrift, Erweiterungsblöcke, Vorschauen und kurze Links wie auf der Seite des Eintrags; nicht freigegebene Erweiterungen behalten nur ihren Text.",
+      "en": "Shared and published databases, “Feed” view: entries show handwriting, extension blocks, previews and short links as on the record's own page; extensions not allowed on published pages keep only their text.",
+      "issues": [
+        899
+      ]
     }
   ]
 }

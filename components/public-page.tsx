@@ -14,7 +14,7 @@ import { pageLocationHash } from "@/lib/page-location";
 import { ReadOnlyDocument } from "./read-only-document";
 import { WhiteboardStatic } from "./whiteboard/render";
 import { PublicNotebook } from "./notebook/public-notebook";
-import { publicNotebookSheets, withInkPictures } from "@/lib/ink-export";
+import { publicNotebookSheets } from "@/lib/ink-export";
 import { whiteboardSnapshotItems } from "@/lib/whiteboard";
 import { rowOrderRanks } from "@/lib/row-order";
 import { PageIcon } from "./ui";
@@ -24,15 +24,14 @@ import { SHARE_COOKIE, shareState, withShareCookie } from "@/lib/share-access";
 import { SharePasswordForm } from "./share-password-form";
 import { one } from "@/lib/db";
 import { database, publicRows as rows } from "@/lib/api";
-import { publicPage, publishedHtml, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance } from "@/lib/publication";
+import { publicPage, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance } from "@/lib/publication";
 import { PersonalFontStyle } from "./personal-font-style";
 import { renderedTheme } from "@/lib/custom-domains";
 import { workspaceLook } from "@/lib/workspace-fonts";
 import { WorkspaceThemeStyle } from "./workspace-theme-style";
 import { withPublicationAccent } from "@/lib/workspace-theme";
 import { publicPluginIds } from "@/lib/plugins";
-import { cleanHtml } from "@/lib/document-server";
-import { withPublicEmbeds } from "@/lib/public-embeds";
+import { publicDocumentHtml } from "@/lib/public-document";
 import { cellText, computedCells, queryRows } from "@/lib/database";
 import { documentPreview } from "@/lib/document-preview";
 import {
@@ -298,20 +297,11 @@ async function renderPublishedPage({
   // published the page sees them (#526, lib/public-appearance.ts).
   const look = await shareAppearance(token);
   // Blocks of block extensions their owners did not allow on published
-  // pages keep only their text.
+  // pages keep only their text (lib/public-document.ts).
   const shownPlugins = await publicPluginIds(root.workspace_id);
-  const withPlugins = (value: string) =>
-    value.includes("data-plugin")
-      ? cleanHtml(value, (tagName, attribs) => {
-          if (!attribs["data-plugin"] || shownPlugins.has(attribs["data-plugin"])) return { tagName, attribs };
-          const attrs = { ...attribs };
-          for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data"]) delete attrs[key];
-          return { tagName, attribs: attrs };
-        })
-      : value;
-  // Links inside the documents use the short addresses on a custom domain.
-  const shortLinks = (value: string) =>
-    customHost ? value.replaceAll(`"/share/${token}/`, '"/').replaceAll(`"/share/${token}"`, '"/"') : value;
+  // The page's or a record's content, the same way everywhere it is shown (#899).
+  const documentHtml = (value: string, row?: string) =>
+    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost });
   const children = pages.filter((p) => p.parent_id === page.id);
   // Edit links of whiteboards and notebooks: the app's editor through the
   // link (#280, components/shared-canvas.tsx), the picture until it starts.
@@ -507,10 +497,7 @@ async function renderPublishedPage({
                     ))}
                 </p>
                 {body.trim() && (
-                  <ReadOnlyDocument
-                    linkPages={linkPages}
-                    html={await withPublicEmbeds(await publishedHtml(body, token, pages), body, token, pages, { database: page.id, row: r.id })}
-                  />
+                  <ReadOnlyDocument shareToken={token} linkPages={linkPages} html={await documentHtml(body, r.id)} />
                 )}
               </article>
             );
@@ -655,19 +642,7 @@ async function renderPublishedPage({
             shareToken={token}
             linkPages={linkPages}
             title={page.title}
-            html={await ((value: string) => withInkPictures(value, page, record ? { row: record.id } : {}))(
-              shortLinks(
-                withPlugins(
-                  await withPublicEmbeds(
-                    await publishedHtml(html, token, pages),
-                    html,
-                    token,
-                    pages,
-                    record ? { database: page.id, row: record.id } : undefined,
-                  ),
-                ),
-              ),
-            )}
+            html={await documentHtml(html, record?.id)}
           />
         </>
       )}
