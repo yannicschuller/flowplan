@@ -1704,6 +1704,10 @@ const exact: Record<string, string> = {
   "Keine Google-Docs-Dokumente (.html oder .docx) gefunden.": "No Google Docs documents (.html or .docx) found.",
   "Eingebettete Notizen werden als Link übernommen.": "Embedded notes are imported as links.",
   "Bild ohne Datei im Tresor übersprungen.": "Image without a file in the vault skipped.",
+  "Kommentare (%%…%%) werden nicht übernommen.": "Comments (%%…%%) are not imported.",
+  "Dataview-Abfragen werden als Code übernommen, nicht ausgeführt.": "Dataview queries are imported as code, not run.",
+  "Eingebettete Datei fehlt im Tresor.": "Embedded file is missing from the vault.",
+  "Obsidian-Bases (.base) werden nicht übernommen.": "Obsidian Bases (.base) are not imported.",
   // Obsidian daily notes (#668) and embedded notes as content (#672).
   "Das Datumsformat der Daily Notes wird nicht unterstützt; sie werden als Seiten übernommen.": "The date format of the daily notes is not supported; they are imported as pages.",
   "Einige eingebettete Notizen bleiben Links (Schleife, mehr als drei Ebenen oder zu viel Inhalt).": "Some embedded notes stay links (a loop, more than three levels or too much content).",
