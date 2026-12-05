@@ -9,12 +9,14 @@ import { recordOpsEvent } from "@/lib/ops-events";
 import { withRequestLocale } from "@/lib/content-locale";
 import { dispatchPush } from "@/lib/push";
 import { handleMcpMessage, mcpChanges } from "@/lib/mcp";
+import { MCP_MAX_BODY } from "@/lib/mcp-files";
 import { blockedRequest } from "@/lib/security-events";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BODY = 2_000_000;
+// upload_file's base64 content counts towards it (lib/mcp-files.ts).
+const MAX_BODY = MCP_MAX_BODY;
 // Per person and minute; AI clients call tools in quick bursts.
 const PER_MINUTE = 120;
 const calls = new Map<string, number[]>();

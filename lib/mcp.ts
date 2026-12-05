@@ -50,6 +50,7 @@ import type { Field, Identity, Page, Row, Space, View } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { workflowTools } from "./workflows/mcp-tools";
 import { featureTools } from "./feature-assistant/mcp-tools";
+import { fileTools } from "./mcp-files";
 import { offThread } from "./worker-pool";
 import { rewriteFormulaReferences } from "./formula";
 import {
@@ -1446,6 +1447,8 @@ const tools: Tool[] = [
   // switches; for the instance only a proposal an administrator confirms
   // in the browser.
   ...featureTools,
+  // Files (#924, lib/mcp-files.ts): upload_file, as an upload in the browser.
+  ...fileTools,
 ];
 
 async function createMeetingNote(

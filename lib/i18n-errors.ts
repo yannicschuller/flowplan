@@ -6,6 +6,13 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Uploading files through MCP (#924, lib/mcp-files.ts).
+  "Gib entweder den Inhalt (content) oder eine Adresse (url) an.": "Give either the content (content) or an address (url).",
+  "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",
+  "Der Inhalt ist kein gültiges Base64.": "The content is not valid base64.",
+  "Die Datei ist leer.": "The file is empty.",
+  "Gib die Seite (pageId) an, zu der die Datei gehört – oder asFilePage für eine eigene Seite.": "Give the page (pageId) the file belongs to – or asFilePage for a page of its own.",
+  "Mit asFilePage gib den Bereich (spaceId) und/oder die übergeordnete Seite (parentId) an, nicht pageId.": "With asFilePage, give the space (spaceId) and/or the parent page (parentId), not pageId.",
   // Database properties through MCP (#912, lib/mcp-properties.ts).
   "Eine Relation braucht die Zieldatenbank (relationDatabaseId).": "A relation needs its target database (relationDatabaseId).",
   "Die Titel-Eigenschaft lässt sich nicht löschen.": "The title property cannot be deleted.",
@@ -1884,6 +1891,8 @@ const exact: Record<string, string> = {
   "Nicht erreichbar": "Not reachable",
 };
 const patterns: [RegExp, string][] = [
+  // lib/mcp-files.ts: a url that answered with an error (#924).
+  [/^Die Adresse hat keine Datei geliefert \(Status (\d+)\)\.$/, "The address delivered no file (status $1)."],
   // Browser extension: a refused field of a clip (#913, lib/clipper.ts).
   [/^Das Feld „(.+)“ ist zu groß\.$/, "The field “$1” is too large."],
   [/^Das Feld „(.+)“ ist ungültig\.$/, "The field “$1” is invalid."],
