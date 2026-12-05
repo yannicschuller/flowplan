@@ -133,6 +133,7 @@ import { SIGNED_OUT_HEADERS } from "@/lib/sign-out";
 import { sessionSettings } from "@/lib/session-policy";
 import { mySecurity } from "@/lib/my-security";
 import { pageToRecordPlan } from "@/lib/page-to-record";
+import { fileFieldOptions } from "@/lib/file-records";
 import { tasksToDatabasePlan } from "@/lib/tasks-to-database";
 import { recordToPagePlan } from "@/lib/record-to-page";
 import { importTracker } from "@/lib/tracker-import";
@@ -703,6 +704,13 @@ async function handleGET(
       const plan = await pageToRecordPlan(user, z.uuid().parse(path[1]));
       const { page, ...rest } = plan;
       return NextResponse.json({ ...rest, title: page.title }, { headers: { "Cache-Control": "no-store" } });
+    }
+    // Where files dropped on a database go (#905): its Files properties the
+    // person may change, and whether they may add one.
+    if (path.length === 3 && path[0] === "pages" && path[2] === "file-fields") {
+      const database = await requirePage(user, z.uuid().parse(path[1]));
+      if (database.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
+      return NextResponse.json(await fileFieldOptions(user, database), { headers: { "Cache-Control": "no-store" } });
     }
     // The tasks of a document and the databases they can move to (#420).
     if (path.length === 3 && path[0] === "pages" && path[2] === "tasks-to-database")

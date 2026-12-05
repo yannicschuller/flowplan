@@ -5,6 +5,19 @@
 // sharing that only applied to the page (grants, share links, publication)
 // ends; the record follows the database's permissions. The old page goes
 // to the trash, so nothing is lost if the move was a mistake.
+//
+// Other kinds of pages (#905):
+// - a file page (a document that is only its file, lib/file-pages.ts) goes
+//   the same way, but its file goes into a Files property of the database
+//   (lib/file-records.ts: chosen, the only one, or a new one) instead of
+//   into the record's text; the file keeps its id and bytes,
+// - a whiteboard, notebook, journal, dashboard or workflow stays a page: a
+//   new record with its title and icon gets it as its sub-page (with its
+//   own sub-pages, comments, favourites and links), and the sharing of the
+//   page ends as above,
+// - a database cannot go into a database.
+// The record is made by row.create for those two (rights, the default
+// record template, defaults), in the same transaction.
 import { aliasField, pageAliases } from "./aliases";
 import { Transform } from "@tiptap/pm/transform";
 import type { Node as PMNode } from "@tiptap/pm/model";
@@ -23,17 +36,63 @@ import type { Field, Identity } from "./types";
 import { hiddenFieldsFor, readOnlyFieldIds, stripCells, unwritableFieldIds } from "./field-access";
 import { pageTagNames } from "./page-properties-server";
 import { isTagField } from "./page-properties";
-import { findAsync } from "./each-async";
+import { findAsync, mapAsync } from "./each-async";
 import { dropLiveProjectionsOfRoot } from "./shared-live";
 import { withDefaults } from "./field-defaults";
 import { moveSurfaces } from "./page-ink-store";
+import { isEncryptedPage } from "./e2ee-server";
+import { htmlJson } from "./document-server";
+import { fileIdOf } from "./file-cells";
+import { createFileRecord, fileFieldOptions, type FileFieldChoice } from "./file-records";
+import type { Page } from "./types";
+
+// What a page becomes: a record with its text ("document"), a record with
+// its file in a Files property ("file"), or a record above it ("subpage").
+export type ToRecordMode = "document" | "file" | "subpage";
+type Json = { type?: string; attrs?: Record<string, unknown>; content?: Json[]; marks?: Json[] };
+
+// The one file of a page made from a file: its block (a picture, a PDF or
+// another card, or a link to the file) and nothing else but empty lines.
+export function soleFileId(html: string): string | null {
+  if (!html.includes("/api/files/")) return null;
+  let found: string | null = null;
+  for (const node of (htmlJson(html) as Json).content ?? []) {
+    const ref = fileOfNode(node);
+    if (ref) {
+      if (found) return null;
+      found = ref;
+    } else if (!(node.type === "paragraph" && !node.content?.length)) return null;
+  }
+  return found;
+}
+function fileOfNode(node: Json): string | null {
+  if (node.type === "image" || node.type === "media") return fileIdOf(String(node.attrs?.src ?? "")) ?? null;
+  if (node.type === "paragraph" && node.content?.length === 1) {
+    const text = node.content[0];
+    const link = text.marks?.find((m) => m.type === "link");
+    if (text.type === "text" && link) return fileIdOf(String(link.attrs?.href ?? "")) ?? null;
+  }
+  return null;
+}
+async function pageFile(page: Page) {
+  if (page.kind !== "document") return null;
+  const doc = await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id);
+  const fid = soleFileId(doc?.html || "");
+  if (!fid) return null;
+  return (await one<{ id: string; name: string; mime: string }>("SELECT id,name,mime FROM files WHERE id=? AND page_id=? AND deleted_at IS NULL", fid, page.id)) ?? null;
+}
 
 // What the move changes, for the confirmation.
 export async function pageToRecordPlan(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId, true);
   await requireUnlocked(user, page);
-  if (page.kind !== "document" || page.synced || page.journal_date)
-    throw new HttpError(400, "Nur Dokumentseiten lassen sich in eine Datenbank verschieben.");
+  if (page.kind === "database") throw new HttpError(400, "Eine Datenbank lässt sich nicht in eine Datenbank verschieben.");
+  if (page.synced || page.journal_date)
+    throw new HttpError(400, "Synchronisierte Blöcke und Journaltage lassen sich nicht in eine Datenbank verschieben.");
+  if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
+  const file = await pageFile(page);
+  const mode: ToRecordMode = page.kind !== "document" ? "subpage" : file ? "file" : "document";
+  const databases = (await captureTargets(user, page.workspace_id)).databases;
   const count = async (sql: string, ...args: string[]) => (await one<{ n: number }>(sql, ...args))!.n;
   return {
     page,
@@ -46,8 +105,78 @@ export async function pageToRecordPlan(user: Identity, pageId: string) {
     published: !!(await one("SELECT 1 FROM publications WHERE page_id=?", page.id)) || !!page.public_token,
     comments: await count("SELECT COUNT(*) n FROM comments WHERE page_id=? AND row_id IS NULL", page.id),
     versions: await count("SELECT COUNT(*) n FROM snapshots WHERE page_id=?", page.id),
-    databases: (await captureTargets(user, page.workspace_id)).databases,
+    mode,
+    file: file ? { id: file.id, name: file.name, mime: file.mime } : null,
+    // For a file: the Files properties of each database it can go into.
+    databases:
+      mode === "file"
+        ? await mapAsync(databases, async (d) => ({ ...d, ...(await fileFieldOptions(user, (await one<Page>("SELECT * FROM pages WHERE id=?", d.id))!)) }))
+        : databases,
   };
+}
+
+// The page's aliases and tags as cells of a new record: into the aliases
+// property and the first tag-backed property the person may change.
+async function metaCells(user: Identity, database: Page, fields: Field[], page: Page) {
+  const cells: Record<string, unknown> = {};
+  const unwritable = await unwritableFieldIds(user, database, fields);
+  const aliasProperty = aliasField(fields);
+  if (aliasProperty && !unwritable.has(aliasProperty.id) && pageAliases(page).length) cells[aliasProperty.id] = pageAliases(page);
+  const tagged = await pageTagNames(page.id);
+  const hidden = await hiddenFieldsFor(user, database, fields);
+  const tagProperty = fields.find((f) => isTagField(f) && !unwritable.has(f.id) && !hidden.has(f.id));
+  if (tagProperty && tagged.length) cells[tagProperty.id] = tagged.slice(0, 100);
+  return cells;
+}
+
+// Sharing set on the page kept applying to its sub-pages: it becomes theirs,
+// so that the move neither opens them to more people nor closes them.
+async function grantsToSubPages(page: Page) {
+  for (const child of await all<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND synced=0", page.id))
+    await run(
+      `INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id)
+       SELECT ?,g.user_id,g.group_id,g.role,'page',g.workspace_id FROM grants g WHERE g.resource_id=? AND g.resource_kind='page' AND g.workspace_id=?
+       AND NOT EXISTS (SELECT 1 FROM grants c WHERE c.resource_id=? AND c.user_id IS NOT DISTINCT FROM g.user_id AND c.group_id IS NOT DISTINCT FROM g.group_id)`,
+      child.id,
+      page.id,
+      page.workspace_id,
+      child.id,
+    );
+}
+// Sharing of the page itself ends; what is below the database follows it.
+async function endPageSharing(page: Page) {
+  await run("DELETE FROM grants WHERE resource_id=?", page.id);
+  await run("DELETE FROM share_link_pages WHERE page_id=?", page.id);
+  await dropLiveProjectionsOfRoot(page.id);
+  await run("DELETE FROM share_links WHERE root_id=?", page.id);
+  await run("DELETE FROM publication_pages WHERE page_id=? OR root_id=?", page.id, page.id);
+  await run("DELETE FROM publications WHERE page_id=?", page.id);
+  await run("UPDATE pages SET public_token=NULL WHERE id=?", page.id);
+}
+
+// A file page or another kind of page (#905): the record by row.create.
+async function recordFor(user: Identity, database: Page, page: Page, file: { id: string; name: string } | null, choice: FileFieldChoice) {
+  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
+  const extra = await metaCells(user, database, fields, page);
+  let rid: string;
+  if (file) {
+    // The file now belongs to the database (before the record names it).
+    await run("UPDATE files SET page_id=? WHERE page_id=?", database.id, page.id);
+    rid = (await createFileRecord(user, database, file, choice, page.title, extra)).rowId;
+  } else {
+    const { command } = await import("./api");
+    const titleId = fields[0]?.id || "title";
+    rid = ((await command(user, { action: "row.create", pageId: database.id, cells: { ...extra, [titleId]: page.title } }, true)) as { id: string }).id;
+  }
+  // Its icon and cover; the page's author is the record's creator.
+  await run(
+    "UPDATE rows SET icon=?,cover=?,created_by=? WHERE id=?",
+    page.icon && page.icon !== "file" ? page.icon : "",
+    page.cover || "",
+    page.created_by || user.id,
+    rid,
+  );
+  return rid;
 }
 
 const address = /^(.*#page=)([0-9a-f-]{36})((?:&block=[\w-]{1,64})?)$/i;
@@ -88,17 +217,41 @@ function relinked(doc: PMNode, pageId: string, target: string) {
   });
 }
 
-export async function pageToRecord(user: Identity, pageId: string, databaseId: string) {
+export async function pageToRecord(user: Identity, pageId: string, databaseId: string, choice: FileFieldChoice = {}) {
   const plan = await pageToRecordPlan(user, pageId);
   const page = plan.page;
   const database = await requirePage(user, databaseId, true);
   if (!plan.databases.some((d) => d.id === database.id) || database.workspace_id !== page.workspace_id)
     throw new HttpError(400, "In diese Datenbank kann nicht verschoben werden.");
+  if (await isEncryptedPage(database)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
   // Runs inside the command's transaction; the updates for open editors go
   // out once it is stored.
   const publish: (() => void)[] = [];
+  if (plan.mode === "subpage") {
+    await autoDatabaseSnapshot(user, database);
+    const rid = await recordFor(user, database, page, null, choice);
+    // Below the record, with everything below it (page.move: rights, the
+    // space's tags and properties mapped or copied); then its own sharing ends.
+    const { command } = await import("./api");
+    await command(user, { action: "page.move", pageId: page.id, targetId: database.id, placement: "inside", parentRowId: rid, meta: "auto" }, true);
+    await grantsToSubPages(page);
+    await endPageSharing(page);
+    return { result: { id: database.id, rowId: rid, pageId: page.id }, publish };
+  }
   const rowId = await (async () => {
     await autoDatabaseSnapshot(user, database);
+    const rid = plan.mode === "file" ? await recordFor(user, database, page, plan.file, choice) : await documentRecord(user, database, page);
+    await afterRecord(user, database, page, rid, publish);
+    if (plan.mode === "document") await rowCreated(user, database, rid);
+    return rid;
+  })();
+  return { result: { id: database.id, rowId }, publish };
+}
+
+// A document page: the record with its text, cells as the default record
+// template has them.
+async function documentRecord(user: Identity, database: Page, page: Page) {
+  {
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
     const template = await selectedRowTemplate(database.id, undefined);
     // Only properties this person may change (lib/field-access.ts).
@@ -144,6 +297,13 @@ export async function pageToRecord(user: Identity, pageId: string, databaseId: s
       // The same generation keeps text comments anchored.
       doc?.generation || id(),
     );
+    return rid;
+  }
+}
+
+// What follows the content into the record, for documents and file pages.
+async function afterRecord(user: Identity, database: Page, page: Page, rid: string, publish: (() => void)[]) {
+  {
     // Files stay the same files; they now belong to the database.
     await run("UPDATE files SET page_id=? WHERE page_id=?", database.id, page.id);
     // Its drawing blocks become the record's (#812).
@@ -172,16 +332,7 @@ export async function pageToRecord(user: Identity, pageId: string, databaseId: s
     // Sub-pages go along; synced blocks of the text go with it into the database.
     // Sharing set on the page kept applying to them: it stays theirs, so that
     // moving up neither opens them to more people nor closes them.
-    for (const child of await all<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND synced=0", page.id))
-      await run(
-        `INSERT INTO grants(resource_id,user_id,group_id,role,resource_kind,workspace_id)
-         SELECT ?,g.user_id,g.group_id,g.role,'page',g.workspace_id FROM grants g WHERE g.resource_id=? AND g.resource_kind='page' AND g.workspace_id=?
-         AND NOT EXISTS (SELECT 1 FROM grants c WHERE c.resource_id=? AND c.user_id IS NOT DISTINCT FROM g.user_id AND c.group_id IS NOT DISTINCT FROM g.group_id)`,
-        child.id,
-        page.id,
-        page.workspace_id,
-        child.id,
-      );
+    await grantsToSubPages(page);
     // In the database's space they stay below it – as the record's
     // sub-pages (#231); elsewhere they move up to the page's parent.
     if (database.space_id === page.space_id)
@@ -190,12 +341,7 @@ export async function pageToRecord(user: Identity, pageId: string, databaseId: s
       await run("UPDATE pages SET parent_id=?,parent_row_id=? WHERE parent_id=? AND synced=0", page.parent_id, page.parent_row_id ?? null, page.id);
     await run("UPDATE pages SET parent_id=? WHERE parent_id=? AND synced=1", database.id, page.id);
     // Sharing of the page ends; the record follows the database.
-    await run("DELETE FROM grants WHERE resource_id=?", page.id);
-    await run("DELETE FROM share_link_pages WHERE page_id=?", page.id);
-    await dropLiveProjectionsOfRoot(page.id);
-    await run("DELETE FROM share_links WHERE root_id=?", page.id);
-    await run("DELETE FROM publication_pages WHERE page_id=? OR root_id=?", page.id, page.id);
-    await run("DELETE FROM publications WHERE page_id=?", page.id);
+    await endPageSharing(page);
     await run("DELETE FROM page_follows WHERE page_id=?", page.id);
     await run("UPDATE pages SET deleted_at=?,public_token=NULL WHERE id=?", nowText(), page.id);
     // Links to the page in all texts of the workspace point to the record.
@@ -218,8 +364,5 @@ export async function pageToRecord(user: Identity, pageId: string, databaseId: s
       const result = await rewriteDocument(source.page_id, source.row_id, user.id, (d) => relinked(d, page.id, target));
       if (result) publish.push(result.publish);
     }
-    await rowCreated(user, database, rid);
-    return rid;
-  })();
-  return { result: { id: database.id, rowId }, publish };
+  }
 }

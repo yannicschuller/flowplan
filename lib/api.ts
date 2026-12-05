@@ -111,6 +111,7 @@ import { followRename } from "./link-titles";
 import { captureRecord, setCaptureTarget } from "./capture";
 import { deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "./inbound-mail";
 import { pageToRecord } from "./page-to-record";
+import { fileFieldChoiceSchema } from "./file-records";
 import { recordToPage } from "./record-to-page";
 import { textBacklinks } from "./text-backlinks";
 import { notePresence, pagePresence } from "./page-presence";
@@ -4658,7 +4659,8 @@ async function runCommand(
         break;
       }
       case "page.toRecord": {
-        const moved = await pageToRecord(user, pid(), uuid.parse(b.databaseId));
+        // A file page's file goes into a Files property (#905, lib/file-records.ts).
+        const moved = await pageToRecord(user, pid(), uuid.parse(b.databaseId), fileFieldChoiceSchema.parse({ fileField: b.fileField, createFileField: b.createFileField }));
         afterCommit.push(...moved.publish);
         result = moved.result;
         break;

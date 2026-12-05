@@ -83,6 +83,13 @@
       "issues": [
         904
       ]
+    },
+    {
+      "de": "In Datenbank verschieben geht jetzt mit Seiten jeder Art: Bei Dateiseiten (Bilder, PDFs) kommt die Datei in eine Dateien-Eigenschaft, Whiteboards werden Unterseiten eines neuen Eintrags. Zieh dazu eine Seite aus der Seitenleiste auf eine Datenbank, oder Dateien vom Computer: Jede wird ein Eintrag.",
+      "en": "Move into database: pages of every kind now go. For pictures, PDFs and other file pages the file goes into a Files property; whiteboards and notebooks become sub-pages of a new record. Drag a page from the sidebar onto a database for it, or files from your computer: each one becomes a record.",
+      "issues": [
+        905
+      ]
     }
   ],
   "fixes": [

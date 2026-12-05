@@ -1,5 +1,7 @@
 "use client";
 import { postUpload } from "@/lib/upload-progress";
+import { takeDropped, type Dropped } from "@/lib/dropped-files";
+import { carriesFiles } from "@/lib/file-page-uploads";
 import { useFullWidthPages } from "@/lib/page-width-pref-client";
 import { rowChanges } from "@/lib/row-queue";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
@@ -533,7 +535,15 @@ function DatabaseViewBody({
   ai,
   record,
   onRecordView,
+  onPageDrop,
+  onFilesDrop,
 }: {
+  // Dropped on the view's background (#905): a page from the sidebar (the
+  // workspace asks before it moves it into the database), or files from the
+  // device (each becomes a record). A drop on a record, a cell or a text
+  // keeps what it did before.
+  onPageDrop?: (pageId: string) => void;
+  onFilesDrop?: (dropped: Dropped) => void;
   // The open record as the workspace shows it (#231): the breadcrumb's last
   // segment and, as a page of its own ("full"), in place of the database's
   // title and actions. null once no record is open. Only with routeNavigation.
@@ -656,6 +666,23 @@ function DatabaseViewBody({
   // Whether a save is running, as of now: a drag is refused when it starts
   // (after the threshold), not when the button went down.
   const busyNow = useRef({ order: false, schema: false });
+  // What is being dragged over the view's background (#905).
+  const [backgroundDrop, setBackgroundDrop] = useState<"page" | "files" | null>(null);
+  // Records, cells, texts and dialogs keep their own drops.
+  const ownDrop = (target: EventTarget | null, files: boolean) =>
+    target instanceof Element &&
+    !!target.closest(
+      files
+        ? "[data-row-id], td, .ProseMirror, input, textarea, [contenteditable=true], .modal, .side-panel, [role=dialog]"
+        : ".ProseMirror, input, textarea, [contenteditable=true], .modal, .side-panel, [role=dialog]",
+    );
+  const dropKind = (e: React.DragEvent) => {
+    if (!editable || record) return null;
+    const types = e.dataTransfer.types;
+    if (onPageDrop && types.includes("application/x-flowplan-page")) return ownDrop(e.target, false) ? null : "page";
+    if (onFilesDrop && carriesFiles(types)) return ownDrop(e.target, true) ? null : "files";
+    return null;
+  };
   const [zoneHint, setZoneHint] = useState<string | null>(null),
     [fieldDrop, setFieldDrop] = useState<string | null>(null),
     [keyLift, setKeyLift] = useState<KeyLift | null>(null);
@@ -4013,10 +4040,35 @@ function DatabaseViewBody({
   return (
     <SprintContext.Provider value={data.database.settings?.sprints || []}>
     <div
-      className={view.type === "study" ? "database study-view" : "database"}
+      className={`${view.type === "study" ? "database study-view" : "database"}${backgroundDrop ? " database-drop" : ""}`}
       ref={boardRef}
       hidden={!!record}
       data-database-page={page.id}
+      data-drop={backgroundDrop ?? undefined}
+      onDragOver={(e) => {
+        const kind = dropKind(e);
+        if (!kind) {
+          if (backgroundDrop) setBackgroundDrop(null);
+          return;
+        }
+        e.preventDefault();
+        e.dataTransfer.dropEffect = kind === "page" ? "move" : "copy";
+        if (backgroundDrop !== kind) setBackgroundDrop(kind);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setBackgroundDrop(null);
+      }}
+      onDrop={(e) => {
+        const kind = dropKind(e);
+        setBackgroundDrop(null);
+        if (!kind) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (kind === "page") {
+          const source = e.dataTransfer.getData("application/x-flowplan-page");
+          if (source && source !== page.id) onPageDrop?.(source);
+        } else onFilesDrop?.(takeDropped(e.dataTransfer));
+      }}
       onContextMenu={(e) => {
         // Records (rows, cards, list items) get their own menu; fields
         // being edited keep the browser's.
@@ -4037,6 +4089,13 @@ function DatabaseViewBody({
         setRecordMenu({ x: e.clientX, y: e.clientY, rowIds });
       }}
     >
+      {backgroundDrop && (
+        <div className="database-drop-hint" aria-hidden="true">
+          {backgroundDrop === "page"
+            ? t("Loslassen, um die Seite in diese Datenbank zu verschieben", "Drop to move the page into this database")
+            : t("Loslassen: jede Datei wird ein Eintrag", "Drop: each file becomes a record")}
+        </div>
+      )}
       {/* A related record on top of another view: its dialog only (#192);
           a record as a page of its own (#231): only the record. */}
       {!record && !pageRecord && (<>
