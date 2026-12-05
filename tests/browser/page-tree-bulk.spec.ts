@@ -62,7 +62,9 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
   });
   await bar.getByRole("button", { name: "Verschieben" }).click();
   const dialog = page.getByRole("dialog", { name: "Seiten verschieben" });
-  await dialog.getByLabel("Ziel").selectOption(`page:${target}`);
+  // The destination picker (#929): search, then pick the result.
+  await dialog.getByRole("combobox", { name: "Ziel suchen" }).fill(`Ziel ${tag}`);
+  await dialog.getByRole("listbox", { name: "Ziele" }).getByRole("option", { name: new RegExp(`Ziel ${tag}`) }).first().click();
   await dialog
     .getByRole("button", { name: "Verschieben", exact: true })
     .click();

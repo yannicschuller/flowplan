@@ -284,6 +284,8 @@ import {
 } from "./ui";
 import type { DatabaseData } from "./database-view";
 import { MovePageDialog } from "./move-page-dialog";
+import { MoveTargetPicker, searchHoldsEscape, touchInput } from "./move-target-picker";
+import { moveTargets, rememberMoveTarget, withDescendants } from "@/lib/move-targets";
 import { MetaResolveDialog, moveIntro, ScopeChoice } from "./meta-scope";
 import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
 import { JournalView, localDay, localZone, type JournalDay } from "./journal-view";
@@ -3678,6 +3680,37 @@ export default function WorkspaceApp({
     if (!found.size) return run();
     setMetaMove({ items: [...found.values()], target: boot.spaces.find((sp) => sp.id === target)?.name ?? "", run });
   }
+  // The destinations of the bulk move dialog (#929): built only while it is
+  // open, without the selected pages and what lies below them.
+  const bulkSearch = useRef<HTMLInputElement>(null);
+  const bulkTargets = useMemo(
+    () =>
+      bulkDialog === "move"
+        ? moveTargets({
+            spaces: boot.spaces,
+            pages: activePages,
+            exclude: withDescendants(activePages, selectedPages),
+            records: new Map([...recordItems].map(([id, rows]) => [id, rows.map((r) => ({ rowId: r.rowId, title: r.title }))])),
+            untitled: t("Ohne Titel", "Untitled"),
+          })
+        : [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bulkDialog, boot.spaces, activePages, selectedPages, recordItems],
+  );
+  function submitBulkMove(target: string) {
+    if (!target) return;
+    setBulkTarget(target);
+    // Into a database as records (#926): the confirmation for all pages
+    // first. The choice reads the chosen target, not the last render's.
+    const database = target.startsWith("page:") ? activePages.find((p) => p.id === target.slice(5) && p.kind === "database") : undefined;
+    if (database && bulkAsRecords) {
+      rememberMoveTarget(boot.workspace.id, target);
+      setBulkDialog(null);
+      setToRecords({ pageIds: selectedPages.filter((id) => id !== database.id), databaseId: database.id });
+      return;
+    }
+    void bulkPages("move", target);
+  }
   async function bulkPages(
     operation: "delete" | "duplicate" | "move" | "lock" | "unlock" | "favorite" | "unfavorite" | "archive",
     destination?: string,
@@ -3743,6 +3776,8 @@ export default function WorkspaceApp({
             : done,
         );
       } else if (result) {
+        // "Zuletzt benutzt" of the move dialogs (#929).
+        if (operation === "move" && destination && !destination.startsWith("beside:")) rememberMoveTarget(boot.workspace.id, destination);
         setBulkDialog(null);
         clearSelection();
         // Deleting and moving offer "Rückgängig" instead (lib/undo.ts).
@@ -7413,66 +7448,32 @@ export default function WorkspaceApp({
         open={bulkDialog === "move"}
         onClose={() => setBulkDialog(null)}
         title={t("Seiten verschieben", "Move pages")}
+        onEscapeKeyDown={searchHoldsEscape}
+        onOpenAutoFocus={(e) => {
+          // The search first on computers (#929); on touch the keyboard
+          // would cover the list.
+          if (touchInput()) return;
+          e.preventDefault();
+          bulkSearch.current?.focus();
+        }}
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            if (!bulkTarget) return;
-            // Into a database as records (#926): the confirmation for all
-            // pages first.
-            if (bulkIntoDatabase && bulkAsRecords) {
-              setBulkDialog(null);
-              setToRecords({ pageIds: selectedPages.filter((id) => id !== bulkIntoDatabase.id), databaseId: bulkIntoDatabase.id });
-              return;
-            }
-            void bulkPages("move", bulkTarget);
+            submitBulkMove(bulkTarget);
           }}
         >
-          <label>
-            {t("Ziel", "Destination")}
-            <Select
-              aria-label={t("Ziel", "Destination")}
-              value={bulkTarget}
-              onChange={(e) => setBulkTarget(e.target.value)}
-            >
-              <option value="">{t("Ziel wählen …", "Choose destination …")}</option>
-              {boot.spaces.map((sp) => (
-                <optgroup key={sp.id} label={[...spaceAncestors(boot.spaces, sp).reverse(), sp].map((x) => x.name).join(" / ")}>
-                  <option value={`space:${sp.id}`}>
-                    {t(`${sp.name} (oberste Ebene)`, `${sp.name} (top level)`)}
-                  </option>
-                  {/* Built only while the dialog is open: thousands of
-                      journal days would cost every render (#49). Days are
-                      no destinations (as in the move dialog). */}
-                  {bulkDialog === "move" && flatPages(null, sp.id)
-                    .filter(
-                      ({ page }) =>
-                        !page.journal_date &&
-                        !selectedPages.some(
-                          (sel) =>
-                            sel === page.id ||
-                            ancestorsOf(page.id).includes(sel),
-                        ),
-                    )
-                    .flatMap(({ page, level }) => [
-                      <option key={page.id} value={`page:${page.id}`}>
-                        {"\u00a0\u00a0".repeat(level + 1)}
-                        {page.title}
-                      </option>,
-                      // Its records with sub-pages (#231); any record via "Verschieben nach …" of one page.
-                      ...(page.kind === "database"
-                        ? (recordItems.get(page.id) || []).map((r) => (
-                            <option key={`${page.id}:${r.rowId}`} value={`record:${page.id}:${r.rowId}`}>
-                              {"\u00a0\u00a0".repeat(level + 2)}
-                              {r.title || t("Ohne Titel", "Untitled")}
-                            </option>
-                          ))
-                        : []),
-                    ])}
-                </optgroup>
-              ))}
-            </Select>
-          </label>
+          <MoveTargetPicker
+            options={bulkTargets}
+            value={bulkTarget}
+            onChange={setBulkTarget}
+            // Enter on a database chooses it first, so "Als Einträge" /
+            // "Als Unterseiten" can be seen; Enter again moves.
+            onConfirm={(v) => (v !== bulkTarget && activePages.some((p) => `page:${p.id}` === v && p.kind === "database") ? setBulkTarget(v) : submitBulkMove(v))}
+            workspaceId={boot.workspace.id}
+            label={t("Ziel suchen", "Search destination")}
+            inputRef={bulkSearch}
+          />
           {bulkIntoDatabase && (
             <fieldset className="bulk-move-as">
               <legend>{t("In die Datenbank", "Into the database")}</legend>
