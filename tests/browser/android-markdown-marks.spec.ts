@@ -41,15 +41,20 @@ function gboard(page: Page, cdp: CDPSession) {
     },
     // The word before the caret taken back into the composition, then
     // committed with what follows it.
+    // The replacement range counts in the editable's plain text as the
+    // browser hands it to the keyboard – with the line breaks between
+    // paragraphs, which Range.toString() leaves out (one range for the
+    // whole editor put it 2 characters early per line above). The
+    // selection's text has them; the caret is put back at once.
     recapture: async (after: string) => {
       const at = await page.evaluate(() => {
         const sel = getSelection()!;
         const node = sel.focusNode!;
+        const offset = sel.focusOffset;
         const root = (node.nodeType === 1 ? (node as Element) : node.parentElement)!.closest(".ProseMirror")!;
-        const range = document.createRange();
-        range.setStart(root, 0);
-        range.setEnd(node, sel.focusOffset);
-        const text = range.toString();
+        sel.setBaseAndExtent(root, 0, node, offset);
+        const text = sel.toString();
+        sel.collapse(node, offset);
         const word = /[\p{L}\p{N}]+$/u.exec(text)?.[0] ?? "";
         return { word, end: text.length };
       });
