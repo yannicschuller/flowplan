@@ -133,4 +133,8 @@ test("phones: no drop onto the view, the page menu moves the page", async ({ pag
   await expect(dialog).toBeHidden({ timeout: 20_000 });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   expect((boot.pages as { id: string; parent_id: string | null }[]).find((p) => p.id === board)?.parent_id).toBe(db);
+  // The demo account is shared by the specs: a whiteboard left behind makes
+  // hiding whiteboards ask first (features.counts, feature-modules.spec.ts).
+  await command({ action: "page.delete", pageId: board });
+  await command({ action: "page.delete", pageId: db });
 });

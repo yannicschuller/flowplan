@@ -23,6 +23,11 @@ async function fixture(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
+  // The demo account is shared by the specs: after the introduction
+  // (onboarding.spec.ts) its checklist "Erste Schritte" sits over the lower
+  // rows of the sidebar, where the drag points (elementFromPoint).
+  if (boot.gettingStarted && !boot.gettingStarted.hidden)
+    await page.request.post("/api/command", { headers: { origin }, data: { action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: true } });
   const create = async (title: string) => {
     const response = await page.request.post("/api/command", {
       headers: { origin },
