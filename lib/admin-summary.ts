@@ -20,6 +20,7 @@ import { pendingRestore } from "./instance-backup";
 import { activeSeries, aiUsage, liveNumbers, requestSeries, storageTrend } from "./metrics";
 import { pushSummary } from "./push-status";
 import { updateHintFor, type UpdateStatus } from "./update-check";
+import { installMethod } from "./diagnostics";
 import { httpsInstance, plainHttpInstance } from "./instance-https";
 import type { Identity } from "./types";
 
@@ -153,6 +154,8 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
       // The whole hint for the overview's card (with this administrator's
       // "Später"; components/settings/admin/update-hint.tsx).
       updateHint: userId ? await updateHintFor(userId, update) : update ? { ...update, later: false } : null,
+      // How the instance is installed: the hint's update command (lib/update-howto.ts).
+      installMethod: installMethod().method,
       // APP_URL is plain http on another machine (lib/instance-https.ts).
       plainHttp: plainHttpInstance(),
       // The setup path of the introduction (lib/admin-setup-status.ts):

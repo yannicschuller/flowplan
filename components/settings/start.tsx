@@ -461,6 +461,7 @@ function InstanceOverview({ summary, tiles, sections }: { summary: AdminSummary 
   const update = hint && !hint.later && hint.latest !== laterHere ? (
     <UpdateHintCard
       hint={hint}
+      installMethod={summary?.general.installMethod}
       onLater={() => {
         setLaterHere(hint.latest);
         void mutate({ action: "admin.updateLater", version: hint.latest }).catch((e) => onError((e as Error).message));

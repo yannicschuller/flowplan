@@ -4976,6 +4976,21 @@ tr:hover .row-open,
   color: var(--secondary);
   font-size: var(--text-sm-plus);
 }
+.update-hint-howto {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+/* "Jetzt prüfen" next to the version's state (components/settings/admin/update-check-now.tsx). */
+.update-check-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.update-check-now small {
+  color: var(--secondary);
+}
 .update-hint-command .copy-field input {
   background: var(--bg);
   color: var(--text);

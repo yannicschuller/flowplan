@@ -32,6 +32,10 @@ export type AdminData = {
   // administrator's "Später"; FLOWPLAN_UPDATE_CHECK=off switched the check off.
   update?: UpdateHint | null;
   updateCheckForcedOff?: boolean;
+  // When GitHub was last asked (ms; null: never or off) – "Zuletzt geprüft".
+  updateCheckedAt?: number | null;
+  // How the instance is installed (lib/diagnostics.ts): the update hint's command.
+  installMethod?: string;
   // APP_URL is plain http on another machine (lib/instance-https.ts).
   plainHttp?: boolean;
   // The marketplace FLOWPLAN_MARKETPLACE_URL names; null: switched off there.

@@ -30,7 +30,7 @@ import { readMultipartStream, sweepIncoming } from "@/lib/multipart-stream";
 import { boardCursors, moveCursor, watchBoard } from "@/lib/whiteboard-presence";
 import { notebookPeers, sheetTrash } from "@/lib/notebook-organize";
 import { storageOverview } from "@/lib/storage-overview";
-import { backendDiagnostics } from "@/lib/diagnostics";
+import { backendDiagnostics, installMethod } from "@/lib/diagnostics";
 import { offlineChanges, parseSince } from "@/lib/offline-changes";
 import { offlineAssets } from "@/lib/offline-assets-server";
 import { notificationFeed } from "@/lib/notification-feed";
@@ -184,7 +184,7 @@ import { listFileTrash } from "@/lib/file-trash";
 import { ARCHIVE_LIMIT, jsonExportWorkspace } from "@/lib/archive";
 import { buildInfo } from "@/lib/build-info";
 import { plainHttpInstance } from "@/lib/instance-https";
-import { updateCheckForcedOff, updateHintFor, updateStatus } from "@/lib/update-check";
+import { lastUpdateCheck, updateCheckForcedOff, updateHintFor, updateStatus } from "@/lib/update-check";
 import { groupLimitsView, maxUploadMbFor, usersUsage } from "@/lib/user-limits";
 import { exportTemplate, importTemplate } from "@/lib/template-exchange";
 import {
@@ -1512,6 +1512,10 @@ async function handleGET(
         // A newer release (lib/update-check.ts), with this administrator's "Später".
         update: await updateHintFor(user.id, await updateStatus()),
         updateCheckForcedOff: updateCheckForcedOff(),
+        // When GitHub was last asked ("Zuletzt geprüft"), and how this
+        // instance is installed (the update hint's command, lib/update-howto.ts).
+        updateCheckedAt: await lastUpdateCheck(),
+        installMethod: installMethod().method,
         plainHttp: plainHttpInstance(),
         userUsage: await usersUsage(),
         groupLimits: await groupLimitsView(),

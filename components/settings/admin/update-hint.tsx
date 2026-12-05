@@ -2,23 +2,26 @@
 // The hint "Flowplan X.Y.Z ist verfügbar" for instance administrators
 // (lib/update-check.ts): which version, the running one, the release
 // notes, the security lines of the release with a badge, the update command
-// to copy and the docs page on updating. On the instance's overview
+// to copy for the way the instance is installed (lib/update-howto.ts: Docker
+// Compose, Helm; none for the others) and the docs page on updating. On the instance's overview
 // (components/settings/start.tsx, loaded only when there is a hint) with
 // "Später", which puts off this version for this administrator; in
 // Instanz → Name & Version always.
 import { useState } from "react";
 import { ArrowCircleUp, Copy, ShieldWarning } from "@phosphor-icons/react";
 import type { UpdateHint } from "@/lib/update-check";
+import { updateHowTo } from "@/lib/update-howto";
 import { useT } from "../../i18n";
 import { StatusBadge } from "../../settings-ui";
 import { copyRefusedText, copyToClipboard } from "../../clipboard-fallback";
 import { useDocs } from "./parts";
 
-export const UPDATE_COMMAND = "docker compose pull && docker compose up -d";
-
-export default function UpdateHintCard({ hint, onLater }: { hint: UpdateHint; onLater?: () => void }) {
+export default function UpdateHintCard({ hint, onLater, installMethod }: { hint: UpdateHint; onLater?: () => void; installMethod?: string | null }) {
   const t = useT();
   const docs = useDocs();
+  // Unknown (an older answer): Docker Compose, the usual way.
+  const howTo = updateHowTo(installMethod ?? "docker");
+  const command = howTo.command;
   const [copied, setCopied] = useState(false);
   const [refused, setRefused] = useState(false);
   const security = hint.security.length > 0;
@@ -43,37 +46,40 @@ export default function UpdateHintCard({ hint, onLater }: { hint: UpdateHint; on
           ))}
         </ul>
       )}
-      <label className="update-hint-command">
-        <span>{t("Mit Docker Compose aktualisieren", "Update with Docker Compose")}</span>
-        <span className="copy-field">
-          <input readOnly value={UPDATE_COMMAND} onFocus={(e) => e.target.select()} spellCheck={false} />
-          <button
-            type="button"
-            className="button compact"
-            onClick={async (e) => {
-              const field = e.currentTarget.previousElementSibling as HTMLInputElement | null;
-              if (await copyToClipboard(UPDATE_COMMAND)) {
-                setRefused(false);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              } else {
-                field?.focus();
-                setRefused(true);
-              }
-            }}
-          >
-            <Copy size={15} aria-hidden="true" /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-          </button>
-        </span>
-        {refused && <small role="status">{copyRefusedText(t)}</small>}
-      </label>
+      {howTo.kind === "coolify" && <p className="update-hint-howto">{t("In Coolify: „Redeploy“ in der Ressource holt das neue Image.", "In Coolify: “Redeploy” in the resource pulls the new image.")}</p>}
+      {command && (
+        <label className="update-hint-command">
+          <span>{howTo.kind === "helm" ? t("Mit Helm aktualisieren", "Update with Helm") : t("Mit Docker Compose aktualisieren", "Update with Docker Compose")}</span>
+          <span className="copy-field">
+            <input readOnly value={command} onFocus={(e) => e.target.select()} spellCheck={false} />
+            <button
+              type="button"
+              className="button compact"
+              onClick={async (e) => {
+                const field = e.currentTarget.previousElementSibling as HTMLInputElement | null;
+                if (await copyToClipboard(command)) {
+                  setRefused(false);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                } else {
+                  field?.focus();
+                  setRefused(true);
+                }
+              }}
+            >
+              <Copy size={15} aria-hidden="true" /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+            </button>
+          </span>
+          {refused && <small role="status">{copyRefusedText(t)}</small>}
+        </label>
+      )}
       <div className="update-hint-actions">
         {hint.url && (
           <a href={hint.url} target="_blank" rel="noreferrer">
             {t("Versionshinweise", "Release notes")}
           </a>
         )}
-        <a href={docs("updates")} target="_blank" rel="noreferrer">
+        <a href={docs(howTo.page, howTo.anchorDe, howTo.anchorEn)} target="_blank" rel="noreferrer">
           {t("So aktualisierst du", "How to update")}
         </a>
         {onLater && (
