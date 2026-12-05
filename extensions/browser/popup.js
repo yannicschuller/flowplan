@@ -140,6 +140,9 @@ for (const button of document.querySelectorAll("[data-mode]"))
     await showClip();
   } catch (error) {
     status(error.message);
-    if (/401|token/i.test(error.message)) showSetup(conn.instance);
+    // A token that is invalid, expired or revoked (401) or may only read
+    // (403): back to the setup for a new one – by the status, not by the
+    // localized message (#903).
+    if (error.status === 401 || error.status === 403) showSetup(conn.instance);
   }
 })();

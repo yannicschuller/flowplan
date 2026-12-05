@@ -184,6 +184,34 @@
       "issues": [
         895
       ]
+    },
+    {
+      "de": "Verschlüsselte Bereiche: Ein Ende-zu-Ende-verschlüsseltes Dokument zeigt in der geteilten Ansicht und in der Mitte „In der Hauptansicht öffnen“ statt eines leeren Textes, der sich nicht speichern lässt.",
+      "en": "Encrypted spaces: an end-to-end encrypted document in split view or opened centred shows “Open in the main view” instead of an empty text that cannot be saved.",
+      "issues": [
+        885
+      ]
+    },
+    {
+      "de": "Whiteboards: Enter öffnet den Text nur noch dort, wo es auch ein Doppelklick tut – gesperrte Elemente und Bilder, Stifte, Tabellen und Co. bleiben zu.",
+      "en": "Whiteboards: Enter opens a text only where a double-click does too – locked elements and images, pen strokes, tables and the like stay closed.",
+      "issues": [
+        891
+      ]
+    },
+    {
+      "de": "Whiteboards, Abstimmung: Stimmen auf Elementen in eingeklappten Rahmen zählen mit – niemand kann mehr Stimmen als erlaubt vergeben, und „Du hast noch …“ stimmt.",
+      "en": "Whiteboards, voting: votes on elements inside collapsed frames count too – nobody can cast more votes than allowed, and “You have … left” is right.",
+      "issues": [
+        892
+      ]
+    },
+    {
+      "de": "Browser-Erweiterung: Ist das API-Token ungültig, abgelaufen oder widerrufen, öffnet das Popup wieder die Einrichtung – auch wenn Flowplan auf Französisch, Russisch oder Chinesisch antwortet.",
+      "en": "Browser extension: when the API token is invalid, expired or revoked, the popup opens the setup again – also when Flowplan answers in French, Russian or Chinese.",
+      "issues": [
+        903
+      ]
     }
   ]
 }

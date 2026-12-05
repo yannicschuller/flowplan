@@ -296,3 +296,47 @@ test("the extension asks for minimal permissions and ships its strings", () => {
   const sources = ["popup.html", "popup.js", "background.js", "api.js"].map((f) => readFileSync(`extensions/browser/${f}`, "utf8")).join("\n");
   for (const key of new Set([...sources.matchAll(/(?:msg\(|data-i18n=)"([A-Za-z]+)"/g)].map((m) => m[1]))) assert.ok(en[key], key);
 });
+
+// #903: the popup goes back to the setup when the instance refuses the token
+// – whatever language the instance answers in (the message is localized,
+// the status is not).
+test("the popup reopens the setup for a refused token in every language", async () => {
+  const { GET } = await import("../app/api/clipper/[action]/handler");
+  const readOnly = (await createApiToken(anna, { name: "Popup lesen", scope: "read" })).token;
+  const body = readFileSync("extensions/browser/popup.html", "utf8")
+    .match(/<body>([\s\S]*)<\/body>/)![1]
+    .replace(/<script[^>]*><\/script>/g, "");
+  const origin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+  async function popup(token: string, locale: string) {
+    const window = new Window({ url: `${origin}/popup.html` });
+    window.document.body.innerHTML = body;
+    const host = window as unknown as Record<string, unknown>;
+    host.chrome = {
+      i18n: { getMessage: (key: string) => key, getUILanguage: () => locale },
+      storage: { local: { get: async () => ({ instance: "https://flowplan.example.test", token }), set: async () => {}, remove: async () => {} } },
+      tabs: { query: async () => [{ id: 1, title: "Tab", url: "https://news.example/" }], create: async () => {} },
+    };
+    let answered = "";
+    host.fetch = async (url: string, init: RequestInit) => {
+      const headers = { ...(init.headers as Record<string, string>), "accept-language": locale, origin };
+      const response = await GET(new Request(url, { headers }), { params: Promise.resolve({ action: "targets" }) });
+      answered = ((await response.clone().json()) as { error: string }).error;
+      return response;
+    };
+    const run = (window as unknown as { eval: (code: string) => unknown }).eval;
+    run(readFileSync("extensions/browser/api.js", "utf8"));
+    run(readFileSync("extensions/browser/popup.js", "utf8"));
+    const setup = window.document.getElementById("setup") as unknown as HTMLElement;
+    for (let i = 0; i < 100 && setup.hidden; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    const state = { setup: !setup.hidden, status: window.document.getElementById("status")!.textContent, answered };
+    await window.happyDOM.close();
+    return state;
+  }
+  for (const locale of ["fr", "ru", "zh", "en", "de"]) {
+    const revoked = await popup("fp_0000000000000000000000000000000000000000", locale);
+    assert.ok(revoked.answered, locale);
+    assert.equal(revoked.status, revoked.answered, `${locale}: the instance's message is shown`);
+    assert.ok(revoked.setup, `${locale}: an invalid token reopens the setup`);
+    assert.ok((await popup(readOnly, locale)).setup, `${locale}: a read-only token reopens the setup`);
+  }
+});

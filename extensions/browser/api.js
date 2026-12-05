@@ -37,7 +37,13 @@
       throw new Error(msg("errorNetwork"));
     }
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    if (!response.ok) {
+      // The message is in the instance's language; callers decide by the
+      // status (#903).
+      const error = new Error(data.error || `HTTP ${response.status}`);
+      error.status = response.status;
+      throw error;
+    }
     return data;
   }
 
