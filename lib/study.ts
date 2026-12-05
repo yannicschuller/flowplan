@@ -19,7 +19,7 @@ import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { databaseSettings, storeSettings } from "./database-settings";
-import { hiddenFieldsFor } from "./field-access";
+import { hiddenFieldsFor, stripCells } from "./field-access";
 import { rowRoleResolver } from "./row-access";
 import { hiddenFileIds } from "./row-files";
 import { cleanHtml, escaped } from "./document-server";
@@ -333,8 +333,10 @@ export async function studyable(user: Identity, deck: Deck, settings: StudySetti
   if (group && filterCount(group) > 0) {
     matching = new Set();
     const now = new Date();
+    // Properties the person may not read count as empty, as in the
+    // database's own query (filterSql/queryDatabaseRows).
     for (const r of await all<{ id: string; cells: string }>("SELECT id,cells FROM rows WHERE page_id=?", deck.page.id))
-      if (matchesFilterGroup(JSON.parse(r.cells || "{}"), group, deck.fields, now)) matching.add(r.id);
+      if (matchesFilterGroup(stripCells(JSON.parse(r.cells || "{}") as Record<string, unknown>, hidden), group, deck.fields, now)) matching.add(r.id);
   }
   const rows = await all<StateRow>(
     `SELECT c.row_id,c.sub,c.position,s.state,s.step,s.due,s.due_day,s.stability,s.difficulty,s.reps,s.lapses,s.last_review,s.suspended,s.buried_day,s.flag,s.leech
