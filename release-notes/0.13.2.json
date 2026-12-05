@@ -331,6 +331,27 @@
       "issues": [
         913
       ]
+    },
+    {
+      "de": "Import aus Obsidian: Die Hinweise in der Vorschau (Kommentare, Dataview-Abfragen, fehlende eingebettete Dateien, Bases) erscheinen jetzt auch auf Englisch und in den anderen Sprachen.",
+      "en": "Obsidian import: the notes in the preview (comments, Dataview queries, missing embedded files, Bases) now appear in English and the other languages too.",
+      "issues": [
+        906
+      ]
+    },
+    {
+      "de": "Hochladen: Eine Datei über der Größengrenze wird sofort abgelehnt statt nach etwa einer Minute, und die Meldung sagt, wer die Grenze erhöhen kann.",
+      "en": "Uploads: a file above the size limit is refused right away instead of after about a minute, and the message says who can raise the limit.",
+      "issues": [
+        907
+      ]
+    },
+    {
+      "de": "Offline: Kann eine Datei nicht offline gespeichert werden (etwa bei vollem Laufwerk), öffnet sie sich trotzdem, statt dass zum Beispiel ein großes PDF nicht angezeigt wird.",
+      "en": "Offline: when a file can't be stored offline (for example on a full drive), it still opens, instead of a large PDF not showing, for example.",
+      "issues": [
+        908
+      ]
     }
   ]
 }
