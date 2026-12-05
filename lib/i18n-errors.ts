@@ -1882,6 +1882,25 @@ const exact: Record<string, string> = {
   "Das Journal liegt in einem verschlüsselten Bereich, dort kann der Server nichts lesen.": "The journal is in an encrypted space, the server cannot read anything there.",
   "Die Datenbank liegt in einem anderen Arbeitsbereich als der Workflow.": "The database is in another workspace than the workflow.",
   "Nicht erreichbar": "Not reachable",
+  // Flowplan's own blocks over MCP (#920, lib/markdown-directives.ts, lib/mcp-blocks.ts).
+  "Diese Seite gibt es nicht oder du kannst sie nicht lesen.": "This page does not exist or you cannot read it.",
+  "Diese Person kannst du hier nicht erwähnen.": "You cannot mention this person here.",
+  "Ein Platzhalter (::synced, ::query oder ::database) passt zu keinem Block dieses Texts. Lies ihn neu mit read_page; neue Blöcke dieser Art legt MCP noch nicht an.":
+    "A placeholder (::synced, ::query or ::database) matches no block of this text. Read it again with read_page; MCP cannot create new blocks of this kind yet.",
+  "Eine Erwähnung braucht user=, page= oder date=.": "A mention needs user=, page= or date=.",
+  "Eine Linkkarte braucht eine https-Adresse (url=).": "A link card needs an https address (url=).",
+  "Eine Einbettung braucht page= oder einen Seitentitel.": "An embed needs page= or a page title.",
+  "Eine :::column gehört in einen ::::columns-Block.": "A :::column belongs in a ::::columns block.",
+  "Ein ::::columns-Block enthält zwei oder drei :::column-Blöcke und sonst nichts.": "A ::::columns block holds two or three :::column blocks and nothing else.",
+  // Whiteboards over MCP (#923, lib/mcp-whiteboard.ts).
+  "Mermaid und Canvas nur für Whiteboards.": "Mermaid and canvas are for whiteboards only.",
+  "Gib items, mermaid oder canvas an – eines davon.": "Pass items, mermaid or canvas – one of them.",
+  "Der Canvas ist kein gültiges JSON Canvas.": "The canvas is not a valid JSON Canvas.",
+  "Kein Diagramm gefunden – der Text ist leer.": "No diagram found – the text is empty.",
+  "Eine Linkkarte braucht eine http(s)-Adresse (url).": "A link card needs an http(s) address (url).",
+  "Ein Verbinder braucht from und to.": "A connector needs from and to.",
+  "from und to gibt es nur bei Verbindern.": "Only connectors have from and to.",
+  "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
   // Browser extension: a refused field of a clip (#913, lib/clipper.ts).
@@ -2257,6 +2276,23 @@ const patterns: [RegExp, string][] = [
   [/^Ungültiger Pfad: (.+)$/s, "Invalid path: $1"],
   [/^Ungültiger Dateischlüssel: (.+)$/s, "Invalid file key: $1"],
   [/^Datei (.+) weder lokal noch im Bucket\.$/, "File $1 is neither local nor in the bucket."],
+  // Flowplan's own blocks over MCP (#920).
+  [/^Keine Seite „(.+)“ zum Einbetten gefunden\.$/, "No page “$1” found to embed."],
+  [/^Unbekannte Person in einer Erwähnung: (.+)$/, "Unknown person in a mention: $1"],
+  [/^Unbekannte Seite in einer Erwähnung: (.+)$/, "Unknown page in a mention: $1"],
+  [/^Ungültiges Datum in einer Erwähnung: (.+)$/, "Invalid date in a mention: $1"],
+  [/^Unbekannte Seite zum Einbetten: (.+)$/, "Unknown page to embed: $1"],
+  [/^Spaltenbreite (.+) ungültig \((\d+) bis (\d+)\)\.$/, "Column width $1 invalid ($2 to $3)."],
+  [/^::(\w+) kann noch nicht neu angelegt werden; nur ein unveränderter Platzhalter aus read_page behält seinen Block\.$/, "::$1 cannot be created yet; only an unchanged placeholder from read_page keeps its block."],
+  // Whiteboards over MCP (#923).
+  [/^Unbekannte Farbe: (.+)$/, "Unknown colour: $1"],
+  [/^Element (.+) gibt es auf diesem Whiteboard nicht\.$/, "There is no element $1 on this whiteboard."],
+  [/^Element (.+) ist gesperrt\.$/, "Element $1 is locked."],
+  [/^Der ref „(.+)“ kommt doppelt vor\.$/, "The ref “$1” appears twice."],
+  [/^„(.+)“ lässt sich nicht als bearbeitbares Diagramm übernehmen\.$/, "“$1” cannot be imported as an editable diagram."],
+  [/^Der Text ist zu lang \(höchstens (\d+) Zeichen\)\.$/, "The text is too long (at most $1 characters)."],
+  [/^Das Diagramm hat zu viele Elemente \(höchstens (\d+)\)\.$/, "The diagram has too many elements (at most $1)."],
+  [/^Unbekannter Diagrammtyp: (.+)$/, "Unknown diagram type: $1"],
 ];
 
 // An incident of the instance for the administrators (lib/security-detect.ts

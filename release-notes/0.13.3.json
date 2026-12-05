@@ -21,6 +21,20 @@
     {
       "de": "Admins können unter Name & Version mit „Jetzt prüfen“ sofort nach einer neuen Version suchen und sehen, wann zuletzt geprüft wurde. Der Update-Hinweis zeigt den passenden Befehl für Docker Compose oder Helm.",
       "en": "Admins can check for a new version right away with “Check now” under Name & version and see when it was last checked. The update hint shows the matching command for Docker Compose or Helm."
+    },
+    {
+      "de": "MCP: Assistenten schreiben und lesen Erwähnungen, Status, Spoiler, Linkkarten, Spalten, eingebettete Seiten, Inhaltsverzeichnis und Unterseiten in Markdown. Wer einen Abschnitt liest, ändert und zurückschreibt, behält alle Blöcke – auch synchronisierte und Abfragen.",
+      "en": "MCP: assistants write and read mentions, status badges, spoilers, link cards, columns, embedded pages, tables of contents and sub-page lists in Markdown. Reading a section, editing it and writing it back keeps every block – synced blocks and queries too.",
+      "issues": [
+        920
+      ]
+    },
+    {
+      "de": "MCP: Assistenten legen Whiteboards aus Mermaid oder einem Obsidian-Canvas an, lesen ihre Elemente und fügen Notizen, Text, Formen, Verbinder, Rahmen und Linkkarten hinzu, ändern oder entfernen sie.",
+      "en": "MCP: assistants create whiteboards from Mermaid or an Obsidian canvas, read their elements and add, change or remove sticky notes, text, shapes, connectors, frames and link cards.",
+      "issues": [
+        923
+      ]
     }
   ],
   "fixes": [

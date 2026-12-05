@@ -50,6 +50,8 @@ import type { Field, Identity, Page, Row, Space, View } from "./types";
 import { filterAsync, flatMapAsync, mapAsync } from "./each-async";
 import { workflowTools } from "./workflows/mcp-tools";
 import { featureTools } from "./feature-assistant/mcp-tools";
+import { directiveMarkdown, mcpMarkdownHtml } from "./mcp-blocks";
+import { boardSource, boardSourceFields, fillBoard, whiteboardTools } from "./mcp-whiteboard";
 import { offThread } from "./worker-pool";
 import { rewriteFormulaReferences } from "./formula";
 import {
@@ -194,6 +196,9 @@ async function readable(user: Identity, pageId: string) {
   return page;
 }
 // Code blocks highlight every language Shiki bundles (lib/code-languages.ts).
+// Flowplan's own blocks (#920, lib/markdown-directives.ts).
+const BLOCK_DIRECTIVES =
+  "Flowplan blocks as directives (read_page writes them the same way; keep them unchanged to keep the blocks): :mention[Name]{user=<person id>}, :mention[Title]{page=<page id>}, :mention[2026-12-05]{date=2026-12-05} (journal day), :badge[Done]{color=green}, :spoiler[text]; on a line of their own ::linkcard[Title]{url=\"https://…\"}, ::embed[Page]{page=<id> heading=\"Section\"} or ![[Page#Section]], ::toc{depth=3}, ::subpages{depth=1 sort=tree}, ::recent{limit=10}; columns as ::::columns, then 2–3 blocks :::column{width=40} … ::: and a closing ::::. ::synced, ::query and ::database are placeholders that keep their block. Raw HTML stays text.";
 const CODE_FENCES =
   "Code blocks: fenced with a language id as in VS Code/Shiki (```python, ```typescript, ```terraform, ```svelte …; aliases such as js, ts, py, sh, yml are understood). After the language: {3-5} highlights lines, showLineNumbers and startLine=10 number them, view=preview|split shows the rendering of html, svg, markdown, mermaid, latex and typst blocks (```mermaid shows its diagram by default), collapsed folds a long block.";
 
@@ -203,6 +208,9 @@ async function pageMarkdown(user: Identity, pageId: string) {
     pageId: page.id,
     format: "markdown",
     includeSubpages: false,
+    // Mentions, badges, link cards, columns, embeds … as directives (#920,
+    // lib/markdown-directives.ts): written back unchanged, they stay.
+    directives: true,
   });
   return { page, markdown: bytes.toString("utf8") };
 }
@@ -383,7 +391,7 @@ async function getRecord(user: Identity, args: { databaseId: string; recordId: s
     title: cellText(cells[schema.fields[0]?.id]) || "",
     fields: schema.fields.map(fieldInfo),
     properties: recordProperties(cells, schema.fields, people),
-    document: html ? htmlToMarkdown(html, plainLinks) : "",
+    document: html ? await directiveMarkdown(user, html, plainLinks) : "",
     // The tasks of the record's document, as set_task names them.
     tasks: html ? await documentTasks({ state: stored?.html ? stored.state : null, html }, page.workspace_id) : [],
     url: `${pageLink(page.id)}&row=${row.id}`,
@@ -480,14 +488,30 @@ export function ownImageSrc(href: string): string | null {
     return null;
   }
 }
-export const mcpMarkdownHref = (href: string, kind: "link" | "image") => (kind === "image" ? ownImageSrc(href) : href);
+// A link to a page of this instance as read_page writes it
+// ("https://host/#page=…") is stored as the editor stores it, "/#page=…",
+// so a round trip keeps page links and mentions as they were (#920).
+function ownPageHref(href: string): string | null {
+  try {
+    const base = new URL(appUrl());
+    const url = new URL(href.trim());
+    return url.origin === base.origin && url.pathname === "/" && !url.search && !url.username && !url.password && url.hash.startsWith("#page=") ? `/${url.hash}` : null;
+  } catch {
+    return null;
+  }
+}
+export const mcpMarkdownHref = (href: string, kind: "link" | "image") => (kind === "image" ? ownImageSrc(href) : (ownPageHref(href) ?? href));
 export const mcpMarkdownToHtml = (markdown: string) => markdownToHtml(markdown, mcpMarkdownHref);
 
 // Markdown appended to a stored document as one change, sent like an edit
 // from the editor ("document.sync"), so versions, mentions, tasks, the
 // activity and webhooks behave the same.
+// Flowplan's own blocks as directives (#920, lib/mcp-blocks.ts) with the
+// writer's rights.
 export async function appendToPage(user: Identity, args: { pageId: string; markdown: string }) {
-  return await appendHtmlToPage(user, { pageId: args.pageId, html: mcpMarkdownToHtml(args.markdown) });
+  const page = await requirePage(user, args.pageId, true);
+  const stored = await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id);
+  return await appendHtmlToPage(user, { pageId: args.pageId, html: await mcpMarkdownHtml(user, args.markdown, { page, html: stored?.html }, mcpMarkdownHref) });
 }
 // The Yjs change that appends HTML to a stored document or replaces its
 // content, as the editor would send it.
@@ -525,9 +549,10 @@ async function writeRecordDocument(
   user: Identity,
   args: { databaseId: string; recordId: string; markdown: string; mode?: "append" | "replace" },
 ) {
-  const { row } = await requireRow(user, args.databaseId, args.recordId, true);
+  const { page, row } = await requireRow(user, args.databaseId, args.recordId, true);
   const stored = await ensureRowDocument(row);
-  const update = documentUpdate(stored.state, stored.html, mcpMarkdownToHtml(args.markdown), args.mode || "replace");
+  const html = await mcpMarkdownHtml(user, args.markdown, { page, html: stored.html }, mcpMarkdownHref);
+  const update = documentUpdate(stored.state, stored.html, html, args.mode || "replace");
   await command(user, {
     action: "row.document.sync",
     pageId: args.databaseId,
@@ -625,7 +650,7 @@ async function updatePage(
   if (args.revision !== undefined && args.revision !== revisionOf(page, stored)) throw staleRevision();
   const mode = args.markdown === undefined ? undefined : args.section !== undefined ? "section" : args.mode || "replace";
   if (args.markdown !== undefined) {
-    const html = mcpMarkdownToHtml(args.markdown);
+    const html = await mcpMarkdownHtml(user, args.markdown, { page, html: stored.html }, mcpMarkdownHref);
     const update =
       args.section !== undefined
         ? documentRewrite(stored.state, stored.html, (doc) => replaceSection(doc, htmlNode(html), args.section!, args.occurrence))
@@ -836,10 +861,14 @@ async function setTask(
 }
 async function createPage(
   user: Identity,
-  args: { workspaceId: string; spaceId: string; parentId?: string; parentRowId?: string; title: string; kind?: string; markdown?: string; properties?: PropertySpec[] },
+  args: { workspaceId: string; spaceId: string; parentId?: string; parentRowId?: string; title: string; kind?: string; markdown?: string; properties?: PropertySpec[]; mermaid?: string; canvas?: unknown },
 ) {
   const kind = args.kind || "document";
   if (args.markdown && kind !== "document") throw new HttpError(400, "Inhalt nur für Dokumente.");
+  if ((args.mermaid !== undefined || args.canvas !== undefined) && kind !== "whiteboard") throw new HttpError(400, "Mermaid und Canvas nur für Whiteboards.");
+  // A whiteboard's first content (#923): read before the page is made, so
+  // a diagram that cannot be read creates nothing.
+  const board = kind === "whiteboard" ? await boardSource(user, args.workspaceId, args) : null;
   if (args.properties && kind !== "database") throw new HttpError(400, "Eigenschaften gibt es nur bei Datenbanken.");
   const create = {
     action: "page.create",
@@ -867,7 +896,8 @@ async function createPage(
   }
   const { id } = (await command(user, create)) as { id: string };
   if (args.markdown) await appendToPage(user, { pageId: id, markdown: args.markdown });
-  return { id, kind, url: pageLink(id) };
+  if (board) await fillBoard(user, id, board.drafts);
+  return { id, kind, url: pageLink(id), ...(board ? { items: board.drafts.length, ...(board.skipped.length ? { skipped: board.skipped } : {}) } : {}) };
 }
 // Properties of a database (#912): the same change as in the property
 // dialog, on databases this person may change (not locked, not encrypted).
@@ -1103,7 +1133,7 @@ const tools: Tool[] = [
     name: "read_page",
     title: "Read a page as Markdown",
     description:
-      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property).",
+      "Returns a page as Markdown: documents with their text, databases with their records and properties. A second text block (JSON) gives for documents the `revision` to pass to update_page, the headings (update_page `section`) and the tasks with index and key (set_task); for databases the `properties` with ID, name, type and settings (update_property, delete_property). Flowplan's own blocks (mentions, status badges, spoilers, link cards, columns, embedded pages, table of contents, sub-page lists; synced, query and linked database blocks as placeholders) come as directives such as :mention[Ana]{user=…} or ::embed[Page]{page=…}: keep them unchanged when writing the text back and the blocks stay. Whiteboards: use read_whiteboard.",
     input: z.object({ pageId: id("Page ID") }),
     write: false,
     thirdParty: true,
@@ -1208,7 +1238,7 @@ const tools: Tool[] = [
     name: "create_page",
     title: "Create a page",
     description:
-      "Creates a page in a space, optionally below a parent page or below a record (parentId: its database, parentRowId: the record). Documents can start with Markdown content. A database starts as a task list (Task, Status, Priority, Due, Assignee, Tags); with `properties` it gets exactly those after its title property \"Name\" (rename that with update_property) instead – all or nothing: a refused property creates no page. Needs editor rights on the space (and on the record).",
+      "Creates a page in a space, optionally below a parent page or below a record (parentId: its database, parentRowId: the record). Documents can start with Markdown content, whiteboards with a Mermaid diagram (`mermaid`) or a JSON Canvas (`canvas`, Obsidian .canvas) as editable elements (add more with add_whiteboard_items). A database starts as a task list (Task, Status, Priority, Due, Assignee, Tags); with `properties` it gets exactly those after its title property \"Name\" (rename that with update_property) instead – all or nothing: a refused property creates no page. Needs editor rights on the space (and on the record).",
     input: z.object({
       workspaceId: id("Workspace ID"),
       spaceId: id("Space ID from list_workspaces"),
@@ -1216,7 +1246,8 @@ const tools: Tool[] = [
       parentRowId: id("Record ID: the page goes below this record of the parent database (parentId)").optional(),
       title: z.string().trim().min(1).max(500),
       kind: z.enum(["document", "database", "whiteboard"]).optional().describe("Default: document"),
-      markdown: z.string().max(1_000_000).optional().describe(`Initial content (documents only). ${CODE_FENCES}`),
+      markdown: z.string().max(1_000_000).optional().describe(`Initial content (documents only). ${CODE_FENCES} ${BLOCK_DIRECTIVES}`),
+      ...boardSourceFields,
       properties: z
         .array(propertySpec)
         .max(79)
@@ -1230,7 +1261,7 @@ const tools: Tool[] = [
     name: "append_to_page",
     title: "Append to a page",
     description:
-      "Appends Markdown (headings, lists, task lists, tables, code) to the end of a document. Earlier content stays untouched and a version is kept. " + CODE_FENCES,
+      "Appends Markdown (headings, lists, task lists, tables, code) to the end of a document. Earlier content stays untouched and a version is kept. " + CODE_FENCES + " " + BLOCK_DIRECTIVES,
     input: z.object({
       pageId: id("Page ID of a document"),
       markdown: z.string().min(1).max(1_000_000),
@@ -1242,7 +1273,7 @@ const tools: Tool[] = [
     name: "update_page",
     title: "Update a page",
     description:
-      "Changes a document: its title and/or icon (emoji), and its content as Markdown – `mode` \"replace\" (default) puts the Markdown in place of the whole text, \"append\" adds it at the end (like append_to_page); `section` replaces one section instead: the heading with that text and everything below it up to the next heading of the same or a higher level (Markdown starting with a heading replaces the heading too, otherwise the heading stays; empty Markdown removes the section's content). The text before a replace is kept as a version (restorable in Flowplan), open editors get the change live. Pass `revision` from read_page: if the page changed since (also by someone editing it), the call is refused – read it again and redo the change on the current text. Only documents (not databases, whiteboards, locked or encrypted pages). Returns the new revision. " + CODE_FENCES,
+      "Changes a document: its title and/or icon (emoji), and its content as Markdown – `mode` \"replace\" (default) puts the Markdown in place of the whole text, \"append\" adds it at the end (like append_to_page); `section` replaces one section instead: the heading with that text and everything below it up to the next heading of the same or a higher level (Markdown starting with a heading replaces the heading too, otherwise the heading stays; empty Markdown removes the section's content). The text before a replace is kept as a version (restorable in Flowplan), open editors get the change live. Pass `revision` from read_page: if the page changed since (also by someone editing it), the call is refused – read it again and redo the change on the current text. Only documents (not databases, whiteboards, locked or encrypted pages). Returns the new revision. " + CODE_FENCES + " " + BLOCK_DIRECTIVES,
     input: z.object({
       pageId: id("Page ID of a document"),
       title: z.string().trim().min(1).max(500).optional(),
@@ -1446,6 +1477,8 @@ const tools: Tool[] = [
   // switches; for the instance only a proposal an administrator confirms
   // in the browser.
   ...featureTools,
+  // Whiteboards (#923, lib/mcp-whiteboard.ts).
+  ...whiteboardTools,
 ];
 
 async function createMeetingNote(

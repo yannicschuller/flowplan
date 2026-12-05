@@ -19,6 +19,9 @@ import { splitTabs } from "./tabs-markdown";
 import { PAGE_BREAK_HTML } from "./page-break-node";
 import { BLOCK_COLOR_COMMENT, CELL_COLORS_COMMENT, blockColor, parseCellColors } from "./block-colors";
 import { dollarMathAt } from "./math-dollars";
+import { directiveExtensions, type DirectiveLookup } from "./markdown-directives";
+import { recentAttribute, subPagesAttribute, tocLevel } from "./page-blocks";
+import { embedAttributes, parseEmbedSyntax } from "./page-embed";
 
 const escaped = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -259,6 +262,9 @@ export type MarkdownImportOptions = {
   // by the number in their marker, and inline HTML read as such.
   blocks?: (index: number) => string | null;
   source?: boolean;
+  // Flowplan's own blocks as directives (#920, lib/markdown-directives.ts):
+  // only where the caller answers their lookups (MCP, lib/mcp-blocks.ts).
+  directive?: DirectiveLookup;
 };
 
 // GitHub-flavoured Markdown to editor HTML. `resolve` maps link and image
@@ -384,7 +390,17 @@ export function markdownToRawHtml(
   };
   const marked = new Marked({ gfm: true, breaks: false, async: false });
   marked.use({
-    extensions: [footnoteRef, caret, pageBreak, cloze, dollarMath, dollarMathBlock],
+    extensions: [
+      ...(options.directive
+        ? directiveExtensions(options.directive, escaped, { toc: tocLevel, subPages: subPagesAttribute, recent: recentAttribute, embed: embedAttributes, parseEmbed: parseEmbedSyntax })
+        : []),
+      footnoteRef,
+      caret,
+      pageBreak,
+      cloze,
+      dollarMath,
+      dollarMathBlock,
+    ],
     hooks: { processAllTokens: (tokens) => attachCaptions(tokens as Token[]) },
     renderer: {
       link({ href, tokens }: Tokens.Link) {
