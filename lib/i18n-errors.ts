@@ -6,6 +6,18 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Views, spaces and record documents through MCP (#921, #922, #925; lib/mcp-structure.ts, lib/mcp.ts).
+  "Diese Ansicht filtert in einer Oder-Gruppe nach Eigenschaften, die du nicht sehen kannst. Ändere ihre Filter in Flowplan.": "This view filters in an “or” group on properties you cannot see. Change its filters in Flowplan.",
+  "subGroupBy braucht groupBy und eine andere Eigenschaft.": "subGroupBy needs groupBy and another property.",
+  "Gib filters oder filterGroup an, nicht beides.": "Pass filters or filterGroup, not both.",
+  "Zum Löschen nur databaseId, view und delete angeben.": "To delete, pass only databaseId, view and delete.",
+  "Die letzte Ansicht einer Datenbank lässt sich nicht löschen.": "The last view of a database cannot be deleted.",
+  "Nichts zu ändern: gib name, type, Filter, Sortierung, Gruppierung, Eigenschaften oder Einstellungen an.": "Nothing to change: pass name, type, filters, sorts, grouping, properties or settings.",
+  "Nichts zu ändern: gib name, icon, iconColor oder library an.": "Nothing to change: pass name, icon, iconColor or library.",
+  "Das Dokument des Eintrags wurde geändert, seit du es gelesen hast (veraltete Revision). Lies es mit get_record neu und wende deine Änderung auf den aktuellen Text an.": "The record's document was changed since you read it (outdated revision). Read it again with get_record and apply your change to the current text.",
+  "section, revision und documentMode brauchen document.": "section, revision and documentMode need document.",
+  "section ersetzt einen Abschnitt; lass documentMode „append“ weg.": "section replaces one section; leave out documentMode “append”.",
+  "occurrence braucht section.": "occurrence needs section.",
   // Database properties through MCP (#912, lib/mcp-properties.ts).
   "Eine Relation braucht die Zieldatenbank (relationDatabaseId).": "A relation needs its target database (relationDatabaseId).",
   "Die Titel-Eigenschaft lässt sich nicht löschen.": "The title property cannot be deleted.",
@@ -1884,6 +1896,18 @@ const exact: Record<string, string> = {
   "Nicht erreichbar": "Not reachable",
 };
 const patterns: [RegExp, string][] = [
+  // Views through MCP (#921, lib/mcp-structure.ts).
+  [/^Mehrere Ansichten heißen „(.+)“\. Nenne die ID: (.*)\.$/s, "Several views are called “$1”. Give the ID: $2."],
+  [/^Die Ansicht „(.+)“ gibt es in dieser Datenbank nicht\. Vorhanden: (.*)\.$/s, "The view “$1” does not exist in this database. Its views: $2."],
+  [/^Der Operator „(.+)“ passt nicht zur Eigenschaft „(.+)“ \((.+)\)\. Möglich: (.*)\.$/s, "The operator “$1” does not fit the property “$2” ($3). Possible: $4."],
+  [/^Ein relativer Datumsfilter braucht einen Zeitraum: (.*)\.$/s, "A relative date filter needs a range: $1."],
+  [/^Die Einstellung „(.+)“ passt nicht zur Darstellung „(.+)“ \(nur (.+)\)\.$/, "The setting “$1” does not fit the layout “$2” (only $3)."],
+  [/^Eine Ansicht „(.+)“ braucht eine Datumseigenschaft; lege zuerst eine an \(add_property mit type date\)\.$/, "A “$1” view needs a date property; create one first (add_property with type date)."],
+  [/^Nach „(.+)“ \((.+)\) lässt sich nicht gruppieren\. Möglich: (.*)\.$/s, "“$1” ($2) cannot be grouped by. Possible: $3."],
+  [/^„(.+)“ ist keine Datumseigenschaft\. Möglich: (.*)\.$/s, "“$1” is not a date property. Possible: $2."],
+  [/^Das Titelbild kommt aus einer Dateieigenschaft\. Möglich: (.*)\.$/s, "The cover comes from a files property. Possible: $1."],
+  [/^Ungültige Ansicht: (.*)$/s, "Invalid view: $1"],
+  [/^Eine Datenbank hat höchstens (\d+) Ansichten\.$/, "A database has at most $1 views."],
   // Browser extension: a refused field of a clip (#913, lib/clipper.ts).
   [/^Das Feld „(.+)“ ist zu groß\.$/, "The field “$1” is too large."],
   [/^Das Feld „(.+)“ ist ungültig\.$/, "The field “$1” is invalid."],

@@ -15,6 +15,7 @@ import { upgradePageChips } from "./page-chip-upgrade";
 import { mentionWebhook } from "./webhooks";
 import { mapHtmlPlaceholders, mapPlaceholders, mapTextCells, storeKey } from "./record-placeholders";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
+import { documentRevision } from "./document-revision";
 type StoredDocument = { state: Uint8Array; html: string; generation: string };
 export type RowTemplate = {
   id: string;
@@ -73,6 +74,13 @@ export async function ensureRowDocument(row: Row, forUpdate = false): Promise<St
   }
   return d;
 }
+// The revision of a record's document as MCP reads and writes it (#925,
+// lib/document-revision.ts): of the stored document, or – before anyone
+// opened it – of the record's text, without storing anything.
+export async function rowDocumentRevision(row: Pick<Row, "id" | "content">) {
+  const stored = await one<StoredDocument>("SELECT state,html,generation FROM row_documents WHERE row_id=?", row.id);
+  return stored ? documentRevision(stored) : documentRevision({ generation: "", state: null, html: row.content || "" });
+}
 export async function rowDocumentData(user: Identity, pageId: string, rowId: string) {
   const { row } = await requireRow(user, pageId, rowId);
   let d = await ensureRowDocument(row);
@@ -94,6 +102,7 @@ export async function syncRowDocument(
   rowId: string,
   generation: unknown,
   update: unknown,
+  revision?: unknown,
 ) {
   const { row, page } = await requireRow(user, pageId, rowId, true);
   const previous = await ensureRowDocument(row, true);
@@ -102,6 +111,10 @@ export async function syncRowDocument(
       409,
       "Eine neue Dokumentversion ist verfügbar. Die Seite wird neu geladen.",
     );
+  // Writes without an editor (MCP update_record, #925): based on the
+  // revision they read, checked under the lock.
+  if (typeof revision === "string" && revision !== documentRevision(previous))
+    throw new HttpError(409, "Die Seite wurde inzwischen geändert. Bitte neu lesen und erneut versuchen.");
   const encoded = z.string().max(8_000_000).parse(update);
   const doc = new Y.Doc();
   try {

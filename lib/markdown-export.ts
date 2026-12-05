@@ -419,7 +419,13 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
               if (!row && paths.has(id)) return `${pageUrl(id, from)}#^${block}`;
               return `${appUrl().replace(/\/$/, "")}/${url.hash}`;
             }
-            return pageUrl(id, from);
+            // A record link (`&row=`, #919) points to the record's file in
+            // the ZIP; outside a ZIP – read_page, the Markdown download – the
+            // address keeps its record, view and other parts, so a text read
+            // and written back still links to the record.
+            if (zip && row && rowPaths.has(row)) return relative(from, rowPaths.get(row)!);
+            if (zip && paths.has(id)) return pageUrl(id, from);
+            return `${appUrl().replace(/\/$/, "")}/${url.hash}`;
           }
         }
         return url.href;
@@ -554,7 +560,10 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
               names[index],
               zip && rowPaths.has(row.id)
                 ? relative(from, rowPaths.get(row.id)!)
-                : pageUrl(target, from),
+                : zip && paths.has(target)
+                  ? pageUrl(target, from)
+                  // The linked record itself (#919), not only its database.
+                  : `${appUrl().replace(/\/$/, "")}/#page=${target}&row=${row.id}`,
             ),
           )
           .join(", "),

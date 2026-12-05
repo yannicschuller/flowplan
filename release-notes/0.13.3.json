@@ -21,6 +21,27 @@
     {
       "de": "Admins können unter Name & Version mit „Jetzt prüfen“ sofort nach einer neuen Version suchen und sehen, wann zuletzt geprüft wurde. Der Update-Hinweis zeigt den passenden Befehl für Docker Compose oder Helm.",
       "en": "Admins can check for a new version right away with “Check now” under Name & version and see when it was last checked. The update hint shows the matching command for Docker Compose or Helm."
+    },
+    {
+      "de": "MCP: Assistenten legen Ansichten einer Datenbank an, ändern und löschen sie – Darstellung, Gruppierung, Datumseigenschaft, Filter, Sortierung, sichtbare Eigenschaften – mit denselben Rechten wie in Flowplan. Beim Lesen einer Datenbank sehen sie ihre Ansichten mit allen Einstellungen.",
+      "en": "MCP: assistants create, change and delete the views of a database – layout, grouping, date property, filters, sorts, visible properties – with the same rights as in Flowplan. Reading a database shows its views with all their settings.",
+      "issues": [
+        921
+      ]
+    },
+    {
+      "de": "MCP: Assistenten legen Bereiche und Unterbereiche an (Name, Symbol, Bibliothek, privat) und ändern Name, Symbol und Bibliothek – mit denselben Rechten wie in Flowplan. Verschlüsselte Bereiche entstehen weiter nur in Flowplan.",
+      "en": "MCP: assistants create spaces and sub-spaces (name, icon, library, private) and change their name, icon and library – with the same rights as in Flowplan. Encrypted spaces are still created in Flowplan only.",
+      "issues": [
+        922
+      ]
+    },
+    {
+      "de": "MCP: Im Dokument eines Datenbankeintrags ersetzen Assistenten einen einzelnen Abschnitt, und eine Änderung auf einem veralteten Stand wird abgewiesen – wie bei Seiten.",
+      "en": "MCP: assistants replace a single section of a database record's document, and a change based on an outdated read is refused – as for pages.",
+      "issues": [
+        925
+      ]
     }
   ],
   "fixes": [
@@ -36,6 +57,13 @@
       "en": "Phones: a long press in the text selects the word with its handles again. The text menu appears only once the selection is made – below it instead of right over the text.",
       "issues": [
         917
+      ]
+    },
+    {
+      "de": "MCP und Markdown-Download: Links auf Datenbankeinträge behalten ihren Eintrag. Liest ein Assistent eine Seite und schreibt sie zurück, verweisen die Links weiter auf den Eintrag statt nur auf die Datenbank.",
+      "en": "MCP and Markdown download: links to database records keep their record. When an assistant reads a page and writes it back, the links still point to the record instead of only the database.",
+      "issues": [
+        919
       ]
     }
   ]
