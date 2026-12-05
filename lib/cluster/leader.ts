@@ -201,6 +201,8 @@ async function track<T>(s: State, fn: () => Promise<T>): Promise<T> {
 export function stopDuties() {
   state().stopped = true;
 }
+// Whether the shutdown has begun: a long-running round ends early.
+export const dutiesStopped = () => state().stopped;
 // … and the running ones finish, at most until `deadline`.
 export async function waitForDuties(deadline: number) {
   const s = state();

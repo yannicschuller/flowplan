@@ -170,6 +170,13 @@
       "issues": [
         896
       ]
+    },
+    {
+      "de": "Telegram-Bot: Im Cluster und mit mehreren Prozessen fragt nur noch die führende Instanz Telegram nach neuen Verbindungscodes – und nur, solange sie führt. So meldet Telegram keinen „Konflikt“ mehr, weil zwei Instanzen gleichzeitig abfragen.",
+      "en": "Telegram bot: in a cluster or with several processes, only the leading instance asks Telegram for new connection codes – and only while it leads. Telegram no longer reports a “conflict” because two instances poll at once.",
+      "issues": [
+        897
+      ]
     }
   ]
 }

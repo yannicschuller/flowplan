@@ -411,6 +411,51 @@ test("Telegram /start <code>: binds the chat once, codes expire, wrong codes bin
   assert.equal((await M.messengerAdminStatus()).bot.lastError, "conflict");
 });
 
+test("Telegram links: only the leader polls, and only while it leads (#897)", async () => {
+  await M.createTelegramLink(ben);
+  const keys = ["FLOWPLAN_PROCESSES_TOTAL", "FLOWPLAN_PROCESS_INDEX", "FLOWPLAN_PROCESS_ROLE"];
+  const env = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  const send = process.send;
+  // Process 2 of 2 under the supervisor: not the one that runs the duties.
+  const follower = () => {
+    Object.assign(process.env, { FLOWPLAN_PROCESSES_TOTAL: "2", FLOWPLAN_PROCESS_INDEX: "2", FLOWPLAN_PROCESS_ROLE: "" });
+    process.send = (() => true) as typeof process.send;
+  };
+  const restore = () => {
+    process.send = send;
+    for (const k of keys) {
+      if (env[k] === undefined) delete process.env[k];
+      else process.env[k] = env[k];
+    }
+  };
+  let polls = 0;
+  let onPoll = () => {};
+  answer = (r) => {
+    if (r.url.endsWith("/getUpdates")) {
+      polls++;
+      onPoll();
+    }
+    return { status: 200, body: '{"ok":true,"result":[]}' };
+  };
+  try {
+    follower();
+    await M.pollTelegramLinks(0);
+    assert.equal(polls, 0, "a follower leaves the code to the leader");
+    restore();
+    // The leader polls while the code waits – until it no longer leads.
+    onPoll = () => {
+      if (polls === 1) follower();
+      // (A guard: without the check the loop would run until the code expires.)
+      if (polls >= 3) void run("DELETE FROM telegram_links WHERE used_at IS NULL");
+    };
+    await M.pollTelegramLinks(0);
+    assert.equal(polls, 1, "the poll stops with the lead, though the code still waits");
+  } finally {
+    restore();
+    await run("DELETE FROM telegram_links WHERE used_at IS NULL");
+  }
+});
+
 test("services switched off by the administrators: no connecting, nothing sent", async () => {
   await clearQueue();
   await M.saveMessengerAdmin(root, { services: { gotify: false } });
