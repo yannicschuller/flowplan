@@ -9,8 +9,12 @@
 // Other kinds of pages (#905):
 // - a file page (a document that is only its file, lib/file-pages.ts) goes
 //   the same way, but its file goes into a Files property of the database
-//   (lib/file-records.ts: chosen, the only one, or a new one) instead of
-//   into the record's text; the file keeps its id and bytes,
+//   (lib/file-records.ts: chosen, the only one, or a new one); the file
+//   keeps its id and bytes. The block the page showed it with – a picture,
+//   a PDF, a player or another card – also opens the record's document
+//   (#930), the same node with the same file: two references to one stored
+//   file, no copy and no second upload. A file the page showed only as a
+//   link stays in the Files property alone (that property is the link),
 // - a whiteboard, notebook, journal, dashboard or workflow stays a page: a
 //   new record with its title and icon gets it as its sub-page (with its
 //   own sub-pages, comments, favourites and links), and the sharing of the
@@ -41,7 +45,8 @@ import { dropLiveProjectionsOfRoot } from "./shared-live";
 import { withDefaults } from "./field-defaults";
 import { moveSurfaces } from "./page-ink-store";
 import { isEncryptedPage } from "./e2ee-server";
-import { htmlJson } from "./document-server";
+import { htmlJson, jsonHtml } from "./document-server";
+import { replaceRowDocument } from "./row-documents";
 import { fileIdOf } from "./file-cells";
 import { createFileRecord, fileFieldOptions, type FileFieldChoice } from "./file-records";
 import type { Page } from "./types";
@@ -74,12 +79,30 @@ function fileOfNode(node: Json): string | null {
   }
   return null;
 }
+// The block a file page shows its file with, when the editor has one for
+// it (#930): a picture, or a media card (PDF, player, 3D, HTML, table,
+// Office). A plain link is not such a block.
+export function shownFileBlock(html: string): Json | null {
+  for (const node of (htmlJson(html) as Json).content ?? [])
+    if ((node.type === "image" || node.type === "media") && fileOfNode(node)) return node;
+  return null;
+}
 async function pageFile(page: Page) {
   if (page.kind !== "document") return null;
   const doc = await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page.id);
   const fid = soleFileId(doc?.html || "");
   if (!fid) return null;
-  return (await one<{ id: string; name: string; mime: string }>("SELECT id,name,mime FROM files WHERE id=? AND page_id=? AND deleted_at IS NULL", fid, page.id)) ?? null;
+  const file = await one<{ id: string; name: string; mime: string }>("SELECT id,name,mime FROM files WHERE id=? AND page_id=? AND deleted_at IS NULL", fid, page.id);
+  return file ? { ...file, block: shownFileBlock(doc!.html) } : null;
+}
+// The record's document starts with the page's file block (#930), above
+// what the record template put there; an empty document keeps an empty
+// line below it to write in.
+async function showFileInDocument(user: Identity, rowId: string, block: Json) {
+  const current = await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowId);
+  const rest = current?.html ? ((htmlJson(current.html) as Json).content ?? []) : [];
+  const empty = !rest.length || (rest.length === 1 && rest[0].type === "paragraph" && !rest[0].content?.length);
+  await replaceRowDocument(rowId, jsonHtml({ type: "doc", content: [block, ...(empty ? [{ type: "paragraph" }] : rest)] }), user.id);
 }
 
 // The checks and what the move changes for one page, without the
@@ -108,7 +131,9 @@ async function pagePlan(user: Identity, pageId: string) {
     comments: await count("SELECT COUNT(*) n FROM comments WHERE page_id=? AND row_id IS NULL", page.id),
     versions: await count("SELECT COUNT(*) n FROM snapshots WHERE page_id=?", page.id),
     mode,
-    file: file ? { id: file.id, name: file.name, mime: file.mime } : null,
+    // `shown`: the record's document shows the file too (#930).
+    file: file ? { id: file.id, name: file.name, mime: file.mime, shown: !!file.block } : null,
+    block: file?.block ?? null,
   };
 }
 type Databases = Awaited<ReturnType<typeof captureTargets>>["databases"];
@@ -117,9 +142,15 @@ async function withFileFields(user: Identity, databases: Databases) {
   return await mapAsync(databases, async (d) => ({ ...d, ...(await fileFieldOptions(user, (await one<Page>("SELECT * FROM pages WHERE id=?", d.id))!)) }));
 }
 
+// The plans without the file block itself: it stays on the server.
+const withoutBlock = <T extends { block: unknown }>(plan: T): Omit<T, "block"> => {
+  const copy: Partial<T> = { ...plan };
+  delete copy.block;
+  return copy as Omit<T, "block">;
+};
 // What the move changes, for the confirmation.
 export async function pageToRecordPlan(user: Identity, pageId: string) {
-  const plan = await pagePlan(user, pageId);
+  const plan = withoutBlock(await pagePlan(user, pageId));
   const databases = (await captureTargets(user, plan.page.workspace_id)).databases;
   return { ...plan, databases: plan.mode === "file" ? await withFileFields(user, databases) : databases };
 }
@@ -130,11 +161,11 @@ export async function pageToRecordPlan(user: Identity, pageId: string) {
 // up to PAGES_BULK_MAX (checked by the command).
 const SKIPPABLE = [400, 403, 404, 409, 423];
 export async function pagesToRecordsPlan(user: Identity, workspaceId: string, pageIds: string[]) {
-  const pages: (Omit<Awaited<ReturnType<typeof pagePlan>>, "page"> & { id: string; title: string; kind: string })[] = [];
+  const pages: (Omit<Awaited<ReturnType<typeof pagePlan>>, "page" | "block"> & { id: string; title: string; kind: string })[] = [];
   const refused: { id: string; title: string | null; status: number; reason: string }[] = [];
   for (const pageId of pageIds) {
     try {
-      const { page, ...plan } = await pagePlan(user, pageId);
+      const { page, ...plan } = withoutBlock(await pagePlan(user, pageId));
       if (page.workspace_id !== workspaceId) throw new HttpError(400, "Seiten aus einem anderen Arbeitsbereich.");
       pages.push({ ...plan, id: page.id, title: page.title, kind: page.kind });
     } catch (error) {
@@ -309,6 +340,7 @@ export async function pageToRecord(
   const rowId = await (async () => {
     await autoDatabaseSnapshot(user, database);
     const rid = plan.mode === "file" ? await recordFor(user, database, page, plan.file, choice) : await documentRecord(user, database, page);
+    if (plan.mode === "file" && plan.block) await showFileInDocument(user, rid, plan.block);
     await afterRecord(user, database, page, rid, publish);
     if (plan.mode === "document") await rowCreated(user, database, rid);
     return rid;
