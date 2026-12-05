@@ -2452,7 +2452,7 @@ async function handlePOST(
       // Larger files come in parts (/api/uploads, lib/chunked-upload.ts,
       // #862); both end in acceptUpload (lib/upload-request.ts).
       const maxUpload = await maxUploadMbFor(user);
-      const tooLarge = () => uploadTooLarge(maxUpload);
+      const tooLarge = () => uploadTooLarge(maxUpload, user);
       // Refused before the body is read (the form's fields add a little);
       // without a Content-Length the limit applies while it is read.
       const length = req.headers.get("content-length");

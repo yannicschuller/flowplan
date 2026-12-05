@@ -2046,7 +2046,15 @@ const patterns: [RegExp, string][] = [
     /^Du hast heute schon (\d+) öffentliche Links oder Veröffentlichungen angelegt\. Der nächste ist ab (\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC) möglich\.$/,
     "You have already created $1 public links or publications today. The next one is possible from $2.",
   ],
-  [/^Die Datei ist zu groß: Du kannst Dateien bis (\d+) MB hochladen\.$/, "The file is too large: you can upload files up to $1 MB."],
+  // lib/upload-request.ts uploadTooLarge: the limit, and who can raise it.
+  [
+    /^Die Datei ist zu groß: Du kannst Dateien bis (\d+) MB hochladen\. Die Administration kann diese Grenze erhöhen\.$/,
+    "The file is too large: you can upload files up to $1 MB. Your administrator can raise this limit.",
+  ],
+  [
+    /^Die Datei ist zu groß: Du kannst Dateien bis (\d+) MB hochladen\. Erhöhen kannst du die Grenze in der Administration unter „Grenzen & Aufbewahrung“ \(Größte Datei beim Hochladen\)\.$/,
+    "The file is too large: you can upload files up to $1 MB. You can raise the limit in the administration under “Limits & retention” (Largest upload).",
+  ],
   [/^Die Aufnahme ist zu lang: höchstens (\d+) Minuten je Aufnahme\.$/, "The recording is too long: at most $1 minutes per recording."],
   [
     /^Deine Transkriptionsminuten reichen für diese Aufnahme nicht \(noch (\d+) von (\d+) Minuten in diesem Monat, benötigt (\d+)\)\.$/,

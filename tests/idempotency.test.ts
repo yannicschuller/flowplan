@@ -389,3 +389,54 @@ test("space.reorder with a key: a retry answers from the store, the order is app
   // Editors may not reorder.
   assert.equal((await post({ action: "space.reorder", workspaceId: wid, order: [sid, second] }, other.auth)).status, 403);
 });
+
+// A large upload refused before its body is read – above the person's
+// limit by its Content-Length (app/api/[...path]/handler.ts): the rest of
+// the body is still taken in and dropped. The hash's pipe has started
+// reading it, so Node.js no longer drops it by itself; left unread, the
+// request stood still, and a browser – which shows the answer only once it
+// has sent the whole body – sat at about a fifth of the upload for over a
+// minute before the refusal appeared (a 17.8 MB PDF at the 10 MB default).
+test("a large body refused before it is read is still taken in, and the key stays free", async () => {
+  const chunk = new Uint8Array(1024 * 1024).fill(7),
+    chunks = 32;
+  let pulled = 0;
+  const body = () =>
+    new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (pulled % chunks === chunks - 1) controller.close();
+          else controller.enqueue(chunk);
+          pulled++;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+  let reads = 0;
+  const route = I.withIdempotency(async (req: Request) => {
+    if (Number(req.headers.get("content-length")) > 16 * 1024 * 1024) return Response.json({ error: "Die Datei ist zu groß." }, { status: 413 });
+    reads++;
+    return Response.json({ size: (await req.arrayBuffer()).byteLength });
+  });
+  const upload = (length: number) =>
+    route(
+      new Request("http://localhost/api/upload", {
+        method: "POST",
+        headers: { ...owner.auth, "Idempotency-Key": "large-refused-1", "content-length": String(length) },
+        body: body(),
+        duplex: "half",
+      } as RequestInit),
+    );
+  const refused = await upload(chunks * chunk.length);
+  assert.equal(refused.status, 413);
+  // The whole body is read (in the background), not just what the pipe held.
+  const until = Date.now() + 5000;
+  while (pulled < chunks && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(pulled, chunks);
+  assert.equal(reads, 0);
+  // The refusal kept no key: the same key goes through once the file fits.
+  pulled = 0;
+  const accepted = await upload(9 * 1024 * 1024);
+  assert.equal(accepted.status, 200);
+  assert.equal(reads, 1);
+});

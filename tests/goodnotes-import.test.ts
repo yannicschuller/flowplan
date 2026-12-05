@@ -100,6 +100,49 @@ test("a GoodNotes PDF becomes a notebook: one sheet per page with the page as ba
   assert.deepEqual(sheets.map((s) => s.position), [0, 1, 2]);
 });
 
+// A slide deck as Google NotebookLM exports it: landscape pages of
+// 1376 × 768 pt, each one full-page RGB picture with a soft mask (SMask),
+// no text layer. Checked in the preview only (nothing written, nothing to
+// recognise later).
+test("a NotebookLM slide deck (full-page pictures with a soft mask, no text) becomes a notebook of landscape sheets", async () => {
+  const { crc32, deflateSync } = await import("node:zlib");
+  // An RGBA PNG with a transparent edge: pdf-lib embeds it as RGB plus an
+  // SMask, as in the export.
+  const png = (width: number, height: number, shade: number) => {
+    const chunk = (type: string, data: Buffer) => {
+      const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+      const out = Buffer.alloc(body.length + 8);
+      out.writeUInt32BE(data.length);
+      body.copy(out, 4);
+      out.writeUInt32BE(crc32(body) >>> 0, body.length + 4);
+      return out;
+    };
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width);
+    header.writeUInt32BE(height, 4);
+    header.set([8, 6, 0, 0, 0], 8);
+    const raw = Buffer.alloc((width * 4 + 1) * height);
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) raw.set([shade, (x * 255) / width, (y * 255) / height, x < 8 ? 0 : 255], y * (width * 4 + 1) + 1 + x * 4);
+    return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
+  };
+  const doc = await PDFDocument.create();
+  for (const shade of [40, 120, 200]) {
+    const picture = await doc.embedPng(png(344, 192, shade));
+    doc.addPage([1376, 768]).drawImage(picture, { x: 0, y: 0, width: 1376, height: 768 });
+  }
+  // Plain objects, as in the export (PDF 1.4, no object streams).
+  const bytes = Buffer.from(await doc.save({ useObjectStreams: false }));
+  assert.ok(/\/SMask \d+ 0 R/.test(bytes.toString("latin1")), "the pictures have a soft mask");
+  assert.deepEqual(await pdfSheetSizes(bytes), { sizes: Array(3).fill({ width: 1376, height: 768 }), total: 3 });
+  assert.equal(detectSource("Anatomy_of_the_Bible.pdf", bytes), "goodnotes");
+  const preview = await importFromSource(owner, wid, space, { name: "Anatomy_of_the_Bible.pdf", bytes }, { dryRun: true });
+  assert.equal(preview.title, "Anatomy_of_the_Bible");
+  assert.equal(preview.notebooks, 1);
+  assert.equal(preview.sheets, 3);
+  assert.deepEqual(preview.warnings, []);
+});
+
 test("the PDF's text (typed text, recognised handwriting) is found by search", async () => {
   const bytes = samplePdf(["Photosynthese Mitschrift", "Zellatmung Klausur"]);
   await importFromSource(owner, wid, space, { name: "Vorlesung Bio.pdf", bytes });
