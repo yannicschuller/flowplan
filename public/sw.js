@@ -126,6 +126,16 @@ async function pageComplete(response) {
 function fromProxy(response) {
   return !response.ok && !response.headers.get("X-Flowplan-Build");
 }
+// Keeps a copy of an answer. A copy the browser refuses (Cache.put fails
+// with a network error or a full quota, seen in the desktop app with a large
+// PDF) is skipped: the answer itself still goes to the page.
+async function store(cacheName, key, response) {
+  try {
+    await (await caches.open(cacheName)).put(key, response.clone());
+  } catch {
+    // Not kept; the network answer is used as it is.
+  }
+}
 // Network first; the stored copy is used only when the network fails. The
 // app's files are looked up in every build's cache: unchanged files keep
 // their names across releases.
@@ -146,10 +156,7 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
       const cached = await (await caches.open(cacheName)).match(key);
       if (cached && (await pageComplete(cached))) return cached;
     }
-    if (response.ok && response.type === "basic" && !(await signedOut(request, response))) {
-      const cache = await caches.open(cacheName);
-      await cache.put(key, response.clone());
-    }
+    if (response.ok && response.type === "basic" && !(await signedOut(request, response))) await store(cacheName, key, response);
     return response;
   } catch (error) {
     const cached = anyCache ? await caches.match(key) : await (await caches.open(cacheName)).match(key);
@@ -176,7 +183,7 @@ async function drawioFile(request, url) {
     throw error;
   }
   if (response.ok && response.type === "basic" && response.headers.get("X-Flowplan-Drawio") === version) {
-    await (await caches.open(cacheName)).put(key, response.clone());
+    await store(cacheName, key, response);
     if (drawioCleaned !== version) {
       drawioCleaned = version;
       for (const stale of drawioOffline.staleDrawioCaches(await caches.keys(), version)) await caches.delete(stale);

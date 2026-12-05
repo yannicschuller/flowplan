@@ -288,3 +288,26 @@ test("the copy holds the running build only when it is complete and of that buil
   assert.equal(isStorageRefusal(Object.assign(new Error("full"), { name: "QuotaExceededError" })), true);
   assert.equal(isStorageRefusal(new TypeError("Failed to fetch")), false);
 });
+
+test("a copy the browser refuses to keep doesn't fail the answer", async () => {
+  const body = "%PDF-1.4 large deck";
+  const context: Record<string, unknown> = {
+    self: { addEventListener() {}, location: { origin: ORIGIN } },
+    URL,
+    fetch: async () => new Response(body, { headers: { "content-type": "application/pdf" } }),
+    caches: {
+      open: async () => ({
+        put: async () => {
+          throw new Error("NetworkError: Failed to execute 'put' on 'Cache': Cache.put() encountered a network error");
+        },
+        match: async () => undefined,
+      }),
+      match: async () => undefined,
+    },
+  };
+  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.networkFirst = networkFirst;`, context);
+  const networkFirst = (context.self as { networkFirst: (r: unknown, c: string, k: string) => Promise<Response> }).networkFirst;
+  const request = { method: "GET", mode: "cors", url: `${ORIGIN}/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f` };
+  const response = await networkFirst(request, "flowplan-data", "/api/files/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f");
+  assert.equal(await response.text(), body);
+});
