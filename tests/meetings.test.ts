@@ -628,6 +628,24 @@ test("POST /api/meetings: a record in a meetings database with date, attendees, 
   await assert.rejects(() => meetings.createMeetingFromUpload(token, { transcript: "x" }), /genau eine/);
 });
 
+test("a person property with several people gets every attendee who is a member (#895)", async () => {
+  const db = await createPage(wid, space, ada.id, "Runden", "database");
+  const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", db))!.fields);
+  fields.push({ id: "who", name: "Teilnehmende", type: "person", multiPerson: true });
+  await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), db);
+  const token = await tokenFor(ada, "write", true);
+  const created = await meetings.createMeetingFromUpload(token, {
+    databaseId: db,
+    title: "Runde",
+    date: "2026-11-12",
+    attendees: ["Ben", "extern@example.org", "Vic"],
+    transcript: "Ada: Hallo",
+  });
+  await meetings.meetingJob(created.id);
+  const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", created.rowId))!.cells);
+  assert.deepEqual(cells.who, [ben.id, vic.id]);
+});
+
 test("MCP: create_meeting_note only for tokens with the AI permission", async () => {
   const plain = await tokenFor(ada, "write");
   const withAi = await tokenFor(ada, "write", true);

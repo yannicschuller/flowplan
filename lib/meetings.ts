@@ -62,6 +62,7 @@ import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { extractTasks, syncDocTasks } from "./doc-tasks";
 import { TASK_TEXT_MAX } from "./task-text-max";
 import { mayHear } from "./comment-recipients";
+import { personCell, personIds } from "./person-values";
 import { recordPageEdit } from "./page-activity";
 import { assertMinutesLeft, liveEnabled, transcriptionLimits, transcriptionQuota } from "./transcription-quota";
 import { TranscribeError, transcribe, transcribeMaxBytes, transcriptionEnabled, whisperPrompt, type TranscriptSegment } from "./transcribe";
@@ -1447,8 +1448,14 @@ export async function fillRecordProperties(actor: Identity, row: MeetingRow) {
     .map((a) => a?.id)
     .filter((v): v is string => typeof v === "string" && !!v);
   const attendeeField = usable.find((f) => f.type === "person" && NAMES.attendees.test(f.name));
-  // A person property holds one member: the first attendee who is one.
-  if (attendeeField && people.length && empty(cells[attendeeField.id])) patch[attendeeField.id] = people[0];
+  // The attendees who are members: all of them with "Mehrere Personen"
+  // (#895), else the first one.
+  if (attendeeField && people.length && empty(cells[attendeeField.id])) {
+    const members: string[] = [];
+    for (const uid of personIds(people))
+      if (await one("SELECT user_id FROM members WHERE workspace_id=? AND user_id=?", page.workspace_id, uid)) members.push(uid);
+    if (members.length) patch[attendeeField.id] = personCell(attendeeField, members);
+  }
   const durationField = usable.find((f) => f.type === "number" && NAMES.duration.test(f.name));
   if (durationField) patch[durationField.id] = Math.max(1, Math.round((Number(row.duration_ms) || 0) / 60_000));
   const statusField = usable.find((f) => f.type === "select" && NAMES.status.test(f.name.trim()));

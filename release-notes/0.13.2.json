@@ -177,6 +177,13 @@
       "issues": [
         889
       ]
+    },
+    {
+      "de": "Besprechungen: Hat die Datenbank eine Personen-Eigenschaft „Teilnehmende“ mit „Mehrere Personen“, trägt eine fertige Besprechung alle Teilnehmenden ein, die Mitglieder sind – bisher nur die erste Person.",
+      "en": "Meetings: when the database has an “Attendees” person property with “Several people”, a finished meeting fills in every attendee who is a member – until now only the first one.",
+      "issues": [
+        895
+      ]
     }
   ]
 }
