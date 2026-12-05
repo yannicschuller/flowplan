@@ -308,7 +308,7 @@ import { PageGraph } from "./page-graph";
 import { QuickCapture } from "./quick-capture";
 import { printPage } from "./print-page";
 import { PrintDialogHost, requestPrint } from "./print-dialog";
-import { DroppedFilesToRecords, PageToRecord, type FileFieldOptions } from "./page-to-record";
+import type { FileFieldOptions } from "./page-to-record";
 import {
   databaseChoicePayload,
   rememberDatabaseKind,
@@ -467,6 +467,10 @@ const SettingsLoading = () => (
 const Settings = dynamic(() => loadView(() => import("./settings")), { ssr: false, loading: SettingsLoading });
 // "Aufgaben in Datenbank verschieben …" (#420), loaded when it opens.
 const TasksToDatabase = dynamic(() => import("./tasks-to-database"), { ssr: false });
+// "In Datenbank verschieben …" and files dropped on a database whose Files
+// property is not clear (#905), loaded when they open.
+const PageToRecord = dynamic(() => import("./page-to-record").then((m) => m.PageToRecord), { ssr: false });
+const DroppedFilesToRecords = dynamic(() => import("./page-to-record").then((m) => m.DroppedFilesToRecords), { ssr: false });
 // Opened by an action: the presentation (KaTeX and the read-only document
 // renderer), the Ask panel, the AI summary, the space manager.
 const Presentation = dynamic(() => loadView(() => import("./presentation").then((m) => ({ default: m.Presentation }))), { ssr: false });
