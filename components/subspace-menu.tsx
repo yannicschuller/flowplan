@@ -21,8 +21,10 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
+import { subspaceFoldChanges } from "@/lib/sidebar-folds";
 
 export type SubspaceMenuProps = {
+  id: string;
   name: string;
   x: number;
   y: number;
@@ -36,7 +38,10 @@ export type SubspaceMenuProps = {
   onNewPage?: () => void;
   onNewSubspace?: () => void;
   onMove?: (delta: -1 | 1) => void;
-  onFold: (open: boolean) => void;
+  // The workspace's pages and spaces: "Alle auf-/zuklappen" folds the
+  // sub-space's pages and the sub-spaces below (lib/sidebar-folds.ts).
+  tree: { pages: Parameters<typeof subspaceFoldChanges>[0]; spaces: Parameters<typeof subspaceFoldChanges>[1] };
+  onFold: (changes: Record<string, boolean>) => void;
   onCopyLink: () => void;
   onOffline?: (keep: boolean) => void;
   onExport?: () => void;
@@ -103,11 +108,11 @@ export default function SubspaceMenu(props: SubspaceMenuProps) {
             </>
           )}
           <Dropdown.Separator className="dropdown-separator" />
-          <Dropdown.Item className="dropdown-item" onSelect={() => props.onFold(true)}>
+          <Dropdown.Item className="dropdown-item" onSelect={() => props.onFold(subspaceFoldChanges(props.tree.pages, props.tree.spaces, props.id, true))}>
             <ArrowsOutSimple />
             {t("Alle aufklappen", "Expand all")}
           </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={() => props.onFold(false)}>
+          <Dropdown.Item className="dropdown-item" onSelect={() => props.onFold(subspaceFoldChanges(props.tree.pages, props.tree.spaces, props.id, false))}>
             <ArrowsInSimple />
             {t("Alle zuklappen", "Collapse all")}
           </Dropdown.Item>

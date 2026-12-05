@@ -14,11 +14,12 @@
 // with the pointer or the arrow keys (←/→ side by side, ↑/↓ stacked), its
 // share kept per device and direction. components/workspace-app.tsx keeps
 // which page is open in the address (?split=<id>) and hides the frame on
-// narrow screens.
+// narrow screens. Loaded on demand with the first split view or page in
+// the middle; the share's hook and the drop zones at the edges stay in the
+// shell (components/split-edge.tsx).
 import dynamic from "next/dynamic";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SquareSplitHorizontal, SquareSplitVertical } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api, ApiError, PageSkeleton, reportError } from "./ui";
 import type { DatabaseData } from "./database-view";
@@ -36,7 +37,7 @@ import { pageLocationHash } from "@/lib/page-location";
 import type { WorkspaceTaxonomy } from "@/lib/page-properties";
 import type { Page, Role, User } from "@/lib/types";
 import type { AiStatus } from "@/lib/ai/features";
-import { parseSplitRatio, SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, splitRatioKey, type SplitDirection } from "@/lib/split-layout";
+import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirection } from "@/lib/split-layout";
 
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false, loading: () => <PageSkeleton compact /> });
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <ViewSkeleton /> });
@@ -65,29 +66,6 @@ type PaneData = DatabaseData & {
 
 // The editor's HTML is not needed here; one function, so the editor does not restart.
 const ignoreHtml = () => {};
-
-// The share the first frame takes, in percent – kept per device, one for
-// each direction (lib/split-layout.ts).
-export function useSplitRatio(direction: SplitDirection) {
-  const read = (d: SplitDirection) => {
-    try {
-      return parseSplitRatio(localStorage.getItem(splitRatioKey(d)));
-    } catch {
-      return 50;
-    }
-  };
-  const [ratios, setRatios] = useState(() => ({ side: read("side"), stacked: read("stacked") }));
-  const set = useCallback(
-    (value: number) => {
-      setRatios((r) => ({ ...r, [direction]: value }));
-      try {
-        localStorage.setItem(splitRatioKey(direction), String(value));
-      } catch {}
-    },
-    [direction],
-  );
-  return [ratios[direction], set] as const;
-}
 
 export function SplitDivider({
   value,
@@ -487,45 +465,6 @@ export function SplitPane({
         />
       )}
     </section>
-  );
-}
-
-// While a page from the tree is dragged: the drop zones at the right edge
-// (side by side) and, in a window high enough, the bottom edge (stacked).
-export function PageEdgeDrop({ canStack, onDrop }: { canStack: boolean; onDrop: (id: string, direction: SplitDirection) => void }) {
-  const t = useT();
-  const [over, setOver] = useState<SplitDirection | null>(null);
-  const zone = (direction: SplitDirection) => (
-    <div
-      key={direction}
-      className={`split-dropzone${direction === "stacked" ? " bottom" : ""}${over === direction ? " over" : ""}`}
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes("application/x-flowplan-page")) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
-        setOver(direction);
-      }}
-      onDragLeave={() => setOver((o) => (o === direction ? null : o))}
-      onDrop={(e) => {
-        e.preventDefault();
-        const id = e.dataTransfer.getData("application/x-flowplan-page");
-        setOver(null);
-        if (id) onDrop(id, direction);
-      }}
-    >
-      {direction === "stacked" ? <SquareSplitVertical size={24} aria-hidden="true" /> : <SquareSplitHorizontal size={24} aria-hidden="true" />}
-      <span>
-        {direction === "stacked"
-          ? t("Hier ablegen, um die Seite darunter zu öffnen", "Drop here to open the page below it")
-          : t("Hier ablegen, um die Seite daneben zu öffnen", "Drop here to open the page beside it")}
-      </span>
-    </div>
-  );
-  return (
-    <>
-      {zone("side")}
-      {canStack && zone("stacked")}
-    </>
   );
 }
 

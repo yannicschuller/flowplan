@@ -89,6 +89,21 @@ export async function spaceRole(user: Identity, space: Space, depth = 0): Promis
     ? membership
     : null;
 }
+// The spaces of `spaces` the person may write in (spaceRole() editor or
+// owner) – for the bootstrap (#909): the sidebar offers a sub-space's
+// "Neue Seite", "Unterbereich hinzufügen", "Nach oben/unten" and its
+// settings only where the server would allow them. Guests write only in
+// pages shared with them, never in a space.
+export async function writableSpaceIds(user: Identity, workspace: string, spaces: Space[]): Promise<string[]> {
+  if (await isGuest(user, workspace)) return [];
+  const ids: string[] = [];
+  for (const space of spaces) {
+    if (space.workspace_id !== workspace) continue;
+    const role = await spaceRole(user, space);
+    if (role === "editor" || role === "owner") ids.push(space.id);
+  }
+  return ids;
+}
 // How far spaceRole() follows parents: deeper than any sub-space may sit
 // (lib/subspaces.ts SUBSPACE_DEPTH), so a loop ends.
 const SUBSPACE_LOOKUP = 8;

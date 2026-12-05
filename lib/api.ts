@@ -346,6 +346,7 @@ import {
   pageRole,
   workspaceRoles,
   canJoinGroup,
+  writableSpaceIds,
 } from "./permissions";
 import {
   createPage,
@@ -561,6 +562,12 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       `SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY ${SPACE_ORDER}`,
       workspace.id,
     ), async (s) => await canManageSpace(user, s)),
+    // The spaces the person may write in (lib/permissions.ts spaceRole):
+    // a sub-space's menu and dragging offer only what is allowed (#909).
+    writableSpaces: await writableSpaceIds(user, workspace.id, await all<Space>(
+      "SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL",
+      workspace.id,
+    )),
     favorites: (await all<{ page_id: string }>(
       "SELECT page_id FROM favorites WHERE user_id=?",
       user.id,
