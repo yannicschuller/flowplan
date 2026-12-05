@@ -177,6 +177,13 @@
       "issues": [
         897
       ]
+    },
+    {
+      "de": "PostgreSQL, Wiederherstellen: Die geladene Sicherung bleibt nicht mehr als flowplan.sqlite im Datenordner liegen. So sichert jede weitere Wiederherstellung vorher wirklich den aktuellen Stand der Datenbank statt dieser alten Datei.",
+      "en": "PostgreSQL, restore: the loaded backup no longer stays behind as flowplan.sqlite in the data folder. Every later restore now really saves the database's current state first instead of that old file.",
+      "issues": [
+        902
+      ]
     }
   ]
 }

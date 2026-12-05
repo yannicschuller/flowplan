@@ -9,7 +9,7 @@
 // triggers set aside meanwhile, identity sequences moved on. The search
 // index is rebuilt afterwards.
 import { DatabaseSync } from "node:sqlite";
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { SCHEMA_VERSION, all, lockFor, migrateFile, one, run, transaction, untimed } from "./db";
 import { db } from "./db-driver";
@@ -23,7 +23,10 @@ import { foreignKeySql, quoteIdent } from "./db-driver/pg-ddl.mjs";
 type Param = string | number | null | Uint8Array;
 const ROWS_PER_INSERT = 200;
 
-export async function restorePendingIntoPostgres() {
+const SQLITE_FILES = ["", "-wal", "-shm"];
+
+// `load`: the SQLite file into the database (tests on SQLite pass their own).
+export async function restorePendingIntoPostgres(load: (path: string) => Promise<void> = loadSqliteFile) {
   const dir = resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data");
   if (!existsSync(resolve(dir, "restore-pending", "READY"))) return null;
   // A dump needs pg_dump, pg_restore and psql: without them it stays staged
@@ -45,9 +48,19 @@ export async function restorePendingIntoPostgres() {
     await restorePgDump(dump, previous);
     rmSync(dump, { force: true });
   } else {
-    // The state before, recoverable like the database file on SQLite.
-    if (!existsSync(resolve(previous, "flowplan.sqlite"))) await snapshotDatabase(resolve(previous, "flowplan.sqlite"));
-    await loadSqliteFile(resolve(dir, "flowplan.sqlite"));
+    // The state before, recoverable like the database file on SQLite – always
+    // PostgreSQL's (#902). A SQLite file the data folder still held (from
+    // before the switch to PostgreSQL, or left by an earlier version's
+    // restore) is not that state: it is kept aside under another name.
+    for (const ext of SQLITE_FILES) {
+      const stray = resolve(previous, `flowplan.sqlite${ext}`);
+      if (existsSync(stray)) renameSync(stray, resolve(previous, `leftover-flowplan.sqlite${ext}`));
+    }
+    await snapshotDatabase(resolve(previous, "flowplan.sqlite"));
+    await load(resolve(dir, "flowplan.sqlite"));
+    // Loaded: the file is not the database here and would be taken for the
+    // state before by the next restore.
+    for (const ext of SQLITE_FILES) rmSync(resolve(dir, `flowplan.sqlite${ext}`), { force: true });
   }
   console.log(`Instanz wiederhergestellt; vorheriger Stand in ${previous}`);
   return previous;
