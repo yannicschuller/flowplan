@@ -93,6 +93,13 @@
       "issues": [
         919
       ]
+    },
+    {
+      "de": "Tabellenansicht: Die Spalte einer Dateien-Eigenschaft wirkt rechts nicht mehr abgeschnitten. Dateinamen bleiben in ihrer Zelle und enden mit „…“, statt mitten im Buchstaben abzubrechen – mit ein- und ausgeblendeter Seitenleiste.",
+      "en": "Table view: the column of a Files property no longer looks cut off on the right. File names stay inside their cell and end in “…” instead of breaking off mid-letter – with the sidebar shown or hidden.",
+      "issues": [
+        927
+      ]
     }
   ]
 }

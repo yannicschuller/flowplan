@@ -7356,25 +7356,46 @@ mark[data-color],
   flex: 1;
   min-width: 140px;
 }
+/* A file's chip stays inside its cell (#927): at most 160 px and never
+   wider than the cell's content box (a 180 px column has 156 px), so the
+   column's clip and the cell's own ellipsis no longer cut it off on the
+   right. The ellipsis of a long name is the name's own: on the chip itself
+   (a flex container) text-overflow did nothing and the name was cut off
+   mid-letter. */
 .file-cell {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 4px;
+  max-width: 100%;
 }
 .file-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  max-width: 160px;
+  min-width: 0;
+  max-width: min(160px, 100%);
   padding: 1px 6px;
   border-radius: 4px;
   background: var(--surface);
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
 }
+.file-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* "Fit width to content" (#796) measures the chips at their own width, not
+   squeezed into the column as it is. */
+.column-fitting .file-cell {
+  max-width: none;
+}
+.column-fitting .file-chip {
+  max-width: 160px;
+}
 .file-chip img {
+  flex: none;
   width: 16px;
   height: 16px;
   object-fit: cover;

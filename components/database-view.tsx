@@ -2783,7 +2783,7 @@ function DatabaseViewBody({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={url} alt="" />
                 )}
-                {fileLabel(url, names)}
+                <span className="file-chip-name">{fileLabel(url, names)}</span>
               </span>
             ))}
             {urls.length > 3 && (
@@ -2974,7 +2974,7 @@ function DatabaseViewBody({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={url} alt="" />
             )}
-            {fileLabel(url, names)}
+            <span className="file-chip-name">{fileLabel(url, names)}</span>
           </a>
         ))}
       </span>
