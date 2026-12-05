@@ -102,12 +102,26 @@ export function useTimelineFrame({
   const pinchActive = useRef<() => boolean>(() => false);
   const onZoomRef = useRef(onZoom);
   onZoomRef.current = onZoom;
+  // Without the grid (no valid date fields: only the header and the
+  // settings show) the position is kept here, so the visible range, "Gehe
+  // zu", ‹ › and "Heute" still move it (#934). `attached` is the scroller
+  // the position was last applied to.
+  const virtualLeft = useRef(0);
+  const attached = useRef<HTMLDivElement | null>(null);
+  const scrollLeftNow = () => scrollRef.current?.scrollLeft ?? virtualLeft.current;
+  function setScrollLeft(value: number) {
+    const el = scrollRef.current,
+      l = live.current;
+    if (el) el.scrollLeft = value;
+    else virtualLeft.current = Math.min(Math.max(0, value), Math.max(0, (l.end - l.start) * l.dayWidth - l.lane.width));
+  }
   const notify = () => {
     const el = scrollRef.current;
     // For the titles that stay in sight (.timeline-range-body in CSS).
     (el?.firstElementChild as HTMLElement | null)?.style.setProperty("--timeline-scroll", `${el!.scrollLeft}px`);
-    if (el && (el.scrollLeft !== viewport.current.left || el.clientWidth !== viewport.current.width))
-      viewport.current = { left: el.scrollLeft, width: el.clientWidth };
+    const left = el ? el.scrollLeft : virtualLeft.current,
+      width = el ? el.clientWidth : viewport.current.width;
+    if (left !== viewport.current.left || width !== viewport.current.width) viewport.current = { left, width };
     for (const l of listeners.current) l();
   };
   // Restores the position, applies anchors and keeps the left day in place
@@ -116,7 +130,11 @@ export function useTimelineFrame({
     const el = scrollRef.current,
       before = live.current;
     live.current = { ...before, start: window_.start, end: window_.end, dayWidth, lane, ranged };
-    if (!el) return;
+    if (el !== attached.current) {
+      // The grid appeared or went away: it takes over the left day.
+      attached.current = el;
+      if (before.restored && !anchor.current && Number.isFinite(before.leftDay)) anchor.current = { day: before.leftDay, px: 0 };
+    }
     if (!before.restored) {
       live.current.restored = true;
       const stored = storageId ? readScrollDay(storage(), storageId) : null;
@@ -136,12 +154,12 @@ export function useTimelineFrame({
     const a = anchor.current;
     if (a && (a.day === "start" || (a.day >= window_.start && a.day < window_.end))) {
       anchor.current = null;
-      el.scrollLeft = a.day === "start" ? 0 : scrollFor(window_.start, a.day, a.px, dayWidth);
+      setScrollLeft(a.day === "start" ? 0 : scrollFor(window_.start, a.day, a.px, dayWidth));
     } else if (!a && (before.start !== window_.start || before.dayWidth !== dayWidth) && Number.isFinite(before.leftDay)) {
       // At the very start it stays at the start (a fitted window that grew).
-      el.scrollLeft = before.leftDay <= before.start + 0.01 ? 0 : scrollFor(window_.start, before.leftDay, 0, dayWidth);
+      setScrollLeft(before.leftDay <= before.start + 0.01 ? 0 : scrollFor(window_.start, before.leftDay, 0, dayWidth));
     }
-    live.current.leftDay = dayAt(window_.start, el.scrollLeft, 0, dayWidth);
+    live.current.leftDay = dayAt(window_.start, scrollLeftNow(), 0, dayWidth);
     notify();
   });
   // The width of the lanes.
@@ -218,8 +236,12 @@ export function useTimelineFrame({
   }
   function goTo(day: number, px = 0) {
     const d = clampDay(day),
-      l = live.current;
-    if (d < l.start || d >= l.end) setExtra((x) => extendWindow({ start: Math.min(x?.start ?? d, d) - 7, end: Math.max(x?.end ?? d, d) + 60 }, null));
+      l = live.current,
+      // Without the grid nothing grows the window while scrolling: the
+      // days shown from `d` on must fit in it.
+      shown = scrollRef.current ? 0 : Math.ceil(l.lane.width / l.dayWidth);
+    if (d < l.start || d + shown >= l.end)
+      setExtra((x) => extendWindow({ start: Math.min(x?.start ?? d, d) - 7, end: Math.max(x?.end ?? d, d + shown) + 60 }, null));
     anchor.current = { day: d, px };
     // Re-render even when nothing else changes.
     setTick((n) => n + 1);
@@ -300,6 +322,7 @@ export function useTimelineFrame({
     step(direction: 1 | -1) {
       const el = scrollRef.current;
       if (el) el.scrollLeft += arrowStep(live.current.lane.width) * direction;
+      else goTo(leftDay() + (arrowStep(live.current.lane.width) * direction) / live.current.dayWidth);
     },
     // A new range or scale: the saved (or fitting) zoom and its start.
     reset(dayWidth?: number) {
