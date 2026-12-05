@@ -15,6 +15,7 @@ const SpaceAccess = dynamic(() => import("./space-access"), { ssr: false });
 export function SpaceManager({
   space,
   purge = false,
+  remove = false,
   counts,
   manageAccess = false,
   parentName,
@@ -31,13 +32,15 @@ export function SpaceManager({
   // grant.set): shows "Wer hat Zugriff".
   manageAccess?: boolean;
   purge?: boolean;
+  // Opens straight at deleting (a sub-space's "Löschen" in the sidebar, #909).
+  remove?: boolean;
   // Pages and journal days of the space (bootstrap pageCounts).
   counts?: { pages: number; days: number };
   onClose: () => void;
   onDone: () => Promise<unknown>;
 }) {
   const t = useT();
-  const [removing, setRemoving] = useState(purge),
+  const [removing, setRemoving] = useState(purge || remove),
     [duplicating, setDuplicating] = useState(false),
     [icon, setIcon] = useState(space.icon),
     [color, setColor] = useState(space.icon_color || "none"),

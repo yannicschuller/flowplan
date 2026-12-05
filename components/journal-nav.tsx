@@ -4,7 +4,7 @@
 // and month, "Alle Tage …") and, on a day page, the way to the previous and
 // next entry, to today and to any day of a month. The logic lives in
 // lib/journal-nav.ts.
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { CalendarBlank, CaretDown, CaretLeft, CaretRight, CalendarCheck } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Collapse } from "./motion";
@@ -27,7 +27,9 @@ export type TreeKeyItem = {
 // A virtual entry of the page tree: a treeitem like a page row, but no page
 // (no drag and drop, no drop target, no page menu). Also a sub-space's
 // folder (#818): `onOpen` opens its overview from the title, `badge`
-// follows the name (page count, lock), `selected` while it is open.
+// follows the name (page count, lock), `selected` while it is open;
+// `rowProps` (its menu, dragging among its siblings, #909) go on the row and
+// `tools` (its "…") after the title.
 export function JournalTreeItem({
   id,
   parentTree,
@@ -46,6 +48,8 @@ export function JournalTreeItem({
   badge,
   selected,
   className,
+  rowProps,
+  tools,
   children,
 }: {
   id: string;
@@ -66,6 +70,8 @@ export function JournalTreeItem({
   badge?: ReactNode;
   selected?: boolean;
   className?: string;
+  rowProps?: HTMLAttributes<HTMLDivElement>;
+  tools?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -95,6 +101,7 @@ export function JournalTreeItem({
           })
         }
         style={{ paddingLeft: 12 + level * 14 }}
+        {...rowProps}
       >
         {folder ? (
           <button
@@ -114,6 +121,7 @@ export function JournalTreeItem({
           {count !== undefined && <span className="nav-count" aria-hidden="true">{count.toLocaleString(LOCALE_TAG)}</span>}
           {badge}
         </button>
+        {tools}
       </div>
       {folder && (
         <Collapse open={!!open} className="nav-children">

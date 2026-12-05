@@ -196,7 +196,7 @@ import {
   removeFromWorkspace,
 } from "./workspace-lifecycle";
 import { saveSpaceGitExport, sweepSpaceGitCopies } from "./space-git-export";
-import { reorderSpaces, SPACE_ORDER, visibleSpaces } from "./space-order";
+import { reorderChildSpaces, reorderSpaces, SPACE_ORDER, visibleSpaces } from "./space-order";
 import { moveSubspace, saveSpaceOverview, subspaceParent } from "./subspaces";
 import {
   coverSchema,
@@ -1816,6 +1816,10 @@ async function runCommand(
       // The order of the spaces in the sidebar (lib/space-order.ts).
       case "space.reorder":
         result = await reorderSpaces(user, b);
+        break;
+      // The order of the sub-spaces in one space (#909).
+      case "space.reorderChildren":
+        result = await reorderChildSpaces(user, b);
         break;
       // Git export of the space, by its owner (lib/space-git-export.ts).
       case "space.gitExport":

@@ -2359,6 +2359,22 @@ const dialogScenes: Scene[] = [
       await page.getByRole("menu", { name: "Manage space Teamspace" }).waitFor();
     },
   },
+  // A sub-space's menu in the sidebar (#909): right click on its row.
+  {
+    id: "subspace-menu",
+    group: "Dialogs",
+    title: "Sub-space menu",
+    path: "#home",
+    devices: ["desktop"],
+    covers: ["components/subspace-menu.tsx"],
+    steps: async (page, ctx) => {
+      const name = `Handbook ${ctx.variant.id}`;
+      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name, parentId: ctx.ids.spaceId });
+      await ctx.open("#home");
+      await page.locator(`aside.sidebar [role="treeitem"][aria-label="${name}"]`).click({ button: "right" });
+      await page.getByRole("menu", { name: `Actions for ${name}` }).waitFor();
+    },
+  },
   {
     id: "home-customize",
     group: "Dialogs",

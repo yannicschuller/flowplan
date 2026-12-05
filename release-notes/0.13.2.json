@@ -90,6 +90,13 @@
       "issues": [
         905
       ]
+    },
+    {
+      "de": "Unterbereiche in der Seitenleiste: Zieh einen Unterbereich über oder unter einen anderen oder nimm „Nach oben“/„Nach unten“ – alle sehen die neue Reihenfolge. Rechtsklick, „…“ oder langes Drücken öffnet sein Menü, etwa mit Einstellungen, Neue Seite, Link kopieren und Löschen.",
+      "en": "Sub-spaces in the sidebar: drag a sub-space above or below another or use “Move up”/“Move down” – everyone sees the new order. Right-click, “…” or a long press opens its menu, with Settings, New page, Copy link and Delete among others.",
+      "issues": [
+        909
+      ]
     }
   ],
   "fixes": [

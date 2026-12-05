@@ -139,7 +139,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { indexById, structuralPath } from "@/lib/page-path";
 import { e2eBuild } from "@/lib/e2e-build";
 import { PageBreadcrumb } from "./page-breadcrumb";
-import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/lib/sidebar-folds";
+import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges, subspaceFoldChanges } from "@/lib/sidebar-folds";
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/lib/sidebar-branch";
 import type { UndoPlan } from "@/lib/undo";
 import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/lib/swr-cache";
@@ -429,6 +429,8 @@ const LibraryHome = dynamic(() => loadView(() => import("./library-home")), { ss
 // A sub-space's overview page and "Unterbereich hinzufügen" (#818): loaded when opened.
 const SubspaceOverview = dynamic(() => loadView(() => import("./subspace-overview")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 const SubspaceCreate = dynamic(() => import("./subspace-create"), { ssr: false });
+// The menu of a sub-space's row in the sidebar (#909).
+const SubspaceMenu = dynamic(() => import("./subspace-menu"), { ssr: false });
 const StudyScreen = dynamic(() => loadView(() => import("./study/screen")), { ssr: false, loading: () => <ListSkeleton rows={4} /> });
 // "Lernkarten mit KI erstellen" (lib/ai/flashcards.ts): loaded when opened.
 const StudyAiCards = dynamic(() => import("./study/ai-cards"), { ssr: false });
@@ -707,6 +709,8 @@ export default function WorkspaceApp({
     [spaceManager, setSpaceManager] = useState<{
       space: Space;
       purge?: boolean;
+      // Straight to deleting (a sub-space's "Löschen", #909).
+      remove?: boolean;
     } | null>(null),
     [history, setHistory] = useState(false),
     [reminderFor, setReminderFor] = useState<PageReminderTarget | null>(null),
@@ -747,6 +751,8 @@ export default function WorkspaceApp({
     // Right click on a page in the sidebar: its actions at the pointer.
     // `today`: the menu of a journal's "Heute" favourite (#537).
     [pageMenu, setPageMenu] = useState<{ page: Page; x: number; y: number; today?: boolean } | null>(null),
+    // The same for a sub-space's row (#909, components/subspace-menu.tsx).
+    [subspaceMenu, setSubspaceMenu] = useState<{ id: string; x: number; y: number } | null>(null),
     [templateName, setTemplateName] = useState(false),
     [templateTitle, setTemplateTitle] = useState("");
   // The tab's cache of recent pages belongs to this person (another one
@@ -2983,6 +2989,23 @@ export default function WorkspaceApp({
       t(`„${space.name}“ steht jetzt an Position ${at} von ${order.length}.`, `“${space.name}” is now at position ${at} of ${order.length}.`),
     );
   }
+  // The order of the sub-spaces of one space (#909, lib/space-order.ts
+  // "space.reorderChildren"): who may write in the space drags a sub-space
+  // among its siblings or uses "Nach oben"/"Nach unten" in its menu. Reorder
+  // only – a drop never moves it into another space.
+  const [subspaceDrop, setSubspaceDrop] = useState<{ id: string; placement: "before" | "after" } | null>(null),
+    subspaceDragSource = useRef<{ id: string; parent: string } | null>(null);
+  async function reorderSubspaces(parentId: string, order: string[] | null, moved: string) {
+    if (!order) return;
+    const space = boot.spaces.find((s) => s.id === moved);
+    const result = await act({ action: "space.reorderChildren", parentId, order });
+    if (!result || !space) return;
+    const at = order.indexOf(moved) + 1;
+    setBranchNote("");
+    setSpaceMoveNote(
+      t(`„${space.name}“ steht jetzt an Position ${at} von ${order.length}.`, `“${space.name}” is now at position ${at} of ${order.length}.`),
+    );
+  }
   // What is folded in the sidebar, stored in the account and the same on
   // every device (#97, components/sidebar-folds-state.ts): pages start
   // folded (p:<id> unfolds one), spaces and groups open (s:<id>, g:<name>
@@ -3840,7 +3863,9 @@ export default function WorkspaceApp({
   // Touch: holding a page for half a second opens its menu (phones have no
   // right click); moving the finger scrolls instead.
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number; opened: boolean } | null>(null);
-  const pressMenu = (p: Page, today?: boolean) => ({
+  const pressMenu = (p: Page, today?: boolean) => pressOpen((x, y) => setPageMenu({ page: p, x, y, today }));
+  // The same long press for any row: `open` shows its menu at the finger.
+  const pressOpen = (open: (x: number, y: number) => void) => ({
     onPointerDown: (e: React.PointerEvent) => {
       if (e.pointerType !== "touch" || (e.target as HTMLElement).closest(".nav-drag, .nav-add, .tree-toggle")) return;
       const { clientX: x, clientY: y } = e;
@@ -3853,7 +3878,7 @@ export default function WorkspaceApp({
           if (!press.current) return;
           press.current.opened = true;
           navigator.vibrate?.(10);
-          setPageMenu({ page: p, x, y, today });
+          open(x, y);
         }, 480),
       };
     },
@@ -4192,9 +4217,12 @@ export default function WorkspaceApp({
       <>
         {childSpaces(boot.spaces, parentId)
           .filter((sub) => spaceMatches(sub.id))
-          .map((sub) => {
+          .map((sub, _, shown) => {
             const open = !!filterMatches || folds.has(`so:${sub.id}`);
             const count = activePages.filter((p) => p.space_id === sub.id).length;
+            const order = shown.map((s) => s.id),
+              reorderable = canCreate && !filterMatches && order.length > 1;
+            const menuAt = (x: number, y: number) => setSubspaceMenu({ id: sub.id, x, y });
             return (
               <JournalTreeItem
                 key={sub.id}
@@ -4217,6 +4245,72 @@ export default function WorkspaceApp({
                 }
                 onFocus={setTreeFocus}
                 onKey={treeNavKey}
+                rowProps={{
+                  ...(subspaceDrop?.id === sub.id ? { "data-drop": subspaceDrop.placement } : {}),
+                  onContextMenu: (e) => {
+                    e.preventDefault();
+                    // From the keyboard (menu key, Shift+F10) at the row.
+                    const r = e.currentTarget.getBoundingClientRect();
+                    if (!e.clientX && !e.clientY) menuAt(r.left + 24, r.bottom);
+                    else menuAt(e.clientX, e.clientY);
+                  },
+                  ...pressOpen(menuAt),
+                  draggable: reorderable && !coarsePointer,
+                  onDragStart: (e) => {
+                    if (!reorderable || (e.target as HTMLElement).closest(".tree-toggle, .subspace-more")) {
+                      e.preventDefault();
+                      return;
+                    }
+                    e.stopPropagation();
+                    e.dataTransfer.setData("application/x-flowplan-subspace", sub.id);
+                    e.dataTransfer.effectAllowed = "move";
+                    subspaceDragSource.current = { id: sub.id, parent: parentId };
+                  },
+                  onDragEnd: () => {
+                    subspaceDragSource.current = null;
+                    setSubspaceDrop(null);
+                  },
+                  onDragOver: (e) => {
+                    const source = subspaceDragSource.current;
+                    // Only among its siblings: no drop into another space.
+                    if (!source || source.parent !== parentId || !e.dataTransfer.types.includes("application/x-flowplan-subspace")) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.dataTransfer.dropEffect = "move";
+                    if (source.id === sub.id) return setSubspaceDrop(null);
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const placement = e.clientY - rect.top < rect.height / 2 ? "before" : "after";
+                    if (subspaceDrop?.id !== sub.id || subspaceDrop.placement !== placement) setSubspaceDrop({ id: sub.id, placement });
+                  },
+                  onDragLeave: (e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node)) setSubspaceDrop((d) => (d?.id === sub.id ? null : d));
+                  },
+                  onDrop: (e) => {
+                    const source = subspaceDragSource.current;
+                    if (!source || source.parent !== parentId) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const placement = subspaceDrop?.id === sub.id ? subspaceDrop.placement : "before";
+                    subspaceDragSource.current = null;
+                    setSubspaceDrop(null);
+                    void reorderSubspaces(parentId, dropSpace(order, source.id, sub.id, placement), source.id);
+                  },
+                } as React.HTMLAttributes<HTMLDivElement>}
+                tools={
+                  <button
+                    type="button"
+                    className="nav-add subspace-more"
+                    tabIndex={-1}
+                    aria-label={t(`Aktionen für ${sub.name}`, `Actions for ${sub.name}`)}
+                    aria-haspopup="menu"
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      menuAt(r.left, r.bottom);
+                    }}
+                  >
+                    <DotsThree size={14} />
+                  </button>
+                }
               >
                 {tree(null, sub.id, level + 1, stop)}
                 {subspaceRows(sub.id, level + 1, stop)}
@@ -4233,6 +4327,55 @@ export default function WorkspaceApp({
           </button>
         )}
       </>
+    );
+  }
+  // The menu of a sub-space's row (#909): what the person may do with it.
+  function subspaceMenuView(menu: { id: string; x: number; y: number }): React.ReactNode {
+    const sub = boot.spaces.find((sp) => sp.id === menu.id && !sp.deleted_at);
+    if (!sub?.parent_id) return null;
+    const parentId = sub.parent_id;
+    const close = () => setSubspaceMenu(null);
+    const order = childSpaces(boot.spaces, parentId).map((s) => s.id);
+    const chain = [sub, ...spaceAncestors(boot.spaces, sub)];
+    const encrypted = chain.some((s) => (s as { encrypted?: number }).encrypted);
+    const manage = manageableSpaces.has(sub.id);
+    const item = { kind: "space" as const, id: sub.id };
+    return (
+      <SubspaceMenu
+        key={`${menu.id}:${menu.x}:${menu.y}`}
+        name={sub.name}
+        x={menu.x}
+        y={menu.y}
+        place={canCreate && !filterMatches && order.length > 1 ? { at: order.indexOf(sub.id), of: order.length } : null}
+        offline={offlineKeep.enabled ? { kept: offlineKeep.kept(item), encrypted } : undefined}
+        onOpen={() => {
+          setMobile(false);
+          openSubspace(sub.id);
+        }}
+        onSettings={manage || canCreate ? () => setSpaceManager({ space: sub }) : undefined}
+        onNewPage={canCreate ? () => void addPage("document", null, sub.id) : undefined}
+        onNewSubspace={canCreate && !encrypted && chain.length - 1 < SUBSPACE_DEPTH ? () => setNewSubspace({ id: sub.id, name: sub.name }) : undefined}
+        onMove={(delta) => void reorderSubspaces(parentId, moveSpaceBy(order, sub.id, delta), sub.id)}
+        onFold={(open) => folds.change(subspaceFoldChanges(boot.pages, boot.spaces, sub.id, open))}
+        onCopyLink={async () => {
+          try {
+            await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${subspaceHash(sub.id)}`);
+            notify(t("Link kopiert", "Link copied"));
+          } catch {
+            notifyError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+          }
+        }}
+        onOffline={(keep) => void offlineKeep.toggle(item, keep)}
+        onExport={encrypted ? undefined : () => setSpaceExport(sub.id)}
+        onDelete={manage ? () => setSpaceManager({ space: sub, remove: true }) : undefined}
+        onClose={close}
+        onRestoreFocus={() =>
+          requestAnimationFrame(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+            document.querySelector<HTMLElement>(`[data-tree-id="space:${sub.id}"]`)?.focus();
+          })
+        }
+      />
     );
   }
   // Whether a space shows while the sidebar is filtered: a match in it or below.
@@ -7227,6 +7370,7 @@ export default function WorkspaceApp({
         <SpaceManager
           space={spaceManager.space}
           purge={spaceManager.purge}
+          remove={spaceManager.remove}
           counts={boot.pageCounts?.spaces[spaceManager.space.id] || (boot.pageCounts ? { pages: 0, days: 0 } : undefined)}
           manageAccess={boot.workspace.role === "owner"}
           parentName={spaceManager.space.parent_id ? boot.spaces.find((sp) => sp.id === spaceManager.space.parent_id)?.name : undefined}
@@ -8114,6 +8258,7 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
+      {subspaceMenu && subspaceMenuView(subspaceMenu)}
       {pageMenu && (
         <Dropdown.Root
           open

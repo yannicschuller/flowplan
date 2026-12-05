@@ -175,7 +175,7 @@ export function applyRowMove<D extends PageLike>(data: D, move: RowMoveInput): D
   };
 }
 
-// A list after space.reorder: the listed items take the places the listed
+// A list after space.reorder (or space.reorderChildren): the listed items take the places the listed
 // ones held, in the new order; the others stay where they are.
 export function reorderList<T extends { id: string }>(list: T[], order: string[]): T[] {
   const byId = new Map(list.map((item) => [item.id, item]));
@@ -234,7 +234,9 @@ export function commandOverlay<D extends PageLike>(b: Command, ctx: CommandConte
         page: onPage((data) => ({ ...data, page: { ...data.page, ...patch } })),
       };
     }
-    case "space.reorder": {
+    case "space.reorder":
+    // The sub-spaces of one space (#909): the same list, only they move.
+    case "space.reorderChildren": {
       const order = Array.isArray(b.order) ? b.order.filter((x): x is string => typeof x === "string") : [];
       if (!order.length) return null;
       return {

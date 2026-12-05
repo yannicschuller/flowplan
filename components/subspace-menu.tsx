@@ -1,0 +1,151 @@
+"use client";
+// The menu of a sub-space in the sidebar (#909): right click on its row, the
+// "…" on the row (hover or focus) or a long press on touch screens, like the
+// menu of a page row. Loaded on demand (components/workspace-app.tsx), so it
+// stays out of the shared bundle. Each entry shows only when the person may
+// do it; the workspace passes what applies and does the work.
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import {
+  ArrowDown,
+  ArrowSquareOut,
+  ArrowUp,
+  ArrowsInSimple,
+  ArrowsOutSimple,
+  CloudCheck,
+  DownloadSimple,
+  FilePlus,
+  FolderSimplePlus,
+  GearSix,
+  Link as LinkIcon,
+  Trash,
+} from "@phosphor-icons/react";
+import { useT } from "./i18n";
+import { safeCollisionPadding } from "./safe-area";
+
+export type SubspaceMenuProps = {
+  name: string;
+  x: number;
+  y: number;
+  // Where it stands among its siblings (0-based) and how many there are;
+  // null when the person may not reorder them.
+  place: { at: number; of: number } | null;
+  // undefined: not shown; the offline entry also says when it cannot be kept.
+  offline?: { kept: boolean; encrypted: boolean };
+  onOpen: () => void;
+  onSettings?: () => void;
+  onNewPage?: () => void;
+  onNewSubspace?: () => void;
+  onMove?: (delta: -1 | 1) => void;
+  onFold: (open: boolean) => void;
+  onCopyLink: () => void;
+  onOffline?: (keep: boolean) => void;
+  onExport?: () => void;
+  onDelete?: () => void;
+  onClose: () => void;
+  // Back to the row once the menu closes without opening anything else.
+  onRestoreFocus: () => void;
+};
+
+export default function SubspaceMenu(props: SubspaceMenuProps) {
+  const t = useT();
+  const { name, place, offline } = props;
+  return (
+    <Dropdown.Root open modal={false} onOpenChange={(open) => !open && props.onClose()}>
+      <Dropdown.Trigger asChild>
+        <span className="context-anchor" style={{ left: props.x, top: props.y }} aria-hidden="true" />
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <Dropdown.Content
+          className="dropdown"
+          align="start"
+          sideOffset={2}
+          collisionPadding={safeCollisionPadding()}
+          aria-label={t(`Aktionen für ${name}`, `Actions for ${name}`)}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            props.onRestoreFocus();
+          }}
+        >
+          <Dropdown.Item className="dropdown-item" onSelect={props.onOpen}>
+            <ArrowSquareOut />
+            {t("Öffnen", "Open")}
+          </Dropdown.Item>
+          {props.onSettings && (
+            <Dropdown.Item className="dropdown-item" onSelect={props.onSettings}>
+              <GearSix />
+              {t("Einstellungen …", "Settings…")}
+            </Dropdown.Item>
+          )}
+          {(props.onNewPage || props.onNewSubspace) && <Dropdown.Separator className="dropdown-separator" />}
+          {props.onNewPage && (
+            <Dropdown.Item className="dropdown-item" onSelect={props.onNewPage}>
+              <FilePlus />
+              {t("Neue Seite", "New page")}
+            </Dropdown.Item>
+          )}
+          {props.onNewSubspace && (
+            <Dropdown.Item className="dropdown-item" onSelect={props.onNewSubspace}>
+              <FolderSimplePlus />
+              {t("Unterbereich hinzufügen", "Add sub-space")}
+            </Dropdown.Item>
+          )}
+          {place && props.onMove && (
+            <>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item className="dropdown-item" disabled={place.at === 0} onSelect={() => props.onMove!(-1)}>
+                <ArrowUp />
+                {t("Nach oben", "Move up")}
+              </Dropdown.Item>
+              <Dropdown.Item className="dropdown-item" disabled={place.at >= place.of - 1} onSelect={() => props.onMove!(1)}>
+                <ArrowDown />
+                {t("Nach unten", "Move down")}
+              </Dropdown.Item>
+            </>
+          )}
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Item className="dropdown-item" onSelect={() => props.onFold(true)}>
+            <ArrowsOutSimple />
+            {t("Alle aufklappen", "Expand all")}
+          </Dropdown.Item>
+          <Dropdown.Item className="dropdown-item" onSelect={() => props.onFold(false)}>
+            <ArrowsInSimple />
+            {t("Alle zuklappen", "Collapse all")}
+          </Dropdown.Item>
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Item className="dropdown-item" onSelect={props.onCopyLink}>
+            <LinkIcon />
+            {t("Link kopieren", "Copy link")}
+          </Dropdown.Item>
+          {offline &&
+            (offline.encrypted ? (
+              <Dropdown.Item className="dropdown-item" disabled>
+                <CloudCheck />
+                {t("Offline behalten", "Keep offline")}
+                <small className="dropdown-hint">{t("Verschlüsselte Bereiche bleiben nur online.", "Encrypted spaces stay online-only.")}</small>
+              </Dropdown.Item>
+            ) : (
+              <Dropdown.CheckboxItem className="dropdown-item" checked={offline.kept} onSelect={() => props.onOffline?.(!offline.kept)}>
+                <CloudCheck />
+                {t("Offline behalten", "Keep offline")} {offline.kept ? "✓" : ""}
+              </Dropdown.CheckboxItem>
+            ))}
+          {props.onExport && (
+            <Dropdown.Item className="dropdown-item" onSelect={props.onExport}>
+              <DownloadSimple />
+              {t("Als Markdown exportieren …", "Export as Markdown…")}
+            </Dropdown.Item>
+          )}
+          {props.onDelete && (
+            <>
+              <Dropdown.Separator className="dropdown-separator" />
+              <Dropdown.Item className="dropdown-item danger" onSelect={props.onDelete}>
+                <Trash />
+                {t("Löschen", "Delete")}
+              </Dropdown.Item>
+            </>
+          )}
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+}
