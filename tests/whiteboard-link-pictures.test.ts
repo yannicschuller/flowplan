@@ -236,3 +236,48 @@ test("share links show the board's pictures through the link; copies and templat
   assert.deepEqual(items[0].preview, { title: "T", site: "S" });
   assert.deepEqual(items[1].links, { "https://example.org/": { title: "T", site: "S" } });
 });
+
+test("shared and published boards serve the pictures of link cards and table previews, and only those (#898)", async () => {
+  const { publicFile, publicBoardItem } = await import("../lib/publication");
+  const { whiteboardSnapshotItems } = await import("../lib/whiteboard");
+  const shared = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Geteilt", kind: "whiteboard" });
+  const other = await create({ action: "page.create", workspaceId: wid, spaceId: space, title: "Andere Seite", kind: "document" });
+  const file = async (pageId: string) => {
+    const fid = id();
+    await run("INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)", fid, pageId, "p.png", "image/png", 1, owner.id);
+    return fid;
+  };
+  const [image, icon, cellImage, cellIcon, unused] = [await file(shared), await file(shared), await file(shared), await file(shared), await file(shared)];
+  const foreign = await file(other);
+  const state = new Y.Doc();
+  const put = (key: string, props: Record<string, unknown>) => {
+    const map = new Y.Map<unknown>();
+    for (const [k, v] of Object.entries(props)) map.set(k, v);
+    state.getMap("items").set(key, map);
+  };
+  put("card", { type: "embed", x: 0, y: 0, w: 300, h: 200, url: "https://example.org/", preview: { title: "T", site: "S", image: `/api/files/${image}`, icon: `/api/files/${icon}` } });
+  put("table", {
+    type: "table",
+    x: 0,
+    y: 300,
+    w: 300,
+    h: 200,
+    cells: [["https://example.org/a", "https://example.org/b"]],
+    links: {
+      "https://example.org/a": { title: "A", site: "S", image: `/api/files/${cellImage}`, icon: `/api/files/${cellIcon}` },
+      "https://example.org/b": { title: "B", site: "S", image: `/api/files/${foreign}` },
+    },
+  });
+  await writeWhiteboard(shared, Y.encodeStateAsUpdate(state));
+  const token = ((await command(owner, { action: "share.create", pageId: shared, role: "viewer", includeChildren: false, name: "viewer" })) as { token: string }).token;
+  for (const fid of [image, icon, cellImage, cellIcon]) assert.equal((await publicFile(token, fid)).id, fid);
+  // Not on the board, or not a file of it: not served.
+  for (const fid of [unused, foreign]) await assert.rejects(() => publicFile(token, fid), { status: 404 });
+  const page = (await one("SELECT * FROM pages WHERE id=?", shared)) as never;
+  const items = new Map((await Promise.all((await whiteboardSnapshotItems(page)).map((item) => publicBoardItem(token, item)))).map((item) => [item.id, item]));
+  assert.deepEqual(items.get("card")!.preview, { title: "T", site: "S", image: `/api/share/${token}/files/${image}`, icon: `/api/share/${token}/files/${icon}` });
+  assert.deepEqual(items.get("table")!.links, {
+    "https://example.org/a": { title: "A", site: "S", image: `/api/share/${token}/files/${cellImage}`, icon: `/api/share/${token}/files/${cellIcon}` },
+    "https://example.org/b": { title: "B", site: "S" },
+  });
+});

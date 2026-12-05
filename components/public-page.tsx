@@ -24,7 +24,7 @@ import { SHARE_COOKIE, shareState, withShareCookie } from "@/lib/share-access";
 import { SharePasswordForm } from "./share-password-form";
 import { one } from "@/lib/db";
 import { database, publicRows as rows } from "@/lib/api";
-import { publicPage, publishedHtml, publicFile, publishedLinkPages, publicationNotice, shareAppearance } from "@/lib/publication";
+import { publicPage, publishedHtml, publicFile, publicBoardItem, publishedLinkPages, publicationNotice, shareAppearance } from "@/lib/publication";
 import { PersonalFontStyle } from "./personal-font-style";
 import { renderedTheme } from "@/lib/custom-domains";
 import { workspaceLook } from "@/lib/workspace-fonts";
@@ -448,17 +448,9 @@ async function renderPublishedPage({
         canvas(<WhiteboardStatic
           height={640}
           pages={pages.map((p) => ({ id: p.id, title: p.title, kind: p.kind }))}
-          items={await mapAsync(await whiteboardSnapshotItems(page), async (item) => {
-            // Images only through the share, and only if they are published.
-            const file = /^\/api\/files\/([\w-]+)$/.exec(item.src || "");
-            if (!file) return item;
-            try {
-              await publicFile(token, file[1]);
-              return { ...item, src: `/api/share/${token}/files/${file[1]}` };
-            } catch {
-              return { ...item, src: undefined };
-            }
-          })}
+          // Images and preview pictures only through the share, and only if
+          // they are published (#898).
+          items={await mapAsync(await whiteboardSnapshotItems(page), (item) => publicBoardItem(token, item))}
         />)
       ) : d && !record && activeView?.type === "study" ? (
         await publicStudySection({

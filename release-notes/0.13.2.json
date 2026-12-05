@@ -170,6 +170,13 @@
       "issues": [
         900
       ]
+    },
+    {
+      "de": "Geteilte und veröffentlichte Whiteboards: Vorschaubilder und Website-Symbole von Linkkarten und Links in Tabellen werden angezeigt, statt nicht zu laden.",
+      "en": "Shared and published whiteboards: thumbnails and site icons of link cards and of links in tables show up instead of failing to load.",
+      "issues": [
+        898
+      ]
     }
   ]
 }
