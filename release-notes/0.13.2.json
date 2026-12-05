@@ -177,6 +177,13 @@
       "issues": [
         892
       ]
+    },
+    {
+      "de": "Browser-Erweiterung: Ist das API-Token ungültig, abgelaufen oder widerrufen, öffnet das Popup wieder die Einrichtung – auch wenn Flowplan auf Französisch, Russisch oder Chinesisch antwortet.",
+      "en": "Browser extension: when the API token is invalid, expired or revoked, the popup opens the setup again – also when Flowplan answers in French, Russian or Chinese.",
+      "issues": [
+        903
+      ]
     }
   ]
 }
