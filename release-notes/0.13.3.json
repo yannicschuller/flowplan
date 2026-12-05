@@ -63,6 +63,20 @@
       "issues": [
         923
       ]
+    },
+    {
+      "de": "Liste: Ziehe den Rand der Titel, um ihre Breite festzulegen – die Eigenschaften folgen dann direkt danach statt am rechten Rand. Die Breite wird mit der Ansicht gespeichert, ein Doppelklick stellt wieder automatisch ein.",
+      "en": "List: drag the edge of the titles to set their width – the properties then follow right after them instead of sitting at the far right. The width is saved with the view; a double-click goes back to automatic.",
+      "issues": [
+        932
+      ]
+    },
+    {
+      "de": "Board ohne Auswahl-Eigenschaft: „Gruppe hinzufügen“ legt eine Eigenschaft „Status“ an, gruppiert das Board danach und zeigt die neue Gruppe als Spalte. Ein Hinweis erklärt, woher die Spalten kommen, und öffnet „Gruppieren nach“.",
+      "en": "Board without a select property: “Add group” creates a “Status” property, groups the board by it and shows the new group as a column. A hint explains where the columns come from and opens “Group by”.",
+      "issues": [
+        933
+      ]
     }
   ],
   "fixes": [

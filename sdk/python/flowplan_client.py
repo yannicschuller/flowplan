@@ -410,6 +410,7 @@ View = TypedDict("View", {
     "rowOrder": list[str],
     "groupRowOrder": dict[str, list[str]],
     "columnWidths": dict[str, int],
+    "listTitleWidth": int,
     "calculations": list[list[Any]],
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],

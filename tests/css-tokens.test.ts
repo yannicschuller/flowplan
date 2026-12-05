@@ -37,6 +37,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/link-preview.tsx", ["--preview-left", "--preview-top"], "a measured preview position"],
   ["components/find-in-page.tsx", ["--topbar-bottom"], "the top bar's measured bottom edge for the find bar"],
   ["components/table-scroll-width.ts", ["--table-scroll-width"], "the visible width of a grouped table for its sticky group rows"],
+  ["components/list-title-width.tsx", ["--list-title-edge", "--list-title-width"], "a list view's title width and the edge of its titles (#932)"],
   ["components/document-outline.tsx", ["--dialog-top", "--dialog-right", "--dialog-bottom", "--outline-top", "--outline-right"], "the outline's measured position"],
   ["components/comment-margin.tsx", ["--card-top", "--margin-extent"], "the comment cards' positions"],
   ["lib/image-view-dom.ts", ["--fp-view-x", "--fp-view-y", "--fp-view-w", "--fp-view-h", "--fp-view-rotate", "--fp-view-sx", "--fp-view-sy", "--fp-view-aspect", "--fp-view-width"], "a cropped or turned picture's placement (#804)"],

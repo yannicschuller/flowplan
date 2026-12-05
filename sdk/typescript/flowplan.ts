@@ -758,6 +758,7 @@ export type View = {
   rowOrder?: string[];
   groupRowOrder?: Record<string, string[]>;
   columnWidths?: Record<string, number>;
+  listTitleWidth?: number;
   calculations?: unknown[][];
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
@@ -3834,6 +3835,7 @@ export type CommandDatabaseUpdate = {
     rowOrder?: string[];
     groupRowOrder?: Record<string, string[]>;
     columnWidths?: Record<string, number>;
+    listTitleWidth?: number;
     calculations?: unknown[][];
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";

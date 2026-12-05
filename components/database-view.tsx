@@ -76,6 +76,8 @@ import { NEW_TIMELINE, scheduleFields } from "@/lib/database-timeline";
 import { RECORD_DROP_EVENT, RECORD_OVER_EVENT, usePointerDrag, type DragPoint, type RecordDropDetail } from "./pointer-drag";
 import { keyboardStep, nearestIndex, placementIn, slotFor, type KeyPosition } from "@/lib/pointer-drag";
 import { startBoardCardDrag, type BoardCardDrag } from "./board-card-drag";
+import { ListTitleResizer, useListTitleLayout } from "./list-title-width";
+import { addGroupSource } from "@/lib/board-group-source";
 import FormulaEditor from "./formula-editor";
 import {
   validateFormula,
@@ -981,6 +983,15 @@ function DatabaseViewBody({
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
   const wrapCells = view.type === "table" && !!view.wrapCells;
+  // A list's title width (#932, components/list-title-width.tsx): saved
+  // with the view, or the one being dragged; unset is automatic.
+  const listRef = useRef<HTMLDivElement>(null);
+  const [listTitleDrag, setListTitleDrag] = useState<number | null>(null);
+  const listTitleWidth = view.type === "list" ? (listTitleDrag ?? view.listTitleWidth) : undefined;
+  useListTitleLayout(listRef, listTitleWidth, view.type === "list");
+  // A board with nothing to group by (#933, lib/board-group-source.ts):
+  // its hint opens the Group chip.
+  const [groupChipOpen, setGroupChipOpen] = useState(false);
   // "Seitenleiste" beside the view (#392): the view narrows, the panel
   // takes the right column. Too narrow for that: a page of its own (a
   // dialog across the window where the database is not the page itself).
@@ -4023,7 +4034,7 @@ function DatabaseViewBody({
       >
         {editable && orderHandle(r, groupKey)}
         <button onClick={() => setRowId(r.id)}>
-          <span>
+          <span className="record-list-title">
             {r.icon && <PageIcon name={r.icon} size={16} className="row-icon" />}
             {recordTitleText(r) || t("Ohne Titel", "Untitled")}
           </span>
@@ -4232,6 +4243,8 @@ function DatabaseViewBody({
             onConfigure={() => setConfig(true)}
             query={query}
             onQuery={setQuery}
+            groupOpen={groupChipOpen}
+            onGroupOpenChange={setGroupChipOpen}
           />
         </div>
         <div className="toolbar-right">
@@ -4874,6 +4887,20 @@ function DatabaseViewBody({
           })}
         </div>
       )}
+      {view.type === "board" && !lanes && !groupField && viewEditable && !compact && (
+        <p className="board-group-hint" role="note">
+          <span>
+            {t(
+              "Die Spalten eines Boards kommen aus einer Auswahl-, Status- oder Personen-Eigenschaft.",
+              "A board's columns come from a select, status or person property.",
+            )}
+          </span>
+          <button type="button" className="button compact" onClick={() => setGroupChipOpen(true)}>
+            <Rows size={15} aria-hidden />
+            {t("Gruppieren nach", "Group by")}
+          </button>
+        </p>
+      )}
       {view.type === "board" && !lanes && (
         <ScrollFade className={`board${keyLift ? " board-lifting" : ""}`}>
           {groups.map((g) => (
@@ -5004,6 +5031,18 @@ function DatabaseViewBody({
                 }
               />
             )}
+          {/* Nothing to group by (#933): the first column creates a select
+              property ("Status") and groups the board by it. */}
+          {viewEditable && optionsEditable && !groupField && (
+            <AddBoardGroup
+              disabled={schemaBusy}
+              existing={[]}
+              onAdd={(name) => {
+                const next = addGroupSource({ fields, views: data.database.views }, view.id, name, crypto.randomUUID());
+                return updateSchema(next.fields, next.views);
+              }}
+            />
+          )}
         </ScrollFade>
       )}
       {/* Flashcards or forms switched off for the instance (#386): the view
@@ -5113,7 +5152,15 @@ function DatabaseViewBody({
         </div>
       )}
       {view.type === "list" && (
-        <div className="record-list">
+        <div className={`record-list${listTitleWidth ? " record-list-sized" : ""}`} ref={listRef}>
+          {viewEditable && shown.length > 0 && (
+            <ListTitleResizer
+              listRef={listRef}
+              width={view.listTitleWidth}
+              onLive={setListTitleDrag}
+              onSave={(width) => updateView({ listTitleWidth: width })}
+            />
+          )}
           {grouped
             ? groups.map((g) => (
                 <section
