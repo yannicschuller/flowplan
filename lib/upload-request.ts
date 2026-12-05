@@ -29,7 +29,16 @@ import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 export type UploadFields = { get(name: string): string | undefined; has(name: string): boolean };
 export type UploadedFile = { name: string; type: string; path: string; size: number; head: Buffer };
 
-export const uploadTooLarge = (maxUploadMb: number) => new HttpError(413, `Die Datei ist zu groß: Du kannst Dateien bis ${maxUploadMb} MB hochladen.`);
+// The refusal names the limit and who can raise it: an administrator
+// learns where (Administration → Grenzen & Aufbewahrung), everybody else
+// that the administration can.
+export const uploadTooLarge = (maxUploadMb: number, user?: Pick<Identity, "isAdmin">) =>
+  new HttpError(
+    413,
+    user?.isAdmin
+      ? `Die Datei ist zu groß: Du kannst Dateien bis ${maxUploadMb} MB hochladen. Erhöhen kannst du die Grenze in der Administration unter „Grenzen & Aufbewahrung“ (Größte Datei beim Hochladen).`
+      : `Die Datei ist zu groß: Du kannst Dateien bis ${maxUploadMb} MB hochladen. Die Administration kann diese Grenze erhöhen.`,
+  );
 
 // The page a file goes to, with the rights for it.
 export async function uploadTarget(user: Identity, fields: UploadFields) {
@@ -86,7 +95,7 @@ const COVER_TYPES = "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.";
 // rights, the workspace's and the person's storage, a cover's type.
 export async function checkUploadStart(user: Identity, fields: UploadFields, file: { size: number; type: string }) {
   const maxUpload = await maxUploadMbFor(user);
-  if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
+  if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
   if (fields.get("purpose") === "page") {
     const place = await uploadFilePlace(user, fields);
     await enforceQuota(place.workspaceId, file.size);
@@ -107,7 +116,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   if (fields.get("purpose") === "page") {
     const place = await uploadFilePlace(user, fields);
     if (!file) throw new HttpError(400, "Datei fehlt.");
-    if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
+    if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
     await enforceQuota(place.workspaceId, file.size);
     await enforceUserStorage(user, file.size);
     const fid = id();
@@ -150,7 +159,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   const pageId = p.id;
   if (!file) throw new HttpError(400, "Datei fehlt.");
   const purpose = fields.get("purpose") ?? null;
-  if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
+  if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
   await enforceQuota(p.workspace_id, file.size);
   await enforceUserStorage(user, file.size);
   if (purpose === "cover" && !imageMimes.includes(file.type as (typeof imageMimes)[number])) throw new HttpError(400, COVER_TYPES);

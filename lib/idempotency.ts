@@ -381,14 +381,34 @@ export function withIdempotency<A extends unknown[]>(
     const hashed = new Request(req, { body: req.body!.pipeThrough(hashing.through), duplex: "half" } as RequestInit);
     const ctx: Context = { principal, key, hash: pending, now, atomic: false };
     const release = async () => await run("DELETE FROM idempotency_keys WHERE scope=? AND key=? AND status='processing'", principal.scope, key);
+    // A refusal before the body was read (an upload above the person's
+    // limit by its Content-Length): the rest is still taken in and dropped,
+    // in the background. The pipe above has started reading the body, so
+    // Node.js no longer drops it by itself; unread, it held the request,
+    // and a browser – which shows the answer only once it has sent the
+    // whole body – stood still for a minute or more before the refusal
+    // appeared (or a proxy gave up first).
+    const dropBody = () => {
+      if (hashed.bodyUsed || !hashed.body) return;
+      void (async () => {
+        try {
+          const reader = hashed.body!.getReader();
+          while (!(await reader.read()).done);
+        } catch {
+          // The sender went away: nothing left to take in.
+        }
+      })();
+    };
     let response: Response;
     try {
       response = await context.run(ctx, () => handler(hashed, ...rest));
     } catch (e) {
+      dropBody();
       await release();
       throw e;
     }
     if (response.status < 200 || response.status >= 300) {
+      dropBody();
       await release();
       return response;
     }

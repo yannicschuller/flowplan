@@ -55,7 +55,7 @@ async function limitsFor(user: Identity, purpose: (typeof UPLOAD_PURPOSES)[numbe
   if (purpose === "upload") {
     const maxUpload = await maxUploadMbFor(user);
     await checkUploadStart(user, fields, file);
-    return { maxBytes: maxUpload * 1024 * 1024, tooLarge: () => uploadTooLarge(maxUpload) };
+    return { maxBytes: maxUpload * 1024 * 1024, tooLarge: () => uploadTooLarge(maxUpload, user) };
   }
   const upload = await import("@/lib/importers/upload");
   const limitMb = await upload.importLimitFor(user);
