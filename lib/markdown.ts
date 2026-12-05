@@ -21,6 +21,8 @@ import { blockColorComment, cellColorsComment } from "./block-colors";
 import { toggleHeading } from "./document-schema";
 import { badgeText } from "./page-blocks-node";
 import { embedSyntax } from "./page-embed";
+import { KEPT_DIRECTIVE, columnsDepth, formatAttributes, keepKey } from "./markdown-directives";
+import { recentConfig, subPagesConfig, tocLevel } from "./page-blocks";
 // Captions (lib/block-captions.ts) in Markdown: an image's as its title,
 // ![Alt](<file.png> "Caption"); a table's as Pandoc writes it, a line
 // "Table: Caption" right below; a code block's likewise "Listing: Caption".
@@ -310,7 +312,10 @@ function plainTable(node: Node) {
 export function htmlToMarkdown(
   html: string,
   context: MarkdownContext,
-  options: { source?: MarkdownSource } = {},
+  // `directives`: Flowplan's own blocks in the directive syntax of
+  // lib/markdown-directives.ts (#920), lossless for a read → edit → write
+  // round trip (MCP); without it the human-friendly forms below.
+  options: { source?: MarkdownSource; directives?: boolean } = {},
 ): string {
   const doc = documentSchema().nodeFromJSON(
     htmlJson(cleanHtml(html)),
@@ -343,6 +348,9 @@ export function htmlToMarkdown(
     return `## ${markdownText(title)}` + (list ? `\n\n${list}` : "");
   };
   const source = options.source;
+  const directives = !source && !!options.directives;
+  // A directive's label: its text, as Markdown text.
+  const label = (text: string) => `[${markdownText(text)}]`;
   const notes: string[] = [];
   const cites = citeScope();
   // Whole blocks Markdown cannot hold, as a marker (source view only).
@@ -389,10 +397,14 @@ export function htmlToMarkdown(
       const html = spec && specHtml(spec);
       if (html) return html;
     }
+    if (node.type.name === "mention" && directives)
+      return `:mention${label(String(node.attrs.label || ""))}${formatAttributes({ user: String(node.attrs.userId || "") })}`;
     if (node.type.name === "mention")
       return markdownText("@" + String(node.attrs.label || ""));
     // A status badge (#807): as HTML in the source view (applying keeps it),
     // else its text in bold brackets.
+    if (node.type.name === "statusBadge" && directives)
+      return `:badge${label(badgeText(node.attrs.text))}${formatAttributes({ color: String(node.attrs.color || "gray") })}`;
     if (node.type.name === "statusBadge") {
       const spec = source && node.type.spec.toDOM?.(node);
       const html = spec && specHtml(spec);
@@ -420,6 +432,26 @@ export function htmlToMarkdown(
           ? inlineCode(value, inTable)
           : `$${inlineCode(value, inTable)}$`;
     }
+    // Spoiler text as one directive around its whole run (#920): the run
+    // without the mark, inside ":spoiler[…]".
+    const spoiler = directives ? node.type.schema.marks.spoiler : undefined;
+    if (spoiler && !node.isText && node.childCount) {
+      const segments: { hidden: boolean; nodes: Node[] }[] = [];
+      node.forEach((child) => {
+        const hidden = !!spoiler.isInSet(child.marks);
+        const last = segments[segments.length - 1];
+        const plain = hidden ? child.mark(spoiler.removeFromSet(child.marks)) : child;
+        if (last && last.hidden === hidden) last.nodes.push(plain);
+        else segments.push({ hidden, nodes: [plain] });
+      });
+      if (segments.some((segment) => segment.hidden))
+        return segments
+          .map((segment) => {
+            const text = inline(node.type.create(node.attrs, segment.nodes), inTable);
+            return segment.hidden ? `:spoiler[${text}]` : text;
+          })
+          .join("");
+    }
     if (!node.isText) {
       let result = "";
       node.forEach((child, _offset, index) => {
@@ -429,6 +461,8 @@ export function htmlToMarkdown(
         // "!" or "^" right before a link would make it an image or an
         // inline footnote ("^[…]"): escaped there.
         if (piece[0] === "[" && /[!^]$/.test(result)) result = result.slice(0, -1) + "\\" + result.slice(-1);
+        // ":badge" right before a link would read as a directive (#920).
+        if (directives && piece[0] === "[" && /:[a-z]+$/.test(result)) result = result.replace(/:([a-z]+)$/, "\\:$1");
         result += piece;
       });
       return result;
@@ -469,6 +503,8 @@ export function htmlToMarkdown(
       }
       // A flashcard's gap (lib/cloze-mark.ts) in Anki's syntax, which the
       // import reads back (lib/markdown-html.ts).
+      // Spoiler text as a directive (#920).
+      if (mark.type.name === "spoiler" && directives) result = `:spoiler[${result}]`;
       if (mark.type.name === "cloze") {
         const hint = String(mark.attrs.hint || "").replace(/[{}:\n]/g, " ").trim();
         result = `{{c${Number(mark.attrs.n) || 1}::${result}${hint ? `::${markdownText(hint)}` : ""}}}`;
@@ -524,13 +560,62 @@ export function htmlToMarkdown(
     const marked = !id || !text ? text : LINE_MARKED.has(node.type.name) ? `${text} ^${id}` : `${text}\n\n^${id}`;
     return color ? `${color}\n\n${marked}` : marked;
   }
+  // Flowplan's blocks as directives (#920, lib/markdown-directives.ts), or
+  // null for blocks Markdown writes as such.
+  function directiveBlock(node: Node): string | null {
+    const attrs = node.attrs;
+    switch (node.type.name) {
+      case "linkCard":
+        return `::linkcard${label(String(attrs.title || ""))}${formatAttributes({ url: String(attrs.url || ""), provider: String(attrs.provider || ""), description: String(attrs.description || ""), image: String(attrs.image || "") })}`;
+      case "columns": {
+        const fence = ":".repeat(4 + 2 * columnsDepth(node));
+        const columns: string[] = [];
+        node.forEach((column) => {
+          const width = Number(column.attrs.width) || null;
+          columns.push(`${fence.slice(1)}column${width ? formatAttributes({ width }) : ""}\n${children(column)}\n${fence.slice(1)}`);
+        });
+        return `${fence}columns\n${columns.join("\n")}\n${fence}`;
+      }
+      case "tocBlock":
+        return `::toc${formatAttributes({ depth: tocLevel(attrs.config) })}`;
+      case "subPages": {
+        const config = subPagesConfig(attrs.config);
+        return `::subpages${formatAttributes({ depth: config.depth, sort: config.sort, tag: config.tag })}`;
+      }
+      case "recentPages": {
+        const config = recentConfig(attrs.config);
+        return `::recent${formatAttributes({ scope: config.scope, limit: config.limit, journal: config.journal ? "true" : "" })}`;
+      }
+      // The page by its id (with its title, when the reader may read it),
+      // the section by its heading's block id and text.
+      case "pageEmbed": {
+        const page = String(attrs.pageId || "");
+        const title = context.embed?.(page)?.title || "";
+        return `::embed${title ? label(title) : ""}${formatAttributes({ page, section: String(attrs.sectionId || ""), heading: String(attrs.heading || "") })}`;
+      }
+      // Blocks Markdown cannot write yet: a placeholder that keeps them.
+      case "syncedBlock":
+      case "queryBlock":
+      case "linkedDatabase": {
+        const title = node.type.name === "linkedDatabase" ? context.linked(String(attrs.source || ""))?.title || "" : "";
+        return `::${KEPT_DIRECTIVE[node.type.name]}${title ? label(title) : ""}${formatAttributes({ keep: keepKey(node) })}`;
+      }
+      default:
+        return null;
+    }
+  }
   function blockBody(node: Node, inTable = false): string {
     const kept = placeholder(node);
     if (kept !== null) return kept;
     lose(node);
+    const directive = directives && !inTable ? directiveBlock(node) : null;
+    if (directive !== null) return directive;
     switch (node.type.name) {
-      case "paragraph":
-        return keepEdges(inline(node, inTable));
+      case "paragraph": {
+        const text = keepEdges(inline(node, inTable));
+        // A line that starts like a directive stays text (#920).
+        return directives && /^:{2,}[a-z]/.test(text) ? `\\${text}` : text;
+      }
       case "heading":
         return (
           "#".repeat(Math.max(1, Math.min(6, Number(node.attrs.level) || 1))) +

@@ -1,0 +1,380 @@
+// Flowplan's own blocks in Markdown (#920): a small, documented extension
+// in the generic directive syntax (the CommonMark proposal that
+// remark-directive and others implement), so an MCP client can write and
+// read them without raw HTML – which stays escaped – and a read → edit →
+// write round trip keeps them.
+//
+//   inline       :mention[Ana]{user=<id>}          a person (its label as stored)
+//                :mention[Roadmap]{page=<id>}       a page (a chip, like [Title](…/#page=…))
+//                :mention[2026-12-05]{date=2026-12-05}  a day of the journal (a chip)
+//                :badge[Done]{color=green}          a status badge
+//                :spoiler[hidden *text*]            spoiler text
+//   leaf block   ::linkcard[Title]{url="https://…" provider="…" description="…" image="https://…"}
+//                ::embed[Page]{page=<id> section=<block id> heading="Section"}
+//                ![[Page#Section]]                  the same, by title (Obsidian's syntax)
+//                ::toc{depth=3}   ::subpages{depth=1 sort=tree}   ::recent{scope=space limit=10}
+//                ::synced{keep=<key>}  ::query{keep=<key>}  ::database[Title]{keep=<key>}
+//                                                   placeholders of blocks Markdown cannot
+//                                                   write yet: written back unchanged, they
+//                                                   keep the block they name
+//   container    ::::columns
+//                :::column{width=40}
+//                …Markdown…
+//                :::
+//                :::column
+//                …
+//                :::
+//                ::::
+//
+// Attributes are name=value pairs, a value in double quotes when it holds
+// spaces ("&quot;" and "&amp;" inside). Labels are Markdown text ("\]"
+// escapes a bracket). Only the names above are directives; any other
+// ":name[…]" stays text.
+//
+// Client-safe: the conversion is synchronous; what needs the database
+// (rights, names, the blocks a placeholder keeps) comes through the
+// `directive` lookup of the Markdown import (lib/markdown-html.ts), which
+// lib/mcp-blocks.ts answers.
+import type { Node } from "@tiptap/pm/model";
+import type { Token, TokenizerAndRendererExtension } from "marked";
+import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "./columns-block";
+
+export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler"] as const;
+export const LEAF_DIRECTIVES = ["linkcard", "embed", "toc", "subpages", "recent", "synced", "query", "database"] as const;
+export const CONTAINER_DIRECTIVES = ["columns", "column"] as const;
+// Placeholders: the node type a kept block has, by directive name.
+export const KEPT_BLOCKS: Record<string, string> = { synced: "syncedBlock", query: "queryBlock", database: "linkedDatabase" };
+export const KEPT_DIRECTIVE: Record<string, string> = Object.fromEntries(Object.entries(KEPT_BLOCKS).map(([name, type]) => [type, name]));
+
+// A directive that cannot be written; its message is German like the
+// server's (lib/i18n-errors.ts has the English).
+export class DirectiveError extends Error {}
+
+// ---- Attributes ----
+
+const decodeValue = (text: string) =>
+  text
+    .replace(/&#(\d{1,7});/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&");
+const encodeValue = (text: string) =>
+  text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replace(/[\n\r\t]/g, (c) => `&#${c.charCodeAt(0)};`);
+// {a=b c="d e" f}: the attributes, or null when the braces hold anything else.
+export function parseAttributes(text: string): Record<string, string> | null {
+  const attrs: Record<string, string> = {};
+  const re = /\s*([A-Za-z][\w-]{0,40})(?:=(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`{}]+)))?/y;
+  let at = 0;
+  while (at < text.length) {
+    if (/^\s*$/.test(text.slice(at))) break;
+    re.lastIndex = at;
+    const m = re.exec(text);
+    if (!m || m.index !== at) return null;
+    attrs[m[1].toLowerCase()] = decodeValue(m[2] ?? m[3] ?? m[4] ?? "");
+    at = re.lastIndex;
+  }
+  return attrs;
+}
+export function formatAttributes(attrs: Record<string, string | number | boolean | null | undefined>) {
+  const parts = Object.entries(attrs)
+    .filter(([, value]) => value !== null && value !== undefined && value !== "")
+    .map(([name, value]) => {
+      const text = String(value);
+      return /^[\w.:/#?@%+-]+$/.test(text) && !/^#|^\./.test(text) ? `${name}=${text}` : `${name}="${encodeValue(text)}"`;
+    });
+  return parts.length ? `{${parts.join(" ")}}` : "";
+}
+
+// ---- Scanning ----
+
+// The label in brackets starting at `at` ("[" there): balanced brackets,
+// "\" escapes. null when it does not close on the same paragraph.
+function scanLabel(src: string, at: number) {
+  if (src[at] !== "[") return null;
+  let depth = 0;
+  for (let i = at; i < src.length && i - at < 4000; i++) {
+    const c = src[i];
+    if (c === "\\") {
+      i++;
+      continue;
+    }
+    if (c === "\n" && src[i + 1] === "\n") return null;
+    if (c === "`") {
+      // Code spans inside the label are skipped whole.
+      const run = /^`+/.exec(src.slice(i))![0];
+      const close = src.indexOf(run, i + run.length);
+      if (close > 0) i = close + run.length - 1;
+      continue;
+    }
+    if (c === "[") depth++;
+    if (c === "]" && --depth === 0) return { label: src.slice(at + 1, i), end: i + 1 };
+  }
+  return null;
+}
+function scanAttributes(src: string, at: number) {
+  if (src[at] !== "{") return { attrs: {}, end: at };
+  const close = src.indexOf("}", at);
+  if (close < 0 || close - at > 4000 || src.slice(at, close).includes("\n")) return null;
+  const attrs = parseAttributes(src.slice(at + 1, close));
+  return attrs ? { attrs, end: close + 1 } : null;
+}
+export type ScannedDirective = { name: string; label: string | null; attrs: Record<string, string>; end: number };
+// A directive ":name[label]{attrs}" (or "::name…" with `colons` 2) at the
+// start of `src`; only the names in `names`.
+export function scanDirective(src: string, colons: number, names: readonly string[]): ScannedDirective | null {
+  const head = new RegExp(`^:{${colons}}([a-z]+)`).exec(src);
+  if (!head || !names.includes(head[1])) return null;
+  let at = head[0].length;
+  let label: string | null = null;
+  if (src[at] === "[") {
+    const scanned = scanLabel(src, at);
+    if (!scanned) return null;
+    label = scanned.label;
+    at = scanned.end;
+  }
+  const attributes = scanAttributes(src, at);
+  if (!attributes) return null;
+  return { name: head[1], label, attrs: attributes.attrs, end: attributes.end };
+}
+// A container ":::name{attrs}" at the start of `src`: its body up to the
+// line of as many colons alone (containers of the same name inside are
+// counted, fenced code skipped), and the whole raw text.
+export function scanContainer(src: string): { name: string; attrs: Record<string, string>; body: string; raw: string } | null {
+  const open = /^ {0,3}(:{3,})([a-z]+)[ \t]*(\{[^\n}]*\})?[ \t]*(?:\n|$)/.exec(src);
+  if (!open || !(CONTAINER_DIRECTIVES as readonly string[]).includes(open[2])) return null;
+  const attrs = open[3] ? parseAttributes(open[3].slice(1, -1)) : {};
+  if (!attrs) return null;
+  const colons = open[1].length;
+  const lines = src.slice(open[0].length).split("\n");
+  let fence: string | null = null,
+    depth = 0,
+    offset = open[0].length;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const next = offset + line.length + 1;
+    const opening = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (fence) {
+      if (opening && opening[1][0] === fence[0] && opening[1].length >= fence.length && /^ {0,3}[`~]+\s*$/.test(line)) fence = null;
+    } else if (opening) fence = opening[1];
+    else if (new RegExp(`^ {0,3}:{${colons}}[a-z]`).test(line)) depth++;
+    else if (new RegExp(`^ {0,3}:{${colons}}[ \\t]*$`).test(line)) {
+      if (!depth) {
+        const body = src.slice(open[0].length, offset);
+        return { name: open[2], attrs, body, raw: src.slice(0, Math.min(src.length, next)) };
+      }
+      depth--;
+    }
+    offset = next;
+  }
+  return null;
+}
+
+// ---- Values ----
+
+export const isId = (value: unknown): boolean => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+export const isDay = (value: unknown): boolean => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+export function columnWidthValue(value: string | undefined) {
+  if (value === undefined || value === "") return null;
+  const n = Number(String(value).replace(/%$/, ""));
+  if (!Number.isFinite(n) || n < MIN_COLUMN_WIDTH || n > MAX_COLUMN_WIDTH) throw new DirectiveError(`Spaltenbreite ${value} ungültig (${MIN_COLUMN_WIDTH} bis ${MAX_COLUMN_WIDTH}).`);
+  return Math.round(n);
+}
+
+// The key a placeholder names its block by: a hash of the block as stored
+// (FNV-1a, 2 × 32 bit), the same for the read and the write of one text.
+export function keepKey(node: Node) {
+  const text = JSON.stringify(node.toJSON());
+  let a = 0x811c9dc5,
+    b = 0x01000193 ^ text.length;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193) >>> 0;
+    b = Math.imul(b ^ c, 0x5bd1e995) >>> 0;
+  }
+  return a.toString(16).padStart(8, "0") + b.toString(16).padStart(8, "0").slice(0, 4);
+}
+// The number of columns blocks nested in a node (the colons its fence needs).
+export function columnsDepth(node: Node): number {
+  let depth = 0;
+  node.descendants((child) => {
+    if (child.type.name === "columns") depth = Math.max(depth, 1 + columnsDepth(child));
+    return child.type.name !== "columns";
+  });
+  return depth;
+}
+
+// ---- Reading Markdown (the import's extensions) ----
+
+// What the import asks the database (lib/mcp-blocks.ts answers; a refusal
+// is thrown there, so a null here only means "not answered yet"):
+//   ("user", id, label)     → { label }      a person this writer may mention
+//   ("page", id)            → { title }      a page this writer may read
+//   ("title", title)        → { id, title }  the page "![[Title]]" names
+//   ("day", date)           → { id, title }  the journal day of that date
+//   ("keep", name, key)     → { html }       the block a placeholder keeps
+//   ("image", url, image)   → { image }      a link card's picture ("" for none)
+export type DirectiveLookup = (kind: string, ...args: string[]) => Record<string, string> | null;
+
+const plainLabel = (html: string) =>
+  decodeValue(
+    html
+      .replace(/<[^>]*>/g, "")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&#39;/g, "'"),
+  )
+    .replace(/\s+/g, " ")
+    .trim();
+const BADGE_COLORS = ["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"];
+
+type Escape = (text: string) => string;
+type Extension = TokenizerAndRendererExtension;
+type Settings = {
+  toc: (raw: unknown) => number;
+  subPages: (raw: unknown) => string;
+  recent: (raw: unknown) => string;
+  embed: (page: { pageId: string; blockId: string; heading: string }) => Record<string, string>;
+  parseEmbed: (text: string) => { title: string; heading: string } | null;
+};
+type Nested = Token & { name?: string; attrs?: Record<string, string>; tokens?: Token[] };
+// The marked extensions for the directives above. `escaped` writes text
+// into HTML; the cleaning (lib/document-server.ts cleanHtml) and the
+// editor's schema still decide what is kept.
+export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, settings: Settings): Extension[] {
+  const label = (parser: { parseInline: (tokens: Token[]) => string }, tokens: Token[] | undefined) => plainLabel(parser.parseInline(tokens || []));
+  const inline: Extension = {
+    name: "flowDirective",
+    level: "inline",
+    start(src: string) {
+      const index = src.search(/:(?:mention|badge|spoiler)\[/);
+      return index < 0 ? undefined : index;
+    },
+    tokenizer(src: string) {
+      const found = scanDirective(src, 1, INLINE_DIRECTIVES);
+      if (!found || found.label === null) return undefined;
+      return { type: "flowDirective", raw: src.slice(0, found.end), name: found.name, attrs: found.attrs, tokens: this.lexer.inlineTokens(found.label) };
+    },
+    renderer(token) {
+      const attrs = token.attrs as Record<string, string>;
+      const text = () => label(this.parser, token.tokens);
+      if (token.name === "spoiler") return `<span data-spoiler="">${this.parser.parseInline(token.tokens || [])}</span>`;
+      if (token.name === "badge") {
+        const color = BADGE_COLORS.includes(attrs.color) ? attrs.color : "gray";
+        return `<span data-status-badge="${color}">${escaped(text().slice(0, 60))}</span>`;
+      }
+      if (attrs.user !== undefined) {
+        if (!isId(attrs.user)) throw new DirectiveError(`Unbekannte Person in einer Erwähnung: ${attrs.user.slice(0, 60)}`);
+        const person = lookup("user", attrs.user.toLowerCase(), text());
+        return person ? `<span data-mention="${attrs.user.toLowerCase()}" class="mention">@${escaped(person.label)}</span>` : "";
+      }
+      if (attrs.page !== undefined) {
+        if (!isId(attrs.page)) throw new DirectiveError(`Unbekannte Seite in einer Erwähnung: ${attrs.page.slice(0, 60)}`);
+        const page = lookup("page", attrs.page.toLowerCase());
+        return page ? `<a href="/#page=${attrs.page.toLowerCase()}">${escaped(text() || page.title || "?")}</a>` : "";
+      }
+      if (attrs.date !== undefined) {
+        if (!isDay(attrs.date)) throw new DirectiveError(`Ungültiges Datum in einer Erwähnung: ${attrs.date.slice(0, 20)}`);
+        const day = lookup("day", attrs.date);
+        return day ? `<a href="/#page=${day.id}">${escaped(day.title || attrs.date)}</a>` : "";
+      }
+      throw new DirectiveError("Eine Erwähnung braucht user=, page= oder date=.");
+    },
+  };
+  const leaf: Extension = {
+    name: "flowBlock",
+    level: "block",
+    start(src: string) {
+      const index = src.search(/^ {0,3}(?::{2}[a-z]|!\[\[)/m);
+      return index < 0 ? undefined : index;
+    },
+    tokenizer(src: string) {
+      const lead = /^ {0,3}/.exec(src)![0].length;
+      const line = /^[^\n]*/.exec(src.slice(lead))![0];
+      // Obsidian's embed of a page or section on a line of its own.
+      const wiki = line.startsWith("![[") ? settings.parseEmbed(line) : null;
+      if (wiki) {
+        const rest = /^[^\n]*(?:\n+|$)/.exec(src.slice(lead))![0];
+        return { type: "flowBlock", raw: src.slice(0, lead + rest.length), name: "embed", attrs: {}, title: wiki.title, heading: wiki.heading };
+      }
+      const found = scanDirective(src.slice(lead), 2, LEAF_DIRECTIVES);
+      const after = found && /^[ \t]*(?:\n+|$)/.exec(src.slice(lead + found.end));
+      if (!found || !after) return undefined;
+      return { type: "flowBlock", raw: src.slice(0, lead + found.end + after[0].length), name: found.name, attrs: found.attrs, tokens: this.lexer.inlineTokens(found.label ?? "") };
+    },
+    renderer(token) {
+      const attrs = token.attrs as Record<string, string>;
+      const text = () => label(this.parser, token.tokens);
+      switch (token.name) {
+        case "linkcard": {
+          let url: URL | null = null;
+          try {
+            url = new URL(attrs.url || "");
+          } catch {
+            url = null;
+          }
+          if (!url || url.protocol !== "https:" || url.username || url.password) throw new DirectiveError("Eine Linkkarte braucht eine https-Adresse (url=).");
+          const image = attrs.image ? lookup("image", url.href, attrs.image) : { image: "" };
+          if (!image) return "";
+          const title = text() || attrs.title || "";
+          return `<div data-link-card="${escaped(url.href)}" data-link-title="${escaped(title.slice(0, 500))}" data-link-provider="${escaped((attrs.provider ?? url.hostname).slice(0, 200))}" data-link-description="${escaped((attrs.description || "").slice(0, 1000))}" data-link-image="${escaped(image.image || "")}"></div>\n`;
+        }
+        case "embed": {
+          let pageId = attrs.page,
+            heading = attrs.heading ?? "";
+          if (pageId !== undefined) {
+            if (!isId(pageId)) throw new DirectiveError(`Unbekannte Seite zum Einbetten: ${pageId.slice(0, 60)}`);
+            pageId = pageId.toLowerCase();
+            if (!lookup("page", pageId)) return "";
+          } else {
+            // ::embed[Title#Section] or ![[Title#Section]]: by title.
+            const named = token.title !== undefined ? { title: String(token.title), heading: String(token.heading || "") } : settings.parseEmbed(`![[${text()}]]`);
+            if (!named) throw new DirectiveError("Eine Einbettung braucht page= oder einen Seitentitel.");
+            const found = lookup("title", named.title);
+            if (!found) return "";
+            pageId = found.id;
+            if (attrs.heading === undefined) heading = named.heading;
+          }
+          const embed = settings.embed({ pageId, blockId: attrs.section || "", heading });
+          return `<div ${Object.entries(embed).map(([name, value]) => `${name}="${escaped(value)}"`).join(" ")}></div>\n`;
+        }
+        case "toc":
+          return `<div data-toc-block="${settings.toc(attrs.depth ?? attrs.level ?? "3")}"></div>\n`;
+        case "subpages":
+          return `<div data-sub-pages="${escaped(settings.subPages({ depth: Number(attrs.depth) || 1, sort: attrs.sort, tag: attrs.tag }))}"></div>\n`;
+        case "recent":
+          return `<div data-recent-pages="${escaped(settings.recent({ scope: attrs.scope, limit: Number(attrs.limit) || 10, journal: attrs.journal === "true" }))}"></div>\n`;
+        default: {
+          // A placeholder: the block it names, as stored in this text.
+          if (!attrs.keep) throw new DirectiveError(`::${String(token.name)} kann noch nicht neu angelegt werden; nur ein unveränderter Platzhalter aus read_page behält seinen Block.`);
+          const kept = lookup("keep", String(token.name), attrs.keep);
+          return kept ? `${kept.html}\n` : "";
+        }
+      }
+    },
+  };
+  const container: Extension = {
+    name: "flowContainer",
+    level: "block",
+    start(src: string) {
+      const index = src.search(/^ {0,3}:{3,}[a-z]/m);
+      return index < 0 ? undefined : index;
+    },
+    tokenizer(src: string) {
+      const found = scanContainer(src);
+      if (!found) return undefined;
+      return { type: "flowContainer", raw: found.raw, name: found.name, attrs: found.attrs, tokens: this.lexer.blockTokens(found.body, []) };
+    },
+    renderer(token) {
+      if (token.name === "column") throw new DirectiveError("Eine :::column gehört in einen ::::columns-Block.");
+      const columns = ((token.tokens || []) as Nested[]).filter((t) => t.type !== "space");
+      if (columns.some((t) => t.type !== "flowContainer" || t.name !== "column") || columns.length < 2 || columns.length > 3)
+        throw new DirectiveError("Ein ::::columns-Block enthält zwei oder drei :::column-Blöcke und sonst nichts.");
+      const inner = columns.map((column) => {
+        const width = columnWidthValue(column.attrs?.width);
+        const body = this.parser.parse(column.tokens || []).trim();
+        return `<div data-column="true"${width ? ` data-width="${width}"` : ""}>${body || "<p></p>"}</div>`;
+      });
+      return `<div data-columns="true">${inner.join("")}</div>\n`;
+    },
+  };
+  return [container, leaf, inline];
+}

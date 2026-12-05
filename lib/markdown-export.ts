@@ -92,6 +92,11 @@ export type MarkdownExportOptions = {
   // as static lists for this person (the download; backups and Git syncs
   // keep a note, their lists would change with every edit elsewhere).
   pageBlocks?: boolean;
+  // Flowplan's own blocks (mentions, badges, link cards, columns, embeds …)
+  // in the lossless directive syntax of lib/markdown-directives.ts (#920):
+  // what MCP's read_page gives, so a round trip keeps them. The download
+  // keeps the human-friendly forms.
+  directives?: boolean;
 };
 const unavailable = () => ct("Nicht verfügbar", "Not available"),
   recordWord = () => ct("Eintrag", "Record");
@@ -509,7 +514,7 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     if (host && options.queryResults) html = await expandQueryBlocks(user, host, html, queryMemo);
     if (host && options.pageBlocks) html = await expandPageBlocks(user, host, html);
     try {
-      return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups));
+      return await withLookups<MarkdownContext, string>(ctx, (lookups) => htmlToMarkdown(html, lookups, { directives: options.directives }));
     } catch (error) {
       if (
         error instanceof Error &&
