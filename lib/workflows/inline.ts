@@ -15,7 +15,7 @@ import { doneRule, type Automation } from "../database-settings-schema";
 import type { Field, Identity, Page, Row } from "../types";
 import { userLocale } from "../user-locale";
 import { recordStatusChange } from "../automations";
-import { nodeSpec, RECORD_TRIGGERS } from "./catalog";
+import { nodeSpec, RECORD_TRIGGERS, skipPort } from "./catalog";
 import { nodeMap, outgoing, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { automationToGraph } from "./legacy";
 import { NODE_IMPLS } from "./nodes";
@@ -83,8 +83,8 @@ async function walk(w: Walk, fromNode: string, port: string): Promise<{ stopped?
       continue;
     }
     if (node.disabled) {
-      w.record?.(node, "out", {}, fromNode);
-      const r = await walk(w, node.id, "out");
+      w.record?.(node, skipPort(node.type), {}, fromNode);
+      const r = await walk(w, node.id, skipPort(node.type));
       if (r.stopped) return r;
       continue;
     }

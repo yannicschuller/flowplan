@@ -240,6 +240,34 @@
       "issues": [
         899
       ]
+    },
+    {
+      "de": "Workflows: Wenn, Unterscheiden, Für jedes und Freigabe, die bei einem Fehler den Fehler übergehen, gehen jetzt über „nein“, „sonst“, „fertig“ bzw. „abgelehnt“ weiter, statt den Lauf dort still zu beenden.",
+      "en": "Workflows: an If, Switch, For each or Approval set to skip errors now goes on through “no”, “otherwise”, “done” or “rejected” instead of silently ending the run there.",
+      "issues": [
+        893
+      ]
+    },
+    {
+      "de": "Besprechungen: Das stündliche Aufräumen abgelaufener Aufnahmen läuft im Cluster und mit mehreren Prozessen nur noch auf einer Instanz und pausiert, solange die Instanz für einen Umzug oder eine Wiederherstellung schreibgeschützt ist.",
+      "en": "Meetings: the hourly clean-up of expired recordings now runs on one instance only in a cluster or with several processes, and pauses while the instance is read-only for a move or restore.",
+      "issues": [
+        896
+      ]
+    },
+    {
+      "de": "Telegram-Bot: Im Cluster und mit mehreren Prozessen fragt nur noch die führende Instanz Telegram nach neuen Verbindungscodes – und nur, solange sie führt. So meldet Telegram keinen „Konflikt“ mehr, weil zwei Instanzen gleichzeitig abfragen.",
+      "en": "Telegram bot: in a cluster or with several processes, only the leading instance asks Telegram for new connection codes – and only while it leads. Telegram no longer reports a “conflict” because two instances poll at once.",
+      "issues": [
+        897
+      ]
+    },
+    {
+      "de": "PostgreSQL, Wiederherstellen: Die geladene Sicherung bleibt nicht mehr als flowplan.sqlite im Datenordner liegen. So sichert jede weitere Wiederherstellung vorher wirklich den aktuellen Stand der Datenbank statt dieser alten Datei.",
+      "en": "PostgreSQL, restore: the loaded backup no longer stays behind as flowplan.sqlite in the data folder. Every later restore now really saves the database's current state first instead of that old file.",
+      "issues": [
+        902
+      ]
     }
   ]
 }

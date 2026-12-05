@@ -72,7 +72,7 @@ import {
   type SendOutcome,
 } from "./messenger-send";
 import { filterAsync } from "./each-async";
-import { leaderDuty } from "./cluster/leader";
+import { dutiesStopped, isLeader, leaderDuty, leaderTerm } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 
 export const MAX_ATTEMPTS = 6;
@@ -905,21 +905,34 @@ export async function pollTelegram(timeout = 20, now = Date.now()) {
   return results;
 }
 
-// Polls while a link code waits; stops by itself once none is left. Tests
-// (with their own transport) call pollTelegram themselves.
-export function ensureTelegramPolling() {
-  if (runtime.flowplanTelegramPoll || runtime.flowplanMessengerHttp) return;
-  runtime.flowplanTelegramPoll = (async () => {
-    while (!(await workersPaused()) && (await pendingLinks())) {
+// Polls while a link code waits, as the leader's duty (#897): one
+// getUpdates at a time across replicas and processes. The duty – in cluster
+// mode its advisory lock – is held for as long as the loop runs; the loop
+// ends once no code is left, the instance is read-only or stopping, or this
+// instance no longer leads. On the others nothing happens: the leader's
+// worker picks a new code up within 15 s.
+export async function pollTelegramLinks(timeout = 20) {
+  await leaderDuty("telegram-links", async () => {
+    const term = leaderTerm();
+    const leading = () => isLeader() && leaderTerm() === term && !dutiesStopped();
+    while (leading() && !(await workersPaused()) && (await pendingLinks())) {
       try {
-        await pollTelegram(20);
+        await pollTelegram(timeout);
       } catch {
         await new Promise((resolve) => setTimeout(resolve, 5000));
       }
     }
-  })().finally(() => {
-    runtime.flowplanTelegramPoll = undefined;
   });
+}
+// Starts the polling unless it runs already. Tests (with their own
+// transport) call pollTelegram or pollTelegramLinks themselves.
+export function ensureTelegramPolling() {
+  if (runtime.flowplanTelegramPoll || runtime.flowplanMessengerHttp) return;
+  runtime.flowplanTelegramPoll = pollTelegramLinks()
+    .catch((error) => console.error("Chat-App-Verknüpfungen nicht lesbar", error))
+    .finally(() => {
+      runtime.flowplanTelegramPoll = undefined;
+    });
 }
 
 /* ---------- Administration ---------- */
@@ -1072,18 +1085,11 @@ export function dispatchMessengers() {
 
 export function startMessengerWorker() {
   if (runtime.flowplanMessengerTimer) return;
-  runtime.flowplanMessengerTimer = setInterval(async () => {
+  runtime.flowplanMessengerTimer = setInterval(() => {
     void dispatchMessengers();
-    // A code may have been made by another process (several replicas).
-    // Telegram's long poll runs on the leader only (one getUpdates at a time).
-    await leaderDuty("telegram-links", async () => {
-      if (await workersPaused()) return;
-      try {
-        if (await pendingLinks()) ensureTelegramPolling();
-      } catch (error) {
-        console.error("Chat-App-Verknüpfungen nicht lesbar", error);
-      }
-    });
+    // A code may have been made by another process (several replicas):
+    // the long poll runs on the leader only (pollTelegramLinks).
+    ensureTelegramPolling();
   }, 15_000);
   runtime.flowplanMessengerTimer.unref?.();
   void dispatchMessengers();

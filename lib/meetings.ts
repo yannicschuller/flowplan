@@ -119,6 +119,8 @@ import {
 } from "./meeting-core";
 import type { Field, Identity, Page } from "./types";
 import { publishUpload, readUpload } from "./storage";
+import { leaderDuty } from "./cluster/leader";
+import { workersPaused } from "./instance-read-only";
 
 // ---- Workspace settings ----
 
@@ -1511,19 +1513,25 @@ export async function deleteMeetingAudio(user: Identity, meetingId: string) {
   return await meetingStatus(user, row.id);
 }
 
+// The hourly sweep: on the leader only (one replica, process 1 of a host),
+// and not while the instance is read-only for a move or restore (#896).
+// Returns the first round (tests).
 export function startMeetingWorker() {
   const timers = globalThis as typeof globalThis & { flowplanMeetingTimer?: ReturnType<typeof setInterval> };
   if (timers.flowplanMeetingTimer) return;
   const tick = async () => {
     try {
-      await sweepMeetingAudio();
+      await leaderDuty("meeting-audio", async () => {
+        if (await workersPaused()) return;
+        await sweepMeetingAudio();
+      });
     } catch (error) {
       console.error("Besprechungsaudio konnte nicht aufgeräumt werden", error);
     }
   };
   timers.flowplanMeetingTimer = setInterval(() => void tick(), 60 * 60_000);
   timers.flowplanMeetingTimer.unref();
-  void tick();
+  return tick();
 }
 
 // ---- API: a meeting from uploaded audio (POST /api/meetings, MCP) ----

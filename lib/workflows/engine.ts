@@ -11,7 +11,7 @@ import { recordUrl } from "../notification-events";
 import type { Identity, Page } from "../types";
 import { userLocale } from "../user-locale";
 import type { Locale } from "../i18n";
-import { nodeSpec } from "./catalog";
+import { nodeSpec, skipPort } from "./catalog";
 import { configTexts, innermostLoops, outgoing, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { NODE_IMPLS, EXTERNAL_NODES } from "./nodes";
 import { personValue, recordValue } from "./nodes/data";
@@ -850,7 +850,7 @@ export async function executeStep(step: StepRow): Promise<void> {
     if (node.disabled) {
       await transaction(async () => {
         await fence(step);
-        await completeStep(step, runRow, graph, node, { port: "out", output: {} }, inputPreview(node.config, scope, warnings), "skipped");
+        await completeStep(step, runRow, graph, node, { port: skipPort(node.type), output: {} }, inputPreview(node.config, scope, warnings), "skipped");
       });
       return;
     }
@@ -903,7 +903,7 @@ async function handleFailure(step: StepRow, runRow: RunRow, graph: WorkflowGraph
     if (then === "port" || then === "continue") {
       // An approval or a loop left by an error: nothing of it stays open.
       await run("UPDATE workflow_approvals SET decision='cancelled',decided_at=? WHERE step_id=? AND decision IS NULL", Date.now(), step.id);
-      await completeStep(step, runRow, graph, node, then === "port" ? { port: "error", output: { error: message, kind } } : { port: "out", output: {} }, input);
+      await completeStep(step, runRow, graph, node, then === "port" ? { port: "error", output: { error: message, kind } } : { port: skipPort(node.type), output: {} }, input);
       await run("UPDATE workflow_steps SET error=?,error_kind=? WHERE id=?", message, kind, step.id);
       return;
     }
