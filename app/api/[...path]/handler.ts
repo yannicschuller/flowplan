@@ -1953,7 +1953,8 @@ async function handlePOST(
       const file = data.get("file");
       if (!(file instanceof Blob) || !file.type.startsWith("audio/"))
         throw new HttpError(400, "Keine Aufnahme.");
-      // Counted against the person's minutes (#817); the browser's length as a hint.
+      // Counted against the person's minutes (#817); the browser's length is
+      // booked only when the service does not say how long it was.
       const seconds = Number(data.get("seconds"));
       return NextResponse.json(
         await transcribe(file, file instanceof File ? file.name : undefined, { user, ...(Number.isFinite(seconds) && seconds > 0 ? { durationHint: Math.min(seconds, 24 * 60 * 60) } : {}) }),

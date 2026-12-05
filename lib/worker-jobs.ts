@@ -12,6 +12,8 @@ import { parseImportData } from "./importers/parse-transfer";
 import { searchWorkspace } from "./search-index";
 import { queryDatabase } from "./mcp";
 import { openedDatabaseJson } from "./page-open";
+import { importedDocument } from "./document-import";
+import { cleanHtmlState } from "./document-server";
 
 export const workerJobs = {
   "export.markdown": exportMarkdown,
@@ -27,5 +29,9 @@ export const workerJobs = {
   "mcp.query_database": queryDatabase,
   // Opening a database (#383 wave 3, lib/page-open.ts), the same way.
   "page.database": openedDatabaseJson,
+  // Converting an imported text or an imported document into the editor's
+  // state (lib/document-import.ts).
+  "document.import": importedDocument,
+  "document.state": cleanHtmlState,
 } as const;
 export type WorkerJobName = keyof typeof workerJobs;

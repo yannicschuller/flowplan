@@ -7,6 +7,14 @@
     {
       "de": "Sicherheitsupdate: Lernansichten mit Filtern behandeln Eigenschaften, die du nicht lesen darfst, wie die normale Datenbankansicht als leer, und neue Filter auf solche Eigenschaften werden nicht gespeichert. Update empfohlen.",
       "en": "Security update: flashcard views with filters treat properties you may not read as empty, like the regular database view, and new filters on such properties are not saved. Updating is recommended."
+    },
+    {
+      "de": "Sicherheitsupdate: Sehr umfangreiche importierte Dokumente bremsen den Server nicht mehr für alle aus – sie werden schneller umgewandelt, lange Texte im Hintergrund, und Dokumente mit mehr als 50.000 Elementen werden mit einem klaren Hinweis abgelehnt. Update empfohlen.",
+      "en": "Security update: very large imported documents no longer slow the server down for everyone – they are converted faster, long texts in the background, and documents of more than 50,000 elements are refused with a clear message. Updating is recommended."
+    },
+    {
+      "de": "Sicherheitsupdate: Transkriptionsminuten halten auch bei Audioformaten, deren Länge Flowplan nicht aus der Datei lesen kann – reserviert wird, was die Datei höchstens enthalten kann, nicht die Angabe des Browsers. Update empfohlen.",
+      "en": "Security update: transcription minutes also hold for audio formats whose length Flowplan cannot read from the file – what the file can contain at most is reserved, not what the browser says. Updating is recommended."
     }
   ],
   "improvements": [

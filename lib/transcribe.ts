@@ -42,7 +42,7 @@
 //   caller names the person (`user`).
 import { staging } from "./staging";
 import { takeSlot } from "./ai/concurrency";
-import { audioBytes, audioDuration, AudioSplitError, splitAudio, type AudioPart } from "./audio-split";
+import { audioBytes, audioLengthBound, AudioSplitError, plausibleAudioDuration, splitAudio, type AudioPart } from "./audio-split";
 import { assertMinutesLeft, assertRecordingLength, releaseTranscription, reserveTranscription, settleTranscription, type QuotaUser, type TranscriptionReservation } from "./transcription-quota";
 import { releaseStaged, reserveStaged, sweepStaged } from "./staging-quota";
 import { randomUUID } from "node:crypto";
@@ -56,9 +56,6 @@ import type { Identity } from "./types";
 export const TRANSCRIBE_CHUNK_BYTES = 5 * 1024 * 1024;
 export const TRANSCRIBE_MAX_SECONDS = 2 * 60 * 60;
 export const transcribeMaxBytes = () => Math.max(1, Number(process.env.WHISPER_MAX_MB) || 200) * 1024 * 1024;
-// The recorders' bit rate (32 kbit/s): the guess of a length the file does
-// not tell, for the reservation only.
-const ESTIMATE_BYTES_PER_SECOND = 4000;
 const MAX_TEXT = 400_000;
 const MAX_SEGMENTS = 20_000;
 
@@ -378,7 +375,9 @@ export type TranscribeOptions = {
   language?: string;
   // Whose minutes it counts against (lib/transcription-quota.ts); none: not counted.
   user?: QuotaUser;
-  // How long the browser says the recording is (when the container does not tell).
+  // How long the browser says the recording is (when the container does not
+  // tell): only what is booked when the service does not say how long it
+  // was – never what is reserved or checked before (#817).
   durationHint?: number;
   // Seconds at the start of this audio that were already counted (the
   // overlap of a meeting's live windows).
@@ -436,7 +435,9 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
   }
   const provider = whisperProvider();
   const bytes = await audioBytes(audio);
-  const known = audioDuration(bytes, audio.type);
+  // The length from the file's header – when its bytes fit it
+  // (lib/audio-split.ts plausibleAudioDuration).
+  const known = plausibleAudioDuration(bytes, audio.type);
   // Parts under the service's upload limit (before anything is reserved).
   const limit = whisperUploadMaxBytes();
   let parts: AudioPart[];
@@ -448,12 +449,17 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
   }
   // The person's minutes: reserved by the audio's length before the
   // request, settled with the real length after it, released on failure.
+  // A length the file does not tell is not taken from the request either
+  // (the browser's `seconds` is whatever the client sends): the most the
+  // bytes can hold is reserved and checked against the longest recording –
+  // a person with a limit cannot send more audio than is left of it.
   const charged = Math.max(0, options.chargedUntil ?? 0);
-  const estimate = known ?? (options.durationHint && options.durationHint > 0 ? options.durationHint : Math.min(TRANSCRIBE_MAX_SECONDS, bytes.length / ESTIMATE_BYTES_PER_SECOND));
+  const bound = audioLengthBound(bytes.length, TRANSCRIBE_MAX_SECONDS);
+  const estimate = known ?? bound;
   let reservation: TranscriptionReservation | null = null;
   if (options.user) {
-    if (options.checkLength !== false && known !== null) await assertRecordingLength(options.user, known);
-    reservation = await reserveTranscription(options.user, Math.max(0, estimate - charged), parts.reduce((sum, p) => sum + transcribeTimeoutMs(p.blob.size), 0) + 10 * 60_000);
+    if (options.checkLength !== false) await assertRecordingLength(options.user, estimate, known === null);
+    reservation = await reserveTranscription(options.user, Math.max(0, estimate - charged), parts.reduce((sum, p) => sum + transcribeTimeoutMs(p.blob.size), 0) + 10 * 60_000, Date.now(), known === null);
   }
   try {
     const done: { transcript: Transcript; start: number }[] = [];
@@ -463,7 +469,10 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
     }
     const result = joinTranscripts(done);
     if (reservation) {
-      const heard = result.duration ?? known ?? result.segments.at(-1)?.end ?? estimate;
+      // The service's length; without it the browser's (at most the
+      // reserved bound) for a file that does not tell.
+      const hint = options.durationHint && options.durationHint > 0 ? Math.min(options.durationHint, bound) : null;
+      const heard = result.duration ?? known ?? result.segments.at(-1)?.end ?? hint ?? estimate;
       await settleTranscription(reservation, Math.max(0, heard - charged));
     }
     return result;

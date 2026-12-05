@@ -228,6 +228,31 @@ export function audioDuration(bytes: Uint8Array, type = ""): number | null {
   }
 }
 
+// The lengths above come from the file's own header – which whoever made
+// the file writes. For the minutes reserved before a request (#817) they
+// count only when the bytes fit them: a recording never has more bytes per
+// second than its format allows (MP3 at most 320 kbit/s, Opus and Vorbis
+// about 510 kbit/s; M4A may carry lossless ALAC, WAV up to 192 kHz, 32 bit,
+// stereo). A header that claims less time than the bytes need is no length.
+const MAX_BYTES_PER_SECOND: Record<AudioFormat, number> = {
+  webm: 200_000,
+  ogg: 200_000,
+  wav: 1_536_000,
+  mp4: 400_000,
+  mp3: 40_000,
+  other: 0,
+};
+export function plausibleAudioDuration(bytes: Uint8Array, type = ""): number | null {
+  const duration = audioDuration(bytes, type);
+  if (duration === null) return null;
+  return duration * MAX_BYTES_PER_SECOND[audioFormat(bytes, type)] >= bytes.length ? duration : null;
+}
+// The longest a recording of `size` bytes is taken to be when its length is
+// not known: at 8 kbit/s, the low end of speech codecs (AMR, Opus and AAC
+// for voice) – whatever the file claims or the browser says.
+export const MIN_BYTES_PER_SECOND = 1000;
+export const audioLengthBound = (size: number, max: number) => Math.min(max, Math.ceil(size / MIN_BYTES_PER_SECOND));
+
 export class AudioSplitError extends Error {}
 
 // Parts of at most `maxBytes` each (one part when the recording fits).

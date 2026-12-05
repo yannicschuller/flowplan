@@ -253,6 +253,73 @@ test("transcribe() counts the service's length against the person and refuses be
   delete process.env.WHISPER_URL;
 });
 
+// ---- A length the file does not tell ----
+
+// A FLAC file (audio-split.ts reads no length from it) of `bytes` bytes.
+const flac = (bytes: number) => new Blob([new Uint8Array(Buffer.concat([Buffer.from("fLaC"), Buffer.alloc(bytes - 4, 1)]))], { type: "audio/flac" });
+
+test("a length the file does not tell is not taken from the client: the most its bytes can hold is reserved and checked", async () => {
+  process.env.WHISPER_URL = base;
+  process.env.TRANSCRIBE_DEFAULT_MINUTES = "10";
+  try {
+    answer = () => ({ text: "Lang.", duration: 3600, segments: [] });
+    // An hour of audio, said to be a second long, five times at once: each
+    // is reserved as long as its bytes can hold (a 1 MB FLAC: 1000 s at
+    // 8 kbit/s, more than the 600 s left) – refused before the service.
+    const user = await person();
+    const before = seen.length;
+    const results = await Promise.allSettled([1, 2, 3, 4, 5].map((i) => transcribe(flac(1_000_000), `${i}.flac`, { user, durationHint: 1 })));
+    assert.deepEqual(results.map((r) => (r.status === "rejected" ? (r.reason as { status?: number }).status : "ok")), [429, 429, 429, 429, 429]);
+    assert.equal(seen.length, before, "nothing reached the transcription service");
+    assert.match((results[0] as PromiseRejectedResult).reason.message, /^Die Länge dieser Aufnahme lässt sich nicht aus der Datei bestimmen; sie könnte bis zu 17 Minuten lang sein, dir bleiben noch 10 von 10 Minuten/);
+    assert.deepEqual(await quota.usedTranscriptionSeconds(user.id), { settled: 0, reserved: 0, used: 0 });
+    // Smaller files at once: together never more than is left (200 s each, 600 s left).
+    answer = () => ({ text: "Kurz.", duration: 150, segments: [] });
+    const parallel = await Promise.allSettled([1, 2, 3, 4, 5].map((i) => transcribe(flac(200_000), `${i}.flac`, { user, durationHint: 1 })));
+    assert.equal(parallel.filter((r) => r.status === "fulfilled").length, 3);
+    assert.ok(parallel.every((r) => r.status === "fulfilled" || (r.reason as { status?: number }).status === 429));
+    assert.equal(seen.length, before + 3);
+    // Settled with the service's length.
+    assert.deepEqual(await quota.usedTranscriptionSeconds(user.id), { settled: 450, reserved: 0, used: 450 });
+    // The longest recording applies to that bound too (413, before the service).
+    const short = await person();
+    await limits.setUserLimits(short.id, { recordingMaxMinutes: 1 });
+    await assert.rejects(
+      () => transcribe(flac(100_000), "long.flac", { user: short, durationHint: 1 }),
+      (e: Error & { status?: number }) => e.status === 413 && /könnte länger sein als die erlaubten 1 Minuten je Aufnahme/.test(e.message),
+    );
+    assert.equal(seen.length, before + 3);
+    // An honest short file still passes; without the service's length the
+    // browser's counts, at most the bound.
+    const honest = await person();
+    answer = () => ({ text: "Hallo." });
+    await transcribe(flac(30_000), "short.flac", { user: honest, durationHint: 12 });
+    assert.equal((await quota.usedTranscriptionSeconds(honest.id)).settled, 12);
+    await transcribe(flac(30_000), "short.flac", { user: honest, durationHint: 5000 });
+    assert.equal((await quota.usedTranscriptionSeconds(honest.id)).settled, 42, "the hint is capped by the bound (30 s)");
+    // Recordings whose length the file tells are unchanged.
+    answer = () => ({ text: "Eins.", duration: 20, segments: [] });
+    await transcribe(new Blob([wav(20)], { type: "audio/wav" }), "a.wav", { user: honest, durationHint: 1 });
+    assert.equal((await quota.usedTranscriptionSeconds(honest.id)).settled, 62);
+  } finally {
+    delete process.env.TRANSCRIBE_DEFAULT_MINUTES;
+    delete process.env.WHISPER_URL;
+  }
+});
+
+test("a header that claims less time than its bytes need is no length", async () => {
+  const { plausibleAudioDuration, audioLengthBound } = await import("../lib/audio-split");
+  const honest = wav(10);
+  assert.equal(plausibleAudioDuration(honest, "audio/wav"), 10);
+  // The same samples, the header's byte rate raised: "a hundredth of a second".
+  const lying = new Uint8Array(honest);
+  new DataView(lying.buffer).setUint32(28, 32_000_000, true);
+  assert.ok(audioDuration(lying, "audio/wav")! < 0.02);
+  assert.equal(plausibleAudioDuration(lying, "audio/wav"), null);
+  assert.equal(audioLengthBound(1_000_000, 7200), 1000);
+  assert.equal(audioLengthBound(100_000_000, 7200), 7200);
+});
+
 // ---- The queue ----
 
 test("WHISPER_CONCURRENCY: at most N requests at a time, the others wait", async () => {
