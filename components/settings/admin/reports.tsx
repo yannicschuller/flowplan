@@ -124,6 +124,7 @@ function ReportList() {
         "What visitors reported through “Report content” under published and shared pages and public forms. Open ones first – the oldest on top.",
       )}
     >
+      <div className="content-report-body">
       <div className="content-report-filters">
         <label>
           {t("Status", "Status")}
@@ -187,6 +188,7 @@ function ReportList() {
           )}
         </>
       )}
+      </div>
     </SettingGroup>
   );
 }

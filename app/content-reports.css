@@ -87,24 +87,52 @@
 }
 
 /* Administration → Meldungen */
+.content-report-body {
+  padding: 0 22px 20px;
+}
 .content-report-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 14px;
+  gap: 12px 14px;
   align-items: end;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .content-report-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 0;
   font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.content-report-filters label:nth-child(1) {
+  flex: 0 1 170px;
+}
+.content-report-filters label:nth-child(2) {
+  flex: 0 1 240px;
+}
+.content-report-filters select,
+.content-report-filters input {
+  width: 100%;
 }
 .content-report-search {
-  flex: 1 1 220px;
+  flex: 1 1 240px;
 }
+/* The magnifier sits inside the field, not in front of it. */
 .content-report-search-field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  position: relative;
+  display: block;
+}
+.content-report-search-field > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--secondary);
+  pointer-events: none;
+}
+.content-report-search-field input {
+  padding-left: 34px;
 }
 .content-report-list {
   display: grid;
