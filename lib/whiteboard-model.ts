@@ -223,6 +223,33 @@ export const safeImageSource = (src?: string) =>
   (/^\/api\/files\/[\w-]+$/.test(src) ||
     /^\/api\/share\/[\w-]+\/files\/[\w-]+$/.test(src) ||
     /^https:\/\//i.test(src));
+// The pictures of link cards and table previews (#455): `image` and `icon`
+// of `preview` and of each of `links`. `map` gives what to keep instead
+// (undefined: the picture is dropped). Shared and published boards serve
+// and rewrite exactly these besides `src` (lib/publication.ts, #898).
+const PICTURE_KEYS = ["image", "icon"] as const;
+export function mapPreviewPictures(preview: unknown, map: (value: string) => string | undefined): unknown {
+  if (!preview || typeof preview !== "object" || Array.isArray(preview)) return preview;
+  const out = { ...(preview as Record<string, unknown>) };
+  for (const key of PICTURE_KEYS) {
+    if (out[key] === undefined) continue;
+    const kept = typeof out[key] === "string" ? map(out[key] as string) : undefined;
+    if (kept) out[key] = kept;
+    else delete out[key];
+  }
+  return out;
+}
+export function mapLinkPictures(links: unknown, map: (value: string) => string | undefined): unknown {
+  if (!links || typeof links !== "object" || Array.isArray(links)) return links;
+  return Object.fromEntries(Object.entries(links as Record<string, unknown>).map(([url, preview]) => [url, mapPreviewPictures(preview, map)]));
+}
+export function previewPictures(item: { preview?: unknown; links?: unknown }): string[] {
+  const out: string[] = [];
+  const take = (value: string) => (out.push(value), value);
+  mapPreviewPictures(item.preview, take);
+  mapLinkPictures(item.links, take);
+  return out;
+}
 export function itemText(item: Partial<WhiteboardItem>) {
   return [
     typeof item.text === "string" ? plainText(item.text) : item.text,

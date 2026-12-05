@@ -1,0 +1,43 @@
+// The HTML of a document on a shared or published page – the page itself,
+// a record's page and each entry of a database's Feed view (#899) – through
+// one pipeline: published links and files, linked databases, block
+// extensions the owners allow on published pages, short links on a custom
+// domain, and pictures of handwriting.
+import { cleanHtml } from "./document-server";
+import { withInkPictures } from "./ink-export";
+import { publishedHtml } from "./publication";
+import { withPublicEmbeds } from "./public-embeds";
+import type { Page } from "./types";
+
+// Blocks of block extensions their owners did not allow on published pages
+// keep only their text.
+export function withPublicPlugins(value: string, shown: Set<string>) {
+  if (!value.includes("data-plugin")) return value;
+  return cleanHtml(value, (tagName, attribs) => {
+    if (!attribs["data-plugin"] || shown.has(attribs["data-plugin"])) return { tagName, attribs };
+    const attrs = { ...attribs };
+    for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data"]) delete attrs[key];
+    return { tagName, attribs: attrs };
+  });
+}
+// Links inside the documents use the short addresses on a custom domain.
+export function shortShareLinks(value: string, token: string, customHost: boolean) {
+  return customHost ? value.replaceAll(`"/share/${token}/`, '"/').replaceAll(`"/share/${token}"`, '"/"') : value;
+}
+
+export async function publicDocumentHtml(
+  html: string,
+  options: {
+    token: string;
+    pages: Page[];
+    page: Page;
+    // The record whose content this is (its page, or an entry of a feed).
+    row?: string;
+    plugins: Set<string>;
+    customHost: boolean;
+  },
+) {
+  const { token, pages, page, row } = options;
+  const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined);
+  return await withInkPictures(shortShareLinks(withPublicPlugins(embedded, options.plugins), token, options.customHost), page, row ? { row } : {});
+}

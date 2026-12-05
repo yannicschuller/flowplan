@@ -26,6 +26,7 @@ import { CAPTION_KINDS, captionCounter, captionText, type CaptionKind } from "./
 import { collectExportContent, withExportLookups, documentNode, imageExtension, type ExportFile } from "./export-content";
 import type { Identity } from "./types";
 import { citeScope } from "./meeting-core";
+import { formatTimestamp } from "./transcript";
 import { exportImageSource } from "./image-view";
 
 export type DocxSection = {
@@ -586,6 +587,30 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
       case "toggle":
         paragraph(run({ text: String(node.attrs.title || "Details"), props: { b: true } }), paragraphProps(null, block));
         return children(node, block);
+      // The meeting block (#199, #900): title, its parts with their labels
+      // and the transcript's passages, as in the other exports.
+      case "meeting":
+        paragraph(run({ text: String(node.attrs.title || ct("Besprechung", "Meeting")), props: { b: true } }), paragraphProps(null, block));
+        return children(node, block);
+      case "meetingSummary":
+      case "meetingAgenda":
+      case "meetingTranscript": {
+        if (!node.textContent.trim()) return;
+        const label =
+          node.type.name === "meetingSummary" ? ct("Zusammenfassung", "Summary") : node.type.name === "meetingAgenda" ? ct("Notizen", "Notes") : ct("Transkript", "Transcript");
+        paragraph(run({ text: label, props: { b: true } }), paragraphProps(null, block));
+        return children(node, block);
+      }
+      case "meetingSegment": {
+        const speaker = String(node.attrs.speaker || "");
+        return paragraph(
+          run({ text: formatTimestamp(Number(node.attrs.start) || 0), props: { rStyle: "CodeChar" } }) +
+            (speaker ? run({ text: ` ${speaker}:`, props: { b: true } }) : "") +
+            run({ text: " " }) +
+            inline(node, block),
+          paragraphProps(null, block),
+        );
+      }
       case "columns":
         return columns(node, block);
       // Tabs (#272): each tab's title as a heading, its content below.
@@ -759,7 +784,7 @@ async function docxHere(user: Identity, options: { pageId: string; rowId?: strin
     creator: user.name,
     sections: [{ title: page.title, html: page.html, svg: page.svg, cover: page.cover, ink: (attrs) => content.ink(page.page.id, attrs), captionNumbers: !!page.page.caption_numbers }],
     file: content.file,
-    url: (raw) => exportUrl(raw, content.readable, content.pageUrl),
+    url: (raw) => exportUrl(raw, content.readable, content.pageUrl, content.fileInfo),
     whiteboard: (pageId) => {
       const board = content.readable(pageId);
       return board && board.kind === "whiteboard" ? { title: board.title, url: content.pageUrl(board.id) } : null;

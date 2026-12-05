@@ -212,6 +212,34 @@
       "issues": [
         903
       ]
+    },
+    {
+      "de": "Word-Export: Links auf hochgeladene Dateien – etwa PDFs, Anhänge, Audio und Video – bleiben anklickbar, wenn du die Datei lesen darfst, statt als „(nicht verfügbar)“ zu erscheinen.",
+      "en": "Word export: links to uploaded files – such as PDFs, attachments, audio and video – stay clickable when you may read the file, instead of showing “(not available)”.",
+      "issues": [
+        901
+      ]
+    },
+    {
+      "de": "Word-Export: Besprechungsblöcke behalten ihren Titel, die Überschriften Zusammenfassung, Notizen und Transkript sowie den ganzen Text des Transkripts mit Zeit und sprechender Person.",
+      "en": "Word export: meeting blocks keep their title, the Summary, Notes and Transcript headings and the whole transcript text with its times and speakers.",
+      "issues": [
+        900
+      ]
+    },
+    {
+      "de": "Geteilte und veröffentlichte Whiteboards: Vorschaubilder und Website-Symbole von Linkkarten und Links in Tabellen werden angezeigt, statt nicht zu laden.",
+      "en": "Shared and published whiteboards: thumbnails and site icons of link cards and of links in tables show up instead of failing to load.",
+      "issues": [
+        898
+      ]
+    },
+    {
+      "de": "Geteilte und veröffentlichte Datenbanken, Ansicht „Feed“: Einträge zeigen Handschrift, Erweiterungsblöcke, Vorschauen und kurze Links wie auf der Seite des Eintrags; nicht freigegebene Erweiterungen behalten nur ihren Text.",
+      "en": "Shared and published databases, “Feed” view: entries show handwriting, extension blocks, previews and short links as on the record's own page; extensions not allowed on published pages keep only their text.",
+      "issues": [
+        899
+      ]
     }
   ]
 }

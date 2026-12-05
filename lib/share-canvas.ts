@@ -35,7 +35,7 @@ import { liveKey, loadLive, saveLive } from "./shared-live";
 import { limitLiveChanges, limitShareRequests } from "./shared-content";
 import { GUEST_LIVE_MB, takeAnonymousBudget } from "./anonymous-budget";
 import { boardChanged, missingFor, whiteboardData, whiteboardItems, whiteboardSummary } from "./whiteboard";
-import { sharedArray, whiteboardItemTypes } from "./whiteboard-model";
+import { mapLinkPictures as mapLinks, mapPreviewPictures as mapPictures, previewPictures, sharedArray, whiteboardItemTypes } from "./whiteboard-model";
 import { ITEM_ID, parseElementLink, safeHref } from "./whiteboard-links";
 import { parseTimeline } from "./whiteboard-diagram-model";
 import { moveCursor, watchBoard } from "./whiteboard-presence";
@@ -120,36 +120,6 @@ type BoardContext = {
   // Files the board shows (src/url) and whether the link may serve them.
   files: Map<string, boolean>;
 };
-// The pictures of link cards and table previews (#455): files of the board
-// in `image` and `icon` of `preview` and of each of `links`. `map` gives
-// what to keep instead (undefined: the picture is dropped).
-const PICTURE_KEYS = ["image", "icon"];
-function mapPictures(preview: unknown, map: (value: string) => string | undefined): unknown {
-  if (!preview || typeof preview !== "object" || Array.isArray(preview)) return preview;
-  const out = { ...(preview as Props) };
-  for (const key of PICTURE_KEYS) {
-    if (out[key] === undefined) continue;
-    const kept = typeof out[key] === "string" ? map(out[key] as string) : undefined;
-    if (kept) out[key] = kept;
-    else delete out[key];
-  }
-  return out;
-}
-function mapLinks(links: unknown, map: (value: string) => string | undefined): unknown {
-  if (!links || typeof links !== "object" || Array.isArray(links)) return links;
-  return Object.fromEntries(Object.entries(links as Props).map(([url, preview]) => [url, mapPictures(preview, map)]));
-}
-function previewPictures(raw: Props): string[] {
-  const out: string[] = [];
-  const take = (preview: unknown) =>
-    mapPictures(preview, (value) => {
-      out.push(value);
-      return value;
-    });
-  take(raw.preview);
-  if (raw.links && typeof raw.links === "object") for (const preview of Object.values(raw.links as Props)) take(preview);
-  return out;
-}
 async function boardContext(token: string, page: Page, shared: Set<string>, items: Map<string, Props>): Promise<BoardContext> {
   const files = new Map<string, boolean>();
   for (const raw of items.values())
