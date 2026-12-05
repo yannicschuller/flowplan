@@ -19,6 +19,7 @@ import {
   filePageUploads,
   sendFilePage,
   type CreatedFilePage,
+  type CreatedRecord,
   type FilePagePlace,
   type FilePageUpload,
   type FilePageUploader,
@@ -48,8 +49,12 @@ export function useFilePageUploads({
   onCreated,
   onOpen,
   onSheets,
+  onRecords,
 }: {
   onCreated: (page: CreatedFilePage) => void;
+  // Files dropped on a database view (#905): the records a queue made, once
+  // it is through (the workspace offers to undo them together).
+  onRecords?: (records: CreatedRecord[]) => void;
   onOpen: (pageId: string) => void;
   // Picked for a database ("Neue Seite", kind "Datenbank", #779): the
   // .csv, .xlsx and .numbers files, which become databases instead of pages.
@@ -59,6 +64,9 @@ export function useFilePageUploads({
   const [items, setItems] = useState<FilePageUpload[]>([]);
   const created = useRef(onCreated);
   created.current = onCreated;
+  const recordsMade = useRef(onRecords);
+  recordsMade.current = onRecords;
+  const reported = useRef(new Set<number>());
   const texts = useRef(t);
   texts.current = t;
   const uploader = useMemo<FilePageUploader>(
@@ -69,9 +77,12 @@ export function useFilePageUploads({
         onChange: setItems,
         onCreated: (page) => created.current(page),
         onIdle: (done) => {
-          const made = done.filter((i) => i.state === "done").length;
+          const made = done.filter((i) => i.state === "done" && !i.record).length;
           const tr = texts.current;
           setNote(made === 1 ? tr("1 Seite aus einer Datei angelegt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien angelegt`, `${made} pages created from files`) : "");
+          const records = done.filter((i) => i.state === "done" && i.record && !reported.current.has(i.key));
+          for (const i of records) reported.current.add(i.key);
+          if (records.length) recordsMade.current?.(records.map((i) => i.record!));
         },
       }),
     [],
@@ -116,6 +127,8 @@ export function useFilePageUploads({
   const of = (loaded: number, total: number) => t(`${sizeText(loaded)} von ${sizeText(total)}`, `${sizeText(loaded)} of ${sizeText(total)}`);
   const percent = (share: number) => new Intl.NumberFormat(LOCALE_TAG, { style: "percent", maximumFractionDigits: 0 }).format(share);
   const done = items.filter((i) => i.state === "done").length;
+  // Records only (#905): their own words.
+  const asRecords = items.length > 0 && items.every((i) => i.place.record);
   const active = items.filter((i) => i.state === "waiting" || i.state === "uploading").length;
   const panel = (
     <>
@@ -141,12 +154,19 @@ export function useFilePageUploads({
         {note}
       </p>
       {items.length > 0 && (
-        <section className="file-page-uploads" aria-label={t("Dateien als Seiten hochladen", "Uploading files as pages")}>
+        <section
+          className="file-page-uploads"
+          aria-label={asRecords ? t("Dateien als Einträge hochladen", "Uploading files as records") : t("Dateien als Seiten hochladen", "Uploading files as pages")}
+        >
           <header className="file-page-uploads-head">
             <strong>
               {active
                 ? t(`Hochladen … ${done} von ${items.length}`, `Uploading … ${done} of ${items.length}`)
-                : done === 1
+                : asRecords
+                  ? done === 1
+                    ? t("1 Eintrag angelegt", "1 record created")
+                    : t(`${done} Einträge angelegt`, `${done} records created`)
+                  : done === 1
                   ? t("1 Seite angelegt", "1 page created")
                   : t(`${done} Seiten angelegt`, `${done} pages created`)}
             </strong>
@@ -183,7 +203,9 @@ export function useFilePageUploads({
                       : item.state === "uploading"
                         ? `${percent(share)} · ${of(item.loaded, item.size)}`
                         : item.state === "done"
-                          ? t("Seite angelegt", "Page created")
+                          ? item.record
+                            ? t("Eintrag angelegt", "Record created")
+                            : t("Seite angelegt", "Page created")
                           : item.state === "cancelled"
                             ? t("Abgebrochen", "Cancelled")
                             : ""}

@@ -255,9 +255,9 @@ test("a page moves into a database with its content, links and comments", async 
   assert.equal(plan.grants, 1);
   assert.equal(plan.comments, 1);
   assert.ok(plan.databases.some((d) => d.id === notes));
-  // Viewers cannot move it; databases are not documents.
+  // Viewers cannot move it; a database cannot go into a database.
   await assert.rejects(async () => await act(ben, { action: "page.toRecord", pageId: other, databaseId: notes }));
-  await assert.rejects(async () => await act(anna, { action: "page.toRecord", pageId: notes, databaseId: areas }), /Dokumentseiten/);
+  await assert.rejects(async () => await act(anna, { action: "page.toRecord", pageId: notes, databaseId: areas }), /Datenbank lässt sich nicht/);
 
   const moved = await act(anna, { action: "page.toRecord", pageId: guide, databaseId: notes });
   const rid = String(moved.rowId);

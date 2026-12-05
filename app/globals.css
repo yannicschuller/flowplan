@@ -45633,6 +45633,42 @@ td > span > .required-missing:only-child {
   outline-offset: -2px;
   background: var(--blue-light);
 }
+/* A page from the sidebar or files from the computer over a database view
+   (#905): the whole view is the target, with a line saying what happens. */
+.database.database-drop {
+  position: relative;
+  outline: 2px dashed var(--blue);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+.database-drop-hint {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 5;
+  max-width: calc(100% - 16px);
+  padding: 6px 12px;
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  background: var(--blue-light);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+/* Where a dropped or moved file cannot go: no Files property (#905). */
+.file-field-missing {
+  margin: 4px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--block-orange);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.file-field-missing p {
+  margin: 0 0 8px;
+}
 .nav-section.space-file-drop {
   outline: 2px dashed var(--blue);
   outline-offset: -2px;

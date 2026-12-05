@@ -6,9 +6,13 @@
 // progress and a cancel button (as in documents, #561); a refused file
 // does not stop the next. Kept apart from React (components/
 // file-page-uploads.tsx shows it) so the tests can drive it.
+// Files dropped on a database view (#905) go the same queue as records:
+// a place with `record` (POST /api/upload, purpose "record").
 import { isCancelled, sendWithProgress, type Progress } from "./upload-progress";
 
-export type FilePagePlace = { spaceId: string; parentId: string | null };
+export type RecordPlace = { databaseId: string; fileField?: string; createFileField?: boolean };
+export type FilePagePlace = { spaceId: string; parentId: string | null; record?: RecordPlace };
+export type CreatedRecord = { pageId: string; rowId: string; fileField: string };
 export type CreatedFilePage = { id: string; title: string; spaceId: string; parentId: string | null };
 export type FilePageUpload = {
   key: number;
@@ -18,16 +22,25 @@ export type FilePageUpload = {
   state: "waiting" | "uploading" | "done" | "failed" | "cancelled";
   error?: string;
   page?: CreatedFilePage;
+  record?: CreatedRecord;
   place: FilePagePlace;
 };
 
-type Answer = { page?: CreatedFilePage };
+type Answer = { page?: CreatedFilePage; record?: CreatedRecord };
 export type Sender = (form: FormData, options: { size: number; onProgress: (progress: Progress) => void }) => { done: Promise<Answer>; cancel(): void };
 
 // The form of one file: where the page goes before the file, so a place
 // that refuses does so before the file is sent.
 export function filePageForm(file: File, place: FilePagePlace) {
   const form = new FormData();
+  if (place.record) {
+    form.set("purpose", "record");
+    form.set("pageId", place.record.databaseId);
+    if (place.record.fileField) form.set("fileField", place.record.fileField);
+    if (place.record.createFileField) form.set("createFileField", "1");
+    form.set("file", file);
+    return form;
+  }
   form.set("purpose", "page");
   form.set("spaceId", place.spaceId);
   if (place.parentId) form.set("parentId", place.parentId);
@@ -72,7 +85,7 @@ export function filePageUploads(options: {
           });
           current = { key, cancel: request.cancel };
           const answer = await request.done;
-          const done = { state: "done" as const, loaded: file.size, size: file.size, page: answer.page };
+          const done = { state: "done" as const, loaded: file.size, size: file.size, page: answer.page, record: answer.record };
           patch(key, done);
           if (answer.page) options.onCreated?.(answer.page, items.find((i) => i.key === key)!);
         } catch (error) {

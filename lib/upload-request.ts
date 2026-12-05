@@ -3,7 +3,9 @@
 // and the upload in parts (POST /api/uploads/{id}/complete,
 // lib/chunked-upload.ts, #862), so both answer alike. The fields are the
 // form's: pageId (or purpose "page" with spaceId and parentId), purpose
-// (cover, comment, e2ee, page), rowId, fileId.
+// (cover, comment, e2ee, page, record), rowId, fileId; with purpose
+// "record" (files dropped on a database view, #905) also fileField and
+// createFileField.
 import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "./auth";
@@ -11,6 +13,7 @@ import { claimFileId } from "./client-ids";
 import { id } from "./db";
 import { isEncryptedPage } from "./e2ee-server";
 import { createFilePage, filePagePlace } from "./file-pages";
+import { createFileRecord, fileFieldChoiceOf, resolveFileField } from "./file-records";
 import { placeholderForUpload, storePlaceholder } from "./image-placeholders";
 import { enforceQuota } from "./instance-ops";
 import { requireUnlocked } from "./journal-extras";
@@ -50,6 +53,17 @@ export async function uploadTarget(user: Identity, fields: UploadFields) {
   return { p, encrypted };
 }
 
+// A record for the file (#905): the database, its Files property (chosen,
+// the only one, or a new one) – checked before the file is read.
+async function recordTarget(user: Identity, fields: UploadFields) {
+  const { p, encrypted } = await uploadTarget(user, fields);
+  if (p.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
+  if (encrypted) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
+  const choice = fileFieldChoiceOf((name) => fields.get(name));
+  await resolveFileField(user, p, choice, true);
+  return { p, choice };
+}
+
 // A new page for the file (#569, lib/file-pages.ts): where it goes, a
 // space and maybe a page in it.
 export const uploadFilePlace = async (user: Identity, fields: UploadFields) =>
@@ -60,6 +74,8 @@ export const uploadFilePlace = async (user: Identity, fields: UploadFields) =>
 export async function checkUploadFields(user: Identity, fields: UploadFields) {
   if (fields.get("purpose") === "page") {
     if (fields.has("spaceId")) await uploadFilePlace(user, fields);
+  } else if (fields.get("purpose") === "record") {
+    if (fields.has("pageId")) await recordTarget(user, fields);
   } else if (fields.has("pageId")) await uploadTarget(user, fields);
 }
 
@@ -74,6 +90,9 @@ export async function checkUploadStart(user: Identity, fields: UploadFields, fil
   if (fields.get("purpose") === "page") {
     const place = await uploadFilePlace(user, fields);
     await enforceQuota(place.workspaceId, file.size);
+  } else if (fields.get("purpose") === "record") {
+    const { p } = await recordTarget(user, fields);
+    await enforceQuota(p.workspace_id, file.size);
   } else {
     const { p } = await uploadTarget(user, fields);
     await enforceQuota(p.workspace_id, file.size);
@@ -106,6 +125,26 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
       ...(placeholder ? { placeholder } : {}),
       page: { id: page.pageId, title: page.title, spaceId: place.spaceId, parentId: place.parentId },
     };
+  }
+  if (fields.get("purpose") === "record") {
+    const { p, choice } = await recordTarget(user, fields);
+    if (!file) throw new HttpError(400, "Datei fehlt.");
+    if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
+    await enforceQuota(p.workspace_id, file.size);
+    await enforceUserStorage(user, file.size);
+    const fid = id();
+    const mime = uploadMime(file.type, file.name, file.head);
+    if (await stripLocationFile(file.path, mime)) file.size = statSync(file.path).size;
+    const name = sanitizeFileName(file.name);
+    // File and record in one transaction: a refused record leaves no file.
+    let made = { rowId: "", fileField: "" };
+    await storeUploadFile(
+      user,
+      { workspace_id: p.workspace_id, create: async () => ((made = await createFileRecord(user, p, { id: fid, name }, choice)), p.id) },
+      { id: fid, name, mime, size: file.size, path: file.path },
+    );
+    const placeholder = await placeholderForUpload(fid, mime, p.id, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
+    return { id: fid, url: `/api/files/${fid}`, name, mime, ...(placeholder ? { placeholder } : {}), record: { pageId: p.id, rowId: made.rowId, fileField: made.fileField } };
   }
   const { p, encrypted } = await uploadTarget(user, fields);
   const pageId = p.id;

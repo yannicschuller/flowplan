@@ -308,7 +308,7 @@ import { PageGraph } from "./page-graph";
 import { QuickCapture } from "./quick-capture";
 import { printPage } from "./print-page";
 import { PrintDialogHost, requestPrint } from "./print-dialog";
-import { PageToRecord } from "./page-to-record";
+import { DroppedFilesToRecords, PageToRecord, type FileFieldOptions } from "./page-to-record";
 import {
   databaseChoicePayload,
   rememberDatabaseKind,
@@ -321,6 +321,7 @@ import { NewPageDialog } from "./new-page-dialog";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
+import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import {
   FollowButton,
   ReadersButton,
@@ -675,7 +676,9 @@ export default function WorkspaceApp({
     [capture, setCapture] = useState(false),
     // Raised to open the start page's editor (command palette).
     [customizeHome, setCustomizeHome] = useState(0),
-    [toRecord, setToRecord] = useState(false),
+    // "In Datenbank verschieben …" for a page, with a database chosen when
+    // the page was dropped onto one (#905).
+    [toRecord, setToRecord] = useState<{ pageId: string; databaseId?: string } | null>(null),
     [tasksToDatabase, setTasksToDatabase] = useState(false),
     [parent, setParent] = useState<string | null>(null),
     [parentRow, setParentRow] = useState<string | null>(null),
@@ -3208,7 +3211,43 @@ export default function WorkspaceApp({
     onCreated: filePagesCreated,
     onOpen: (id) => void openPage(id),
     onSheets: (files, place) => setSheetDatabases({ files, place }),
+    // Files dropped on a database (#905): the view shows the new records;
+    // "Rückgängig" moves them all to the trash again.
+    onRecords: (records) => {
+      void refresh().catch(() => {});
+      const byDatabase = new Map<string, string[]>();
+      for (const r of records) byDatabase.set(r.pageId, [...(byDatabase.get(r.pageId) || []), r.rowId]);
+      showUndo(
+        records.length === 1 ? t("1 Eintrag aus einer Datei angelegt.", "1 record created from a file.") : t(`${records.length} Einträge aus Dateien angelegt.`, `${records.length} records created from files.`),
+        async () => {
+          for (const [db, rows] of byDatabase)
+            for (let i = 0; i < rows.length; i += ROWS_BULK_MAX)
+              await act({ action: "rows.bulk", pageId: db, operation: "delete", rows: rows.slice(i, i + ROWS_BULK_MAX).map((id) => ({ id, version: 1 })) });
+          void refresh().catch(() => {});
+        },
+      );
+    },
   });
+  // Files dropped on a database view (#905): straight into its one Files
+  // property, else after asking which one (or to add one).
+  const [filesDrop, setFilesDrop] = useState<{ files: File[]; databaseId: string; spaceId: string; title: string; options: FileFieldOptions } | null>(null);
+  const dropFilesOnDatabase = (dropped: Dropped, database: Page) => {
+    if (!dropped.length || needsConnection()) return;
+    void resolveDropped(dropped).then(async ({ files, errors }) => {
+      for (const error of errors) reportError(error);
+      if (!files.length) return;
+      let options: FileFieldOptions;
+      try {
+        options = await api<FileFieldOptions>(`/api/pages/${database.id}/file-fields`);
+      } catch (error) {
+        notifyError(error);
+        return;
+      }
+      const place = { spaceId: database.space_id, parentId: null };
+      if (options.fileFields.length === 1) filePages.upload(files, { ...place, record: { databaseId: database.id, fileField: options.fileFields[0].id } });
+      else setFilesDrop({ files, databaseId: database.id, spaceId: database.space_id, title: database.title, options });
+    });
+  };
   const [sheetDatabases, setSheetDatabases] = useState<{ files: File[]; place: FilePagePlace } | null>(null);
   // Where files from the computer are being dragged: "s:<space>" or "p:<page>".
   const [fileDrop, setFileDrop] = useState<string | null>(null);
@@ -3938,7 +3977,10 @@ export default function WorkspaceApp({
       const source = e.dataTransfer.getData("application/x-flowplan-page");
       if (source && source !== p.id) {
         const placement = treeDrops.get()?.placement;
-        moveInTree(source, p.id, placement === "before" || placement === "after" ? placement : "inside");
+        // Into a database (#905): the page becomes a record, after asking.
+        if (p.kind === "database" && placement !== "before" && placement !== "after" && activePages.find((x) => x.id === source)?.kind !== "database")
+          setToRecord({ pageId: source, databaseId: p.id });
+        else moveInTree(source, p.id, placement === "before" || placement === "after" ? placement : "inside");
       }
       setTreeDrop(null);
     },
@@ -6121,10 +6163,10 @@ export default function WorkspaceApp({
                           {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
                         </PageMenu.Item>
                       )}
-                      {data.page.kind === "document" && !data.encrypted && (
+                      {data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
-                          onSelect={() => setToRecord(true)}
+                          onSelect={() => setToRecord({ pageId: data.page.id })}
                         >
                           <Table />
                           {t("In Datenbank verschieben …", "Move into database …")}
@@ -6594,6 +6636,8 @@ export default function WorkspaceApp({
                         mutate={mutate}
                         onError={notifyError}
                         onRecordView={setRecordView}
+                        onPageDrop={phone ? undefined : (source) => setToRecord({ pageId: source, databaseId: data.page.id })}
+                        onFilesDrop={phone ? undefined : (dropped) => dropFilesOnDatabase(dropped, data.page)}
                       />
                     </>
                   ) : data.locked ? (
@@ -7522,16 +7566,30 @@ export default function WorkspaceApp({
           }
         }}
       />
-      {toRecord && pageId && (
+      {toRecord && (
         <PageToRecord
-          pageId={pageId}
-          onClose={() => setToRecord(false)}
+          pageId={toRecord.pageId}
+          databaseId={toRecord.databaseId}
+          onClose={() => setToRecord(null)}
           onError={notifyError}
           onMoved={(db, rowId) => {
-            setToRecord(false);
+            setToRecord(null);
             notify(t("Als Eintrag in die Datenbank verschoben.", "Moved into the database as a record."));
             void refresh().catch(() => {});
+            window.dispatchEvent(new Event("flowplan:pages-changed"));
             location.hash = pageLocationHash({ pageId: db, rowId });
+          }}
+        />
+      )}
+      {filesDrop && (
+        <DroppedFilesToRecords
+          count={filesDrop.files.length}
+          database={filesDrop.title}
+          options={filesDrop.options}
+          onClose={() => setFilesDrop(null)}
+          onConfirm={(choice) => {
+            filePages.upload(filesDrop.files, { spaceId: filesDrop.spaceId, parentId: null, record: { databaseId: filesDrop.databaseId, ...choice } });
+            setFilesDrop(null);
           }}
         />
       )}
