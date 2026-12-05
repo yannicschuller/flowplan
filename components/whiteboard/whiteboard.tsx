@@ -125,6 +125,7 @@ import {
   emptyTable,
   sharedArray,
   sharedMap,
+  textEditable,
 } from "@/lib/whiteboard-model";
 import { compressImage } from "@/lib/image-compress";
 import { DURATION, interpolateCamera, tween } from "@/lib/motion";
@@ -2529,12 +2530,7 @@ export default function Whiteboard({
       setCommentOpen(item.id);
       return;
     }
-    if (
-      item &&
-      !item.locked &&
-      !item.covered &&
-      ["sticky", "text", "shape", "frame", "connector"].includes(item.type)
-    ) {
+    if (textEditable(item)) {
       setSelection(new Set([item.id]));
       editRef.current = item.id;
       setEditing(item.id);
@@ -2685,8 +2681,9 @@ export default function Whiteboard({
       // Racks, devices and cables: their details instead of a text (#90).
       const chosen = byId.get([...selection][0]);
       if (chosen && (chosen.type === "rack" || chosen.type === "device" || isCable(chosen))) return openRackDetails();
-      if (!byId.get([...selection][0])?.covered)
-        setEditing([...selection][0]);
+      // Locked elements and those without a text of their own stay closed,
+      // as on a double click (#891).
+      if (textEditable(chosen)) setEditing(chosen.id);
       return;
     }
     // Devices in racks move by whole units (#90).

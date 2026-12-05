@@ -239,6 +239,11 @@ export function itemText(item: Partial<WhiteboardItem>) {
     .join(" ")
     .trim();
 }
+// Whether an element's text opens for editing (double click, Enter): not
+// locked, not covered and of a kind with a text of its own (#891).
+const TEXT_EDIT_TYPES: readonly WhiteboardItemType[] = ["sticky", "text", "shape", "frame", "connector"];
+export const textEditable = <T extends Pick<WhiteboardItem, "type" | "locked" | "covered">>(item: T | null | undefined): item is T =>
+  !!item &&!item.locked && !item.covered && TEXT_EDIT_TYPES.includes(item.type);
 export const emptyTable = (rows = 3, cols = 3) =>
   Array.from({ length: rows }, () => Array.from({ length: cols }, () => ""));
 // Connector ends attached to an item follow its centre, clipped to its edge.
