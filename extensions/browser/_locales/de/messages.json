@@ -18,7 +18,7 @@
   "savePage": { "message": "Ganze Seite" },
   "saveSelection": { "message": "Auswahl" },
   "saveBookmark": { "message": "Nur Lesezeichen" },
-  "highlightHint": { "message": "Markierungen: Text auswählen, dann Rechtsklick → „In Flowplan markieren“ (oder Alt+Umschalt+H). Sie landen als Zitat im Ziel." },
+  "highlightHint": { "message": "Markierungen: Text auswählen, dann Rechtsklick → „In Flowplan markieren“ (oder Alt+Umschalt+H). Sie landen als Zitat im Ziel, mit den Tags oben. Rechtsklick woanders auf der Seite → „Seite in Flowplan speichern“ speichert die ganze Seite dorthin." },
   "newPageIn": { "message": "Neue Seite in $SPACE$", "placeholders": { "space": { "content": "$1" } } },
   "spacesGroup": { "message": "$WORKSPACE$ – Bereiche", "placeholders": { "workspace": { "content": "$1" } } },
   "pagesGroup": { "message": "$WORKSPACE$ – Seiten und Datenbanken", "placeholders": { "workspace": { "content": "$1" } } },
@@ -33,5 +33,13 @@
   "errorNoTarget": { "message": "Bitte zuerst ein Ziel wählen." },
   "errorNoSelection": { "message": "Es ist nichts ausgewählt." },
   "errorPermission": { "message": "Der Zugriff auf die Instanz wurde nicht erlaubt." },
-  "errorNoTargets": { "message": "Du kannst in dieser Instanz nirgends speichern." }
+  "errorNoTargets": { "message": "Du kannst in dieser Instanz nirgends speichern." },
+  "menuSavePage": { "message": "Seite in Flowplan speichern" },
+  "highlighted": { "message": "Markiert." },
+  "alreadyHighlighted": { "message": "Schon markiert – diese Stelle steht schon auf der Seite." },
+  "savedShortened": { "message": "Gespeichert, aber gekürzt: Die Seite ist länger, als Flowplan speichert (500.000 Zeichen). Der Link zum Original steht oben." },
+  "close": { "message": "Schließen" },
+  "errorNoTargetMenu": { "message": "Wähle zuerst, wohin gespeichert wird: Klick auf das Flowplan-Symbol in der Symbolleiste (oder im Erweiterungsmenü)." },
+  "errorNotConnectedMenu": { "message": "Noch nicht mit Flowplan verbunden: Klick auf das Flowplan-Symbol in der Symbolleiste (oder im Erweiterungsmenü), um dich zu verbinden." },
+  "errorSignInAgain": { "message": "Klick auf das Flowplan-Symbol, um dich neu anzumelden." }
 }

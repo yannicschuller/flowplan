@@ -6,7 +6,7 @@ import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
 import { z } from "zod";
 import { HttpError, refuseWhileReadOnly } from "@/lib/auth";
-import { clipperCors, clipperTargets, clipperUser, saveClip } from "@/lib/clipper";
+import { clipInputError, clipperCors, clipperTargets, clipperUser, saveClip } from "@/lib/clipper";
 import { localeOfRequest, withRequestLocale } from "@/lib/content-locale";
 import { localizedMessage } from "@/lib/i18n-errors";
 import { withIdempotency } from "@/lib/idempotency";
@@ -23,7 +23,8 @@ function answer(req: Request, status: number, body: unknown) {
   });
 }
 function failure(req: Request, e: unknown) {
-  if (e instanceof z.ZodError) return answer(req, 400, { error: localizedMessage("Ungültige Eingabe.", localeOfRequest(req)) });
+  // Which field and why, not only "Ungültige Eingabe." (#913).
+  if (e instanceof z.ZodError) e = clipInputError(e);
   if (!(e instanceof HttpError)) console.error(e);
   const message = e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.";
   return answer(req, e instanceof HttpError ? e.status : serverError(e), { error: localizedMessage(message, localeOfRequest(req)) });
@@ -51,7 +52,7 @@ export const POST = withRequestLocale(
       const user = await clipperUser(req.headers);
       // Not while the instance moves (lib/instance-read-only.ts).
       await refuseWhileReadOnly(req);
-      const text = await readTextLimited(req, MAX_BODY);
+      const text = await readTextLimited(req, MAX_BODY, "Die Seite ist zu groß zum Speichern (höchstens 3 MB).");
       return answer(req, 200, await saveClip(user, JSON.parse(text)));
     } catch (e) {
       return failure(req, e instanceof SyntaxError ? new HttpError(400, "Ungültige Eingabe.") : e);

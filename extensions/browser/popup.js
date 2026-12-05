@@ -1,8 +1,9 @@
 // Flowplan web clipper – the popup: connecting (instance address and API
 // token; access to that one origin is requested only then), the target
-// picker (remembered), tags and the three ways to save.
+// picker and the tags (both remembered: the context menu and the shortcut
+// use them too) and the three ways to save.
 /* global FlowplanApi */
-const { ext, msg, connection, normalizeInstance, request, collect, save } = FlowplanApi;
+const { ext, msg, connection, normalizeInstance, request, collect, save, parseTags, savedText } = FlowplanApi;
 const $ = (id) => document.getElementById(id);
 const status = (text, link) => {
   const el = $("status");
@@ -71,10 +72,13 @@ async function showClip() {
   const { target } = await ext.storage.local.get("target");
   const remembered = target && [...targets].find(([, t]) => (target.pageId ? t.pageId === target.pageId : t.spaceId === target.spaceId));
   if (remembered) select.value = remembered[0];
+  const { tags = "" } = await ext.storage.local.get("tags");
+  $("tags").value = tags;
   await ext.storage.local.set({ target: targets.get(select.value) });
 }
 
 $("target").addEventListener("change", () => void ext.storage.local.set({ target: targets.get($("target").value) }));
+$("tags").addEventListener("input", () => void ext.storage.local.set({ tags: $("tags").value }));
 
 $("setup").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -104,7 +108,7 @@ $("open-instance").addEventListener("click", () => {
 
 $("disconnect").addEventListener("click", async () => {
   const conn = await connection();
-  await ext.storage.local.remove(["token", "target", "highlightPages"]);
+  await ext.storage.local.remove(["token", "target", "tags", "highlightPages"]);
   if (conn) await ext.permissions.remove({ origins: [`${conn.instance}/*`] }).catch(() => {});
   showSetup(conn && conn.instance);
 });
@@ -119,13 +123,10 @@ for (const button of document.querySelectorAll("[data-mode]"))
       const tab = await activeTab();
       const data = await collect(tab, mode);
       if (mode === "selection" && !data.html && !data.text) throw new Error(msg("errorNoSelection"));
-      const tags = $("tags")
-        .value.split(",")
-        .map((t) => t.trim().replace(/^#/, ""))
-        .filter(Boolean)
-        .slice(0, 20);
+      await ext.storage.local.set({ tags: $("tags").value });
+      const tags = parseTags($("tags").value);
       const result = await save(mode, data, targets.get($("target").value), { title: $("title").value.trim(), tags });
-      status(msg("saved"), result.url);
+      status(savedText(mode, result), result.url);
     } catch (error) {
       status(error.message);
     } finally {

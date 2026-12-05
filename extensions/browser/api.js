@@ -64,6 +64,101 @@
     throw new Error(msg("errorUnreadable"));
   }
 
+  // The target and the tags chosen last in the popup: the context menu and
+  // the keyboard shortcut save with them too (#913).
+  async function choice() {
+    const { target = null, tags = "" } = await ext.storage.local.get(["target", "tags"]);
+    return { target, tags: parseTags(tags) };
+  }
+  function parseTags(value) {
+    return String(value || "")
+      .split(",")
+      .map((t) => t.trim().replace(/^#/, ""))
+      .filter(Boolean)
+      .slice(0, 20);
+  }
+
+  // What a save means for the person: highlighted, already highlighted,
+  // saved or saved shortened (#913).
+  function savedText(mode, result) {
+    if (result && result.duplicate) return msg("alreadyHighlighted");
+    if (result && result.truncated) return msg("savedShortened");
+    return msg(mode === "highlight" ? "highlighted" : "saved");
+  }
+
+  // A short message in the page itself (#913): the toolbar icon – and so
+  // its badge – may be hidden (not pinned, Vivaldi's panels …). Injected
+  // only now, through activeTab, as a self-contained function (no remote
+  // code); a closed shadow root keeps the page's styles and scripts out,
+  // the address of the instance included. Hides itself after a few seconds.
+  function pageToast(text, kind, linkText, link, closeText) {
+    const TAG = "flowplan-clipper-toast";
+    for (const old of document.querySelectorAll(TAG)) old.remove();
+    const host = document.createElement(TAG);
+    const shadow = host.attachShadow({ mode: "closed" });
+    const css = `:host{all:initial;position:fixed;z-index:2147483647;top:16px;right:16px;max-width:min(380px,calc(100vw - 32px))}
+.toast{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;border-left:4px solid #2f855a;background:#fff;color:#1f2328;
+font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.toast.error{border-left-color:#c53030}.text{flex:1;min-width:0}strong{display:block;font-weight:600}
+a{color:#3b5bdb;text-decoration:underline;margin-top:4px;display:inline-block}
+button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;color:#646b73}button:focus-visible{outline:2px solid #3b5bdb}
+@media (prefers-color-scheme:dark){.toast{background:#1c1d20;color:#e8e9eb}a{color:#7b93f0}button{color:#a0a5ab}}`;
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      shadow.adoptedStyleSheets = [sheet];
+    } catch {
+      const style = document.createElement("style");
+      style.textContent = css;
+      shadow.append(style);
+    }
+    const box = document.createElement("div");
+    box.className = kind === "error" ? "toast error" : "toast";
+    box.setAttribute("role", kind === "error" ? "alert" : "status");
+    const body = document.createElement("div");
+    body.className = "text";
+    const title = document.createElement("strong");
+    title.textContent = "Flowplan";
+    const message = document.createElement("div");
+    message.textContent = text;
+    body.append(title, message);
+    if (link) {
+      const a = document.createElement("a");
+      a.href = link;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = linkText;
+      body.append(a);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "×";
+    close.setAttribute("aria-label", closeText);
+    close.addEventListener("click", () => host.remove());
+    box.append(body, close);
+    shadow.append(box);
+    (document.body || document.documentElement).append(host);
+    const wait = kind === "error" ? 9000 : 4500;
+    let timer = setTimeout(() => host.remove(), wait);
+    box.addEventListener("mouseenter", () => clearTimeout(timer));
+    box.addEventListener("mouseleave", () => (timer = setTimeout(() => host.remove(), wait)));
+  }
+  // Shows it in the tab; false where the browser keeps extensions out
+  // (its own pages, the web stores).
+  async function toast(tab, text, kind = "ok", link = "") {
+    if (!tab || tab.id === undefined) return false;
+    try {
+      await ext.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: pageToast,
+        args: [String(text || ""), kind, msg("openSaved"), link || "", msg("close")],
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // Highlights from a page saved into a space go to one page per source.
   async function highlightPage(url) {
     const { highlightPages = {} } = await ext.storage.local.get("highlightPages");
@@ -89,12 +184,13 @@
       mode,
       target: chosen,
       url: data.url,
-      title: extra.title || data.title || "",
-      description: data.description || "",
-      favicon: data.favicon || "",
+      // Within the limits of every server version (#913).
+      title: String(extra.title || data.title || "").slice(0, 300),
+      description: String(data.description || "").slice(0, 2000),
+      favicon: String(data.favicon || "").length <= 2000 ? data.favicon || "" : "",
       html: data.html || "",
-      text: data.text || "",
-      tags: extra.tags || [],
+      text: String(data.text || "").slice(0, 20000),
+      tags: (extra.tags || []).map((t) => String(t).slice(0, 60)),
     };
     let result;
     try {
@@ -109,5 +205,5 @@
     return result;
   }
 
-  root.FlowplanApi = { ext, msg, connection, normalizeInstance, request, collect, save };
+  root.FlowplanApi = { ext, msg, connection, normalizeInstance, request, collect, save, choice, parseTags, savedText, toast, pageToast };
 })(globalThis);

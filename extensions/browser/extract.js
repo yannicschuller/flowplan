@@ -128,7 +128,10 @@
     // The heading that repeats the title is left out.
     const first = container.querySelector("h1");
     if (first && textOf(first).toLowerCase() === info.title.toLowerCase()) first.remove();
-    return { ...info, html: container.innerHTML.trim(), text: textOf(container) };
+    // At most what the server reads (lib/clipper.ts): the text is only a
+    // fallback, and a long article's full text made Flowplan 0.13.1 refuse
+    // the whole clip as "Invalid input" (#913).
+    return { ...info, html: container.innerHTML.trim().slice(0, 2000000), text: textOf(container).slice(0, 20000) };
   }
 
   // Links and images relative to the page become absolute; lazy images get

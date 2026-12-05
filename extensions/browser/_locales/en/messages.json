@@ -18,7 +18,7 @@
   "savePage": { "message": "Whole page" },
   "saveSelection": { "message": "Selection" },
   "saveBookmark": { "message": "Bookmark only" },
-  "highlightHint": { "message": "Highlights: select text, then right-click → “Highlight in Flowplan” (or Alt+Shift+H). They are added as quotes to the target." },
+  "highlightHint": { "message": "Highlights: select text, then right-click → “Highlight in Flowplan” (or Alt+Shift+H). They are added as quotes to the target, with the tags above. Right-click elsewhere on a page → “Save page to Flowplan” saves the whole page there." },
   "newPageIn": { "message": "New page in $SPACE$", "placeholders": { "space": { "content": "$1" } } },
   "spacesGroup": { "message": "$WORKSPACE$ – spaces", "placeholders": { "workspace": { "content": "$1" } } },
   "pagesGroup": { "message": "$WORKSPACE$ – pages and databases", "placeholders": { "workspace": { "content": "$1" } } },
@@ -33,5 +33,13 @@
   "errorNoTarget": { "message": "Choose where to save first." },
   "errorNoSelection": { "message": "Nothing is selected." },
   "errorPermission": { "message": "Access to the instance was not granted." },
-  "errorNoTargets": { "message": "You cannot save anywhere in this instance." }
+  "errorNoTargets": { "message": "You cannot save anywhere in this instance." },
+  "menuSavePage": { "message": "Save page to Flowplan" },
+  "highlighted": { "message": "Highlighted." },
+  "alreadyHighlighted": { "message": "Already highlighted – this passage is on the page already." },
+  "savedShortened": { "message": "Saved, but shortened: the page is longer than Flowplan keeps (500,000 characters). The link to the original is at the top." },
+  "close": { "message": "Close" },
+  "errorNoTargetMenu": { "message": "Choose where to save first: click the Flowplan icon in the toolbar (or in the extensions menu)." },
+  "errorNotConnectedMenu": { "message": "Not connected to Flowplan yet: click the Flowplan icon in the toolbar (or in the extensions menu) to connect." },
+  "errorSignInAgain": { "message": "Click the Flowplan icon to sign in again." }
 }

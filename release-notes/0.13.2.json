@@ -317,6 +317,20 @@
       "issues": [
         911
       ]
+    },
+    {
+      "de": "Browser-Erweiterung: Lange Artikel wie große Wikipedia-Seiten lassen sich jetzt als ganze Seite speichern, statt mit „Ungültige Eingabe.“ zu scheitern; ab 500.000 Zeichen wird mit Hinweis gekürzt. Abgelehnte Clips nennen den Grund.",
+      "en": "Browser extension: long articles such as large Wikipedia pages can now be saved as a whole page instead of failing with “Invalid input.”; beyond 500,000 characters they are shortened, with a note. Refused clips name the reason.",
+      "issues": [
+        913
+      ]
+    },
+    {
+      "de": "Browser-Erweiterung: Speichern und Markieren zeigen eine Meldung direkt auf der Seite, auch Fehler. Dieselbe Stelle wird nicht zweimal markiert, Markierungen bekommen die Tags aus dem Popup, und ein Rechtsklick auf die Seite bietet „Seite in Flowplan speichern“.",
+      "en": "Browser extension: saving and highlighting show a message right on the page, errors too. The same passage is not highlighted twice, highlights get the tags from the popup, and right-clicking the page offers “Save page to Flowplan”.",
+      "issues": [
+        913
+      ]
     }
   ]
 }

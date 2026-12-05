@@ -1813,7 +1813,10 @@ const exact: Record<string, string> = {
   "Bitte melde dich mit einem API-Token an.": "Please sign in with an API token.",
   "Das API-Token ist ungültig oder abgelaufen.": "The API token is invalid or has expired.",
   "In diese Seite kann nicht gespeichert werden.": "You cannot save to this page.",
-  "Der Ausschnitt ist zu groß.": "The clip is too large.",
+  "Die Adresse der Seite ist zu lang (höchstens 2000 Zeichen).": "The page's address is too long (at most 2000 characters).",
+  "Nur Webseiten (http:// oder https://) lassen sich speichern.": "Only web pages (http:// or https://) can be saved.",
+  "Das Ziel ist ungültig. Wähle im Popup der Erweiterung neu, wohin gespeichert wird.": "The target is invalid. Choose again in the extension's popup where to save.",
+  "Die Seite ist zu groß zum Speichern (höchstens 3 MB).": "The page is too large to save (at most 3 MB).",
   "Kein Text markiert.": "No text highlighted.",
   "Kein Inhalt zum Speichern.": "Nothing to save.",
   // Workshop facilitation on whiteboards (lib/whiteboard-facilitation.ts).
@@ -1878,6 +1881,9 @@ const exact: Record<string, string> = {
   "Nicht erreichbar": "Not reachable",
 };
 const patterns: [RegExp, string][] = [
+  // Browser extension: a refused field of a clip (#913, lib/clipper.ts).
+  [/^Das Feld „(.+)“ ist zu groß\.$/, "The field “$1” is too large."],
+  [/^Das Feld „(.+)“ ist ungültig\.$/, "The field “$1” is invalid."],
   // Database properties through MCP (#912, lib/mcp-properties.ts).
   [/^Die Eigenschaft „(.+)“ gibt es in dieser Datenbank nicht\. Vorhanden: (.*)\.$/s, "The property “$1” does not exist in this database. Its properties: $2."],
   [/^Die Eigenschaft „(.+)“ gibt es in der verknüpften Datenbank nicht\.$/, "The property “$1” does not exist in the linked database."],
