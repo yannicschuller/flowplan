@@ -13,6 +13,11 @@
 //   changed (the versions of lib/cache-versions.ts moved) – ask for the
 //   bootstrap again;
 // - "notifications": this person's notifications changed;
+// - "profile": this person's own settings changed (#945: their look, the
+//   features they hide, shortcuts, notification channels, …) – in another
+//   tab or app of theirs; the tab asks for the bootstrap again, so it does
+//   not keep (and write back) what it loaded before. Only to that person's
+//   tabs, and it says nothing but that;
 // - "pages": ids of pages whose content changed (records, comments, …),
 //   only those this person may read – nobody learns the id of a page they
 //   cannot see. The tab refetches its open page when it is among them.
@@ -40,15 +45,15 @@ import { pageRole } from "./permissions";
 import { withReadMemo } from "./read-memo";
 import type { Identity, Page } from "./types";
 
-export type LivePart = "tree" | "notifications" | "pages" | "maintenance";
+export type LivePart = "tree" | "notifications" | "profile" | "pages" | "maintenance";
 export type LiveSignal = { type: "changed"; parts: LivePart[]; pages?: string[] };
 
 type Listener = { user: Identity; workspaceId: string; send: (event: string) => void };
 // What changed since the last delivery: workspaces whose tree changed ("*":
-// all), people whose notifications changed, changed pages, the instance's
-// notices.
-type Changes = { trees: Set<string>; people: Set<string>; pages: Set<string>; notices: boolean };
-type BusMessage = { trees: string[]; people: string[]; pages: string[]; versions?: Record<string, string>; notices?: boolean };
+// all), people whose notifications changed, people whose own settings
+// changed, changed pages, the instance's notices.
+type Changes = { trees: Set<string>; people: Set<string>; profiles: Set<string>; pages: Set<string>; notices: boolean };
+type BusMessage = { trees: string[]; people: string[]; profiles?: string[]; pages: string[]; versions?: Record<string, string>; notices?: boolean };
 
 const TICK_MS = 250;
 const hub = globalThis as unknown as {
@@ -66,7 +71,7 @@ const hub = globalThis as unknown as {
     bus: boolean;
   };
 };
-const empty = (): Changes => ({ trees: new Set(), people: new Set(), pages: new Set(), notices: false });
+const empty = (): Changes => ({ trees: new Set(), people: new Set(), profiles: new Set(), pages: new Set(), notices: false });
 const state = (hub.flowplanWorkspaceLive ??= {
   listeners: new Set(),
   local: empty(),
@@ -105,6 +110,14 @@ export function notificationsChanged(userIds: Iterable<string | null | undefined
   ensureTimer();
 }
 
+// The own settings of these people changed (#945, lib/api.ts
+// changesOwnSettings): their tabs and apps load the bootstrap again.
+export function profileChanged(userIds: Iterable<string | null | undefined>) {
+  if (!needed()) return;
+  for (const id of userIds) if (id) state.local.profiles.add(id);
+  ensureTimer();
+}
+
 // Something the sidebar of every member shows changed without moving a
 // version (the workspace as a library, #564): their tabs ask for the
 // bootstrap again.
@@ -128,6 +141,7 @@ export function instanceNoticesChanged() {
 function received(message: BusMessage) {
   for (const w of message.trees ?? []) state.remote.trees.add(w);
   for (const u of message.people ?? []) state.remote.people.add(u);
+  for (const u of message.profiles ?? []) state.remote.profiles.add(u);
   for (const p of message.pages ?? []) state.remote.pages.add(p);
   if (message.notices === true) state.remote.notices = true;
   // The versions the other instance saw: the next comparison here does not
@@ -183,10 +197,11 @@ async function round() {
     }
     const remote = state.remote;
     state.remote = empty();
-    if (hasPeers() && (local.trees.size || local.people.size || local.pages.size || versions || local.notices))
+    if (hasPeers() && (local.trees.size || local.people.size || local.profiles.size || local.pages.size || versions || local.notices))
       publish("workspace", {
         trees: [...local.trees],
         people: [...local.people],
+        ...(local.profiles.size ? { profiles: [...local.profiles] } : {}),
         pages: [...local.pages],
         versions,
         ...(local.notices ? { notices: true } : {}),
@@ -194,10 +209,11 @@ async function round() {
     const merged: Changes = {
       trees: new Set([...local.trees, ...remote.trees]),
       people: new Set([...local.people, ...remote.people]),
+      profiles: new Set([...local.profiles, ...remote.profiles]),
       pages: new Set([...local.pages, ...remote.pages]),
       notices: local.notices || remote.notices,
     };
-    if (merged.trees.size || merged.people.size || merged.pages.size || merged.notices) await deliver(merged);
+    if (merged.trees.size || merged.people.size || merged.profiles.size || merged.pages.size || merged.notices) await deliver(merged);
   } catch (error) {
     console.error("Workspace live signal failed", error);
   } finally {
@@ -221,6 +237,7 @@ async function deliver(changes: Changes) {
     const parts: LivePart[] = [];
     if (changes.trees.has("*") || changes.trees.has(listener.workspaceId)) parts.push("tree");
     if (changes.people.has(listener.user.id)) parts.push("notifications");
+    if (changes.profiles.has(listener.user.id)) parts.push("profile");
     const mine = pages.filter((p) => p.workspace_id === listener.workspaceId);
     const readable = mine.length ? await readablePages(listener.user, mine) : [];
     if (readable.length) parts.push("pages");

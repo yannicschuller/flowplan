@@ -71,9 +71,9 @@ test("each person saves the choice; it is validated and delivered with the boots
 test("the browser store: a save shows at once, goes back when it fails, and wins over an older bootstrap", async () => {
   client.setHiddenSidebarToolsFromServer([]);
   let release!: () => void;
-  const saved: string[][] = [];
-  const done = client.saveHiddenSidebarTools(["graph"], async (hidden) => {
-    saved.push(hidden);
+  const saved: unknown[] = [];
+  const done = client.saveHiddenSidebarTools(["graph"], async (delta) => {
+    saved.push(delta);
     await new Promise<void>((resolve) => (release = resolve));
   });
   assert.deepEqual(client.hiddenSidebarTools(), ["graph"]);
@@ -82,7 +82,7 @@ test("the browser store: a save shows at once, goes back when it fails, and wins
   await new Promise((resolve) => setTimeout(resolve, 0));
   release();
   await done;
-  assert.deepEqual(saved, [["graph"]]);
+  assert.deepEqual(saved, [{ hide: ["graph"], show: [] }], "only what changed (#945)");
   await assert.rejects(
     client.saveHiddenSidebarTools(["graph", "tags"], async () => {
       throw new Error("offline");

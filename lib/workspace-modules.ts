@@ -24,8 +24,9 @@
 // Every change is in the activity log (workspace.modules: "off: …; on: …").
 import { z } from "zod";
 import { HttpError } from "./auth";
-import { audit, one, run } from "./db";
-import { hiddenModulesOf, type FeatureModule } from "./feature-modules";
+import { audit, one, run, sql } from "./db";
+import { FEATURE_MODULES, hiddenModulesOf, type FeatureModule } from "./feature-modules";
+import { applyListDelta } from "./list-delta";
 import { hiddenModulesSchema } from "./feature-modules-schema";
 import { withDependents } from "./feature-blocks";
 import { modulesOff, modulesOffChange, moduleOffError } from "./instance-modules";
@@ -124,12 +125,21 @@ export async function refuseWorkspaceOffCommand(action: string, b: Record<string
 
 // workspace.modules: the owners' list. Off takes along what needs it (so
 // the stored list says what is off); every change in the activity log.
-export const workspaceModulesInput = z.object({ workspaceId: z.uuid(), off: hiddenModulesSchema });
+// `off`: the whole list (older clients); `turnOff` / `turnOn`: only what
+// changed (#945), merged into the list as it is stored now – one owner's
+// tab no longer writes back a list another owner or tab changed meanwhile.
+const moduleIds = z.array(z.enum(FEATURE_MODULES)).max(FEATURE_MODULES.length);
+export const workspaceModulesInput = z
+  .object({ workspaceId: z.uuid(), off: hiddenModulesSchema.optional(), turnOff: moduleIds.optional(), turnOn: moduleIds.optional() })
+  .refine((b) => (b.off === undefined) !== (b.turnOff === undefined && b.turnOn === undefined), "Either off or turnOff/turnOn.");
 export async function setWorkspaceModules(user: Identity, input: unknown) {
   const b = workspaceModulesInput.parse(input);
   await requireMember(user, b.workspaceId, "owner");
+  // The workspace's row locked (PostgreSQL): two merges at once do not
+  // both start from the same list.
+  if (!b.off) await one(`SELECT id FROM workspaces WHERE id=?${sql.forUpdate()}`, b.workspaceId);
   const before = await workspaceModulesOff(b.workspaceId);
-  const next = withDependents(b.off);
+  const next = withDependents(b.off ?? applyListDelta(before, { hide: b.turnOff, show: b.turnOn }));
   await run("UPDATE workspaces SET modules_off=?,modules_off_by=? WHERE id=?", next.length ? JSON.stringify(next) : null, user.id, b.workspaceId);
   const change = modulesOffChange(before, next);
   // Besides the command's own entry: what changed (like admin.modulesOff).

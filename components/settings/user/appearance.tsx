@@ -41,6 +41,7 @@ import { quoteShortcut, setQuoteShortcutLocal, useQuoteShortcut } from "@/lib/qu
 import type { FormattingToolbarPref } from "@/lib/toolbar-pref";
 import { formattingToolbar, setFormattingToolbarLocal, useFormattingToolbar } from "@/lib/toolbar-pref-client";
 import { ToolbarLayoutEditor } from "./toolbar-layout-editor";
+import type { ToolbarLayoutAnswer } from "@/lib/toolbar-layout-client";
 import { AppearancePreview } from "../previews";
 import { SidebarToolsSettings } from "./sidebar-tools-settings";
 import type { MotionPref } from "@/lib/motion-pref";
@@ -64,6 +65,7 @@ import { PERSONAL_FONTS, personalFontOf } from "@/lib/personal-font";
 import { DEFAULT_FONTS, SYSTEM_FONT, bundledFont, bundledFontFaces, customFontId, fontStack } from "@/lib/theme-fonts";
 import type { Bootstrap } from "@/lib/types";
 import type { LookChoice, PersonalLook } from "@/lib/workspace-theme";
+import { pendingPatch, type PendingPatch } from "@/lib/pending-patch";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
 
 export default function AppearanceSection() {
@@ -386,7 +388,7 @@ export default function AppearanceSection() {
             ))}
           </div>
         </SettingRow>
-        <LookChoiceRows boot={boot} status={lookStatus} save={(b) => void runLook(async () => await mutate(b))} />
+        <LookChoiceRows boot={boot} status={lookStatus} save={(b) => runLook(async () => await mutate(b))} />
         <SettingRow
           anchor="font"
           label={t("Schriftart", "Font")}
@@ -617,7 +619,10 @@ export default function AppearanceSection() {
             ))}
           </div>
         </SettingRow>
-        <ToolbarLayoutEditor save={(toolbarLayout) => mutate({ action: "profile.toolbarLayout", toolbarLayout })} />
+        <ToolbarLayoutEditor
+          save={(toolbarLayout, base) => mutate({ action: "profile.toolbarLayout", toolbarLayout, base })}
+          reload={async () => (await mutate({ action: "profile.toolbarLayoutState" })) as ToolbarLayoutAnswer}
+        />
         <SettingRow
           anchor="full-width-pages"
           label={t("Seiten in voller Breite anzeigen", "Show pages at full width")}
@@ -858,19 +863,51 @@ function PersonalFontSelect({ boot, onChange }: { boot: Bootstrap; onChange: (fo
 // "Darstellung in Arbeitsbereichen" (#796, lib/workspace-theme.ts shownLook):
 // the workspace's look, Flowplan's own, or this person's own accent and
 // background – the same pickers as the workspace's look. Each choice is
-// saved at once; the colour picker's drag is saved when it rests.
-function LookChoiceRows({ boot, status, save }: { boot: Bootstrap; status: ReturnType<typeof useSaveState>[0]; save: (b: Record<string, unknown>) => void }) {
+// saved at once; the colour picker's drag is saved when it rests. Only the
+// colour that changed is sent (`patch`, #945): the server merges it into
+// the colours as stored, so an accent changed meanwhile in another tab or
+// app is not put back by changing the background here. What waits is sent
+// when the dialog closes or the page is left, not dropped.
+function LookChoiceRows({ boot, status, save }: { boot: Bootstrap; status: ReturnType<typeof useSaveState>[0]; save: (b: Record<string, unknown>) => Promise<unknown> }) {
   const t = useT();
   const choice: LookChoice = boot.lookChoice ?? (boot.plainLook ? "flowplan" : "workspace");
   const [own, setOwn] = useState<PersonalLook>(boot.personalLook ?? { accent: SWATCHES[0] });
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const saveOwn = (next: PersonalLook, wait = 0) => {
-    setOwn(next);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => save({ action: "profile.personalLook", look: next }), wait);
+  const ownRef = useRef(own);
+  ownRef.current = own;
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  // Saves on their way: a bootstrap loaded meanwhile may be older.
+  const sending = useRef(0);
+  const [patcher] = useState(() => {
+    const p: PendingPatch<Partial<PersonalLook>> = pendingPatch((patch) => {
+      sending.current++;
+      // `look`: the base only while no colours are stored yet.
+      void saveRef.current({ action: "profile.personalLook", patch, look: ownRef.current }).then((result) => {
+        sending.current--;
+        // The colours as merged by the server, unless more changes wait.
+        const saved = (result as { personalLook?: PersonalLook | null } | undefined)?.personalLook;
+        if (saved && !sending.current && !p.waiting()) setOwn(saved);
+      });
+    });
+    return p;
+  });
+  // Colours changed in another tab or app arrive with the bootstrap.
+  useEffect(() => {
+    if (boot.personalLook && !patcher.waiting() && !sending.current) setOwn(boot.personalLook);
+  }, [boot.personalLook, patcher]);
+  useEffect(() => {
+    const leave = () => patcher.flush();
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("pagehide", leave);
+      patcher.flush();
+    };
+  }, [patcher]);
+  const saveOwn = (change: Partial<PersonalLook>, wait = 0) => {
+    setOwn((now) => ({ ...now, ...change }));
+    patcher.change(change, wait);
   };
-  const choose = (next: LookChoice) => (next === "own" ? saveOwn(own) : save({ action: "profile.plainLook", plain: next === "flowplan" }));
+  const choose = (next: LookChoice) => (next === "own" ? saveOwn({}) : void save({ action: "profile.plainLook", plain: next === "flowplan" }));
   const label = t("Darstellung in Arbeitsbereichen", "Look in workspaces");
   return (
     <>
@@ -907,8 +944,8 @@ function LookChoiceRows({ boot, status, save }: { boot: Bootstrap; status: Retur
           wide
         >
           <div className="personal-look">
-            <AccentPicker value={own.accent} background={own.background} onChange={(accent) => accent && saveOwn({ ...own, accent }, 400)} />
-            <BackgroundPicker value={own.background} onChange={(background) => saveOwn({ ...own, background })} />
+            <AccentPicker value={own.accent} background={own.background} onChange={(accent) => accent && saveOwn({ accent }, 400)} />
+            <BackgroundPicker value={own.background} onChange={(background) => saveOwn({ background })} />
           </div>
         </SettingRow>
       )}

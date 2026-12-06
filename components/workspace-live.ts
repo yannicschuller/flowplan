@@ -20,10 +20,10 @@
 // - the activity ping (components/activity-ping.tsx, joinActivity): the tab
 //   holding the stream sends it for the browser, the others tell it over the
 //   channel when they were last used.
-export type LivePart = "tree" | "notifications" | "pages" | "maintenance";
+export type LivePart = "tree" | "notifications" | "profile" | "pages" | "maintenance";
 export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[] };
 export type LiveHandlers = { message: (event: LiveEvent) => void; state: (live: boolean) => void };
-const PARTS: readonly string[] = ["tree", "notifications", "pages", "maintenance"] satisfies LivePart[];
+const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "maintenance"] satisfies LivePart[];
 
 // One tab's last use, as the leading tab hears it (`tab`: a random id per tab).
 export type UseReport = { tab: string; at: number; visible: boolean };

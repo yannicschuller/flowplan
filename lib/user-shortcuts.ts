@@ -2,7 +2,7 @@
 // the actions that differ from the defaults. Sent along with the bootstrap,
 // changed with the command `shortcuts.save`.
 import { z } from "zod";
-import { one, run } from "./db";
+import { one, run, sql } from "./db";
 import { HttpError } from "./auth";
 import { cleanOverrides, MAX_COMBOS, normalizeCombo, SHORTCUT_ACTIONS, type KeymapOverrides } from "./keymap";
 import type { Identity } from "./types";
@@ -17,16 +17,35 @@ export async function userShortcuts(user: Pick<Identity, "id">): Promise<KeymapO
   }
 }
 
-const input = z.object({
-  // The whole set of own shortcuts; {} resets everything to the defaults.
-  bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS)),
-});
+const combos = z.array(z.string().max(40)).max(MAX_COMBOS);
+const input = z
+  .object({
+    // The whole set of own shortcuts; {} resets everything to the defaults.
+    bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), combos).optional(),
+    // Only what changed (#945): per action its combinations, null for its
+    // default – merged into the set as it is stored now, so a tab does not
+    // write back shortcuts another tab or app changed meanwhile.
+    set: z.partialRecord(z.enum(SHORTCUT_ACTIONS), combos.nullable()).optional(),
+  })
+  .refine((b) => (b.bindings === undefined) !== (b.set === undefined), "Either bindings or set.");
 
 export async function saveShortcuts(user: Identity, body: unknown): Promise<{ bindings: KeymapOverrides }> {
   const b = input.parse(body);
-  for (const combos of Object.values(b.bindings))
-    if (combos?.some((c) => !normalizeCombo(c))) throw new HttpError(400, "Ungültige Eingabe.");
-  const bindings = cleanOverrides(b.bindings);
+  for (const list of [...Object.values(b.bindings ?? {}), ...Object.values(b.set ?? {})])
+    if (list?.some((c) => !normalizeCombo(c))) throw new HttpError(400, "Ungültige Eingabe.");
+  let whole: Record<string, unknown> | undefined = b.bindings;
+  if (b.set) {
+    // The person's row locked (PostgreSQL): two merges at once do not both
+    // start from the same set.
+    await one(`SELECT id FROM users WHERE id=?${sql.forUpdate()}`, user.id);
+    const now: Record<string, unknown> = { ...(await userShortcuts(user)) };
+    for (const [action, value] of Object.entries(b.set)) {
+      if (value === null) delete now[action];
+      else if (value) now[action] = value;
+    }
+    whole = now;
+  }
+  const bindings = cleanOverrides(whole);
   if (!Object.keys(bindings).length) await run("DELETE FROM user_shortcuts WHERE user_id=?", user.id);
   else
     await run(

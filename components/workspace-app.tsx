@@ -5099,7 +5099,7 @@ export default function WorkspaceApp({
   // row leaves the hidden ones out; the phone's "Mehr" sheet too, but keeps
   // Settings; the quick search still has them all.
   const saveSidebarTools = (next: ReturnType<typeof hiddenSidebarTools>) =>
-    saveHiddenSidebarTools(next, (hidden) => mutate({ action: "profile.sidebarTools", hidden }));
+    saveHiddenSidebarTools(next, (delta) => mutate({ action: "profile.sidebarTools", ...delta }));
   const hideSidebarTool = (id: string) => {
     if (!isSidebarToolId(id)) return;
     const label = sidebarTools.find((tool) => tool.id === id)?.label ?? id;
@@ -7406,8 +7406,8 @@ export default function WorkspaceApp({
         onClose={() => setShortcuts(false)}
         ai={!!uiAi?.features.write.ok}
         overrides={boot.shortcuts || {}}
-        onSave={async (bindings: KeymapOverrides) => {
-          const result = await api<{ bindings: KeymapOverrides }>("/api/command", { action: "shortcuts.save", bindings });
+        onSave={async (change) => {
+          const result = await api<{ bindings: KeymapOverrides }>("/api/command", { action: "shortcuts.save", ...change });
           setBoot((b) => ({ ...b, shortcuts: result.bindings }));
           setKeymapOverrides(result.bindings);
         }}

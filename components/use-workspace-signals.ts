@@ -1,7 +1,7 @@
 "use client";
 // What the workspace's live signal (components/workspace-live.ts) means for
-// an open tab (#383): the bootstrap again when the tree, the permissions or
-// the notifications changed, the open page again when it changed, both
+// an open tab (#383): the bootstrap again when the tree, the permissions,
+// the notifications or the person's own settings (#945) changed, the open page again when it changed, both
 // after (re)connecting – something may have been missed meanwhile. A tab
 // that is hidden only notes what it missed and fetches it when shown.
 // Returns whether signals arrive (then the timed refresh is a safety net).
@@ -23,7 +23,9 @@ export type Wanted = { boot: boolean; page: boolean };
 // What a message asks this tab to fetch (null: nothing). Exported for tests.
 export function wantedFor(event: LiveEvent, openPageId: string | null): Wanted | null {
   if (event.type === "ready") return { boot: true, page: true };
-  const boot = event.parts.includes("tree") || event.parts.includes("notifications");
+  // "profile" (#945): the person's own settings changed in another tab or
+  // app – the bootstrap carries them.
+  const boot = event.parts.includes("tree") || event.parts.includes("notifications") || event.parts.includes("profile");
   const page = !!openPageId && event.parts.includes("pages") && !!event.pages?.includes(openPageId);
   return boot || page ? { boot, page } : null;
 }

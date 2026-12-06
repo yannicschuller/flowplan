@@ -44,7 +44,7 @@ import {
 } from "@/lib/toolbar-layout";
 import { blockStyleShort } from "@/lib/toolbar-format";
 import { toolbarGroupLabel, toolbarItemLabels, toolbarPresetLabel } from "@/lib/toolbar-layout-labels";
-import { saveToolbarLayout, setToolbarLayoutLocal, toolbarLayout, useToolbarLayoutState } from "@/lib/toolbar-layout-client";
+import { saveToolbarLayout, toolbarLayoutState, useToolbarLayoutState, type ToolbarLayoutAnswer } from "@/lib/toolbar-layout-client";
 import { ALIGN_PREVIEW_ICON, IMAGE_TOOL_ICONS, LIST_PREVIEW_ICON, TOOLBAR_BLOCK_ICONS, TOOLBAR_BUTTON_ICONS } from "../../toolbar-icons";
 import { ToolbarGroupMenu } from "../../format-menus";
 import { safeCollisionPadding } from "../../safe-area";
@@ -58,7 +58,13 @@ const TOGGLES = new Set<string>(["bold", "italic", "underline", "strike", "code"
 
 // The person's own layout: the editor on the client store, saved with
 // profile.toolbarLayout. Reset goes back to the instance's default.
-export function ToolbarLayoutEditor({ save }: { save: (layout: ToolbarLayout | null) => Promise<unknown> }) {
+export function ToolbarLayoutEditor({
+  save,
+  reload,
+}: {
+  save: (layout: ToolbarLayout | null, base: ToolbarLayout) => Promise<unknown>;
+  reload: () => Promise<ToolbarLayoutAnswer>;
+}) {
   const t = useT();
   const { layout, standard, custom } = useToolbarLayoutState();
   const instance = !isDefaultToolbarLayout(standard);
@@ -78,15 +84,15 @@ export function ToolbarLayoutEditor({ save }: { save: (layout: ToolbarLayout | n
           ? t("Die Leiste zeigt wieder den Standard der Instanz.", "The bar shows the instance default again.")
           : t("Die Leiste zeigt wieder die ursprünglichen Schaltflächen in der ursprünglichen Reihenfolge.", "The bar shows the original buttons in the original order again.")
       }
-      commit={async (next, reset) => {
-        const before = toolbarLayout();
-        setToolbarLayoutLocal(next);
-        try {
-          await saveToolbarLayout((now) => save(reset && sameToolbarLayout(now, standard) ? null : now));
-        } catch (e) {
-          setToolbarLayoutLocal(before);
-          throw e;
-        }
+      // With the layout the change was made on (#945): made on an older one
+      // than the server's, it is loaded again and – where the change names
+      // what it changes – made again on it.
+      commit={async (next, reset, redo) => {
+        await saveToolbarLayout(next, {
+          save: (now, base) => save(reset && sameToolbarLayout(now, toolbarLayoutState().standard) ? null : now, base),
+          reload,
+          redo,
+        });
       }}
     />
   );
@@ -112,8 +118,11 @@ export function ToolbarLayoutCustomizer({
   resetTo: ToolbarLayout;
   state: ToolbarLayoutState;
   resetNote: string;
-  // Shows the layout at once and saves it; throws (after undoing) if that fails.
-  commit: (next: ToolbarLayout, reset: boolean) => Promise<void>;
+  // Shows the layout at once and saves it; throws (after undoing) if that
+  // fails. `redo` (#945): the same change made on another layout, for
+  // changes that name what they change – a save refused as made on an
+  // older layout is made again with it on the one loaded anew.
+  commit: (next: ToolbarLayout, reset: boolean, redo?: (fresh: ToolbarLayout, standard: ToolbarLayout) => ToolbarLayout) => Promise<void>;
 }) {
   const t = useT();
   const [status, run] = useSaveState();
@@ -130,9 +139,9 @@ export function ToolbarLayoutCustomizer({
     entry === TOOLBAR_DIVIDER ? t("Trennlinie", "Divider") : isToolbarGroup(entry) ? t(`Gruppe ${groupName(entry)}`, `Group ${groupName(entry)}`) : labels[entry];
 
   // The layout as it then applies (dividers tidied, …), for the messages.
-  const apply = (raw: ToolbarLayout, reset = false) => {
+  const apply = (raw: ToolbarLayout, reset = false, redo?: (fresh: ToolbarLayout, standard: ToolbarLayout) => ToolbarLayout) => {
     const next = toolbarLayoutOf(raw, resetTo);
-    void run(() => commit(next, reset));
+    void run(() => commit(next, reset, redo));
     return next;
   };
   const move = (from: number, to: number) => {
@@ -186,7 +195,8 @@ export function ToolbarLayoutCustomizer({
         type="checkbox"
         checked={!hidden.has(item)}
         onChange={(e) => {
-          apply(setToolbarItemShown(layout, item, e.target.checked));
+          const shown = e.target.checked;
+          apply(setToolbarItemShown(layout, item, shown), false, (fresh) => setToolbarItemShown(fresh, item, shown));
           if (isToolbarBlock(item) && !e.target.checked && order.includes(item))
             setNote(t(`„${labels[item]}“ ist nicht mehr in der Leiste.`, `“${labels[item]}” is no longer in the bar.`));
         }}
@@ -296,7 +306,7 @@ export function ToolbarLayoutCustomizer({
             className="button"
             disabled={state !== "custom"}
             onClick={() => {
-              apply(resetTo, true);
+              apply(resetTo, true, (_fresh, standard) => standard);
               setNote(resetNote);
             }}
           >
@@ -320,7 +330,7 @@ export function ToolbarLayoutCustomizer({
                     aria-label={t(`Gruppe „${name}“ anlegen`, `Create group “${name}”`)}
                     disabled={hasGroupPreset(layout, preset)}
                     onClick={() => {
-                      apply(applyGroupPreset(layout, preset));
+                      apply(applyGroupPreset(layout, preset), false, (fresh) => applyGroupPreset(fresh, preset));
                       setNote(t(`Gruppe „${name}“ angelegt.`, `Group “${name}” created.`));
                     }}
                   >
@@ -465,7 +475,7 @@ export function ToolbarLayoutCustomizer({
                             type="checkbox"
                             checked={false}
                             onChange={() => {
-                              apply(setToolbarItemShown(layout, block, true));
+                              apply(setToolbarItemShown(layout, block, true), false, (fresh) => setToolbarItemShown(fresh, block, true));
                               setNote(t(`„${labels[block]}“ steht jetzt am Ende der Leiste.`, `“${labels[block]}” is now at the end of the bar.`));
                             }}
                           />

@@ -379,6 +379,23 @@ export function cleanOverrides(input: unknown): KeymapOverrides {
   return out;
 }
 
+// What a change of the own shortcuts sends (shortcuts.save, #945): only the
+// actions that changed – their combinations, null for back to the default –
+// merged on the server into the set as stored, so a shortcut changed
+// meanwhile in another tab or app stays. "Alle zurücksetzen" sends the
+// whole (empty) set instead.
+export type ShortcutChange = { bindings: KeymapOverrides } | { set: Partial<Record<ShortcutAction, string[] | null>> };
+export function shortcutChange(before: KeymapOverrides, after: KeymapOverrides): ShortcutChange {
+  const set: Partial<Record<ShortcutAction, string[] | null>> = {};
+  for (const action of SHORTCUT_ACTIONS) {
+    const was = before[action],
+      now = after[action];
+    if (was === undefined ? now === undefined : now !== undefined && was.join("|") === now.join("|")) continue;
+    set[action] = now ?? null;
+  }
+  return { set };
+}
+
 export type Conflict =
   | { combo: string; kind: "action"; with: ShortcutAction }
   | { combo: string; kind: "editor"; with: string }

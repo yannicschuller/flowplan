@@ -6,7 +6,7 @@
 // /api/openapi.json, readable at /api/docs; tests/openapi.test.ts keeps the
 // routes, the command actions and the SDKs in step with it.
 import { WORKSPACE_PLACES } from "./workspace-navigation";
-import { LOOK_CHOICES, personalLookSchema, workspaceThemeSchema } from "./workspace-theme";
+import { LOOK_CHOICES, personalLookPatchSchema, personalLookSchema, workspaceThemeSchema } from "./workspace-theme";
 import { autoLinkRulesSchema } from "./auto-link";
 import { textMenuPrefSchema } from "./text-menu-pref";
 import { printOptionsSchema, printPresetSchema, printPresetsSchema } from "./print-options";
@@ -110,7 +110,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.pageMode", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.pageMode", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -558,8 +558,8 @@ export const commandActions: ActionDoc[] = [
     action: "profile.personalLook",
     summary: "Use your own accent colour and background in every workspace",
     description:
-      "For the caller, in every workspace and on all devices (#796): `look` is an accent colour (`#rrggbb`) and optionally a background tint (`standard`, `neutral`, `cool`, `sepia`); it replaces the workspace's look (accent, background, typefaces, logo colour) for the caller only and makes the bootstrap's `lookChoice` `own`. The accent is fitted for WCAG AA contrast in light and dark like a workspace's; the personal font (`profile.font`) stays. `profile.plainLook` switches to the workspace's or Flowplan's own look and keeps the colours; null forgets them (and goes back to the workspace's look if they were in use). The bootstrap returns them as `personalLook`.",
-    input: z.object({ action: z.literal("profile.personalLook"), look: personalLookSchema.nullable() }),
+      "For the caller, in every workspace and on all devices (#796): `look` is an accent colour (`#rrggbb`) and optionally a background tint (`standard`, `neutral`, `cool`, `sepia`); it replaces the workspace's look (accent, background, typefaces, logo colour) for the caller only and makes the bootstrap's `lookChoice` `own`. The accent is fitted for WCAG AA contrast in light and dark like a workspace's; the personal font (`profile.font`) stays. `profile.plainLook` switches to the workspace's or Flowplan's own look and keeps the colours; null forgets them (and goes back to the workspace's look if they were in use). The bootstrap returns them as `personalLook`. `patch` (instead of or with `look`) changes only the fields it names – `accent` and/or `background` – on the colours as stored now, so a change made meanwhile on another device is kept; while none are stored, `look` is the base (or `patch` must name an accent).",
+    input: z.object({ action: z.literal("profile.personalLook"), look: personalLookSchema.nullable().optional(), patch: personalLookPatchSchema.optional() }),
     result: z.object({ lookChoice: z.enum(LOOK_CHOICES), plainLook: z.boolean(), personalLook: personalLookSchema.nullable() }),
   },
   {
@@ -579,8 +579,13 @@ export const commandActions: ActionDoc[] = [
   {
     action: "profile.sidebarTools",
     summary: "Choose which symbols the sidebar's bottom row shows",
-    description: `For the caller, in every workspace and on all devices (#589): \`hidden\` lists the symbols left out of the row at the bottom of the sidebar (${SIDEBAR_TOOL_IDS.map((id) => "`" + id + "`").join(", ")}); an empty list shows them all. Hidden places stay reachable through the quick search; on phones the "More" sheet leaves them out too but always keeps \`settings\`, and on wider windows a hidden \`settings\` appears in the workspace menu. A workspace that hides Study or Graph for everyone still does. The bootstrap returns it as \`hiddenSidebarTools\`.`,
-    input: z.object({ action: z.literal("profile.sidebarTools"), hidden: hiddenSidebarToolsSchema }),
+    description: `For the caller, in every workspace and on all devices (#589): \`hidden\` lists the symbols left out of the row at the bottom of the sidebar (${SIDEBAR_TOOL_IDS.map((id) => "`" + id + "`").join(", ")}); an empty list shows them all. Hidden places stay reachable through the quick search; on phones the "More" sheet leaves them out too but always keeps \`settings\`, and on wider windows a hidden \`settings\` appears in the workspace menu. A workspace that hides Study or Graph for everyone still does. The bootstrap returns it as \`hiddenSidebarTools\`. Instead of the whole \`hidden\` list, \`hide\` and \`show\` change only the symbols they name, merged into the list as stored now – a change made meanwhile on another device is kept.`,
+    input: z.object({
+      action: z.literal("profile.sidebarTools"),
+      hidden: hiddenSidebarToolsSchema.optional(),
+      hide: z.array(z.enum(SIDEBAR_TOOL_IDS)).optional(),
+      show: z.array(z.enum(SIDEBAR_TOOL_IDS)).optional(),
+    }),
     result: z.object({ hidden: z.array(z.enum(SIDEBAR_TOOL_IDS)) }),
   },
   {
@@ -621,9 +626,16 @@ export const commandActions: ActionDoc[] = [
   {
     action: "profile.toolbarLayout",
     summary: "Choose, order and group the buttons of the fixed formatting toolbar",
-    description: `For the caller, on all devices: \`order\` lists the toolbar's buttons (${TOOLBAR_BUTTONS.join(", ")}) each at most once, with "${TOOLBAR_DIVIDER}" for a divider between two groups (at most ${TOOLBAR_ORDER_MAX} entries); \`hidden\` lists the buttons not shown. Buttons left out of \`order\` (for example ones added in a later version) appear at their default place; the blocks of the "/" menu (${TOOLBAR_BLOCKS.join(", ")}) are only in the toolbar where \`order\` lists them. null restores the default – the instance's default toolbar if an administrator set one, else the built-in one; a layout equal to that default is stored as none. The result is the layout as it now applies and whether it is the caller's own (\`custom\`).`,
-    input: z.object({ action: z.literal("profile.toolbarLayout"), toolbarLayout: toolbarLayoutSchema }),
+    description: `For the caller, on all devices: \`order\` lists the toolbar's buttons (${TOOLBAR_BUTTONS.join(", ")}) each at most once, with "${TOOLBAR_DIVIDER}" for a divider between two groups (at most ${TOOLBAR_ORDER_MAX} entries); \`hidden\` lists the buttons not shown. Buttons left out of \`order\` (for example ones added in a later version) appear at their default place; the blocks of the "/" menu (${TOOLBAR_BLOCKS.join(", ")}) are only in the toolbar where \`order\` lists them. null restores the default – the instance's default toolbar if an administrator set one, else the built-in one; a layout equal to that default is stored as none. The result is the layout as it now applies and whether it is the caller's own (\`custom\`). \`base\` (recommended): the layout the change was made on, as last read; when the stored layout differs – changed meanwhile on another device – the write is refused with 409, and the client reads the layout again (\`profile.toolbarLayoutState\`) and makes its change on that.`,
+    input: z.object({ action: z.literal("profile.toolbarLayout"), toolbarLayout: toolbarLayoutSchema, base: toolbarLayoutSchema.optional() }),
     result: z.object({ toolbarLayout: toolbarLayoutSchema.unwrap(), custom: z.boolean() }),
+  },
+  {
+    action: "profile.toolbarLayoutState",
+    summary: "Read the fixed formatting toolbar's layout as it applies to you",
+    description: "The caller's layout (\`toolbarLayout\`), the default it falls back to (\`standard\`: the instance's default toolbar or the built-in one) and whether the layout is the caller's own (\`custom\`) – the \`base\` for the next \`profile.toolbarLayout\`.",
+    input: z.object({ action: z.literal("profile.toolbarLayoutState") }),
+    result: z.object({ toolbarLayout: toolbarLayoutSchema.unwrap(), standard: toolbarLayoutSchema.unwrap(), custom: z.boolean() }),
   },
   {
     action: "profile.motion",
@@ -711,8 +723,13 @@ export const commandActions: ActionDoc[] = [
   {
     action: "profile.modules",
     summary: "Features the caller switches off for a calmer interface",
-    description: `For the caller, on all devices: \`hidden\` lists the features (${FEATURE_MODULES.join(", ")}) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except \`comments\`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's \`modules\` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and \`off\` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools.`,
-    input: z.object({ action: z.literal("profile.modules"), hidden: hiddenModulesSchema.nullable() }),
+    description: `For the caller, on all devices: \`hidden\` lists the features (${FEATURE_MODULES.join(", ")}) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except \`comments\`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's \`modules\` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and \`off\` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools. Instead of the whole \`hidden\` list, \`hide\` and \`show\` change only the features they name, merged into the list as stored now (without an own choice: the instance's default) – a change made meanwhile on another device is kept.`,
+    input: z.object({
+      action: z.literal("profile.modules"),
+      hidden: hiddenModulesSchema.nullable().optional(),
+      hide: z.array(z.enum(FEATURE_MODULES)).optional(),
+      show: z.array(z.enum(FEATURE_MODULES)).optional(),
+    }),
     result: z.object({ modules: z.object({ hidden: z.array(z.enum(FEATURE_MODULES)), own: z.boolean(), standard: z.array(z.enum(FEATURE_MODULES)), off: z.array(z.enum(FEATURE_MODULES)).optional() }) }),
   },
   {
@@ -726,8 +743,14 @@ export const commandActions: ActionDoc[] = [
   {
     action: "workspace.modules",
     summary: "Features switched off for a workspace (owners)",
-    description: `The features (${FEATURE_MODULES.join(", ")}) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's \`modules.workspaceOff\` (only when there are any) carries the list and \`workspaceOffBy\` who changed it last.`,
-    input: z.object({ action: z.literal("workspace.modules"), workspaceId: z.uuid(), off: hiddenModulesSchema }),
+    description: `The features (${FEATURE_MODULES.join(", ")}) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's \`modules.workspaceOff\` (only when there are any) carries the list and \`workspaceOffBy\` who changed it last. Instead of the whole \`off\` list, \`turnOff\` and \`turnOn\` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept.`,
+    input: z.object({
+      action: z.literal("workspace.modules"),
+      workspaceId: z.uuid(),
+      off: hiddenModulesSchema.optional(),
+      turnOff: z.array(z.enum(FEATURE_MODULES)).optional(),
+      turnOn: z.array(z.enum(FEATURE_MODULES)).optional(),
+    }),
     result: z.object({ workspaceOff: z.array(z.enum(FEATURE_MODULES)), workspaceOffBy: z.string().nullable() }),
   },
   {
@@ -2065,10 +2088,11 @@ export const commandActions: ActionDoc[] = [
     action: "shortcuts.save",
     summary: "Save your own keyboard shortcuts",
     description:
-      "Replaces the whole set. Keys are actions (" + SHORTCUT_ACTIONS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything.",
+      "Replaces the whole set. Keys are actions (" + SHORTCUT_ACTIONS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
     input: z.object({
       action: z.literal("shortcuts.save"),
-      bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS)),
+      bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),
+      set: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS).nullable()).optional(),
     }),
     result: z.object({ bindings: z.record(z.string(), z.array(z.string())) }),
   },

@@ -301,6 +301,8 @@ export const lookChoiceOf = (plainLook: unknown): LookChoice => (Number(plainLoo
 export const lookChoiceValue = (choice: LookChoice) => LOOK_CHOICES.indexOf(choice);
 export const personalLookSchema = z.object({ accent: hex, background: z.enum(BACKGROUND_IDS).optional() }).strict();
 export type PersonalLook = z.infer<typeof personalLookSchema>;
+// profile.personalLook `patch` (#945): only the fields that change.
+export const personalLookPatchSchema = personalLookSchema.extend({ accent: hex.optional() });
 // Without a default background; null for anything that does not parse.
 export function parsePersonalLook(raw: unknown): PersonalLook | null {
   if (raw === null || raw === undefined || raw === "") return null;

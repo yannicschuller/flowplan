@@ -32,22 +32,76 @@ export function setToolbarLayoutLocal(value: unknown) {
 // is ignored.
 let pending = 0;
 let queue: Promise<unknown> = Promise.resolve();
-export function setToolbarLayoutFromServer(value: unknown, standard?: unknown, custom?: boolean) {
-  if (pending) return;
+// The layout the server last said it has (#945): sent along with every
+// save as its `base`. The server refuses (409) a save made on an older
+// layout than it stores – changed meanwhile in another tab or app.
+let confirmed: ToolbarLayout = fallback.layout;
+function adopt(value: unknown, standard?: unknown, custom?: boolean) {
   const nextStandard = toolbarLayoutOf(standard);
   const layout = toolbarLayoutOf(value, nextStandard);
   const nextCustom = custom ?? !sameToolbarLayout(layout, nextStandard);
+  confirmed = layout;
   if (sameToolbarLayout(layout, current.layout) && sameToolbarLayout(nextStandard, current.standard) && nextCustom === current.custom) return;
   current = { layout, standard: nextStandard, custom: nextCustom };
   emit();
 }
-export function saveToolbarLayout(save: (layout: ToolbarLayout) => Promise<unknown>): Promise<unknown> {
+export function setToolbarLayoutFromServer(value: unknown, standard?: unknown, custom?: boolean) {
+  if (pending) return;
+  adopt(value, standard, custom);
+}
+// What the server answers: the layout as it now applies.
+export type ToolbarLayoutAnswer = { toolbarLayout?: unknown; standard?: unknown; custom?: boolean } | null | undefined;
+export type ToolbarLayoutSave = {
+  // Sends the layout with the base it was made on.
+  save: (layout: ToolbarLayout, base: ToolbarLayout) => Promise<unknown>;
+  // The layout as the server has it now (profile.toolbarLayoutState).
+  reload: () => Promise<ToolbarLayoutAnswer>;
+  // The change made again on that layout – for changes that name what
+  // they change (a button shown or hidden, a preset, the reset); null or
+  // absent: the reloaded layout is shown and the refusal passed on.
+  redo?: ((fresh: ToolbarLayout, standard: ToolbarLayout) => ToolbarLayout) | null;
+};
+const isStale = (e: unknown) => (e as { status?: unknown } | null)?.status === 409;
+// `next` at once here, then on the server; back to the previous layout
+// when that fails – but refused as made on an older layout (409), the
+// layout is loaded again and the change made again on it (`redo`).
+export function saveToolbarLayout(next: ToolbarLayout, { save, reload, redo }: ToolbarLayoutSave): Promise<unknown> {
+  const before = current.layout;
+  setToolbarLayoutLocal(next);
+  const send = async () => {
+    const answer = (await save(current.layout, confirmed)) as ToolbarLayoutAnswer;
+    if (answer?.toolbarLayout !== undefined) confirmed = toolbarLayoutOf(answer.toolbarLayout, current.standard);
+    return answer;
+  };
   pending++;
-  const done = queue.then(() => save(current.layout));
-  queue = done.catch(() => undefined);
-  return done.finally(() => {
-    pending--;
+  const done = queue.then(async () => {
+    try {
+      return await send();
+    } catch (e) {
+      if (!isStale(e)) throw e;
+      const fresh = await reload();
+      adopt(fresh?.toolbarLayout, fresh?.standard, fresh?.custom);
+      if (!redo) throw Object.assign(e as object, { reloaded: true });
+      const reloaded = current.layout;
+      setToolbarLayoutLocal(redo(reloaded, current.standard));
+      try {
+        return await send();
+      } catch (again) {
+        setToolbarLayoutLocal(reloaded);
+        throw Object.assign(again as object, { reloaded: true });
+      }
+    }
   });
+  queue = done.catch(() => undefined);
+  return done
+    .catch((e) => {
+      // Reloaded: what is shown is the server's layout, not the old one.
+      if (!(e as { reloaded?: boolean }).reloaded) setToolbarLayoutLocal(before);
+      throw e;
+    })
+    .finally(() => {
+      pending--;
+    });
 }
 function subscribe(listener: () => void) {
   listeners.add(listener);

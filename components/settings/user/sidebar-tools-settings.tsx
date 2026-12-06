@@ -32,7 +32,7 @@ export function SidebarToolsSettings() {
   const hidden = useHiddenSidebarTools();
   const [status, run] = useSaveState();
   const names = sidebarToolNames(t);
-  const save = (next: SidebarToolId[]) => void run(() => saveHiddenSidebarTools(next, (list) => mutate({ action: "profile.sidebarTools", hidden: list })));
+  const save = (next: SidebarToolId[]) => void run(() => saveHiddenSidebarTools(next, (delta) => mutate({ action: "profile.sidebarTools", ...delta })));
   return (
     <SettingGroup id="sidebar" title={t("Seitenleiste", "Sidebar")}>
       <SettingRow
