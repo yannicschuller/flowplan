@@ -2720,6 +2720,20 @@ async function runCommand(
       case "file.purge":
         result = await purgeTrashedFile(user, b);
         break;
+      // Files of the media library used elsewhere, duplicates merged (#947,
+      // lib/file-links.ts, lib/media-reuse.ts, lib/file-duplicates.ts).
+      case "media.use":
+        result = await useFile(user, b);
+        break;
+      case "media.toRecord":
+        result = await mediaToRecord(user, b);
+        break;
+      case "media.toPage":
+        result = await mediaToPage(user, b);
+        break;
+      case "files.merge":
+        result = await mergeFiles(user, b);
+        break;
       case "page.duplicate": {
         const source = await write();
         // Nothing new of a kind switched off for the instance (#386) or
@@ -5371,6 +5385,9 @@ import { aliasField, aliasList } from "./aliases";
 import { copyPublication } from "./publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "./row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "./file-trash";
+import { useFile } from "./file-links";
+import { mediaToPage, mediaToRecord } from "./media-reuse";
+import { mergeFiles } from "./file-duplicates";
 import { emptyTrash, purgeTemplate, purgeTrashedPage, restoreTrashedPage, trashDays } from "./trash";
 import { dashboardData, saveDashboard } from "./dashboard";
 import { notebookArchive, notebookCommand, notebookData } from "./notebook";

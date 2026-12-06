@@ -2077,6 +2077,71 @@ CommandFilePurgeResult = TypedDict("CommandFilePurgeResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
+# Use a file of the media library on another page. For an image or file block, a cover or a mention: the file stays one file (same id, stored once) and is linked to the page. The caller must be able to read the file (`GET /api/files/<id>`) and edit the page (not locked, not end-to-end encrypted, same workspace). Write the returned `url` into the page: whoever may read that page may then read the file while the page shows it – and nobody else.
+CommandMediaUse = TypedDict("CommandMediaUse", {
+    "action": Required[Literal["media.use"]],
+    "fileId": Required[str],
+    "pageId": Required[str],
+}, total=False)
+
+CommandMediaUseResult = TypedDict("CommandMediaUseResult", {
+    "id": Required[str],
+    "url": Required[str],
+    "name": Required[str],
+    "mime": Required[str],
+    "size": Required[int],
+}, total=False)
+
+# Make a record of a database for a file of the media library. As dropping a file onto a database view (`POST /api/upload` with purpose `record`), but with an existing file: a record titled with the file's name, the file in a Files property (`fileField`, the only one the caller may change, or a new one with `createFileField`). Same rights as `media.use` on the database.
+CommandMediaToRecord = TypedDict("CommandMediaToRecord", {
+    "action": Required[Literal["media.toRecord"]],
+    "fileId": Required[str],
+    "pageId": Required[str],  # The database
+    "fileField": Optional[str],
+    "createFileField": bool,
+}, total=False)
+
+CommandMediaToRecordResult = TypedDict("CommandMediaToRecordResult", {
+    "id": Required[str],
+    "url": Required[str],
+    "name": Required[str],
+    "mime": Required[str],
+    "size": Required[int],
+    "record": Required[dict[str, Any]],
+}, total=False)
+
+# Append a file of the media library to a page. Appends the file's block – an image, a PDF, a card for 3D, HTML, spreadsheet and Office files, a player, else a link – at the end of a document page, or of a record's document with `rowId`. Same rights as `media.use`; open editors receive the change.
+CommandMediaToPage = TypedDict("CommandMediaToPage", {
+    "action": Required[Literal["media.toPage"]],
+    "fileId": Required[str],
+    "pageId": Required[str],
+    "rowId": str,
+}, total=False)
+
+CommandMediaToPageResult = TypedDict("CommandMediaToPageResult", {
+    "id": Required[str],
+    "url": Required[str],
+    "name": Required[str],
+    "mime": Required[str],
+    "size": Required[int],
+    "pageId": Required[str],
+    "rowId": str,
+}, total=False)
+
+# Merge duplicate files. Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same.
+CommandFilesMerge = TypedDict("CommandFilesMerge", {
+    "action": Required[Literal["files.merge"]],
+    "fileIds": Required[list[str]],  # The whole group
+    "keepId": str,  # The file that stays (default: the first)
+}, total=False)
+
+CommandFilesMergeResult = TypedDict("CommandFilesMergeResult", {
+    "ok": Required[Literal[True]],
+    "kept": Required[str],
+    "merged": Required[int],
+    "pages": Required[int],  # Pages whose references changed
+}, total=False)
+
 # Delete a template from the template trash permanently. The template must be in the template trash (`template.delete`). Its creator or a workspace owner may delete it; templates for all workspaces or the public gallery need an administrator. Its stored files go with it. Pages already created from it are kept.
 CommandTemplatePurge = TypedDict("CommandTemplatePurge", {
     "action": Required[Literal["template.purge"]],
@@ -2886,7 +2951,7 @@ CommandHomeSaveResult = TypedDict("CommandHomeSaveResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -3042,6 +3107,12 @@ RelatedQuery = TypedDict("RelatedQuery", {
 
 TemplatesQuery = TypedDict("TemplatesQuery", {
     "workspace": Required[str],  # Workspace ID
+}, total=False)
+
+MediaDuplicatesQuery = TypedDict("MediaDuplicatesQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "kind": Literal["all", "image", "video", "audio", "pdf", "model", "other"],  # Only this kind
+    "q": str,  # Name contains
 }, total=False)
 
 MediaQuery = TypedDict("MediaQuery", {
@@ -3806,6 +3877,10 @@ class FlowplanClient:
     def public_sharing(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """May I share publicly now? — Whether you may create a new publication, public share link or public form right now (#819). `allowed: false` with `reason`: `age` – the account is younger than the instance's minimum age for public sharing (`days`; allowed from `until`, ms), `email` – the e-mail address is not confirmed yet, `daily` – the daily limit of new public links (`daily`) is used up until `until`. Administrators are never limited. Answered with `Cache-Control: no-store`. (GET /api/public-sharing)"""
         return self._json("GET", "/api/public-sharing", headers=headers)
+
+    def media_duplicates(self, query: "MediaDuplicatesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Duplicate files in the media library — Among the files you may read: groups of exact duplicates (same content hash, with whether you may merge them with `files.merge` and which pages block it) and groups that may be the same (same name and size, different or not yet known content). Missing content hashes are computed first for a moment; the rest follow in the background. (GET /api/media/duplicates)"""
+        return self._json("GET", "/api/media/duplicates", query=dict(query) if query else None, headers=headers)
 
     def media(self, query: "MediaQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Media library — Files of the pages you may read, 60 per call. (GET /api/media)"""

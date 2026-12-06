@@ -75,7 +75,9 @@ async function mayEditFiles(user: Identity, page: Page) {
   return role === "editor" || role === "owner";
 }
 
-type Entry = MediaItem & { page: Page };
+// With what only the server needs: the page, the content hash (#947,
+// lib/file-hashes.ts) and whether the space is end-to-end encrypted.
+type Entry = MediaItem & { page: Page; sha256: string | null; encrypted: boolean };
 // Every file of the workspace this person may see (readable page outside
 // the trash, no journal behind a PIN, not of a hidden record, not in the
 // trash), newest first, with whether it is used and may be deleted. With
@@ -98,9 +100,10 @@ export async function mediaEntries(
       size: number;
       file_created: string;
       encrypted: number | null;
+      sha256: string | null;
     }
   >(
-    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.created_at file_created,s.encrypted
+    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.created_at file_created,s.encrypted,f.sha256
      FROM files f JOIN pages p ON p.id=f.page_id LEFT JOIN spaces s ON s.id=p.space_id
      WHERE p.workspace_id=? AND p.deleted_at IS NULL AND f.deleted_at IS NULL
      ${kind === "all" ? "" : `AND ${kindSql[kind]}`}
@@ -129,7 +132,7 @@ export async function mediaEntries(
   );
   const entries: Entry[] = [];
   for (const row of visible) {
-    const { file_id, file_name, mime, size, file_created, encrypted, ...page } = row;
+    const { file_id, file_name, mime, size, file_created, encrypted, sha256, ...page } = row;
     if (!deletable.has(page.id)) deletable.set(page.id, await deleteBlockedFor(user, page as Page));
     const blocked = deletable.get(page.id);
     entries.push({
@@ -146,6 +149,8 @@ export async function mediaEntries(
       canDelete: !blocked,
       ...(blocked ? { deleteBlocked: blocked } : {}),
       page: page as Page,
+      sha256: sha256 || null,
+      encrypted: !!encrypted,
     });
   }
   return entries;
@@ -163,7 +168,7 @@ export async function mediaLibrary(
   const shown = options.usage === "unused" ? unused : entries;
   const items: MediaItem[] = shown
     .slice(offset, offset + MEDIA_PAGE)
-    .map(({ page: _page, ...item }) => item);
+    .map(({ page: _page, sha256: _sha256, encrypted: _encrypted, ...item }) => item);
   // Loaded here only: lib/sheet-database.ts reaches lib/api.ts, which needs
   // this file.
   const sheets = items.filter((i) => isPreviewableSheet(i.name));
@@ -185,5 +190,37 @@ export async function mediaLibrary(
     // this person may delete ("Delete all unused").
     unused: unused.length,
     unusedDeletable: unused.filter((e) => e.canDelete).length,
+    // Files that look like duplicates under the same filter (#947): the
+    // media library's hint "X Duplikate" (GET /api/media/duplicates lists them).
+    duplicates: duplicateCount(entries),
   };
+}
+
+// Files beyond the first in groups of the same content hash or the same
+// name and size, from what is known now (hashes still missing count by
+// name and size only); end-to-end encrypted files never.
+export function duplicateCount(entries: { id: string; name: string; size: number; sha256?: string | null; encrypted?: boolean }[]) {
+  // Files joined by either key form one group (union–find); each group
+  // counts all but one.
+  const parent = new Map<string, string>();
+  const root = (x: string): string => {
+    let r = x;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    parent.set(x, r);
+    return r;
+  };
+  const first = new Map<string, string>();
+  for (const e of entries) {
+    if (e.encrypted) continue;
+    parent.set(e.id, e.id);
+    for (const key of [e.sha256 ? `h:${e.sha256}` : "", `n:${e.name.toLocaleLowerCase()}/${e.size}`]) {
+      if (!key) continue;
+      const seen = first.get(key);
+      if (seen === undefined) first.set(key, e.id);
+      else parent.set(root(e.id), root(seen));
+    }
+  }
+  const groups = new Set<string>();
+  for (const fid of parent.keys()) groups.add(root(fid));
+  return parent.size - groups.size;
 }

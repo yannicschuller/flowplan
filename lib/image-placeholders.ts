@@ -18,6 +18,7 @@ import { isEncryptedPage } from "./e2ee-server";
 import { requireUnlocked } from "./journal-extras";
 import { requirePage } from "./permissions";
 import { hiddenFileIds } from "./row-files";
+import { readableThroughLink } from "./file-links";
 import { readUpload, storageConfig } from "./storage";
 import { rgbaToThumbHash, thumbHashToBase64 } from "./thumbhash";
 import type { Identity, Page } from "./types";
@@ -53,7 +54,7 @@ export async function computePlaceholder(data: Uint8Array): Promise<Placeholder 
   return { width: decoded.width, height: decoded.height, hash };
 }
 
-type FileRow = { id: string; page_id: string | null; mime: string; size: number; thumbhash: string | null; width: number | null; height: number | null };
+type FileRow = { id: string; page_id: string | null; mime: string; size: number; thumbhash: string | null; width: number | null; height: number | null; deleted_at?: string | null };
 
 const info = (row: { width: number | null; height: number | null; thumbhash: string | null }): PlaceholderInfo | null =>
   row.width && row.height ? { w: row.width, h: row.height, ...(row.thumbhash ? { hash: row.thumbhash } : {}) } : null;
@@ -149,7 +150,7 @@ export async function readableFileIds(user: Identity, ids: string[]): Promise<Ma
   const readable = new Map<string, FileRow>();
   if (!wanted.length) return readable;
   const files = await all<FileRow>(
-    `SELECT id,page_id,mime,size,thumbhash,width,height FROM files WHERE id IN (${wanted.map(() => "?").join(",")})`,
+    `SELECT id,page_id,mime,size,thumbhash,width,height,deleted_at FROM files WHERE id IN (${wanted.map(() => "?").join(",")})`,
     ...wanted,
   );
   const byPage = new Map<string, FileRow[]>();
@@ -160,12 +161,14 @@ export async function readableFileIds(user: Identity, ids: string[]): Promise<Ma
       page = await requirePage(user, pageId);
       await requireUnlocked(user, page);
     } catch {
+      // Maybe shown on a page this person reads (#947, lib/file-links.ts).
+      for (const file of list) if (await readableThroughLink(user, file)) readable.set(file.id, file);
       continue;
     }
     // Encrypted spaces: nothing, not even the size.
     if (await isEncryptedPage(page)) continue;
     const hidden = await hiddenFileIds(user, page);
-    for (const file of list) if (!hidden.has(file.id)) readable.set(file.id, file);
+    for (const file of list) if (!hidden.has(file.id) || (await readableThroughLink(user, file))) readable.set(file.id, file);
   }
   return readable;
 }

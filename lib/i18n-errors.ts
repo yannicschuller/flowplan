@@ -6,6 +6,13 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Files of the media library used elsewhere, duplicates merged (#947).
+  "Die Datei, die bleiben soll, gehört nicht zur Gruppe.": "The file to keep is not part of the group.",
+  "Zum Zusammenführen braucht es mindestens zwei Dateien.": "Merging needs at least two files.",
+  "Die Dateien gehören zu verschiedenen Arbeitsbereichen.": "The files belong to different workspaces.",
+  "Diese Dateien sind nicht gleich – nur gleiche Dateien lassen sich zusammenführen.": "These files are not the same – only identical files can be merged.",
+  "Du darfst nicht alle Seiten bearbeiten, die diese Dateien verwenden.": "You may not edit every page that uses these files.",
+  "In diese Seite lassen sich keine Blöcke einfügen.": "Blocks cannot be inserted into this page.",
   // Uploading files through MCP (#924, lib/mcp-files.ts).
   "Gib entweder den Inhalt (content) oder eine Adresse (url) an.": "Give either the content (content) or an address (url).",
   "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",

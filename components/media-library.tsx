@@ -11,9 +11,13 @@ import { isOfficeName, isPresentationKind, isPreviewableOffice, officeKindOf } f
 import { Modal } from "./ui";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
+import { MediaDuplicates } from "./media-duplicates";
+import { MediaTargetDialog, type MediaTargetMode } from "./media-target-dialog";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent } from "react";
 import {
+  ArrowSquareIn,
   ArrowSquareOut,
+  ArrowsMerge,
   Blueprint,
   Cube,
   Database,
@@ -29,6 +33,7 @@ import {
   Images,
   SidebarSimple,
   LockSimple,
+  Rows,
   Trash,
   UploadSimple,
 } from "@phosphor-icons/react";
@@ -55,16 +60,24 @@ type Act = (b: Record<string, unknown>) => Promise<unknown>;
 // All files of the pages you can read in this workspace. Files nothing
 // refers to any more are marked "Nicht verwendet"; those you may edit can be
 // moved to the trash, one, several or all unused at once (#164,
-// lib/file-trash.ts).
+// lib/file-trash.ts). "Duplikate" lists files that are there more than once
+// and merges them; a file can become a record of a database or go into a
+// page without being copied (#947).
 export function MediaLibrary({
   workspaceId,
   act,
   onOpen,
   onOpenTrash,
   onUpload,
+  spaces,
+  pages,
 }: {
   workspaceId: string;
   act: Act;
+  // The workspace's spaces and pages, for "Als Eintrag in Datenbank" and
+  // "In Seite einfügen" (#947); without them those are not offered.
+  spaces?: Parameters<typeof MediaTargetDialog>[0]["spaces"];
+  pages?: Parameters<typeof MediaTargetDialog>[0]["pages"];
   onOpen: (pageId: string) => void;
   onOpenTrash: () => void;
   // "Hochladen …" (#569): files as pages of their own in a chosen space.
@@ -76,7 +89,10 @@ export function MediaLibrary({
       ? t("Die Seite ist gesperrt: Entsperre sie, um die Datei zu löschen.", "The page is locked: unlock it to delete the file.")
       : t("Du kannst diese Seite nur lesen und die Datei deshalb nicht löschen.", "You can only read this page, so you can't delete the file.")
   const [kind, setKind] = useState<MediaKind>("all"),
-    [usage, setUsage] = useState<MediaUsage>("all"),
+    [usage, setUsage] = useState<MediaUsage | "duplicates">("all"),
+    [duplicates, setDuplicates] = useState(0),
+    [target, setTarget] = useState<{ mode: MediaTargetMode; item: MediaItem } | null>(null),
+    [placed, setPlaced] = useState<{ text: string; pageId: string } | null>(null),
     [query, setQuery] = useState(""),
     [items, setItems] = useState<MediaItem[]>([]),
     [total, setTotal] = useState(0),
@@ -163,6 +179,11 @@ export function MediaLibrary({
     ];
     if (item.kind === "pdf") items.push({ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(item.url, item.name) });
     if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
+    if (spaces && pages)
+      items.push(
+        { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database…"), run: () => setTarget({ mode: "record", item }) },
+        { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page…"), run: () => setTarget({ mode: "page", item }) },
+      );
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
     return items;
   }
@@ -175,7 +196,7 @@ export function MediaLibrary({
         `/api/media?${new URLSearchParams({
           workspace: workspaceId,
           kind,
-          usage,
+          usage: usage === "duplicates" ? "all" : usage,
           q: query,
           offset: String(offset),
         })}`,
@@ -191,6 +212,7 @@ export function MediaLibrary({
       setBytes(data.bytes);
       setUnused(data.unused || 0);
       setUnusedDeletable(data.unusedDeletable || 0);
+      setDuplicates(data.duplicates || 0);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
     } finally {
@@ -312,6 +334,14 @@ export function MediaLibrary({
           >
             {t(`Nicht verwendet (${unused})`, `Not used (${unused})`)}
           </button>
+          <button
+            role="radio"
+            aria-checked={usage === "duplicates"}
+            className={`chip${usage === "duplicates" ? " active" : ""}`}
+            onClick={() => setUsage("duplicates")}
+          >
+            {t(`Duplikate (${duplicates})`, `Duplicates (${duplicates})`)}
+          </button>
         </div>
         {usage === "unused" && unusedDeletable > 0 && (
           <button className="button danger compact" disabled={busy} onClick={() => setConfirmUnused(true)}>
@@ -320,6 +350,23 @@ export function MediaLibrary({
           </button>
         )}
       </div>
+      {duplicates > 0 && usage !== "duplicates" && (
+        <p className="media-notice media-duplicate-hint">
+          <ArrowsMerge size={15} aria-hidden="true" />
+          {duplicates === 1 ? t("1 Duplikat", "1 duplicate") : t(`${duplicates} Duplikate`, `${duplicates} duplicates`)}
+          <button className="text-button" onClick={() => setUsage("duplicates")}>
+            {t("Anzeigen", "Show")}
+          </button>
+        </p>
+      )}
+      {placed && (
+        <p className="media-notice" role="status">
+          {placed.text}{" "}
+          <button className="text-button" onClick={() => onOpen(placed.pageId)}>
+            {t("Öffnen", "Open")}
+          </button>
+        </p>
+      )}
       {notice && (
         <p className="media-notice" role="status">
           {notice}{" "}
@@ -355,110 +402,125 @@ export function MediaLibrary({
           {error}
         </p>
       )}
-      <ul className="media-grid" aria-label={t("Dateien", "Files")}>
-        {items.map((item) => (
-          <li key={item.id} className={`media-item${selected.has(item.id) ? " is-selected" : ""}`} data-own-menu="" {...menuHandlers(item)}>
-            <a
-              className="media-thumb"
-              href={item.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t(`${item.name} öffnen`, `Open ${item.name}`)}
-              data-pdf={item.kind === "pdf" ? item.name : undefined}
-              data-model={item.kind === "model" || isModelName(item.name) ? item.name : undefined}
-              data-html={isHtmlName(item.name) ? item.name : undefined}
-              data-sheet={isPreviewableSheet(item.name) ? item.name : undefined}
-              data-office={isPreviewableOffice(item.name) ? item.name : undefined}
-            >
-              {item.kind === "image" ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.url} alt="" loading="lazy" />
-              ) : item.kind === "video" ? (
-                <FileVideo size={36} />
-              ) : item.kind === "audio" ? (
-                <FileAudio size={36} />
-              ) : item.kind === "pdf" ? (
-                <PdfThumbnail src={item.url} width={180} />
-              ) : isDrawingFormat(modelFormatOf(item.name)) ? (
-                <Blueprint size={36} weight="duotone" />
-              ) : item.kind === "model" || isModelName(item.name) ? (
-                <Cube size={36} weight="duotone" />
-              ) : isHtmlName(item.name) ? (
-                <FileHtml size={36} weight="duotone" />
-              ) : isSheetName(item.name) ? (
-                sheetKindOf(item.name) === "csv" ? <FileCsv size={36} weight="duotone" /> : <FileXls size={36} weight="duotone" />
-              ) : isOfficeName(item.name) ? (
-                isPresentationKind(officeKindOf(item.name)) ? <FilePpt size={36} weight="duotone" /> : <FileDoc size={36} weight="duotone" />
-              ) : (
-                <FileIcon size={36} />
-              )}
-            </a>
-            {item.canDelete && (
-              <label className="media-select" title={t("Auswählen", "Select")}>
-                <input
-                  type="checkbox"
-                  checked={selected.has(item.id)}
-                  onChange={() => toggle(item.id)}
-                  aria-label={t(`${item.name} auswählen`, `Select ${item.name}`)}
-                />
-              </label>
-            )}
-            {item.unused && <span className="media-unused">{t("Nicht verwendet", "Not used")}</span>}
-            <span className="media-name" title={item.name}>
-              {item.name}
-            </span>
-            <small className="muted">
-              {size(item.size)} ·{" "}
-              {new Date(
-                item.created_at.replace(" ", "T") + "Z",
-              ).toLocaleDateString(LOCALE_TAG)}
-            </small>
-            <span className="media-actions">
-              <button
-                className="text-button media-page"
-                onClick={() => onOpen(item.pageId)}
-                title={t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)}
+      {usage === "duplicates" && (
+        <MediaDuplicates
+          workspaceId={workspaceId}
+          kind={kind}
+          query={query}
+          act={act}
+          onOpen={onOpen}
+          onMerged={(count) => {
+            moved(count);
+            setReload((n) => n + 1);
+          }}
+        />
+      )}
+      {usage !== "duplicates" && (
+        <ul className="media-grid" aria-label={t("Dateien", "Files")}>
+          {items.map((item) => (
+            <li key={item.id} className={`media-item${selected.has(item.id) ? " is-selected" : ""}`} data-own-menu="" {...menuHandlers(item)}>
+              <a
+                className="media-thumb"
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t(`${item.name} öffnen`, `Open ${item.name}`)}
+                data-pdf={item.kind === "pdf" ? item.name : undefined}
+                data-model={item.kind === "model" || isModelName(item.name) ? item.name : undefined}
+                data-html={isHtmlName(item.name) ? item.name : undefined}
+                data-sheet={isPreviewableSheet(item.name) ? item.name : undefined}
+                data-office={isPreviewableOffice(item.name) ? item.name : undefined}
               >
-                {item.pageTitle}
-              </button>
-              {item.kind === "pdf" && (
-                <button
-                  type="button"
-                  className="icon-button media-side-panel"
-                  onClick={() => openPdfPanel(item.url, item.name)}
-                  title={t("Im Seitenfenster öffnen", "Open in side panel")}
-                  aria-label={t(`${item.name} im Seitenfenster öffnen`, `Open ${item.name} in the side panel`)}
-                >
-                  <SidebarSimple size={15} />
-                </button>
-              )}
+                {item.kind === "image" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.url} alt="" loading="lazy" />
+                ) : item.kind === "video" ? (
+                  <FileVideo size={36} />
+                ) : item.kind === "audio" ? (
+                  <FileAudio size={36} />
+                ) : item.kind === "pdf" ? (
+                  <PdfThumbnail src={item.url} width={180} />
+                ) : isDrawingFormat(modelFormatOf(item.name)) ? (
+                  <Blueprint size={36} weight="duotone" />
+                ) : item.kind === "model" || isModelName(item.name) ? (
+                  <Cube size={36} weight="duotone" />
+                ) : isHtmlName(item.name) ? (
+                  <FileHtml size={36} weight="duotone" />
+                ) : isSheetName(item.name) ? (
+                  sheetKindOf(item.name) === "csv" ? <FileCsv size={36} weight="duotone" /> : <FileXls size={36} weight="duotone" />
+                ) : isOfficeName(item.name) ? (
+                  isPresentationKind(officeKindOf(item.name)) ? <FilePpt size={36} weight="duotone" /> : <FileDoc size={36} weight="duotone" />
+                ) : (
+                  <FileIcon size={36} />
+                )}
+              </a>
               {item.canDelete && (
+                <label className="media-select" title={t("Auswählen", "Select")}>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(item.id)}
+                    onChange={() => toggle(item.id)}
+                    aria-label={t(`${item.name} auswählen`, `Select ${item.name}`)}
+                  />
+                </label>
+              )}
+              {item.unused && <span className="media-unused">{t("Nicht verwendet", "Not used")}</span>}
+              <span className="media-name" title={item.name}>
+                {item.name}
+              </span>
+              <small className="muted">
+                {size(item.size)} ·{" "}
+                {new Date(
+                  item.created_at.replace(" ", "T") + "Z",
+                ).toLocaleDateString(LOCALE_TAG)}
+              </small>
+              <span className="media-actions">
                 <button
-                  className="icon-button media-delete"
-                  disabled={busy}
-                  onClick={() => void trash([item.id])}
-                  title={t("In den Papierkorb", "Move to trash")}
-                  aria-label={t(`${item.name} in den Papierkorb`, `Move ${item.name} to the trash`)}
+                  className="text-button media-page"
+                  onClick={() => onOpen(item.pageId)}
+                  title={t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)}
                 >
-                  <Trash size={15} />
+                  {item.pageTitle}
                 </button>
-              )}
-              {!item.canDelete && item.deleteBlocked && (
-                // Said instead of leaving the trash out (#911).
-                <span
-                  className="icon-button media-delete media-delete-blocked"
-                  role="img"
-                  title={blockedReason(item.deleteBlocked)}
-                  aria-label={blockedReason(item.deleteBlocked)}
-                >
-                  <LockSimple size={15} />
-                </span>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-      {!loading && !items.length && !error && (
+                {item.kind === "pdf" && (
+                  <button
+                    type="button"
+                    className="icon-button media-side-panel"
+                    onClick={() => openPdfPanel(item.url, item.name)}
+                    title={t("Im Seitenfenster öffnen", "Open in side panel")}
+                    aria-label={t(`${item.name} im Seitenfenster öffnen`, `Open ${item.name} in the side panel`)}
+                  >
+                    <SidebarSimple size={15} />
+                  </button>
+                )}
+                {item.canDelete && (
+                  <button
+                    className="icon-button media-delete"
+                    disabled={busy}
+                    onClick={() => void trash([item.id])}
+                    title={t("In den Papierkorb", "Move to trash")}
+                    aria-label={t(`${item.name} in den Papierkorb`, `Move ${item.name} to the trash`)}
+                  >
+                    <Trash size={15} />
+                  </button>
+                )}
+                {!item.canDelete && item.deleteBlocked && (
+                  // Said instead of leaving the trash out (#911).
+                  <span
+                    className="icon-button media-delete media-delete-blocked"
+                    role="img"
+                    title={blockedReason(item.deleteBlocked)}
+                    aria-label={blockedReason(item.deleteBlocked)}
+                  >
+                    <LockSimple size={15} />
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {usage !== "duplicates" && !loading && !items.length && !error && (
         <div className="empty-state">
           <Images size={38} />
           <h3>{t("Keine Dateien", "No files")}</h3>
@@ -471,7 +533,7 @@ export function MediaLibrary({
           </p>
         </div>
       )}
-      {items.length < total && (
+      {usage !== "duplicates" && items.length < total && (
         <button
           className="button"
           disabled={loading}
@@ -479,6 +541,20 @@ export function MediaLibrary({
         >
           {t("Weitere laden", "Load more")}
         </button>
+      )}
+      {target && spaces && pages && (
+        <MediaTargetDialog
+          mode={target.mode}
+          file={target.item}
+          workspaceId={workspaceId}
+          spaces={spaces}
+          pages={pages}
+          onClose={() => setTarget(null)}
+          onDone={(text, pageId) => {
+            setTarget(null);
+            setPlaced({ text, pageId });
+          }}
+        />
       )}
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} label={menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />

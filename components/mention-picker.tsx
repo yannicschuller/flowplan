@@ -3,7 +3,8 @@
 // whiteboard texts, components/whiteboard/board-mention.tsx, #567): the
 // day of the journal ("@heute", "@2026-10-27"), pages (by title or alias),
 // records (the workspace search, only what the person may read) and
-// people. The arrows move the highlight while the focus stays in the
+// people – and, where the caller takes them, files of the media library
+// (#947: images and documents, only what the person may read). The arrows move the highlight while the focus stays in the
 // search field, Enter picks, Escape closes. What is picked goes back to
 // the caller, which writes it into its own text.
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
@@ -26,11 +27,14 @@ export type MentionPage = {
 };
 export type MentionMember = { id: string; name: string };
 export type RecordHit = { id: string; rowId: string; title: string; pageTitle?: string; alias?: string; icon?: string };
+// A file of the media library (GET /api/media).
+export type FileHit = { id: string; name: string; url: string; kind: string; pageTitle: string };
 export type MentionChoice =
   // `title` is what the link shows: the alias it was found by, else the title.
   | { kind: "page"; page: MentionPage; title: string }
   | { kind: "record"; record: RecordHit; title: string }
   | { kind: "person"; member: MentionMember }
+  | { kind: "file"; file: FileHit }
   | { kind: "day"; date: string };
 // One hit of the dialog: an option of its list.
 export type ReferenceOptionProps = ComponentProps<"button"> & { "data-active": boolean };
@@ -65,6 +69,7 @@ export function MentionPicker({
   excludePageId,
   excludeRowId,
   extra,
+  files = false,
 }: {
   open: boolean;
   query: string;
@@ -83,6 +88,8 @@ export function MentionPicker({
   excludeRowId?: string;
   // More hits after the pages (the document's headings and blocks).
   extra?: { items: Item[]; render: (option: (key: string) => ReferenceOptionProps) => ReactNode };
+  // Files of the media library too (the caller links them, #947).
+  files?: boolean;
 }) {
   const t = useT();
   const listId = useId();
@@ -107,6 +114,7 @@ export function MentionPicker({
   // A day without a journal entry (other than today) cannot be linked.
   const dayOpen = !!day && (day.date === todayLocal() || journalDays.has(day.date));
   const records = useRecordReferences(workspaceId, open ? query : "", excludeRowId);
+  const fileHits = useFileReferences(files ? workspaceId : undefined, open ? query : "");
   const people = open ? members.filter((u) => !term || u.name.toLowerCase().includes(term)) : [];
   const untitled = t("Ohne Titel", "Untitled");
   const items: Item[] = [
@@ -122,6 +130,7 @@ export function MentionPicker({
       pick: () => onPick({ kind: "record", record, title: record.alias || record.title || untitled }),
     })),
     ...people.map((member) => ({ key: `member:${member.id}`, pick: () => onPick({ kind: "person", member }) })),
+    ...fileHits.map((file) => ({ key: `file:${file.id}`, pick: () => onPick({ kind: "file", file }) })),
   ];
   // The highlight follows its hit, not its place: records and blocks that
   // arrive later from the server do not move it. It starts at the first hit
@@ -233,6 +242,20 @@ export function MentionPicker({
               ))}
             </div>
           )}
+          {fileHits.length > 0 && (
+            <div role="group" aria-labelledby={`${listId}-files`}>
+              <h3 id={`${listId}-files`} role="presentation">{t("Dateien", "Files")}</h3>
+              {fileHits.map((file) => (
+                <button key={file.id} {...option(`file:${file.id}`)}>
+                  <PageIcon name={file.kind === "image" ? file.url : "document"} />
+                  <span>
+                    {file.name}
+                    {file.pageTitle && <small className="muted"> · {file.pageTitle}</small>}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </Modal>
@@ -272,6 +295,29 @@ function useRecordReferences(workspaceId: string | undefined, query: string, exc
       clearTimeout(timer);
     };
   }, [workspaceId, term, exclude]);
+  return hits;
+}
+// Files for the mention dialog (#947): the media library's search by name,
+// images and documents (no videos or sound), only what the person may read.
+function useFileReferences(workspaceId: string | undefined, query: string) {
+  const [hits, setHits] = useState<FileHit[]>([]);
+  const term = query.trim();
+  useEffect(() => {
+    if (!workspaceId || !term) {
+      setHits([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      api<{ items: FileHit[] }>(`/api/media?${new URLSearchParams({ workspace: workspaceId, q: term })}`)
+        .then((found) => active && setHits(found.items.filter((f) => f.kind !== "video" && f.kind !== "audio").slice(0, 8)))
+        .catch(() => active && setHits([]));
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [workspaceId, term]);
   return hits;
 }
 function RecordReferences({

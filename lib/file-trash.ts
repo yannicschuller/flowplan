@@ -48,11 +48,15 @@ async function requireDeletable(user: Identity, page: Page) {
 }
 const reindex = (file: Pick<FileRow, "id" | "page_id">) =>
   run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", file.page_id, `f:${file.id}`);
-async function trash(user: Identity, file: FileRow) {
+async function trash(user: Identity, file: Pick<FileRow, "id" | "page_id" | "name">) {
   await run("UPDATE files SET deleted_at=?,deleted_by=? WHERE id=?", nowText(), user.id, file.id);
   await reindex(file);
   await audit(user.id, "file.trashed", file.id, file.name);
 }
+
+// Into the trash without further checks: merging duplicates (#947,
+// lib/file-duplicates.ts) checks the rights itself.
+export const moveFileToTrash = trash;
 
 // Refuses when any of the files is still used (lib/file-usage.ts), the
 // media library's "Nicht verwendet" turned around. Files of end-to-end
@@ -96,7 +100,7 @@ export async function trashUnusedFiles(user: Identity, input: Record<string, unk
   const entries = (await mediaEntries(user, workspaceId, { kind, query })).filter((e) => e.unused && e.canDelete);
   await transaction(async () => {
     for (const entry of entries)
-      await trash(user, { id: entry.id, page_id: entry.pageId, name: entry.name, mime: entry.mime, size: entry.size, deleted_at: null });
+      await trash(user, { id: entry.id, page_id: entry.pageId, name: entry.name });
     if (entries.length) await audit(user.id, "files.trashedUnused", workspaceId, `${entries.length} files`);
   });
   return { ok: true, files: entries.length };

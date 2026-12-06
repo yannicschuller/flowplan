@@ -114,7 +114,7 @@ export const commandActionNames = [
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
-  "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
+  "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
   "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.add", "task.target", "tasks.unassigned", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
@@ -1361,6 +1361,55 @@ export const commandActions: ActionDoc[] = [
       "The file must be in the trash (`file.delete`); the same right as moving it there. Deleted for good: the upload on disk and in object storage, its extracted text, handwriting, placeholder and search entries. Cannot be undone.",
     input: z.object({ action: z.literal("file.purge"), fileId: uuid }),
     result: okResult,
+  },
+  {
+    action: "media.use",
+    summary: "Use a file of the media library on another page",
+    description:
+      "For an image or file block, a cover or a mention: the file stays one file (same id, stored once) and is linked to the page. The caller must be able to read the file (`GET /api/files/<id>`) and edit the page (not locked, not end-to-end encrypted, same workspace). Write the returned `url` into the page: whoever may read that page may then read the file while the page shows it – and nobody else.",
+    input: z.object({ action: z.literal("media.use"), fileId: uuid, pageId: uuid }),
+    result: z.object({ id: uuid, url: z.string(), name: z.string(), mime: z.string(), size: z.number().int() }),
+  },
+  {
+    action: "media.toRecord",
+    summary: "Make a record of a database for a file of the media library",
+    description:
+      "As dropping a file onto a database view (`POST /api/upload` with purpose `record`), but with an existing file: a record titled with the file's name, the file in a Files property (`fileField`, the only one the caller may change, or a new one with `createFileField`). Same rights as `media.use` on the database.",
+    input: z.object({
+      action: z.literal("media.toRecord"),
+      fileId: uuid,
+      pageId: uuid.describe("The database"),
+      fileField: z.string().max(100).nullish(),
+      createFileField: z.boolean().optional(),
+    }),
+    result: z.object({
+      id: uuid,
+      url: z.string(),
+      name: z.string(),
+      mime: z.string(),
+      size: z.number().int(),
+      record: z.object({ pageId: uuid, rowId: uuid, fileField: z.string() }),
+    }),
+  },
+  {
+    action: "media.toPage",
+    summary: "Append a file of the media library to a page",
+    description:
+      "Appends the file's block – an image, a PDF, a card for 3D, HTML, spreadsheet and Office files, a player, else a link – at the end of a document page, or of a record's document with `rowId`. Same rights as `media.use`; open editors receive the change.",
+    input: z.object({ action: z.literal("media.toPage"), fileId: uuid, pageId: uuid, rowId: uuid.optional() }),
+    result: z.object({ id: uuid, url: z.string(), name: z.string(), mime: z.string(), size: z.number().int(), pageId: uuid, rowId: uuid.optional() }),
+  },
+  {
+    action: "files.merge",
+    summary: "Merge duplicate files",
+    description:
+      "Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same.",
+    input: z.object({
+      action: z.literal("files.merge"),
+      fileIds: z.array(uuid).min(2).max(100).describe("The whole group"),
+      keepId: uuid.optional().describe("The file that stays (default: the first)"),
+    }),
+    result: z.object({ ok: z.literal(true), kept: uuid, merged: z.number().int(), pages: z.number().int().describe("Pages whose references changed") }),
   },
   {
     action: "template.purge",
@@ -2867,7 +2916,8 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/related", method: "get", op: { id: "related", tag: "Workspace", summary: "Related pages, or pages with a similar title", description: `With \`page\` (and \`row\`): related pages and records (\`items\` with their \`reasons\`) – by meaning when semantic search is on for you, else by links, backlinks, shared links, tags and title. With \`workspace\` and \`title\`: existing pages, or records of \`database\`, with a similar title (duplicate hint). Only what you may read. ${noStore}`, params: [q("page", "Page or database ID", { type: "string", format: "uuid" }), q("row", "Record ID", { type: "string", format: "uuid" }), q("workspace", "Workspace ID (with title)", { type: "string", format: "uuid" }), q("title", "Title to compare"), q("database", "Only records of this database (with title)", { type: "string", format: "uuid" }), q("exclude", "Page to leave out (with title)", { type: "string", format: "uuid" }), q("excludeRow", "Record to leave out (with title)", { type: "string", format: "uuid" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Items" }, errors: [400, 401, 403, 404] } },
   { path: "/api/templates", method: "get", op: { id: "templates", tag: "Workspace", summary: "Saved page templates of a workspace", params: [workspace], ok: { schema: { type: "array", items: { type: "object", additionalProperties: true } }, description: "Templates" }, errors: [401, 403] } },
   { path: "/api/public-sharing", method: "get", op: { id: "publicSharing", tag: "Pages", summary: "May I share publicly now?", description: "Whether you may create a new publication, public share link or public form right now (#819). `allowed: false` with `reason`: `age` – the account is younger than the instance's minimum age for public sharing (`days`; allowed from `until`, ms), `email` – the e-mail address is not confirmed yet, `daily` – the daily limit of new public links (`daily`) is used up until `until`. Administrators are never limited. " + noStore, ok: { schema: { type: "object", properties: { allowed: { type: "boolean" }, reason: { type: "string", enum: ["age", "email", "daily"] }, until: { type: ["integer", "null"] }, days: { type: "integer" }, daily: { type: "integer" } }, required: ["allowed"] }, description: "Whether public sharing is allowed now" }, errors: [401] } },
-  { path: "/api/media", method: "get", op: { id: "media", tag: "Workspace", summary: "Media library", description: "Files of the pages you may read, 60 per call.", params: [workspace, q("kind", "Only this kind", { type: "string", enum: ["all", "image", "video", "audio", "pdf", "model", "other"], default: "all" }), q("q", "Name contains"), q("page", "Only the files of this page (usage still counts the whole workspace)", { type: "string", format: "uuid" }), q("offset", "Paging offset", { type: "integer", minimum: 0 }), q("usage", "`unused`: only files no current content refers to", { type: "string", enum: ["all", "unused"], default: "all" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Files with their pages, whether each is unused and may be deleted (`file.delete`), and the counts of unused files" }, errors: [401, 403] } },
+  { path: "/api/media/duplicates", method: "get", op: { id: "mediaDuplicates", tag: "Workspace", summary: "Duplicate files in the media library", description: "Among the files you may read: groups of exact duplicates (same content hash, with whether you may merge them with `files.merge` and which pages block it) and groups that may be the same (same name and size, different or not yet known content). Missing content hashes are computed first for a moment; the rest follow in the background.", params: [workspace, q("kind", "Only this kind", { type: "string", enum: ["all", "image", "video", "audio", "pdf", "model", "other"], default: "all" }), q("q", "Name contains")], ok: { schema: { type: "object", additionalProperties: true }, description: "`exact` and `maybe` groups of files (oldest first), `duplicates` (files beyond the first of each exact group), `bytes` they take, `maybeCount`" }, errors: [401, 403] } },
+  { path: "/api/media", method: "get", op: { id: "media", tag: "Workspace", summary: "Media library", description: "Files of the pages you may read, 60 per call.", params: [workspace, q("kind", "Only this kind", { type: "string", enum: ["all", "image", "video", "audio", "pdf", "model", "other"], default: "all" }), q("q", "Name contains"), q("page", "Only the files of this page (usage still counts the whole workspace)", { type: "string", format: "uuid" }), q("offset", "Paging offset", { type: "integer", minimum: 0 }), q("usage", "`unused`: only files no current content refers to", { type: "string", enum: ["all", "unused"], default: "all" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Files with their pages, whether each is unused and may be deleted (`file.delete`), the counts of unused files and of files that look like duplicates (`duplicates`)" }, errors: [401, 403] } },
   { path: "/api/citations", method: "get", op: { id: "citations", tag: "Workspace", summary: "Bibliography of a workspace", params: [workspace], ok: { schema: { type: "object", properties: { items: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["items"] }, description: "Items" }, errors: [400, 401, 403] } },
   { path: "/api/capture", method: "get", op: { id: "captureTargets", tag: "Workspace", summary: "Databases to capture into, and your default", params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Targets" }, errors: [400, 401, 403] } },
   { path: "/api/capture/sort", method: "get", op: { id: "captureSortQueue", tag: "Workspace", summary: "Your capture inbox to sort, with suggested destinations", description: `"Eingang sortieren" (#940): only for your own capture inbox (\`capture.target\`) while you may edit it. Up to 100 \`items\` (oldest first; \`total\` counts all) with \`title\`, a text \`preview\` (a voice note's transcript included), attached \`files\` (\`kind\` audio, image or file) and a \`suggestion\` (\`target\` and its \`tier\`: "rule" – your rules –, "learned" – where you moved similar items –, or "recent" – the destination used last; null without one). \`destinations\`: spaces, sub-spaces, pages and databases with their \`path\`, \`disabled\` where you may not write or the page is locked; end-to-end encrypted spaces and the inbox are left out. \`rules\`: your rules (\`inbox.rules\`). \`ai\`: whether POST /api/ai/inbox/suggest can add an AI suggestion (destination, title and cleaned-up text, in the browser only). Apply with the command \`inbox.apply\`. ${noStore}`, params: [q("page", "Your capture inbox (a database ID)", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", properties: { inbox: { type: "object" }, total: { type: "integer" }, items: { type: "array", items: { type: "object" } }, destinations: { type: "array", items: { type: "object" } }, rules: { type: "array", items: { type: "object" } }, titleText: { type: "boolean" }, ai: { type: "boolean" } }, required: ["inbox", "total", "items", "destinations", "rules", "ai"], additionalProperties: true }, description: "Items, destinations and rules" }, errors: [400, 401, 403, 404] } },

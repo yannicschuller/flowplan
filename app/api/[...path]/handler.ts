@@ -1254,6 +1254,20 @@ async function handleGET(
     // lib/public-sharing.ts), for the share dialogs.
     if (path.length === 1 && path[0] === "public-sharing")
       return NextResponse.json(await publicSharingStatus(user), { headers: { "Cache-Control": "no-store" } });
+    // Duplicates in the media library (#947, lib/file-duplicates.ts).
+    if (path.length === 2 && path[0] === "media" && path[1] === "duplicates") {
+      const { duplicateGroups } = await import("@/lib/file-duplicates");
+      return NextResponse.json(
+        await duplicateGroups(user, z.uuid().parse(url.searchParams.get("workspace")), {
+          kind: z
+            .enum(["all", "image", "video", "audio", "pdf", "model", "other"])
+            .catch("all")
+            .parse(url.searchParams.get("kind") || "all"),
+          query: url.searchParams.get("q") || "",
+        }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (path[0] === "media") {
       const wid = url.searchParams.get("workspace") || "";
       return NextResponse.json(

@@ -7131,6 +7131,8 @@ export default function WorkspaceApp({
               onOpen={(id) => void openPage(id)}
               onOpenTrash={() => go("trash")}
               onUpload={canCreate ? () => setFileUploadDialog(true) : undefined}
+              spaces={boot.spaces}
+              pages={activePages}
             />
           )}
           {screen === "subspace" &&
