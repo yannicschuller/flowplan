@@ -1,0 +1,11 @@
+{
+  "improvements": [
+    {
+      "de": "Seiten öffnen zum Lesen: Unter Darstellung wählst du, ob Dokumente und Einträge zum Bearbeiten oder im Lesemodus öffnen – auf allen Geräten. Ein Bereich kann es für alle festlegen, etwa ein Wiki. Neue Seiten öffnen zum Bearbeiten.",
+      "en": "Open pages for reading: under Appearance you choose whether documents and records open for editing or in reading mode – on all devices. A space can set it for everyone, such as a wiki. New pages open for editing.",
+      "issues": [
+        938
+      ]
+    }
+  ]
+}

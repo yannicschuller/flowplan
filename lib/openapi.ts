@@ -23,6 +23,7 @@ import { unassignedTasksSchema } from "./unassigned-tasks-pref";
 import { MY_TASK_PROPERTIES_MAX, taskPropertiesSchema } from "./my-task-properties";
 import { whiteboardCanvasSchema } from "./whiteboard-canvas-pref";
 import { pageOpenSchema } from "./page-open-pref";
+import { pageModeSchema, spacePageModeSchema } from "./page-mode";
 import { PERSONAL_FONTS, personalFontSchema } from "./personal-font";
 import { textSizeSchema } from "./text-size-pref";
 import { SIDEBAR_TOOL_IDS, hiddenSidebarToolsSchema } from "./sidebar-tools-pref";
@@ -109,7 +110,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.pageMode", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -622,6 +623,13 @@ export const commandActions: ActionDoc[] = [
     result: z.object({ pageOpen: pageOpenSchema }),
   },
   {
+    action: "profile.pageMode",
+    summary: "Choose whether pages open for editing or reading",
+    description: "For the caller, on all devices: whether documents and database records open in the web app for editing (\"edit\", the default) or in reading mode (\"read\": the text can only be viewed; the reading mode button or Mod+Alt+E switches to editing). A space's own default (`pageMode` of `space.update`) comes first, a page or record the caller switched on a device beats both, and a page the caller has just created opens for editing. Display only: rights, locked pages and the API are not affected. Delivered with the bootstrap as `pageMode`.",
+    input: z.object({ action: z.literal("profile.pageMode"), pageMode: pageModeSchema }),
+    result: z.object({ pageMode: pageModeSchema }),
+  },
+  {
     action: "profile.notificationSound",
     summary: "Choose the sound for new notifications in the open app",
     description: "For the caller, on all devices: the short sound the web app (and the desktop app's window) plays when a new notification reaches the inbox while Flowplan is open – \"soft\" (the default), \"clear\", \"bell\" or \"off\". Only one open tab plays it, never for the caller's own doing, and only after the page was clicked or typed in once (the browser's autoplay rule). Push on phones and the desktop app's system notifications keep their own sound.",
@@ -764,7 +772,7 @@ export const commandActions: ActionDoc[] = [
   },
   {
     action: "space.update",
-    summary: "Change a space's name, visibility, look or library view",
+    summary: "Change a space's name, visibility, look, library view or how its pages open",
     description: "Space owners and workspace owners. Fields left out keep their value, except `name` and `private`, which are always set. `library`: show the space as a library – books (top-level pages), chapters and pages – with a single “Open library” entry in the sidebar instead of the whole page tree.",
     input: z.object({
       action: z.literal("space.update"),
@@ -774,6 +782,7 @@ export const commandActions: ActionDoc[] = [
       icon: z.string().max(150_000).optional(),
       iconColor: z.string().max(40).optional(),
       library: z.boolean().optional().describe("Show as library"),
+      pageMode: spacePageModeSchema.optional().describe("How documents and records in the space open in the web app: \"personal\" (as each person's `profile.pageMode` says), \"read\" or \"edit\" for everyone; delivered as the space's `page_mode` (null: personal)"),
       version: z.number().int().optional().describe("The space's version you saw; 409 when it changed meanwhile"),
     }),
     result: okResult,
@@ -2183,6 +2192,7 @@ const schemas: Record<string, Json> = {
       overview_page: { type: ["string", "null"], format: "uuid", description: "The page shown as overview with `overview: page`" },
       pinned: { type: "string", description: "JSON list of the IDs of the pinned pages of the overview" },
       card_fields: { type: ["string", "null"], description: "JSON of what the overview's cards show (`tags`, `date`, `properties`); null: the tags and the date changed" },
+      page_mode: { type: ["string", "null"], enum: ["read", "edit", null], description: "How documents and records in the space open in the web app for everyone (`pageMode` of `space.update`); null: as in each person's settings" },
     },
     required: ["id", "workspace_id", "name", "icon", "visibility", "owner_id"],
   },

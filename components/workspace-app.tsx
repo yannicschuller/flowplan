@@ -2,7 +2,8 @@
 import { setCanCreatePages } from "./create-rights";
 import { safeCollisionPadding } from "./safe-area";
 import { applyTheme, setThemeChoice, syncThemeColor, themeChoice, watchTheme, type ThemeChoice } from "@/lib/theme";
-import { readModeIds, toggleReadMode } from "@/lib/read-mode";
+import { setPageModeOverride } from "@/lib/read-mode";
+import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/lib/page-mode-client";
 import { foldAllSections } from "@/lib/heading-folds";
 import { PAGES_BULK_MAX } from "@/lib/bulk-limits";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/lib/settings-sections";
@@ -740,8 +741,6 @@ export default function WorkspaceApp({
     // "Mit KI zusammenfassen" of the open page (side panel).
     [aiSummary, setAiSummary] = useState<AiSummaryTarget | null>(null),
     [focusMode, setFocusMode] = useState(false),
-    // Documents opened for reading on this device (no editing, no handles).
-    [readPages, setReadPages] = useState<string[]>([]),
     // The session ended while the app was open: a banner until the reader signs in again.
     [signedOut, setSignedOut] = useState(false),
     [busy, setBusy] = useState(false),
@@ -873,6 +872,9 @@ export default function WorkspaceApp({
   // "Whiteboard-Fläche: folgt dem Farbschema / immer hell" (#399, lib/whiteboard-canvas-pref.ts).
   useEffect(() => setWhiteboardCanvasLocal(boot.whiteboardCanvas), [boot.whiteboardCanvas]);
   useEffect(() => setPageOpenLocal(boot.pageOpen), [boot.pageOpen]);
+  // "Seiten öffnen zum" (#938, lib/page-mode.ts): the person's choice and the spaces' defaults.
+  useEffect(() => setPageModeLocal(boot.pageMode), [boot.pageMode]);
+  useEffect(() => setSpacePageModes(boot.spaces), [boot.spaces]);
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
   useEffect(() => setNotificationSoundLocal(boot.notificationSound), [boot.notificationSound]);
   // Inside the iPhone, iPad and Android app: the app's profiles from the
@@ -2599,6 +2601,8 @@ export default function WorkspaceApp({
         });
     }, PRESENCE_REFRESH_MS);
   }, [refresh, live]);
+  // Editing or reading by default (#938, lib/page-mode-client.ts).
+  const openMode = useOpenMode();
   // A page whose kind is switched off for the instance (#386,
   // lib/instance-modules.ts) opens read-only with a notice.
   const offModule = data ? (data.page.journal_date ? "journal" : PAGE_KIND_MODULE[data.page.kind]) : undefined,
@@ -2606,11 +2610,12 @@ export default function WorkspaceApp({
   // May edit the open page – and does, unless it is open for reading.
   const mayEdit = !!data && ["editor", "owner"].includes(data.role) && !data.page.locked && !kindOff,
     canRead = mayEdit && data?.page.kind === "document",
-    reading = canRead && readPages.includes(data!.page.id);
-  useEffect(() => setReadPages(readModeIds()), []);
+    // Documents open for reading as the person switched them on this device,
+    // else as the space or the personal setting says (#938, lib/page-mode.ts).
+    reading = canRead && openMode({ id: data!.page.id, spaceId: data!.page.space_id, offline: data!.page.offline }) === "read";
   const toggleReading = () => {
     if (!data || !canRead) return;
-    setReadPages(toggleReadMode(data.page.id));
+    setPageModeOverride(data.page.id, reading ? "edit" : "read");
   };
   toggleReadingRef.current = toggleReading;
   // Open page comments (not those of database rows), counted on the comments

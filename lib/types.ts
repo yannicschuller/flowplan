@@ -96,6 +96,9 @@ export type Space = {
   // What the overview's cards show (#858, schema 161): JSON { tags, date,
   // properties } (lib/subspace-tree.ts cardFieldsOf); null: the default.
   card_fields?: string | null;
+  // "Seiten in diesem Bereich öffnen zum" (#938, schema 164, lib/page-mode.ts):
+  // 'read' or 'edit' for everyone; null: as in each person's settings.
+  page_mode?: string | null;
 };
 export type Page = {
   id: string;
@@ -433,6 +436,8 @@ export type Bootstrap = {
   whiteboardCanvas?: import("./whiteboard-canvas-pref").WhiteboardCanvasPref;
   // "Seiten öffnen" (#859, lib/page-open-pref.ts).
   pageOpen?: import("./page-open-pref").PageOpenPref;
+  // "Seiten öffnen zum" (#938, lib/page-mode.ts).
+  pageMode?: import("./page-mode").PageMode;
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
   notificationSound?: import("./notification-sound").NotificationSound;
   // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).

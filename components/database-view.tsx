@@ -9,7 +9,8 @@ import { patchBase } from "@/lib/row-patch";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
 import { serverMessage } from "@/lib/server-message";
-import { readModeIds, toggleReadMode } from "@/lib/read-mode";
+import { setPageModeOverride } from "@/lib/read-mode";
+import { useOpenMode } from "@/lib/page-mode-client";
 import { pinnedColumnLeft, pinnedColumnWidth, SELECTION_COLUMN, tableWidth } from "@/lib/pinned-column";
 import { defaultColumnWidth } from "@/lib/column-widths";
 import { isLinkField, type LinkFieldType } from "@/lib/cell-links";
@@ -917,20 +918,23 @@ function DatabaseViewBody({
     [accessOpen, setAccessOpen] = useState(false);
   // The record's Share menu (#231): links and publishing of this record only.
   const [shareRecord, setShareRecord] = useState<{ id: string; title: string } | null>(null);
-  // Records opened for reading on this device (same list as pages, by record
-  // id) and records as full pages across the whole width (issue #25).
-  const [readRows, setReadRows] = useState<string[]>([]),
-    [recordWide, setRecordWide] = useState(false),
+  // Records open for reading as the person switched them on this device
+  // (same list as pages, by record id), else as the database's space or the
+  // personal setting says (#938, lib/page-mode.ts); records as full pages
+  // across the whole width (issue #25).
+  const recordModeOf = useOpenMode();
+  const rowReading = (row: { id: string }) => recordModeOf({ id: row.id, spaceId: page.space_id }) === "read";
+  const [recordWide, setRecordWide] = useState(false),
     [markdownFiles, setMarkdownFiles] = useState<File[] | null>(null),
     [sheetFile, setSheetFile] = useState<File | null>(null),
     [importing, setImporting] = useState<{ rows: Record<string, string>[]; columns: string[]; truncated?: boolean } | null>(null);
   useEffect(() => {
-    setReadRows(readModeIds());
     try {
       setRecordWide(localStorage.getItem("flowplan-record-wide") === "1");
     } catch {}
   }, []);
-  const toggleRecordReading = (rowId: string) => setReadRows(toggleReadMode(rowId));
+  const toggleRecordReading = (row: { id: string }) =>
+    setPageModeOverride(row.id, rowReading(row) ? "edit" : "read");
   const toggleRecordWide = () =>
     setRecordWide((wide) => {
       try {
@@ -1214,10 +1218,10 @@ function DatabaseViewBody({
   const relatedRecord = useRelatedRecord();
   const selectedEditable = editable && selected?.role !== "viewer";
   // Open for reading: the text without editing, handles or block menus.
-  const readingRecord = !!selected && selectedEditable && readRows.includes(selected.id);
+  const readingRecord = !!selected && selectedEditable && rowReading(selected);
   const toggleReadingRef = useRef<() => void>(() => {});
   toggleReadingRef.current = () => {
-    if (selected && selectedEditable) toggleRecordReading(selected.id);
+    if (selected && selectedEditable) toggleRecordReading(selected);
   };
   useEffect(() => {
     if (!selected) return;
@@ -1362,13 +1366,13 @@ function DatabaseViewBody({
         {editable && row.role !== "viewer" && (
           <button
             type="button"
-            className={`icon-button read-mode-toggle${readRows.includes(row.id) ? " active" : ""}`}
-            aria-pressed={readRows.includes(row.id)}
-            aria-label={readRows.includes(row.id) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
-            title={(readRows.includes(row.id) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + keyHints.suffix("Mod+Alt+E")}
-            onClick={() => toggleRecordReading(row.id)}
+            className={`icon-button read-mode-toggle${rowReading(row) ? " active" : ""}`}
+            aria-pressed={rowReading(row)}
+            aria-label={rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
+            title={(rowReading(row) ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")) + keyHints.suffix("Mod+Alt+E")}
+            onClick={() => toggleRecordReading(row)}
           >
-            {readRows.includes(row.id) ? <PencilSimple size={17} /> : <BookOpen size={17} />}
+            {rowReading(row) ? <PencilSimple size={17} /> : <BookOpen size={17} />}
           </button>
         )}
         <button

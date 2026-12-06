@@ -1,4 +1,5 @@
 import { escapeInline, isFormattedText } from "./inline-markdown";
+import { spacePageModeOf } from "./page-mode";
 import { OVERVIEWS, SUBSPACE_DEPTH } from "./subspace-tree";
 import { exportNavigation, importNavigation } from "./workspace-navigation-server";
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
@@ -319,6 +320,8 @@ export const archiveSchema = z.object({
         parent_id: uid.nullable().optional(),
         description: z.string().max(2000).optional(),
         overview: z.enum(OVERVIEWS).optional(),
+        // How its pages open (#938, lib/page-mode.ts); archives before have none.
+        page_mode: z.enum(["read", "edit"]).optional(),
       }),
     )
     .max(500),
@@ -620,6 +623,7 @@ async function snapshotFor(user: Identity, wid: string) {
         ...(s.parent_id && kept.has(s.parent_id) ? { parent_id: s.parent_id } : {}),
         ...(s.description ? { description: s.description } : {}),
         ...(s.overview && s.overview !== "wiki" && s.overview !== "page" ? { overview: s.overview as "cards" | "list" } : {}),
+        ...(spacePageModeOf(s.page_mode) ? { page_mode: spacePageModeOf(s.page_mode)! } : {}),
       }));
     })(),
     pages: await mapAsync(pages, async (p) => {
@@ -1499,7 +1503,7 @@ async function importEntries(
       };
       for (const s of [...spacesInOrder].sort((a, b) => levelOf(a) - levelOf(b)))
         await run(
-          "INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,icon_color,library,parent_id,description,overview) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          "INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id,icon_color,library,parent_id,description,overview,page_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
           spaceMap.get(s.id)!,
           wid,
           `${s.name} (Import)`,
@@ -1511,6 +1515,8 @@ async function importEntries(
           s.parent_id && archived.has(s.parent_id) && levelOf(s) <= SUBSPACE_DEPTH ? spaceMap.get(s.parent_id)! : null,
           s.description ?? "",
           s.overview ?? "wiki",
+          // How its pages open (#938, lib/page-mode.ts).
+          spacePageModeOf(s.page_mode),
         );
       for (const p of data.pages)
         await run(
