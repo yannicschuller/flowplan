@@ -50,6 +50,13 @@
       "issues": [
         948
       ]
+    },
+    {
+      "de": "Dateien, die du auf eine Datenbank ziehst oder mit Importieren → Dateien (je ein Eintrag) wählst, zeigt der neue Eintrag jetzt auch in seinem Text: Bilder als Bild, PDFs, Videos und Office-Dateien als Karte – dieselbe Datei, keine Kopie.",
+      "en": "Files you drop onto a database or pick with Import → Files (one record each) now also show in the new record's text: pictures as an image, PDFs, videos and Office files as their card – the same file, no copy.",
+      "issues": [
+        949
+      ]
     }
   ],
   "fixes": [

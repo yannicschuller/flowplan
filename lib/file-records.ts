@@ -12,6 +12,10 @@
 //
 // The record itself is made with row.create (rights, the default record
 // template, defaults), so a dropped file and a typed record start alike.
+// Its document opens with the file too (#930, #949): a picture, or the
+// card of a PDF, player, 3D, HTML, table or Office file – the same stored
+// file, no copy; the template's text stays below it. Other files (a zip)
+// are in the Files property only.
 import { z } from "zod";
 import { id, one, run } from "./db";
 import { HttpError } from "./auth";
@@ -19,7 +23,9 @@ import { ct } from "./content-locale";
 import { autoDatabaseSnapshot } from "./database-operations";
 import { unwritableFieldIds } from "./field-access";
 import { writable } from "./capture";
-import { filePageTitle } from "./file-blocks";
+import { fileBlock, filePageTitle, type FileBlock } from "./file-blocks";
+import { htmlJson, jsonHtml } from "./document-server";
+import { replaceRowDocument } from "./row-documents";
 import type { Field, Identity, Page } from "./types";
 
 export const MAX_FIELDS = 80;
@@ -79,13 +85,31 @@ export async function resolveFileField(user: Identity, database: Page, choice: F
   return field.id;
 }
 
+// The block a record's document shows a file with: a picture or a media
+// card, as lib/page-to-record.ts's shownFileBlock finds on a file page; a
+// file the editor only links (a zip) gets none.
+export const shownBlock = (block: FileBlock | null | undefined) => (block && (block.type === "image" || block.type === "media") ? block : null);
+export const shownBlockOf = (file: { id: string; name: string; mime: string }) => shownBlock(fileBlock({ url: `/api/files/${file.id}`, name: file.name, type: file.mime }));
+
+// The record's document starts with the file's block (#930), above what
+// the record template put there; an empty document keeps an empty line
+// below it to write in.
+export async function showFileInDocument(user: Identity, rowId: string, block: FileBlock) {
+  const current = await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowId);
+  const rest = current?.html ? (((htmlJson(current.html) as FileBlock).content ?? []) as FileBlock[]) : [];
+  const empty = !rest.length || (rest.length === 1 && rest[0].type === "paragraph" && !rest[0].content?.length);
+  await replaceRowDocument(rowId, jsonHtml({ type: "doc", content: [block, ...(empty ? [{ type: "paragraph" }] : rest)] }), user.id);
+}
+
 // A record for a stored file of the database: titled with the file's name
 // without its extension, the file in its Files property, made by row.create.
+// `block`: what its document shows the file with – a file page's own block
+// (lib/page-to-record.ts), else the editor's block for its type (`mime`).
 // Runs inside the upload's transaction (lib/page-upload.ts).
 export async function createFileRecord(
   user: Identity,
   database: Page,
-  file: { id: string; name: string },
+  file: { id: string; name: string; mime?: string; block?: FileBlock | null },
   choice: FileFieldChoice,
   title = filePageTitle(file.name) || ct("Datei", "File"),
   extra: Record<string, unknown> = {},
@@ -100,5 +124,7 @@ export async function createFileRecord(
     { action: "row.create", pageId: database.id, cells: { ...extra, [titleId]: title, [fieldId]: [`/api/files/${file.id}`] } },
     true,
   )) as { id: string };
+  const block = file.block !== undefined ? shownBlock(file.block) : file.mime ? shownBlockOf({ id: file.id, name: file.name, mime: file.mime }) : null;
+  if (block) await showFileInDocument(user, made.id, block);
   return { rowId: made.id, fileField: fieldId };
 }

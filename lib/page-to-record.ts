@@ -45,10 +45,10 @@ import { dropLiveProjectionsOfRoot } from "./shared-live";
 import { withDefaults } from "./field-defaults";
 import { moveSurfaces } from "./page-ink-store";
 import { isEncryptedPage } from "./e2ee-server";
-import { htmlJson, jsonHtml } from "./document-server";
-import { replaceRowDocument } from "./row-documents";
+import { htmlJson } from "./document-server";
 import { fileIdOf } from "./file-cells";
 import { createFileRecord, fileFieldOptions, type FileFieldChoice } from "./file-records";
+import type { FileBlock } from "./file-blocks";
 import type { Page } from "./types";
 
 // What a page becomes: a record with its text ("document"), a record with
@@ -82,9 +82,9 @@ function fileOfNode(node: Json): string | null {
 // The block a file page shows its file with, when the editor has one for
 // it (#930): a picture, or a media card (PDF, player, 3D, HTML, table,
 // Office). A plain link is not such a block.
-export function shownFileBlock(html: string): Json | null {
+export function shownFileBlock(html: string): FileBlock | null {
   for (const node of (htmlJson(html) as Json).content ?? [])
-    if ((node.type === "image" || node.type === "media") && fileOfNode(node)) return node;
+    if ((node.type === "image" || node.type === "media") && fileOfNode(node)) return node as FileBlock;
   return null;
 }
 async function pageFile(page: Page) {
@@ -95,16 +95,6 @@ async function pageFile(page: Page) {
   const file = await one<{ id: string; name: string; mime: string }>("SELECT id,name,mime FROM files WHERE id=? AND page_id=? AND deleted_at IS NULL", fid, page.id);
   return file ? { ...file, block: shownFileBlock(doc!.html) } : null;
 }
-// The record's document starts with the page's file block (#930), above
-// what the record template put there; an empty document keeps an empty
-// line below it to write in.
-async function showFileInDocument(user: Identity, rowId: string, block: Json) {
-  const current = await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rowId);
-  const rest = current?.html ? ((htmlJson(current.html) as Json).content ?? []) : [];
-  const empty = !rest.length || (rest.length === 1 && rest[0].type === "paragraph" && !rest[0].content?.length);
-  await replaceRowDocument(rowId, jsonHtml({ type: "doc", content: [block, ...(empty ? [{ type: "paragraph" }] : rest)] }), user.id);
-}
-
 // The checks and what the move changes for one page, without the
 // databases it can go into (the same for every page of a workspace).
 async function pagePlan(user: Identity, pageId: string) {
@@ -246,7 +236,7 @@ async function endPageSharing(page: Page) {
 }
 
 // A file page or another kind of page (#905): the record by row.create.
-async function recordFor(user: Identity, database: Page, page: Page, file: { id: string; name: string } | null, choice: FileFieldChoice) {
+async function recordFor(user: Identity, database: Page, page: Page, file: { id: string; name: string; block: FileBlock | null } | null, choice: FileFieldChoice) {
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
   const extra = await metaCells(user, database, fields, page);
   let rid: string;
@@ -339,8 +329,8 @@ export async function pageToRecord(
   }
   const rowId = await (async () => {
     await autoDatabaseSnapshot(user, database);
-    const rid = plan.mode === "file" ? await recordFor(user, database, page, plan.file, choice) : await documentRecord(user, database, page);
-    if (plan.mode === "file" && plan.block) await showFileInDocument(user, rid, plan.block);
+    // A file record's document opens with the page's file block (#930).
+    const rid = plan.mode === "file" ? await recordFor(user, database, page, plan.file && { ...plan.file, block: plan.block }, choice) : await documentRecord(user, database, page);
     await afterRecord(user, database, page, rid, publish);
     if (plan.mode === "document") await rowCreated(user, database, rid);
     return rid;

@@ -149,7 +149,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     let made = { rowId: "", fileField: "" };
     await storeUploadFile(
       user,
-      { workspace_id: p.workspace_id, create: async () => ((made = await createFileRecord(user, p, { id: fid, name }, choice)), p.id) },
+      { workspace_id: p.workspace_id, create: async () => ((made = await createFileRecord(user, p, { id: fid, name, mime }, choice)), p.id) },
       { id: fid, name, mime, size: file.size, path: file.path },
     );
     const placeholder = await placeholderForUpload(fid, mime, p.id, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
