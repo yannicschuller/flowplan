@@ -14126,6 +14126,7 @@
   "The host key has changed": "主机密钥已更改",
   "The host name in LDAP_URL cannot be resolved (DNS).": "无法解析 LDAP_URL 中的主机名（DNS）。",
   "The HTTP API of this Flowplan instance: endpoints, parameters and answers.": "此 Flowplan 实例的 HTTP API：端点、参数和响应。",
+  "The icon can be an emoji or an icon from the choice.": "图标可以是表情符号，也可以是列表中的图标。",
   "The image could not be copied.": "无法复制图片。",
   "The image could not be loaded.": "无法加载图像。",
   "The image could not be read.": "无法读取图像。",

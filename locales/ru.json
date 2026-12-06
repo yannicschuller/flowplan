@@ -14126,6 +14126,7 @@
   "The host key has changed": "Ключ хоста изменился",
   "The host name in LDAP_URL cannot be resolved (DNS).": "Не удаётся разрешить имя хоста из LDAP_URL (DNS).",
   "The HTTP API of this Flowplan instance: endpoints, parameters and answers.": "HTTP API этого экземпляра Flowplan: эндпоинты, параметры и ответы.",
+  "The icon can be an emoji or an icon from the choice.": "Значком может быть эмодзи или значок из списка.",
   "The image could not be copied.": "Не удалось скопировать изображение.",
   "The image could not be loaded.": "Не удалось загрузить изображение.",
   "The image could not be read.": "Не удалось прочитать изображение.",

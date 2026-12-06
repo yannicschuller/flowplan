@@ -14126,6 +14126,7 @@
   "The host key has changed": "Klucz hosta uległ zmianie",
   "The host name in LDAP_URL cannot be resolved (DNS).": "Nie można rozwiązać nazwy hosta z LDAP_URL (DNS).",
   "The HTTP API of this Flowplan instance: endpoints, parameters and answers.": "Interfejs API HTTP tej instancji Flowplan: punkty końcowe, parametry i odpowiedzi.",
+  "The icon can be an emoji or an icon from the choice.": "Ikoną może być emoji albo ikona z wyboru.",
   "The image could not be copied.": "Nie można skopiować obrazu.",
   "The image could not be loaded.": "Nie można załadować obrazu.",
   "The image could not be read.": "Nie można odczytać obrazu.",
