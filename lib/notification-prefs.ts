@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { all, one, run } from "./db";
+import { all, one, run, sql } from "./db";
 import { HttpError } from "./auth";
 import { ct } from "./content-locale";
 import type { Identity } from "./types";
@@ -58,8 +58,11 @@ export async function setNotificationPref(user: Identity, input: unknown) {
   const b = z
     .object({
       kind: z.enum(kindIds),
-      inbox: z.boolean(),
-      push: z.boolean(),
+      // Each channel optional (#945): a channel left out keeps what is
+      // stored now, so a tab sends only the switch it changed and does not
+      // write back channels another tab or app changed meanwhile.
+      inbox: z.boolean().optional(),
+      push: z.boolean().optional(),
       email: z.boolean().optional(),
       messenger: z.boolean().optional(),
       // Only for "incident": from which severity on (incidentThresholds).
@@ -70,20 +73,25 @@ export async function setNotificationPref(user: Identity, input: unknown) {
   if (adminOnlyKinds.includes(b.kind) && !user.isAdmin)
     throw new HttpError(403, ct("Nur Administratoren bekommen Sicherheitsvorfälle der Instanz.", "Only administrators get security incidents of the instance."));
   if (b.threshold && b.kind !== "incident") throw new HttpError(400, ct("Eine Schwelle gibt es nur für Sicherheitsvorfälle.", "Only security incidents have a threshold."));
+  // The person's row locked (PostgreSQL): two changes of one kind at once
+  // do not both start from the same channels.
+  await one(`SELECT id FROM users WHERE id=?${sql.forUpdate()}`, user.id);
   const current = (await notificationPrefs(user))[b.kind];
+  const inbox = b.inbox ?? current.inbox;
+  const push = b.push ?? current.push;
   const email = b.email ?? current.email;
   const messenger = b.messenger ?? current.messenger;
   // Push is only sent for notifications that reach the inbox – except for
   // the kinds that do without it (a study reminder, inboxFreeKinds).
-  const carried = b.inbox || inboxFreeKinds.includes(b.kind);
+  const carried = inbox || inboxFreeKinds.includes(b.kind);
   await run(
     `INSERT INTO notification_prefs(user_id,kind,inbox,push,email,messenger,min_severity) VALUES(?,?,?,?,?,?,?)
      ON CONFLICT(user_id,kind) DO UPDATE SET inbox=excluded.inbox,push=excluded.push,email=excluded.email,messenger=excluded.messenger,
        min_severity=COALESCE(excluded.min_severity,notification_prefs.min_severity)`,
     user.id,
     b.kind,
-    b.inbox ? 1 : 0,
-    carried && b.push ? 1 : 0,
+    inbox ? 1 : 0,
+    carried && push ? 1 : 0,
     // The e-mail summary is made of inbox notifications.
     carried && email ? 1 : 0,
     // So are the messages to chat apps (lib/messengers.ts).

@@ -79,7 +79,8 @@ test("the browser's copy: the first bootstrap at once, a save wins over an older
   await new Promise((r) => setTimeout(r, 0));
   release();
   await saving;
-  assert.deepEqual(sent, [{ action: "profile.modules", hidden: ["flashcards", "whiteboards"] }]);
+  // Only what changed (#945): the server merges it into the stored list.
+  assert.deepEqual(sent, [{ action: "profile.modules", hide: ["flashcards"], show: [] }]);
   // A failed save goes back.
   await assert.rejects(() => client.saveFeatureModules(() => Promise.reject(new Error("offline")), []));
   assert.deepEqual(client.hiddenModules(), ["flashcards", "whiteboards"]);

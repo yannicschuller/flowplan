@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { listDelta, type ListDelta } from "./list-delta";
 import { hiddenSidebarToolsOf, sameHiddenSidebarTools, type SidebarToolId } from "./sidebar-tools-pref";
 
 // "Symbole unten in der Seitenleiste" (#589, lib/sidebar-tools-pref.ts) in
@@ -38,15 +39,24 @@ export function setHiddenSidebarToolsFromServer(value: unknown) {
 }
 // The person's choice: at once here, then on the server
 // (profile.sidebarTools, all devices); back to the previous one when that
-// fails. Saves go one after the other, each with the choice as it is then.
+// fails. Saves go one after the other, each with only what changed
+// (`hide` / `show`, #945) – the server merges it into the list as stored,
+// so a change made meanwhile in another tab or app stays. The server's
+// answer (the merged list) is taken once no other save is on its way.
 let queue: Promise<unknown> = Promise.resolve();
-export function saveHiddenSidebarTools(next: readonly SidebarToolId[], save: (hidden: SidebarToolId[]) => Promise<unknown>): Promise<unknown> {
+export function saveHiddenSidebarTools(next: readonly SidebarToolId[], save: (delta: ListDelta<SidebarToolId>) => Promise<unknown>): Promise<unknown> {
   const before = current;
   setLocal(next);
+  const delta = listDelta(before, current);
   pending++;
-  const done = queue.then(() => save(current));
+  const done = queue.then(() => save(delta));
   queue = done.catch(() => undefined);
   return done
+    .then((result) => {
+      const saved = (result as { hidden?: unknown } | null)?.hidden;
+      if (pending === 1 && saved !== undefined) setLocal(saved);
+      return result;
+    })
     .catch((e) => {
       setLocal(before);
       throw e;

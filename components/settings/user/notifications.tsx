@@ -36,9 +36,10 @@ export default function NotificationsSection() {
           messenger={chatApps}
           admin={!!boot.user.isAdmin}
           threshold={boot.incidentThreshold}
-          onThreshold={(threshold) => mutate({ action: "notification.prefs", kind: "incident", ...boot.notificationPrefs!.incident, threshold })}
+          // Only what changed (#945): the server keeps the rest as stored.
+          onThreshold={(threshold) => mutate({ action: "notification.prefs", kind: "incident", threshold })}
           onReset={() => mutate({ action: "notification.reset" })}
-          onChange={(kind, value) => mutate({ action: "notification.prefs", kind, ...value })}
+          onChange={(kind, change) => mutate({ action: "notification.prefs", kind, ...change })}
         />
       )}
       <NotificationSoundSettings save={mutate} />

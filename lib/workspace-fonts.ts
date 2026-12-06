@@ -12,14 +12,15 @@
 //     pages and forms – through the publication's or form's own address,
 //     never to anyone else.
 import { z } from "zod";
-import { all, audit, id, one, run } from "./db";
+import { all, audit, id, one, run, sql } from "./db";
+import { ct } from "./content-locale";
 import { HttpError } from "./auth";
 import { requireMember } from "./permissions";
 import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage } from "./user-limits";
 import { sanitizeFileName } from "./upload-safety";
 import { CUSTOM_PREFIX, FONT_SLOTS } from "./theme-fonts";
-import { lookChoiceOf, lookChoiceValue, normalizeTheme, parsePersonalLook, parseTheme, personalLookSchema, themeCustomFonts, workspaceThemeSchema, type ThemeFont, type WorkspaceLook, type WorkspaceTheme } from "./workspace-theme";
+import { lookChoiceOf, lookChoiceValue, normalizeTheme, parsePersonalLook, parseTheme, personalLookPatchSchema, personalLookSchema, themeCustomFonts, workspaceThemeSchema, type ThemeFont, type WorkspaceLook, type WorkspaceTheme } from "./workspace-theme";
 import type { Identity } from "./types";
 
 export const FONT_LIMITS = { bytes: 5 * 1024 * 1024, perWorkspace: 20, nameLength: 60 };
@@ -145,7 +146,19 @@ export async function setPlainLook(user: Identity, input: unknown) {
 }
 // The person's own accent and tint, chosen at once; null forgets them (and
 // goes back to the workspace's look if they were in use).
-export async function setPersonalLook(user: Identity, input: unknown) {
+// `patch` (#945): only the colour that changed, merged into the colours as
+// they are stored now – a tab no longer puts back an accent changed
+// meanwhile in another tab or app when only the background was changed.
+// Without stored colours `look` is the base (or the patch names an accent).
+export async function setPersonalLook(user: Identity, input: unknown, patch?: unknown) {
+  if (patch !== undefined) {
+    const change = personalLookPatchSchema.parse(patch);
+    const stored = parsePersonalLook((await one<{ personal_look: string | null }>(`SELECT personal_look FROM users WHERE id=?${sql.forUpdate()}`, user.id))?.personal_look);
+    const base = stored ?? (input === undefined || input === null ? null : parsePersonalLook(personalLookSchema.parse(input)));
+    const accent = change.accent ?? base?.accent;
+    if (!accent) throw new HttpError(400, ct("Bitte eine Akzentfarbe wählen.", "Please choose an accent colour."));
+    input = { accent, ...((change.background ?? base?.background) ? { background: change.background ?? base?.background } : {}) };
+  }
   if (input === null) {
     await run("UPDATE users SET personal_look=NULL,plain_look=CASE WHEN plain_look=2 THEN 0 ELSE plain_look END WHERE id=?", user.id);
     return await userLook(user.id);

@@ -89,7 +89,10 @@ export function NotificationSettings({
   messenger?: boolean;
   // Rejects when saving failed; the error is shown next to the switches.
   onReset?: () => Promise<unknown>;
-  onChange: (kind: NotificationKind, value: Channels) => Promise<unknown>;
+  // Only the switch that changed (#945): the server keeps the other
+  // channels as stored, so a change made meanwhile in another tab or app
+  // is not written back.
+  onChange: (kind: NotificationKind, change: Partial<Channels>) => Promise<unknown>;
 }) {
   const t = useT();
   const [status, run] = useSaveState();
@@ -103,10 +106,10 @@ export function NotificationSettings({
   }, [prefs]);
   // Saves go out one after the other, so a later click always wins.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const change = (kind: NotificationKind, value: Channels) => {
+  const change = (kind: NotificationKind, value: Channels, sent: Partial<Channels>) => {
     lastChange.current = Date.now();
     setLocal((current) => ({ ...current, [kind]: value }));
-    const next = queue.current.catch(() => {}).then(() => onChange(kind, value));
+    const next = queue.current.catch(() => {}).then(() => onChange(kind, sent));
     queue.current = next;
     void run(() => next);
   };
@@ -208,6 +211,7 @@ export function NotificationSettings({
                       c.key === "inbox" && !inboxFreeKinds.includes(kind)
                         ? { inbox: on, push: on && local[kind].push, email: on && local[kind].email, messenger: on && local[kind].messenger }
                         : { ...local[kind], [c.key]: on },
+                      { [c.key]: on },
                     )
                   }
                 />

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
 import { resolveLevels } from "./feature-levels";
+import { listDelta } from "./list-delta";
 
 // The features switched off (#378, lib/feature-modules.ts) in the browser:
 // set from the bootstrap (components/workspace-app.tsx) and by the switches
@@ -76,15 +77,25 @@ function setLocal(raw: Omit<State, "effective">) {
 
 // The person's own choice (null: back to the instance's default): at once
 // here, then on the server (profile.modules, all devices); back to the
-// previous one when that fails. Saves go one after the other.
+// previous one when that fails. Saves go one after the other. Only what
+// changed is sent (`hide` / `show`, #945): the server merges it into the
+// list as stored, so a change made meanwhile in another tab or app stays.
+// The server's answer – the merged list – is taken once no other save is
+// on its way.
 let queue: Promise<unknown> = Promise.resolve();
 export function saveFeatureModules(mutate: (body: Record<string, unknown>) => Promise<unknown>, hidden: FeatureModule[] | null) {
   const before = current;
   setLocal(hidden === null ? { ...current, hidden: current.standard, own: false } : { ...current, hidden: hiddenModulesOf(hidden), own: true });
+  const body = hidden === null ? { action: "profile.modules", hidden: null } : { action: "profile.modules", ...listDelta(before.hidden, current.hidden) };
   pending++;
-  const done = queue.then(() => mutate({ action: "profile.modules", hidden }));
+  const done = queue.then(() => mutate(body));
   queue = done.catch(() => undefined);
   return done
+    .then((result) => {
+      const saved = (result as { modules?: Partial<FeatureModulesBoot> } | null)?.modules;
+      if (pending === 1 && saved) setLocal({ ...current, hidden: hiddenModulesOf(saved.hidden), own: !!saved.own, standard: hiddenModulesOf(saved.standard) });
+      return result;
+    })
     .catch((e) => {
       setLocal(before);
       throw e;

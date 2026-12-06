@@ -1011,6 +1011,13 @@ async function restorableImage(
     return "";
   }
 }
+// The commands that change the caller's own settings (#945): profile.*
+// (but the reads), the notification settings and the own shortcuts. Their
+// other tabs and apps hear of it over the live channel
+// (lib/workspace-live.ts profileChanged) and load the bootstrap again.
+const OWN_SETTINGS_READS = new Set(["profile.toolbarLayoutState"]);
+const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly"]);
+export const changesOwnSettings = (action: string) => (action.startsWith("profile.") && !OWN_SETTINGS_READS.has(action)) || OWN_SETTINGS.has(action);
 const GIT_EXPORT_ENDS = new Set([
   "space.gitExport",
   "space.delete",
@@ -1302,7 +1309,7 @@ async function runCommand(
         break;
       // This person's own accent and background in every workspace (#796).
       case "profile.personalLook":
-        result = await setPersonalLook(user, b.look);
+        result = await setPersonalLook(user, b.look, b.patch);
         break;
       // The typeface this person reads Flowplan in (#512, lib/personal-font.ts).
       case "profile.font":
@@ -1314,7 +1321,7 @@ async function runCommand(
         break;
       // The symbols hidden from the sidebar's bottom row (#589, lib/sidebar-tools-pref.ts).
       case "profile.sidebarTools":
-        result = await setUserHiddenSidebarTools(user, b.hidden);
+        result = await setUserHiddenSidebarTools(user, b);
         break;
       // The text menu on selecting text (#200, lib/text-menu-pref.ts).
       case "profile.textMenu":
@@ -1340,8 +1347,15 @@ async function runCommand(
       // The toolbar's buttons chosen, ordered and grouped (#292,
       // lib/toolbar-layout.ts); null resets.
       case "profile.toolbarLayout":
-        result = await setUserToolbarLayout(user, b.toolbarLayout);
+        result = await setUserToolbarLayout(user, b.toolbarLayout, b.base);
         break;
+      // The layout as it applies now (#945): a client refused with 409 (its
+      // change made on an older layout) loads it to make the change again.
+      case "profile.toolbarLayoutState": {
+        const state = await userToolbarLayoutState(user.id);
+        result = { toolbarLayout: state.layout, standard: state.standard, custom: state.custom };
+        break;
+      }
       // "Animationen": normal, reduced or off (#260, lib/motion-pref.ts).
       case "profile.motion":
         result = await setUserMotion(user, b.motion);
@@ -1391,12 +1405,14 @@ async function runCommand(
       // Features switched off for a calmer interface, null for the
       // instance's default (#378, lib/feature-modules.ts).
       case "profile.modules":
-        result = await setUserFeatureModules(user, b.hidden);
+        result = await setUserFeatureModules(user, b);
         break;
       // Building blocks switched off for a workspace by its owners (#836,
       // lib/workspace-modules.ts).
       case "workspace.modules":
         result = await setWorkspaceModules(user, b);
+        // Every member's tabs take the new list with the bootstrap (#945).
+        afterCommit.push(() => treeChanged(wid()));
         break;
       // What exists of each block, for "Du hast 3 Stapel – trotzdem
       // ausblenden?" (#836, lib/feature-content.ts): own, a workspace's
@@ -5039,6 +5055,9 @@ async function runCommand(
   // Commands that may end the Git export of a space: its working copy goes
   // once the settings are gone.
   if (GIT_EXPORT_ENDS.has(action)) afterCommit.push(sweepSpaceGitCopies);
+  // The person's own settings changed (#945): their other tabs and apps
+  // load the bootstrap again – only theirs, and the signal names nothing.
+  if (changesOwnSettings(action)) afterCommit.push(() => profileChanged([user.id]));
   const applied = async () => {
     await keyed?.begin(action);
     const value = await checked();
@@ -5278,7 +5297,7 @@ import { deleteWebhook, emitWebhook, mentionWebhook } from "./webhooks";
 import { addSsoMapping, deleteSsoMapping } from "./sso-mappings";
 import { dispatchMail, mailConfig, queueInviteMail } from "./mail";
 import { documentChanged, documentKey, publishDocumentUpdate, threadsChanged } from "./document-live";
-import { notificationsChanged, pagesChanged } from "./workspace-live";
+import { notificationsChanged, pagesChanged, profileChanged, treeChanged } from "./workspace-live";
 import { listDateReminders, setDateReminder } from "./date-reminders";
 import { deletePageReminder, listPageReminders, setPageReminder } from "./page-reminders";
 import { setRowAppearance, setRowRecurrence } from "./row-appearance";

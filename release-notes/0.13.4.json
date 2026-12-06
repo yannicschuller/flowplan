@@ -60,6 +60,13 @@
     {
       "de": "Cursor beim gemeinsamen Bearbeiten: Wird ein Eintrag gelöscht oder eine Sitzung beendet, während sein Editor noch offen ist, bekommt der Editor eine klare Antwort statt eines Serverfehlers im Fehlerprotokoll.",
       "en": "Cursors when editing together: when a record is deleted or a session ends while its editor is still open, the editor gets a clear answer instead of a server error in the error log."
+    },
+    {
+      "de": "Einstellungen in mehreren Tabs: Ein offener Tab setzt Änderungen aus einem anderen Tab oder der App nicht mehr zurück – Farben, Funktionen, Leisten, Tastenkürzel, Benachrichtigungen. Deine anderen Tabs übernehmen sie sofort, und eine eben gewählte Akzentfarbe geht beim Schließen nicht verloren.",
+      "en": "Settings in several tabs: an open tab no longer reverts changes made in another tab or the app – colours, features, bars, shortcuts, notifications. Your other tabs pick them up at once, and an accent colour you just picked is no longer lost when closing.",
+      "issues": [
+        945
+      ]
     }
   ]
 }

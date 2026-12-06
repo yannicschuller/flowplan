@@ -4,8 +4,9 @@
 // reads it: nothing here limits what the person may open or do.
 import { z } from "zod";
 import { HttpError } from "./auth";
-import { one, run } from "./db";
-import { hiddenModulesOf, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
+import { one, run, sql } from "./db";
+import { FEATURE_MODULES, hiddenModulesOf, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
+import { applyListDelta } from "./list-delta";
 import { hiddenModulesSchema } from "./feature-modules-schema";
 import { instanceSettings } from "./instance-settings";
 import { withDependents } from "./feature-blocks";
@@ -50,13 +51,29 @@ export async function hidesModule(userId: string, module: FeatureModule): Promis
 }
 
 // profile.modules: the features the person hides, null for the instance's
-// default (no choice of their own).
+// default (no choice of their own) – or, from newer clients (#945), only
+// what changed: `hide` and `show`, merged into the list as it is stored
+// now (without a choice of their own: the instance's default). A tab that
+// sent its whole list wrote back what it had loaded, undoing a change made
+// meanwhile in another tab or app.
 export const modulesInputSchema = hiddenModulesSchema.nullable();
-export async function setUserFeatureModules(user: Identity, input: unknown) {
-  const hidden = modulesInputSchema.parse(input);
-  const stored = hidden === null ? null : JSON.stringify(hiddenModulesOf(hidden));
-  await run("UPDATE users SET modules=? WHERE id=?", stored, user.id);
+const moduleIds = z.array(z.enum(FEATURE_MODULES)).max(FEATURE_MODULES.length);
+export const modulesDeltaSchema = z.object({ hide: moduleIds.optional(), show: moduleIds.optional() });
+export async function setUserFeatureModules(user: Identity, input: { hidden?: unknown; hide?: unknown; show?: unknown }) {
   const { standard, off } = await instanceState();
+  let stored: string | null;
+  if (input.hide !== undefined || input.show !== undefined) {
+    const delta = modulesDeltaSchema.parse({ hide: input.hide, show: input.show });
+    // The row locked (PostgreSQL): two merges at once do not both start
+    // from the same list.
+    const now = (await one<{ modules: string | null }>(`SELECT modules FROM users WHERE id=?${sql.forUpdate()}`, user.id))?.modules;
+    const base = now === null || now === undefined ? standard : hiddenModulesOf(now);
+    stored = JSON.stringify(hiddenModulesOf(applyListDelta(base, delta)));
+  } else {
+    const hidden = modulesInputSchema.parse(input.hidden);
+    stored = hidden === null ? null : JSON.stringify(hiddenModulesOf(hidden));
+  }
+  await run("UPDATE users SET modules=? WHERE id=?", stored, user.id);
   return { modules: modulesState(stored, standard, off) };
 }
 
