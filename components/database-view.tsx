@@ -43,6 +43,7 @@ import { appCache, rowKey } from "@/lib/swr-cache";
 import { ContextMenu } from "./context-menu";
 import { formatDuration } from "@/lib/durations";
 import { tagByName, useTagOptions } from "./tag-options-context";
+import { TagSymbol } from "./tag-symbol";
 import { isTagField } from "@/lib/page-properties";
 import { cleanOptions, hasOwnSettings, mergesOf, optionRenames, type OptionRename } from "@/lib/option-renames";
 import { OPTION_COLORS, carryColors, choiceChipClass, colorOptions, hasOwnOptions, legacyOptionColor, optionColor, type OptionColor } from "@/lib/option-colors";
@@ -2880,6 +2881,7 @@ function DatabaseViewBody({
               className={chipClass(f, String(s))}
               {...optionData(f, String(s))}
             >
+              {isTagField(f) && <TagSymbol icon={tagByName(tagOptions.tags, String(s)).icon} />}
               {String(s)}
             </span>
           ))}
@@ -4806,6 +4808,7 @@ function DatabaseViewBody({
                   />
                 </button>
                 <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))}>
+                  {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
                 </span>
                 <WipCount count={g.rows.length} limit={view.wip?.[g.key]} />
@@ -4948,6 +4951,7 @@ function DatabaseViewBody({
                   />
                 </button>
                 <span className={g.missing ? "tag tag-choice group-missing" : g.value === null ? `tag tag-choice tag-${legacyOptionColor(g.label)}` : chipClass(groupField, g.label)} {...(g.value === null ? {} : optionData(groupField, g.label))}>
+                  {g.value !== null && groupField && isTagField(groupField) && <TagSymbol icon={tagByName(tagOptions.tags, g.label).icon} />}
                   {g.label}
                 </span>
                 <WipCount count={g.rows.length} limit={view.wip?.[g.key]} />

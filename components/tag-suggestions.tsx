@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { CaretDown } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { layerHost } from "./layer-host";
+import { TagSymbol } from "./tag-symbol";
 import { safeInsets } from "./safe-area";
 import { insertTagToken, rankTags, tagFragmentAt } from "@/lib/tag-suggest";
 import type { PageTag } from "@/lib/page-properties";
@@ -98,7 +99,9 @@ export function TagSuggestList({
             onPointerEnter={(e) => e.pointerType === "mouse" && onActive(i)}
             onClick={() => onPick(tag)}
           >
-            <span className="tag-suggest-name">#{tag.name}</span>
+            <span className="tag-suggest-name">
+              <TagSymbol icon={tag.icon} />#{tag.name}
+            </span>
             {extra && (
               <small className="tag-suggest-hint">
                 <span className="sr-only">, </span>

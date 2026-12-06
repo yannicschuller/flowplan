@@ -1723,7 +1723,7 @@ CommandPagesTagResult = TypedDict("CommandPagesTagResult", {
     "pages": Required[int],
 }, total=False)
 
-# Create or change a tag. Without `tagId` a new tag: with `spaceId` one of that space (members who may write there), without it (or `spaceId: null`) one of the whole workspace (workspace owners). With `tagId` rename or recolour it (workspace owners; space owners for their space's tags). A space's tags are used only by pages of that space; names are unique within a space together with the workspace's tags, ignoring case (409) – two spaces may each have a tag of the same name. Colours: gray, blue, green, red, yellow, orange, purple, pink, teal. Also tag.delete {workspaceId, tagId}, tag.merge {workspaceId, tagId, into} (into a workspace tag or one of the same space) and tag.reorder {workspaceId, order}. Renaming, merging and deleting also change the values of database properties with the tags as options (`tagOptions`) where the tag is known. Tags in GET /api/tags carry `spaceId` (null: whole workspace).
+# Create or change a tag. Without `tagId` a new tag: with `spaceId` one of that space (members who may write there), without it (or `spaceId: null`) one of the whole workspace (workspace owners). With `tagId` rename or recolour it (workspace owners; space owners for their space's tags). A space's tags are used only by pages of that space; names are unique within a space together with the workspace's tags, ignoring case (409) – two spaces may each have a tag of the same name. Colours: gray, blue, green, red, yellow, orange, purple, pink, teal. A colour given is kept from then on; without one a new tag named like a colour (blue, Blau, rouge …) gets that colour, others the next colour in turn, and renaming a tag whose colour was never chosen to a colour name gives it that colour. `icon`: an emoji or `icon:<Name>` of the icon library (shown in the tag's colour); `""` or null removes it, missing keeps it. Also tag.delete {workspaceId, tagId}, tag.merge {workspaceId, tagId, into} (into a workspace tag or one of the same space) and tag.reorder {workspaceId, order}. Renaming, merging and deleting also change the values of database properties with the tags as options (`tagOptions`) where the tag is known. Tags in GET /api/tags carry `spaceId` (null: whole workspace).
 CommandTagSave = TypedDict("CommandTagSave", {
     "action": Required[Literal["tag.save"]],
     "workspaceId": Required[str],
@@ -1731,6 +1731,7 @@ CommandTagSave = TypedDict("CommandTagSave", {
     "spaceId": Optional[str],  # New tags: the space it belongs to; null or missing: the whole workspace
     "name": Required[str],
     "color": Literal["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"],
+    "icon": Optional[str],  # An emoji or icon:<Name> (e.g. icon:Star); empty or null removes it
 }, total=False)
 
 CommandTagSaveResult = TypedDict("CommandTagSaveResult", {
@@ -3755,7 +3756,7 @@ class FlowplanClient:
         return self._json("GET", "/api/graph", query=dict(query) if query else None, headers=headers)
 
     def tags(self, query: "TagsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Tags and page properties of a workspace — The tags (`id`, `name`, `color`, `position`, `spaceId` – null for the whole workspace, else the space it belongs to –, `pages`: how many readable pages carry it, `records`: how many readable database records carry it in a property with the tags as options) and the property definitions (`id`, `name`, `type`, `options`, `spaceId`). A space's own tags and properties are listed for those who may open that space (or see a page carrying them) and for workspace owners. Guests see only the tags and properties of pages and records shared with them. A page's own tags and values come with GET /api/pages/{id} as `properties` (`tags`: tag IDs, `values`: by property ID, `info`: created and changed at and by). Answered with `Cache-Control: no-store`. (GET /api/tags)"""
+        """Tags and page properties of a workspace — The tags (`id`, `name`, `color`, `icon` – only when it has one –, `position`, `spaceId` – null for the whole workspace, else the space it belongs to –, `pages`: how many readable pages carry it, `records`: how many readable database records carry it in a property with the tags as options) and the property definitions (`id`, `name`, `type`, `options`, `spaceId`). A space's own tags and properties are listed for those who may open that space (or see a page carrying them) and for workspace owners. Guests see only the tags and properties of pages and records shared with them. A page's own tags and values come with GET /api/pages/{id} as `properties` (`tags`: tag IDs, `values`: by property ID, `info`: created and changed at and by). Answered with `Cache-Control: no-store`. (GET /api/tags)"""
         return self._json("GET", "/api/tags", query=dict(query) if query else None, headers=headers)
 
     def page_list(self, query: "PageListQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

@@ -7212,6 +7212,7 @@ export default function WorkspaceApp({
               pages={activePages}
               onOpen={(id) => void openPage(id)}
               onError={notifyError}
+              act={act}
             />
           )}
           {screen === "graph" && (

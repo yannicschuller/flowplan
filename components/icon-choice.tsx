@@ -23,6 +23,7 @@ export function IconChoice({
   onRemove,
   label,
   children,
+  tinted,
 }: {
   current: string;
   // Runs the change; the dialog around it closes when it worked.
@@ -36,10 +37,13 @@ export function IconChoice({
   label?: string;
   // Shown between the tabs and the picker (the page icon's size).
   children?: ReactNode;
+  // Symbols without their own colour, in the colour around them (tag
+  // icons, #948, components/icon-library-picker.tsx).
+  tinted?: boolean;
 }) {
   const t = useT();
   // A symbol from the library opens on its tab, with its colour chosen.
-  const [tab, setTab] = useState<IconTab>(parseLibraryIcon(current) ? "library" : "emoji");
+  const [tab, setTab] = useState<IconTab>(parseLibraryIcon(current) || (tinted && current.startsWith("icon:")) ? "library" : "emoji");
   const tabs: [IconTab, string][] = [
     ["emoji", t("Emoji", "Emoji")],
     ["library", t("Symbole", "Icons")],
@@ -68,7 +72,7 @@ export function IconChoice({
       </div>
       {children}
       {tab === "library" ? (
-        <IconLibraryPicker current={current} onSelect={(icon) => void onSelect(icon)} />
+        <IconLibraryPicker current={current} tinted={tinted} onSelect={(icon) => void onSelect(icon)} />
       ) : tab === "image" && image ? (
         <IconImagePicker pageId={image.pageId} current={current} images={image.images} onSelect={onSelect} />
       ) : (

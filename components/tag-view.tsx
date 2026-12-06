@@ -5,24 +5,45 @@
 // pages one may read appear (the bootstrap's page list and tag links).
 // Records of databases whose multi-select has the tags as options (#79)
 // come from GET /api/tags (the server applies the record permissions).
+//
+// Who manages a tag changes its colour and icon here too (#948, "Farbe und
+// Symbol", components/tag-look-dialog.tsx, loaded when it opens).
 import { useEffect, useMemo, useState } from "react";
-import { GearSix, MagnifyingGlass, Rows, Tag as TagIcon } from "@phosphor-icons/react";
+import { GearSix, MagnifyingGlass, Rows, Smiley, Tag as TagIcon } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
 import { useT } from "./i18n";
 import { api, PageIcon } from "./ui";
 import { pageLocationHash } from "@/lib/page-location";
 import { TagChip } from "./page-properties";
 import { ScopeBadge } from "./meta-scope";
+import { TagSymbol } from "./tag-symbol";
+import { loadView } from "./view-fallback";
 import { foldName, type PageTag } from "@/lib/page-properties";
 import type { Bootstrap, Page } from "@/lib/types";
+
+const TagLookDialog = dynamic(() => loadView(() => import("./tag-look-dialog")), { ssr: false });
 
 const tagOfHash = () => /^#tags\/([0-9a-f-]{36})$/.exec(location.hash)?.[1] ?? null;
 
 type TaggedRecord = { page_id: string; row_id: string; title: string; icon: string; database: string; space_id: string; updated_at: string; tags: string[] };
 type Listing = { tags: { id: string; records?: number }[]; records?: TaggedRecord[] };
 
-export function TagView({ boot, pages, onOpen }: { boot: Bootstrap; pages: Page[]; onOpen: (pageId: string) => void; onError?: (e: unknown) => void }) {
+export function TagView({
+  boot,
+  pages,
+  onOpen,
+  act,
+}: {
+  boot: Bootstrap;
+  pages: Page[];
+  onOpen: (pageId: string) => void;
+  onError?: (e: unknown) => void;
+  // Runs a command and loads the workspace again (colour and icon, #948).
+  act?: (body: Record<string, unknown>) => Promise<unknown>;
+}) {
   const t = useT();
   const taxonomy = boot.taxonomy;
+  const [look, setLook] = useState(false);
   const [selected, setSelected] = useState<string | null>(null),
     [also, setAlso] = useState<string[]>([]),
     [filter, setFilter] = useState(""),
@@ -90,13 +111,25 @@ export function TagView({ boot, pages, onOpen }: { boot: Bootstrap; pages: Page[
   const open = (id: string | null) => {
     location.hash = id ? `tags/${id}` : "tags";
   };
+  // Workspace owners manage every tag, space owners their space's (#136).
+  const mayManage = (x: PageTag) => !!taxonomy?.manage || (!!x.spaceId && !!taxonomy?.manageSpaces?.includes(x.spaceId));
   return (
     <div className="utility-content tag-view">
       <div className="utility-title">
         <TagIcon size={30} />
         <h1>
+          {tag?.icon && (
+            <span className={`tag-view-title-icon page-tag-${tag.color}`}>
+              <TagSymbol icon={tag.icon} size={24} />
+            </span>
+          )}
           {tag ? `#${tag.name}` : t("Tags", "Tags")}
           {tag && <ScopeBadge spaceId={tag.spaceId} spaces={boot.spaces} />}
+          {tag && act && mayManage(tag) && (
+            <button type="button" className="text-button tag-view-look" onClick={() => setLook(true)}>
+              <Smiley size={15} aria-hidden /> {t("Farbe und Symbol", "Colour and icon")}
+            </button>
+          )}
         </h1>
         <p>
           {tag
@@ -128,7 +161,10 @@ export function TagView({ boot, pages, onOpen }: { boot: Bootstrap; pages: Page[
               onClick={() => open(x.id === selected ? null : x.id)}
               title={x.spaceId ? t(`Nur im Bereich „${spaceName(x.spaceId)}“`, `Only in the space “${spaceName(x.spaceId)}”`) : undefined}
             >
-              <span className="page-tag-name">{x.name}</span>
+              <span className="page-tag-name">
+                <TagSymbol icon={x.icon} />
+                {x.name}
+              </span>
               {x.spaceId && <span className="tag-view-space">{spaceName(x.spaceId)}</span>}
               <span className="tag-view-count">{(counts.get(x.id) || 0) + (recordCounts.get(x.id) || 0)}</span>
             </button>
@@ -171,7 +207,10 @@ export function TagView({ boot, pages, onOpen }: { boot: Bootstrap; pages: Page[
                 <span className="muted">{t("Und:", "And:")}</span>
                 {related.slice(0, 12).map((x) => (
                   <button key={x.id} type="button" className={`page-tag page-tag-${x.color}`} onClick={() => setAlso((list) => [...list, x.id])} aria-label={t(`Auch #${x.name}`, `Also #${x.name}`)}>
-                    <span className="page-tag-name">+ {x.name}</span>
+                    <span className="page-tag-name">
+                      + <TagSymbol icon={x.icon} />
+                      {x.name}
+                    </span>
                   </button>
                 ))}
               </span>
@@ -233,6 +272,13 @@ export function TagView({ boot, pages, onOpen }: { boot: Bootstrap; pages: Page[
           )}
           {!tagged.length && !records.length && <p className="muted">{t("Keine Seiten oder Einträge gefunden.", "No pages or records found.")}</p>}
         </>
+      )}
+      {look && tag && act && (
+        <TagLookDialog
+          tag={tag}
+          onClose={() => setLook(false)}
+          save={(patch) => act({ action: "tag.save", workspaceId: boot.workspace.id, tagId: tag.id, name: tag.name, ...patch })}
+        />
       )}
     </div>
   );

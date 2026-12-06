@@ -241,7 +241,12 @@ export const archiveSchema = z.object({
     .object({
       // `spaceId`: the exported space a space's own tag or definition
       // belongs to (#136); without it the whole workspace's.
-      tags: z.array(z.object({ name: z.string().max(1000), color: z.string().max(100).optional(), spaceId: uid.optional() })).max(2000).default([]),
+      // `icon` and `autoColor` (#948): the tag's icon and whether its colour
+      // was automatic; archives from before have neither.
+      tags: z
+        .array(z.object({ name: z.string().max(1000), color: z.string().max(100).optional(), icon: z.string().max(100).optional(), autoColor: z.boolean().optional(), spaceId: uid.optional() }))
+        .max(2000)
+        .default([]),
       properties: z
         .array(z.object({ name: z.string().max(1000), type: z.enum(PAGE_PROPERTY_TYPES), options: z.array(z.string().max(1000)).max(500).optional(), spaceId: uid.optional() }))
         .max(500)
@@ -516,7 +521,17 @@ async function snapshotFor(user: Identity, wid: string) {
       ? {}
       : {
           pageTaxonomy: {
-            tags: (await filterAsync(await workspaceTags(wid), async (t) => await canOpenSpace(t.spaceId))).map((t) => ({ name: t.name, color: t.color, ...(t.spaceId ? { spaceId: t.spaceId } : {}) })),
+            // With the icon and whether the colour is automatic (#948).
+            tags: await (async () => {
+              const auto = new Set((await all<{ id: string }>("SELECT id FROM page_tags WHERE workspace_id=? AND color_auto=1", wid)).map((r) => r.id));
+              return (await filterAsync(await workspaceTags(wid), async (t) => await canOpenSpace(t.spaceId))).map((t) => ({
+                name: t.name,
+                color: t.color,
+                autoColor: auto.has(t.id),
+                ...(t.icon ? { icon: t.icon } : {}),
+                ...(t.spaceId ? { spaceId: t.spaceId } : {}),
+              }));
+            })(),
             properties: (await filterAsync(await workspaceProperties(wid), async (d) => await canOpenSpace(d.spaceId))).map((d) => ({ name: d.name, type: d.type, ...(d.options.length ? { options: d.options } : {}), ...(d.spaceId ? { spaceId: d.spaceId } : {}) })),
           },
         }),

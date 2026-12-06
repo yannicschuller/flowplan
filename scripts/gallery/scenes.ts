@@ -692,6 +692,22 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #948: a tag's colour and icon, from the tag view.
+    id: "tag-look-dialog",
+    group: "Documents & editor",
+    title: "Tag colour and icon",
+    covers: ["components/tag-look-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const name = "Launch";
+      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name, color: "teal", icon: "icon:Rocket" }).catch(() => undefined);
+      const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
+      const tag = listing.tags.find((x) => x.name === name)!;
+      await ctx.open(`#tags/${tag.id}`);
+      await button(page, "Colour and icon").click();
+      await waitDialog(page, `Colour and icon of “${name}”`);
+    },
+  },
+  {
     id: "cover-picker",
     group: "Documents & editor",
     title: "Cover picker",

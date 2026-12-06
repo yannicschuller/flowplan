@@ -9,6 +9,7 @@ import { FolderSimple, Globe } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { Select } from "./select";
+import { TagSymbol } from "./tag-symbol";
 import { defaultChoice, planFrom, type ForeignMeta, type MetaChoice, type MetaPlan } from "@/lib/meta-scope";
 
 type SpaceRef = { id: string; name: string };
@@ -94,7 +95,10 @@ export function MetaResolution({
             <div className="meta-resolution-name">
               {item.kind === "tag" ? (
                 <span className={`page-tag page-tag-${item.color ?? "gray"}`}>
-                  <span className="page-tag-name">{item.name}</span>
+                  <span className="page-tag-name">
+                    <TagSymbol icon={item.icon} />
+                    {item.name}
+                  </span>
                 </span>
               ) : (
                 <strong>{item.name}</strong>
