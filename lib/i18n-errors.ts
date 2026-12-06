@@ -26,6 +26,7 @@ const exact: Record<string, string> = {
   // Files of the media library used elsewhere, duplicates merged (#947).
   "Die Datei, die bleiben soll, gehört nicht zur Gruppe.": "The file to keep is not part of the group.",
   "Zum Zusammenführen braucht es mindestens zwei Dateien.": "Merging needs at least two files.",
+  "Diese Datei liegt auf einer geschützten Seite oder in einem Journal mit PIN und lässt sich nur dort verwenden.": "This file belongs to a protected page or a journal with a PIN and can only be used there.",
   "Die Dateien gehören zu verschiedenen Arbeitsbereichen.": "The files belong to different workspaces.",
   "Diese Dateien sind nicht gleich – nur gleiche Dateien lassen sich zusammenführen.": "These files are not the same – only identical files can be merged.",
   "Du darfst nicht alle Seiten bearbeiten, die diese Dateien verwenden.": "You may not edit every page that uses these files.",

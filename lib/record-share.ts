@@ -34,7 +34,7 @@ import { HttpError } from "./auth";
 import { moduleOff, requireModule } from "./instance-modules";
 import { pageRole, requirePage } from "./permissions";
 import { assertRowAccess, rowRoleResolver } from "./row-access";
-import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "./journal-extras";
+import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, requireUnlocked, shieldsCover } from "./journal-extras";
 import { privateRecordPageIds, recordSubPageIds, recordSubTree } from "./record-pages";
 import { checkShareProtection, protectionChanges } from "./share-access";
 import { publicHiddenFieldIds, readRestricted, stripCells } from "./field-access";
@@ -242,7 +242,10 @@ export async function recordFile(scope: RecordScope, fileId: string) {
   // only when the record shows them, as its own.
   if (
     !file ||
-    (file.page_id !== scope.page.id && !(await one("SELECT 1 FROM file_links WHERE file_id=? AND page_id=?", fileId, scope.page.id)))
+    (file.page_id !== scope.page.id &&
+      (!(await one("SELECT 1 FROM file_links WHERE file_id=? AND page_id=?", fileId, scope.page.id)) ||
+        // Never a file of a protected page or a PIN journal (#950).
+        !(await shieldsCover(file.page_id, scope.page.id))))
   )
     throw new HttpError(404, "Datei nicht veröffentlicht.");
   if (await one("SELECT 1 FROM share_uploads WHERE file_id=? AND token=?", fileId, scope.token)) return file;

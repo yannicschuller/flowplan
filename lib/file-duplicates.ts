@@ -34,6 +34,7 @@ import { linkFile } from "./file-links";
 import { moveFileToTrash } from "./file-trash";
 import { rewriteDocument, rewriteReferences } from "./document-rewrite";
 import { isEncryptedPage } from "./e2ee-server";
+import { inPinJournal, journalLocked, SHIELDED_FILE, shieldsCover } from "./journal-extras";
 import { inkItemCount, parseInk } from "./ink/model";
 import type { Identity, Page } from "./types";
 
@@ -202,7 +203,9 @@ async function mergeBlockers(
     }
     // A page in the trash may come back: it needs the same right, as if it
     // were not in the trash.
-    const blocked = await deleteBlockedFor(user, { ...page, deleted_at: null });
+    // Behind a journal PIN or a protection the person has not opened
+    // (#950): its content is not rewritten unseen.
+    const blocked = (await journalLocked(user, page)) ? "locked" : await deleteBlockedFor(user, { ...page, deleted_at: null });
     if (blocked) blockers.push({ pageId: page.id, title: page.title, reason: blocked });
   }
   // Pages the person may not read are only counted, never named.
@@ -360,6 +363,13 @@ export async function mergeFiles(user: Identity, input: Record<string, unknown>)
     const blockers = await mergeBlockers(user, workspaceId, files, uses);
     if (blockers.length) throw new HttpError(403, "Du darfst nicht alle Seiten bearbeiten, die diese Dateien verwenden.");
     const keeper = owners.get(keepId)!;
+    // The kept file of a protected page or a PIN journal is not shown on
+    // a page outside that lock (#950, lib/journal-extras.ts shieldsCover).
+    for (const from of others)
+      for (const pageId of uses.get(from.toLowerCase()) || [])
+        // (null: the workspace's own settings, which everyone sees)
+        if (pageId ? !(await shieldsCover(keeper.id, pageId)) : await inPinJournal(keeper))
+          throw new HttpError(409, SHIELDED_FILE);
     const touched = new Set<string>();
     for (const from of others) {
       for (const pageId of uses.get(from.toLowerCase()) || []) {

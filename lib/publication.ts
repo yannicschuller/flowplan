@@ -9,7 +9,7 @@ import { imageFileId } from "./page-appearance";
 import { all, one, run, id, nowText } from "./db";
 import { HttpError } from "./auth";
 import { requirePage } from "./permissions";
-import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED } from "./journal-extras";
+import { inPinJournal, lockedPageIds, pinJournalPageIds, PIN_JOURNAL_NOT_SHARED, shieldsCover } from "./journal-extras";
 import { cleanHtml, cleanHtmlAsync } from "./document-server";
 import { checkShareProtection } from "./share-access";
 import type { Identity, Page } from "./types";
@@ -347,6 +347,8 @@ export async function publicFile(token: string, fileId: string) {
   const linked = await all<{ page_id: string }>("SELECT page_id FROM file_links WHERE file_id=? ORDER BY page_id LIMIT 200", fileId);
   for (const pageId of [file.page_id, ...linked.map((l) => l.page_id)]) {
     const page = pages.find((p) => p.id === pageId);
+    // Never a file of a protected page or a PIN journal (#950).
+    if (page && page.id !== file.page_id && !(await shieldsCover(file.page_id, page.id))) continue;
     if (page && (await pageShowsFile(page, fileId))) return { ...file, shown_on: page.id };
   }
   throw new HttpError(404, "Datei nicht veröffentlicht.");

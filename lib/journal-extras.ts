@@ -798,6 +798,30 @@ export async function requireUnlocked(user: Identity, page: Page) {
   if (lock)
     throw new HttpError(423, lock.protectedSpace ? (user.apiScope ? PROTECTED_TOKEN : PROTECTED_LOCKED) : "Dieses Journal ist gesperrt.");
 }
+// The locks a page lies behind, whoever asks: journals with a PIN
+// ("journal:<id>") and protected pages (#950) by their space
+// ("protected:<space>" – one unlock opens all of a space's).
+async function pageShields(pageId: string) {
+  const out = new Set<string>();
+  for (const lock of await enclosingLocks({ id: pageId })) {
+    if (lock.protected_at) out.add(`protected:${lock.space_id}`);
+    if (lock.kind === "journal" && (await settingsRow(lock.id))?.lock_hash) out.add(`journal:${lock.id}`);
+  }
+  return out;
+}
+// Whether a file of page `ownerId` may be shown on page `shownOnId` (a
+// media library link, a reused upload, a merge – lib/file-links.ts): every
+// lock the owner lies behind keeps the other page shut too. Otherwise its
+// readers, API tokens and share links would get the file of a PIN journal
+// or a protected page without its PIN or password.
+export async function shieldsCover(ownerId: string, shownOnId: string) {
+  if (ownerId === shownOnId) return true;
+  const own = await pageShields(ownerId);
+  if (!own.size) return true;
+  const there = await pageShields(shownOnId);
+  return [...own].every((shield) => there.has(shield));
+}
+export const SHIELDED_FILE = "Diese Datei liegt auf einer geschützten Seite oder in einem Journal mit PIN und lässt sich nur dort verwenden.";
 // A notification about a page behind a PIN its recipient has not entered
 // shows only this instead of its text (inbox, desktop feed, push, e-mail,
 // chat apps): its text may quote a record or a task from there. Security

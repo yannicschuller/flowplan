@@ -24,7 +24,7 @@ import { z } from "zod";
 import { all, audit, one, run } from "./db";
 import { HttpError } from "./auth";
 import { pageRole, requirePage } from "./permissions";
-import { journalLocked, requireUnlocked } from "./journal-extras";
+import { journalLocked, requireUnlocked, SHIELDED_FILE, shieldsCover } from "./journal-extras";
 import { hiddenRowFileIds } from "./row-files";
 import { isEncryptedPage } from "./e2ee-server";
 import { pageUsesFile } from "./file-usage";
@@ -39,14 +39,19 @@ export async function linkFile(fileId: string, pageId: string, userId: string | 
 }
 
 // Whether the person may read the file through one of its links (see above).
-export async function readableThroughLink(user: Identity, file: Pick<LinkedFile, "id" | "deleted_at">): Promise<boolean> {
+export async function readableThroughLink(user: Identity, file: Pick<LinkedFile, "id" | "deleted_at"> & { page_id?: string | null }): Promise<boolean> {
   if (file.deleted_at) return false;
+  const owner = file.page_id ?? (await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", file.id))?.page_id;
+  if (!owner) return false;
   const links = await all<{ page_id: string }>("SELECT page_id FROM file_links WHERE file_id=? ORDER BY page_id LIMIT 200", file.id);
   for (const { page_id } of links) {
     const page = await one<Page>("SELECT * FROM pages WHERE id=?", page_id);
     if (!page || page.deleted_at || !(await pageRole(user, page))) continue;
     if (await journalLocked(user, page)) continue;
     if (await isEncryptedPage(page)) continue;
+    // A file of a protected page or a PIN journal only where the same lock
+    // keeps the page shut (lib/journal-extras.ts shieldsCover).
+    if (!(await shieldsCover(owner, page.id))) continue;
     if ((await hiddenRowFileIds(user, page)).has(file.id)) continue;
     if (await pageUsesFile(page.workspace_id, page.id, file.id)) return true;
   }
@@ -74,6 +79,9 @@ export async function linkReadableFile(user: Identity, fileId: unknown, target: 
   const owner = await one<Page>("SELECT * FROM pages WHERE id=?", file.page_id);
   if (!owner || owner.workspace_id !== target.workspace_id) throw new HttpError(404, "Datei fehlt.");
   if (await isEncryptedPage(owner)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
+  // A file of a protected page or a PIN journal stays behind its lock: not
+  // on a page others read without it (#950).
+  if (!(await shieldsCover(owner.id, target.id))) throw new HttpError(409, SHIELDED_FILE);
   if (owner.id !== target.id) await linkFile(file.id, target.id, user.id);
   return file;
 }

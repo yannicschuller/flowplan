@@ -68,6 +68,10 @@ export async function setPageReview(user: Identity, input: unknown) {
     })
     .parse(input);
   const page = (await requirePage(user, b.pageId, true)) as Page & { review_at: string | null; review_every_days: number | null };
+  // Not reviewed (nor verified) unseen: behind a journal PIN or a
+  // protection this session has not opened (#950).
+  const { requireUnlocked } = await import("./journal-extras");
+  await requireUnlocked(user, page);
   const every = b.everyDays !== undefined ? b.everyDays : page.review_every_days;
   let at = b.reviewAt !== undefined ? b.reviewAt : page.review_at;
   if (b.done) {

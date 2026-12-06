@@ -747,13 +747,13 @@ async function storeChallenge(challenge: string, kind: ChallengeKind, userId: st
 }
 async function takeChallenge(token: string | undefined, kind: ChallengeKind) {
   if (!token) return null;
-  const row = await one<{ challenge: string; user_id: string | null; expires: number }>(
-    "SELECT challenge,user_id,expires FROM auth_challenges WHERE id=? AND kind=?",
+  // Taken in one statement: parallel requests with the same challenge get
+  // it once (a passkey answer is not accepted twice).
+  const row = await one<{ challenge: string; user_id: string | null; expires: number; kind: string }>(
+    "DELETE FROM auth_challenges WHERE id=? RETURNING challenge,user_id,expires,kind",
     hash(token),
-    kind,
   );
-  await run("DELETE FROM auth_challenges WHERE id=?", hash(token));
-  return row && row.expires >= Date.now() ? row : null;
+  return row && row.kind === kind && Number(row.expires) >= Date.now() ? row : null;
 }
 export async function listPasskeys(userId: string) {
   return await all<{ id: string; name: string; created_at: number; last_used_at: number | null }>(

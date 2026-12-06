@@ -440,6 +440,9 @@ export async function searchWorkspace(
   // API tokens and MCP find nothing of them, not even the title.
   const locked = await lockedPageIds(user, workspaceId, { titles: !user.apiScope });
   const shielded = await protectedTreeIds(workspaceId);
+  // A protected database's records are its content: their titles are found
+  // only while this session has the space unlocked.
+  const closed = shielded.size && !user.apiScope ? await lockedPageIds(user, workspaceId) : locked;
   // Workflow pages are not for guests (#168).
   const guest = await isGuest(user, workspaceId);
   // The roles of all pages at once (#383): pageRole() answers from them.
@@ -504,6 +507,7 @@ export async function searchWorkspace(
     // (moved below a protected page) is not answered from.
     if (shielded.has(page.id)) {
       if (/^[cmf]:/.test(key)) return;
+      if (key && closed.has(page.id)) return;
       snippet = "";
       if (query && !foldText(title).includes(foldText(query)) && !aliases.some((a) => foldText(a).includes(foldText(query)))) return;
     }

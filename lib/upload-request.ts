@@ -57,6 +57,9 @@ export async function uploadTarget(user: Identity, fields: UploadFields) {
   }
   const p = await requirePage(user, z.string().uuid().parse(fields.get("pageId")), true);
   if (p.locked) throw new HttpError(409, "Seite ist gesperrt");
+  // Nothing into a page behind a journal PIN or a protection this session
+  // has not opened (#950), as for every other change of it.
+  await requireUnlocked(user, p);
   // Pages of encrypted spaces take only files the browser encrypted
   // (lib/e2ee.ts encryptFile): no name, no type, no content to inspect.
   const encrypted = await isEncryptedPage(p);
