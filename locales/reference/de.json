@@ -14857,6 +14857,7 @@
   "This backup is a PostgreSQL dump (pg_dump) and can only be restored in an instance with PostgreSQL. To switch to SQLite: the backup of the whole instance (.zip) or the instance move.": "Diese Sicherung ist ein PostgreSQL-Dump (pg_dump) und lässt sich nur in einer Instanz mit PostgreSQL wiederherstellen. Für einen Wechsel zu SQLite: die Sicherung der gesamten Instanz (.zip) oder der Instanzumzug.",
   "This block cannot be linked.": "Dieser Block lässt sich nicht verlinken.",
   "This block cannot be turned into that.": "Dieser Block lässt sich nicht so umwandeln.",
+  "This block has no link yet. Only people who may edit the page can create one.": "Dieser Block hat noch keinen Link. Ihn anlegen kann nur, wer die Seite bearbeiten darf.",
   "This block no longer exists – the page is open.": "Diesen Block gibt es nicht mehr – die Seite ist geöffnet.",
   "This block no longer exists.": "Dieser Block existiert nicht mehr.",
   "This block was a copy and got a recording of its own. Please start again.": "Dieser Block war eine Kopie und hat eine eigene Aufnahme bekommen. Bitte erneut starten.",

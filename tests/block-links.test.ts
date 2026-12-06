@@ -198,14 +198,17 @@ test("preview, ids for older documents, search and the linked ids – only what 
   const secret = await documentPage("Geheim", '<p data-block-id="s">Geheimer Text</p>', null, privateSpace);
   await assert.rejects(async () => await blockPreview(viewer, secret, "s"), (e: { status?: number }) => e.status === 403 || e.status === 404);
   assert.equal((await searchBlocks(viewer, wid, "Geheimer")).length, 0);
-  // A reader copies a link to a block without id: the server names it.
+  // A reader copies a link to a block with an id: its id, nothing written.
+  assert.equal((await ensureBlockIds(viewer, plan, null, 1, "Mehr Kunden gewinnen")).blockId, "body");
+  // A block without id in an older document: an editor reading the page
+  // (here the owner) gets it named by the server.
   await run("UPDATE pages SET updated_at='2020-01-01 00:00:00' WHERE id=?", plan);
-  const ensured = await ensureBlockIds(viewer, plan, null, 2, "Alter Absatz ohne Id");
+  const ensured = await ensureBlockIds(owner, plan, null, 2, "Alter Absatz ohne Id");
   assert.match(ensured.blockId, /^[a-z0-9]{8}$/);
   assert.match(await html(plan), new RegExp(`<p data-block-id="${ensured.blockId}">Alter Absatz ohne Id</p>`));
   // Not an edit: the page keeps its "changed" time.
   assert.equal((await one<{ updated_at: string }>("SELECT updated_at FROM pages WHERE id=?", plan))!.updated_at, "2020-01-01 00:00:00");
-  // The same block again: the same id.
+  // The same block again: the same id, for the reader too.
   assert.equal((await ensureBlockIds(viewer, plan, null, 2, "Alter Absatz ohne Id")).blockId, ensured.blockId);
   // The "@" search: "Page › Heading" and plain words.
   const other = await documentPage("Notizen", "<p>nichts</p>");
@@ -217,6 +220,72 @@ test("preview, ids for older documents, search and the linked ids – only what 
   // Texts linking to blocks.
   await documentPage("Verweis", `<p><a href="/#page=${plan}&amp;block=body">Plan › Mehr</a></p>`);
   assert.ok((await linkedBlockIds(wid)).get(plan)?.has("body"));
+});
+
+test("ids for blocks without one: written only for people who may edit the page", async () => {
+  // Who is who: an editor, the viewer, a guest with the page shared for
+  // reading, an outsider, and the editor through a read-only API token.
+  const editor = await account("block-editor"),
+    guest = await account("block-guest"),
+    outsider = await account("block-outsider");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
+  await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, guest.id);
+  const body = '<p data-block-id="kept0001">Mit Id</p><p>Ohne Id</p>';
+  const page = await documentPage("Rechte", body);
+  await command(owner, { action: "grant.set", resourceId: page, userId: guest.id, role: "viewer" });
+  const db = (await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "Einträge", kind: "database" })) as { id: string };
+  const row = ((await command(owner, { action: "row.create", pageId: db.id, cells: { title: "Eintrag" } })) as { id: string }).id;
+  await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", row, htmlState(body), body, id());
+  await run("UPDATE row_documents SET state=?,html=? WHERE row_id=?", htmlState(body), body, row);
+  const stored = async () => [await html(page), (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row))!.html];
+  const reset = async () => {
+    await run("UPDATE documents SET html=?,state=? WHERE page_id=?", body, htmlState(body), page);
+    await run("UPDATE row_documents SET state=?,html=? WHERE row_id=?", htmlState(body), body, row);
+    await run("UPDATE rows SET content=? WHERE id=?", body, row);
+  };
+  // Through the command; a read-only API token is refused every command
+  // that may write, so it asks the function behind it directly.
+  const readOnlyToken = { ...editor, name: "read-only token", apiScope: "read" } as Identity;
+  const ask = async (user: Identity, rowId: string | null, index: number, text: string) =>
+    user === readOnlyToken
+      ? { blockId: (await ensureBlockIds(user, rowId ? db.id : page, rowId, index, text)).blockId }
+      : ((await command(user, { action: "block.ids", pageId: rowId ? db.id : page, ...(rowId ? { rowId } : {}), index, text })) as { blockId: string });
+  const status = (expected: number, message?: RegExp) => (e: { status?: number; message?: string }) =>
+    e.status === expected && (!message || message.test(e.message || ""));
+  for (const rowId of [null, row]) {
+    const where = rowId ? "record document" : "page";
+    // The guest only where the page is shared with them (not the database).
+    const guests = rowId ? [] : [guest];
+    // Every reader: the existing id, nothing written.
+    for (const user of [owner, editor, viewer, ...guests, readOnlyToken]) {
+      await reset();
+      const before = await stored();
+      assert.equal((await ask(user, rowId, 0, "Mit Id")).blockId, "kept0001", `${user.name} (${where})`);
+      assert.deepEqual(await stored(), before, `${user.name} (${where}): nothing written`);
+    }
+    // A block without id: named for the owner and the editor ...
+    for (const user of [owner, editor]) {
+      await reset();
+      const named = await ask(user, rowId, 1, "Ohne Id");
+      assert.match(named.blockId, /^[a-z0-9]{8}$/, `${user.name} (${where})`);
+      assert.match((await stored())[rowId ? 1 : 0], new RegExp(`<p data-block-id="${named.blockId}">Ohne Id</p>`));
+    }
+    // ... refused for the viewer, the guest and the read-only token; the
+    // document stays as it is.
+    for (const user of [viewer, ...guests, readOnlyToken]) {
+      await reset();
+      const before = await stored();
+      await assert.rejects(ask(user, rowId, 1, "Ohne Id"), status(403, user === readOnlyToken ? /nur lesen/ : /bearbeiten darf/), `${user.name} (${where})`);
+      assert.deepEqual(await stored(), before, `${user.name} (${where}): nothing written`);
+    }
+    // The outsider reads nothing at all.
+    await reset();
+    await assert.rejects(ask(outsider, rowId, 0, "Mit Id"), (e: { status?: number }) => e.status === 403 || e.status === 404);
+    await assert.rejects(ask(outsider, rowId, 1, "Ohne Id"), (e: { status?: number }) => e.status === 403 || e.status === 404);
+  }
+  // The guest only reads the page shared with them: the record (not shared) not even its existing id.
+  await assert.rejects(ask(guest, row, 0, "Mit Id"), (e: { status?: number }) => e.status === 403 || e.status === 404);
 });
 
 test("renames: block link texts keep their block part", async () => {

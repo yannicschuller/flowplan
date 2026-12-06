@@ -1087,6 +1087,7 @@ const exact: Record<string, string> = {
   "Gäste haben nur Zugriff auf die für sie freigegebenen Seiten.": "Guests only have access to the pages shared with them.",
   "Seite nicht gefunden.": "Page not found.",
   "Keine Berechtigung für diese Seite.": "No permission for this page.",
+  "Dieser Block hat noch keinen Link. Ihn anlegen kann nur, wer die Seite bearbeiten darf.": "This block has no link yet. Only people who may edit the page can create one.",
   "Vorlage nicht gefunden.": "Template not found.",
   "Datei nicht gefunden.": "File not found.",
   "Diese Veröffentlichung darf nicht kopiert werden.": "This publication may not be copied.",

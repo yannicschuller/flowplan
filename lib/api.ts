@@ -2629,8 +2629,10 @@ async function runCommand(
         break;
       }
       // "@heute", "@gestern", "@2026-10-27": the journal day to link to.
-      // Block links (#88): ids for the blocks of an older document, for
-      // people who only read it (editors give a block its id themselves).
+      // Block links (#88): ids for the blocks of an older document, for an
+      // editor who reads the page or links to it through "@" (an editable
+      // editor gives a block its id itself). Readers and guests get the ids
+      // a block has, never new ones (lib/block-links.ts).
       case "block.ids": {
         const ensured = await ensureBlockIds(
           user,

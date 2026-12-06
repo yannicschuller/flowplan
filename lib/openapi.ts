@@ -889,7 +889,7 @@ export const commandActions: ActionDoc[] = [
     action: "block.ids",
     summary: "Give the blocks of a document their ids",
     description:
-      "For a link to a block (#88) of an older document whose block has no id yet: every linkable block of the page (or with `rowId` the record) gets one; the answer names the id of the `index`-th block (from GET /api/blocks), or of the block with that `text`. Needs read access only and does not count as an edit. Refused for end-to-end encrypted pages.",
+      "For a link to a block (#88) of an older document whose block has no id yet: every linkable block of the page (or with `rowId` the record) gets one; the answer names the id of the `index`-th block (from GET /api/blocks), or of the block with that `text`. A block that has an id already: its id, for read access. Naming blocks without one changes the stored document (without counting as an edit), so it needs edit access; readers and guests get 403. Refused for end-to-end encrypted pages.",
     input: z.object({
       action: z.literal("block.ids"),
       pageId: uuid,

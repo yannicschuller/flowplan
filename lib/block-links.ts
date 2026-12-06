@@ -10,7 +10,7 @@ import { Transform } from "@tiptap/pm/transform";
 import { updateYFragment, yDocToProsemirrorJSON } from "y-prosemirror";
 import { all, one, run, sql } from "./db";
 import { HttpError } from "./auth";
-import { requirePage } from "./permissions";
+import { pageRole, requirePage } from "./permissions";
 import { journalLocked } from "./journal-extras";
 import { isEncryptedPage, PLAINTEXT_REFUSED } from "./e2ee-server";
 import { requireRow } from "./row-documents";
@@ -50,10 +50,16 @@ export async function blockPreview(user: Identity, pageId: string, blockId: stri
   return { ...base, title, text: block ? blockText(block.node) : "", found: !!block, encrypted: false };
 }
 
-// Gives every linkable block of a stored document that has none an id,
-// without counting as an edit (no new "changed" time). For people who only
-// read a page and copy a link to a block of an older document; the block is
-// the `index`-th linkable block, or the one with that text.
+// The id of a block of a stored document, for a link to it; the block is
+// the `index`-th linkable block, or the one with that text. A block that
+// has one already: its id, for everyone who may read the page. One that has
+// none (an older document): every linkable block without an id gets one,
+// without counting as an edit (no new "changed" time) – but that changes
+// the stored document, so only for people who may edit the page (an editor
+// reading it, a locked page, or a page linked from another one through the
+// "@" dialog). Readers, guests and read-only API tokens get a refusal and
+// the document stays as it is.
+export const BLOCK_ID_READ_ONLY = "Dieser Block hat noch keinen Link. Ihn anlegen kann nur, wer die Seite bearbeiten darf.";
 export async function ensureBlockIds(user: Identity, pageId: string, rowId: string | null, index: number, text: string) {
   const { page } = await readableDocument(user, pageId, rowId);
   if (await isEncryptedPage(page)) throw new HttpError(400, PLAINTEXT_REFUSED);
@@ -75,6 +81,11 @@ export async function ensureBlockIds(user: Identity, pageId: string, rowId: stri
     if (!target) throw new HttpError(404, "Block nicht gefunden.");
     const existing = validBlockId(target.node.attrs.blockId);
     if (existing) return { blockId: existing };
+    // Writing the ids: the rights of a document edit (the record's
+    // document follows its database's rights, as in requireRow).
+    const role = await pageRole(user, page);
+    if (role !== "editor" && role !== "owner") throw new HttpError(403, BLOCK_ID_READ_ONLY);
+    await requirePage(user, page.id, true);
     const taken = new Set(blocks.map((b) => b.node.attrs.blockId).filter(Boolean));
     const tr = new Transform(doc);
     let blockId = "";

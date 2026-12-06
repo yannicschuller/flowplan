@@ -14857,6 +14857,7 @@
   "This backup is a PostgreSQL dump (pg_dump) and can only be restored in an instance with PostgreSQL. To switch to SQLite: the backup of the whole instance (.zip) or the instance move.": "Эта резервная копия – дамп PostgreSQL (pg_dump), её можно восстановить только на экземпляре с PostgreSQL. Чтобы перейти на SQLite, используйте резервную копию всего экземпляра (.zip) или переезд экземпляра.",
   "This block cannot be linked.": "На этот блок нельзя сослаться.",
   "This block cannot be turned into that.": "Этот блок нельзя преобразовать в этот тип.",
+  "This block has no link yet. Only people who may edit the page can create one.": "У этого блока ещё нет ссылки. Создать её могут только те, кто может редактировать страницу.",
   "This block no longer exists – the page is open.": "Этого блока больше нет – страница открыта.",
   "This block no longer exists.": "Этого блока больше нет.",
   "This block was a copy and got a recording of its own. Please start again.": "Этот блок был копией и получил собственную запись. Начните заново.",

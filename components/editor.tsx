@@ -3130,7 +3130,8 @@ export default function DocumentEditor({
   const workspaceId = pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "";
   // The id of the block at `pos`: its own, a new one (written into the
   // document, not undone with ⌘Z), or – reading only – one the server
-  // gives the blocks of the stored document.
+  // gives the blocks of the stored document (only to people who may edit
+  // the page; readers get a refusal for a block without id).
   async function blockIdAt(pos: number) {
     if (!editor) return null;
     const doc = editor.state.doc;
