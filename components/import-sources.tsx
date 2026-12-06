@@ -8,6 +8,9 @@
 // once with the job, and the page asks for its progress until it is done –
 // a large workspace takes longer than a reverse proxy waits for an answer.
 // Several PDFs chosen at once are sent as one ZIP (lib/stored-zip.ts).
+// PDFs only recognised as GoodNotes exports (the source "auto", #936): the
+// preview asks whether they become file pages (the default) or notebooks,
+// and previews the upload again with the answer.
 // Sending and waiting: components/import-client.ts (shared with the
 // introduction). Anki packages have a wizard of their own with the mapping
 // of their note types (components/study/anki-import.tsx).
@@ -42,6 +45,8 @@ type Preview = {
   // GoodNotes: notebooks (one per PDF) and their sheets.
   notebooks?: number;
   sheets?: number;
+  // PDFs only recognised (#936): how they are imported – the preview asks.
+  pdfAs?: PdfAs;
   // Page properties (by name) and page icons the import sets.
   properties?: number;
   icons?: number;
@@ -68,6 +73,7 @@ type Preview = {
 // only approximated (lib/importers/report.ts).
 // `counts.skipped`: items the source did not deliver (Notion API, #563).
 type Report = { pageId: string; total: number; counts?: { skipped?: number } };
+type PdfAs = "file" | "notebook";
 type Result = Preview & { rootIds: string[]; rows: number; databaseId?: string; report?: Report };
 
 
@@ -110,6 +116,8 @@ export function ImportSources({
   const [dailyNotes, setDailyNotes] = useImportState(key("dailyNotes"), true);
   const [templateNotes, setTemplateNotes] = useImportState(key("templateNotes"), true);
   const [embedNotes, setEmbedNotes] = useImportState(key("embedNotes"), false);
+  // Recognised PDFs (#936): file pages unless notebooks are chosen.
+  const [pdfAs, setPdfAs] = useImportState<PdfAs>(key("pdfAs"), "file");
   const [file, setFile] = useImportState<File | null>(key("file"), null);
   const [preview, setPreview] = useImportState<Preview | null>(key("preview"), null);
   // Uploading (share of the file sent) or the server's work (its share
@@ -140,8 +148,9 @@ export function ImportSources({
     word: "Microsoft Word",
     obsidian: "Obsidian",
   };
-  const request = async (chosen: File, dryRun: boolean, upload?: string) => {
+  const request = async (chosen: File, dryRun: boolean, upload?: string, as: PdfAs = pdfAs) => {
     const query = new URLSearchParams({ workspaceId, spaceId: space || spaces[0]?.id || "", source, mode, name: chosen.name });
+    if (source === "auto") query.set("pdfAs", as);
     if (dryRun) query.set("dryRun", "1");
     else {
       if (!nestLinked) query.set("nestLinked", "0");
@@ -174,11 +183,25 @@ export function ImportSources({
     setPreview(null);
     setDone(null);
     setNestLinked(true);
+    setPdfAs("file");
     try {
-      setPreview((await request(chosen, true)) as Preview);
+      setPreview((await request(chosen, true, undefined, "file")) as Preview);
     } catch (error) {
       setFile(null);
       onError(importErrorText(t, error, importLimit));
+    }
+  };
+  // Another answer to the PDF question (#936): the kept upload previewed again.
+  const choosePdfAs = async (as: PdfAs) => {
+    if (!file || !preview || as === pdfAs) return;
+    setPdfAs(as);
+    try {
+      setPreview((await request(file, true, preview.upload, as)) as Preview);
+    } catch (error) {
+      onError(importErrorText(t, error, importLimit));
+      // The failed preview dropped the kept upload: choose again.
+      setPreview(null);
+      setFile(null);
     }
   };
   const start = async () => {
@@ -245,7 +268,7 @@ export function ImportSources({
     }
     try {
       const zip = storedZip(await Promise.all(chosen.map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
-      void choose(new File([zip as BlobPart], `${t("Notizbücher", "Notebooks")}.zip`, { type: "application/zip" }));
+      void choose(new File([zip as BlobPart], `${source === "goodnotes" ? t("Notizbücher", "Notebooks") : "PDFs"}.zip`, { type: "application/zip" }));
     } catch {
       onError(t("Die Dateien konnten nicht gelesen werden.", "The files could not be read."));
     }
@@ -407,7 +430,7 @@ export function ImportSources({
       {preview && file && !busy && (
         <div className="import-sources-preview" role="region" aria-label={t("Vorschau des Imports", "Preview of the import")}>
           <strong className="ws-break">
-            {t("Vorschau", "Preview")} · {names[preview.source] || preview.source}: {preview.title}
+            {t("Vorschau", "Preview")} · {preview.pdfAs === "file" ? "PDF" : names[preview.source] || preview.source}: {preview.title}
           </strong>
           <ul>
             {mode === "pages" && preview.wrapper && (
@@ -433,6 +456,35 @@ export function ImportSources({
             )}
             {!!shownTemplates && <li>{t(`${shownTemplates} Vorlagen`, `${shownTemplates} templates`)}</li>}
           </ul>
+          {preview.pdfAs && (
+            <fieldset className="import-sources-pdf-as">
+              <legend>{t("PDF importieren als", "Import the PDF as")}</legend>
+              <label className={`import-sources-pdf-as-option${pdfAs === "file" ? " chosen" : ""}`}>
+                <input type="radio" name="import-pdf-as" value="file" checked={pdfAs === "file"} onChange={() => void choosePdfAs("file")} />
+                <span>
+                  <strong>{t("Als Datei-Seite", "As a file page")}</strong>
+                  <small>
+                    {t(
+                      "Jedes PDF wird eine Seite mit dem PDF-Viewer – wie wenn du es in die Seitenleiste ziehst.",
+                      "Each PDF becomes a page with the PDF viewer – as when you drop it into the sidebar.",
+                    )}
+                  </small>
+                </span>
+              </label>
+              <label className={`import-sources-pdf-as-option${pdfAs === "notebook" ? " chosen" : ""}`}>
+                <input type="radio" name="import-pdf-as" value="notebook" checked={pdfAs === "notebook"} onChange={() => void choosePdfAs("notebook")} />
+                <span>
+                  <strong>{t("Als Notizbuch zum Beschriften", "As a notebook to write on")}</strong>
+                  <small>
+                    {t(
+                      "Jede Seite des PDFs wird ein Blatt eines Notizbuchs, auf dem du mit Stift oder Finger weiterschreibst – wie beim Import aus GoodNotes.",
+                      "Each page of the PDF becomes a sheet of a notebook you keep writing on with a pen or your finger – as in the import from GoodNotes.",
+                    )}
+                  </small>
+                </span>
+              </label>
+            </fieldset>
+          )}
           {mode === "pages" && !!preview.linkedBelow && (
             <div className="import-sources-option">
               <span className="import-sources-option-text">

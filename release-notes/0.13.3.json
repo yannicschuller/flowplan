@@ -163,6 +163,13 @@
       "issues": [
         934
       ]
+    },
+    {
+      "de": "Import: Ein PDF, das nicht ausdrücklich als GoodNotes gewählt ist, wird nicht mehr still zum Notizbuch. Die Vorschau fragt: als Datei-Seite mit PDF-Viewer (wie in die Seitenleiste gezogen) oder als Notizbuch zum Beschriften.",
+      "en": "Import: a PDF not explicitly chosen as GoodNotes no longer silently becomes a notebook. The preview asks: as a file page with the PDF viewer (as when dropped into the sidebar) or as a notebook to write on.",
+      "issues": [
+        936
+      ]
     }
   ]
 }

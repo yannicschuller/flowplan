@@ -2232,6 +2232,9 @@ async function handlePOST(
             dailyNotes: fields.get("dailyNotes") !== "0",
             templates: fields.get("templates") !== "0",
             embeds: fields.get("embeds") === "1",
+            // PDFs only recognised as GoodNotes exports (#936): file pages
+            // unless "notebook".
+            pdfAs: fields.get("pdfAs") === "notebook" ? "notebook" : "file",
             // Anki (lib/importers/anki.ts): the mapping of the wizard and the
             // person's time zone for the learning state.
             anki: fields.get("anki") || undefined,

@@ -37201,6 +37201,47 @@ html.split-resizing.split-resizing-stacked * {
 .import-sources-option .switch {
   flex-shrink: 0;
 }
+/* PDFs only recognised (#936): as file pages or as notebooks. */
+.import-sources-pdf-as {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.import-sources-pdf-as legend {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.import-sources-pdf-as-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-weight: 400;
+}
+.import-sources-pdf-as-option.chosen {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.import-sources-pdf-as-option input[type="radio"] {
+  flex: none;
+  margin-top: 3px;
+}
+.import-sources-pdf-as-option span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.import-sources-pdf-as-option small {
+  color: var(--secondary);
+}
 .import-sources-warnings {
   color: var(--muted);
   font-size: 13px;

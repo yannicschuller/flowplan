@@ -2276,6 +2276,7 @@ const patterns: [RegExp, string][] = [
   [/^(.+): Das PDF kann nicht gelesen werden \(beschädigt oder mit Passwort geschützt\) und wird übersprungen\.$/, "$1: the PDF cannot be read (damaged or password-protected) and is skipped."],
   [/^(.+): Nur die ersten (\d+) von (\d+) Seiten werden übernommen\.$/, "$1: only the first $2 of $3 pages are imported."],
   [/^(.+): Seiten mit ungültiger Größe werden übersprungen\.$/, "$1: pages with an invalid size are skipped."],
+  [/^(.+): größer als die (\d+) MB, die du hochladen kannst – übersprungen\.$/, "$1: larger than the $2 MB you can upload – skipped."],
   [/^Block „(.+)“ wird nicht übernommen\.$/, "Block “$1” is not imported."],
   [/^Datenbank-Spalte vom Typ „(.+)“ als Text übernommen\.$/, "Database column of type “$1” imported as text."],
   [/^(\d+) Dokumente im Papierkorb werden nicht übernommen\.$/, "$1 documents in the trash are not imported."],

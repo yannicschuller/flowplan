@@ -190,6 +190,10 @@ export type ImportTree = {
   // Records one database of the import may have (default MAX_IMPORT_ROWS;
   // Anki decks are larger).
   maxRows?: number;
+  // PDFs only recognised as GoodNotes exports (the source "auto", #936):
+  // how they are imported – file pages (the default) or notebooks. Unset
+  // when GoodNotes was chosen (always notebooks).
+  pdfAs?: "file" | "notebook";
 };
 
 export const MAX_IMPORT_ROWS = 5000;

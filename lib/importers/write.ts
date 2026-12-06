@@ -63,6 +63,9 @@ export type ImportPreview = {
   // Notebooks and their sheets (GoodNotes PDFs).
   notebooks?: number;
   sheets?: number;
+  // PDFs only recognised as GoodNotes exports (#936): how they are
+  // imported – file pages or notebooks; the preview asks.
+  pdfAs?: "file" | "notebook";
   // Page properties (by name) and page icons the import sets.
   properties?: number;
   icons?: number;
@@ -268,6 +271,7 @@ export async function previewImport(user: Identity, workspaceId: string, spaceId
     ...(tree.noteEmbeds ? { noteEmbeds: tree.noteEmbeds } : {}),
     ...(templates ? { templates, templateVisibility } : {}),
     ...(tooMany ? { tooMany } : {}),
+    ...(tree.pdfAs ? { pdfAs: tree.pdfAs } : {}),
     ...(tree.wrapper && mode === "pages" && tree.pages.some((p) => p.key === tree.wrapper)
       ? { wrapper: tree.pages.find((p) => p.key === tree.wrapper)!.title }
       : {}),

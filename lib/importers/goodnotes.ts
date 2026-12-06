@@ -8,6 +8,11 @@
 // recognised handwriting where the export has it) is indexed for search as
 // for every PDF (lib/file-text.ts).
 //
+// A PDF that was only recognised (the source "auto", not GoodNotes chosen,
+// #936) need not be a notebook: the preview asks, and by default each PDF
+// becomes a file page instead, as when dropped on the sidebar
+// (parsePdfPages).
+//
 // GoodNotes' own format (.goodnotes, also inside its backups) is a ZIP of
 // undocumented protobuf records (index.notes.pb, notes/, attachments/ …)
 // whose layout changes between versions. Flowplan does not decode it: such
@@ -22,6 +27,8 @@ import { posix } from "node:path";
 import { HttpError } from "../auth";
 import { jobProgress } from "../background-jobs";
 import { MAX_IMPORT_PAGES as MAX_PDF_SHEETS } from "../notebook";
+import { filePageTitle } from "../file-blocks";
+import { esc, fileRef } from "./html";
 import { warningList, type ImportFile, type ImportPage, type ImportSheet, type ImportTree } from "./types";
 
 export const GOODNOTES_REFUSAL =
@@ -111,11 +118,11 @@ export async function pdfSheetSizes(data: Buffer, max = MAX_PDF_SHEETS): Promise
 
 const notebookTitle = (path: string) => base(path).replace(/\.pdf$/i, "").trim() || "GoodNotes";
 
-// The import tree: `files` are the PDFs by path (a single upload, or the
-// entries of a ZIP after a single folder around everything was dropped).
-export async function parseGoodNotes(files: Map<string, Buffer>, title = "GoodNotes"): Promise<ImportTree> {
-  const warnings = warningList();
-  const tree: ImportTree = { source: "goodnotes", title, pages: [], files: new Map<string, ImportFile>(), warnings: [] };
+// The PDFs among the files (a single upload, or the entries of a ZIP after
+// a single folder around everything was dropped), in natural order (Heft 2
+// before Heft 10); GoodNotes' own files and other files are named in the
+// warnings. Refused when there is no PDF.
+function pdfPaths(files: Map<string, Buffer>, warnings: ReturnType<typeof warningList>) {
   const pdfs: string[] = [];
   let goodnotes = 0;
   for (const path of files.keys()) {
@@ -127,7 +134,12 @@ export async function parseGoodNotes(files: Map<string, Buffer>, title = "GoodNo
     else warnings.add(NOT_PDF_SKIPPED);
   }
   if (!pdfs.length) throw new HttpError(400, goodnotes ? GOODNOTES_REFUSAL : NO_PDF);
-  // Folders become parent pages; names in natural order (Heft 2 before Heft 10).
+  return pdfs.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+}
+
+// Folders become parent pages, made when a page goes into them; `prune`
+// leaves out folders without a page (all of their PDFs skipped).
+function folderPages(tree: ImportTree) {
   const folders = new Map<string, string>();
   const folderPage = (dir: string): string | null => {
     if (!dir || dir === ".") return null;
@@ -138,7 +150,28 @@ export async function parseGoodNotes(files: Map<string, Buffer>, title = "GoodNo
     }
     return folders.get(dir)!;
   };
-  const sorted = [...pdfs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
+  const prune = () => {
+    const used = new Set(tree.pages.filter((p) => !p.folder).map((p) => p.parent));
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const page of tree.pages)
+        if (page.folder && used.has(page.key) && page.parent && !used.has(page.parent)) {
+          used.add(page.parent);
+          changed = true;
+        }
+    }
+    tree.pages = tree.pages.filter((p) => !p.folder || used.has(p.key));
+  };
+  return { folderPage, prune };
+}
+const pdfFileName = (name: string) => (/\.pdf$/i.test(name) ? name : `${name}.pdf`);
+
+// The import tree of notebooks: one per PDF.
+export async function parseGoodNotes(files: Map<string, Buffer>, title = "GoodNotes"): Promise<ImportTree> {
+  const warnings = warningList();
+  const tree: ImportTree = { source: "goodnotes", title, pages: [], files: new Map<string, ImportFile>(), warnings: [] };
+  const sorted = pdfPaths(files, warnings);
+  const { folderPage, prune } = folderPages(tree);
   for (const [index, path] of sorted.entries()) {
     // Measuring is the reading half of the import (lib/importers/index.ts).
     await jobProgress((index / sorted.length) * 0.5);
@@ -159,32 +192,54 @@ export async function parseGoodNotes(files: Map<string, Buffer>, title = "GoodNo
     });
     if (odd) warnings.add(pdfOddPages(name));
     if (!sheets.length) continue;
-    tree.files.set(path, { key: path, name: /\.pdf$/i.test(name) ? name : `${name}.pdf`, mime: "application/pdf", data });
+    tree.files.set(path, { key: path, name: pdfFileName(name), mime: "application/pdf", data });
     const page: ImportPage = { key: `notebook:${path}`, parent: folderPage(posix.dirname(path)), title: notebookTitle(path), html: "", kind: "notebook", notebook: { sheets } };
     tree.pages.push(page);
   }
-  // Folders without a notebook (all of their PDFs unreadable) are left out.
-  const used = new Set(tree.pages.filter((p) => !p.folder).map((p) => p.parent));
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const page of tree.pages)
-      if (page.folder && used.has(page.key) && page.parent && !used.has(page.parent)) {
-        used.add(page.parent);
-        changed = true;
-      }
-  }
-  tree.pages = tree.pages.filter((p) => !p.folder || used.has(p.key));
+  prune();
   tree.warnings = warnings.list();
   return tree;
 }
 
-// The upload: a PDF, a ZIP of them, or a GoodNotes file (refused).
-export async function parseGoodNotesUpload(name: string, bytes: Buffer, entries: Map<string, Buffer> | undefined, title: string) {
+// The import tree of file pages (#936): one page per PDF, as a PDF dropped
+// on the sidebar gives (lib/file-pages.ts) – titled by the file name
+// (filePageTitle), the PDF's block (its viewer) and an empty line below it.
+// The writer stores the file with the import's checks (type from the
+// content, name sanitised, the workspace's quota and the person's storage).
+// Nothing is parsed here: a file that does not start like a PDF is skipped.
+export function parsePdfPages(files: Map<string, Buffer>, title = "PDF"): ImportTree {
+  const warnings = warningList();
+  const tree: ImportTree = { source: "goodnotes", title, pages: [], files: new Map<string, ImportFile>(), warnings: [], pdfAs: "file" };
+  const { folderPage, prune } = folderPages(tree);
+  for (const path of pdfPaths(files, warnings)) {
+    const data = files.get(path)!;
+    const name = pdfFileName(base(path));
+    if (!isPdf(data)) {
+      warnings.add(pdfUnreadable(base(path)));
+      continue;
+    }
+    tree.files.set(path, { key: path, name, mime: "application/pdf", data });
+    tree.pages.push({
+      key: `file:${path}`,
+      parent: folderPage(posix.dirname(path)),
+      title: filePageTitle(name) || notebookTitle(path),
+      html: `<div data-import-file="${fileRef(path)}" data-title="${esc(name)}"></div><p></p>`,
+    });
+  }
+  prune();
+  tree.warnings = warnings.list();
+  return tree;
+}
+
+// The upload: a PDF, a ZIP of them, or a GoodNotes file (refused). `as`:
+// notebooks (GoodNotes chosen, or asked for) or file pages (#936).
+export async function parseGoodNotesUpload(name: string, bytes: Buffer, entries: Map<string, Buffer> | undefined, title: string, as: "notebook" | "file" = "notebook") {
   refuseGoodNotes(name, bytes);
+  const parse = (files: Map<string, Buffer>) => (as === "file" ? parsePdfPages(files, title) : parseGoodNotes(files, title));
   if (entries) {
     if (isGoodNotesPackage(entries)) throw new HttpError(400, GOODNOTES_REFUSAL);
-    return parseGoodNotes(entries, title);
+    return parse(entries);
   }
   if (!isPdf(bytes)) throw new HttpError(400, PDF_EXPECTED);
-  return parseGoodNotes(new Map([[/\.pdf$/i.test(base(name)) ? base(name) : `${base(name) || "GoodNotes"}.pdf`, bytes]]), title);
+  return parse(new Map([[/\.pdf$/i.test(base(name)) ? base(name) : `${base(name) || "GoodNotes"}.pdf`, bytes]]));
 }

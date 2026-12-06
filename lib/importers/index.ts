@@ -2,7 +2,8 @@
 // Anki (.apkg/.colpkg as flashcard databases, lib/importers/anki.ts),
 // Confluence (space export), Evernote (.enex), Google Docs (Takeout with
 // .html or .docx), GoodNotes (PDF exports, several in a ZIP, as notebooks –
-// lib/importers/goodnotes.ts), Microsoft Word (.docx, several in a ZIP; also
+// lib/importers/goodnotes.ts; PDFs only recognised as such become file
+// pages unless notebooks are asked for, #936), Microsoft Word (.docx, several in a ZIP; also
 // Apple Pages .pages, #799) and
 // Obsidian vaults. Older Word files (.doc), OneNote and GoodNotes' own
 // format (.goodnotes) are refused with what to do instead
@@ -24,13 +25,14 @@ import { parseAffine, type AffineOptions } from "./affine";
 import { isSnapshotZip, isSqlite, readAffineFile, readSnapshotZip } from "./affine-read";
 import { parseEnex } from "./evernote";
 import { isGoogleTakeout, parseGoogleDocs, resolveDocx } from "./google-docs";
-import { isPdf, isPdfArchive, parseGoodNotesUpload, refuseGoodNotes } from "./goodnotes";
+import { isGoodNotesPackage, isPdf, isPdfArchive, parseGoodNotesUpload, refuseGoodNotes } from "./goodnotes";
 import { isObsidianVault, parseObsidian, type ObsidianOptions } from "./obsidian";
 import { isAnkiPackage } from "./anki-read";
 import { isPagesPackage, isWordArchive, parseWord, refuseLegacyOffice } from "./word";
 import { previewImport, requireSpace, writeImport, type ImportMode, type ImportPreview, type ImportResult } from "./write";
-import { maxImportEntries, type ImportSource, type ImportTree } from "./types";
+import { importFileSize, maxImportEntries, type ImportSource, type ImportTree } from "./types";
 import { parseImportOffThread } from "./parse-transfer";
+import { maxUploadMbFor } from "../user-limits";
 import type { Identity } from "../types";
 import type { PoolJobOptions } from "../worker-pool";
 
@@ -94,8 +96,11 @@ function fileHead(path: string) {
 // Other files (and ZIPs of other sources) are read into memory.
 export const MEMORY_IMPORT_LIMIT = ARCHIVE_LIMIT;
 
+// How PDFs that were only recognised (not GoodNotes chosen) are imported
+// (#936): as file pages (the default) or as notebooks.
+export type PdfImport = "file" | "notebook";
 // What the import preview switches, by source.
-export type ParseOptions = AffineOptions & ObsidianOptions;
+export type ParseOptions = AffineOptions & ObsidianOptions & { pdfAs?: PdfImport };
 
 export async function parseImport(name: string, input: Buffer | { path: string }, chosen?: ImportSource | "auto", affine: ParseOptions = {}): Promise<ImportTree> {
   if (!Buffer.isBuffer(input)) {
@@ -164,9 +169,15 @@ export async function parseImport(name: string, input: Buffer | { path: string }
         entries && !entries.has("word/document.xml") ? entries : new Map([[posix.basename(name) || "dokument.docx", bytes]]);
       return resolveDocx(parseGoogleDocs(docEntries, title), docEntries, budget);
     }
-    case "goodnotes":
-      // A PDF, or a ZIP of PDFs: one notebook each.
-      return parseGoodNotesUpload(name, bytes, entries, title);
+    case "goodnotes": {
+      // A PDF, or a ZIP of PDFs: one notebook each when GoodNotes was
+      // chosen. Only recognised (#936), the preview asks: file pages (the
+      // default) or notebooks; GoodNotes' own package stays refused.
+      if (chosen === "goodnotes" || (entries && isGoodNotesPackage(entries))) return parseGoodNotesUpload(name, bytes, entries, title);
+      const as = affine.pdfAs === "notebook" ? "notebook" : "file";
+      const tree = await parseGoodNotesUpload(name, bytes, entries, title, as);
+      return { ...tree, pdfAs: as };
+    }
     case "anki":
       // Anki packages have their own path (importFromSource → lib/importers/anki.ts).
       throw new HttpError(400, "Anki-Pakete bitte als .apkg- oder .colpkg-Datei importieren.");
@@ -194,6 +205,29 @@ export async function parseImport(name: string, input: Buffer | { path: string }
   }
 }
 
+// File pages (#936) take the largest file the person may upload, as a PDF
+// dropped on the sidebar (lib/upload-request.ts): a larger PDF is skipped
+// and named in the warnings.
+export const pdfTooLarge = (name: string, mb: number) => `${name}: größer als die ${mb} MB, die du hochladen kannst – übersprungen.`;
+async function withinUploadLimit(user: Identity, tree: ImportTree) {
+  const mb = await maxUploadMbFor(user);
+  const tooLarge = new Set([...tree.files.values()].filter((file) => importFileSize(file) > mb * 1024 * 1024).map((file) => file.key));
+  if (!tooLarge.size) return;
+  for (const key of tooLarge) {
+    tree.warnings.push(pdfTooLarge(tree.files.get(key)!.name, mb));
+    tree.files.delete(key);
+  }
+  const dropped = new Set(tree.pages.filter((p) => p.key.startsWith("file:") && tooLarge.has(p.key.slice(5))).map((p) => p.key));
+  tree.pages = tree.pages.filter((p) => !dropped.has(p.key));
+  // Folders left empty go as well.
+  for (let changed = true; changed; ) {
+    const parents = new Set(tree.pages.map((p) => p.parent));
+    const before = tree.pages.length;
+    tree.pages = tree.pages.filter((p) => !p.folder || parents.has(p.key));
+    changed = tree.pages.length < before;
+  }
+}
+
 type ImportOptions = {
   source?: ImportSource | "auto";
   mode?: ImportMode;
@@ -207,6 +241,9 @@ type ImportOptions = {
   dailyNotes?: boolean;
   templates?: boolean;
   embeds?: boolean;
+  // PDFs only recognised as GoodNotes exports (#936): file pages unless
+  // "notebook".
+  pdfAs?: PdfImport;
   // Anki (lib/importers/anki.ts): the mapping as JSON (lib/anki-mapping.ts)
   // and the time zone of the person for the learning state.
   anki?: unknown;
@@ -240,8 +277,10 @@ export async function importFromSource(
     dailyNotes: options.dailyNotes !== false && options.mode !== "database",
     templates: options.templates !== false,
     embeds: options.embeds === true,
+    pdfAs: options.pdfAs === "notebook" ? "notebook" : "file",
   }, options.job);
   try {
+    if (tree.pdfAs === "file") await withinUploadLimit(user, tree);
     // Reading is about half of the work (Live Activity, lib/background-jobs.ts).
     await jobProgress(0.5);
     // A turn of the event loop between reading and writing (#163): the page

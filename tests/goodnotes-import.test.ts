@@ -1,4 +1,6 @@
 // GoodNotes import (lib/importers/goodnotes.ts): PDF exports become notebooks
+// (GoodNotes chosen, or notebooks asked for when the PDFs were only
+// recognised – file pages otherwise: tests/pdf-import-choice.test.ts, #936)
 // whose sheets have the PDF pages as background (size, orientation, order,
 // title), several at once through a ZIP (folders as parent pages, also as
 // sent by the import page's multi-select, lib/stored-zip.ts), the PDF's text
@@ -68,8 +70,10 @@ const goodnotesFile = () =>
 test("a GoodNotes PDF becomes a notebook: one sheet per page with the page as background, its size and orientation", async () => {
   const bytes = await pdf([{ size: A4 }, { size: [A4[1], A4[0]] }, { size: A4, rotate: 90 }]);
   assert.equal(detectSource("Biologie.pdf", bytes), "goodnotes");
-  const preview = await importFromSource(owner, wid, space, { name: "Biologie.pdf", bytes }, { dryRun: true });
+  // GoodNotes chosen: notebooks without the question (#936), whatever pdfAs says.
+  const preview = await importFromSource(owner, wid, space, { name: "Biologie.pdf", bytes }, { dryRun: true, source: "goodnotes", pdfAs: "file" });
   assert.equal(preview.source, "goodnotes");
+  assert.equal(preview.pdfAs, undefined);
   assert.equal(preview.title, "Biologie");
   assert.equal(preview.notebooks, 1);
   assert.equal(preview.sheets, 3);
@@ -77,7 +81,7 @@ test("a GoodNotes PDF becomes a notebook: one sheet per page with the page as ba
   assert.equal(preview.bytes, bytes.length);
   assert.deepEqual(preview.warnings, []);
 
-  const result = await importFromSource(owner, wid, space, { name: "Biologie.pdf", bytes });
+  const result = await importFromSource(owner, wid, space, { name: "Biologie.pdf", bytes }, { source: "goodnotes" });
   const [notebook] = await pagesNamed("Biologie");
   assert.equal(notebook.kind, "notebook");
   assert.deepEqual(result.rootIds, [notebook.id]);
@@ -136,7 +140,7 @@ test("a NotebookLM slide deck (full-page pictures with a soft mask, no text) bec
   assert.ok(/\/SMask \d+ 0 R/.test(bytes.toString("latin1")), "the pictures have a soft mask");
   assert.deepEqual(await pdfSheetSizes(bytes), { sizes: Array(3).fill({ width: 1376, height: 768 }), total: 3 });
   assert.equal(detectSource("Anatomy_of_the_Bible.pdf", bytes), "goodnotes");
-  const preview = await importFromSource(owner, wid, space, { name: "Anatomy_of_the_Bible.pdf", bytes }, { dryRun: true });
+  const preview = await importFromSource(owner, wid, space, { name: "Anatomy_of_the_Bible.pdf", bytes }, { dryRun: true, pdfAs: "notebook" });
   assert.equal(preview.title, "Anatomy_of_the_Bible");
   assert.equal(preview.notebooks, 1);
   assert.equal(preview.sheets, 3);
@@ -145,7 +149,7 @@ test("a NotebookLM slide deck (full-page pictures with a soft mask, no text) bec
 
 test("the PDF's text (typed text, recognised handwriting) is found by search", async () => {
   const bytes = samplePdf(["Photosynthese Mitschrift", "Zellatmung Klausur"]);
-  await importFromSource(owner, wid, space, { name: "Vorlesung Bio.pdf", bytes });
+  await importFromSource(owner, wid, space, { name: "Vorlesung Bio.pdf", bytes }, { pdfAs: "notebook" });
   const [notebook] = await pagesNamed("Vorlesung Bio");
   assert.equal((await notebookSheets(notebook.id)).length, 2);
   while (await extractPendingFileTexts()) {}
@@ -164,13 +168,13 @@ test("a ZIP of PDFs: one notebook each, folders as parent pages, natural order, 
     ]),
   );
   assert.equal(detectSource("Backup.zip", bytes, await zipEntries(bytes)), "goodnotes");
-  const preview = await importFromSource(owner, wid, space, { name: "Backup.zip", bytes }, { dryRun: true });
+  const preview = await importFromSource(owner, wid, space, { name: "Backup.zip", bytes }, { dryRun: true, pdfAs: "notebook" });
   assert.equal(preview.notebooks, 3);
   assert.equal(preview.sheets, 4);
   assert.equal(preview.folders, 1);
   assert.equal(preview.files, 3);
   assert.deepEqual(preview.warnings.map(englishMessage), ["Files that are not PDFs are skipped."]);
-  await importFromSource(owner, wid, space, { name: "Backup.zip", bytes });
+  await importFromSource(owner, wid, space, { name: "Backup.zip", bytes }, { pdfAs: "notebook" });
   const [folder] = await pagesNamed("Schule");
   assert.equal(folder.kind, "document");
   const [two] = await pagesNamed("Mathe 2");
@@ -195,7 +199,7 @@ test("several PDFs chosen at once arrive as one stored ZIP; large PDFs inside a 
   assert.equal(entries.get("Heft (2).pdf")!.length, big.length);
   // Without the option an entry above 10 MB is refused, as before.
   await assert.rejects(readZip(zip, { foreign: true }), { status: 413 });
-  const preview = await importFromSource(owner, wid, space, { name: "Notizbücher.zip", bytes: zip }, { dryRun: true });
+  const preview = await importFromSource(owner, wid, space, { name: "Notizbücher.zip", bytes: zip }, { dryRun: true, pdfAs: "notebook" });
   assert.equal(preview.notebooks, 2);
   assert.deepEqual(preview.warnings, []);
 });
@@ -203,7 +207,7 @@ test("several PDFs chosen at once arrive as one stored ZIP; large PDFs inside a 
 test("GoodNotes' own format is refused with how to export as PDF; inside a ZIP it is skipped", async () => {
   const gn = await goodnotesFile();
   for (const name of ["Chemie.goodnotes", "Chemie"])
-    await assert.rejects(importFromSource(owner, wid, space, { name, bytes: gn }, { dryRun: true }), (e: Error & { status?: number }) => {
+    await assert.rejects(importFromSource(owner, wid, space, { name, bytes: gn }, { dryRun: true, pdfAs: "notebook" }), (e: Error & { status?: number }) => {
       assert.equal(e.status, 400);
       assert.equal(e.message, GOODNOTES_REFUSAL);
       return true;
@@ -212,10 +216,10 @@ test("GoodNotes' own format is refused with how to export as PDF; inside a ZIP i
   await assert.rejects(importFromSource(owner, wid, space, { name: "Chemie.goodnotes", bytes: Buffer.from("PK\u0003\u0004") }, { source: "goodnotes", dryRun: true }), { message: GOODNOTES_REFUSAL });
   assert.match(englishMessage(GOODNOTES_REFUSAL), /export the notebook as PDF/);
   // A backup with nothing but GoodNotes files: the same answer.
-  await assert.rejects(importFromSource(owner, wid, space, { name: "Backup.zip", bytes: await writeZip(new Map([["Chemie.goodnotes", gn]])) }, { dryRun: true }), { message: GOODNOTES_REFUSAL });
+  await assert.rejects(importFromSource(owner, wid, space, { name: "Backup.zip", bytes: await writeZip(new Map([["Chemie.goodnotes", gn]])) }, { dryRun: true, pdfAs: "notebook" }), { message: GOODNOTES_REFUSAL });
   // Next to PDFs: skipped and named.
   const mixed = await writeZip(new Map([["Chemie.goodnotes", gn], ["Physik.pdf", await pdf([{ size: A4 }])]]));
-  const preview = await importFromSource(owner, wid, space, { name: "Backup.zip", bytes: mixed }, { dryRun: true });
+  const preview = await importFromSource(owner, wid, space, { name: "Backup.zip", bytes: mixed }, { dryRun: true, pdfAs: "notebook" });
   assert.equal(preview.notebooks, 1);
   assert.deepEqual(preview.warnings.map(englishMessage), ["Chemie.goodnotes: GoodNotes file skipped – please export it from GoodNotes as PDF."]);
 });
@@ -224,10 +228,10 @@ test("unreadable PDFs and other files are refused or skipped; nothing is written
   const before = Number((await one<{ n: number }>("SELECT COUNT(*) n FROM pages"))!.n);
   const broken = Buffer.from("%PDF-1.7\nkaputt\n");
   assert.equal(await pdfSheetSizes(broken), null);
-  const preview = await importFromSource(owner, wid, space, { name: "Kaputt.pdf", bytes: broken }, { dryRun: true });
+  const preview = await importFromSource(owner, wid, space, { name: "Kaputt.pdf", bytes: broken }, { dryRun: true, pdfAs: "notebook" });
   assert.equal(preview.notebooks, undefined);
   assert.deepEqual(preview.warnings.map(englishMessage), ["Kaputt.pdf: the PDF cannot be read (damaged or password-protected) and is skipped."]);
-  await assert.rejects(importFromSource(owner, wid, space, { name: "Kaputt.pdf", bytes: broken }), { status: 400 });
+  await assert.rejects(importFromSource(owner, wid, space, { name: "Kaputt.pdf", bytes: broken }, { pdfAs: "notebook" }), { status: 400 });
   // Not a PDF for the GoodNotes source; a ZIP without PDFs.
   await assert.rejects(importFromSource(owner, wid, space, { name: "bild.png", bytes: Buffer.from("\x89PNG\r\n") }, { source: "goodnotes", dryRun: true }), { message: PDF_EXPECTED });
   await assert.rejects(
@@ -239,15 +243,15 @@ test("unreadable PDFs and other files are refused or skipped; nothing is written
 
 test("limits: at most 500 pages per PDF, the import's page limit, quota, rights, database mode", async () => {
   const long = await pdf(Array.from({ length: 503 }, () => ({ size: A4 })));
-  const preview = await importFromSource(owner, wid, space, { name: "Dick.pdf", bytes: long }, { dryRun: true });
+  const preview = await importFromSource(owner, wid, space, { name: "Dick.pdf", bytes: long }, { dryRun: true, pdfAs: "notebook" });
   assert.equal(preview.sheets, 500);
   assert.deepEqual(preview.warnings.map(englishMessage), ["Dick.pdf: only the first 500 of 503 pages are imported."]);
 
   const zip = await writeZip(new Map([["a.pdf", await pdf([{ size: A4 }])], ["b.pdf", await pdf([{ size: A4 }])], ["c.pdf", await pdf([{ size: A4 }])]]));
   process.env.FLOWPLAN_IMPORT_MAX_DOCS = "2";
   try {
-    assert.equal((await importFromSource(owner, wid, space, { name: "drei.zip", bytes: zip }, { dryRun: true })).tooMany, true);
-    await assert.rejects(importFromSource(owner, wid, space, { name: "drei.zip", bytes: zip }), { status: 413 });
+    assert.equal((await importFromSource(owner, wid, space, { name: "drei.zip", bytes: zip }, { dryRun: true, pdfAs: "notebook" })).tooMany, true);
+    await assert.rejects(importFromSource(owner, wid, space, { name: "drei.zip", bytes: zip }, { pdfAs: "notebook" }), { status: 413 });
   } finally {
     delete process.env.FLOWPLAN_IMPORT_MAX_DOCS;
   }
@@ -255,19 +259,19 @@ test("limits: at most 500 pages per PDF, the import's page limit, quota, rights,
   const bytes = await pdf([{ size: A4 }], 2 * 1024 * 1024);
   await run("UPDATE workspaces SET quota_mb=? WHERE id=?", 1, wid);
   try {
-    const limited = await importFromSource(owner, wid, space, { name: "Voll.pdf", bytes }, { dryRun: true });
+    const limited = await importFromSource(owner, wid, space, { name: "Voll.pdf", bytes }, { dryRun: true, pdfAs: "notebook" });
     assert.ok(limited.warnings.some((w) => /Speicherkontingent/.test(w)));
-    await assert.rejects(importFromSource(owner, wid, space, { name: "Voll.pdf", bytes }), { status: 413 });
+    await assert.rejects(importFromSource(owner, wid, space, { name: "Voll.pdf", bytes }, { pdfAs: "notebook" }), { status: 413 });
   } finally {
     await run("UPDATE workspaces SET quota_mb=NULL WHERE id=?", wid);
   }
   assert.equal((await pagesNamed("Voll")).length, 0);
 
   // Readers of the workspace may not import into it.
-  await assert.rejects(importFromSource(viewer, wid, space, { name: "Biologie.pdf", bytes }, { dryRun: true }), { status: 403 });
+  await assert.rejects(importFromSource(viewer, wid, space, { name: "Biologie.pdf", bytes }, { dryRun: true, pdfAs: "notebook" }), { status: 403 });
 
   // Notebooks only come as pages.
-  const asDatabase = await importFromSource(owner, wid, space, { name: "Tabelle.pdf", bytes: await pdf([{ size: A4 }]) }, { dryRun: true, mode: "database" });
+  const asDatabase = await importFromSource(owner, wid, space, { name: "Tabelle.pdf", bytes: await pdf([{ size: A4 }]) }, { dryRun: true, mode: "database", pdfAs: "notebook" });
   assert.ok(asDatabase.warnings.map(englishMessage).includes("Notebooks are only imported when importing as pages."));
   assert.equal(asDatabase.files, 0);
 });
