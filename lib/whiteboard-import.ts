@@ -150,7 +150,17 @@ class ImageBag {
     if (payload.length > (BOARD_IMPORT_LIMITS.imageBytes * 4) / 3 + 16) return null;
     // draw.io writes "data:image/png,<base64>" (";" separates its styles).
     const data = base64Bytes(payload);
-    if (!data || !data.length || data.length > BOARD_IMPORT_LIMITS.imageBytes || !imageSignature(mime, data)) return null;
+    if (!data || !imageSignature(mime, data)) return null;
+    return this.store(mime, data);
+  }
+  // Bytes of a file beside the drawing (#935): PNG, JPEG, GIF or WebP by
+  // their content.
+  addBytes(data: Uint8Array | undefined): string | null {
+    const mime = data && [...IMAGE_TYPES].find((type) => imageSignature(type, data));
+    return data && mime ? this.store(mime, data) : null;
+  }
+  private store(mime: string, data: Uint8Array): string | null {
+    if (!data.length || data.length > BOARD_IMPORT_LIMITS.imageBytes) return null;
     if (this.images.length >= BOARD_IMPORT_LIMITS.images || this.total + data.length > BOARD_IMPORT_LIMITS.imagesTotal) return null;
     const id = `img${this.images.length + 1}`;
     this.images.push({ id, mime, data });
@@ -207,7 +217,10 @@ function connectorBox(item: BoardDraft) {
 /* ---------- Excalidraw ---------- */
 
 type ExElement = Record<string, unknown> & { id?: unknown; type?: unknown };
-export function parseExcalidraw(text: string): ImportedBoard {
+// `embedded`: pictures kept beside the drawing by their file id (the
+// Obsidian plugin's "Embedded Files", lib/excalidraw-markdown.ts), for
+// image elements whose file carries no data URL.
+export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>): ImportedBoard {
   let data: unknown;
   try {
     data = JSON.parse(text.replace(/^﻿/, ""));
@@ -226,6 +239,7 @@ export function parseExcalidraw(text: string): ImportedBoard {
     fail(`Zu viele Elemente (höchstens ${BOARD_IMPORT_LIMITS.elements}).`);
   const files = (scene.files && typeof scene.files === "object" ? scene.files : {}) as Record<string, { dataURL?: unknown; mimeType?: unknown }>;
   const images = new ImageBag();
+  const embeddedSrc = new Map<string, string | null>();
   const ids = new Map<string, string>();
   elements.forEach((e, i) => typeof e.id === "string" && ids.set(e.id, `x${i}`));
   const local = (e: ExElement, i: number) => (typeof e.id === "string" && ids.get(e.id)) || `x${i}`;
@@ -391,7 +405,12 @@ export function parseExcalidraw(text: string): ImportedBoard {
       }
       case "image": {
         const file = typeof e.fileId === "string" ? files[e.fileId] : undefined;
-        const src = images.add(file?.dataURL);
+        let src = images.add(file?.dataURL);
+        if (!src && typeof e.fileId === "string" && embedded?.has(e.fileId)) {
+          // One stored picture for every element showing it.
+          src = embeddedSrc.has(e.fileId) ? embeddedSrc.get(e.fileId)! : images.addBytes(embedded.get(e.fileId));
+          embeddedSrc.set(e.fileId, src);
+        }
         if (!src) {
           replaced++;
           items.push(note(id, x, y, "Bild (nicht übernommen)", w, h));

@@ -11,8 +11,9 @@
 // the dates, icon and cover the page takes itself (#669). ==Highlights==
 // become highlights, %%comments%% are left out (#665); what has no
 // counterpart (Dataview queries, Bases, Canvas files) is named in the import
-// report (#671). Daily notes go into the journal and the templates folder
-// becomes saved templates (#668, lib/importers/obsidian-daily.ts); embedded
+// report (#671). Drawings of the Excalidraw plugin (*.excalidraw.md)
+// become whiteboards (#935, lib/importers/excalidraw-note.ts). Daily notes
+// go into the journal and the templates folder becomes saved templates (#668, lib/importers/obsidian-daily.ts); embedded
 // notes are inserted as content when switched on (#672,
 // lib/importers/obsidian-embeds.ts).
 import { ct } from "../content-locale";
@@ -28,6 +29,9 @@ import { importIcon } from "./write";
 import { zipText, type ZipData } from "../zip-file";
 import { importReport, isoDate, warningList, zipImportFile, type ImportFile, type ImportPage, type ImportTemplate, type ImportTree } from "./types";
 import { CANVAS, canvasBoard, readCanvas, type CanvasJson } from "./obsidian-canvas";
+import { excalidrawNoteBoard, type DrawingFile } from "./excalidraw-note";
+import { drawingTitle, isExcalidrawMarkdown } from "../excalidraw-markdown";
+import { BOARD_IMPORT_LIMITS, type ImportedBoard } from "../whiteboard-import";
 import { specialNotes, templateVariables, vaultConfig } from "./obsidian-daily";
 import { countNoteEmbeds, embedTranscluder, liveEmbedLines, LIVE_EMBED_PARAGRAPH } from "./obsidian-embeds";
 
@@ -153,8 +157,9 @@ export function convertWikilinks(
         if (embed) onMissingEmbed?.(target.trim());
         return mdEscape(shown);
       }
-      // [[Page.md]] shows the page's title, as Obsidian does (#657).
-      if (!alias && found.kind === "page") shown = shown.replace(NOTE, "");
+      // [[Page.md]] shows the page's title, as Obsidian does (#657);
+      // [[Plan.excalidraw]] the drawing's (#935).
+      if (!alias && found.kind === "page") shown = shown.replace(NOTE, "").replace(/\.excalidraw$/i, "");
       if (embed && found.kind === "file") return `![${mdEscape(shown)}](${found.href})`;
       if (embed && found.kind === "page") onEmbedNote?.();
       return `[${mdEscape(shown)}](${found.href}${found.kind === "page" && part ? `#${encodeURIComponent(part)}` : ""})`;
@@ -322,6 +327,45 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
     if (!found) return null;
     return found.kind === "page" ? { href: pageRef(found.path), kind: "page" as const } : { href: useFile(found.path), kind: "file" as const };
   };
+  // Drawings of the Excalidraw plugin (#935) as whiteboards, with the
+  // pictures of the vault they embed; one that cannot be read stays a page
+  // and is reported. Links to them ([[Plan.excalidraw]], [[Plan.excalidraw.md]])
+  // find them as notes; embeds stay links (no text to insert).
+  const drawings = new Map<string, ImportedBoard>();
+  const drawingFile =
+    (from: string): DrawingFile =>
+    (target) => {
+      const clean = lower(target.replace(/\\/g, "/").replace(/^\.?\//, ""));
+      const relative = lower(posix.normalize(posix.join(posix.dirname(from), target)));
+      const path = filesByPath.get(clean) || filesByPath.get(relative) || closestPath(from, filesByName.get(posix.basename(clean))) || findNote(from, target);
+      const data = path ? entries.get(path) : undefined;
+      if (!path || !data) return null;
+      return {
+        name: path,
+        read: () => {
+          // A lazy entry larger than a board picture may be is not read.
+          if (!Buffer.isBuffer(data) && data.size > BOARD_IMPORT_LIMITS.imageBytes) return null;
+          const bytes = zipBytes(data);
+          return bytes.length > BOARD_IMPORT_LIMITS.imageBytes ? null : bytes;
+        },
+      };
+    };
+  for (const path of notes) {
+    const source = zipText(entries.get(path)!);
+    if (!isExcalidrawMarkdown(path, source)) continue;
+    const read = excalidrawNoteBoard(source, drawingFile(path));
+    if ("error" in read) {
+      report.add("other", ct(`Zeichnung nicht lesbar, als Seite übernommen: ${read.error}`, `Drawing could not be read, kept as a page: ${read.error}`), path);
+      continue;
+    }
+    for (const problem of read.problems) report.add(problem.kind, problem.detail, path);
+    drawings.set(path, read.board);
+  }
+  // A note an embed can insert or show live: not a drawing.
+  const findEmbeddable = (from: string, target: string) => {
+    const note = findNote(from, target);
+    return note && !drawings.has(note) ? note : null;
+  };
   // Folder pages, or the folder note that stands for the folder: in it or
   // beside it, named as the folder in any case, .md or .markdown (#662).
   const dirs = new Map<string, string>();
@@ -332,7 +376,10 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
       if (!dirs.has(lower(dir))) dirs.set(lower(dir), dir);
     }
   }
-  const folderNote = (dir: string) => notesByPath.get(lower(`${dir}/${posix.basename(dir)}`)) ?? notesByPath.get(lower(dir));
+  const folderNote = (dir: string) => {
+    const note = notesByPath.get(lower(`${dir}/${posix.basename(dir)}`)) ?? notesByPath.get(lower(dir));
+    return note && !drawings.has(note) ? note : undefined;
+  };
   // The folder a folder note stands for.
   const folderOfNote = (path: string) => {
     const dir = posix.dirname(path);
@@ -350,7 +397,7 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
     return { data, body, title, text: body.normalize("NFC").replace(new RegExp(`^\\s*#\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n`), "") };
   };
   // Daily notes and templates (#668).
-  const special = specialNotes(notes, vaultConfig(entries), { dailyNotes: options.dailyNotes !== false, templates: options.templates !== false }, report, (w) => warnings.add(w));
+  const special = specialNotes(notes.filter((p) => !drawings.has(p)), vaultConfig(entries), { dailyNotes: options.dailyNotes !== false, templates: options.templates !== false }, report, (w) => warnings.add(w));
   const templates: ImportTemplate[] = [];
   // Embedded notes and sections as live embeds (#809): marked in the text,
   // written as the embed's placeholder once the note is HTML.
@@ -365,8 +412,8 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
   // Embedded blocks as content (#672).
   const embeds = options.embeds === true ? embedTranscluder({ body: (p) => {
       const text = NOTE.test(p) ? noteText(p)?.text : undefined;
-      return text === undefined ? null : liveEmbedLines(stripComments(text).markdown, p, findNote, addLive);
-    }, resolve: findNote }, report) : null;
+      return text === undefined ? null : liveEmbedLines(stripComments(text).markdown, p, findEmbeddable, addLive);
+    }, resolve: findEmbeddable }, report) : null;
   let noteEmbeds = 0;
   const pages: ImportPage[] = [];
   const frontmatters: Record<string, FrontmatterValue>[] = [];
@@ -383,6 +430,7 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
     return key;
   };
   for (const path of notes) {
+    if (drawings.has(path)) continue;
     const { data: frontmatter, body: raw, title } = noteText(path)!;
     // An image of the vault as the cover (#669).
     const { meta, properties: data } = pageMeta(frontmatter, (target) => {
@@ -410,9 +458,9 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
       if (dataview.inline) report.add("block", ct("Dataview-Inline-Abfrage als Code übernommen (wird nicht ausgeführt)", "Inline Dataview query kept as code (not run)"), path);
     }
     const own = body.normalize("NFC").replace(new RegExp(`^\\s*#\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n`), "");
-    noteEmbeds += countNoteEmbeds(own, path, findNote);
+    noteEmbeds += countNoteEmbeds(own, path, findEmbeddable);
     let text = asTemplate ? templateVariables(own, path, report) : own;
-    text = liveEmbedLines(text, path, findNote, addLive);
+    text = liveEmbedLines(text, path, findEmbeddable, addLive);
     if (embeds) text = embeds.transclude(text, path);
     text = highlights(text);
     const markdown = convertWikilinks(
@@ -478,6 +526,8 @@ export function parseObsidian(entries: Map<string, ZipData>, name = "Obsidian", 
     for (const problem of problems) report.add(problem.kind, problem.detail, path);
     pages.push({ key: path, parent: folderKey(posix.dirname(path)), title: posix.basename(path).replace(CANVAS, "").normalize("NFC"), html: "", kind: "whiteboard", board });
   }
+  for (const [path, board] of drawings)
+    pages.push({ key: path, parent: folderKey(posix.dirname(path)), title: drawingTitle(posix.basename(path)).normalize("NFC"), html: "", kind: "whiteboard", board });
   if (!notes.length && !canvases.size) warnings.add("Keine Notizen (.md) gefunden.");
   if (embeds?.fallbacks) warnings.add("Einige eingebettete Notizen bleiben Links (Schleife, mehr als drei Ebenen oder zu viel Inhalt).");
   // Obsidian Bases have no counterpart (#671).

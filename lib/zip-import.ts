@@ -10,7 +10,7 @@ import { extractZipEntry, writeZipData, zipText, type ZipData } from "./zip-file
 import { importRun } from "./importers/batches";
 import { importScratchDir } from "./importers/upload";
 import { jobProgress } from "./background-jobs";
-import { decodeName } from "./zip-names";
+import { decodeName, nameKey } from "./zip-names";
 import { createPage } from "./seed";
 import { htmlState } from "./document-server";
 import { markdownToHtml, markdownToHtmlAsync } from "./markdown-import";
@@ -22,7 +22,9 @@ import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage } from "./user-limits";
 import { boardState, storeBoardImages } from "./whiteboard-import-server";
 import { writeWhiteboard } from "./whiteboard";
-import { BoardImportError, parseBoardFile, type ImportedBoard } from "./whiteboard-import";
+import { BOARD_IMPORT_LIMITS, BoardImportError, parseBoardFile, type ImportedBoard } from "./whiteboard-import";
+import { drawingTitle, isExcalidrawMarkdown } from "./excalidraw-markdown";
+import { excalidrawNoteBoard, type DrawingFile, type DrawingProblem } from "./importers/excalidraw-note";
 import type { Field, Identity, Space } from "./types";
 import { maxImportEntries, maxImportPages, tooManyPages } from "./importers/types";
 import { documentAnchors, findAnchor, pendingAnchor, resolvePendingAnchors } from "./import-anchors";
@@ -40,7 +42,8 @@ import { publishUpload } from "./storage";
 // Imports Markdown/CSV exports (Notion, AppFlowy, Obsidian-like folders):
 // every .md becomes a document, every .csv a database; a folder named like a
 // page holds its subpages; files referenced from Markdown become attachments;
-// Excalidraw and draw.io drawings become whiteboards. Notion's HTML export
+// Excalidraw and draw.io drawings – and those of Obsidian's Excalidraw
+// plugin, *.excalidraw.md (#935) – become whiteboards. Notion's HTML export
 // (#234) is read the same way: its .html pages become documents
 // (lib/importers/notion-html.ts) – with toggles, callouts and colours –, the
 // CSV beside a database's HTML table the database.
@@ -151,6 +154,27 @@ async function entriesOf(source: ZipSource, scratch: () => string) {
 }
 
 export { importDate, inferField } from "./zip-import-fields";
+
+// A file a drawing of the Excalidraw plugin embeds ([[image.png]], #935):
+// beside the drawing, at that path from the top, or the first of that name
+// anywhere (Obsidian's attachment folder). Read only when it is not larger
+// than a board picture may be.
+function zipDrawingFiles(entries: Map<string, ZipData>): (from: string) => DrawingFile {
+  const byPath = new Map<string, string>(),
+    byName = new Map<string, string>();
+  for (const name of [...entries.keys()].sort()) {
+    if (!byPath.has(nameKey(name))) byPath.set(nameKey(name), name);
+    if (!byName.has(nameKey(posix.basename(name)))) byName.set(nameKey(posix.basename(name)), name);
+  }
+  return (from) => (target) => {
+    const clean = target.replace(/\\/g, "/").replace(/^\.?\//, "");
+    const path =
+      byPath.get(nameKey(posix.normalize(posix.join(posix.dirname(from), clean)))) ?? byPath.get(nameKey(clean)) ?? byName.get(nameKey(posix.basename(clean)));
+    const data = path ? entries.get(path) : undefined;
+    if (!path || !data) return null;
+    return { name: path, read: () => (sizeOf(data) > BOARD_IMPORT_LIMITS.imageBytes ? null : bytesOf(data)) };
+  };
+}
 // Row pages repeat the properties as "Name: value" lines below the title.
 function rowBody(markdown: string) {
   const lines = markdown.replace(/^﻿/, "").split("\n");
@@ -307,9 +331,14 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const nodes = new Map<string, Node>();
   const withMarkdown = [...entries.keys()].some((path) => /\.md$/i.test(path));
   const isHtml = (path: string) => /\.html?$/i.test(path);
+  const text = (path: string) => zipText(entries.get(path)!).replace(/^﻿/, "");
+  // A drawing of Obsidian's Excalidraw plugin (#935) is a whiteboard.
+  const isDrawing = (path: string) => /\.md$/i.test(path) && isExcalidrawMarkdown(path, text(path));
   for (const path of entries.keys()) {
     const kind = /\.md$/i.test(path)
-      ? "document"
+      ? isDrawing(path)
+        ? "whiteboard"
+        : "document"
       : isHtml(path)
         ? !withMarkdown || isNotionHtml(bytesOf(entries.get(path)!).subarray(0, 64 * 1024).toString("utf8"))
           ? "document"
@@ -333,7 +362,6 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       depth: key.split("/").length,
     });
   }
-  const text = (path: string) => zipText(entries.get(path)!).replace(/^﻿/, "");
   // Notion's HTML pages, read once: their title and content.
   const htmlPages = new Map<string, ReturnType<typeof notionHtmlPage>>();
   const htmlPage = (path: string) => {
@@ -385,9 +413,26 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   const withSubpages = new Set(layout ? [...nodes.keys()].map(parentKey) : []);
   // Drawings are read before anything is written; one that cannot be read
   // becomes a board with a note saying why.
+  // A drawing of the Excalidraw plugin that cannot be read stays a page and
+  // goes into the report (#935).
   const boards = new Map<string, ImportedBoard>();
+  const drawingProblems = new Map<string, DrawingProblem[]>();
+  const drawingFile = zipDrawingFiles(entries);
   for (const node of nodes.values())
-    if (node.kind === "whiteboard")
+    if (node.kind === "whiteboard" && /\.md$/i.test(node.path)) {
+      const read = excalidrawNoteBoard(text(node.path), drawingFile(node.path));
+      if ("error" in read) {
+        node.kind = "document";
+        documentPath.set(node.key, node.path);
+        drawingProblems.set(node.key, [
+          { kind: "other", detail: ct(`Zeichnung nicht lesbar, als Seite übernommen: ${read.error}`, `Drawing could not be read, kept as a page: ${read.error}`) },
+        ]);
+        continue;
+      }
+      node.title = drawingTitle(node.title);
+      boards.set(node.key, read.board);
+      drawingProblems.set(node.key, read.problems);
+    } else if (node.kind === "whiteboard")
       try {
         boards.set(node.key, await parseBoardFile(node.path, text(node.path)));
       } catch (error) {
@@ -464,7 +509,8 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         } catch {
           return null;
         }
-        const page = pageIds.get(nodeKey(target));
+        // Plan.excalidraw names the plugin's drawing Plan.excalidraw.md (#935).
+        const page = pageIds.get(nodeKey(target)) || (/\.excalidraw$/i.test(target) ? pageIds.get(target) : undefined);
         if (page && kind === "link") return fragment ? pendingAnchor(`/#page=${page}`, fragment) : `/#page=${page}`;
         const data = entries.get(target);
         if (!data && (kind === "image" || /\.(pdf|png|jpe?g|gif|webp|avif|svg|zip|docx?|xlsx?|pptx?|odt|txt|mp3|m4a|wav|mp4|mov|webm)$/i.test(target)))
@@ -528,6 +574,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     // The import report (lib/importers/report.ts): entries name the page
     // (and record) by its id.
     const report = importReport();
+    for (const [key, problems] of drawingProblems) for (const problem of problems) report.add(problem.kind, problem.detail, pageIds.get(key));
     const databases = new Map<string, { fields: Field[]; path: string; title: string }>();
     const allRows: { rid: string; pid: string; title: string; cells: Record<string, unknown>; relations: { field: string; items: RelationItem[] }[] }[] = [];
     let converted = 0;

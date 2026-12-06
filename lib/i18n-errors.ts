@@ -1263,6 +1263,11 @@ const exact: Record<string, string> = {
   "Die XML-Datei ist unvollständig.": "The XML file is incomplete.",
   "Die XML-Datei ist fehlerhaft.": "The XML file is malformed.",
   "Die Datei enthält zu viele Elemente.": "The file contains too many elements.",
+  // Obsidian Excalidraw plugin drawings (#935)
+  "Die komprimierte Zeichnung ist beschädigt.": "The compressed drawing is damaged.",
+  "Die entpackte Zeichnung ist zu groß.": "The unpacked drawing is too large.",
+  "Der Zeichnungsblock der Excalidraw-Notiz ist nicht abgeschlossen.": "The drawing block of the Excalidraw note is not closed.",
+  "Die Excalidraw-Notiz enthält keine Zeichnung.": "The Excalidraw note contains no drawing.",
   // Imported documents beyond the limits (lib/document-limits.ts).
   "Das Dokument ist zu umfangreich für eine Seite (höchstens 50.000 Absätze, Listeneinträge, Links und andere Elemente und 4 MB). Teile es auf mehrere Seiten auf.":
     "The document is too large for one page (at most 50,000 paragraphs, list items, links and other elements, and 4 MB). Split it into several pages.",

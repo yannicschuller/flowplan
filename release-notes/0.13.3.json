@@ -70,6 +70,13 @@
       "issues": [
         923
       ]
+    },
+    {
+      "de": "Obsidian-Import: Zeichnungen des Excalidraw-Plugins (.excalidraw.md) werden Whiteboards – auch komprimierte, mit ihren Bildern –, und Links darauf führen zum Whiteboard. Eine unlesbare Zeichnung bleibt eine Seite und steht im Importbericht. Der ZIP-Import erkennt sie ebenso.",
+      "en": "Obsidian import: drawings of the Excalidraw plugin (.excalidraw.md) become whiteboards – compressed ones too, with their pictures – and links to them lead to the whiteboard. A drawing that cannot be read stays a page and is listed in the import report. The ZIP import does the same.",
+      "issues": [
+        935
+      ]
     }
   ],
   "fixes": [
