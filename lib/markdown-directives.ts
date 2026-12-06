@@ -38,6 +38,7 @@
 import type { Node } from "@tiptap/pm/model";
 import type { Token, TokenizerAndRendererExtension } from "marked";
 import { MAX_COLUMN_WIDTH, MIN_COLUMN_WIDTH } from "./columns-block";
+import { inlineStart } from "./marked-start";
 
 export const INLINE_DIRECTIVES = ["mention", "badge", "spoiler"] as const;
 export const LEAF_DIRECTIVES = ["linkcard", "embed", "toc", "subpages", "recent", "synced", "query", "database"] as const;
@@ -244,10 +245,7 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
   const inline: Extension = {
     name: "flowDirective",
     level: "inline",
-    start(src: string) {
-      const index = src.search(/:(?:mention|badge|spoiler)\[/);
-      return index < 0 ? undefined : index;
-    },
+    start: (src: string) => inlineStart(src, /:(?:mention|badge|spoiler)\[/, 9),
     tokenizer(src: string) {
       const found = scanDirective(src, 1, INLINE_DIRECTIVES);
       if (!found || found.label === null) return undefined;

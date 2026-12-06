@@ -19,6 +19,7 @@ import { splitTabs } from "./tabs-markdown";
 import { PAGE_BREAK_HTML } from "./page-break-node";
 import { BLOCK_COLOR_COMMENT, CELL_COLORS_COMMENT, blockColor, parseCellColors } from "./block-colors";
 import { dollarMathAt } from "./math-dollars";
+import { inlineStart } from "./marked-start";
 import { directiveExtensions, type DirectiveLookup } from "./markdown-directives";
 import { recentAttribute, subPagesAttribute, tocLevel } from "./page-blocks";
 import { embedAttributes, parseEmbedSyntax } from "./page-embed";
@@ -286,10 +287,7 @@ export function markdownToRawHtml(
   const footnoteRef: TokenizerAndRendererExtension = {
     name: "footnoteRef",
     level: "inline",
-    start(src: string) {
-      const index = src.search(/\[\^|\^\[/);
-      return index < 0 ? undefined : index;
-    },
+    start: (src: string) => inlineStart(src, /\[\^|\^\[/, 2),
     tokenizer(src: string) {
       const reference = /^\[\^([^\]\s]{1,64})\]/.exec(src);
       if (reference && notes.has(reference[1]))
@@ -329,10 +327,7 @@ export function markdownToRawHtml(
   const cloze: TokenizerAndRendererExtension = {
     name: "cloze",
     level: "inline",
-    start(src: string) {
-      const index = src.search(/\{\{c\d{1,2}::/);
-      return index < 0 ? undefined : index;
-    },
+    start: (src: string) => inlineStart(src, /\{\{c\d{1,2}::/, 7),
     tokenizer(src: string) {
       const found = /^\{\{c(\d{1,2})::((?:(?!\{\{|\}\}|::)[\s\S]){1,2000}?)(?:::((?:(?!\{\{|\}\})[^\n]){0,200}?))?\}\}/.exec(src);
       const n = found ? Number(found[1]) : 0;
@@ -352,10 +347,7 @@ export function markdownToRawHtml(
   const dollarMath: TokenizerAndRendererExtension = {
     name: "dollarMath",
     level: "inline",
-    start(src: string) {
-      const index = src.indexOf("$");
-      return index < 0 ? undefined : index;
-    },
+    start: (src: string) => inlineStart(src, "$", 1),
     tokenizer(src: string) {
       if (src[0] !== "$" || src[1] === "`") return undefined;
       const math = dollarMathAt(src, 0);
