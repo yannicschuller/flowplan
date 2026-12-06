@@ -3365,12 +3365,12 @@ export type CommandMediaToPageResult = {
   rowId?: string;
 };
 
-/** Merge duplicate files. Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same. */
+/** Merge duplicate files. Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same. Annotations on a PDF belong to the file: with one annotated file, it is the default `keepId` and choosing another gives 409; with two or more annotated files, 409 (the group is `blocked: "annotations"` in `GET /api/media/duplicates`). */
 export type CommandFilesMerge = {
   action: "files.merge";
   /** The whole group */
   fileIds: string[];
-  /** The file that stays (default: the first) */
+  /** The file that stays (default: the annotated one, else the first) */
   keepId?: string;
 };
 
@@ -5329,7 +5329,7 @@ export class FlowplanClient {
   }>("GET", `/api/public-sharing`, {}, options);
   }
 
-  /** Duplicate files in the media library — Among the files you may read: groups of exact duplicates (same content hash, with whether you may merge them with `files.merge` and which pages block it) and groups that may be the same (same name and size, different or not yet known content). Missing content hashes are computed first for a moment; the rest follow in the background. (GET /api/media/duplicates) */
+  /** Duplicate files in the media library — Among the files you may read: groups of exact duplicates (same content hash, with whether you may merge them with `files.merge` and which pages block it; `keepId` the file that stays by default, `annotated` the files with annotations; with two or more annotated files `blocked: "annotations"` and the pages showing them in `annotationPages`, those you can't read counted in `annotationPagesHidden`) and groups that may be the same (same name and size, different or not yet known content). Missing content hashes are computed first for a moment; the rest follow in the background. (GET /api/media/duplicates) */
   async mediaDuplicates(query: { workspace: string; kind?: "all" | "image" | "video" | "audio" | "pdf" | "model" | "other"; q?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/media/duplicates`, { query }, options);
   }

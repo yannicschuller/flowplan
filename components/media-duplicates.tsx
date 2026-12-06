@@ -5,9 +5,12 @@
 // (the oldest, or the one chosen), every place that showed another shows
 // it, the others go to the trash (restorable) – by whoever may edit every
 // page involved; otherwise the group says which pages keep it from them.
+// Annotated PDFs: the annotated file is the one that stays (the others'
+// "Behalten" is off); two or more annotated files are never merged, the
+// group names the pages that show them.
 import "@/app/media-reuse.css";
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ArrowsMerge, File as FileIcon, FilePdf, LockSimple } from "@phosphor-icons/react";
+import { ArrowsMerge, File as FileIcon, FilePdf, LockSimple, PencilSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { serverMessage } from "@/lib/server-message";
@@ -71,7 +74,7 @@ export function MediaDuplicates({
     };
   }, [workspaceId, kind, query, reload]);
 
-  const kept = (group: DuplicateGroup) => keep[group.key] || group.files[0].id;
+  const kept = (group: DuplicateGroup) => keep[group.key] || group.keepId || group.files[0].id;
   async function merge(group: DuplicateGroup) {
     setBusy(true);
     try {
@@ -128,7 +131,30 @@ export function MediaDuplicates({
           {result.exact.map((group) => (
             <Group key={group.key} group={group} keepId={kept(group)} onKeep={(id) => setKeep((k) => ({ ...k, [group.key]: id }))} onOpen={onOpen}>
               <div className="media-duplicate-actions">
-                {group.canMerge ? (
+                {group.blocked === "annotations" ? (
+                  <>
+                    <span className="muted">
+                      <LockSimple size={14} aria-hidden="true" />{" "}
+                      {t("Unterschiedliche Anmerkungen, nicht zusammenführbar:", "Different annotations, can't be merged:")}
+                    </span>
+                    <ul className="media-duplicate-blockers">
+                      {(group.annotationPages || []).map((p) => (
+                        <li key={p.pageId}>
+                          <button type="button" className="text-button" onClick={() => onOpen(p.pageId)}>
+                            {p.title || t("Ohne Titel", "Untitled")}
+                          </button>
+                        </li>
+                      ))}
+                      {(group.annotationPagesHidden || 0) > 0 && (
+                        <li>
+                          {group.annotationPagesHidden === 1
+                            ? t("Eine Seite, die du nicht lesen kannst", "A page you can't read")
+                            : t(`${group.annotationPagesHidden} Seiten, die du nicht lesen kannst`, `${group.annotationPagesHidden} pages you can't read`)}
+                        </li>
+                      )}
+                    </ul>
+                  </>
+                ) : group.canMerge ? (
                   <button type="button" className="button compact" disabled={busy} onClick={() => setConfirm(group)}>
                     <ArrowsMerge size={15} aria-hidden="true" />
                     {t("Zusammenführen", "Merge")}
@@ -222,6 +248,9 @@ function Group({
 }) {
   const t = useT();
   const name = useId();
+  const annotated = new Set(group.annotated || []);
+  // One annotated file: it stays, no other may be chosen.
+  const fixed = group.canMerge && annotated.size === 1;
   return (
     <div className="media-duplicate-group" role="group" aria-label={group.files[0].name}>
       <ul className="media-duplicate-files">
@@ -246,15 +275,34 @@ function Group({
             <button type="button" className="text-button media-page" onClick={() => onOpen(file.pageId)}>
               {file.pageTitle || t("Ohne Titel", "Untitled")}
             </button>
+            {annotated.has(file.id) && (
+              <small className="media-duplicate-annotated">
+                <PencilSimple size={13} aria-hidden="true" /> {t("Mit Anmerkungen", "Annotated")}
+              </small>
+            )}
             {onKeep && group.canMerge && (
               <label>
-                <input type="radio" name={name} checked={keepId === file.id} onChange={() => onKeep(file.id)} />
+                <input
+                  type="radio"
+                  name={name}
+                  checked={keepId === file.id}
+                  disabled={fixed && !annotated.has(file.id)}
+                  onChange={() => onKeep(file.id)}
+                />
                 {t("Behalten", "Keep")}
               </label>
             )}
           </li>
         ))}
       </ul>
+      {onKeep && fixed && (
+        <p className="muted media-duplicate-note">
+          {t(
+            "Die Datei mit Anmerkungen bleibt – sonst gingen ihre Anmerkungen mit den anderen in den Papierkorb.",
+            "The annotated file stays – otherwise its annotations would go to the trash with the others.",
+          )}
+        </p>
+      )}
       {children}
     </div>
   );

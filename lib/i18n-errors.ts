@@ -12,6 +12,8 @@ const exact: Record<string, string> = {
   "Die Dateien gehören zu verschiedenen Arbeitsbereichen.": "The files belong to different workspaces.",
   "Diese Dateien sind nicht gleich – nur gleiche Dateien lassen sich zusammenführen.": "These files are not the same – only identical files can be merged.",
   "Du darfst nicht alle Seiten bearbeiten, die diese Dateien verwenden.": "You may not edit every page that uses these files.",
+  "Mehrere dieser Dateien haben Anmerkungen – sie lassen sich nicht zusammenführen, sonst gingen Anmerkungen verloren.": "Several of these files have annotations – they can't be merged, or annotations would be lost.",
+  "Eine dieser Dateien hat Anmerkungen – nur sie kann bleiben, sonst gingen ihre Anmerkungen verloren.": "One of these files has annotations – only it can stay, or its annotations would be lost.",
   "In diese Seite lassen sich keine Blöcke einfügen.": "Blocks cannot be inserted into this page.",
   // Uploading files through MCP (#924, lib/mcp-files.ts).
   "Gib entweder den Inhalt (content) oder eine Adresse (url) an.": "Give either the content (content) or an address (url).",

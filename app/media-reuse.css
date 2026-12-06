@@ -169,6 +169,16 @@
   gap: 6px;
   font-size: 12px;
 }
+.media-duplicate-annotated {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--secondary);
+}
+.media-duplicate-note {
+  margin: 0;
+  font-size: 12px;
+}
 .media-duplicate-file .media-thumb {
   aspect-ratio: 4 / 3;
 }

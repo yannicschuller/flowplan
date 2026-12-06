@@ -2128,11 +2128,11 @@ CommandMediaToPageResult = TypedDict("CommandMediaToPageResult", {
     "rowId": str,
 }, total=False)
 
-# Merge duplicate files. Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same.
+# Merge duplicate files. Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same. Annotations on a PDF belong to the file: with one annotated file, it is the default `keepId` and choosing another gives 409; with two or more annotated files, 409 (the group is `blocked: "annotations"` in `GET /api/media/duplicates`).
 CommandFilesMerge = TypedDict("CommandFilesMerge", {
     "action": Required[Literal["files.merge"]],
     "fileIds": Required[list[str]],  # The whole group
-    "keepId": str,  # The file that stays (default: the first)
+    "keepId": str,  # The file that stays (default: the annotated one, else the first)
 }, total=False)
 
 CommandFilesMergeResult = TypedDict("CommandFilesMergeResult", {
@@ -3879,7 +3879,7 @@ class FlowplanClient:
         return self._json("GET", "/api/public-sharing", headers=headers)
 
     def media_duplicates(self, query: "MediaDuplicatesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Duplicate files in the media library — Among the files you may read: groups of exact duplicates (same content hash, with whether you may merge them with `files.merge` and which pages block it) and groups that may be the same (same name and size, different or not yet known content). Missing content hashes are computed first for a moment; the rest follow in the background. (GET /api/media/duplicates)"""
+        """Duplicate files in the media library — Among the files you may read: groups of exact duplicates (same content hash, with whether you may merge them with `files.merge` and which pages block it; `keepId` the file that stays by default, `annotated` the files with annotations; with two or more annotated files `blocked: "annotations"` and the pages showing them in `annotationPages`, those you can't read counted in `annotationPagesHidden`) and groups that may be the same (same name and size, different or not yet known content). Missing content hashes are computed first for a moment; the rest follow in the background. (GET /api/media/duplicates)"""
         return self._json("GET", "/api/media/duplicates", query=dict(query) if query else None, headers=headers)
 
     def media(self, query: "MediaQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

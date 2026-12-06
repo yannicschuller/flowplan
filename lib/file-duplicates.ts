@@ -16,6 +16,12 @@
 // nobody else. Only for those who may edit every page involved (the pages
 // the files belong to and the pages that use them; the workspace's own
 // settings need its owner); otherwise the group says which pages block it.
+//
+// Annotations (ink on a PDF, file_ink) belong to the file and would go to
+// the trash with it: of a group with one annotated file, that file stays
+// (the default, and no other may be chosen); a group with two or more
+// annotated files is never merged (`blocked: "annotations"`, also refused
+// by files.merge) – a file can still be deleted by hand.
 import * as Y from "yjs";
 import { z } from "zod";
 import { all, audit, nowText, one, run, sql, transaction } from "./db";
@@ -28,6 +34,7 @@ import { linkFile } from "./file-links";
 import { moveFileToTrash } from "./file-trash";
 import { rewriteDocument, rewriteReferences } from "./document-rewrite";
 import { isEncryptedPage } from "./e2ee-server";
+import { inkItemCount, parseInk } from "./ink/model";
 import type { Identity, Page } from "./types";
 
 const uuid = z.string().uuid();
@@ -46,7 +53,36 @@ export type DuplicateGroup = {
   // Exact groups only: whether this person may merge it, and what blocks it.
   canMerge?: boolean;
   blockers?: MergeBlocker[];
+  // Exact groups only: the files with annotations (ids), and the file that
+  // stays by default – the annotated one, else the oldest. With exactly one
+  // annotated file only it may stay.
+  annotated?: string[];
+  keepId?: string;
+  // Two or more files with annotations: never merged. The pages showing
+  // them (their own pages and those using them) that this person may read,
+  // the others only counted.
+  blocked?: "annotations";
+  annotationPages?: { pageId: string; title: string }[];
+  annotationPagesHidden?: number;
 };
+
+// Files with annotations: non-empty ink on the PDF (file_ink,
+// lib/ink-store.ts – also the PDFs attached to a notebook, annotated in the
+// same viewer). A notebook sheet's ink over an imported PDF page belongs to
+// the sheet (page_ink), not to the file: it stays when the sheet's
+// background is pointed at the kept file.
+export async function annotatedFiles(ids: string[]): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    const rows = await all<{ file_id: string; data: string }>(
+      `SELECT file_id,data FROM file_ink WHERE file_id IN (${chunk.map(() => "?").join(",")})`,
+      ...chunk,
+    );
+    for (const row of rows) if (inkItemCount(parseInk(row.data)) > 0) out.add(row.file_id);
+  }
+  return out;
+}
 
 // Hashes missing files of the workspace first, for at most `budgetMs`
 // (the background worker does the rest).
@@ -90,11 +126,16 @@ export async function duplicateGroups(
     workspaceId,
     exactGroups.flatMap(([, list]) => list.map((e) => e.id)),
   );
+  const annotated = await annotatedFiles(exactGroups.flatMap(([, list]) => list.map((e) => e.id)));
   const exact: DuplicateGroup[] = [];
   for (const [hash, list] of exactGroups) {
     const files = strip(list);
     const blockers = await mergeBlockers(user, workspaceId, files.map((f) => ({ id: f.id, page_id: f.pageId })), uses);
-    exact.push({ key: hash, files, canMerge: !blockers.length, blockers });
+    const marked = files.filter((f) => annotated.has(f.id));
+    const group: DuplicateGroup = { key: hash, files, canMerge: !blockers.length, blockers, keepId: (marked[0] || files[0]).id };
+    if (marked.length) group.annotated = marked.map((f) => f.id);
+    if (marked.length > 1) Object.assign(group, { canMerge: false, blocked: "annotations" }, await annotationPages(user, marked, uses));
+    exact.push(group);
   }
   const maybe: DuplicateGroup[] = maybeGroups.map(([key, list]) => ({ key, files: strip(list) }));
   // Newest groups first, as the library lists files.
@@ -109,6 +150,26 @@ export async function duplicateGroups(
     bytes: exact.reduce((n, g) => n + (g.files.length - 1) * g.files[0].size, 0),
     maybeCount: maybe.reduce((n, g) => n + g.files.length - 1, 0),
   };
+}
+
+// The pages that show the annotated files: their own pages and the pages
+// using them; named only where this person may read them.
+async function annotationPages(user: Identity, files: MediaItem[], uses: Map<string, Set<string | null>>) {
+  const ids = new Set<string>();
+  for (const file of files) {
+    ids.add(file.pageId);
+    for (const pageId of uses.get(file.id.toLowerCase()) || []) if (pageId) ids.add(pageId);
+  }
+  const pages: { pageId: string; title: string }[] = [];
+  let hidden = 0;
+  for (const pageId of [...ids].sort()) {
+    const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+    if (!page) continue;
+    if (await pageRole(user, page)) pages.push({ pageId: page.id, title: page.title });
+    else hidden++;
+  }
+  pages.sort((a, b) => a.title.localeCompare(b.title));
+  return { annotationPages: pages, annotationPagesHidden: hidden };
 }
 
 // What keeps this person from merging the files: every page involved (the
@@ -256,8 +317,8 @@ export async function rewritePageFile(user: Identity, page: Page, from: string, 
 // files.merge: see above. `fileIds` is the whole group, `keepId` one of them.
 export async function mergeFiles(user: Identity, input: Record<string, unknown>) {
   const ids = [...new Set(z.array(uuid).min(2).max(MERGE_MAX).parse(input.fileIds))];
-  const keepId = uuid.parse(input.keepId ?? ids[0]);
-  if (!ids.includes(keepId)) throw new HttpError(400, "Die Datei, die bleiben soll, gehört nicht zur Gruppe.");
+  const requested = input.keepId === undefined || input.keepId === null ? null : uuid.parse(input.keepId);
+  if (requested && !ids.includes(requested)) throw new HttpError(400, "Die Datei, die bleiben soll, gehört nicht zur Gruppe.");
   if (ids.length < 2) throw new HttpError(400, "Zum Zusammenführen braucht es mindestens zwei Dateien.");
   const files = await all<{ id: string; page_id: string; name: string; sha256: string | null; deleted_at: string | null }>(
     `SELECT id,page_id,name,sha256,deleted_at FROM files WHERE id IN (${ids.map(() => "?").join(",")})`,
@@ -274,7 +335,7 @@ export async function mergeFiles(user: Identity, input: Record<string, unknown>)
     if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
     owners.set(file.id, page);
   }
-  const workspaceId = owners.get(keepId)!.workspace_id;
+  const workspaceId = owners.get(ids[0])!.workspace_id;
   if ([...owners.values()].some((p) => p.workspace_id !== workspaceId)) throw new HttpError(400, "Die Dateien gehören zu verschiedenen Arbeitsbereichen.");
   await requireMember(user, workspaceId, "editor");
   // The same bytes, known for sure.
@@ -284,9 +345,17 @@ export async function mergeFiles(user: Identity, input: Record<string, unknown>)
   }
   const hash = files[0].sha256;
   if (!hash || files.some((f) => f.sha256 !== hash)) throw new HttpError(409, "Diese Dateien sind nicht gleich – nur gleiche Dateien lassen sich zusammenführen.");
-  const others = ids.filter((fid) => fid !== keepId);
   const publish: (() => void)[] = [];
   const result = await transaction(async () => {
+    // Annotations go to the trash with their file: only the annotated file
+    // may stay, and of two annotated files neither.
+    const annotated = await annotatedFiles(ids);
+    if (annotated.size > 1)
+      throw new HttpError(409, "Mehrere dieser Dateien haben Anmerkungen – sie lassen sich nicht zusammenführen, sonst gingen Anmerkungen verloren.");
+    const keepId = requested ?? [...annotated][0] ?? ids[0];
+    if (annotated.size && !annotated.has(keepId))
+      throw new HttpError(409, "Eine dieser Dateien hat Anmerkungen – nur sie kann bleiben, sonst gingen ihre Anmerkungen verloren.");
+    const others = ids.filter((fid) => fid !== keepId);
     const uses = await fileUses(workspaceId, ids);
     const blockers = await mergeBlockers(user, workspaceId, files, uses);
     if (blockers.length) throw new HttpError(403, "Du darfst nicht alle Seiten bearbeiten, die diese Dateien verwenden.");

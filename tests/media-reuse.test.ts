@@ -366,3 +366,80 @@ test("a reused file shows on links and publications of the page that shows it, a
   const otherToken = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", other))!.public_token;
   await notFound(otherToken, own.id);
 });
+
+test("annotated PDFs: one annotated file stays (default, no other may be chosen); two or more are never merged", async () => {
+  const pdf = { mime: "application/pdf", hashed: true };
+  // Ink on the file (file_ink); "{}" – an empty document – is no annotation.
+  const ink = async (fid: string, items = 1) =>
+    await run(
+      "INSERT INTO file_ink(file_id,data,text,version,updated_at) VALUES(?,?,?,?,?)",
+      fid,
+      JSON.stringify({
+        format: "flowplan-ink",
+        version: 1,
+        unit: "pt",
+        pages: {
+          "1": Array.from({ length: items }, (_, n) => ({ id: `s${n}`, type: "pen", color: "#1f1f1f", width: 1.6, points: [n, n, 0.5, n + 10, n + 2, 0.6] })),
+        },
+      }),
+      "",
+      1,
+      Date.now(),
+    );
+  const group = async (query: string, as = owner) => (await duplicateGroups(as, wid, { query })).exact[0];
+
+  // One annotated file (the newest): the default kept file; merging keeps its ink.
+  const a = await page("Anmerkungen A");
+  const plain = await file(a, "vertrag-eins.pdf", "%PDF-1.4 contract one", { ...pdf, created: "2026-01-01 10:00:00" });
+  const blank = await file(a, "vertrag-eins.pdf", "%PDF-1.4 contract one", { ...pdf, created: "2026-01-02 10:00:00" });
+  const marked = await file(a, "vertrag-eins.pdf", "%PDF-1.4 contract one", { ...pdf, created: "2026-01-03 10:00:00" });
+  await run("INSERT INTO file_ink(file_id,data,text,version,updated_at) VALUES(?,?,?,?,?)", blank, "{}", "", 1, Date.now());
+  await ink(marked);
+  const single = await group("vertrag-eins");
+  assert.deepEqual(single.annotated, [marked]);
+  assert.equal(single.keepId, marked);
+  assert.equal(single.canMerge, true);
+  assert.equal(single.blocked, undefined);
+  // Choosing a file without annotations to keep is refused; nothing changes.
+  await assert.rejects(command(owner, { action: "files.merge", fileIds: [plain, blank, marked], keepId: plain }), /409|Anmerkungen/);
+  assert.equal((await all("SELECT id FROM files WHERE id IN (?,?,?) AND deleted_at IS NULL", plain, blank, marked)).length, 3);
+  // Without keepId the annotated file stays, with its ink.
+  const merged = (await command(owner, { action: "files.merge", fileIds: [plain, blank, marked] })) as { kept: string; merged: number };
+  assert.equal(merged.kept, marked);
+  assert.equal(merged.merged, 2);
+  assert.ok(await one("SELECT 1 FROM file_ink WHERE file_id=?", marked));
+  assert.equal((await all("SELECT id FROM files WHERE id IN (?,?) AND deleted_at IS NOT NULL", plain, blank)).length, 2);
+
+  // Two annotated files: blocked, with the pages that show them.
+  const b = await page("Anmerkungen B");
+  const secret = await page("Anmerkungen geheim", privateSpace);
+  const first = await file(b, "vertrag-zwei.pdf", "%PDF-1.4 contract two", { ...pdf, created: "2026-02-01 10:00:00" });
+  const second = await file(secret, "vertrag-zwei.pdf", "%PDF-1.4 contract two", { ...pdf, created: "2026-02-02 10:00:00" });
+  const third = await file(b, "vertrag-zwei.pdf", "%PDF-1.4 contract two", { ...pdf, created: "2026-02-03 10:00:00" });
+  await ink(first);
+  await ink(second, 2);
+  const two = await group("vertrag-zwei");
+  assert.equal(two.blocked, "annotations");
+  assert.equal(two.canMerge, false);
+  assert.deepEqual([...(two.annotated || [])].sort(), [first, second].sort());
+  assert.deepEqual(two.annotationPages?.map((p) => p.title).sort(), ["Anmerkungen B", "Anmerkungen geheim"]);
+  assert.equal(two.annotationPagesHidden, 0);
+  // Someone who can't read a page showing one sees it counted, not named.
+  const showing = await page("Zeigt geheim", privateSpace);
+  await run("UPDATE files SET page_id=? WHERE id=?", b, second);
+  await command(owner, { action: "media.use", fileId: second, pageId: showing });
+  await setHtml(showing, `<p><img src="/api/files/${second}"></p>`);
+  const forEditor = await group("vertrag-zwei", editor);
+  assert.equal(forEditor?.blocked, "annotations");
+  assert.deepEqual(
+    forEditor.annotationPages?.map((p) => p.title),
+    ["Anmerkungen B"],
+  );
+  assert.equal(forEditor.annotationPagesHidden, 1);
+  // The server refuses the merge whichever file is kept; deleting one by hand stays possible.
+  for (const keepId of [first, second, third, undefined])
+    await assert.rejects(command(owner, { action: "files.merge", fileIds: [first, second, third], keepId }), /409|Anmerkungen/);
+  assert.equal((await all("SELECT id FROM files WHERE id IN (?,?,?) AND deleted_at IS NULL", first, second, third)).length, 3);
+  await command(owner, { action: "file.delete", fileIds: [third] });
+  assert.ok(await one("SELECT 1 FROM files WHERE id=? AND deleted_at IS NOT NULL", third));
+});

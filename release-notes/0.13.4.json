@@ -24,6 +24,13 @@
       ]
     },
     {
+      "de": "Duplikate mit Anmerkungen: Hat eine gleiche PDF Anmerkungen, bleibt beim Zusammenführen sie. Haben mehrere welche, lassen sie sich nicht zusammenführen – die Gruppe nennt die Seiten, die sie zeigen.",
+      "en": "Duplicates with annotations: if one of identical PDFs has annotations, merging keeps that one. If several have some, they can't be merged – the group lists the pages that show them.",
+      "issues": [
+        947
+      ]
+    },
+    {
       "de": "Feed-Ansicht: Kompakt zeigt den Inhalt eines Eintrags formatiert wie Vollständig – Codeblöcke mit Zeilen und Kopieren-Knopf, Tabellen und Listen –, auf eine feste Höhe gekürzt und unten ausgeblendet. „Vollständigen Inhalt anzeigen“ klappt ihn auf.",
       "en": "Feed view: Compact shows a record's content formatted like Full – code blocks with their lines and copy button, tables and lists – cut to a fixed height with a fade. “Show full content” expands it.",
       "issues": [
