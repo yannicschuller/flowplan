@@ -54,6 +54,8 @@ import type { WhiteboardCanvasPref } from "@/lib/whiteboard-canvas-pref";
 import { setWhiteboardCanvasLocal, useWhiteboardCanvas, whiteboardCanvas } from "@/lib/whiteboard-canvas-pref-client";
 import type { PageOpenPref } from "@/lib/page-open-pref";
 import { pageOpen as pageOpenNow, setPageOpenLocal, usePageOpen } from "@/lib/page-open-pref-client";
+import type { PageMode } from "@/lib/page-mode";
+import { pageModeDefaults, setPageModeLocal, usePageModeDefaults } from "@/lib/page-mode-client";
 import type { UpdateNotesLevel } from "@/lib/update-notes-pref";
 import type { StartScreen } from "@/lib/start-screen";
 import { setStartScreenLocal, startScreen as startScreenNow, useStartScreen } from "@/lib/start-screen-client";
@@ -246,6 +248,21 @@ export default function AppearanceSection() {
         await mutate({ action: "profile.pageOpen", pageOpen: value });
       } catch (e) {
         setPageOpenLocal(before);
+        throw e;
+      }
+    });
+  };
+  // "Seiten öffnen zum" (#938, lib/page-mode.ts).
+  const mode = usePageModeDefaults().personal;
+  const [modeStatus, runMode] = useSaveState();
+  const chooseMode = (value: PageMode) => {
+    const before = pageModeDefaults().personal;
+    setPageModeLocal(value);
+    void runMode(async () => {
+      try {
+        await mutate({ action: "profile.pageMode", pageMode: value });
+      } catch (e) {
+        setPageModeLocal(before);
         throw e;
       }
     });
@@ -527,6 +544,28 @@ export default function AppearanceSection() {
             ).map(([value, label]) => (
               <label key={value} data-active={opening === value}>
                 <input type="radio" name="page-open" checked={opening === value} onChange={() => chooseOpening(value)} /> {label}
+              </label>
+            ))}
+          </div>
+        </SettingRow>
+        <SettingRow
+          anchor="page-mode"
+          label={t("Seiten öffnen zum", "Open pages for")}
+          description={t(
+            "Ob Dokumente und Einträge zum Bearbeiten oder im Lesemodus öffnen – dann setzt ein Klick in den Text keinen Cursor. Der Lesemodus-Knopf oben an der Seite schaltet sie um; diese Wahl merkt sich das Gerät für die Seite. Was ein Bereich festlegt, gilt dort vor deiner Wahl. Seiten, die du gerade angelegt hast, öffnen immer zum Bearbeiten. Gilt auf allen Geräten.",
+            "Whether documents and records open for editing or in reading mode – then a click into the text places no cursor. The reading mode button at the top of the page switches it; the device remembers that choice for the page. What a space sets applies there before your choice. Pages you have just created always open for editing. Applies on all devices.",
+          )}
+        >
+          <SaveState status={modeStatus} />
+          <div className="segmented" role="radiogroup" aria-label={t("Seiten öffnen zum", "Open pages for")}>
+            {(
+              [
+                ["edit", t("Bearbeiten", "Editing")],
+                ["read", t("Lesen", "Reading")],
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value} data-active={mode === value}>
+                <input type="radio" name="page-mode" checked={mode === value} onChange={() => chooseMode(value)} /> {label}
               </label>
             ))}
           </div>

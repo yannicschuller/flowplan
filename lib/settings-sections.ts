@@ -187,6 +187,12 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "page-open",
         level: "normal",
       },
+      {
+        title: { de: "Seiten öffnen zum", en: "Open pages for" },
+        keywords: { de: "lesemodus lesen bearbeiten standard wiki öffnen versehentlich ändern nur lesen schreibgeschützt", en: "reading mode read edit editing default wiki open accidental change read only" },
+        anchor: "page-mode",
+        level: "normal",
+      },
       { title: { de: "Darstellung in Arbeitsbereichen", en: "Look in workspaces" }, keywords: { de: "akzentfarbe eigene farbe hintergrund schrift standard flowplan", en: "accent colour own color background font default flowplan" }, anchor: "workspace-look", level: "normal" },
       { title: { de: "Schriftart", en: "Font" }, keywords: { de: "schrift schriftart typografie lesbarkeit systemschrift serifen", en: "font typeface typography readability system font serif" }, anchor: "font", level: "normal" },
       {

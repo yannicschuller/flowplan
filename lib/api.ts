@@ -18,6 +18,8 @@ import { setUserCommentMargin, userCommentMargin } from "./user-comment-margin";
 import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "./user-done-strike";
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "./user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "./user-page-open";
+import { setUserPageMode, userPageMode } from "./user-page-mode";
+import { spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "./page-mode";
 import { setUserFont, userFont } from "./user-font";
 import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
@@ -526,6 +528,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     whiteboardCanvas: await userWhiteboardCanvas(user.id),
     // "Seiten öffnen: ganz / in der Mitte / daneben" (#859, lib/page-open-pref.ts).
     pageOpen: await userPageOpen(user.id),
+    // "Seiten öffnen zum: Bearbeiten / Lesen" (#938, lib/page-mode.ts).
+    pageMode: await userPageMode(user.id),
     // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
     notificationSound: await userNotificationSound(user.id),
     // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
@@ -1358,6 +1362,10 @@ async function runCommand(
       case "profile.pageOpen":
         result = await setUserPageOpen(user, b.pageOpen);
         break;
+      // Whether documents and records open for editing or reading (#938, lib/page-mode.ts).
+      case "profile.pageMode":
+        result = await setUserPageMode(user, b.pageMode);
+        break;
       // The sound for new notifications in the open app, or none (#401, lib/notification-sound.ts).
       case "profile.notificationSound":
         result = await setUserNotificationSound(user, b.notificationSound);
@@ -1871,7 +1879,7 @@ async function runCommand(
         const parent = b.parentId ? await subspaceParent(user, wid(), b.parentId) : null;
         if (parent && b.encrypted) throw new HttpError(409, "Verschlüsselte Bereiche haben keine Unterbereiche.");
         await run(
-          "INSERT INTO spaces(id,workspace_id,name,visibility,owner_id,icon,icon_color,parent_id) VALUES(?,?,?,?,?,?,?,?)",
+          "INSERT INTO spaces(id,workspace_id,name,visibility,owner_id,icon,icon_color,parent_id,page_mode) VALUES(?,?,?,?,?,?,?,?,?)",
           sid,
           wid(),
           str.parse(b.name),
@@ -1880,6 +1888,8 @@ async function runCommand(
           spaceIconSchema.parse(b.icon ?? "folder"),
           spaceColorSchema.parse(b.iconColor ?? "none"),
           parent?.id ?? null,
+          // A sub-space opens its pages as its parent does (#938) until changed.
+          spacePageModeOf(parent?.page_mode),
         );
         // "Verschlüsselter Bereich": the creator's sealed space key comes along.
         if (b.encrypted) await makeSpaceEncrypted(user, sid, b.encrypted);
@@ -1902,13 +1912,16 @@ async function runCommand(
           );
         // "Als Bibliothek anzeigen" (#329): left as it is when not sent.
         const library = b.library === undefined ? (s.library ? 1 : 0) : z.boolean().parse(b.library) ? 1 : 0;
+        // "Seiten in diesem Bereich öffnen zum" (#938, lib/page-mode.ts): left as it is when not sent.
+        const pageMode = b.pageMode === undefined ? spacePageModeOf(s.page_mode) : spacePageModeColumn(spacePageModeSchema.parse(b.pageMode));
         await run(
-          "UPDATE spaces SET name=?,visibility=?,icon=?,icon_color=?,library=?,version=version+1 WHERE id=?",
+          "UPDATE spaces SET name=?,visibility=?,icon=?,icon_color=?,library=?,page_mode=?,version=version+1 WHERE id=?",
           str.parse(b.name),
           b.private ? "private" : "team",
           spaceIconSchema.parse(b.icon ?? s.icon),
           spaceColorSchema.parse(b.iconColor ?? s.icon_color ?? "none"),
           library,
+          pageMode,
           sid,
         );
         break;

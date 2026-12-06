@@ -1,4 +1,5 @@
 import { revokeRecordSharesOfPage } from "./record-share";
+import { spacePageModeOf } from "./page-mode";
 import { forgetPagePresence } from "./page-presence";
 import { duplicatePages } from "./page-tree";
 import { placeAfter } from "./space-order";
@@ -371,7 +372,7 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
   const copySpace = async (source: Space, parentId: string | null, name: string, visibility: string) => {
     const target = id();
     await run(
-      "INSERT INTO spaces(id,workspace_id,name,icon,icon_color,visibility,owner_id,library,parent_id,description,overview) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO spaces(id,workspace_id,name,icon,icon_color,visibility,owner_id,library,parent_id,description,overview,page_mode) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
       target,
       source.workspace_id,
       name,
@@ -383,6 +384,8 @@ export async function duplicateSpace(user: Identity, input: Record<string, unkno
       parentId,
       source.description ?? "",
       source.overview ?? "wiki",
+      // How its pages open (#938).
+      spacePageModeOf(source.page_mode),
     );
     return target;
   };

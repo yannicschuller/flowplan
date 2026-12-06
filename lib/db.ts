@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 163;
+export const SCHEMA_VERSION = 164;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1784,6 +1784,9 @@ function migrate(d: DatabaseSync) {
   // (#868, lib/option-colors.ts): the options from before get theirs in
   // the data step option-colors-163 (lib/data-steps.ts, on both
   // databases). No table changes; the number marks the stored colours.
+  // Schema 164 – "Seiten öffnen zum" (#938, lib/page-mode.ts):
+  // users.page_mode and spaces.page_mode.
+  migratePageMode(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1964,6 +1967,17 @@ function migrateInviteGroups(d: DatabaseSync) {
   for (const table of ["invite_links", "invites"])
     if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "group_ids"))
       d.exec(`ALTER TABLE ${table} ADD COLUMN group_ids TEXT`);
+}
+// Schema 164 (#938, lib/page-mode.ts): users.page_mode – whether the
+// person opens documents and records for editing (NULL, the default) or
+// 'read'ing; spaces.page_mode – the space's default for everyone (NULL: as
+// in each person's settings, or 'read' / 'edit'), set by who manages the
+// space. An older version would drop the space's choice when it saves the
+// space's settings, hence the number.
+export function migratePageMode(d: DatabaseSync) {
+  for (const table of ["users", "spaces"])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "page_mode"))
+      d.exec(`ALTER TABLE ${table} ADD COLUMN page_mode TEXT`);
 }
 function migrateSpaceCardFields(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(spaces)").all() as { name: string }[]).some((c) => c.name === "card_fields"))
