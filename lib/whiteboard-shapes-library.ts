@@ -71,7 +71,8 @@ type ShapeDef = {
   stroke?: string;
   textColor?: string;
   fontSize?: number;
-  // Large shapes that hold others (pools, windows): inserted below the rest.
+  // Large shapes that hold others (pools, windows). New ones go in front
+  // like every new element (#942).
   container?: boolean;
   draw: (c: Ctx) => LibraryDrawing | string;
 };
@@ -194,6 +195,15 @@ function wfInline(c: Ctx, control: string, textX: number): LibraryDrawing {
 
 // ---- the shapes ----
 
+// The width of a BPMN pool's name band on its left.
+export const poolBand = (w: number) => Math.min(34, w * 0.2);
+// The inside of a BPMN pool, right of its name band: where its lanes go
+// (#942: a lane dragged to it snaps to this left edge and takes its width).
+export const poolInner = (pool: { x: number; y: number; w: number; h: number }) => {
+  const band = poolBand(pool.w);
+  return { x: pool.x + band, y: pool.y, w: pool.w - band, h: pool.h };
+};
+
 const S = (def: ShapeDef) => def;
 const shapes: ShapeDef[] = [
   // Flowchart
@@ -256,7 +266,7 @@ const shapes: ShapeDef[] = [
   S({ id: "bpmn:data-store", set: "bpmn", w: 64, h: 60, outline: "rectangle", keywords: "data store datenspeicher datenbank", draw: (c) => done(cylinder(c, 0, 0, c.w, c.h), { x: -40, y: c.h + 2, w: c.w + 80, h: 40, text: c.text, valign: "top", pad: 2 }) }),
   S({
     id: "bpmn:pool", set: "bpmn", w: 720, h: 220, outline: "rectangle", container: true, keywords: "pool participant teilnehmer schwimmbahn",
-    draw: (c) => { const band = Math.min(34, c.w * 0.2); return done(rect(c, 0, 0, c.w, c.h) + line(c, `M ${r(band)} 0 V ${r(c.h)}`), { x: 0, y: 0, w: band, h: c.h, text: c.text, vertical: true, bold: true, pad: 4 }); },
+    draw: (c) => { const band = poolBand(c.w); return done(rect(c, 0, 0, c.w, c.h) + line(c, `M ${r(band)} 0 V ${r(c.h)}`), { x: 0, y: 0, w: band, h: c.h, text: c.text, vertical: true, bold: true, pad: 4 }); },
   }),
   S({
     id: "bpmn:lane", set: "bpmn", w: 686, h: 140, outline: "rectangle", container: true, keywords: "lane swimlane bahn schwimmbahn",

@@ -116,7 +116,7 @@ test("dark mode shows the board on a dark canvas; “Immer hell” brings back t
     expect(dark.shapeStroke).toBeGreaterThan(0.4);
     expect(dark.textContrast).toBeGreaterThanOrEqual(4.5);
     // The grid dots follow the theme.
-    const dot = await wb.locator("#wb-grid .wb-grid-dot").evaluate((el) => getComputedStyle(el).fill);
+    const dot = await wb.locator("#wb-grid-0 .wb-grid-dot").evaluate((el) => getComputedStyle(el).fill);
     expect(dot).not.toBe("rgb(206, 212, 218)");
     if (shots) {
       await boardView(wb, "Alles anzeigen");

@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type R
 import { placeholderKey, usePlaceholder } from "../image-placeholder";
 import { safeImageSource, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { connectorGeometry, contentBounds, shapePath } from "@/lib/whiteboard-geometry";
+import { gridDotRadius, gridLevels } from "@/lib/whiteboard-grid";
 import { displayText } from "@/lib/field-format";
 import type { RowCardData, RowCardProp } from "@/lib/whiteboard-cards";
 import { connectorEnds, markerSvg } from "@/lib/whiteboard-connector-markers";
@@ -602,6 +603,36 @@ function CroppedImage({ src, w, h, crop }: { src: string; w: number; h: number; 
     </svg>
   );
 }
+// The dot grid behind the board, drawn in screen pixels so the dots keep
+// their size; zoomed out it steps to coarser levels and fades between them
+// (#942, lib/whiteboard-grid.ts).
+export function BoardGrid({ view }: { view: { x: number; y: number; zoom: number } }) {
+  const r = gridDotRadius(view.zoom);
+  return (
+    <g data-ui className="wb-grid">
+      {gridLevels(view.zoom).map((level, i) => {
+        const size = level.spacing * view.zoom;
+        return (
+          <g key={level.spacing} data-grid-spacing={level.spacing} opacity={level.opacity}>
+            <defs>
+              <pattern
+                id={`wb-grid-${i}`}
+                width={size}
+                height={size}
+                x={(-view.x * view.zoom) % size}
+                y={(-view.y * view.zoom) % size}
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx={r} cy={r} r={r} fill="#ced4da" className="wb-grid-dot" />
+              </pattern>
+            </defs>
+            <rect x={0} y={0} width="100%" height="100%" fill={`url(#wb-grid-${i})`} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
 // Shared definitions (shadow) for every rendering of a board.
 export function WhiteboardDefs() {
   return (
@@ -609,14 +640,6 @@ export function WhiteboardDefs() {
       <filter id="wb-shadow" x="-10%" y="-10%" width="130%" height="140%">
         <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodOpacity="0.16" />
       </filter>
-      <pattern
-        id="wb-grid"
-        width="24"
-        height="24"
-        patternUnits="userSpaceOnUse"
-      >
-        <circle cx="1" cy="1" r="1" fill="#ced4da" className="wb-grid-dot" />
-      </pattern>
       <g dangerouslySetInnerHTML={{ __html: RACK_DEFS }} />
       <pattern
         id="wb-cover-hatch"

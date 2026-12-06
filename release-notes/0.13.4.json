@@ -22,9 +22,23 @@
       "issues": [
         938
       ]
+    },
+    {
+      "de": "Whiteboard: „Einrasten“ im Ansichtsmenü schaltet das Ausrichten an anderen Elementen ein und aus, ⌥ beim Ziehen schaltet es kurz ab. Auch die Größe rastet jetzt ein, Verbinder zeigen beim Ziehen, wo sie andocken, und das Punktraster bleibt beim Herauszoomen sichtbar.",
+      "en": "Whiteboard: “Snapping” in the view menu turns aligning to other elements on and off, ⌥ while dragging turns it off for a moment. Resizing snaps too, connectors show where they will attach while you draw them, and the dot grid stays visible when zoomed out.",
+      "issues": [
+        942
+      ]
     }
   ],
   "fixes": [
+    {
+      "de": "Whiteboard: BPMN-Lanes rasten an der Innenkante des Pools ein und füllen ihn aus, neue Lanes liegen vor statt hinter dem Pool, und gewinkelte Verbinder beginnen auf dem Rand von Kreisen und treffen Formen rechtwinklig, mit dem Pfeil in die Form.",
+      "en": "Whiteboard: BPMN lanes snap to the pool's inner edge and fill it, new lanes appear in front of the pool instead of behind it, and elbow connectors start on the outline of circles and meet shapes at right angles, the arrow pointing into the shape.",
+      "issues": [
+        942
+      ]
+    },
     {
       "de": "Browser-Erweiterung: Seiten mit aufklappbaren Abschnitten (etwa FAQs) werden wieder gespeichert – die Abschnitte kommen als aufklappbare Blöcke mit Titel und Inhalt an, statt dass das Speichern mit einem Serverfehler scheitert.",
       "en": "Browser extension: pages with expandable sections (such as FAQs) are saved again – the sections arrive as toggles with their title and content instead of the save failing with a server error."

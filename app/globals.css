@@ -22884,6 +22884,15 @@ h3 .block-reactions {
   stroke-dasharray: 4 3;
   pointer-events: none;
 }
+/* The element a connector end will attach to, and its anchor (#942). */
+.wb-connect-outline {
+  stroke: var(--blue);
+  stroke-opacity: 0.7;
+}
+.wb-connect-anchor {
+  fill: #fff;
+  stroke: var(--blue);
+}
 .wb-laser line {
   stroke: #ff2d2d;
   stroke-linecap: round;

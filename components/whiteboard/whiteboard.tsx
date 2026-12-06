@@ -67,6 +67,7 @@ import {
   CursorClick,
   UsersThree,
   GridFour,
+  Magnet,
   Rows,
   AlignLeft,
   AlignRight,
@@ -102,6 +103,7 @@ import {
 } from "@/lib/whiteboard-import";
 import { Select } from "../select";
 import {
+  BoardGrid,
   WhiteboardDefs,
   WhiteboardShape,
   connectorGeometry,
@@ -144,6 +146,10 @@ import {
   pastesBoardItems,
   recognizeStroke,
   snapBox,
+  snapLaneIntoPool,
+  snapMode,
+  snapResize,
+  snapTargets,
   stackItems,
   strokeHit,
   type AlignMode,
@@ -275,7 +281,8 @@ type Gesture =
   | {
       kind: "move";
       start: Point;
-      origins: Map<string, { x: number; y: number; from?: Point; to?: Point }>;
+      // w: the width a BPMN lane had, given back when it leaves a pool (#942).
+      origins: Map<string, { x: number; y: number; w?: number; from?: Point; to?: Point }>;
       moved: boolean;
       clicked?: string;
     }
@@ -505,6 +512,10 @@ export default function Whiteboard({
     [trails, setTrails] = useState<Map<string, Trail>>(new Map()),
     [guides, setGuides] = useState<Guide[]>([]),
     [snapGrid, setSnapGrid] = useState(() => stored("flowplan-board-snap", false)),
+    // Snapping to other elements (#942), per person; Alt turns it off for a gesture.
+    [snapping, setSnapping] = useState(() => stored("flowplan-board-snapping", true)),
+    // The element a connector end being drawn will attach to (#942).
+    [connectTarget, setConnectTarget] = useState<{ connector: string; end: "from" | "to"; target: string } | null>(null),
     // Cables between ports shown on the board (#90), per person.
     [showCables, setShowCables] = useState(() => stored("flowplan-board-cables", true)),
     [recognize, setRecognize] = useState(() => stored("flowplan-board-recognize", false)),
@@ -1837,6 +1848,7 @@ export default function Whiteboard({
       if (pointers.current.size === 2) {
         const [a, b] = [...pointers.current.values()];
         gesture.current = null;
+        setConnectTarget(null);
         pinch.current = {
           distance: Math.hypot(a.x - b.x, a.y - b.y),
           center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
@@ -2103,6 +2115,7 @@ export default function Whiteboard({
       origins.set(i.id, {
         x: i.x,
         y: i.y,
+        ...(i.lib === "bpmn:lane" ? { w: i.w } : {}),
         ...(i.type === "connector"
           ? {
               from:
@@ -2217,14 +2230,18 @@ export default function Whiteboard({
       if (!g.moved && Math.hypot(dx, dy) * view.zoom < 3) return;
       g.moved = true;
       if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0);
-      // Edges and centres snap to other elements (Alt turns it off), else
-      // to the grid when that is switched on.
-      const boxes = [...g.origins]
+      // Edges and centres snap to other elements while snapping is on, else
+      // to the grid when that is switched on; Alt turns both off (#942).
+      const mode = snapMode(snapping, snapGrid, e.altKey);
+      const moved = [...g.origins]
         .map(([id, o]) => ({ item: byId.get(id), o }))
-        .filter(({ item }) => item && item.type !== "connector" && item.type !== "pen")
-        .map(({ item, o }) => ({ x: o.x + dx, y: o.y + dy, w: item!.w, h: item!.h }));
-      if (boxes.length && !e.altKey) {
-        const box = boundsOf(boxes);
+        .filter(({ item }) => item && item.type !== "connector" && item.type !== "pen");
+      const boxes = moved.map(({ item, o }) => ({ x: o.x + dx, y: o.y + dy, w: o.w ?? item!.w, h: item!.h }));
+      // A single BPMN lane near a pool's inner left border snaps to it and
+      // takes the pool's inner width (#942); off the pool it gets its own back.
+      let laneWidth: number | undefined;
+      if (boxes.length && (mode.elements || mode.grid)) {
+        let box = boundsOf(boxes);
         const view0 = visibleRect();
         const others = items.filter(
           (i) =>
@@ -2235,13 +2252,23 @@ export default function Whiteboard({
             i.y < view0.y + view0.h &&
             i.y + i.h > view0.y,
         );
-        const snapped = snapBox(box, others, 6 / view.zoom, snapGrid ? 24 : 0);
-        dx += snapped.dx;
+        const lane =
+          mode.elements && moved.length === 1 && moved[0].item!.lib === "bpmn:lane"
+            ? snapLaneIntoPool(box, items.filter((i) => i.lib === "bpmn:pool" && !g.origins.has(i.id)), 12 / view.zoom)
+            : null;
+        if (lane) {
+          dx += lane.x - box.x;
+          laneWidth = lane.w;
+          box = { ...box, x: lane.x, w: lane.w };
+        }
+        const snapped = snapBox(box, mode.elements ? snapTargets(others) : [], 6 / view.zoom, mode.grid);
+        if (!lane) dx += snapped.dx;
         dy += snapped.dy;
-        setGuides(snapped.guides);
+        setGuides(lane ? [lane.guide, ...snapped.guides.filter((guide) => guide.axis === "y")] : snapped.guides);
       } else setGuides([]);
       change(() => {
         for (const [id, o] of g.origins) {
+          if (o.w !== undefined && byId.get(id)?.w !== (laneWidth ?? o.w)) setProps(id, { w: laneWidth ?? o.w });
           const item = byId.get(id) || folding.stored(id);
           if (item?.type === "connector") {
             if (o.from)
@@ -2297,13 +2324,37 @@ export default function Whiteboard({
         }
         return;
       }
-      if (
+      const keepRatio =
         (e.shiftKey ||
           item?.type === "sticky" ||
           item?.type === "image" ||
           item?.type === "emoji") &&
-        handle.length === 2
-      ) {
+        handle.length === 2;
+      // The edges being dragged snap like moving does (#942): to other
+      // elements' edges and centres while snapping is on, else to the grid;
+      // Alt turns it off. Not for rotated elements, and not at corners that
+      // keep the proportions (that would bend them).
+      const mode = snapMode(snapping, snapGrid, e.altKey);
+      if (!keepRatio && !item?.rotation && (mode.elements || mode.grid)) {
+        const view0 = visibleRect();
+        const others = mode.elements
+          ? snapTargets(
+              items.filter(
+                (i) =>
+                  i.id !== g.id &&
+                  !["connector", "pen", "comment"].includes(i.type) &&
+                  i.x < view0.x + view0.w &&
+                  i.x + i.w > view0.x &&
+                  i.y < view0.y + view0.h &&
+                  i.y + i.h > view0.y,
+              ),
+            )
+          : [];
+        const snapped = snapResize({ x, y, w, h }, handle, others, 6 / view.zoom, mode.grid);
+        ({ x, y, w, h } = snapped.box);
+        setGuides(snapped.guides);
+      } else setGuides([]);
+      if (keepRatio) {
         const ratio = origin.w / origin.h || 1;
         if (w / h > ratio) w = h * ratio;
         else h = w / ratio;
@@ -2333,6 +2384,10 @@ export default function Whiteboard({
       const hit = hitItem(p, g.id);
       const end = (g as { end?: string }).end === "from" ? "from" : "to";
       const port = hit?.type === "device" ? portAt(hit, p, byId, 4 / view.zoom) : null;
+      // The element the end will attach to and where (#942).
+      setConnectTarget((current) =>
+        !hit ? null : current?.connector === g.id && current.end === end && current.target === hit.id ? current : { connector: g.id, end, target: hit.id },
+      );
       change(() =>
         setProps(g.id, {
           [end]: hit
@@ -2378,6 +2433,7 @@ export default function Whiteboard({
     gesture.current = null;
     setPanning(false);
     setGuides([]);
+    setConnectTarget(null);
     if (!g) return;
     // A tap on the empty board (a second finger ends the gesture as a pinch
     // before, onBackgroundDown) lets go of the selection.
@@ -3812,9 +3868,25 @@ export default function Whiteboard({
   const moderationActive = meetingActions.some((a) => a.active);
   const viewActions: BoardAction[] = [
     {
+      key: "snapping",
+      label: t("Einrasten", "Snapping"),
+      title: t(
+        "Einrasten: Kanten und Mitten rasten beim Verschieben und beim Ändern der Größe an anderen Elementen ein (⌥ gedrückt halten schaltet es kurz ab)",
+        "Snapping: edges and centres snap to other elements while moving and resizing (hold ⌥ to turn it off for a moment)",
+      ),
+      icon: <Magnet size={16} />,
+      active: snapping,
+      pressed: snapping,
+      keepOpen: true,
+      run: () => {
+        setSnapping(!snapping);
+        store("flowplan-board-snapping", !snapping);
+      },
+    },
+    {
       key: "snap",
       label: t("Am Raster ausrichten", "Snap to grid"),
-      title: t("Am Raster ausrichten (Hilfslinien gibt es immer; ⌥ beim Ziehen schaltet beides ab)", "Snap to grid (guides are always on; ⌥ while dragging turns both off)"),
+      title: t("Am Raster ausrichten (⌥ beim Ziehen schaltet es kurz ab)", "Snap to grid (⌥ while dragging turns it off for a moment)"),
       icon: <GridFour size={16} />,
       active: snapGrid,
       pressed: snapGrid,
@@ -4207,19 +4279,7 @@ export default function Whiteboard({
         onDoubleClick={onDoubleClick}
       >
         <WhiteboardDefs />
-        <rect
-          data-ui
-          x={0}
-          y={0}
-          width="100%"
-          height="100%"
-          fill="url(#wb-grid)"
-          style={{
-            transform: `translate(${(-view.x * view.zoom) % (24 * view.zoom)}px, ${(-view.y * view.zoom) % (24 * view.zoom)}px) scale(${view.zoom})`,
-            transformOrigin: "0 0",
-          }}
-          className="wb-grid"
-        />
+        <BoardGrid view={view} />
         <g
           data-world
           transform={`scale(${view.zoom}) translate(${-view.x} ${-view.y})`}
@@ -4365,6 +4425,28 @@ export default function Whiteboard({
               strokeWidth={1 / view.zoom}
             />
           ))}
+          {/* While a connector end is drawn (#942): the element it will
+              attach to, and the point on its outline (or port) it will take. */}
+          {connectTarget &&
+            (() => {
+              const target = byId.get(connectTarget.target),
+                line = byId.get(connectTarget.connector);
+              if (!target || line?.type !== "connector") return null;
+              const { a, b } = connectorGeometry(line, byId);
+              const at = connectTarget.end === "from" ? a : b;
+              return (
+                <g data-ui className="wb-connect-target" data-connect-target={target.id} pointerEvents="none">
+                  <path
+                    className="wb-connect-outline"
+                    d={shapePath(target.type === "shape" ? target.shape : "rectangle", target.w, target.h)}
+                    transform={`translate(${target.x} ${target.y})${target.rotation ? ` rotate(${target.rotation} ${target.w / 2} ${target.h / 2})` : ""}`}
+                    fill="none"
+                    strokeWidth={2 / view.zoom}
+                  />
+                  <circle className="wb-connect-anchor" cx={at.x} cy={at.y} r={5 / view.zoom} strokeWidth={2 / view.zoom} />
+                </g>
+              );
+            })()}
           {[...trails].map(([key, points]) => {
             if (!points.length) return null;
             const now = Date.now();

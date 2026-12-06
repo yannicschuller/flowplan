@@ -9,7 +9,7 @@ import { ChartBarHorizontal, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
 import type { Point } from "@/lib/whiteboard-model";
-import { isContainerShape, libraryDraft, librarySetNames, librarySetOrder, searchLibrary, type LibrarySetId } from "@/lib/whiteboard-shapes-library";
+import { libraryDraft, librarySetNames, librarySetOrder, searchLibrary, type LibrarySetId } from "@/lib/whiteboard-shapes-library";
 import { LibraryPreview } from "./library-shape";
 import { timelineDraft } from "./timeline-item";
 import type { BoardApi } from "./board-context";
@@ -17,16 +17,14 @@ import type { BoardApi } from "./board-context";
 export const LIBRARY_DRAG_TYPE = "application/x-flowplan-shape";
 type T = (de: string, en: string) => string;
 
-// Inserts a library shape (or "timeline"); large containers (pools,
-// windows) go below everything else.
+// Inserts a library shape (or "timeline") in front of everything else, like
+// every new element – containers too: a lane added to a pool lies on top of
+// it (#942; they used to go below everything, so new lanes vanished behind
+// their pool).
 export function insertLibraryShape(board: BoardApi, id: string, t: T, at?: Point) {
   const draft = id === "timeline" ? timelineDraft(t) : libraryDraft(id, t);
   if (!draft) return null;
   const [item] = board.insertDrafts([draft], at);
-  if (item && isContainerShape(id)) {
-    const lowest = Math.min(0, ...board.items.map((i) => i.z || 0));
-    board.transact(() => board.setProps(item.id, { z: lowest - 1 }));
-  }
   return item;
 }
 // A shape dragged from the library onto the board; true when handled.

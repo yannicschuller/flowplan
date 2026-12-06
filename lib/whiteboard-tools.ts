@@ -4,6 +4,7 @@
 // the outline of a pressure-sensitive pen stroke.
 import type { Point, ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { plainText } from "./whiteboard-richtext";
+import { poolInner } from "./whiteboard-shapes-library";
 import { penPath, penPieces } from "./pen-outline";
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -55,6 +56,101 @@ export function snapBox(
     guides.push({ axis: "y", at: bestY.at, from: left - 20, to: right + 20 });
   }
   return { dx, dy, guides };
+}
+// What a drag or resize snaps to (#942): to other elements while snapping
+// is switched on in the view menu, to the grid while that is on; holding
+// Alt (Option) turns both off for the gesture.
+export function snapMode(snapping: boolean, snapGrid: boolean, altKey: boolean) {
+  return { elements: snapping && !altKey, grid: snapGrid && !altKey ? 24 : 0 };
+}
+// The boxes edges snap to: the other elements, and the inside of BPMN pools
+// (the line right of the name band, where lanes start).
+export function snapTargets(others: Pick<WhiteboardItem, "x" | "y" | "w" | "h" | "lib">[]): Box[] {
+  const out: Box[] = [];
+  for (const o of others) {
+    out.push({ x: o.x, y: o.y, w: o.w, h: o.h });
+    if (o.lib === "bpmn:pool") out.push({ ...poolInner(o), w: 0 });
+  }
+  return out;
+}
+// The edges a resize handle moves snap to other elements' edges and
+// centres (within `tolerance`) or, without a match, to the grid (#942).
+// The other edges stay where they are.
+export function snapResize(
+  box: Box,
+  handle: string,
+  others: Box[],
+  tolerance: number,
+  grid = 0,
+): { box: Box; guides: Guide[] } {
+  let { x, y, w, h } = box;
+  const nearest = (edge: number, targets: number[]) => {
+    let best: { d: number; at: number } | null = null;
+    for (const at of targets) {
+      const d = Math.abs(at - edge);
+      if (d <= tolerance && (!best || d < best.d)) best = { d, at };
+    }
+    return best;
+  };
+  let bestX: { at: number } | null = null,
+    bestY: { at: number } | null = null;
+  if (handle.includes("e") || handle.includes("w")) {
+    const east = handle.includes("e");
+    const edge = east ? x + w : x;
+    bestX = nearest(edge, others.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w]));
+    const at = bestX ? bestX.at : grid > 0 ? Math.round(edge / grid) * grid : edge;
+    if (east) w = at - x;
+    else {
+      w = x + w - at;
+      x = at;
+    }
+  }
+  if (handle.includes("n") || handle.includes("s")) {
+    const south = handle.includes("s");
+    const edge = south ? y + h : y;
+    bestY = nearest(edge, others.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h]));
+    const at = bestY ? bestY.at : grid > 0 ? Math.round(edge / grid) * grid : edge;
+    if (south) h = at - y;
+    else {
+      h = y + h - at;
+      y = at;
+    }
+  }
+  const out = { x, y, w, h };
+  const guides: Guide[] = [];
+  if (bestX) {
+    const related = others.filter((o) => [o.x, o.x + o.w / 2, o.x + o.w].some((v) => Math.abs(v - bestX!.at) < 0.5));
+    guides.push({ axis: "x", at: bestX.at, from: Math.min(out.y, ...related.map((o) => o.y)) - 20, to: Math.max(out.y + out.h, ...related.map((o) => o.y + o.h)) + 20 });
+  }
+  if (bestY) {
+    const related = others.filter((o) => [o.y, o.y + o.h / 2, o.y + o.h].some((v) => Math.abs(v - bestY!.at) < 0.5));
+    guides.push({ axis: "y", at: bestY.at, from: Math.min(out.x, ...related.map((o) => o.x)) - 20, to: Math.max(out.x + out.w, ...related.map((o) => o.x + o.w)) + 20 });
+  }
+  return { box: out, guides };
+}
+// A BPMN lane dragged with its left edge near a pool's inner left border
+// (right of the pool's name band) and its middle inside the pool: it snaps
+// to that border and takes the pool's inner width (#942). Null otherwise.
+export function snapLaneIntoPool(
+  lane: Box,
+  pools: Box[],
+  tolerance: number,
+): { x: number; w: number; guide: Guide } | null {
+  const mid = lane.y + lane.h / 2;
+  let best: { d: number; inner: Box } | null = null;
+  for (const pool of pools) {
+    const inner = poolInner(pool);
+    const d = Math.abs(lane.x - inner.x);
+    if (d > tolerance || mid < pool.y || mid > pool.y + pool.h) continue;
+    if (!best || d < best.d) best = { d, inner };
+  }
+  if (!best) return null;
+  const { inner } = best;
+  return {
+    x: inner.x,
+    w: inner.w,
+    guide: { axis: "x", at: inner.x, from: Math.min(inner.y, lane.y) - 20, to: Math.max(inner.y + inner.h, lane.y + lane.h) + 20 },
+  };
 }
 export function boundsOf(list: Box[]): Box {
   const x = Math.min(...list.map((i) => i.x));

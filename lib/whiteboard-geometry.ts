@@ -1,6 +1,6 @@
 // Geometry of whiteboard items, free of React: used by the board
 // (components/whiteboard/render.tsx) and by the server (lib/whiteboard-svg.ts).
-import { connectorPoint, type Point, type ShapeKind, type WhiteboardItem } from "./whiteboard-model";
+import { connectorPoint, type ConnectorEnd, type Point, type ShapeKind, type WhiteboardItem } from "./whiteboard-model";
 import { cableRoute } from "./whiteboard-rack";
 
 // Outline of a shape in a w×h box, as an SVG path.
@@ -56,6 +56,10 @@ export function connectorGeometry(
     d = routed;
     endDir = { x: 1, y: 0 };
     startDir = { x: -1, y: 0 };
+  } else if (item.route === "elbow" && !item.cable && !item.from?.port && !item.to?.port) {
+    // Elbows leave and enter the shapes at right angles to their sides, so
+    // the arrowhead points into the shape (#942).
+    return elbowRoute(item.from, item.to, items);
   } else if (item.route === "elbow" || ((item.cable || item.from?.port || item.to?.port) && !item.route)) {
     const mx = (a.x + b.x) / 2;
     d = `M ${a.x} ${a.y} H ${mx} V ${b.y} H ${b.x}`;
@@ -73,6 +77,104 @@ export function connectorGeometry(
     startDir = { x: -endDir.x, y: -endDir.y };
   }
   return { a, b, d, endDir, startDir };
+}
+// The side of a connector end an elbow leaves through, as the unit vector
+// pointing out of the shape: the side of the shape facing `other` (relative
+// to the shape's size), for a loose end the main direction towards `other`.
+function elbowSide(end: ConnectorEnd | undefined, items: Map<string, WhiteboardItem>, other: Point): Point {
+  const target = end?.id ? items.get(end.id) : undefined;
+  const self = connectorPoint(end, items);
+  const dx = other.x - self.x,
+    dy = other.y - self.y;
+  const shaped = target && target.type !== "connector";
+  const rx = shaped ? Math.max(1, target.w / 2) : 1,
+    ry = shaped ? Math.max(1, target.h / 2) : 1;
+  return Math.abs(dx) / rx >= Math.abs(dy) / ry ? { x: Math.sign(dx) || 1, y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
+}
+// Where an attached end sits on the side it leaves through: the outline
+// straight out from the shape's middle (the middle of a box's side, the
+// vertex of a diamond, the top of a circle).
+function elbowAnchor(end: ConnectorEnd | undefined, items: Map<string, WhiteboardItem>, side: Point): Point {
+  const target = end?.id ? items.get(end.id) : undefined;
+  if (!end || !target || target.type === "connector") return { x: end?.x ?? 0, y: end?.y ?? 0 };
+  const c = { x: target.x + target.w / 2, y: target.y + target.h / 2 };
+  return connectorPoint(end, items, { x: c.x + side.x, y: c.y + side.y });
+}
+// How far an elbow runs straight out of a shape before it turns.
+const ELBOW_OUT = 24;
+// An orthogonal route between two connector ends (#942): it leaves `from`
+// perpendicular to its side and enters `to` perpendicular to its side.
+// endDir is the direction of travel at the end (the arrowhead points into
+// the shape), startDir the opposite of the travel at the start.
+export function elbowRoute(from: ConnectorEnd | undefined, to: ConnectorEnd | undefined, items: Map<string, WhiteboardItem>) {
+  const rawA = connectorPoint(from, items),
+    rawB = connectorPoint(to, items);
+  const sa = elbowSide(from, items, rawB),
+    sb = elbowSide(to, items, rawA);
+  const a = elbowAnchor(from, items, sa),
+    b = elbowAnchor(to, items, sb);
+  const points: Point[] = [a];
+  const go = (x: number, y: number) => points.push({ x, y });
+  const M = ELBOW_OUT;
+  if (sa.x && sb.x) {
+    if (sa.x === -sb.x && sa.x * (b.x - a.x) > 0) {
+      // Facing sides: across in the middle.
+      const mx = (a.x + b.x) / 2;
+      go(mx, a.y);
+      go(mx, b.y);
+    } else if (sa.x === sb.x) {
+      // The same side: around the outside.
+      const x = sa.x > 0 ? Math.max(a.x, b.x) + M : Math.min(a.x, b.x) - M;
+      go(x, a.y);
+      go(x, b.y);
+    } else {
+      // Facing away: out, across in the middle, back in.
+      const my = (a.y + b.y) / 2;
+      go(a.x + sa.x * M, a.y);
+      go(a.x + sa.x * M, my);
+      go(b.x + sb.x * M, my);
+      go(b.x + sb.x * M, b.y);
+    }
+  } else if (sa.y && sb.y) {
+    if (sa.y === -sb.y && sa.y * (b.y - a.y) > 0) {
+      const my = (a.y + b.y) / 2;
+      go(a.x, my);
+      go(b.x, my);
+    } else if (sa.y === sb.y) {
+      const y = sa.y > 0 ? Math.max(a.y, b.y) + M : Math.min(a.y, b.y) - M;
+      go(a.x, y);
+      go(b.x, y);
+    } else {
+      const mx = (a.x + b.x) / 2;
+      go(a.x, a.y + sa.y * M);
+      go(mx, a.y + sa.y * M);
+      go(mx, b.y + sb.y * M);
+      go(b.x, b.y + sb.y * M);
+    }
+  } else if (sa.x) {
+    // Out sideways, in from above or below: one corner when it fits.
+    if (sa.x * (b.x - a.x) > 0 && sb.y * (a.y - b.y) > 0) go(b.x, a.y);
+    else {
+      go(a.x + sa.x * M, a.y);
+      go(a.x + sa.x * M, b.y + sb.y * M);
+      go(b.x, b.y + sb.y * M);
+    }
+  } else if (sa.y * (b.y - a.y) > 0 && sb.x * (a.x - b.x) > 0) go(a.x, b.y);
+  else {
+    go(a.x, a.y + sa.y * M);
+    go(b.x + sb.x * M, a.y + sa.y * M);
+    go(b.x + sb.x * M, b.y);
+  }
+  points.push(b);
+  const r = (v: number) => Math.round(v * 100) / 100;
+  let d = `M ${r(a.x)} ${r(a.y)}`;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i],
+      q = points[i - 1];
+    if (p.x === q.x && p.y === q.y) continue;
+    d += p.y === q.y ? ` H ${r(p.x)}` : p.x === q.x ? ` V ${r(p.y)}` : ` L ${r(p.x)} ${r(p.y)}`;
+  }
+  return { a, b, d, endDir: { x: -sb.x || 0, y: -sb.y || 0 }, startDir: { x: -sa.x || 0, y: -sa.y || 0 } };
 }
 export function contentBounds(
   items: WhiteboardItem[],
