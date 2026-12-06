@@ -32,6 +32,7 @@ import { TicketRefs } from "@/lib/ticket-ref-plugin";
 import { AutoLinkRules } from "@/lib/auto-link-plugin";
 import { MathDollars, outsideDollarMath } from "@/lib/math-input";
 import {
+  changesSuggestions,
   resolveSuggestions,
   suggestionGroups,
   Suggestion,
@@ -1365,9 +1366,11 @@ export default function DocumentEditor({
         slashFollow.current(editor);
       },
       // Toggling a format without a selection only changes the marks for the
-      // next character; the toolbar has to show that right away.
-      onTransaction: ({ transaction }) => {
-        if (!transaction.docChanged && !transaction.selectionSet)
+      // next character; the toolbar has to show that right away. The
+      // suggestion bar follows suggestions added, accepted or rejected,
+      // also where the caret stays put (lib/suggestions.ts).
+      onTransaction: ({ transaction, appendedTransactions }) => {
+        if ((!transaction.docChanged && !transaction.selectionSet) || changesSuggestions([transaction, ...appendedTransactions]))
           tickSoon.current();
       },
     },

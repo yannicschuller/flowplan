@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
 import * as Y from "yjs";
 const { documentSchema } = await import("../lib/document-schema");
-const { suggestTransaction, suggestionGroups, resolveSuggestions } = await import("../lib/suggestions");
+const { changesSuggestions, suggestTransaction, suggestionGroups, resolveSuggestions } = await import("../lib/suggestions");
 const { htmlState, stateHtml } = await import("../lib/document-server");
 const { prosemirrorJSONToYDoc } = await import("y-prosemirror");
 
@@ -77,6 +77,51 @@ test("accepting and rejecting", () => {
   const partly = s.apply(resolveSuggestions(s, true, (a) => a.id === del.id && a.kind === "delete"));
   assert.equal(text(partly), "Termin am Dienstag");
   assert.equal(suggestionGroups(partly.doc)[0].kind, "insert");
+});
+
+// tests/browser/suggestions.spec.ts: the suggestion bar is worked out while
+// the editor renders, and the editor renders on a moved selection. Accepting
+// the deletion right before the caret leaves the caret where it was, so the
+// bar has to follow the transaction itself (components/editor.tsx).
+test("accepting a deletion before the caret keeps the caret, and counts as a change of suggestions", () => {
+  let s = start("Das Treffen ist am Montag.");
+  // End, ArrowLeft: before the full stop; six times Backspace, then type.
+  s = s.apply(s.tr.setSelection(TextSelection.create(s.doc, 26)));
+  for (let i = 0; i < 6; i++) s = edit(s, (st) => st.tr.delete(st.selection.from - 1, st.selection.from), "Backspace");
+  for (const ch of "Dienstag") s = edit(s, (st) => st.tr.insertText(ch, st.selection.from));
+  assert.deepEqual(suggestionGroups(s.doc).map((g) => [g.kind, g.text]), [["insert", "Dienstag"], ["delete", "Montag"]]);
+  const reject = resolveSuggestions(s, false, (a) => a.kind === "insert");
+  assert.equal(changesSuggestions([reject]), true);
+  s = s.apply(reject);
+  assert.equal(text(s), "Das Treffen ist am Montag.");
+  const caret = s.selection.from;
+  const accept = resolveSuggestions(s, true, () => true);
+  const next = s.apply(accept);
+  assert.equal(text(next), "Das Treffen ist am .");
+  assert.equal(suggestionGroups(next.doc).length, 0);
+  assert.equal(next.selection.from, caret, "the caret stays: no selection update renders the editor");
+  assert.equal(changesSuggestions([accept]), true, "the bar follows the accepted deletion");
+});
+
+test("changesSuggestions: typing while suggesting, live suggestions, plain typing", () => {
+  // Typing while suggesting: the typed text carries no mark, the appended
+  // transaction does.
+  const s = start("Hallo Welt");
+  const typed = s.tr.insertText("!", 11);
+  const extra = suggestTransaction([typed], s, s.apply(typed), anna, "");
+  assert.ok(extra);
+  assert.equal(changesSuggestions([typed]), false);
+  assert.equal(changesSuggestions([typed, extra]), true);
+  // A suggestion of someone else arriving (text inserted with the mark).
+  const mark = schema.marks.suggestion.create({ id: "x", kind: "insert", author: "ben", name: "Ben", at: 1 });
+  assert.equal(changesSuggestions([s.tr.insert(6, schema.text("liebe ", [mark]))]), true);
+  // Plain typing, and typing beside a suggestion without touching it.
+  assert.equal(changesSuggestions([s.tr.insertText("!", 11)]), false);
+  const marked = s.apply(s.tr.insert(1, schema.text("Oh ", [mark])));
+  assert.equal(changesSuggestions([marked.tr.insertText("!", marked.doc.content.size - 1)]), false);
+  // Deleting suggested text, and the selection alone.
+  assert.equal(changesSuggestions([marked.tr.delete(1, 3)]), true);
+  assert.equal(changesSuggestions([marked.tr.setSelection(TextSelection.create(marked.doc, 2))]), false);
 });
 
 test("suggestions survive saving as HTML", () => {

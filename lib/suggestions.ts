@@ -7,7 +7,7 @@
 import { Extension, Mark, mergeAttributes } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { Fragment, Slice, type Mark as PMMark, type Node as PMNode } from "@tiptap/pm/model";
-import { ReplaceStep } from "@tiptap/pm/transform";
+import { AddMarkStep, RemoveMarkStep, ReplaceStep } from "@tiptap/pm/transform";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 
 export const SUGGESTION_SKIP = "suggestionInternal";
@@ -71,6 +71,33 @@ export function suggestionGroups(doc: PMNode) {
     return true;
   });
   return [...groups.values()].sort((a, b) => a.from - b.from);
+}
+// Whether a transaction (and those appended to it) adds, changes or removes
+// suggested text: accepting or rejecting, typing while suggesting, a
+// suggestion of someone else arriving live. The editor's suggestion bar is
+// worked out while rendering and follows the document through this – a
+// change that leaves the caret in place (accepting a deletion right before
+// it) moves no selection that would render it anew. Only the changed
+// ranges are looked at, so typing elsewhere in a long document stays cheap.
+export function changesSuggestions(transactions: readonly Transaction[]) {
+  for (const tr of transactions) {
+    if (!tr.docChanged) continue;
+    const type = tr.doc.type.schema.marks.suggestion;
+    if (!type) return false;
+    for (let i = 0; i < tr.steps.length; i++) {
+      const step = tr.steps[i];
+      if ((step instanceof AddMarkStep || step instanceof RemoveMarkStep) && step.mark.type === type) return true;
+      const before = tr.docs[i],
+        after = tr.docs[i + 1] ?? tr.doc;
+      let found = false;
+      step.getMap().forEach((oldStart, oldEnd, newStart, newEnd) => {
+        if (found) return;
+        found = (oldEnd > oldStart && before.rangeHasMark(oldStart, oldEnd, type)) || (newEnd > newStart && after.rangeHasMark(newStart, newEnd, type));
+      });
+      if (found) return true;
+    }
+  }
+  return false;
 }
 function ranges(doc: PMNode, test: (a: SuggestionAttrs) => boolean) {
   const out: { from: number; to: number; mark: PMMark }[] = [];
