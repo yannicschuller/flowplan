@@ -11,7 +11,7 @@ import { randomBytes, createHash } from "node:crypto";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-db-driver-"));
 process.env.APP_URL = "https://flowplan.example.test";
 const legacy = await import("../lib/db");
-const { db, uniqueViolation } = await import("../lib/db-driver");
+const { db, foreignKeyViolation, uniqueViolation } = await import("../lib/db-driver");
 const { afterTransaction } = await import("../lib/db-driver/context");
 const { numberPlaceholders, sqliteOnly } = await import("../lib/db-driver/dialect");
 const auth = await import("../lib/local-auth");
@@ -113,6 +113,19 @@ test("transactions: commit, rollback, savepoints, helpers inside use the same tr
   });
   assert.equal(await exists(c), true);
   assert.equal(db.inTransaction(), false);
+});
+
+test("a write that refers to something gone is told apart from other errors", async () => {
+  // A favourite of a page that does not exist (any more).
+  const error = await db.run("INSERT INTO favorites(user_id,page_id) VALUES(?,?)", legacy.id(), legacy.id()).then(
+    () => null,
+    (e: unknown) => e,
+  );
+  assert.equal(foreignKeyViolation(error), true, String(error));
+  assert.equal(uniqueViolation(error), false);
+  assert.equal(foreignKeyViolation(new Error("UNIQUE constraint failed: favorites.user_id")), false);
+  assert.equal(foreignKeyViolation(Object.assign(new Error("insert or update on table violates foreign key constraint"), { code: "23503" })), true);
+  assert.equal(foreignKeyViolation(null), false);
 });
 
 test("afterTransaction runs once the transaction has ended, outside it", async () => {

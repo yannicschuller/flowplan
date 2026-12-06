@@ -216,6 +216,21 @@ export function toggleHeading(value: unknown): number | null {
   const level = Number(value);
   return Number.isInteger(level) && level >= 1 && level <= 4 ? level : null;
 }
+// The content of a <details>: as stored (renderHTML below), the <div> after
+// its <summary>. A <details> from elsewhere – a clipped web page, pasted
+// HTML – has its content right inside, or nothing at all; the parser then
+// gets everything but the <summary> (the title) in a <div> of its own,
+// never null (a TypeError in the parser: a clip of a page with an FAQ
+// failed with a 500).
+export function toggleContent(dom: HTMLElement): HTMLElement {
+  const parts = [...dom.childNodes].filter(
+    (node) => !(node.nodeType === 1 && (node as Element).tagName === "SUMMARY") && !(node.nodeType === 3 && !node.textContent?.trim()) && node.nodeType !== 8,
+  );
+  if (parts.length === 1 && parts[0].nodeType === 1 && (parts[0] as Element).tagName === "DIV") return parts[0] as HTMLElement;
+  const wrap = dom.ownerDocument.createElement("div");
+  for (const part of parts) wrap.appendChild(part.cloneNode(true));
+  return wrap;
+}
 // `storageKey`: where the editor remembers closed toggles on this device
 // (#230, lib/toggle-memory.ts); none on the server and in other editors.
 export const Toggle = Node.create<{ storageKey: string | null }>({
@@ -231,7 +246,7 @@ export const Toggle = Node.create<{ storageKey: string | null }>({
       title: {
         default: "Weitere Informationen",
         parseHTML: (el) => {
-          const summary = el.querySelector("summary");
+          const summary = el.querySelector(":scope > summary");
           return summary ? (summary.textContent ?? "") : "Details";
         },
       },
@@ -251,7 +266,7 @@ export const Toggle = Node.create<{ storageKey: string | null }>({
   addOptions() {
     return { storageKey: null };
   },
-  parseHTML: () => [{ tag: "details", contentElement: "div" }],
+  parseHTML: () => [{ tag: "details", contentElement: toggleContent }],
   // Stored, exported and read: always open. In the editor a node view of
   // its own opens and closes it (lib/toggle-view.ts, #137) – the state is
   // not part of the document.

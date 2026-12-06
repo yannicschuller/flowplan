@@ -172,6 +172,13 @@ export function uniqueViolation(error: unknown): boolean {
   const e = error as { code?: string; errcode?: number; message?: string } | null;
   return !!e && (e.code === "23505" || (typeof e.message === "string" && /UNIQUE constraint failed/.test(e.message)));
 }
+// A write refused because what it refers to is gone (SQLite: "FOREIGN KEY
+// constraint failed", extended code 787; Postgres: SQLSTATE 23503) – e.g.
+// deleted by another request between a check and the write.
+export function foreignKeyViolation(error: unknown): boolean {
+  const e = error as { code?: string; errcode?: number; message?: string } | null;
+  return !!e && (e.code === "23503" || e.errcode === 787 || (typeof e.message === "string" && /FOREIGN KEY constraint failed/.test(e.message)));
+}
 
 // `?` → `$1, $2, …`, leaving strings, quoted identifiers and comments alone.
 // (Postgres' jsonb operators ? ?| ?& cannot be written then: use

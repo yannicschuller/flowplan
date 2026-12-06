@@ -577,3 +577,42 @@ test("cursor rides: a save due soon takes the waiting cursor; registrations belo
   assert.equal(savePending(tab), false);
   assert.equal(takeRide(tab), null);
 });
+
+// A heartbeat whose document, record or session goes while it is checked
+// (the record deleted, the page purged, the person deleted or signed out
+// between the checks and the write) is refused – 401, 403 or 404 – and writes
+// nothing; it never ends in a foreign key error (a 500).
+test("presence: a document, record or session that goes during the heartbeat is refused (401/403/404), never a foreign key error", async () => {
+  type Fixture = Awaited<ReturnType<typeof fixture>>;
+  const ticks = async (n: number) => {
+    for (let i = 0; i < n; i++) await Promise.resolve();
+  };
+  const cases: [string, (f: Fixture) => Promise<unknown>, (f: Fixture) => object][] = [
+    ["record", async (f) => await run("DELETE FROM rows WHERE id=?", f.row), (f) => ({ pageId: f.database, rowId: f.row, generation: "r1" })],
+    ["page", async (f) => await run("DELETE FROM pages WHERE id=?", f.page), () => ({})],
+    ["session", async (f) => await run("DELETE FROM sessions WHERE token=?", f.bob.token), () => ({})],
+    ["person", async (f) => await run("DELETE FROM users WHERE id=?", f.bob.identity.id), () => ({})],
+  ];
+  const failures: string[] = [];
+  for (const [what, remove, extra] of cases)
+    for (let n = 0; n < 48; n++) {
+      const f = await fixture();
+      const request = f.request({ ...extra(f), sequence: 2 });
+      // Every other time Bob had the document open before: an upsert.
+      if (n % 2) await f.send(f.bob, { ...request, sequence: 1 });
+      const result = f.send(f.bob, request).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      await ticks(n);
+      await remove(f);
+      const error = await result;
+      if (error === null) continue;
+      if (!(error instanceof HttpError && [401, 403, 404].includes(error.status))) failures.push(`${what} after ${n} ticks: ${String(error)}`);
+      assert.equal(
+        await one("SELECT 1 FROM editor_presence WHERE session_token=? AND client_id=?", f.bob.token, request.clientId),
+        undefined,
+      );
+    }
+  assert.deepEqual(failures, []);
+});

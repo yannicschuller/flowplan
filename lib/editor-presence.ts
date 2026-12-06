@@ -12,6 +12,7 @@ import type { Identity } from "./types";
 import { documentKey, publishCursor, publishPresence } from "./document-live";
 import { presencePrefix, setTextPresence, textPeers } from "./text-presence";
 import { filterAsync } from "./each-async";
+import { foreignKeyViolation } from "./db-driver";
 
 // Tombstones outlive a lease so a delayed request cannot resurrect a departed tab.
 const RETENTION_MS = 300_000;
@@ -103,20 +104,30 @@ export async function editorPresence(
   )
     throw new HttpError(429, "Zu viele aktive Dokumentinstanzen.");
   const presenceId = previous?.id ?? id();
-  await run(
-    `INSERT INTO editor_presence(id,session_token,client_id,page_id,row_id,generation,sequence,cursor,seen) VALUES(?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(session_token,client_id) DO UPDATE SET sequence=excluded.sequence,cursor=excluded.cursor,seen=excluded.seen
-    WHERE excluded.sequence>editor_presence.sequence`,
-    presenceId,
-    sessionToken,
-    data.clientId,
-    page.id,
-    data.rowId || null,
-    data.generation,
-    data.sequence,
-    data.cursor ? JSON.stringify(data.cursor) : null,
-    now,
-  );
+  try {
+    await run(
+      `INSERT INTO editor_presence(id,session_token,client_id,page_id,row_id,generation,sequence,cursor,seen) VALUES(?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(session_token,client_id) DO UPDATE SET sequence=excluded.sequence,cursor=excluded.cursor,seen=excluded.seen
+      WHERE excluded.sequence>editor_presence.sequence`,
+      presenceId,
+      sessionToken,
+      data.clientId,
+      page.id,
+      data.rowId || null,
+      data.generation,
+      data.sequence,
+      data.cursor ? JSON.stringify(data.cursor) : null,
+      now,
+    );
+  } catch (error) {
+    // The session, the page or the record went after the checks above (the
+    // record deleted while its editor closes, the person signed out or
+    // deleted, the page purged): nothing to note – the editor hears why and
+    // stops (lib/collaboration-cursors.ts), instead of a 500.
+    if (!foreignKeyViolation(error)) throw error;
+    const signedIn = await one("SELECT 1 FROM sessions WHERE token=?", sessionToken);
+    throw signedIn ? new HttpError(404, "Dokument nicht gefunden.") : new HttpError(401, "Bitte melde dich an.");
+  }
   const peers = await all<{
     id: string;
     user_id: string;

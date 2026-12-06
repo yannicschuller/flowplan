@@ -23,5 +23,15 @@
         938
       ]
     }
+  ],
+  "fixes": [
+    {
+      "de": "Browser-Erweiterung: Seiten mit aufklappbaren Abschnitten (etwa FAQs) werden wieder gespeichert – die Abschnitte kommen als aufklappbare Blöcke mit Titel und Inhalt an, statt dass das Speichern mit einem Serverfehler scheitert.",
+      "en": "Browser extension: pages with expandable sections (such as FAQs) are saved again – the sections arrive as toggles with their title and content instead of the save failing with a server error."
+    },
+    {
+      "de": "Cursor beim gemeinsamen Bearbeiten: Wird ein Eintrag gelöscht oder eine Sitzung beendet, während sein Editor noch offen ist, bekommt der Editor eine klare Antwort statt eines Serverfehlers im Fehlerprotokoll.",
+      "en": "Cursors when editing together: when a record is deleted or a session ends while its editor is still open, the editor gets a clear answer instead of a server error in the error log."
+    }
   ]
 }
