@@ -283,7 +283,7 @@ import { compressImage } from "@/lib/image-compress";
 import { primePlaceholder } from "./image-placeholder";
 import { imagePlaceholderView } from "./image-placeholder-view";
 import { viewedImageNodeView, viewedImageNodeViews } from "./image-view-node";
-import { boardFileName } from "@/lib/whiteboard-import";
+import { boardFileName } from "@/lib/whiteboard-file-name";
 import { Authorship, authorshipKey, type AuthorShares } from "@/lib/authorship-plugin";
 import { authorColor } from "@/lib/authorship";
 import { BibliographyView, CitationView } from "./citation-views";

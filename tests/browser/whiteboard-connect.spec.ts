@@ -118,7 +118,12 @@ test("arrow handles: a click adds a connected shape, a drag connects to a shape 
     .toMatchObject({ from: { id: a, anchor: { side: "bottom" } }, to: { id: b, anchor: { x: 0.5, y: 0, side: "top" } } });
 
   // Drag from the left handle to the empty board: the BPMN shapes to add.
+  // The new connector is selected now and its style bar sits above it – on
+  // the task's lower half – so let go of it on the empty board first.
+  await page.mouse.click(away.x, away.y);
+  await expect(wb.locator(".wb-connect-handle")).toHaveCount(0);
   await page.mouse.click(inside.x, inside.y);
+  await expect(handles).toHaveCount(4);
   const left = await middleOf(wb.locator(".wb-connect-handle[data-connect-handle='left']"));
   await page.mouse.move(left.x, left.y);
   await page.mouse.down();
