@@ -10,7 +10,7 @@
 // only ticked and with ✓ are they applied (the old text stays a version).
 // Keys: Enter ✓, → skip, Del delete, E change destination, Esc close.
 // Rules ("Wenn Titel enthält … → Ziel") are edited under "Regeln".
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowCounterClockwise,
   ArrowDown,
@@ -255,8 +255,14 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
     requestAnimationFrame(() => body.current?.focus());
   }
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || picking || rulesOpen || typing(e.target) || e.altKey || e.ctrlKey || e.metaKey) return;
+    // Wherever the focus is in the dialog – also when it fell back to the
+    // page because the focused button was disabled or removed (✓ clicked,
+    // "Übersprungene ansehen") – but not in another layer on top of it.
+    const dialog = body.current?.closest('[role="dialog"]');
+    const inside = e.target instanceof Node && !!dialog?.contains(e.target);
+    if (!inside && e.target !== document.body && e.target !== document.documentElement) return;
     // Enter on a focused button is that button's click.
     if (e.key === "Enter" && e.target instanceof HTMLElement && e.target.closest("button, a, label")) return;
     if (e.key === "Enter") {
@@ -273,6 +279,18 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
       openPicker();
     }
   };
+  // On the document, not on the dialog's body: a key pressed right after ✓
+  // was clicked (the button is disabled while busy, so the browser drops its
+  // focus to the page until the next frame) would otherwise be lost.
+  const keyHandler = useRef(onKeyDown);
+  useEffect(() => {
+    keyHandler.current = onKeyDown;
+  });
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => keyHandler.current(e);
+    document.addEventListener("keydown", listener);
+    return () => document.removeEventListener("keydown", listener);
+  }, []);
 
   const left = items.length;
   const atEnd = !!queue && (!item || index >= items.length);
@@ -305,7 +323,7 @@ export default function InboxSort({ pageId, onClose, onChanged }: { pageId: stri
         body.current?.focus();
       }}
     >
-      <div className="inbox-sort" ref={body} tabIndex={-1} onKeyDown={onKeyDown} aria-busy={busy || !queue}>
+      <div className="inbox-sort" ref={body} tabIndex={-1} aria-busy={busy || !queue}>
         <div className="inbox-sort-top">
           {queue && item && !atEnd && (
             <span className="muted small">

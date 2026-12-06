@@ -221,3 +221,12 @@ test("the AI suggests a destination from the list, a title and cleaned-up text â
   // Ben may not ask for Ada's inbox.
   await refused(suggestInboxSort(ben, { pageId: inbox, rowId }), 403);
 });
+
+test("the queue's order is fixed: oldest first, then position, then id â€“ also for records of the same moment", async () => {
+  const ids = [await capture("Gleich 1"), await capture("Gleich 2"), await capture("Gleich 3")];
+  // The same second and the same position: only the id tells them apart.
+  for (const rowId of ids) await run("UPDATE rows SET created_at='2000-01-01 00:00:00', position=1 WHERE id=?", rowId);
+  const order = async () => (await sortQueue(ada, inbox)).items.map((i) => i.rowId).filter((rowId) => ids.includes(rowId));
+  assert.deepEqual(await order(), [...ids].sort());
+  assert.deepEqual(await order(), [...ids].sort());
+});

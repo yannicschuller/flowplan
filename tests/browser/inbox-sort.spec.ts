@@ -111,7 +111,9 @@ test("sort the capture inbox without AI: rule, accept, change destination, skip,
     await expect(destination).toContainText(`Projekte ${tag}`);
     await expect(destination.locator(".inbox-sort-tier")).toHaveText("Von dir gewählt");
     await dialog.getByRole("button", { name: "Einsortieren" }).click();
-    await expect.poll(() => read<{ parent_id: string }>("SELECT parent_id FROM pages WHERE title=? AND deleted_at IS NULL", "Idee Startseite")?.parent_id).toBe(projects);
+    // Under this run's project: the title alone also finds the page of a
+    // retry or of the other project (desktop/mobile) in the same database.
+    await expect.poll(() => read<{ n: number }>("SELECT count(*) AS n FROM pages WHERE parent_id=? AND title=? AND deleted_at IS NULL", projects, "Idee Startseite")?.n).toBe(1);
     expect(where(idea)).toBeNull();
 
     // Skip: the round ends, the skipped item comes back on request.

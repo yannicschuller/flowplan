@@ -244,7 +244,7 @@ export async function sortQueue(user: Identity, pageId: string) {
   const fields = await fieldsOf(inbox.id);
   const hidden = await hiddenRowIds(user, inbox);
   const rows = (
-    await all<StoredRow>("SELECT id,cells,version,created_at,content FROM rows WHERE page_id=? ORDER BY created_at,position LIMIT ?", inbox.id, SORT_LIMITS.items + hidden.size)
+    await all<StoredRow>("SELECT id,cells,version,created_at,content FROM rows WHERE page_id=? ORDER BY created_at,position,id LIMIT ?", inbox.id, SORT_LIMITS.items + hidden.size)
   ).filter((r) => !hidden.has(r.id)).slice(0, SORT_LIMITS.items);
   const destinations = await sortDestinations(user, inbox);
   const valid = new Set(destinations.filter((d) => !d.disabled).map((d) => d.value));
