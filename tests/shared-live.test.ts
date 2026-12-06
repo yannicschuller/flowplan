@@ -216,7 +216,7 @@ test("a link may not grow a document without bound: size cap, daily byte budget,
   assert.ok(((await one<{ n: number }>("SELECT length(state) n FROM share_live WHERE key=?", key))?.n || 0) < 1_000_000);
 });
 
-test("readers cannot edit live and a restored version resets guest projections", async () => {
+test("readers cannot edit live; a restored version keeps guest projections and a guest's change merges", async () => {
   const { pid, token } = await setup("<p>Text</p>");
   const reader = (
     (await command(owner, {
@@ -232,10 +232,20 @@ test("readers cannot edit live and a restored version resets guest projections",
   );
   const g = guest(token, pid);
   await g.sync();
-  // A new document generation (e.g. a restored version) gives a new projection.
-  await run("UPDATE documents SET generation=? WHERE page_id=?", id(), pid);
-  const result = await g.sync(false);
-  assert.equal(result.reset, true);
+  const version = (await command(owner, { action: "page.snapshot", pageId: pid })) as { id: string };
+  await memberEdit(pid, "<p>Text</p><p>Später</p>");
+  await g.sync(false);
+  // The guest writes while a member restores the older version (a new
+  // document generation, #943): the projection stays, the guest's
+  // paragraph is not dropped.
+  applyHtml(g.doc, "<p>Text</p><p>Später</p><p>Vom Gast</p>");
+  await command(owner, { action: "snapshot.restore", pageId: pid, snapshotId: version.id });
+  const result = await g.sync();
+  assert.equal(result.reset, false);
+  assert.equal(await memberHtml(pid), "<p>Text</p><p>Vom Gast</p>");
+  assert.equal(g.html(), "<p>Text</p><p>Vom Gast</p>");
+  await memberEdit(pid, "<p>Text</p>");
+  await g.sync(false);
   assert.equal(g.html(), "<p>Text</p>");
   // Saving the title alone keeps the live content.
   await mutateSharedContent(token, {

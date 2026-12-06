@@ -46,6 +46,20 @@
     {
       "de": "Cursor beim gemeinsamen Bearbeiten: Wird ein Eintrag gelöscht oder eine Sitzung beendet, während sein Editor noch offen ist, bekommt der Editor eine klare Antwort statt eines Serverfehlers im Fehlerprotokoll.",
       "en": "Cursors when editing together: when a record is deleted or a session ends while its editor is still open, the editor gets a clear answer instead of a server error in the error log."
+    },
+    {
+      "de": "Versionen: Vor dem Wiederherstellen fragt Flowplan nach und sichert den aktuellen Stand als Version. Was ein anderes Gerät noch nicht gesendet hatte, wird übernommen oder als eigene Version „Nicht gesendete Änderungen“ gesichert.",
+      "en": "Versions: Flowplan asks before restoring and keeps the current state as a version first. What another device had not sent yet is merged, or kept as a version of its own, “Unsent changes”.",
+      "issues": [
+        943
+      ]
+    },
+    {
+      "de": "Papierkorb: Wird eine Seite endgültig gelöscht, bleiben ihre Bilder und Dateien erhalten, die andere Seiten, Einträge oder Whiteboards noch zeigen – sie gehören dann zu einer dieser Seiten.",
+      "en": "Trash: when a page is deleted for good, its images and files that other pages, records or whiteboards still show are kept – they then belong to one of those pages.",
+      "issues": [
+        944
+      ]
     }
   ]
 }
