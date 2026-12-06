@@ -237,6 +237,27 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
         },
       };
     }
+    // An item of the capture inbox sorted (#940, lib/inbox-sort.ts): back
+    // into the inbox – a record moved into a database with the same move,
+    // a page made of it with "page.toRecord" (the reverse of record.toPage).
+    // A new title or text stays; its old state is a version of the record.
+    case "inbox.apply": {
+      const done = (result || {}) as { kind?: unknown; pageId?: unknown; rowId?: unknown; inboxId?: unknown };
+      const inbox = str(done.inboxId),
+        moved = str(done.pageId);
+      if (!inbox || !moved) return null;
+      if (done.kind === "database" && str(done.rowId))
+        return {
+          message: tr("Eintrag einsortiert", "Item sorted"),
+          commands: () => [{ action: "rows.transfer", pageId: moved, rowIds: [str(done.rowId)], targetPageId: inbox, mode: "move" }],
+        };
+      if (done.kind === "page")
+        return {
+          message: tr("Eintrag einsortiert", "Item sorted"),
+          commands: () => [{ action: "page.toRecord", pageId: moved, databaseId: inbox }],
+        };
+      return null;
+    }
     case "row.move": {
       // A record dragged into another column or group.
       const rowId = str(b.rowId);

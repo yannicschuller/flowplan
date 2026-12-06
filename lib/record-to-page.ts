@@ -46,7 +46,7 @@ export type PageTarget = { spaceId: string; parentId: string | null; title: stri
 
 // Where a new page may go: the top level of a space or below a page, both
 // with write access.
-async function pageTargets(user: Identity, workspaceId: string): Promise<PageTarget[]> {
+export async function pageTargets(user: Identity, workspaceId: string): Promise<PageTarget[]> {
   const spaces = await all<Space>(`SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL ORDER BY ${SPACE_ORDER}`, workspaceId);
   const names = new Map(spaces.map((s) => [s.id, s.name]));
   const locked = await lockedPageIds(user, workspaceId);

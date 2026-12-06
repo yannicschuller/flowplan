@@ -241,6 +241,7 @@ import {
   QrCode,
   Bell as BellIcon,
   ArrowsClockwise as RecurrenceIcon,
+  TrayArrowDown,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "./record-share-dialog";
 import { RecordSubPages } from "./record-sub-pages";
@@ -542,7 +543,11 @@ function DatabaseViewBody({
   onPageDrop,
   onFilesDrop,
   onFilesPick,
+  onSortInbox,
 }: {
+  // The database is the person's capture inbox (#940): "Sortieren" opens
+  // the sort view (components/inbox-sort.tsx).
+  onSortInbox?: () => void;
   // Dropped on the view's background (#905): a page from the sidebar (the
   // workspace asks before it moves it into the database), or files from the
   // device (each becomes a record). A drop on a record, a cell or a text
@@ -4296,6 +4301,12 @@ function DatabaseViewBody({
               onChanged={onRefresh}
               onError={onError}
             />
+          )}
+          {editable && onSortInbox && (
+            <button className="button compact database-sort-inbox" onClick={onSortInbox} aria-label={t("Eingang sortieren", "Sort the inbox")}>
+              <TrayArrowDown size={16} aria-hidden="true" />
+              <span className="database-sort-label">{t("Sortieren", "Sort")}</span>
+            </button>
           )}
           {editable && (
             <>

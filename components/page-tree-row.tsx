@@ -126,6 +126,7 @@ export const PageTreeRow = memo(function PageTreeRow({
   closed,
   root,
   today,
+  unsorted,
   parentTree,
   canCreate,
   draggable,
@@ -149,6 +150,8 @@ export const PageTreeRow = memo(function PageTreeRow({
   // The page of a focused branch (#318), always unfolded.
   root: boolean;
   today: boolean;
+  // Records still to sort in the person's capture inbox (#940): "N ungeordnet".
+  unsorted?: number;
   parentTree?: string;
   canCreate: boolean;
   draggable: boolean;
@@ -220,6 +223,12 @@ export const PageTreeRow = memo(function PageTreeRow({
         <PageIcon name={shownPageIcon(p.icon, p.kind)} size={17} emojiSize={SIDEBAR_EMOJI} />
         <span className="page-nav-label">{p.title}</span>
         {today && <span className="nav-badge">{t("Heute", "Today")}</span>}
+        {!!unsorted && (
+          <span className="nav-count nav-unsorted" title={t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)}>
+            <span aria-hidden="true">{unsorted > 999 ? "999+" : unsorted}</span>
+            <span className="sr-only">{t(`${unsorted} ungeordnet`, `${unsorted} unsorted`)}</span>
+          </span>
+        )}
         {p.locked === 1 && <Lock size={12} />}
         {p.offline && <OfflineMark state={p.offline} />}
       </button>

@@ -1,4 +1,13 @@
 {
+  "features": [
+    {
+      "de": "Eingang sortieren: In deinem Eingang zum Erfassen zeigt „Sortieren“ einen Eintrag nach dem anderen mit Zielvorschlag – nach deinen Regeln, wie zuletzt oder per KI, die auch Titel und Text aufräumt. Übernehmen, Ziel ändern, überspringen oder löschen, auch per Tastatur.",
+      "en": "Sort the inbox: in your capture inbox, “Sort” shows one item at a time with a suggested destination – from your rules, like last time or by AI, which can also tidy up title and text. Accept, change the destination, skip or delete, also by keyboard.",
+      "issues": [
+        940
+      ]
+    }
+  ],
   "improvements": [
     {
       "de": "Feed-Ansicht: Kompakt zeigt den Inhalt eines Eintrags formatiert wie Vollständig – Codeblöcke mit Zeilen und Kopieren-Knopf, Tabellen und Listen –, auf eine feste Höhe gekürzt und unten ausgeblendet. „Vollständigen Inhalt anzeigen“ klappt ihn auf.",

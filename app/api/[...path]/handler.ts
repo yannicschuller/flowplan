@@ -125,6 +125,7 @@ import { transaction } from "@/lib/db";
 import { BOARD_IMPORT_LIMITS } from "@/lib/whiteboard-import";
 import { importMarkdownRecords, markdownEntries } from "@/lib/markdown-records";
 import { captureTargets } from "@/lib/capture";
+import { sortQueue } from "@/lib/inbox-sort";
 import { captureFields, captureRecords, captureUndo, capturePreview, desktopCaptureSave, desktopCaptureTargets } from "@/lib/desktop-capture";
 import { MAX_CAPTURE_FILES } from "@/lib/mobile-capture";
 import { listInboundAddresses } from "@/lib/inbound-mail";
@@ -748,6 +749,10 @@ async function handleGET(
         await captureRecords(user, { target: url.searchParams.get("target") || undefined, field: url.searchParams.get("field"), q: url.searchParams.get("q") || "" }),
         { headers: { "Cache-Control": "no-store" } },
       );
+    // "Eingang sortieren" (#940, lib/inbox-sort.ts): the items of the
+    // person's capture inbox with suggestions, the destinations and rules.
+    if (path.length === 2 && path[0] === "capture" && path[1] === "sort")
+      return NextResponse.json(await sortQueue(user, z.uuid().parse(url.searchParams.get("page"))), { headers: { "Cache-Control": "no-store" } });
     // Databases to capture into, and the person's default.
     if (path.length === 1 && path[0] === "capture") {
       const wid = z.uuid().parse(url.searchParams.get("workspace"));

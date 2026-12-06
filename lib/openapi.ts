@@ -147,7 +147,7 @@ export const commandActionNames = [
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest",
   "sso.mapping.add", "sso.mapping.delete", "grant.set", "group.create", "group.member", "group.rename", "group.delete", "group.usage", "space.access",
   "template.save", "template.update", "template.delete", "template.restore", "template.purge", "template.apply", "template.copy", "template.dependencies", "template.properties", "template.draft", "template.draft.discard", "template.content",
-  "capture.record", "capture.target", "bookmarks.import",
+  "capture.record", "capture.target", "inbox.apply", "inbox.rules", "bookmarks.import",
   "calendar.feed", "calendar.feed.revoke", "calendar.caldav", "calendar.caldav.revoke",
   "webhook.delete", "inbound.save", "inbound.rotate", "inbound.delete",
   "issueSync.connect", "issueSync.disconnect", "issueSync.map", "issueSync.unmap",
@@ -187,6 +187,51 @@ const cells = z
 // Actions with their own schema: the ones integrations use. Everything else
 // is accepted as `{ action, ... }` (CommandOther) and checked by the server.
 export const commandActions: ActionDoc[] = [
+  {
+    action: "inbox.apply",
+    summary: "Sort an item of your capture inbox into its destination",
+    description:
+      "\"Eingang sortieren\" (#940): only for your own capture inbox (the database set with `capture.target`) while you may edit it. `target` is `page:<id>` – another database (the record moves there, keeping its content, comments, files and versions, as `rows.transfer` with `mode: \"move\"`) or a page (the record becomes a sub-page, as `record.toPage`) – or `space:<id>` (a page at the space's top level). Refused for destinations you may not write to, end-to-end encrypted spaces and locked pages, and with 409 when `version` (the record's version you saw) is older. `title` and `content` (Markdown) apply a new title and text first; the old text is kept as a version of the record and blocks that hold files stay below the new text. The destination and the item's keywords are remembered for later suggestions (at most 500 per person and workspace). The result names what was created for undo: `kind` \"database\" (`pageId` the database, `rowId`) or \"page\" (`pageId` the new page). GET /api/capture/sort lists the items with suggestions.",
+    input: z.object({
+      action: z.literal("inbox.apply"),
+      pageId: uuid.describe("Your capture inbox"),
+      rowId: uuid,
+      target: z.string().regex(/^(space|page):[0-9a-f-]{36}$/i),
+      version: z.number().int().optional(),
+      title: z.string().max(300).optional(),
+      content: z.string().max(20_000).optional(),
+    }),
+    result: z.object({
+      kind: z.enum(["database", "page"]),
+      target: z.string(),
+      pageId: uuid,
+      rowId: uuid.optional(),
+      inboxId: uuid,
+      titleChanged: z.boolean(),
+      contentChanged: z.boolean(),
+    }),
+  },
+  {
+    action: "inbox.rules",
+    summary: "Save your rules for sorting the capture inbox",
+    description:
+      "The whole ordered list, per person and workspace (at most 50): \"if the title / content / either contains … → destination\". `contains` may list alternatives separated by commas; matching ignores case and accents. The first rule that matches and whose destination you may still write to is the suggestion (\"Regel\"), before what was learned from your earlier moves and the AI.",
+    input: z.object({
+      action: z.literal("inbox.rules"),
+      workspaceId: uuid,
+      rules: z
+        .array(
+          z.object({
+            id: z.string().min(1).max(40),
+            field: z.enum(["title", "content", "any"]),
+            contains: z.string().min(1).max(200),
+            target: z.string().regex(/^(space|page):[0-9a-f-]{36}$/i),
+          }),
+        )
+        .max(50),
+    }),
+    result: z.object({ rules: z.array(z.object({}).passthrough()) }),
+  },
   {
     action: "study.settings",
     summary: "Turn a database into a flashcard deck (card mapping and defaults)",
@@ -2800,6 +2845,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/media", method: "get", op: { id: "media", tag: "Workspace", summary: "Media library", description: "Files of the pages you may read, 60 per call.", params: [workspace, q("kind", "Only this kind", { type: "string", enum: ["all", "image", "video", "audio", "pdf", "model", "other"], default: "all" }), q("q", "Name contains"), q("page", "Only the files of this page (usage still counts the whole workspace)", { type: "string", format: "uuid" }), q("offset", "Paging offset", { type: "integer", minimum: 0 }), q("usage", "`unused`: only files no current content refers to", { type: "string", enum: ["all", "unused"], default: "all" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Files with their pages, whether each is unused and may be deleted (`file.delete`), and the counts of unused files" }, errors: [401, 403] } },
   { path: "/api/citations", method: "get", op: { id: "citations", tag: "Workspace", summary: "Bibliography of a workspace", params: [workspace], ok: { schema: { type: "object", properties: { items: { type: "array", items: { type: "object", additionalProperties: true } } }, required: ["items"] }, description: "Items" }, errors: [400, 401, 403] } },
   { path: "/api/capture", method: "get", op: { id: "captureTargets", tag: "Workspace", summary: "Databases to capture into, and your default", params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Targets" }, errors: [400, 401, 403] } },
+  { path: "/api/capture/sort", method: "get", op: { id: "captureSortQueue", tag: "Workspace", summary: "Your capture inbox to sort, with suggested destinations", description: `"Eingang sortieren" (#940): only for your own capture inbox (\`capture.target\`) while you may edit it. Up to 100 \`items\` (oldest first; \`total\` counts all) with \`title\`, a text \`preview\` (a voice note's transcript included), attached \`files\` (\`kind\` audio, image or file) and a \`suggestion\` (\`target\` and its \`tier\`: "rule" – your rules –, "learned" – where you moved similar items –, or "recent" – the destination used last; null without one). \`destinations\`: spaces, sub-spaces, pages and databases with their \`path\`, \`disabled\` where you may not write or the page is locked; end-to-end encrypted spaces and the inbox are left out. \`rules\`: your rules (\`inbox.rules\`). \`ai\`: whether POST /api/ai/inbox/suggest can add an AI suggestion (destination, title and cleaned-up text, in the browser only). Apply with the command \`inbox.apply\`. ${noStore}`, params: [q("page", "Your capture inbox (a database ID)", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", properties: { inbox: { type: "object" }, total: { type: "integer" }, items: { type: "array", items: { type: "object" } }, destinations: { type: "array", items: { type: "object" } }, rules: { type: "array", items: { type: "object" } }, titleText: { type: "boolean" }, ai: { type: "boolean" } }, required: ["inbox", "total", "items", "destinations", "rules", "ai"], additionalProperties: true }, description: "Items, destinations and rules" }, errors: [400, 401, 403, 404] } },
   { path: "/api/ai/quota", method: "get", op: { id: "aiQuota", tag: "Workspace", summary: "What is left of your AI quota", description: `The AI quota the administration set (#382) for AI through the instance's provider: per period (calendar day, week, month, year in the quota's time zone) your personal limit and the instance's ceiling, what is used and left, and when it resets. In tokens (input and output together) or, with \`unit: cost\`, in the instance's \`currency\`. \`applies: false\`: no quota applies to you (none set, or your AI uses your own provider). \`low\`: some period passed the warning threshold \`warnAt\` (per cent); \`blocked\`: one is used up – AI requests through the instance are refused (429) until it resets. \`after\`: the model your requests go on with once your personal limit is used up (null: they are refused), with the continuation's own limit – \`limit\`, \`used\` and \`left\` of its tightest period (\`limit: null\`: unlimited, only the instance's ceiling blocks), \`periods\` all of them; once that is used up too, AI through the instance is off until a period resets. Tokens need the permission “AI and transcription”. ${noStore}`, ok: { schema: { type: "object", properties: { applies: { type: "boolean" }, unit: { type: "string", enum: ["tokens", "cost"] }, currency: { type: "string" }, warnAt: { type: "integer" }, timeZone: { type: "string" }, exempt: { type: "boolean" }, low: { type: "boolean" }, blocked: { type: "boolean" }, after: { type: ["object", "null"], properties: { model: { type: "string" }, limit: { type: ["number", "null"] }, used: { type: "number" }, left: { type: ["number", "null"] }, period: { type: ["string", "null"], enum: ["day", "week", "month", "year", null] }, resetAt: { type: ["integer", "null"] }, periods: { type: "array", items: { type: "object" } } }, required: ["model", "limit", "used", "left", "periods"] }, periods: { type: "array", items: { type: "object", properties: { level: { type: "string", enum: ["person", "instance"] }, period: { type: "string", enum: ["day", "week", "month", "year"] }, limit: { type: "number" }, used: { type: "number" }, left: { type: "number" }, resetAt: { type: "integer", description: "When the period ends (ms)" } }, required: ["level", "period", "limit", "used", "left", "resetAt"] } } }, required: ["applies", "unit", "periods", "low", "blocked"], additionalProperties: true }, description: "Your quota" }, errors: [401, 403] } },
   { path: "/api/transcribe/quota", method: "get", op: { id: "transcriptionQuota", tag: "Workspace", summary: "What is left of your transcription minutes", description: `Your transcription minutes (#817): voice notes, meeting recordings and live transcription count the seconds of audio sent to the transcription service, per calendar month in UTC. \`minutes\` is your limit per month (0: unlimited), \`usedSeconds\` what is used and reserved by running requests, \`leftSeconds\` what is left (null: unlimited), \`recordingMaxSeconds\` the longest single recording, \`live\` whether meetings are transcribed while recording, \`resetAt\` when the month ends (ms). Administrators are not limited. \`enabled: false\`: no transcription service on this instance. Tokens need the permission “AI and transcription”. ${noStore}`, ok: { schema: { type: "object", properties: { enabled: { type: "boolean" }, month: { type: "string", description: "YYYY-MM (UTC)" }, minutes: { type: "integer" }, usedSeconds: { type: "integer" }, leftSeconds: { type: ["integer", "null"] }, recordingMaxSeconds: { type: "integer" }, live: { type: "boolean" }, admin: { type: "boolean" }, resetAt: { type: "integer" } }, required: ["enabled", "month", "minutes", "usedSeconds", "leftSeconds", "recordingMaxSeconds", "live", "admin", "resetAt"] }, description: "Your transcription minutes" }, errors: [401, 403] } },
   { path: "/api/capture/targets", method: "get", op: { id: "desktopCaptureTargets", tag: "Workspace", summary: "Where quick capture can save", description: `For the desktop app's quick capture: the inbox (null when none is set), every database and document you may add to and the journals you may write in (today's entry), with what the shorthand fills in a database and its record templates. Pages of end-to-end encrypted spaces are never targets (\`encryptedExcluded\` counts them). \`voice\`: the instance transcribes voice notes; \`suggest\`: AI suggestions on the server and/or the device. ${noStore}`, ok: { schema: { type: "object", properties: { inbox: { type: ["object", "null"] }, targets: { type: "array", items: { type: "object" } }, encryptedExcluded: { type: "integer" }, voice: { type: "boolean" }, suggest: { type: ["object", "null"] }, maxFiles: { type: "integer" }, maxUploadMb: { type: "number" } }, required: ["inbox", "targets"], additionalProperties: true }, description: "Targets" }, errors: [401, 403] } },

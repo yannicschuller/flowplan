@@ -29,6 +29,7 @@
     "components/html-viewer-dialog.tsx",
     "components/image-annotator.tsx",
     "components/image-viewer.tsx",
+    "components/inbox-sort.tsx",
     "components/ink/ai-convert.tsx",
     "components/ink/ink-style-picker.tsx",
     "components/issue-sync-database.tsx",

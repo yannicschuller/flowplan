@@ -141,6 +141,8 @@ const PERSONAL = [
   "sidebar_state",
   "form_drafts",
   "capture_targets",
+  "inbox_sort_rules",
+  "inbox_sort_history",
   "instance_banner_seen",
   "notebook_stickers",
   "inline_reactions",

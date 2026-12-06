@@ -418,6 +418,8 @@ const DatabaseView = dynamic(() => loadView(loadDatabaseView), { ssr: false, loa
 const CollectionEditor = dynamic(() => loadView(() => import("./collection-editor")), { ssr: false });
 // The page's QR code (#448): loaded when opened.
 const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: false });
+// "Eingang sortieren" (#940): loaded when opened.
+const InboxSort = dynamic(() => loadView(() => import("./inbox-sort")), { ssr: false });
 // "Erinnern …" of a page or record (#810), loaded when opened.
 const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder")), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
@@ -716,6 +718,8 @@ export default function WorkspaceApp({
     [shareMounted, setShareMounted] = useState(false),
     [pageExport, setPageExport] = useState(false),
     [pageQr, setPageQr] = useState(false),
+    // "Eingang sortieren" (#940): the capture inbox whose sort view is open.
+    [inboxSort, setInboxSort] = useState<string | null>(null),
     // The page shown as Markdown ("Als Markdown bearbeiten").
     [sourcePage, setSourcePage] = useState<string | null>(null),
     [spaceExport, setSpaceExport] = useState<string | null>(null),
@@ -4660,6 +4664,7 @@ export default function WorkspaceApp({
               closed={closed}
               root={!!place.root}
               today={!!place.today}
+              unsorted={boot.captureInbox?.pageId === p.id ? boot.captureInbox.unsorted : undefined}
               parentTree={place.parentTree}
               canCreate={canCreate}
               draggable={canCreate && !coarsePointer}
@@ -6863,6 +6868,7 @@ export default function WorkspaceApp({
                         onPageDrop={phone ? undefined : (source) => dropOnDatabase(source, data.page.id)}
                         onFilesDrop={phone ? undefined : (dropped) => dropFilesOnDatabase(dropped, data.page)}
                         onFilesPick={(files) => dropFilesOnDatabase(files.map((file) => ({ file })), data.page)}
+                        onSortInbox={boot.captureInbox?.pageId === data.page.id ? () => setInboxSort(data.page.id) : undefined}
                       />
                     </>
                   ) : data.locked ? (
@@ -8641,6 +8647,16 @@ export default function WorkspaceApp({
         }}
       />
       {reminderFor && <PageReminderDialog target={reminderFor} onClose={() => setReminderFor(null)} />}
+      {inboxSort && (
+        <InboxSort
+          pageId={inboxSort}
+          onChanged={refresh}
+          onClose={() => {
+            setInboxSort(null);
+            void refresh();
+          }}
+        />
+      )}
       {pageQr && data && (
         <ItemQrDialog pageId={data.page.id} title={data.page.title || t("Ohne Titel", "Untitled")} onClose={() => setPageQr(false)} />
       )}

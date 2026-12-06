@@ -230,6 +230,9 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "user_avatars.user_id": "move",
   "user_shortcuts.user_id": "move",
   "capture_targets.user_id": "move",
+  // "Eingang sortieren" (#940, lib/inbox-sort.ts): rules and history.
+  "inbox_sort_rules.user_id": "move",
+  "inbox_sort_history.user_id": "move",
   "instance_banner_seen.user_id": "move",
   "instance_banners.created_by": "move",
   "invites.created_by": "move",

@@ -460,6 +460,9 @@ export type Bootstrap = {
   // Journaltage"), in the workspace and per space; days behind a journal
   // PIN not entered yet are not counted.
   pageCounts?: PageCounts;
+  // The person's capture inbox in this workspace and how many records it
+  // holds still to sort (#940, lib/inbox-sort.ts); null without one.
+  captureInbox?: { pageId: string; unsorted: number } | null;
   // Journals whose days show differently in the page tree (lib/journal-nav.ts).
   journalSidebar?: Record<string, import("./journal-nav").SidebarMode>;
   // Journals whose new days get another title than the long one, and the

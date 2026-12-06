@@ -111,6 +111,7 @@ import { syncedUsage } from "./synced-blocks";
 import { linkMention } from "./page-graph";
 import { followRename } from "./link-titles";
 import { captureRecord, setCaptureTarget } from "./capture";
+import { applySort, captureInboxBadge, saveSortRules } from "./inbox-sort";
 import { deleteInboundAddress, rotateInboundToken, saveInboundAddress } from "./inbound-mail";
 import { pageToRecord, pagesToRecords, pagesToRecordsPlan } from "./page-to-record";
 import { fileFieldChoiceSchema } from "./file-records";
@@ -546,6 +547,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // shows them in their database, the breadcrumb and the record its pages.
     recordParents: await recordParents(user, pages),
     pageCounts: await pageCounts(user, workspace.id, pages),
+    // The person's capture inbox with its records still to sort (#940,
+    // lib/inbox-sort.ts): "N ungeordnet" in the sidebar; null without one.
+    captureInbox: await captureInboxBadge(user, workspace.id),
     // "Tage in der Seitenleiste" of journals that differ from the default.
     journalSidebar: await journalSidebarModes(workspace.id),
     // "Titel des Tages" of journals whose new days get another form than
@@ -4770,6 +4774,15 @@ async function runCommand(
         break;
       case "capture.target":
         result = await setCaptureTarget(user, wid(), b.pageId ? uuid.parse(b.pageId) : null);
+        break;
+      // "Eingang sortieren" (#940, lib/inbox-sort.ts): an item of the
+      // person's capture inbox moved with rows.transfer / record.toPage
+      // (run through command() here, in this transaction), and the rules.
+      case "inbox.apply":
+        result = await applySort(user, b, (u, input) => command(u, input, true));
+        break;
+      case "inbox.rules":
+        result = await saveSortRules(user, b);
         break;
       case "bookmarks.import": {
         await requireMember(user, wid(), "editor");

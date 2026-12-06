@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 164;
+export const SCHEMA_VERSION = 165;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1787,6 +1787,9 @@ function migrate(d: DatabaseSync) {
   // Schema 164 – "Seiten öffnen zum" (#938, lib/page-mode.ts):
   // users.page_mode and spaces.page_mode.
   migratePageMode(d);
+  // Schema 165 – sorting the capture inbox (#940, lib/inbox-sort.ts): the
+  // person's rules and the history of where they moved inbox items.
+  migrateInboxSort(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1938,6 +1941,18 @@ function migratePublicShareEvents(d: DatabaseSync) {
 // request; transcription_reservations – what running requests reserved
 // before they were sent (released or settled afterwards; a reservation older
 // than its `expires` no longer counts and is swept).
+// Schema 165 (#940, lib/inbox-sort.ts): "Eingang sortieren".
+// inbox_sort_rules: per person and workspace the ordered rules ("Wenn Titel
+// enthält … → Ziel") as JSON. inbox_sort_history: where the person moved
+// items of their capture inbox – the destination ("space:<id>" or
+// "page:<id>") and the item's normalised keywords (space-separated, never
+// the text), at most 500 per person and workspace, for the suggestions
+// learned without AI. An older version would ignore both, hence the number.
+export function migrateInboxSort(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS inbox_sort_rules(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,rules TEXT NOT NULL DEFAULT '[]',PRIMARY KEY(user_id,workspace_id));
+    CREATE TABLE IF NOT EXISTS inbox_sort_history(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,target TEXT NOT NULL,words TEXT NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS inbox_sort_history_user ON inbox_sort_history(user_id,workspace_id,at);`);
+}
 function migrateTranscriptionUsage(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS transcription_usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL DEFAULT 0,requests INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,month));
     CREATE TABLE IF NOT EXISTS transcription_reservations(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL,at INTEGER NOT NULL,expires INTEGER NOT NULL);
