@@ -30,6 +30,7 @@ import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
 import { OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "./page-chrome";
 import { PageIconPicker } from "./page-icon-picker";
 import { appCache, pageKey, type CachePolicy } from "@/lib/swr-cache";
+import { useUnlockWatch } from "./use-unlock-watch";
 import { applyQueue, type QueuedChange } from "@/lib/offline-queue";
 import type { PageImage } from "@/lib/page-appearance";
 import { showsFullWidth } from "@/lib/page-width-pref";
@@ -62,6 +63,8 @@ type PaneData = DatabaseData & {
   backlinks?: Backlink[];
   images?: PageImage[];
   encrypted?: unknown;
+  protection?: { spaceId: string; rootId: string; until: number | null };
+  journalUnlock?: { journalId: string; until: number };
 };
 
 // The editor's HTML is not needed here; one function, so the editor does not restart.
@@ -248,6 +251,9 @@ export function SplitPane({
     }, 10000);
     return () => clearInterval(timer);
   }, [data, reload]);
+  // Behind a protection or a journal PIN: closed as soon as the unlock
+  // ends, as in the main frame.
+  useUnlockWatch(data, reload);
   useEffect(() => {
     if (!reloadRef) return;
     reloadRef.current = reload;

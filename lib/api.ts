@@ -131,6 +131,7 @@ import {
   journalDayDetails,
   journalLocked,
   pageLock,
+  journalUnlock,
   mayResetJournalLock,
   journalOf,
   journalSettings,
@@ -721,7 +722,9 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   // Open behind its space's protection (#950): opening it keeps the space
   // unlocked for another 15 minutes; the page shows "Sperren".
   const protection = await openProtection(user, data.page, options.renew === true);
-  const shielded = protection ? { protection } : {};
+  // Inside a journal with a PIN: until when it stays unlocked.
+  const pin = await journalUnlock(user, data.page);
+  const shielded = { ...(protection ? { protection } : {}), ...(pin ? { journalUnlock: pin } : {}) };
   // Whether this person folds the properties of the records (#186), per
   // kind of device, so a record opens in the right state without a jump.
   // Likewise "Verwandte Seiten" below them (null: never chosen, folded).

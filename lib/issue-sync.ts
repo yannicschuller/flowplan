@@ -34,7 +34,7 @@ import { all, audit, id, one, run, transaction, nowText, lockFor } from "./db";
 import { appUrl, HttpError } from "./auth";
 import { isGuest, memberRole, pageRole, requirePage } from "./permissions";
 import { hiddenRowIds } from "./row-access";
-import { journalLocked, requireUnlocked } from "./journal-extras";
+import { journalLocked, pageLock, requireUnlocked } from "./journal-extras";
 import { requireRow, replaceRowDocument } from "./row-documents";
 import { rowChanged, rowCreated } from "./automations";
 import { cellText } from "./cell-text";
@@ -871,6 +871,7 @@ export async function issueSyncCommand(user: Identity, action: string, b: Record
   if (action === "issueSync.map") return await saveMapping(user, b);
   if (action === "issueSync.unmap") {
     const page = await requirePage(user, z.string().uuid().parse(b.pageId), true);
+    await requireUnlocked(user, page);
     await requireConnectionManager(user, page.workspace_id);
     await dropMapping(page.id);
     await audit(user.id, "issueSync.unmap", page.id, "");
@@ -916,17 +917,25 @@ export async function issueSyncOverview(user: Identity, workspaceId: string) {
         checkedAt: state.checkedAt || null,
         error: state.error || null,
         backoffUntil: state.backoffUntil && state.backoffUntil > Date.now() ? state.backoffUntil : null,
-        databases: (await all<{ page_id: string; title: string; repo: string; state: string }>(
+        // A database behind a protection or a journal PIN the person has
+        // not unlocked: only its title (it stays visible in the tree), not
+        // its repository or sync state.
+        databases: await mapAsync(await all<{ page_id: string; title: string; repo: string; state: string }>(
           "SELECT m.page_id,p.title,m.repo,m.state FROM issue_sync_maps m JOIN pages p ON p.id=m.page_id WHERE m.connection_id=? AND p.deleted_at IS NULL",
           c.id,
-        )).map((m) => ({ pageId: m.page_id, title: m.title, repo: m.repo, state: parse<MapState>(m.state, {}) })),
+        ), async (m) =>
+          (await pageLock(user, { id: m.page_id }))
+            ? { pageId: m.page_id, title: m.title, repo: "", state: {}, locked: true }
+            : { pageId: m.page_id, title: m.title, repo: m.repo, state: parse<MapState>(m.state, {}) }),
       };
     }),
   };
 }
 // The mapping dialog of a database.
+// Behind a protection or a journal PIN only while it is unlocked (423).
 export async function issueSyncDatabase(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId);
+  await requireUnlocked(user, page);
   const map = await one<MapRow>("SELECT * FROM issue_sync_maps WHERE page_id=?", pageId);
   const manage = await mayManage(user, page.workspace_id) && (await pageRole(user, page)) !== "viewer";
   return {
@@ -1439,6 +1448,7 @@ export async function syncIssues(pageId: string, options: { scan?: boolean; push
 // "Sync now" in the database dialog.
 export async function runIssueSync(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId, true);
+  await requireUnlocked(user, page);
   if (!(await one("SELECT 1 FROM issue_sync_maps WHERE page_id=?", page.id))) throw new HttpError(404, "Diese Datenbank ist mit keinem Repository verbunden.");
   return syncIssues(page.id, { scan: true });
 }

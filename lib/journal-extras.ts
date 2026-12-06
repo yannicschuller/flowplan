@@ -783,6 +783,20 @@ export async function pageLock(user: Identity, page: Pick<Page, "id">): Promise<
   }
   return null;
 }
+// An open page inside a journal with a PIN (the journal, a day, a page
+// below): the journal and until when the person's unlock lasts – the
+// earliest of nested ones. The client shows the lock screen then, without
+// a reload. null: no PIN journal above, or not unlocked.
+export async function journalUnlock(user: Identity, page: Pick<Page, "id">) {
+  let out: { journalId: string; until: number } | null = null;
+  for (const lock of await enclosingLocks(page)) {
+    if (lock.kind !== "journal" || !(await settingsRow(lock.id))?.lock_hash) continue;
+    const unlock = await one<{ until: number }>("SELECT until FROM journal_unlocks WHERE user_id=? AND page_id=? AND until>?", user.id, lock.id, Date.now());
+    if (!unlock) return null;
+    if (!out || Number(unlock.until) < out.until) out = { journalId: lock.id, until: Number(unlock.until) };
+  }
+  return out;
+}
 // The journal (or protected page) that keeps the page closed for the
 // person, or null.
 export async function lockingJournal(user: Identity, page: Page) {

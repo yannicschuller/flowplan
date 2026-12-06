@@ -26,7 +26,9 @@ type Connection = {
   checkedAt: number | null;
   error: string | null;
   backoffUntil: number | null;
-  databases: { pageId: string; title: string; repo: string; state: MapState }[];
+  // `locked`: behind a protection or a journal PIN this session has not
+  // unlocked – the server leaves out repository and sync state.
+  databases: { pageId: string; title: string; repo: string; state: MapState; locked?: boolean }[];
 };
 type Overview = { available: false } | { available: true; allowedHosts: string[]; connections: Connection[] };
 type Draft = { id?: string; provider: Provider; baseUrl: string; repo: string; token: string; people: string };
@@ -204,7 +206,7 @@ export function IssueSyncSettings({ workspaceId, onError }: { workspaceId: strin
                 <ul className="issue-sync-databases">
                   {c.databases.map((d) => (
                     <li key={d.pageId}>
-                      <IssueProviderLogo provider={c.provider} /> <strong>{d.title}</strong> ↔ {d.repo}
+                      <IssueProviderLogo provider={c.provider} /> <strong>{d.title}</strong> {d.locked ? <span className="muted">· {t("gesperrt", "locked")}</span> : `↔ ${d.repo}`}
                       <span className={d.state.error ? "error" : "muted"}>
                         {d.state.lastPull ? ` · ${t("Abgerufen", "Pulled")} ${when(d.state.lastPull)}` : ""}
                         {d.state.lastPush ? ` · ${t("Übertragen", "Pushed")} ${when(d.state.lastPush)}` : ""}

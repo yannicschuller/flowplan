@@ -22,6 +22,7 @@ import { useImagePlaceholder } from "./image-placeholder";
 import { showToast } from "./toast";
 import { keepDialogForLayer } from "./layer-host";
 import { noteCreated } from "@/lib/page-mode-client";
+import { noteLocked } from "@/lib/unlock-signal";
 import { usingKeyboard } from "./input-modality";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -728,6 +729,9 @@ async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T
     );
     // onError props receive only the message; its status stays findable.
     rememberError(error.message, error.status, error.transient);
+    // Locked (a protection or a journal PIN, #950): an open page it is
+    // about shows its lock screen (components/unlock-watch.ts).
+    if (r.status === 423) noteLocked(url, body);
     throw error;
   }
   // The mobile app updates its widgets and badge after a change.

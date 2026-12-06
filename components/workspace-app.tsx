@@ -145,6 +145,8 @@ import { ancestorIds, journalFoldKey, journalFolds, spaceFoldChanges } from "@/l
 import { branchPath, branchUp, leavesBranch, readBranch, writeBranch } from "@/lib/sidebar-branch";
 import type { UndoPlan } from "@/lib/undo";
 import { appCache, bootKey, clearAppCache, pageCachePolicy, pageKey } from "@/lib/swr-cache";
+import { announceLock } from "@/lib/unlock-signal";
+import { useUnlockWatch } from "./use-unlock-watch";
 import { clearAccountData } from "./sign-out";
 import { workspaceCookie } from "@/lib/last-workspace";
 import { deviceLayout, layoutCookie, layoutUpdate, writeSidebarCollapsed, writeStoredLayout, type StoredLayout } from "@/lib/layout-cookie";
@@ -526,6 +528,8 @@ type PageData = DatabaseData & {
   // An unlocked protected page (#950): its space, the protected page above
   // (or itself) and until when the space stays open.
   protection?: { spaceId: string; rootId: string; until: number | null };
+  // Inside a journal with a PIN: until when it stays unlocked.
+  journalUnlock?: { journalId: string; until: number };
   // Today's journal day before it exists (lib/journal-days.ts): created by
   // the first change, until then nothing is stored.
   // `local`: written offline, kept on this device until the day exists
@@ -1954,8 +1958,15 @@ export default function WorkspaceApp({
   const lockProtectedNow = async () => {
     const spaceId = dataRef.current?.protection?.spaceId;
     if (!spaceId) return;
-    if (await act({ action: "protection.lock", spaceId })) await refresh({ page: true });
+    if (await act({ action: "protection.lock", spaceId })) {
+      // The other tabs of this browser show the lock screen too.
+      announceLock(`protected:${spaceId}`);
+      await refresh({ page: true });
+    }
   };
+  // The open page behind a protection or a journal PIN shows its lock
+  // screen once the unlock ends, without a reload (components/unlock-watch.ts).
+  useUnlockWatch(data, () => refresh({ boot: false }));
   // Collections (#86): open, create, duplicate, delete (with undo), order.
   const openCollection = (id: string) => {
     location.hash = `collection/${id}`;

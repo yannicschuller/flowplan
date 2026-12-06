@@ -75,6 +75,7 @@ import {
 import { BlockIds, HeadingLinks } from "@/lib/block-ids-plugin";
 import { showToast, showUndo } from "./toast";
 import { documentStoreName, markUnsent, rescueOlderGenerations } from "./unsent-rescue";
+import { noteLocked } from "@/lib/unlock-signal";
 import { copyImage } from "@/lib/copy-image";
 import { whiteboardEmbedNode } from "./whiteboard/embed";
 import { drawBlockNode } from "./ink/draw-block";
@@ -1627,7 +1628,10 @@ export default function DocumentEditor({
       // go out with the next try, without an error message.
       const away = !navigator.onLine || isTransient(e);
       // Signed out: the banner says it once; the text stays here (IndexedDB).
-      if (sessionEnded()) onStatus("unsaved");
+      // Locked (a protection or a journal PIN): the lock screen follows
+      // (components/unlock-watch.ts); the text stays here, marked unsent,
+      // and goes out after the next unlock.
+      if (sessionEnded() || (e instanceof ApiError && e.status === 423)) onStatus("unsaved");
       else {
         onStatus(!navigator.onLine ? (notKept.current ? "not-kept" : "saved-offline") : away ? "retrying" : "failed");
         if (!away) onError((e as Error).message);
@@ -1738,11 +1742,14 @@ export default function DocumentEditor({
         return;
       }
       if (message.type === "revoked") {
-        // Access ended: no reconnect; the next check reports it.
+        // Access ended: no reconnect; the next check reports it. Ended by
+        // the lock of a protected page (lib/unlock-streams.ts): the page
+        // shows its lock screen now (components/unlock-watch.ts).
         live.current = false;
         setLiveState(key, false);
         source.close();
         lastPoll.current = 0;
+        noteLocked(source.url, { pageId });
       } else if (message.type === "ready") {
         live.current = true;
         setLiveState(key, true);

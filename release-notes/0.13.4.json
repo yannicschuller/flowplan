@@ -15,8 +15,8 @@
       ]
     },
     {
-      "de": "Geschützte Seiten: Mit einem Schutzpasswort pro Bereich öffnen sich als „Geschützt“ markierte Seiten erst nach dem Passwort oder einem Passkey wie Face ID, für 15 Minuten. Ihr Inhalt bleibt aus Suche, Exporten, KI und API. Keine Verschlüsselung.",
-      "en": "Protected pages: with a protection password per space, pages marked “Protected” open only with the password or a passkey such as Face ID, for 15 minutes. Their content stays out of search, exports, AI and the API. Not encryption.",
+      "de": "Geschützte Seiten: Mit einem Schutzpasswort pro Bereich öffnen sich als „Geschützt“ markierte Seiten erst nach dem Passwort oder einem Passkey wie Face ID, für 15 Minuten. Ihr Inhalt bleibt aus Suche, Exporten, KI und API. Keine Verschlüsselung. Offene Tabs sperren sich sofort mit.",
+      "en": "Protected pages: with a protection password per space, pages marked “Protected” open only with the password or a passkey such as Face ID, for 15 minutes. Their content stays out of search, exports, AI and the API. Not encryption. Open tabs lock right along with it.",
       "issues": [
         950
       ]
