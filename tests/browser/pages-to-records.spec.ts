@@ -34,9 +34,10 @@ test("two selected pages dragged onto a database become two records", async ({ p
   const row = (id: string) => page.locator(`.page-nav[data-page-id="${id}"]`);
   await expect(row(second)).toBeVisible({ timeout: 20_000 });
   await hydrated(page);
-  // Ctrl/⌘-click selects pages in the sidebar.
-  await row(first).click({ modifiers: ["ControlOrMeta"] });
-  await row(second).click({ modifiers: ["ControlOrMeta"] });
+  // Shift-click starts a selection in the sidebar, Ctrl/⌘-click adds to it
+  // (without a selection Ctrl/⌘-click opens the page in a new tab, #279).
+  await row(first).locator(".page-nav-title").click({ modifiers: ["Shift"] });
+  await row(second).locator(".page-nav-title").click({ modifiers: ["ControlOrMeta"] });
   await expect(page.getByText("2 ausgewählt")).toBeVisible();
   await row(second).dragTo(row(database));
 
