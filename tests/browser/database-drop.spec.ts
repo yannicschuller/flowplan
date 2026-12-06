@@ -5,7 +5,8 @@ import { test, expect, type Page } from "@playwright/test";
 // database chosen, and after the confirmation the record holds the picture
 // in its Files property; files dropped from the computer onto a gallery
 // become one record each. On phones nothing is dragged; the page menu's
-// entry does the same, and the Import button picks files (#931).
+// entry does the same, and the Import button picks files (#931); the
+// records' documents show their files too (#949).
 
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
@@ -142,6 +143,15 @@ test("the Import button picks files, one record each, on desktop and phones", as
   await expect
     .poll(async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: Record<string, unknown> }[]).map((r) => r.cells.title).sort())
     .toEqual([`Quittung ${stamp}`, `Vertrag ${stamp}`]);
+  // Each record's document shows its file too (#949): the picture as an
+  // image, the PDF as its card – the same file as in the Files property.
+  const data = await (await page.request.get(`/api/pages/${db}`)).json();
+  const filesField = (data.database.fields as { id: string; type: string }[]).find((f) => f.type === "files")!;
+  for (const row of data.rows as { id: string; cells: Record<string, unknown> }[]) {
+    const [url] = row.cells[filesField.id] as string[];
+    const html = String((await (await page.request.get(`/api/pages/${db}/rows/${row.id}`)).json()).html);
+    expect(html).toMatch(new RegExp(row.cells.title === `Quittung ${stamp}` ? `<img[^>]+src="${url}"` : `data-pdf="${url}"`));
+  }
   await command({ action: "page.delete", pageId: db });
 });
 
