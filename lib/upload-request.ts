@@ -10,7 +10,7 @@ import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { claimFileId } from "./client-ids";
-import { id } from "./db";
+import { id, transaction } from "./db";
 import { isEncryptedPage } from "./e2ee-server";
 import { createFilePage, filePagePlace } from "./file-pages";
 import { createFileRecord, fileFieldChoiceOf, resolveFileField } from "./file-records";
@@ -24,6 +24,8 @@ import { requireRow } from "./row-documents";
 import { uploadPath } from "./storage";
 import type { Identity } from "./types";
 import { sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety";
+import { reusableFile, sha256File } from "./file-hashes";
+import { fileAnswer, linkFile } from "./file-links";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
 
 export type UploadFields = { get(name: string): string | undefined; has(name: string): boolean };
@@ -139,18 +141,28 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     const { p, choice } = await recordTarget(user, fields);
     if (!file) throw new HttpError(400, "Datei fehlt.");
     if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload);
-    await enforceQuota(p.workspace_id, file.size);
-    await enforceUserStorage(user, file.size);
-    const fid = id();
     const mime = uploadMime(file.type, file.name, file.head);
     if (await stripLocationFile(file.path, mime)) file.size = statSync(file.path).size;
     const name = sanitizeFileName(file.name);
+    // The same file already in the workspace (#947): a record for it, nothing stored.
+    const sha256 = await sha256File(file.path);
+    const existing = await reusableFile(user, p, { sha256, name, size: file.size });
+    if (existing) {
+      const made = await transaction(async () => {
+        if (existing.page_id !== p.id) await linkFile(existing.id, p.id, user.id);
+        return await createFileRecord(user, p, { id: existing.id, name: existing.name }, choice);
+      }, user);
+      return { ...fileAnswer(existing), reused: true, record: { pageId: p.id, rowId: made.rowId, fileField: made.fileField } };
+    }
+    await enforceQuota(p.workspace_id, file.size);
+    await enforceUserStorage(user, file.size);
+    const fid = id();
     // File and record in one transaction: a refused record leaves no file.
     let made = { rowId: "", fileField: "" };
     await storeUploadFile(
       user,
       { workspace_id: p.workspace_id, create: async () => ((made = await createFileRecord(user, p, { id: fid, name }, choice)), p.id) },
-      { id: fid, name, mime, size: file.size, path: file.path },
+      { id: fid, name, mime, size: file.size, path: file.path, sha256 },
     );
     const placeholder = await placeholderForUpload(fid, mime, p.id, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
     return { id: fid, url: `/api/files/${fid}`, name, mime, ...(placeholder ? { placeholder } : {}), record: { pageId: p.id, rowId: made.rowId, fileField: made.fileField } };
@@ -175,8 +187,20 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   const mime = encrypted ? "application/octet-stream" : uploadMime(file.type, file.name, file.head);
   if (!encrypted && (await stripLocationFile(file.path, mime))) file.size = statSync(file.path).size;
   const name = encrypted ? "encrypted.bin" : sanitizeFileName(file.name);
+  const sha256 = await sha256File(file.path);
+  // The same file already in the workspace, readable by the uploader
+  // (#947, lib/file-hashes.ts): used here instead of a second copy. Not for
+  // a comment's attachment (its own upload, lib/comment-extras.ts), a file
+  // the device named (offline, #370) or an encrypted page.
+  if (!encrypted && !claimed && purpose !== "comment") {
+    const existing = await reusableFile(user, p, { sha256, name, size: file.size });
+    if (existing) {
+      if (existing.page_id !== p.id) await linkFile(existing.id, p.id, user.id);
+      return { ...fileAnswer(existing), reused: true };
+    }
+  }
   // Checked again with the insert (parallel uploads, lib/page-upload.ts).
-  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path });
+  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256 });
   // The size and blurred picture shown while the image loads; encrypted
   // files are never looked into.
   let placeholder = null;

@@ -13,6 +13,7 @@ import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage } from "./user-limits";
 import type { Identity, Page } from "./types";
 import { publishUpload, unpublishUpload, uploadPath, uploadsDir } from "./storage";
+import { sha256Buffer, sha256File } from "./file-hashes";
 
 // The page a file belongs to: an existing one, or one made for it in the
 // same transaction, after the quota checks (a page made from a file,
@@ -24,7 +25,9 @@ export async function storeUpload(
   page: UploadOwner,
   file: { id: string; name: string; mime: string; content: Buffer },
 ) {
-  return await store(user, page, { id: file.id, name: file.name, mime: file.mime, size: file.content.length }, (path) =>
+  // Its content hash (#947, lib/file-hashes.ts).
+  const sha256 = sha256Buffer(file.content);
+  return await store(user, page, { id: file.id, name: file.name, mime: file.mime, size: file.content.length, sha256 }, (path) =>
     // Synchronous: a SQLite transaction awaits only the database.
     writeFileSync(path, file.content, { flag: "wx" }),
   );
@@ -40,8 +43,10 @@ export async function storeUpload(
 export async function storeUploadFile(
   user: Identity,
   page: UploadOwner,
-  file: { id: string; name: string; mime: string; size: number; path: string },
+  // sha256: the content hash when the caller has it already.
+  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null },
 ) {
+  const sha256 = file.sha256 ?? (await sha256File(file.path));
   const path = uploadPath(file.id);
   mkdirSync(uploadsDir(), { recursive: true });
   // Fails when the name is taken (like the "wx" flag).
@@ -49,7 +54,7 @@ export async function storeUploadFile(
   rmSync(file.path, { force: true });
   try {
     await publishUpload(file.id);
-    return await store(user, page, file, null);
+    return await store(user, page, { ...file, sha256 }, null);
   } catch (error) {
     rmSync(path, { force: true });
     await unpublishUpload(file.id).catch(() => {});
@@ -60,7 +65,7 @@ export async function storeUploadFile(
 async function store(
   user: Identity,
   page: UploadOwner,
-  file: { id: string; name: string; mime: string; size: number },
+  file: { id: string; name: string; mime: string; size: number; sha256?: string | null },
   // Writes the file inside the transaction (null: it is in place already).
   write: ((path: string) => void) | null,
 ) {
@@ -87,13 +92,14 @@ async function store(
       await publishUpload(file.id);
     }
     await run(
-      "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
+      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256) VALUES(?,?,?,?,?,?,?)",
       file.id,
       pageId,
       file.name,
       file.mime,
       file.size,
       user.id,
+      file.sha256 ?? null,
     );
     await audit(user.id, "file.upload", pageId, file.name);
     return pageId;

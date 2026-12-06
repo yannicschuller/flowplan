@@ -1,0 +1,318 @@
+// Reusing files of the media library and finding duplicates (#947): content
+// hashes on upload and for older files, the link that lets a page show a
+// file of another page (and nobody beyond its readers), duplicate groups,
+// merging with every kind of reference rewritten and the others in the
+// file trash, the upload that reuses an existing file, and the actions
+// "Als Eintrag in Datenbank" / "In Seite einfügen".
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as Y from "yjs";
+import type { Identity } from "../lib/types";
+
+const dir = mkdtempSync(join(tmpdir(), "flowplan-media-reuse-"));
+process.env.FLOWPLAN_DATA_DIR = dir;
+const { all, one, run, id } = await import("../lib/db");
+const { command, bootstrap } = await import("../lib/api");
+const { createWorkspace } = await import("../lib/seed");
+const { mediaLibrary } = await import("../lib/media-library");
+const { readableFile } = await import("../lib/file-access");
+const { hashPendingFiles, sha256File } = await import("../lib/file-hashes");
+const { duplicateGroups } = await import("../lib/file-duplicates");
+const { acceptUpload } = await import("../lib/upload-request");
+const { htmlState } = await import("../lib/document-server");
+const { pageUsesFile } = await import("../lib/file-usage");
+const { listFileTrash } = await import("../lib/file-trash");
+
+async function user(name: string): Promise<Identity> {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.test`);
+  return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false };
+}
+const owner = await user("Owner"),
+  editor = await user("Editor"),
+  viewer = await user("Viewer");
+const wid = await createWorkspace(owner.id, "Reuse");
+await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
+await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
+const team = (await bootstrap(owner, wid)).spaces[0].id;
+const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Privat", private: true })) as { id: string }).id;
+const page = async (title: string, spaceId = team, kind = "document", actor = owner) =>
+  ((await command(actor, { action: "page.create", workspaceId: wid, spaceId, title, kind })) as { id: string }).id;
+const uploads = join(dir, "uploads");
+mkdirSync(uploads, { recursive: true });
+const sha = (text: string) => createHash("sha256").update(text).digest("hex");
+// A stored file with the given bytes (hash left for the worker unless `hashed`).
+async function file(pageId: string, name: string, content: string, options: { mime?: string; hashed?: boolean; created?: string } = {}) {
+  const fid = id();
+  writeFileSync(join(uploads, fid), content);
+  await run(
+    "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256,created_at) VALUES(?,?,?,?,?,?,?,?)",
+    fid,
+    pageId,
+    name,
+    options.mime || "image/png",
+    Buffer.byteLength(content),
+    owner.id,
+    options.hashed ? sha(content) : null,
+    options.created || new Date().toISOString().replace("T", " ").slice(0, 19),
+  );
+  return fid;
+}
+const setHtml = async (pageId: string, html: string) =>
+  await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
+const docHtml = async (pageId: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", pageId))!.html;
+const readable = async (as: Identity, fid: string) =>
+  await readableFile(as, fid).then(
+    () => true,
+    () => false,
+  );
+const fields = (map: Record<string, string>) => ({ get: (k: string) => map[k], has: (k: string) => k in map });
+function incoming(content: string) {
+  const path = join(uploads, `incoming-${randomUUID()}`);
+  writeFileSync(path, content);
+  return { path, size: Buffer.byteLength(content), head: Buffer.from(content).subarray(0, 64) };
+}
+const upload = async (as: Identity, pageId: string, name: string, content: string, extra: Record<string, string> = {}) =>
+  (await acceptUpload(as, fields({ pageId, ...extra }), { name, type: "text/plain", ...incoming(content) })) as {
+    id: string;
+    url: string;
+    name: string;
+    reused?: boolean;
+  };
+
+test("uploads get their content hash; older files get theirs from the worker ('' when unreadable)", async () => {
+  const p = await page("Hashes");
+  const made = await upload(owner, p, "notiz.txt", "hash me");
+  assert.equal((await one<{ sha256: string }>("SELECT sha256 FROM files WHERE id=?", made.id))!.sha256, sha("hash me"));
+  const old = await file(p, "alt.png", "old bytes");
+  const gone = await file(p, "weg.png", "missing");
+  rmSync(join(uploads, gone));
+  while (await hashPendingFiles(50)) {}
+  assert.equal((await one<{ sha256: string }>("SELECT sha256 FROM files WHERE id=?", old))!.sha256, sha("old bytes"));
+  assert.equal((await one<{ sha256: string }>("SELECT sha256 FROM files WHERE id=?", gone))!.sha256, "");
+  assert.equal(await sha256File(join(uploads, old)), sha("old bytes"));
+});
+
+test("a library file used on another page is readable there only while that page shows it, never beyond its readers", async () => {
+  const secret = await page("Geheim", privateSpace);
+  const fid = await file(secret, "plan.png", "plan bytes");
+  const shared = await page("Team");
+  // The viewer cannot read the private page, so not the file.
+  assert.equal(await readable(viewer, fid), false);
+  // Writing the address by hand opens nothing: no link.
+  await setHtml(shared, `<p><img src="/api/files/${fid}"></p>`);
+  assert.equal(await readable(viewer, fid), false);
+  // Only someone who may read the file and edit the page can link it.
+  await assert.rejects(command(editor, { action: "media.use", fileId: fid, pageId: shared }), /Berechtigung|fehlt/);
+  await assert.rejects(command(viewer, { action: "media.use", fileId: fid, pageId: shared }));
+  const used = (await command(owner, { action: "media.use", fileId: fid, pageId: shared })) as { url: string };
+  assert.equal(used.url, `/api/files/${fid}`);
+  assert.equal(await readable(viewer, fid), true);
+  assert.equal(await readable(editor, fid), true);
+  // Removed from the page: the link opens nothing any more.
+  await setHtml(shared, "<p>nichts</p>");
+  assert.equal(await pageUsesFile(wid, shared, fid), false);
+  assert.equal(await readable(viewer, fid), false);
+  // Back on the page, and the page moved to the trash: gone again.
+  await setHtml(shared, `<p><img src="/api/files/${fid}"></p>`);
+  assert.equal(await readable(viewer, fid), true);
+  // A stranger page in a private space of the editor's does not open it to the viewer.
+  await command(owner, { action: "page.delete", pageId: shared });
+  assert.equal(await readable(viewer, fid), false);
+  // A file in the trash is not served through a link either.
+  const other = await page("Team 2");
+  await command(owner, { action: "media.use", fileId: fid, pageId: other });
+  await setHtml(other, `<p><img src="/api/files/${fid}"></p>`);
+  assert.equal(await readable(viewer, fid), true);
+  await command(owner, { action: "file.delete", fileIds: [fid] });
+  assert.equal(await readable(viewer, fid), false);
+  // Not into an encrypted page or another workspace.
+  const elsewhere = await createWorkspace(owner.id, "Anderswo");
+  const foreignSpace = (await bootstrap(owner, elsewhere)).spaces[0].id;
+  const foreign = ((await command(owner, { action: "page.create", workspaceId: elsewhere, spaceId: foreignSpace, title: "X" })) as { id: string }).id;
+  const visible = await file(other, "frei.png", "free");
+  await assert.rejects(command(owner, { action: "media.use", fileId: visible, pageId: foreign }), /404|fehlt/);
+});
+
+test("a cover may be a library image of another page (linked)", async () => {
+  const source = await page("Bilder");
+  const fid = await file(source, "cover.png", "cover bytes");
+  const target = await page("Mit Cover");
+  await assert.rejects(command(owner, { action: "page.update", pageId: target, patch: { cover: `/api/files/${fid}` } }));
+  await command(owner, { action: "media.use", fileId: fid, pageId: target });
+  await command(owner, { action: "page.update", pageId: target, patch: { cover: `/api/files/${fid}` } });
+  assert.equal((await one<{ cover: string }>("SELECT cover FROM pages WHERE id=?", target))!.cover, `/api/files/${fid}`);
+});
+
+test("the media picker lists only files the person may read", async () => {
+  const secret = await page("Privat 2", privateSpace);
+  const open = await page("Offen");
+  await file(secret, "privat-bild.png", "p");
+  await file(open, "offen-bild.png", "o");
+  const names = async (as: Identity) => (await mediaLibrary(as, wid, { kind: "image", query: "-bild" })).items.map((i) => i.name).sort();
+  assert.deepEqual(await names(viewer), ["offen-bild.png"]);
+  assert.deepEqual(await names(owner), ["offen-bild.png", "privat-bild.png"]);
+});
+
+test("duplicates: exact groups by hash, 'maybe the same' by name and size, the hint counts them", async () => {
+  const p = await page("Dubletten");
+  const a = await file(p, "foto.jpg", "same bytes!", { created: "2026-01-01 10:00:00" });
+  const b = await file(p, "foto (1).jpg", "same bytes!", { created: "2026-02-01 10:00:00" });
+  const c = await file(p, "foto.jpg", "diff bytes!", { created: "2026-03-01 10:00:00" });
+  const groups = await duplicateGroups(owner, wid, { query: "foto" });
+  assert.equal(groups.exact.length, 1);
+  assert.deepEqual(groups.exact[0].files.map((f) => f.id), [a, b]);
+  assert.equal(groups.exact[0].canMerge, true);
+  assert.equal(groups.duplicates, 1);
+  assert.equal(groups.maybe.length, 1);
+  assert.deepEqual(groups.maybe[0].files.map((f) => f.id).sort(), [a, c].sort());
+  assert.equal((await mediaLibrary(owner, wid, { query: "foto" })).duplicates, 2);
+  // The viewer may not merge: they cannot edit the page.
+  const asViewer = await duplicateGroups(viewer, wid, { query: "foto" });
+  assert.equal(asViewer.exact[0].canMerge, false);
+  assert.deepEqual(asViewer.exact[0].blockers, [{ pageId: p, title: "Dubletten", reason: "read-only" }]);
+});
+
+test("merging rewrites every reference to the kept file, links it, and trashes the others (restorable)", async () => {
+  const home = await page("Quelle");
+  const keep = await file(home, "logo.png", "LOGO", { hashed: true, created: "2025-01-01 00:00:00" });
+  const dupe = await file(home, "logo.png", "LOGO", { hashed: true, created: "2025-06-01 00:00:00" });
+  const url = `/api/files/${dupe}`;
+  // A document in a private space of the owner, which the editor cannot read.
+  const doc = await page("Dokument", privateSpace);
+  await setHtml(doc, `<p>Bild:</p><p><img src="${url}"></p>`);
+  await run("UPDATE pages SET cover=? WHERE id=?", url, doc);
+  await run("INSERT INTO comments(id,page_id,author_id,body,rich_body) VALUES(?,?,?,?,?)", id(), doc, owner.id, "x", JSON.stringify({ src: url }));
+  // A database: Files property, record document, record cover.
+  const db = await page("Datenbank", team, "database");
+  const row = ((await command(owner, { action: "row.create", pageId: db, cells: { title: "Eintrag", files: [url] } })) as { id: string }).id;
+  await run("UPDATE rows SET cover=? WHERE id=?", url, row);
+  const rowHtml = `<p><img src="${url}"></p>`;
+  await run("INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?)", row, htmlState(rowHtml), rowHtml, "g1");
+  // A whiteboard with the image as an item and in a link card.
+  const board = await page("Board", team, "whiteboard");
+  const ydoc = new Y.Doc();
+  const item = new Y.Map<unknown>();
+  ydoc.getMap("items").set("i1", item);
+  item.set("type", "image");
+  item.set("src", url);
+  item.set("preview", { picture: url });
+  await run(
+    "INSERT INTO whiteboards(page_id,state,generation) VALUES(?,?,?) ON CONFLICT(page_id) DO UPDATE SET state=excluded.state",
+    board,
+    Y.encodeStateAsUpdate(ydoc),
+    "g",
+  );
+  // A dashboard and the workspace's default start page.
+  const dash = await page("Cockpit", team, "dashboard");
+  await run(
+    "INSERT INTO dashboards(page_id,tiles) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET tiles=excluded.tiles",
+    dash,
+    JSON.stringify([{ image: url }]),
+  );
+  await run(
+    "INSERT INTO home_defaults(workspace_id,layout,updated_at) VALUES(?,?,?) ON CONFLICT(workspace_id) DO UPDATE SET layout=excluded.layout",
+    wid,
+    JSON.stringify({ banner: url }),
+    Date.now(),
+  );
+
+  // The editor may not edit the private document (nor change the
+  // workspace's settings): the merge is refused and nothing changes.
+  const groups = await duplicateGroups(editor, wid, { query: "logo" });
+  assert.equal(groups.exact.length, 1);
+  assert.equal(groups.exact[0].canMerge, false);
+  assert.ok(groups.exact[0].blockers!.some((b) => b.reason === "unreadable" && !b.pageId && !b.title));
+  assert.ok(groups.exact[0].blockers!.some((b) => b.reason === "workspace"));
+  await assert.rejects(command(editor, { action: "files.merge", fileIds: [keep, dupe], keepId: keep }), /403|bearbeiten/);
+  assert.ok((await docHtml(doc)).includes(dupe));
+
+  const result = (await command(owner, { action: "files.merge", fileIds: [keep, dupe], keepId: keep })) as { merged: number; pages: number };
+  assert.equal(result.merged, 1);
+  const none = (text: string | null | undefined, where: string) => {
+    assert.ok(!String(text).includes(dupe), `${where} still refers to the duplicate`);
+    assert.ok(String(text).includes(keep), `${where} does not refer to the kept file`);
+  };
+  none(await docHtml(doc), "document");
+  const state = new Y.Doc();
+  Y.applyUpdate(state, (await one<{ state: Uint8Array }>("SELECT state FROM documents WHERE page_id=?", doc))!.state);
+  none(Buffer.from(Y.encodeStateAsUpdate(state)).toString("latin1"), "document state");
+  none((await one<{ cover: string }>("SELECT cover FROM pages WHERE id=?", doc))!.cover, "page cover");
+  none((await one<{ rich_body: string }>("SELECT rich_body FROM comments WHERE page_id=?", doc))!.rich_body, "comment");
+  const stored = (await one<{ cells: string; cover: string }>("SELECT cells,cover FROM rows WHERE id=?", row))!;
+  none(stored.cells, "Files property");
+  none(stored.cover, "record cover");
+  none((await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", row))!.html, "record document");
+  const boardDoc = new Y.Doc();
+  Y.applyUpdate(boardDoc, (await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", board))!.state);
+  const boardItem = (boardDoc.getMap("items").get("i1") as Y.Map<unknown>).toJSON();
+  none(JSON.stringify(boardItem), "whiteboard");
+  none((await one<{ tiles: string }>("SELECT tiles FROM dashboards WHERE page_id=?", dash))!.tiles, "dashboard");
+  none((await one<{ layout: string }>("SELECT layout FROM home_defaults WHERE workspace_id=?", wid))!.layout, "start page");
+  // The duplicate is in the file trash; the kept file is linked where the duplicate was used.
+  assert.ok((await one<{ deleted_at: string | null }>("SELECT deleted_at FROM files WHERE id=?", dupe))!.deleted_at);
+  assert.ok((await listFileTrash(owner, wid)).some((f) => f.id === dupe));
+  const links = (await all<{ page_id: string }>("SELECT page_id FROM file_links WHERE file_id=?", keep)).map((l) => l.page_id).sort();
+  assert.deepEqual(links, [board, dash, db, doc].sort());
+  // Readers of the team pages see the kept file there; the private
+  // document does not open it to anyone else.
+  assert.equal(await readable(viewer, keep), true);
+  // Undo: the duplicate comes back from the trash unchanged.
+  await command(owner, { action: "file.restore", fileId: dupe });
+  assert.equal(await readable(owner, dupe), true);
+  assert.equal(await readable(owner, keep), true);
+  // Files that are not the same are never merged.
+  const other = await file(home, "logo.png", "OTHER", { hashed: true });
+  await assert.rejects(command(owner, { action: "files.merge", fileIds: [keep, other], keepId: keep }), /409|nicht gleich/);
+});
+
+test("an upload equal to a readable file of the workspace reuses it; otherwise a copy is stored", async () => {
+  const first = await page("Erste");
+  const second = await page("Zweite");
+  const made = await upload(owner, first, "bericht.txt", "same report");
+  const again = await upload(owner, second, "bericht.txt", "same report");
+  assert.equal(again.id, made.id);
+  assert.equal(again.reused, true);
+  assert.equal((await all("SELECT id FROM files WHERE sha256=?", sha("same report"))).length, 1);
+  assert.ok(await one("SELECT 1 FROM file_links WHERE file_id=? AND page_id=?", made.id, second));
+  // Another name, or a comment's attachment: a copy as before.
+  const renamed = await upload(owner, second, "anders.txt", "same report");
+  assert.notEqual(renamed.id, made.id);
+  const attached = await upload(owner, second, "bericht.txt", "same report", { purpose: "comment" });
+  assert.notEqual(attached.id, made.id);
+  // A file the uploader cannot read is never reused (nor revealed).
+  const secret = await page("Geheimbericht", privateSpace);
+  const hidden = await upload(owner, secret, "geheim.txt", "secret report");
+  const editorPage = await page("Editor-Seite", team, "document", editor);
+  const copy = await upload(editor, editorPage, "geheim.txt", "secret report");
+  assert.notEqual(copy.id, hidden.id);
+  assert.equal(copy.reused, undefined);
+});
+
+test("media.toRecord and media.toPage use the existing file", async () => {
+  const source = await page("Quelle 2");
+  const fid = await file(source, "Rechnung Mai.pdf", "%PDF-1.4 rechnung", { mime: "application/pdf" });
+  const db = await page("Belege", team, "database");
+  const made = (await command(owner, { action: "media.toRecord", fileId: fid, pageId: db, createFileField: true })) as {
+    id: string;
+    record: { rowId: string; fileField: string };
+  };
+  assert.equal(made.id, fid);
+  const cells = JSON.parse((await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", made.record.rowId))!.cells);
+  assert.deepEqual(cells[made.record.fileField], [`/api/files/${fid}`]);
+  assert.equal(Object.values(cells).includes("Rechnung Mai"), true);
+  assert.equal((await all("SELECT id FROM files WHERE name='Rechnung Mai.pdf'")).length, 1);
+
+  const target = await page("Ziel");
+  await setHtml(target, "<p>Erster Absatz</p>");
+  await command(owner, { action: "media.toPage", fileId: fid, pageId: target });
+  const html = await docHtml(target);
+  assert.ok(html.indexOf("Erster Absatz") < html.indexOf(`/api/files/${fid}`), html);
+  assert.equal(await pageUsesFile(wid, target, fid), true);
+  // Not into a page the person may only read.
+  await assert.rejects(command(viewer, { action: "media.toPage", fileId: fid, pageId: target }));
+});

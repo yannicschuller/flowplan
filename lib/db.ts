@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 165;
+export const SCHEMA_VERSION = 166;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1790,6 +1790,10 @@ function migrate(d: DatabaseSync) {
   // Schema 165 – sorting the capture inbox (#940, lib/inbox-sort.ts): the
   // person's rules and the history of where they moved inbox items.
   migrateInboxSort(d);
+  // Schema 166 – reusing files of the media library and finding duplicates
+  // (#947, lib/file-links.ts, lib/file-hashes.ts): files.sha256 and
+  // file_links.
+  migrateFileReuse(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1952,6 +1956,21 @@ export function migrateInboxSort(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS inbox_sort_rules(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,rules TEXT NOT NULL DEFAULT '[]',PRIMARY KEY(user_id,workspace_id));
     CREATE TABLE IF NOT EXISTS inbox_sort_history(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,target TEXT NOT NULL,words TEXT NOT NULL,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS inbox_sort_history_user ON inbox_sort_history(user_id,workspace_id,at);`);
+}
+// Schema 166 (#947): files.sha256 – the SHA-256 of the stored bytes (hex;
+// '' when the upload could not be read), set on upload and filled in for
+// older files by the hash worker (lib/file-hashes.ts); duplicates are
+// files with the same hash. file_links – a file of one page used on
+// another page from the media library (or reused on upload, or kept by a
+// merge): whoever may read that page may read the file while the page
+// shows it (lib/file-links.ts). An older version ignores both: files of
+// other pages show as missing there, hence the number.
+export function migrateFileReuse(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "sha256"))
+    d.exec("ALTER TABLE files ADD COLUMN sha256 TEXT");
+  d.exec(`CREATE INDEX IF NOT EXISTS files_sha256 ON files(sha256) WHERE sha256 IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS file_links(file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(file_id,page_id));
+    CREATE INDEX IF NOT EXISTS file_links_page ON file_links(page_id);`);
 }
 function migrateTranscriptionUsage(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS transcription_usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL DEFAULT 0,requests INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,month));

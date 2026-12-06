@@ -1,6 +1,13 @@
 {
   "features": [
     {
+      "de": "Aus der Mediathek: Bilder und Dateien, die schon da sind, fügst du mit /mediathek, im Cover-Dialog oder per @ in jede Seite ein, ohne Kopie. In der Mediathek wird eine Datei zum Eintrag einer Datenbank oder kommt ans Ende einer Seite.",
+      "en": "From the media library: insert images and files that are already there with /media, in the cover dialog or by @ into any page, without a copy. In the media library a file becomes a record of a database or goes at the end of a page.",
+      "issues": [
+        947
+      ]
+    },
+    {
       "de": "Eingang sortieren: In deinem Eingang zum Erfassen zeigt „Sortieren“ einen Eintrag nach dem anderen mit Zielvorschlag – nach deinen Regeln, wie zuletzt oder per KI, die auch Titel und Text aufräumt. Übernehmen, Ziel ändern, überspringen oder löschen, auch per Tastatur.",
       "en": "Sort the inbox: in your capture inbox, “Sort” shows one item at a time with a suggested destination – from your rules, like last time or by AI, which can also tidy up title and text. Accept, change the destination, skip or delete, also by keyboard.",
       "issues": [
@@ -9,6 +16,13 @@
     }
   ],
   "improvements": [
+    {
+      "de": "Duplikate in der Mediathek: Ein Hinweis zeigt doppelte Dateien, getrennt nach gleichem Inhalt und vielleicht gleich. Zusammenführen behält eine Datei, ändert alle Stellen und legt die anderen in den Papierkorb. Gleiche Dateien werden beim Hochladen nicht zweimal gespeichert.",
+      "en": "Duplicates in the media library: a hint shows files that are there twice, split into identical content and maybe the same. Merge keeps one file, updates every place and moves the others to the trash. The same file uploaded again is not stored twice.",
+      "issues": [
+        947
+      ]
+    },
     {
       "de": "Feed-Ansicht: Kompakt zeigt den Inhalt eines Eintrags formatiert wie Vollständig – Codeblöcke mit Zeilen und Kopieren-Knopf, Tabellen und Listen –, auf eine feste Höhe gekürzt und unten ausgeblendet. „Vollständigen Inhalt anzeigen“ klappt ihn auf.",
       "en": "Feed view: Compact shows a record's content formatted like Full – code blocks with their lines and copy button, tables and lists – cut to a fixed height with a fade. “Show full content” expands it.",

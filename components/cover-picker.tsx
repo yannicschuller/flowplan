@@ -12,6 +12,8 @@ import { isPlainView, PLAIN_VIEW, rotateView, splitViewSource, viewSource, type 
 const ImageCropDialog = dynamic(() => import("./image-crop").then((m) => m.ImageCropDialog), { ssr: false });
 // "Bildbibliothek" (#831), loaded when its tab opens.
 const CoverLibrary = dynamic(() => import("./cover-library").then((m) => m.CoverLibrary), { ssr: false });
+// "Mediathek" (#947): images of other pages, loaded when its tab opens.
+const MediaPickerList = dynamic(() => import("./media-picker").then((m) => m.MediaPickerList), { ssr: false });
 import { Modal, needsConnection } from "./ui";
 import {
   imageAccept,
@@ -121,7 +123,8 @@ export function CoverPicker({
     [drawing, setDrawing] = useState<{ ink: InkDoc | null } | null>(null),
     // "Eigene Bilder" or "Bildbibliothek" (#831), the latter only when the
     // instance has it.
-    [tab, setTab] = useState<"own" | "library">("own"),
+    // "Mediathek": an image of any page this person reads (#947).
+    [tab, setTab] = useState<"own" | "media" | "library">("own"),
     [library, setLibrary] = useState(false);
   useEffect(() => {
     let live = true;
@@ -318,36 +321,52 @@ export function CoverPicker({
           }}
         />
       )}
-      {library && (
-        <div className="cover-tabs" role="tablist" aria-label={t("Quelle des Covers", "Cover source")}>
-          {(
-            [
-              ["own", t("Farben & eigene Bilder", "Colours & own images")],
-              ["library", t("Bildbibliothek", "Image library")],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              id={`${uploadId}-tab-${value}`}
-              aria-selected={tab === value}
-              aria-controls={`${uploadId}-panel`}
-              className={tab === value ? "cover-tab active" : "cover-tab"}
-              onClick={() => setTab(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="cover-tabs" role="tablist" aria-label={t("Quelle des Covers", "Cover source")}>
+        {(
+          [
+            ["own", t("Farben & eigene Bilder", "Colours & own images")],
+            ["media", t("Mediathek", "Media library")],
+            ...(library ? ([["library", t("Bildbibliothek", "Image library")]] as const) : []),
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            id={`${uploadId}-tab-${value}`}
+            aria-selected={tab === value}
+            aria-controls={`${uploadId}-panel`}
+            className={tab === value ? "cover-tab active" : "cover-tab"}
+            onClick={() => setTab(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <fieldset
         disabled={busy}
         className="cover-controls"
         id={`${uploadId}-panel`}
-        {...(library ? { role: "tabpanel", "aria-labelledby": `${uploadId}-tab-${tab}` } : {})}
+        role="tabpanel"
+        aria-labelledby={`${uploadId}-tab-${tab}`}
       >
-        {library && tab === "library" ? (
+        {tab === "media" ? (
+          <MediaPickerList
+            workspaceId={page.workspace_id}
+            pageId={page.id}
+            filters={["images"]}
+            onBusy={setBusy}
+            onPick={(result) => {
+              // The image stays one file of its page, linked to this one
+              // (media.use), so it may be the cover here.
+              setUploads((prior) => (prior.some((u) => u.id === result.id) ? prior : [...prior, { id: result.id, url: result.url, name: result.name }]));
+              setCover(result.url);
+              setPosition(50);
+              setError("");
+              setTab("own");
+            }}
+          />
+        ) : library && tab === "library" ? (
           <CoverLibrary
             pageId={page.id}
             rowId={rowId}

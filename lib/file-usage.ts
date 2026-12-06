@@ -48,12 +48,16 @@ const STATE_SOURCES = [
 // Every use of one of `wanted` in the workspace's content: the file id and
 // the page it is used on (null: the workspace's own settings). `enough`
 // ends the scan early. One pass over the workspace, however many files.
+// With `pageId` only the uses on that page (lib/file-links.ts).
 async function scanUses(
   workspaceId: string,
   wanted: Set<string>,
   use: (fileId: string, pageId: string | null) => void,
   enough: () => boolean,
+  pageId?: string,
 ) {
+  const scoped = (sql: string) => (pageId ? `SELECT * FROM (${sql}) x WHERE x.p=?` : sql);
+  const params = pageId ? [workspaceId, pageId] : [workspaceId];
   const scan = (text: string | null | undefined, pageId: string | null) => {
     if (!text) return;
     for (const match of text.matchAll(UUID)) {
@@ -63,9 +67,10 @@ async function scanUses(
   };
   for (const sql of TEXT_SOURCES) {
     if (enough()) return;
+    if (pageId && sql.startsWith("SELECT NULL p")) continue;
     let rows: { p: string | null; t: string | null }[] = [];
     try {
-      rows = await all<{ p: string | null; t: string | null }>(sql, workspaceId);
+      rows = await all<{ p: string | null; t: string | null }>(scoped(sql), ...params);
     } catch {
       // A table of an optional feature that is missing: nothing to read.
       continue;
@@ -76,7 +81,7 @@ async function scanUses(
     if (enough()) return;
     let rows: { p: string | null; s: Uint8Array | null }[] = [];
     try {
-      rows = await all<{ p: string | null; s: Uint8Array | null }>(sql, workspaceId);
+      rows = await all<{ p: string | null; s: Uint8Array | null }>(scoped(sql), ...params);
     } catch {
       continue;
     }
@@ -123,4 +128,31 @@ export async function fileHeirs(workspaceId: string, candidates: Iterable<string
     heirs.set(given.get(fid)!, sorted.find((p) => !trashed.has(p)) || sorted[0]);
   }
   return heirs;
+}
+
+// Whether the page's current content refers to the file (any form, as
+// above). One pass over that page only.
+export async function pageUsesFile(workspaceId: string, pageId: string, fileId: string): Promise<boolean> {
+  let found = false;
+  await scanUses(workspaceId, new Set([fileId.toLowerCase()]), () => (found = true), () => found, pageId);
+  return found;
+}
+
+// Every page that uses one of the files (null: the workspace's own
+// settings), by lower-case file id. For merging duplicates (#947).
+export async function fileUses(workspaceId: string, candidates: Iterable<string>): Promise<Map<string, Set<string | null>>> {
+  const wanted = new Set([...candidates].map((c) => c.toLowerCase()));
+  const uses = new Map<string, Set<string | null>>();
+  if (!wanted.size) return uses;
+  await scanUses(
+    workspaceId,
+    wanted,
+    (fid, pageId) => {
+      const set = uses.get(fid) || new Set<string | null>();
+      set.add(pageId);
+      uses.set(fid, set);
+    },
+    () => false,
+  );
+  return uses;
 }

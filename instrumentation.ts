@@ -110,6 +110,9 @@ export async function register() {
     startSearchWorker();
     const { startFileTextWorker } = await import("./lib/file-text");
     startFileTextWorker();
+    // Content hashes of older uploads (#947, lib/file-hashes.ts).
+    const { startFileHashWorker } = await import("./lib/file-hashes");
+    startFileHashWorker();
     const { startRetentionWorker } = await import("./lib/version-history");
     await startRetentionWorker();
     const { startMailWorker } = await import("./lib/mail");

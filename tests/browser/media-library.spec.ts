@@ -169,7 +169,7 @@ test("a file's menu opens it, its page, makes a database of a spreadsheet (#796)
     return menu;
   };
   let menu = await openMenu();
-  await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", `Seite „Tabellenablage ${tag}“ öffnen`, "Als Datenbank", "In den Papierkorb"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Öffnen", `Seite „Tabellenablage ${tag}“ öffnen`, "Als Datenbank", "Als Eintrag in Datenbank …", "In Seite einfügen …", "In den Papierkorb"]);
   // The press did not also open the file.
   await expect(page.locator(".sheet-viewer")).toHaveCount(0);
   await page.screenshot({ path: `test-results/media-library-verification/menu-${testInfo.project.name}.png` });

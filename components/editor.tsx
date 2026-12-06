@@ -22,6 +22,8 @@ const ImageAnnotator = dynamic(() => import("./image-annotator").then((m) => m.I
 const OcclusionEditor = dynamic(() => import("./study/occlusion-editor").then((m) => m.OcclusionEditor), { ssr: false });
 // "In Tabelle umwandeln" of a spreadsheet card (#790): its dialog and the embed.
 const SheetToTable = dynamic(() => import("./sheet-to-table"), { ssr: false });
+// "Aus der Mediathek" (#947): loaded when opened.
+const MediaPickerDialog = dynamic(() => import("./media-picker"), { ssr: false });
 import { FunctionPlotView } from "./function-plot-view";
 import { FlowDiagramView, openNextFlowDiagram } from "./flow-diagram-view";
 import { MetricView } from "./metric-view";
@@ -531,6 +533,8 @@ export default function DocumentEditor({
     // The note being written: an existing one (pos) or a new one at `at`.
     [footnote, setFootnote] = useState<{ pos: number | null; note: string; at: number; original: string } | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
+  // "Aus der Mediathek" (#947, components/media-picker.tsx).
+  const [mediaPicker, setMediaPicker] = useState(false);
   // The table of contents: beside the text, or a popover where the text
   // column is too narrow for both (components/document-outline.tsx).
   // Open text comments in the margin beside the text (#387): the table of
@@ -2472,6 +2476,15 @@ export default function DocumentEditor({
       run: () => uploadRef.current?.click(),
     },
     {
+      id: "media-library",
+      group: "media",
+      name: t("Aus der Mediathek", "From the media library"),
+      keywords: ["mediathek", "medien", "media", "library", "bild", "image", "datei", "file", "vorhanden", "existing"],
+      description: t("Ein Bild oder eine Datei, die schon da ist", "An image or file that's already there"),
+      icon: ImageIcon,
+      run: () => setMediaPicker(true),
+    },
+    {
       id: "mermaid",
       group: "media",
       name: t("Mermaid-Diagramm", "Mermaid diagram"),
@@ -3265,6 +3278,23 @@ export default function DocumentEditor({
   // as a mention.
   const pickReference = (choice: MentionChoice) => {
     if (choice.kind === "day") return void insertDayLink(choice.date);
+    // A file of the media library (#947): linked to this page (media.use),
+    // then its name as a link to the file.
+    if (choice.kind === "file") {
+      const chosen = choice.file;
+      setReferences(false);
+      setReferenceQuery("");
+      void api<{ url: string; name: string }>("/api/command", { action: "media.use", fileId: chosen.id, pageId })
+        .then((file) =>
+          editor
+            ?.chain()
+            .focus()
+            .insertContent([{ type: "text", text: file.name, marks: [{ type: "link", attrs: { href: file.url } }] }, { type: "text", text: " " }])
+            .run(),
+        )
+        .catch((e) => onError(serverMessage((e as Error).message) || t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted.")));
+      return;
+    }
     const chain = editor?.chain().focus();
     if (choice.kind === "page") chain?.insertContent(pageChipContent(`/#page=${choice.page.id}`, choice.title));
     else if (choice.kind === "record")
@@ -4058,6 +4088,20 @@ export default function DocumentEditor({
         onMargin={setCommentMargin}
       />
       )}
+      {mediaPicker && (
+        <MediaPickerDialog
+          open
+          workspaceId={workspaceId}
+          pageId={pageId}
+          onClose={() => setMediaPicker(false)}
+          onUpload={() => uploadRef.current?.click()}
+          onPick={(file) => {
+            setMediaPicker(false);
+            // The same block as an upload of the file (lib/file-blocks.ts).
+            editor?.chain().focus().insertContent(fileBlock({ url: file.url, name: file.name, type: file.mime }) as JSONContent).run();
+          }}
+        />
+      )}
       <input
         ref={uploadRef}
         type="file"
@@ -4488,6 +4532,7 @@ export default function DocumentEditor({
         workspaceId={pages.find((p) => p.id === pageId)?.workspace_id}
         excludePageId={pageId}
         excludeRowId={rowId}
+        files
         extra={{
           items: referenceBlockItems,
           render: (option) => <BlockReferences hits={referenceBlocks} labelId={`${blocksLabelId}-blocks`} option={option} />,
