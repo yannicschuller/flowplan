@@ -388,7 +388,12 @@ async function validatedCells(
         ).exec(url);
         if (shared) {
           const file = await publicFile(share.token, shared[1]);
-          if (file.page_id !== share.pageId)
+          // The database's own files and those linked to it (#947,
+          // lib/file-links.ts), e.g. a reused upload.
+          if (
+            file.page_id !== share.pageId &&
+            !(await one("SELECT 1 FROM file_links WHERE file_id=? AND page_id=?", file.id, share.pageId))
+          )
             throw new HttpError(400, "Datei gehört nicht zu dieser Datenbank.");
           list.push(`/api/files/${shared[1]}`);
         } else if (

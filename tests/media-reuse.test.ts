@@ -175,6 +175,15 @@ test("duplicates: exact groups by hash, 'maybe the same' by name and size, the h
   const asViewer = await duplicateGroups(viewer, wid, { query: "foto" });
   assert.equal(asViewer.exact[0].canMerge, false);
   assert.deepEqual(asViewer.exact[0].blockers, [{ pageId: p, title: "Dubletten", reason: "read-only" }]);
+  // Uploaded in the same second: the one uploaded first is first (the
+  // default to keep), whatever their random ids – a dozen times over.
+  for (let i = 0; i < 12; i++) {
+    const q = await page(`Gleichzeitig ${i}`);
+    const first = await file(q, `same-${i}-a.png`, `same second ${i}`, { created: "2026-04-01 10:00:00" });
+    const second = await file(q, `same-${i}-b.png`, `same second ${i}`, { created: "2026-04-01 10:00:00" });
+    const same = await duplicateGroups(owner, wid, { query: `same-${i}-` });
+    assert.deepEqual(same.exact[0].files.map((f) => f.id), [first, second]);
+  }
 });
 
 test("merging rewrites every reference to the kept file, links it, and trashes the others (restorable)", async () => {
@@ -284,6 +293,11 @@ test("an upload equal to a readable file of the workspace reuses it; otherwise a
   assert.notEqual(renamed.id, made.id);
   const attached = await upload(owner, second, "bericht.txt", "same report", { purpose: "comment" });
   assert.notEqual(attached.id, made.id);
+  // A PDF: a copy to write on – its annotations belong to the file.
+  const form = await upload(owner, first, "Formular.pdf", "%PDF-1.4 blank form");
+  const formAgain = await upload(owner, second, "Formular.pdf", "%PDF-1.4 blank form");
+  assert.notEqual(formAgain.id, form.id);
+  assert.equal(formAgain.reused, undefined);
   // A file the uploader cannot read is never reused (nor revealed).
   const secret = await page("Geheimbericht", privateSpace);
   const hidden = await upload(owner, secret, "geheim.txt", "secret report");
@@ -315,4 +329,40 @@ test("media.toRecord and media.toPage use the existing file", async () => {
   assert.equal(await pageUsesFile(wid, target, fid), true);
   // Not into a page the person may only read.
   await assert.rejects(command(viewer, { action: "media.toPage", fileId: fid, pageId: target }));
+});
+
+test("a reused file shows on links and publications of the page that shows it, and nowhere else", async () => {
+  const { publicFile } = await import("../lib/publication");
+  const notFound = (token: string, fid: string) => assert.rejects(publicFile(token, fid), /nicht veröffentlicht/);
+  // The image belongs to an unshared page; an upload of the same bytes on a
+  // published page reuses it.
+  const home = await page("Bildquelle intern");
+  const own = await upload(owner, home, "karte.png", "map bytes");
+  const shown = await page("Veröffentlicht");
+  const again = await upload(owner, shown, "karte.png", "map bytes");
+  assert.equal(again.id, own.id);
+  await command(owner, { action: "page.publish", pageId: shown, enabled: true });
+  const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", shown))!.public_token;
+  // Not yet in the published page: not served.
+  await notFound(token, own.id);
+  await setHtml(shown, `<p><img src="${own.url}"></p>`);
+  assert.equal((await publicFile(token, own.id)).shown_on, shown);
+  // A share link of the page: the same.
+  const share = (await command(owner, { action: "share.create", pageId: shown, role: "viewer", name: "Link" })) as { token: string };
+  assert.equal((await publicFile(share.token, own.id)).id, own.id);
+  // Copying the publication copies the image into the copied page.
+  const copy = (await command(owner, { action: "publication.copy", token, workspaceId: wid, spaceId: team })) as { id: string };
+  const copyHtml = await docHtml(copy.id);
+  const copied = /\/api\/files\/([\w-]+)/.exec(copyHtml)?.[1];
+  assert.ok(copied && copied !== own.id, copyHtml);
+  assert.equal((await one<{ page_id: string }>("SELECT page_id FROM files WHERE id=?", copied))!.page_id, copy.id);
+  // Gone from the page: not served any more. A hand-written address on a
+  // page without a link serves nothing either.
+  await setHtml(shown, "<p>Kein Bild</p>");
+  await notFound(token, own.id);
+  const other = await page("Fremd");
+  await setHtml(other, `<p><img src="${own.url}"></p>`);
+  await command(owner, { action: "page.publish", pageId: other, enabled: true });
+  const otherToken = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", other))!.public_token;
+  await notFound(otherToken, own.id);
 });

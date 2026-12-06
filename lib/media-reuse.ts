@@ -20,11 +20,11 @@ const uuid = z.string().uuid();
 // media.toRecord: a record of the database with the file in its Files
 // property (chosen, the only one, or a new one with createFileField).
 export async function mediaToRecord(user: Identity, input: Record<string, unknown>) {
-  const target = await linkTarget(user, String(input.pageId ?? ""));
+  const target = await linkTarget(user, input.pageId);
   if (target.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
   const choice = fileFieldChoiceSchema.parse({ fileField: input.fileField ?? null, createFileField: input.createFileField === true });
   return await transaction(async () => {
-    const file = await linkReadableFile(user, String(input.fileId ?? ""), target);
+    const file = await linkReadableFile(user, input.fileId, target);
     const made = await createFileRecord(user, target, { id: file.id, name: file.name }, choice);
     return { ...fileAnswer(file), record: { pageId: target.id, rowId: made.rowId, fileField: made.fileField } };
   }, user);
@@ -33,13 +33,13 @@ export async function mediaToRecord(user: Identity, input: Record<string, unknow
 // media.toPage: the file's block appended to a page's document, or to a
 // record's (rowId).
 export async function mediaToPage(user: Identity, input: Record<string, unknown>) {
-  const target = await linkTarget(user, String(input.pageId ?? ""));
+  const target = await linkTarget(user, input.pageId);
   const rowId = input.rowId ? uuid.parse(input.rowId) : null;
   if (rowId) await requireRow(user, target.id, rowId, true);
   else if (target.kind !== "document") throw new HttpError(400, "In diese Seite lassen sich keine Blöcke einfügen.");
   let publish: (() => void) | null = null;
   const answer = await transaction(async () => {
-    const file = await linkReadableFile(user, String(input.fileId ?? ""), target);
+    const file = await linkReadableFile(user, input.fileId, target);
     const answer = fileAnswer(file);
     const block = fileBlock({ url: answer.url, name: answer.name, type: answer.mime });
     const change = await rewriteDocument(target.id, rowId, user.id, (doc) => {

@@ -56,7 +56,7 @@ async function hashSome(workspaceId: string, budgetMs: number) {
 }
 
 const time = (item: MediaItem) => item.created_at || "";
-const byAge = (a: MediaItem, b: MediaItem) => time(a).localeCompare(time(b)) || a.id.localeCompare(b.id);
+const byAge = (a: MediaItem, b: MediaItem) => time(a).localeCompare(time(b));
 
 // Exact duplicates and those that may be the same, among the files this
 // person sees in the media library (same type and name filter), with
@@ -82,7 +82,10 @@ export async function duplicateGroups(
     ([, list]) => list.length > 1 && !(list[0].sha256 && list.every((e) => e.sha256 === list[0].sha256)),
   );
   const strip = (list: typeof entries): MediaItem[] =>
-    list.map(({ page: _page, sha256: _sha, encrypted: _enc, ...item }) => item).sort(byAge);
+    // mediaEntries lists newest first (created_at, then the upload order
+    // for files of the same second): reversed and sorted stably, the
+    // oldest is first – not whichever random id sorts first.
+    list.map(({ page: _page, sha256: _sha, encrypted: _enc, ...item }) => item).reverse().sort(byAge);
   const uses = await fileUses(
     workspaceId,
     exactGroups.flatMap(([, list]) => list.map((e) => e.id)),

@@ -310,13 +310,15 @@ export async function publicPage(token: string, pageId?: string) {
     return { ...tree, page, role: "commenter" as const };
   return { ...tree, page };
 }
+// A file a link serves, with the page of the link it is shown on
+// (`shown_on`: its own page, or one it is linked to, lib/file-links.ts).
 export async function publicFile(token: string, fileId: string) {
   // A shared record serves only the files it uses (lib/record-share.ts).
   const record = await recordScope(token);
   let pages: Page[];
   if (record) {
     try {
-      return await recordFile(record, fileId);
+      return { ...(await recordFile(record, fileId)), shown_on: record.page.id };
     } catch (error) {
       // Or one of the included sub-pages uses it (#231), as on a page link.
       pages = await recordSharePages(record);
@@ -328,25 +330,39 @@ export async function publicFile(token: string, fileId: string) {
     fileId,
   );
   // Files in the trash (lib/file-trash.ts) are not served.
-  if (!file || !pages.some((p) => p.id === file.page_id))
-    throw new HttpError(404, "Datei nicht veröffentlicht.");
+  if (!file) throw new HttpError(404, "Datei nicht veröffentlicht.");
   // Fresh guest uploads are readable through the link that uploaded them.
   if (
-    await one(
+    pages.some((p) => p.id === file.page_id) &&
+    (await one(
       "SELECT 1 FROM share_uploads WHERE file_id=? AND token=?",
       fileId,
       token,
-    )
+    ))
   )
-    return file;
+    return { ...file, shown_on: file.page_id };
+  // Through its own page, or through a page of the link that uses it from
+  // the media library or by an upload that reused it (#947,
+  // lib/file-links.ts) – the same rule for both: that page shows it.
+  const linked = await all<{ page_id: string }>("SELECT page_id FROM file_links WHERE file_id=? ORDER BY page_id LIMIT 200", fileId);
+  for (const pageId of [file.page_id, ...linked.map((l) => l.page_id)]) {
+    const page = pages.find((p) => p.id === pageId);
+    if (page && (await pageShowsFile(page, fileId))) return { ...file, shown_on: page.id };
+  }
+  throw new HttpError(404, "Datei nicht veröffentlicht.");
+}
+// Whether a page of a link shows the file: its document and its public
+// records (documents, files, icons, covers), its cover and icon, a
+// whiteboard's items, a notebook's pages and handwriting.
+async function pageShowsFile(page: Page, fileId: string) {
   const html =
     String(
-      (await one("SELECT html FROM documents WHERE page_id=?", file.page_id))?.html ||
+      (await one("SELECT html FROM documents WHERE page_id=?", page.id))?.html ||
         "",
     ) +
     (await all<{ html: string }>(
       "SELECT d.html FROM row_documents d JOIN rows r ON r.id=d.row_id WHERE r.page_id=? AND r.access!='private'",
-      file.page_id,
+      page.id,
     ))
       .map((d) => d.html)
       .join("");
@@ -354,58 +370,53 @@ export async function publicFile(token: string, fileId: string) {
   const referenced = new Set<string>();
   // Images placed on a whiteboard, and the pictures of its link cards and
   // table previews (#898).
-  const board = pages.find((p) => p.id === file.page_id);
-  if (board?.kind === "whiteboard")
-    for (const item of await whiteboardSnapshotItems(board as Page))
+  if (page.kind === "whiteboard")
+    for (const item of await whiteboardSnapshotItems(page))
       if ([item.src, ...previewPictures(item)].includes(`/api/files/${fileId}`)) referenced.add(fileId);
   // PDFs imported as the pages of a notebook (lib/notebook.ts).
   if (
-    board?.kind === "notebook" &&
-    await one("SELECT 1 FROM notebook_sheets WHERE page_id=? AND background LIKE ?", file.page_id, `%"file":"${fileId}"%`)
+    page.kind === "notebook" &&
+    await one("SELECT 1 FROM notebook_sheets WHERE page_id=? AND background LIKE ?", page.id, `%"file":"${fileId}"%`)
   )
     referenced.add(fileId);
   // Pictures in a notebook's handwriting and its own paper templates (#280:
   // shown on the shared notebook, read and edited by guests).
   if (
-    board?.kind === "notebook" &&
+    page.kind === "notebook" &&
     (await one(
       `SELECT 1 FROM page_ink WHERE page_id=? AND data LIKE ?
        UNION ALL SELECT 1 FROM notebook_sheets WHERE page_id=? AND paper LIKE ?
        UNION ALL SELECT 1 FROM notebooks WHERE page_id=? AND paper LIKE ?
        LIMIT 1`,
-      file.page_id,
+      page.id,
       `%"file":"${fileId}"%`,
-      file.page_id,
+      page.id,
       `%"file":"${fileId}"%`,
-      file.page_id,
+      page.id,
       `%"file":"${fileId}"%`,
     ))
   )
     referenced.add(fileId);
-  const coverId = imageFileId(
-    pages.find((p) => p.id === file.page_id)?.cover || "",
-  );
+  const coverId = imageFileId(page.cover || "");
   if (coverId) referenced.add(coverId);
-  const iconId = imageFileId(
-    pages.find((p) => p.id === file.page_id)?.icon || "",
-  );
+  const iconId = imageFileId(page.icon || "");
   if (iconId) referenced.add(iconId);
   // Files attached to records of a published database are published with
   // it, except in properties with a read rule (lib/field-access.ts).
   const restricted = publicHiddenFieldIds(
     JSON.parse(
-      String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", file.page_id))?.fields || "[]"),
+      String((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"),
     ),
   );
   for (const row of await all<{ cells: string }>(
     "SELECT cells FROM rows WHERE page_id=? AND access!='private' AND cells LIKE ?",
-    file.page_id,
+    page.id,
     `%/api/files/${fileId}%`,
   ))
     if (stripCells(row.cells, restricted).includes(`"/api/files/${fileId}"`)) referenced.add(fileId);
   for (const row of await all<{ icon: string; cover: string }>(
     "SELECT icon,cover FROM rows WHERE page_id=? AND access!='private' AND (icon LIKE '/api/files/%' OR cover LIKE '/api/files/%')",
-    file.page_id,
+    page.id,
   ))
     for (const value of [row.icon, row.cover]) {
       const fid = imageFileId(value);
@@ -418,9 +429,7 @@ export async function publicFile(token: string, fileId: string) {
     }
     return { tagName, attribs };
   });
-  if (!referenced.has(fileId))
-    throw new HttpError(404, "Datei nicht veröffentlicht.");
-  return file;
+  return referenced.has(fileId);
 }
 // An element of a shared or published whiteboard as the link shows it:
 // its image and the pictures of its link card or table previews (#898)

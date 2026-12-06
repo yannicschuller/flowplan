@@ -55,7 +55,9 @@ export async function readableThroughLink(user: Identity, file: Pick<LinkedFile,
 
 // The page a file is to be used on: the person may edit it, it is not
 // locked, behind a PIN or end-to-end encrypted.
-export async function linkTarget(user: Identity, pageId: string) {
+// The ids come straight from the request: parsed, never String()ed (a
+// deeply nested array would overflow the stack in Array#join).
+export async function linkTarget(user: Identity, pageId: unknown) {
   const target = await requirePage(user, uuid.parse(pageId), true);
   if (target.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   await requireUnlocked(user, target);
@@ -66,7 +68,7 @@ export async function linkTarget(user: Identity, pageId: string) {
 // A file this person may read, of the target's workspace and not of an
 // encrypted space, linked to the target (nothing to link on its own page).
 // Late import: lib/file-access.ts uses this module.
-export async function linkReadableFile(user: Identity, fileId: string, target: Page) {
+export async function linkReadableFile(user: Identity, fileId: unknown, target: Page) {
   const { readableFile } = await import("./file-access");
   const file = (await readableFile(user, uuid.parse(fileId))) as LinkedFile;
   const owner = await one<Page>("SELECT * FROM pages WHERE id=?", file.page_id);
@@ -88,8 +90,8 @@ export const fileAnswer = (file: Pick<LinkedFile, "id" | "name" | "mime" | "size
 // block, a cover, a mention. The caller writes the answer's url into the
 // page; until then the link opens nothing.
 export async function useFile(user: Identity, input: Record<string, unknown>) {
-  const target = await linkTarget(user, String(input.pageId ?? ""));
-  const file = await linkReadableFile(user, String(input.fileId ?? ""), target);
+  const target = await linkTarget(user, input.pageId);
+  const file = await linkReadableFile(user, input.fileId, target);
   await audit(user.id, "file.used", target.id, file.id);
   return fileAnswer(file);
 }

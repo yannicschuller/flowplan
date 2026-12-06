@@ -237,7 +237,14 @@ export async function recordFile(scope: RecordScope, fileId: string) {
     "SELECT * FROM files WHERE id=? AND deleted_at IS NULL",
     fileId,
   );
-  if (!file || file.page_id !== scope.page.id) throw new HttpError(404, "Datei nicht veröffentlicht.");
+  // The database's own files, and those linked to it from the media library
+  // or by an upload that reused them (#947, lib/file-links.ts) – served
+  // only when the record shows them, as its own.
+  if (
+    !file ||
+    (file.page_id !== scope.page.id && !(await one("SELECT 1 FROM file_links WHERE file_id=? AND page_id=?", fileId, scope.page.id)))
+  )
+    throw new HttpError(404, "Datei nicht veröffentlicht.");
   if (await one("SELECT 1 FROM share_uploads WHERE file_id=? AND token=?", fileId, scope.token)) return file;
   if ((await recordFileIds(scope)).has(fileId)) return file;
   throw new HttpError(404, "Datei nicht veröffentlicht.");

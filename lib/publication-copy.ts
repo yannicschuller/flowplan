@@ -62,13 +62,15 @@ export async function copyPublication(user: Identity, input: unknown) {
     const fid = fileIdOf(url) || imageFileId(url);
     if (!fid) return url;
     if (fileIds.has(fid)) return `/api/files/${fileIds.get(fid)}`;
-    let file: { page_id: string; name: string; mime: string; size: number };
+    let file: { page_id: string; shown_on: string };
     try {
-      file = (await publicFile(b.token, fid)) as unknown as typeof file;
+      file = await publicFile(b.token, fid);
     } catch {
       return "";
     }
-    const target = pageIds.get(file.page_id);
+    // The copy belongs to the copied page that shows it: its own, or the
+    // page a library file is linked to (#947, lib/file-links.ts).
+    const target = pageIds.get(file.page_id) ?? pageIds.get(file.shown_on);
     if (!target) return "";
     const nid = id();
     // Through the storage layer: the source may live only in the bucket.

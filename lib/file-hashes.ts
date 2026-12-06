@@ -19,6 +19,9 @@ import { isEncryptedPage } from "./e2ee-server";
 import type { Identity, Page } from "./types";
 import type { LinkedFile } from "./file-links";
 
+// As lib/ink-store.ts isPdfFile (not imported: it reaches lib/publication.ts).
+const isPdf = (file: Pick<LinkedFile, "name" | "mime">) => file.mime === "application/pdf" || /\.pdf$/i.test(file.name || "");
+
 export const sha256Buffer = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
 
 export async function sha256File(path: string): Promise<string> {
@@ -80,6 +83,9 @@ export function startFileHashWorker() {
 // trash, not of an encrypted space, and readable by the uploader (as
 // GET /api/files/<id>). A file of the target page itself first, then the
 // oldest. Null: store the upload as before.
+// Never a PDF: its annotations belong to the file (file_ink, lib/ink-store.ts),
+// so a PDF uploaded again – the same blank form for another page – is a
+// copy of its own to write on, not the other page's annotated one.
 export async function reusableFile(
   user: Identity,
   target: Pick<Page, "id" | "workspace_id">,
@@ -98,6 +104,7 @@ export async function reusableFile(
   const { readableFile } = await import("./file-access");
   for (const file of candidates) {
     if ((file.name || "").toLocaleLowerCase() !== upload.name.toLocaleLowerCase()) continue;
+    if (isPdf(file)) continue;
     const owner = await one<Page>("SELECT * FROM pages WHERE id=?", file.page_id);
     if (!owner || (await isEncryptedPage(owner))) continue;
     try {
