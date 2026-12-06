@@ -53,15 +53,36 @@ export function MovePageDialog({
     // The second step: what the destination lacks, and the choices.
     [resolve, setResolve] = useState<ForeignMeta[] | null>(null),
     [choices, setChoices] = useState<Record<string, MetaChoice>>({});
+  // The destination starts at the page's place when the dialog opens, or
+  // once the page is known: opened right after it was made elsewhere, the
+  // workspace's page list may not have it yet (the destinations wait for
+  // it, below). After that the page's data coming in again leaves the
+  // chosen destination alone – putting the old place back made
+  // "Verschieben" move the page where it already was.
+  const known = !!page;
   useEffect(() => {
     if (!open) return;
     setResolve(null);
     setChoices({});
     setWorkspaceId(currentWorkspace);
-    setSpaceId(page?.space_id || "");
-    setParentId(page?.parent_id || "");
-    setRowId(page?.parent_row_id || "");
-  }, [open, currentWorkspace, page?.space_id, page?.parent_id, page?.parent_row_id]);
+    if (!page) return;
+    setSpaceId(page.space_id);
+    setParentId(page.parent_id || "");
+    setRowId(page.parent_row_id || "");
+    // Only on opening, a workspace switch or the page becoming known.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, currentWorkspace, known, page?.id]);
+  // Opened before the page was known: the search gets the focus it could
+  // not take while it waited (desktops, as on opening).
+  const waited = useRef(false);
+  useEffect(() => {
+    if (!open || !known) {
+      waited.current = open;
+      return;
+    }
+    if (waited.current && !touchInput()) requestAnimationFrame(() => search.current?.focus());
+    waited.current = false;
+  }, [open, known]);
   const foreign = workspaceId !== currentWorkspace;
   useEffect(() => {
     if (!open || !foreign) return;
@@ -231,7 +252,9 @@ export function MovePageDialog({
             options={targets}
             value={target}
             workspaceId={workspaceId}
-            disabled={!place}
+            // Until the page is known: a destination chosen now would be
+            // replaced by the page's place once it is.
+            disabled={!place || !page}
             inputRef={search}
             onChange={choose}
             onConfirm={(value) => {

@@ -15,6 +15,7 @@ import {
   LIST_TITLE_MAX,
   LIST_TITLE_MIN,
   clampListTitleWidth,
+  listTitleStart,
   listTitleWidthAfterKey,
 } from "@/lib/list-title-width";
 
@@ -32,11 +33,12 @@ function titleEdge(list: HTMLElement) {
   }
   return edge === null ? null : Math.round(edge);
 }
-// The width the titles have on screen (the widest one while automatic).
+// The width the titles have on screen (the widest one while automatic); 0
+// without titles. Not clamped: the handle sits at this edge.
 function shownWidth(list: HTMLElement) {
   let width = 0;
   for (const title of list.querySelectorAll<HTMLElement>(TITLE)) width = Math.max(width, title.getBoundingClientRect().width);
-  return clampListTitleWidth(width || LIST_TITLE_MIN);
+  return width;
 }
 
 // Sets the custom properties on the list after every render (rows come and
@@ -88,12 +90,8 @@ export function ListTitleResizer({
 }) {
   const t = useT();
   const [drag, setDrag] = useState<{ startX: number; startWidth: number; width: number } | null>(null);
-  // From the width on screen: a saved width is cut short where the list is
-  // narrower.
-  const current = () => {
-    const shown = listRef.current ? shownWidth(listRef.current) : LIST_TITLE_MIN;
-    return width ? Math.min(width, shown) : shown;
-  };
+  // From the width on screen, where the handle is (lib/list-title-width.ts).
+  const current = () => listTitleStart(listRef.current ? shownWidth(listRef.current) : 0, width);
   const end = () => {
     setDrag(null);
     onLive(null);

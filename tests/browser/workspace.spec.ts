@@ -1444,12 +1444,19 @@ test("rollup property picker, progress display and relation board groups work on
   ).toHaveAttribute("aria-valuenow", "4");
   await record.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.getByRole("button", { name: "Board", exact: true }).click();
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
+  // The board has nothing to group by yet (its grouping property is gone,
+  // no select): it shows the hint with "Gruppieren nach" as well (#933).
+  // The toolbar's Group chip: "Gruppieren", or "Gruppieren · Nach …".
+  const hint = page.locator(".board-group-hint");
+  await expect(hint.getByRole("button", { name: "Gruppieren nach", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^Gruppieren(?: ·|$)/ }).click();
   const grouping = page.getByRole("dialog", { name: "Gruppierung", exact: true });
   await grouping.getByRole("radio", { name: "Aufgaben", exact: true }).check();
   await expect(grouping.locator("fieldset")).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(grouping).toHaveCount(0);
+  // Grouped by the relation: no hint any more.
+  await expect(hint).toHaveCount(0);
   await expect(
     page.getByRole("region", { name: "Gruppe Analyse", exact: true }),
   ).toContainText("Website");

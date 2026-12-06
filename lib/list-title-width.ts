@@ -20,3 +20,13 @@ export function listTitleWidthAfterKey(current: number, key: string) {
   if (key === "ArrowLeft") return clampListTitleWidth(current - LIST_TITLE_STEP);
   return null;
 }
+
+// Where a drag (or an arrow key) starts: the width the titles have on
+// screen, `shown` (0 without titles), as the handle sits on their edge –
+// also below LIST_TITLE_MIN, short titles while automatic. Starting from
+// the clamped width made the edge jump ahead of the pointer by the
+// difference. A saved width is cut short where the list is narrower.
+export function listTitleStart(shown: number, saved: number | undefined) {
+  if (!(shown > 0)) return saved ?? LIST_TITLE_MIN;
+  return saved ? Math.min(saved, shown) : shown;
+}
