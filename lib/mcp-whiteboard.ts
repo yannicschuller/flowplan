@@ -39,7 +39,7 @@ import { canvasBoard, type CanvasJson } from "./importers/obsidian-canvas";
 import { whiteboardData, whiteboardItems, whiteboardSnapshotItems } from "./whiteboard";
 import { DiagramImportError, importDiagram } from "./whiteboard-diagram-import";
 import { BOARD_IMPORT_LIMITS, placeDrafts, type BoardDraft } from "./whiteboard-import";
-import { fillColors, shapeKinds, stickyColors, strokeColors, type WhiteboardItem } from "./whiteboard-model";
+import { endAnchor, fillColors, shapeKinds, stickyColors, strokeColors, type WhiteboardItem } from "./whiteboard-model";
 import { webUrl } from "./whiteboard-embeds";
 import { ownColorProps, type OwnColorProp } from "./whiteboard-own-colors";
 import type { Identity, Page } from "./types";
@@ -328,7 +328,11 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
     const inside = frames.filter((f) => cx >= f.x && cx <= f.x + f.w && cy >= f.y && cy <= f.y + f.h).sort((a, b) => a.w * a.h - b.w * b.h);
     return inside[0]?.id;
   };
-  const endOf = (e: WhiteboardItem["from"]) => (e ? { ...(e.id ? { id: e.id } : {}), x: round(e.x), y: round(e.y) } : undefined);
+  // side: the side of the element a fixed end keeps its place on (#942).
+  const endOf = (e: WhiteboardItem["from"]) => {
+    const side = e?.id ? endAnchor(e)?.side : undefined;
+    return e ? { ...(e.id ? { id: e.id } : {}), x: round(e.x), y: round(e.y), ...(side ? { side } : {}) } : undefined;
+  };
   const shown = list.slice(0, MAX_LISTED).map((item) => {
     const covered = !!item.covered;
     const arrow = item.type === "connector" ? (item.startArrow && item.endArrow ? "both" : item.startArrow ? "start" : item.endArrow === false ? "none" : "end") : undefined;
@@ -478,6 +482,11 @@ async function updateWhiteboardItems(user: Identity, args: { pageId: string; ite
         ...(kind === "linkcard" ? linkCard({ ...fields, url: fields.url ?? item.url, title: fields.title ?? item.preview?.title }) : {}),
         ...(item.type === "connector" ? connectorEnds(fields, resolve) : {}),
       };
+      // An end named again on the element it is fixed to stays fixed (#942).
+      for (const side of ["from", "to"] as const) {
+        const before = item[side];
+        if (patch[side]?.id && patch[side]!.id === before?.id && before?.anchor) patch[side] = { ...patch[side]!, anchor: before.anchor };
+      }
       if (item.type === "connector") for (const key of ["x", "y", "w", "h"] as const) delete patch[key];
       for (const [key, value] of Object.entries(patch)) if (value !== undefined) entry.set(key, value);
       // Connectors bound to a moved or resized element follow it.
@@ -527,7 +536,7 @@ export const whiteboardTools: WhiteboardTool[] = [
     name: "read_whiteboard",
     title: "Read a whiteboard",
     description:
-      "Lists the elements of a whiteboard with their id (what update_whiteboard_items and remove_whiteboard_items name), type, position and size, text (the board's markup), colours, shape, connections (from/to with the element ids), link cards (url, title), cards of pages (pageId), tables (cells) and the frame each element lies in. Covered elements show no text.",
+      "Lists the elements of a whiteboard with their id (what update_whiteboard_items and remove_whiteboard_items name), type, position and size, text (the board's markup), colours, shape, connections (from/to with the element ids; `side` on an end fixed to that side of its element), link cards (url, title), cards of pages (pageId), tables (cells) and the frame each element lies in. Covered elements show no text.",
     input: z.object({ pageId }),
     write: false,
     thirdParty: true,

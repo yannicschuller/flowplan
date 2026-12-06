@@ -6,6 +6,7 @@
 // number finite and bounded, and the amount of everything is limited.
 import type { ShapeKind, WhiteboardItem } from "./whiteboard-model";
 import { remapLink } from "./whiteboard-diagram-model";
+import { anchorFromFractions } from "./whiteboard-connect";
 
 export type BoardDraft = Omit<WhiteboardItem, "z"> & { z?: number };
 export type ImportedImage = { id: string; mime: string; data: Uint8Array };
@@ -327,7 +328,10 @@ export function parseExcalidraw(text: string, embedded?: Map<string, Uint8Array>
         const end = (binding: unknown, p: [number, number]) => {
           const target = binding && typeof binding === "object" ? (binding as { elementId?: unknown }).elementId : undefined;
           const tid = typeof target === "string" ? ids.get(target) : undefined;
-          return { ...(tid && shapeIds.has(tid) ? { id: tid } : {}), x: x + num(p[0]), y: y + num(p[1]) };
+          // A binding pinned to a point of the shape (fixedPoint) is fixed there (#942).
+          const pinned = binding && typeof binding === "object" ? (binding as { fixedPoint?: unknown }).fixedPoint : undefined;
+          const anchor = Array.isArray(pinned) && pinned.length === 2 ? anchorFromFractions(pinned[0], pinned[1]) : null;
+          return { ...(tid && shapeIds.has(tid) ? { id: tid, ...(anchor ? { anchor } : {}) } : {}), x: x + num(p[0]), y: y + num(p[1]) };
         };
         const isArrow = e.type === "arrow";
         const style = { stroke: stroke || "#1e1e1e", strokeWidth, ...(dashed ? { dashed } : {}) };
@@ -738,12 +742,15 @@ function drawioPage(model: XmlNode, prefix: string, images: ImageBag) {
       const at = offset(id);
       return { x: at.x + c.geo.w / 2, y: at.y + c.geo.h / 2 };
     };
-    const end = (target: string, name: string) => {
+    // An end draw.io pins to a point of its shape (exitX/exitY at the
+    // source, entryX/entryY at the target) is fixed there (#942).
+    const end = (target: string, name: string, pin: "exit" | "entry") => {
       const p = point(name) || centre(target) || { x: 0, y: 0 };
-      return imported.has(target) ? { id: local(target), ...p } : p;
+      const anchor = s[`${pin}X`] !== undefined && s[`${pin}Y`] !== undefined ? anchorFromFractions(s[`${pin}X`], s[`${pin}Y`]) : null;
+      return imported.has(target) ? { id: local(target), ...p, ...(anchor ? { anchor } : {}) } : p;
     };
-    const from = end(cell.source, "sourcePoint"),
-      to = end(cell.target, "targetPoint");
+    const from = end(cell.source, "sourcePoint", "exit"),
+      to = end(cell.target, "targetPoint", "entry");
     if (!cell.source && !point("sourcePoint") && !cell.target && !point("targetPoint")) {
       replaced++;
       continue;

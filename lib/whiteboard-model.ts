@@ -43,7 +43,39 @@ export const shapeKinds = [
 export type ShapeKind = (typeof shapeKinds)[number];
 export type Point = { x: number; y: number };
 // port: the end sits on that port of a device (cables, #90).
-export type ConnectorEnd = { id?: string; x: number; y: number; port?: string };
+// anchor: a fixed end (#942) – the point on a side of the target's box, as
+// fractions of its width and height, that the end keeps when the target
+// moves or changes size. Without one the end floats: it takes the point of
+// the outline facing the other end. Older clients ignore it and draw the
+// end floating.
+export type AnchorSide = "top" | "right" | "bottom" | "left";
+export type ConnectorAnchor = { x: number; y: number; side: AnchorSide };
+export type ConnectorEnd = { id?: string; x: number; y: number; port?: string; anchor?: ConnectorAnchor };
+export const anchorSides: readonly AnchorSide[] = ["top", "right", "bottom", "left"];
+// The anchor of an end as stored, checked (any client can write it): null
+// for a floating end or one that cannot be read.
+export function endAnchor(end: ConnectorEnd | undefined): ConnectorAnchor | null {
+  const a = end?.anchor as unknown;
+  if (!a || typeof a !== "object") return null;
+  const { x, y, side } = a as Record<string, unknown>;
+  if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y) || !anchorSides.includes(side as AnchorSide)) return null;
+  const s = side as AnchorSide;
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  // The fraction along the side counts; the other one is the side itself.
+  return s === "top" || s === "bottom" ? { x: clamp(x), y: s === "top" ? 0 : 1, side: s } : { x: s === "left" ? 0 : 1, y: clamp(y), side: s };
+}
+// Where a fixed anchor lies on a target: the point of its box side, taken
+// to the outline along the ray from the middle (on a box that is the point
+// itself, on a circle or diamond the curve or edge behind it).
+export function anchorPoint(target: Pick<WhiteboardItem, "x" | "y" | "w" | "h" | "type" | "shape">, anchor: ConnectorAnchor): Point {
+  const cx = target.x + target.w / 2,
+    cy = target.y + target.h / 2;
+  const dx = target.x + anchor.x * target.w - cx,
+    dy = target.y + anchor.y * target.h - cy;
+  if (!dx && !dy) return { x: cx, y: cy };
+  const s = outlineScale(target.type === "shape" ? target.shape || "rectangle" : "rectangle", target.w, target.h, dx, dy);
+  return { x: cx + dx * s, y: cy + dy * s };
+}
 export type WhiteboardItem = {
   id: string;
   type: WhiteboardItemType;
@@ -276,7 +308,8 @@ export const emptyTable = (rows = 3, cols = 3) =>
 // Connector ends attached to an item follow its centre, clipped to its
 // outline (#942): circles and ellipses on their curve, diamonds, triangles,
 // hexagons and parallelograms on their sides, rounded rectangles on their
-// rounded corners; everything else on its box.
+// rounded corners; everything else on its box. A fixed end (with an
+// anchor) keeps its point wherever the other end is.
 export function connectorPoint(
   end: ConnectorEnd | undefined,
   items?: Map<string, WhiteboardItem>,
@@ -290,6 +323,8 @@ export function connectorPoint(
     const at = portAnchor(target, end.port, items);
     if (at) return at;
   }
+  const anchor = end.port ? null : endAnchor(end);
+  if (anchor) return anchorPoint(target, anchor);
   const cx = target.x + target.w / 2,
     cy = target.y + target.h / 2;
   if (!toward) return { x: cx, y: cy };

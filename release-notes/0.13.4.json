@@ -29,6 +29,20 @@
       "issues": [
         942
       ]
+    },
+    {
+      "de": "Whiteboard: Pfeile um eine ausgewählte Form legen mit einem Klick eine verbundene Form daneben an (auch ⌥ + Pfeiltaste). Ziehen verbindet mit einer anderen Form oder bietet auf leerer Fläche passende Formen an.",
+      "en": "Whiteboard: arrows around a selected shape add a connected shape next to it with one click (also ⌥ + arrow key). Dragging connects to another shape or, on empty space, offers suitable shapes.",
+      "issues": [
+        942
+      ]
+    },
+    {
+      "de": "Whiteboard: Verbinder docken an einer Seite fest an und behalten die Stelle, wenn Formen verschoben werden; in der Mitte losgelassen bleiben sie schwebend. „Andocken: Fest / Schwebend“ ist umschaltbar, Fluss- und BPMN-Diagramme docken fest an.",
+      "en": "Whiteboard: connectors attach to a fixed point on a side and keep it when shapes move; let go in the middle they float. “Attach: Fixed / Floating” switches it, and flowchart and BPMN connectors attach fixed.",
+      "issues": [
+        942
+      ]
     }
   ],
   "fixes": [

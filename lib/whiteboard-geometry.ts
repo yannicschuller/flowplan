@@ -1,6 +1,6 @@
 // Geometry of whiteboard items, free of React: used by the board
 // (components/whiteboard/render.tsx) and by the server (lib/whiteboard-svg.ts).
-import { connectorPoint, type ConnectorEnd, type Point, type ShapeKind, type WhiteboardItem } from "./whiteboard-model";
+import { connectorPoint, endAnchor, type AnchorSide, type ConnectorEnd, type Point, type ShapeKind, type WhiteboardItem } from "./whiteboard-model";
 import { cableRoute } from "./whiteboard-rack";
 
 // Outline of a shape in a w×h box, as an SVG path.
@@ -65,6 +65,15 @@ export function connectorGeometry(
     d = `M ${a.x} ${a.y} H ${mx} V ${b.y} H ${b.x}`;
     endDir = { x: Math.sign(b.x - mx) || 1, y: 0 };
     startDir = { x: Math.sign(a.x - mx) || -1, y: 0 };
+  } else if (item.route === "curved" && (fixedSide(item.from, items) || fixedSide(item.to, items))) {
+    // A fixed end leaves its side at a right angle (#942); a floating one
+    // keeps the horizontal tangent of before.
+    const reach = Math.max(30, Math.hypot(b.x - a.x, b.y - a.y) / 2);
+    const sa = fixedSide(item.from, items) || { x: Math.sign(b.x - a.x) || 1, y: 0 },
+      sb = fixedSide(item.to, items) || { x: -(Math.sign(b.x - a.x) || 1), y: 0 };
+    d = `M ${a.x} ${a.y} C ${a.x + sa.x * reach} ${a.y + sa.y * reach} ${b.x + sb.x * reach} ${b.y + sb.y * reach} ${b.x} ${b.y}`;
+    endDir = { x: -sb.x || 0, y: -sb.y || 0 };
+    startDir = { x: -sa.x || 0, y: -sa.y || 0 };
   } else if (item.route === "curved") {
     const dx = (b.x - a.x) / 2;
     d = `M ${a.x} ${a.y} C ${a.x + dx} ${a.y} ${b.x - dx} ${b.y} ${b.x} ${b.y}`;
@@ -78,11 +87,25 @@ export function connectorGeometry(
   }
   return { a, b, d, endDir, startDir };
 }
+// The unit vector pointing out of a box side.
+export const sideVector = (side: AnchorSide): Point =>
+  side === "top" ? { x: 0, y: -1 } : side === "bottom" ? { x: 0, y: 1 } : side === "left" ? { x: -1, y: 0 } : { x: 1, y: 0 };
+// The outward side of a fixed end on an element (#942); null when it floats,
+// is loose or sits on a port.
+function fixedSide(end: ConnectorEnd | undefined, items: Map<string, WhiteboardItem>): Point | null {
+  const target = end?.id ? items.get(end.id) : undefined;
+  if (!target || target.type === "connector" || end?.port) return null;
+  const anchor = endAnchor(end);
+  return anchor ? sideVector(anchor.side) : null;
+}
 // The side of a connector end an elbow leaves through, as the unit vector
 // pointing out of the shape: the side of the shape facing `other` (relative
 // to the shape's size), for a loose end the main direction towards `other`.
 function elbowSide(end: ConnectorEnd | undefined, items: Map<string, WhiteboardItem>, other: Point): Point {
   const target = end?.id ? items.get(end.id) : undefined;
+  // A fixed end leaves through the side it is fixed to (#942).
+  const fixed = fixedSide(end, items);
+  if (fixed) return fixed;
   const self = connectorPoint(end, items);
   const dx = other.x - self.x,
     dy = other.y - self.y;
@@ -97,6 +120,7 @@ function elbowSide(end: ConnectorEnd | undefined, items: Map<string, WhiteboardI
 function elbowAnchor(end: ConnectorEnd | undefined, items: Map<string, WhiteboardItem>, side: Point): Point {
   const target = end?.id ? items.get(end.id) : undefined;
   if (!end || !target || target.type === "connector") return { x: end?.x ?? 0, y: end?.y ?? 0 };
+  if (fixedSide(end, items)) return connectorPoint(end, items);
   const c = { x: target.x + target.w / 2, y: target.y + target.h / 2 };
   return connectorPoint(end, items, { x: c.x + side.x, y: c.y + side.y });
 }
@@ -166,6 +190,11 @@ export function elbowRoute(from: ConnectorEnd | undefined, to: ConnectorEnd | un
     go(b.x + sb.x * M, b.y);
   }
   points.push(b);
+  // Corners on a straight run (facing sides at the same height) go.
+  for (let i = points.length - 2; i > 0; i--) {
+    const [p, q, s] = [points[i - 1], points[i], points[i + 1]];
+    if ((p.x === q.x && q.x === s.x) || (p.y === q.y && q.y === s.y)) points.splice(i, 1);
+  }
   const r = (v: number) => Math.round(v * 100) / 100;
   let d = `M ${r(a.x)} ${r(a.y)}`;
   for (let i = 1; i < points.length; i++) {

@@ -128,7 +128,33 @@ import {
   sharedArray,
   sharedMap,
   textEditable,
+  anchorPoint,
+  endAnchor,
+  type AnchorSide,
+  type ConnectorAnchor,
 } from "@/lib/whiteboard-model";
+import {
+  arrowSide,
+  attachMode,
+  attachPatch,
+  choiceOf,
+  connectObstacles,
+  connectedDraft,
+  connectingLine,
+  connectsFrom,
+  defaultAnchors,
+  dropAnchor,
+  facingSide,
+  oppositeSide,
+  pickerChoices,
+  placeAtDrop,
+  placeConnected,
+  sideMidpoint,
+  validChoice,
+  type ConnectChoice,
+} from "@/lib/whiteboard-connect";
+import { isContainerShape, libraryShapes } from "@/lib/whiteboard-shapes-library";
+import { ConnectHandles, ConnectPicker, ConnectPreview } from "./connect-handles";
 import { compressImage } from "@/lib/image-compress";
 import { DURATION, interpolateCamera, tween } from "@/lib/motion";
 import { MediaSearch } from "./media-search";
@@ -295,7 +321,10 @@ type Gesture =
     }
   | { kind: "rotate"; id: string; center: Point }
   | { kind: "create"; id: string; start: Point }
-  | { kind: "connector"; id: string }
+  | { kind: "connector"; id: string; created?: boolean }
+  // A line drawn from an arrow handle of a selected shape (#942): a click
+  // adds a connected shape on that side, a drag connects or picks one.
+  | { kind: "link"; source: string; side: AnchorSide; client: Point; moved: boolean }
   | { kind: "pen"; id: string; points: Point[]; pressures: number[] | null; measured?: boolean }
   | { kind: "erase" };
 // i18n-table: 1 – [German, English] pairs
@@ -432,6 +461,8 @@ export default function Whiteboard({
       }),
     [itemsMap],
   );
+  // The shapes last created from an arrow handle, offered first (#942).
+  const recentChoices = useRef<ConnectChoice[]>([]);
   const [fullscreen, setFullscreen] = useState(false);
   // Comments hidden (#794): no pins, no comment tool and no "show comments".
   const commentsShown = !useHiddenModules().includes("comments");
@@ -516,6 +547,10 @@ export default function Whiteboard({
     [snapping, setSnapping] = useState(() => stored("flowplan-board-snapping", true)),
     // The element a connector end being drawn will attach to (#942).
     [connectTarget, setConnectTarget] = useState<{ connector: string; end: "from" | "to"; target: string } | null>(null),
+    // The line drawn from an arrow handle, and the shapes offered where it
+    // was let go on the empty board (`at` on the board) (#942).
+    [linkDraft, setLinkDraft] = useState<{ source: string; side: AnchorSide; to: Point; target?: string; anchor?: ConnectorAnchor } | null>(null),
+    [connectPicker, setConnectPicker] = useState<{ source: string; side: AnchorSide; at: Point } | null>(null),
     // Cables between ports shown on the board (#90), per person.
     [showCables, setShowCables] = useState(() => stored("flowplan-board-cables", true)),
     [recognize, setRecognize] = useState(() => stored("flowplan-board-recognize", false)),
@@ -1773,6 +1808,65 @@ export default function Whiteboard({
     editRef.current = child;
     setEditing(child);
   }
+  // A new shape connected to `sourceId` on `side` (#942): of the same kind
+  // and size (or the one chosen), next to it past what lies there – or
+  // with its facing side on `drop` – connected side to side with fixed
+  // ends, selected and open for typing. One step to undo.
+  function createConnected(sourceId: string, side: AnchorSide, choice?: ConnectChoice, drop?: Point) {
+    const source = byId.get(sourceId);
+    if (!editable || !connectsFrom(source)) return;
+    const draft = connectedDraft(source!, choice ?? choiceOf(source!), t);
+    if (!draft) return;
+    const grid = snapGrid ? 24 : 0;
+    const from = anchorPoint(source!, sideMidpoint(side));
+    const box = drop ? placeAtDrop(drop, from, draft, grid) : placeConnected(source!, side, draft, connectObstacles(items, source!), grid);
+    let id = "";
+    undo.stopCapturing();
+    change(() => {
+      id = addItem({ ...draft, ...box });
+      const target = { ...draft, ...box, id, z: 0 } as WhiteboardItem;
+      addItem(connectingLine(source!, side, target, sideMidpoint(drop ? facingSide(target, from) : oppositeSide(side))));
+    });
+    undo.stopCapturing();
+    const made = choiceOf(draft);
+    recentChoices.current = [made, ...recentChoices.current.filter((c) => c !== made)].slice(0, 6);
+    setSelection(new Set([id]));
+    editRef.current = id;
+    setEditing(id);
+  }
+  // A connector from a handle of `sourceId` to an element already on the
+  // board, both ends fixed (#942).
+  function connectExisting(sourceId: string, side: AnchorSide, targetId: string, anchor?: ConnectorAnchor) {
+    const source = byId.get(sourceId),
+      target = byId.get(targetId);
+    if (!editable || !source || !target || source.id === target.id) return;
+    const from = anchorPoint(source, sideMidpoint(side));
+    let id = "";
+    undo.stopCapturing();
+    change(() => {
+      id = addItem(connectingLine(source, side, target, anchor ?? sideMidpoint(facingSide(target, from))));
+    });
+    undo.stopCapturing();
+    setSelection(new Set([id]));
+  }
+  // What a line from an arrow handle connects to at `p`: not frames, pools,
+  // lanes or groups – let go on their free space it offers shapes there.
+  function linkTarget(p: Point, source: string) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      if (it.id === source || ["connector", "pen", "comment", "frame"].includes(it.type) || isContainerShape(it.lib)) continue;
+      if (p.x >= it.x && p.x <= it.x + it.w && p.y >= it.y && p.y <= it.y + it.h) return it;
+    }
+    return undefined;
+  }
+  function onLinkDown(e: ReactPointerEvent, item: WhiteboardItem, side: AnchorSide) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    svg.current?.setPointerCapture(e.pointerId);
+    container.current?.focus({ preventScroll: true });
+    setConnectPicker(null);
+    gesture.current = { kind: "link", source: item.id, side, client: { x: e.clientX, y: e.clientY }, moved: false };
+  }
   function hitItem(p: Point, exclude?: string) {
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
@@ -1849,6 +1943,7 @@ export default function Whiteboard({
         const [a, b] = [...pointers.current.values()];
         gesture.current = null;
         setConnectTarget(null);
+        setLinkDraft(null);
         pinch.current = {
           distance: Math.hypot(a.x - b.x, a.y - b.y),
           center: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
@@ -1963,8 +2058,10 @@ export default function Whiteboard({
         const hit = hitItem(p);
         // On a device the end sits on the port under the pointer (#90).
         const port = hit?.type === "device" ? portAt(hit, p, byId, 4 / view.zoom) : null;
+        // Started near a side: fixed there (#942).
+        const anchor = hit && !port ? dropAnchor(hit, p, 8 / view.zoom) : null;
         const end: ConnectorEnd = hit
-          ? { id: hit.id, x: p.x, y: p.y, ...(port ? { port } : {}) }
+          ? { id: hit.id, x: p.x, y: p.y, ...(port ? { port } : {}), ...(anchor ? { anchor } : {}) }
           : { x: p.x, y: p.y };
         id = addItem({
           type: "connector",
@@ -2048,7 +2145,7 @@ export default function Whiteboard({
       gesture.current = null;
       return;
     }
-    if (kind === "connector") gesture.current = { kind: "connector", id };
+    if (kind === "connector") gesture.current = { kind: "connector", id, created: true };
     else if (kind === "pen") {
       // A stylus stroke keeps its pressures (lib/stylus.ts pushPressure).
       const track = { pressures: [] as number[], measured: false };
@@ -2380,6 +2477,17 @@ export default function Whiteboard({
           h: Math.round(Math.abs(p.y - g.start.y)),
         }),
       );
+    } else if (g.kind === "link") {
+      if (!g.moved && Math.hypot(e.clientX - g.client.x, e.clientY - g.client.y) < 4) return;
+      g.moved = true;
+      // Over another element: it is outlined and the point it would take shown.
+      const target = linkTarget(p, g.source);
+      setLinkDraft({
+        source: g.source,
+        side: g.side,
+        to: p,
+        ...(target ? { target: target.id, anchor: dropAnchor(target, p, 8 / view.zoom) ?? undefined } : {}),
+      });
     } else if (g.kind === "connector") {
       const hit = hitItem(p, g.id);
       const end = (g as { end?: string }).end === "from" ? "from" : "to";
@@ -2388,10 +2496,12 @@ export default function Whiteboard({
       setConnectTarget((current) =>
         !hit ? null : current?.connector === g.id && current.end === end && current.target === hit.id ? current : { connector: g.id, end, target: hit.id },
       );
+      // Near a side the end is fixed there, in the middle it floats (#942).
+      const anchor = hit && !port ? dropAnchor(hit, p, 8 / view.zoom) : null;
       change(() =>
         setProps(g.id, {
           [end]: hit
-            ? { id: hit.id, x: p.x, y: p.y, ...(port ? { port } : {}) }
+            ? { id: hit.id, x: p.x, y: p.y, ...(port ? { port } : {}), ...(anchor ? { anchor } : {}) }
             : { x: Math.round(p.x), y: Math.round(p.y) },
         }),
       );
@@ -2434,7 +2544,20 @@ export default function Whiteboard({
     setPanning(false);
     setGuides([]);
     setConnectTarget(null);
+    setLinkDraft(null);
     if (!g) return;
+    // From an arrow handle (#942): a click adds a connected shape on that
+    // side; let go on an element connects to it; on the empty board the
+    // shapes to add there are offered.
+    if (g.kind === "link") {
+      if (e.type !== "pointerup") return;
+      if (!g.moved) return createConnected(g.source, g.side);
+      const p = toWorld(e.clientX, e.clientY);
+      const hit = linkTarget(p, g.source);
+      if (hit) return connectExisting(g.source, g.side, hit.id, dropAnchor(hit, p, 8 / view.zoom) ?? undefined);
+      setConnectPicker({ source: g.source, side: g.side, at: p });
+      return;
+    }
     // A tap on the empty board (a second finger ends the gesture as a pinch
     // before, onBackgroundDown) lets go of the selection.
     if (g.kind === "pan" && g.tap !== undefined && e.type === "pointerup" && e.timeStamp - g.tap < TAP_MS && Math.hypot(e.clientX - g.client.x, e.clientY - g.client.y) <= TAP_PX) {
@@ -2557,6 +2680,9 @@ export default function Whiteboard({
         };
         change(() => setProps(g.id, { cable: { type: cableTypeFor(portType(drawn.from), portType(drawn.to)) }, endArrow: false, route: undefined, stroke: undefined }));
       }
+      // A new connector between flowchart or BPMN shapes is fixed (#942).
+      const fixed = g.created && drawn && !drawn.cable ? defaultAnchors(drawn, byId) : null;
+      if (fixed) change(() => setProps(g.id, fixed));
       setTool("select");
       setSelection(new Set([g.id]));
     }
@@ -2761,6 +2887,14 @@ export default function Whiteboard({
     }
     // Devices in racks move by whole units (#90).
     if (editable && rackKey(boardApi, e, selected)) return;
+    // ⌥ + arrow key on a selected shape or note: a connected one on that
+    // side, as a click on its arrow handle (#942).
+    const linkSide = e.altKey && !mod && !e.shiftKey ? arrowSide(e.key) : null;
+    if (linkSide && editable && only && connectsFrom(only) && byId.has(only.id)) {
+      e.preventDefault();
+      createConnected(only.id, linkSide);
+      return;
+    }
     if (e.key.startsWith("Arrow") && selection.size && editable) {
       e.preventDefault();
       const step = e.shiftKey ? 10 : 1;
@@ -3093,6 +3227,8 @@ export default function Whiteboard({
     others = items.filter((i) => i.type !== "frame");
   const single = selected.length === 1 ? selected[0] : null;
   const selectionBox = selected.length ? contentBounds(selected, byId) : null;
+  // The arrow handles around a single selected shape or note (#942).
+  const connectHandles = editable && !!single && !editing && presenting === null && connectsFrom(single);
   const editingItem = editing ? byId.get(editing) : undefined;
   const cursorStyle = panning
     ? "grabbing"
@@ -3201,7 +3337,9 @@ export default function Whiteboard({
       const avoid = screenRect(selectionBox, 6);
       const rotateHandle =
         single && !single.locked && !editing && !["connector", "pen", "comment", "frame", "rack", "device"].includes(single.type);
-      avoid.top -= Math.max(rotateHandle ? 30 : 0, selected.some((i) => i.type === "frame") ? 28 * view.zoom : 0);
+      // The arrow handles around a shape stay free too (#942).
+      avoid.top -= Math.max(connectHandles ? 44 : rotateHandle ? 30 : 0, selected.some((i) => i.type === "frame") ? 28 * view.zoom : 0);
+      if (connectHandles) Object.assign(avoid, { left: avoid.left - 44, right: avoid.right + 44, bottom: avoid.bottom + 44 });
       if (field)
         Object.assign(avoid, {
           left: Math.min(avoid.left, field.left),
@@ -3372,6 +3510,35 @@ export default function Whiteboard({
                 <option value="elbow">{t("Gewinkelt", "Elbow")}</option>
                 <option value="curved">{t("Geschwungen", "Curved")}</option>
               </Select>
+              {(() => {
+                // Fixed ends keep their point on the side, floating ones
+                // take the point facing the other end (#942).
+                const modes = selected.map((i) => attachMode(i, byId)).filter((m) => m !== null);
+                if (!modes.length) return null;
+                const mode = modes.every((m) => m === "fixed") ? "fixed" : modes.every((m) => m === "floating") ? "floating" : "mixed";
+                return (
+                  <Select
+                    aria-label={t("Andocken", "Attach")}
+                    title={t(
+                      "Andocken: Fest – die Enden bleiben an ihrer Stelle der Seite; Schwebend – sie wandern zur Seite, die zum anderen Ende zeigt",
+                      "Attach: Fixed – the ends keep their place on the side; Floating – they move to the side facing the other end",
+                    )}
+                    value={mode}
+                    onChange={(e) => {
+                      const next = e.target.value === "fixed" ? "fixed" : "floating";
+                      change(() => selected.forEach((i) => !i.locked && i.type === "connector" && setProps(i.id, attachPatch(i, byId, next))));
+                    }}
+                  >
+                    <option value="fixed">{t("Andocken: Fest", "Attach: Fixed")}</option>
+                    <option value="floating">{t("Andocken: Schwebend", "Attach: Floating")}</option>
+                    {mode === "mixed" && (
+                      <option value="mixed" disabled>
+                        {t("Andocken: Gemischt", "Attach: Mixed")}
+                      </option>
+                    )}
+                  </Select>
+                );
+              })()}
               <button
                 className={first.startArrow ? "active" : ""}
                 aria-pressed={!!first.startArrow}
@@ -4367,10 +4534,12 @@ export default function Whiteboard({
                 </>
                 )}
                 {single.type !== "frame" && single.type !== "rack" && single.type !== "device" && (
+                  // Beside the top right corner where the arrow handles
+                  // take the middle above (#942).
                   <circle
                     className="wb-handle wb-rotate"
-                    cx={single.x + single.w / 2}
-                    cy={single.y - 28 / view.zoom}
+                    cx={connectHandles ? single.x + single.w + 20 / view.zoom : single.x + single.w / 2}
+                    cy={single.y - (connectHandles ? 20 : 28) / view.zoom}
                     r={6 / view.zoom}
                     onPointerDown={(e) => onHandleDown(e, single, "rotate")}
                   >
@@ -4379,6 +4548,37 @@ export default function Whiteboard({
                 )}
               </g>
             )}
+          {connectHandles && single && !linkDraft && !connectPicker && (
+            <ConnectHandles item={single} zoom={view.zoom} onDown={(e, side) => onLinkDown(e, single, side)} />
+          )}
+          {/* The line from an arrow handle (#942): to the pointer, or to the
+              point it will take on the element under it. */}
+          {(linkDraft || connectPicker) &&
+            (() => {
+              const draft = linkDraft || { ...connectPicker!, to: connectPicker!.at, target: undefined, anchor: undefined };
+              const source = byId.get(draft.source);
+              if (!source) return null;
+              const from = anchorPoint(source, sideMidpoint(draft.side));
+              const target = draft.target ? byId.get(draft.target) : undefined;
+              const at = target ? anchorPoint(target, draft.anchor ?? sideMidpoint(facingSide(target, from))) : draft.to;
+              return (
+                <>
+                  <ConnectPreview from={from} to={at} zoom={view.zoom} />
+                  {target && (
+                    <g data-ui className="wb-connect-target" data-connect-target={target.id} data-connect-fixed="" pointerEvents="none">
+                      <path
+                        className="wb-connect-outline"
+                        d={shapePath(target.type === "shape" ? target.shape : "rectangle", target.w, target.h)}
+                        transform={`translate(${target.x} ${target.y})${target.rotation ? ` rotate(${target.rotation} ${target.w / 2} ${target.h / 2})` : ""}`}
+                        fill="none"
+                        strokeWidth={2 / view.zoom}
+                      />
+                      <circle className="wb-connect-anchor fixed" cx={at.x} cy={at.y} r={5 / view.zoom} strokeWidth={2 / view.zoom} />
+                    </g>
+                  )}
+                </>
+              );
+            })()}
           {editable &&
             single?.type === "connector" &&
             !single.locked &&
@@ -4434,8 +4634,12 @@ export default function Whiteboard({
               if (!target || line?.type !== "connector") return null;
               const { a, b } = connectorGeometry(line, byId);
               const at = connectTarget.end === "from" ? a : b;
+              const end = line[connectTarget.end];
+              // Fixed near a side (a filled dot; the side midpoints it snaps
+              // to are marked), floating in the middle (#942).
+              const fixed = !end?.port && !!endAnchor(end);
               return (
-                <g data-ui className="wb-connect-target" data-connect-target={target.id} pointerEvents="none">
+                <g data-ui className="wb-connect-target" data-connect-target={target.id} {...(fixed ? { "data-connect-fixed": "" } : {})} pointerEvents="none">
                   <path
                     className="wb-connect-outline"
                     d={shapePath(target.type === "shape" ? target.shape : "rectangle", target.w, target.h)}
@@ -4443,7 +4647,12 @@ export default function Whiteboard({
                     fill="none"
                     strokeWidth={2 / view.zoom}
                   />
-                  <circle className="wb-connect-anchor" cx={at.x} cy={at.y} r={5 / view.zoom} strokeWidth={2 / view.zoom} />
+                  {!end?.port &&
+                    (["top", "right", "bottom", "left"] as const).map((side) => {
+                      const m = anchorPoint(target, sideMidpoint(side));
+                      return <circle key={side} className="wb-connect-mid" cx={m.x} cy={m.y} r={3 / view.zoom} />;
+                    })}
+                  <circle className={`wb-connect-anchor${fixed ? " fixed" : ""}`} cx={at.x} cy={at.y} r={5 / view.zoom} strokeWidth={2 / view.zoom} />
                 </g>
               );
             })()}
@@ -4597,6 +4806,31 @@ export default function Whiteboard({
                   e.preventDefault();
                   move(cellEdit.r + 1, cellEdit.c);
                 }
+              }}
+            />
+          );
+        })()}
+      {connectPicker &&
+        (() => {
+          const source = byId.get(connectPicker.source);
+          if (!source) return null;
+          const rect = container.current?.getBoundingClientRect();
+          const label = (choice: ConnectChoice) => {
+            if (choice === "sticky") return t("Notizzettel", "Sticky note");
+            const shape = choice.startsWith("lib:") ? libraryShapes.find((s) => s.id === choice.slice(4))?.name : shapeNames[choice.slice(6) as ShapeKind];
+            return shape ? t(...shape) : choice;
+          };
+          return (
+            <ConnectPicker
+              choices={pickerChoices(source, recentChoices.current.filter(validChoice))}
+              at={toScreen(connectPicker.at)}
+              bounds={{ width: rect?.width || 400, height: rect?.height || 400 }}
+              label={label}
+              trigger={container}
+              onClose={() => setConnectPicker(null)}
+              onPick={(choice) => {
+                setConnectPicker(null);
+                createConnected(connectPicker.source, connectPicker.side, choice, connectPicker.at);
               }}
             />
           );

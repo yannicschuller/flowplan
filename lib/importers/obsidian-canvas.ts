@@ -16,6 +16,8 @@
 // Colours: the presets "1"–"6" map to the board palette, hex stays.
 import { BOARD_IMPORT_LIMITS, IMPORT_IMAGE_PREFIX, imageSignature, importColor, importText, normalise, type BoardDraft, type ImportedBoard, type ImportedImage } from "../whiteboard-import";
 import { ct } from "../content-locale";
+import { sideMidpoint } from "../whiteboard-connect";
+import type { AnchorSide } from "../whiteboard-model";
 
 export const CANVAS = /\.canvas$/i;
 
@@ -235,11 +237,13 @@ export function canvasBoard(canvas: CanvasJson, ctx: CanvasContext): { board: Im
     const key = str(nodeId, 200);
     const box = key ? boxes.get(key) : undefined;
     if (!key || !box) return null;
-    const s = typeof side === "string" && SIDES.has(side) ? side : "";
+    const s = typeof side === "string" && SIDES.has(side) ? (side as AnchorSide) : "";
     return {
       id: ids.get(key)!,
       x: s === "left" ? box.x : s === "right" ? box.x + box.w : box.x + box.w / 2,
       y: s === "top" ? box.y : s === "bottom" ? box.y + box.h : box.y + box.h / 2,
+      // Fixed to that side's middle, as Obsidian draws it (#942).
+      ...(s ? { anchor: sideMidpoint(s) } : {}),
     };
   };
   const room = Math.max(0, max - items.length - frames.length);

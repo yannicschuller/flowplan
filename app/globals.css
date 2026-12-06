@@ -22893,6 +22893,69 @@ h3 .block-reactions {
   fill: #fff;
   stroke: var(--blue);
 }
+/* A fixed anchor (#942): filled; the side midpoints it snaps to are marked. */
+.wb-connect-anchor.fixed {
+  fill: var(--blue);
+}
+.wb-connect-mid {
+  fill: var(--blue);
+  fill-opacity: 0.45;
+}
+/* The arrow handles around a selected shape (#942): a click adds a
+   connected shape, a drag draws a connector. The hit area is 36 px. */
+.wb-connect-handle {
+  cursor: pointer;
+}
+.wb-connect-hit {
+  fill: transparent;
+}
+.wb-connect-arrow {
+  fill: var(--blue);
+  fill-opacity: 0.55;
+  transition: fill-opacity 0.12s;
+}
+.wb-connect-handle:hover .wb-connect-arrow {
+  fill-opacity: 1;
+}
+@media (pointer: coarse) {
+  .wb-connect-arrow {
+    fill-opacity: 0.8;
+  }
+}
+.wb-connect-preview line {
+  stroke: var(--blue);
+  stroke-dasharray: 6 4;
+}
+.wb-connect-preview circle {
+  fill: var(--blue);
+}
+/* The shapes offered where a line from a handle ends on the empty board. */
+.wb-connect-picker {
+  position: absolute;
+  /* Set from script (components/whiteboard/connect-handles.tsx). */
+  left: var(--wb-connect-left, 8px);
+  top: var(--wb-connect-top, 8px);
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.wb-connect-picker button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  color: var(--text);
+}
+.wb-connect-picker button:hover,
+.wb-connect-picker button:focus-visible {
+  background: var(--hover, rgba(0, 0, 0, 0.06));
+}
 .wb-laser line {
   stroke: #ff2d2d;
   stroke-linecap: round;

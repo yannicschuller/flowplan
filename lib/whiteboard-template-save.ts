@@ -22,7 +22,7 @@ export function templateDrafts(list: WhiteboardItem[], all: WhiteboardItem[] = l
     for (const end of ["from", "to"] as const) {
       const e = item[end];
       if (!e) continue;
-      if (e.id && ids.has(e.id)) draft[end] = { id: e.id, x: e.x + dx, y: e.y + dy, ...(e.port ? { port: e.port } : {}) };
+      if (e.id && ids.has(e.id)) draft[end] = { id: e.id, x: e.x + dx, y: e.y + dy, ...(e.port ? { port: e.port } : {}), ...(e.anchor ? { anchor: e.anchor } : {}) };
       else {
         const p = connectorPoint(e, map);
         draft[end] = { x: Math.round(p.x + dx), y: Math.round(p.y + dy) };

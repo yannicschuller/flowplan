@@ -66,6 +66,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/ink/panel-parts.tsx", ["--p", "--t"], "a slider's position"],
   ["components/whiteboard/board-color-picker.tsx", ["--own-color"], "a board's own colour"],
   ["components/whiteboard/board-comment.tsx", ["--wb-comment-left", "--wb-comment-top"], "a board comment's position"],
+  ["components/whiteboard/connect-handles.tsx", ["--wb-connect-left", "--wb-connect-top"], "the connected-shape picker's position (#942)"],
   ["components/whiteboard/board-export.ts", ["--wb-cell-fill", "--wb-cell-fill-text"], "a table cell's fill on a board"],
   ["components/whiteboard/render.tsx", ["--wb-cell-head", "--wb-cell-head-text", "--wb-cell-line", "--wb-cell-text"], "a board table's colours"],
 ];

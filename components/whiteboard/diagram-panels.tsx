@@ -19,6 +19,7 @@ import type { WhiteboardItem } from "@/lib/whiteboard-model";
 import { markerKinds, type MarkerKind } from "@/lib/whiteboard-diagram-model";
 import { connectorEnds, markerProps } from "@/lib/whiteboard-connector-markers";
 import { autoLayoutItems, type LayoutDirection } from "@/lib/whiteboard-autolayout";
+import { reanchorAfterLayout } from "@/lib/whiteboard-connect";
 import {
   DiagramImportError,
   boardToMermaid,
@@ -297,7 +298,11 @@ export function runAutoLayout(board: BoardApi, direction: LayoutDirection, t: T)
   const positions = autoLayoutItems(board.items, new Set(board.selection), direction);
   if (!positions) return board.onError(t("Zum Anordnen Formen auswählen, die mit Verbindungslinien verbunden sind.", "To arrange, select shapes that are joined by connectors."));
   board.stopCapturing();
-  board.transact(() => positions.forEach((p) => board.setProps(p.id, { x: p.x, y: p.y })));
+  board.transact(() => {
+    positions.forEach((p) => board.setProps(p.id, { x: p.x, y: p.y }));
+    // Fixed connector ends turn to the sides facing each other (#942).
+    for (const { id, props } of reanchorAfterLayout(board.items, positions)) board.setProps(id, props);
+  });
   board.stopCapturing();
 }
 
