@@ -175,3 +175,9 @@ test("a record's document: restored and template-applied with its lineage, unsen
   assert.equal(result.outcome, "merged");
   assert.equal((await rowDocumentData(owner, db.id, rowId)).html, "<p>Notiz</p><p>Offline</p>");
 });
+
+test("an update that is no Yjs document is refused, not a server error", async () => {
+  const pageId = await newPage("Kaputt");
+  for (const update of ["DQoNCg==", b64(new Uint8Array([1, 2, 3, 4, 5]))])
+    await assert.rejects(act({ action: "document.rescue", pageId, update }), (e: any) => e.status === 400);
+});

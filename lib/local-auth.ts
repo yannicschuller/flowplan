@@ -886,7 +886,7 @@ export async function passkeyLoginOptions() {
 type StoredPasskey = { id: string; user_id: string; public_key: Uint8Array; counter: number; transports: string };
 // Checks a passkey's answer to a challenge; the passkey on success (its
 // counter and last use are updated), else null.
-async function verifyAssertion(challenge: string, response: AuthenticationResponseJSON) {
+async function verifyAssertion(challenge: string, response: AuthenticationResponseJSON, requireUserVerification = false) {
   const passkey = await one<StoredPasskey>("SELECT * FROM passkeys WHERE id=?", response.id);
   if (!passkey) return null;
   const result = await verifyAuthenticationResponse({
@@ -900,7 +900,7 @@ async function verifyAssertion(challenge: string, response: AuthenticationRespon
       counter: passkey.counter,
       transports: JSON.parse(passkey.transports),
     },
-    requireUserVerification: false,
+    requireUserVerification,
   }).catch(() => null);
   if (!result?.verified) return null;
   await run("UPDATE passkeys SET counter=?,last_used_at=? WHERE id=?", result.authenticationInfo.newCounter, Date.now(), passkey.id);
@@ -943,6 +943,25 @@ export async function passkeyConfirm(userId: string, token: string | undefined, 
   const parsed = z.object({ id: z.string().max(1000) }).passthrough().safeParse(input);
   if (!parsed.success) return false;
   const passkey = await verifyAssertion(challenge.challenge, parsed.data as unknown as AuthenticationResponseJSON);
+  return passkey?.user_id === userId;
+}
+
+// Unlocking a space of protected pages with a passkey (#950,
+// lib/protected-pages.ts): like confirming a step, but the device must
+// verify the person (Face ID, Touch ID, Windows Hello, fingerprint or
+// device PIN) – a security key that only proves presence does not do.
+export async function passkeyUnlockOptions(userId: string, locale: Locale) {
+  const passkeys = await listPasskeys(userId);
+  if (!passkeys.length) throw new HttpError(400, tr(locale)("Für dieses Konto gibt es keinen Passkey.", "This account has no passkey."));
+  const options = await generateAuthenticationOptions({ rpID: rp().id, userVerification: "required", allowCredentials: passkeys.map((p) => ({ id: p.id })) });
+  return { options, token: await storeChallenge(options.challenge, "confirm", userId) };
+}
+export async function passkeyUnlock(userId: string, token: string | undefined, input: unknown) {
+  const challenge = await takeChallenge(token, "confirm");
+  if (!challenge || challenge.user_id !== userId) return false;
+  const parsed = z.object({ id: z.string().max(1000) }).passthrough().safeParse(input);
+  if (!parsed.success) return false;
+  const passkey = await verifyAssertion(challenge.challenge, parsed.data as unknown as AuthenticationResponseJSON, true);
   return passkey?.user_id === userId;
 }
 

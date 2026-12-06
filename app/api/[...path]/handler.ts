@@ -104,7 +104,8 @@ import {
   pageRole,
 } from "@/lib/permissions";
 import { one, all, run, id, audit, sql, isUnstorableText } from "@/lib/db";
-import type { Page } from "@/lib/types";
+import type { Identity, Page } from "@/lib/types";
+import { noOfflineCopy, requireOpenProtected } from "@/lib/protected-pages";
 import { searchWorkspace, recentlyVisited, refreshSearchIndex } from "@/lib/search-index";
 import { listContent } from "@/lib/content-manager";
 import { offThread } from "@/lib/worker-pool";
@@ -303,6 +304,31 @@ async function handleGET(
     // page only asks, its button checks in.
     if (path.length === 2 && path[0] === "deadman" && path[1] === "here") return await deadmanHerePage(url.searchParams.get("token") || "");
     const user = await requireUser();
+    // Protected pages (#950): below /api/pages/{id}/… nothing while the
+    // page's space is locked for this session; answers about them never go
+    // into the offline copy (public/sw.js).
+    // API tokens get a clear refusal for the page itself too (no lock screen).
+    if (path[0] === "pages" && (path.length >= 3 || (path.length === 2 && user.apiScope))) await requireOpenProtected(user, path[1]);
+    if (path[0] === "pages" && path.length >= 2 && (await noOfflineCopy(path[1])))
+      return withNoCopy(await handleUserGET(req, url, path, user));
+    return await handleUserGET(req, url, path, user);
+  } catch (e) {
+    return error(e);
+  }
+}
+// An answer the service worker does not keep (and drops a kept copy of).
+function withNoCopy(response: Response) {
+  try {
+    response.headers.set("X-Flowplan-No-Copy", "1");
+    return response;
+  } catch {
+    const headers = new Headers(response.headers);
+    headers.set("X-Flowplan-No-Copy", "1");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
+}
+async function handleUserGET(req: Request, url: URL, path: string[], user: Identity) {
+  try {
     if (path.length === 1 && path[0] === "tokens")
       return NextResponse.json(await listApiTokens(user));
     // Installation details for bug reports (#630, lib/diagnostics.ts): the
@@ -1032,7 +1058,7 @@ async function handleGET(
         const opened = await openDatabase(user, path[1], presence);
         if (opened) return jsonTextWithTag(req, opened.body as Uint8Array<ArrayBuffer>, {}, opened.etag);
       }
-      const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence }), visit));
+      const tracked = await trackedAnswer(async () => await withActivity(user, await pageData(user, path[1], { presence, renew: visit && presence }), visit));
       const response = jsonWithTag(req, tracked.value);
       return key ? keepAnswer(key, tracked, response) : response;
     }
@@ -1688,7 +1714,12 @@ async function handleGET(
         },
       });
     }
-    if (path[0] === "files" && path[1]) return await fileResponse(req, await readableFile(user, path[1]));
+    if (path[0] === "files" && path[1]) {
+      const file = await readableFile(user, path[1]);
+      const response = await fileResponse(req, file);
+      // Files of protected pages (#950) stay out of the offline copy.
+      return file.page_id && (await noOfflineCopy(file.page_id)) ? withNoCopy(response) : response;
+    }
     if (path[0] === "export") {
       const wid = url.searchParams.get("workspace") || "";
       await requireMember(user, wid);
@@ -1781,6 +1812,8 @@ async function handlePOST(
       return await deadmanHere(String(form.get("token") || ""));
     }
     const user = await requireUser();
+    // Protected pages (#950): nothing below /api/pages/{id}/… while locked.
+    if (path[0] === "pages" && path.length >= 3) await requireOpenProtected(user, path[1]);
     // Every POST here changes something; read tokens only read (the
     // Markdown export has a route of its own).
     // One's own profile picture (#559, lib/avatars.ts): the image as the

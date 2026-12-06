@@ -18,13 +18,15 @@ export async function runnerIdentity(userId: string | null | undefined): Promise
 
 // Below a journal with a PIN: closed to workflows even while unlocked (§9.1,
 // the same rule as for the AI) – a background run has no unlocked session.
+// Protected pages (#950) and all below them likewise.
 export async function behindJournalPin(page: Pick<Page, "id" | "parent_id">): Promise<boolean> {
-  if (!(await one("SELECT 1 FROM journal_settings WHERE lock_hash IS NOT NULL LIMIT 1"))) return false;
+  if (!(await one("SELECT 1 FROM journal_settings WHERE lock_hash IS NOT NULL LIMIT 1")) && !(await one("SELECT 1 FROM pages WHERE protected_at IS NOT NULL LIMIT 1"))) return false;
   const seen = new Set<string>();
   let current: Pick<Page, "id" | "parent_id"> | undefined = page;
   while (current && !seen.has(current.id)) {
     seen.add(current.id);
     if (await one("SELECT 1 FROM journal_settings WHERE page_id=? AND lock_hash IS NOT NULL", current.id)) return true;
+    if (await one("SELECT 1 FROM pages WHERE id=? AND protected_at IS NOT NULL", current.id)) return true;
     current = current.parent_id ? await one<Page>("SELECT id,parent_id FROM pages WHERE id=?", current.parent_id) : undefined;
   }
   return false;

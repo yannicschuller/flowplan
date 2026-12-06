@@ -59,6 +59,8 @@ const PERSONAL = [
   "row_favorites",
   "today_favorites",
   "journal_unlocks",
+  // Unlocked spaces of protected pages (#950).
+  "space_unlocks",
   "passkeys",
   // Two-factor: the sealed app secret and the recovery codes.
   "user_totp",

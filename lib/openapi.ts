@@ -105,7 +105,8 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 // tests/openapi.test.ts fails when the switch there and this list differ.
 // Administration (admin.*), tokens (token.*), AI (ai.*), the emergency
 // access (emergency.*, lib/emergency-access.ts) and the inactivity message
-// (deadman.*, lib/dead-man-switch.ts) are refused for API tokens and
+// (deadman.*, lib/dead-man-switch.ts) and protected pages (protection.*,
+// lib/protected-pages.ts) are refused for API tokens and
 // therefore not listed.
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
@@ -159,7 +160,7 @@ export const commandActionNames = [
   "workflow.run.retry", "workflow.approve", "workflow.hook", "workflow.credential.set", "workflow.credential.remove", "workflow.import",
 ] as const;
 // Prefixes command() refuses for every API token.
-export const tokenRefusedActionPrefixes = ["admin.", "token.", "ai.", "emergency.", "deadman."] as const;
+export const tokenRefusedActionPrefixes = ["admin.", "token.", "ai.", "emergency.", "deadman.", "protection."] as const;
 
 // A choice per tag or property (by id, or `tag:<name>` for templates), or
 // one word for all: auto (the same-named one there, else a copy), copy, remove.
@@ -2447,6 +2448,7 @@ const schemas: Record<string, Json> = {
       icon_size: { type: "string", enum: ["", "small", "medium", "large"] },
       font: { type: "string" },
       journal_date: { type: ["string", "null"], description: "Day pages of a journal: YYYY-MM-DD" },
+      protected_at: { type: ["string", "null"], description: "When the page was marked \"Protected\" (null: not marked). A protected page and everything below it is never delivered to an API token or MCP (423); its title stays visible in the page tree and in search." },
     },
     required: ["id", "workspace_id", "space_id", "parent_id", "title", "icon", "cover", "kind", "position", "deleted_at", "created_by", "updated_at", "locked", "public_token", "full_width", "font"],
   },
@@ -2866,7 +2868,7 @@ const errorText: Record<number, string> = {
   411: "The request must state its Content-Length",
   413: "Request too large",
   422: "The Idempotency-Key was already used for a different request",
-  423: "Locked: the instance is read-only for an instance move, or has moved (the message names the new address)",
+  423: "Locked: the instance is read-only for an instance move, or has moved (the message names the new address); or the page lies behind a journal PIN or is protected (\"This page is protected\" – tokens never unlock protected pages)",
   415: "Unsupported file type",
   428: "Consent required: the workspace asks to confirm that everyone recorded agreed (`consent: true`)",
   429: "Too many requests; wait for `Retry-After` seconds (MCP) or try again later",
@@ -2934,7 +2936,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/trash/files", method: "get", op: { id: "fileTrash", tag: "Workspace", summary: "Files in the trash", description: "Files the caller may restore (`file.restore`) or delete permanently (`file.purge`).", params: [workspace], ok: { schema: { type: "array", items: { type: "object", additionalProperties: true } }, description: "Trashed files with their pages" }, errors: [400, 401, 403] } },
   { path: "/api/trash/rows", method: "get", op: { id: "rowTrash", tag: "Workspace", summary: "Records in the trash", params: [workspace], ok: { schema: { type: "array", items: { type: "object", additionalProperties: true } }, description: "Trashed records with their databases" }, errors: [400, 401, 403] } },
   { path: "/api/settings", method: "get", op: { id: "workspaceSettings", tag: "Workspace", summary: "Invitations, invite links, groups and grants of a workspace", description: "Owners only. `inviteLinks`: the open invite links (neither revoked nor expired) with uses, limit, expiry, `groups` (the groups whoever joins is added to, `{ id, name }`) and `url` (null when the instance's secrets key changed since); `invites` carry their `groups` the same way.", params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Settings" }, errors: [401, 403] } },
-  { path: "/api/command", method: "post", op: { id: "command", tag: "Workspace", summary: "Change something", description: "The same actions the interface sends: one JSON object with `action` and its fields. Write tokens only; `admin.*`, `token.*`, `ai.*`, `emergency.*` (emergency access) and `deadman.*` (inactivity message) are refused for every token (session only). Bodies up to 10 MB. Actions that send mail (`member.invite`, `page.share`, `share.request.decide`) and requests for someone (`share.request`, also at most 10 per hour) are limited to 40 per hour per person (429).", write: true, body: { content: "application/json", schema: ref("Command"), required: true }, ok: { schema: ref("CommandResult"), description: "The result of the action" }, errors: [400, 401, 403, 404, 409, 413, 429] } },
+  { path: "/api/command", method: "post", op: { id: "command", tag: "Workspace", summary: "Change something", description: "The same actions the interface sends: one JSON object with `action` and its fields. Write tokens only; `admin.*`, `token.*`, `ai.*`, `emergency.*` (emergency access), `deadman.*` (inactivity message) and `protection.*` (protected pages) are refused for every token (session only). A protected page (marked \"Protected\" in a space with a protection password) and everything below it is never delivered to a token: reads and writes answer 423 with \"This page is protected\" – tokens cannot unlock it. Bodies up to 10 MB. Actions that send mail (`member.invite`, `page.share`, `share.request.decide`) and requests for someone (`share.request`, also at most 10 per hour) are limited to 40 per hour per person (429).", write: true, body: { content: "application/json", schema: ref("Command"), required: true }, ok: { schema: ref("CommandResult"), description: "The result of the action" }, errors: [400, 401, 403, 404, 409, 413, 429] } },
   // Pages
   { path: "/api/pages/{pageId}", method: "get", op: { id: "getPage", tag: "Pages", summary: "A page with its content", description: "Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens).", params: [p("pageId", "Page ID")], ok: { schema: ref("PageData"), description: "The page" }, errors: [401, 403, 404] } },
   { path: "/api/pages/{pageId}/file-fields", method: "get", op: { id: "databaseFileFields", tag: "Records", summary: "Where files dropped on a database go", description: `The database's Files properties you may change (\`fileFields\`: \`id\`, \`name\`) and whether you may add one (\`canAddFileField\`: the right to change its properties, fewer than 80 properties). Used before POST /api/upload with \`purpose=record\` and by \`page.toRecord\` for a file page. ${noStore}`, params: [p("pageId", "Database ID")], ok: { schema: { type: "object", properties: { fileFields: { type: "array", items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" } }, required: ["id", "name"] } }, canAddFileField: { type: "boolean" } }, required: ["fileFields", "canAddFileField"] }, description: "Files properties" }, errors: [400, 401, 403, 404] } },

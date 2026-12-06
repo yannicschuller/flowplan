@@ -156,6 +156,14 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
       const cached = await (await caches.open(cacheName)).match(key);
       if (cached && (await pageComplete(cached))) return cached;
     }
+    // Protected pages (#950): never in the offline copy, not even while
+    // unlocked – a copy kept earlier goes.
+    if (response.headers.get("X-Flowplan-No-Copy") === "1") {
+      try {
+        await (await caches.open(cacheName)).delete(key);
+      } catch {}
+      return response;
+    }
     if (response.ok && response.type === "basic" && !(await signedOut(request, response))) await store(cacheName, key, response);
     return response;
   } catch (error) {

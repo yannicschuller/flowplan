@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 167;
+export const SCHEMA_VERSION = 168;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1797,6 +1797,9 @@ function migrate(d: DatabaseSync) {
   // (#947, lib/file-links.ts, lib/file-hashes.ts): files.sha256 and
   // file_links.
   migrateFileReuse(d);
+  // Schema 168 – protected pages (#950, lib/protected-pages.ts):
+  // pages.protected_at, space_protection and space_unlocks.
+  migrateProtectedPages(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1988,6 +1991,24 @@ export function migrateFileReuse(d: DatabaseSync) {
   d.exec(`CREATE INDEX IF NOT EXISTS files_sha256 ON files(sha256) WHERE sha256 IS NOT NULL;
     CREATE TABLE IF NOT EXISTS file_links(file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(file_id,page_id));
     CREATE INDEX IF NOT EXISTS file_links_page ON file_links(page_id);`);
+}
+// Schema 168 (#950, lib/protected-pages.ts): protected pages – a lock on
+// the server, not encryption. pages.protected_at – when the page was
+// marked "Geschützt" (NULL: not protected); the page and everything below
+// it (sub-pages, records and their documents) are delivered only to a
+// session that unlocked the space. space_protection – the space's
+// protection password (scrypt, "salt:hash"), who set it and when.
+// space_unlocks – a session that unlocked the space (session_key: a hash
+// derived from the session, never the session itself), until when; the
+// person for account deletion and merging. An older version would deliver
+// protected pages to everyone with access, hence the number.
+export function migrateProtectedPages(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(pages)").all() as { name: string }[]).some((c) => c.name === "protected_at"))
+    d.exec("ALTER TABLE pages ADD COLUMN protected_at TEXT");
+  d.exec(`CREATE INDEX IF NOT EXISTS pages_protected ON pages(workspace_id) WHERE protected_at IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS space_protection(space_id TEXT PRIMARY KEY REFERENCES spaces(id) ON DELETE CASCADE,hash TEXT NOT NULL,set_by TEXT REFERENCES users(id) ON DELETE SET NULL,set_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS space_unlocks(session_key TEXT NOT NULL,space_id TEXT NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,until INTEGER NOT NULL,PRIMARY KEY(session_key,space_id));
+    CREATE INDEX IF NOT EXISTS space_unlocks_user ON space_unlocks(user_id);`);
 }
 function migrateTranscriptionUsage(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS transcription_usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL DEFAULT 0,requests INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,month));

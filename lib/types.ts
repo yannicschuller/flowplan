@@ -57,6 +57,11 @@ export type Identity = User & {
   // This request confirmed the account once more (lib/step-up.ts); set
   // only by the server after confirmStep, never from the request body.
   stepUp?: boolean;
+  // Set only for a browser or app session (lib/auth.ts identityFromToken):
+  // a key derived from the session, under which the spaces it unlocked are
+  // kept (protected pages, lib/protected-pages.ts). API tokens, workflows
+  // and background work have none, so protected pages stay closed to them.
+  unlockKey?: string;
 };
 export type Workspace = {
   id: string;
@@ -146,6 +151,9 @@ export type Page = {
   archived_by?: string | null;
   // Other names of the page as a JSON array (lib/aliases.ts).
   aliases?: string | null;
+  // Marked "Geschützt" (#950, schema 168, lib/protected-pages.ts): when;
+  // NULL when not.
+  protected_at?: string | null;
   // When the page was created (schema 82; null for older pages).
   created_at?: string | null;
   // A draft of the saved page template with this id (#461, schema 130):

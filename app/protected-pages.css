@@ -1,0 +1,52 @@
+/* Protected pages (#950): the lock screen (on top of the journal's,
+   .journal-lock), the lock in the page tree and the protection password in
+   a space's settings. */
+.protected-lock {
+  max-width: 380px;
+}
+.protected-lock .password-input,
+.protected-lock input {
+  width: 100%;
+  font-size: 16px;
+  letter-spacing: normal;
+  text-align: start;
+}
+.protected-lock .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.tree-protected {
+  display: inline-flex;
+  flex: none;
+  color: var(--secondary);
+}
+.space-protection {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.space-protection legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  font-weight: 600;
+}
+.space-protection label {
+  display: grid;
+  gap: 4px;
+}
+.space-protection p {
+  margin: 0;
+}
+.space-protection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

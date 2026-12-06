@@ -13,6 +13,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { all, one, run, id, onTransactionRollback } from "./db";
 import { requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
+import { keepProtection } from "./protected-pages";
 import { hiddenFileIds } from "./row-files";
 import { createPage } from "./seed";
 import { hiddenRecordPageIds } from "./record-pages";
@@ -388,6 +389,9 @@ export async function duplicatePages(
         };
         await insertRelationPair(copied);
       }
+    // Copies of protected pages (#950) stay protected – in another space
+    // under the source space's password when that space has none.
+    await keepProtection(tree, pageIds, spaceId);
     await quota();
     return { pageIds, pages: tree.length };
   } catch (error) {

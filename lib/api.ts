@@ -130,7 +130,7 @@ import {
   PIN_JOURNAL_NOT_SHARED,
   journalDayDetails,
   journalLocked,
-  lockingJournal,
+  pageLock,
   mayResetJournalLock,
   journalOf,
   journalSettings,
@@ -150,6 +150,7 @@ import {
   trackerSchema,
   unlockJournal,
 } from "./journal-extras";
+import { lockSpaceNow, openProtection, protectedLockInfo, renewWhileEditing, protectionAttemptKey, protectionStatus, reindexIfShielded, requireProtectionIn, setPageProtected, setSpaceProtection, underProtection, unlockSpace } from "./protected-pages";
 import { setCompletedMine } from "./journal-completed";
 import { templateFromSaved } from "./journal-saved-template";
 import { transferPages } from "./page-transfer";
@@ -475,7 +476,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
   // The workspace as a library and its hidden places (#564).
   const navigation = await workspaceNavigation(workspace.id);
   return withKeptParts({
-    user,
+    // The session's unlock key stays on the server (#950).
+    user: { ...user, unlockKey: undefined },
     // Signs in with e-mail and password (and passkeys) rather than SSO.
     localAccount: await isLocalAccount(user.id),
     // Sign-in methods (#101): a local account may have removed its
@@ -709,11 +711,17 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
         })
   );
 }
-export async function pageData(user: Identity, pid: string, options: { presence?: boolean } = {}) {
+// `renew`: an opening (not a refresh) – it keeps the space of a protected
+// page unlocked for another 15 minutes (#950).
+export async function pageData(user: Identity, pid: string, options: { presence?: boolean; renew?: boolean } = {}) {
   const data = await pageContent(user, pid, options);
   // Tags and property values (#70); none behind a journal PIN or for
   // encrypted pages.
   if ((data as { locked?: unknown }).locked) return data;
+  // Open behind its space's protection (#950): opening it keeps the space
+  // unlocked for another 15 minutes; the page shows "Sperren".
+  const protection = await openProtection(user, data.page, options.renew === true);
+  const shielded = protection ? { protection } : {};
   // Whether this person folds the properties of the records (#186), per
   // kind of device, so a record opens in the right state without a jump.
   // Likewise "Verwandte Seiten" below them (null: never chosen, folded).
@@ -726,20 +734,25 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   const draft = data.page.template_draft ? { templateDraft: await templateDraftInfo(user, data.page) } : {};
   // Whether this person collapsed the bar (#83; null: the default applies),
   // so the bar opens in the right state without a jump.
-  return properties ? { ...data, ...records, ...draft, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft };
+  return properties ? { ...data, ...records, ...draft, ...shielded, properties, propertiesCollapsed: await propertiesCollapsed(user, data.page.id) } : { ...data, ...records, ...draft, ...shielded };
 }
 async function pageContent(user: Identity, pid: string, options: { presence?: boolean } = {}) {
   const p = await requirePage(user, pid);
   const role = await pageRole(user, p);
   // Behind a journal PIN: only what the lock screen needs.
   // Any page below the journal shows the lock screen of that journal.
-  const lockedBy = await lockingJournal(user, p);
-  if (lockedBy)
+  // A protected page (#950) shows the lock screen of its space: the
+  // password, or a passkey of the person.
+  const lock = await pageLock(user, p);
+  const lockedBy = lock?.id;
+  if (lock && lockedBy)
     return {
       page: p,
       role,
       // Owners of the workspace may reset the PIN from the lock screen.
-      locked: { journalId: lockedBy, canReset: await mayResetJournalLock(user, (await one<Page>("SELECT * FROM pages WHERE id=?", lockedBy))!) },
+      locked: lock.protectedSpace
+        ? { journalId: "", protected: await protectedLockInfo(user, lock.protectedSpace) }
+        : { journalId: lockedBy, canReset: await mayResetJournalLock(user, (await one<Page>("SELECT * FROM pages WHERE id=?", lockedBy))!) },
       comments: [],
       snapshots: [],
       present: [],
@@ -1102,11 +1115,12 @@ async function runCommand(
   // Read tokens only read; tokens never administer the instance.
   if (user.apiScope === "read")
     throw new HttpError(403, "Dieses API-Token darf nur lesen.");
-  // Emergency access (lib/emergency-access.ts) and the inactivity message
-  // (lib/dead-man-switch.ts) are for the signed-in person only.
+  // Emergency access (lib/emergency-access.ts), the inactivity message
+  // (lib/dead-man-switch.ts) and protected pages (#950) are for the
+  // signed-in person only.
   if (
     user.apiScope &&
-    (action.startsWith("admin.") || action.startsWith("token.") || action.startsWith("ai.") || action.startsWith("emergency.") || action.startsWith("deadman."))
+    (action.startsWith("admin.") || action.startsWith("token.") || action.startsWith("ai.") || action.startsWith("emergency.") || action.startsWith("deadman.") || action.startsWith("protection."))
   )
     throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (user.demo && !demoAllows(action, b))
@@ -1135,6 +1149,9 @@ async function runCommand(
   const write = async () => {
     const p = await requirePage(user, pid(), true);
     await requireUnlocked(user, p);
+    // Changing a protected page counts as activity: its space stays
+    // unlocked for another 15 minutes (#950).
+    await renewWhileEditing(user, p);
     if (
       p.locked &&
       !["page.update", "page.delete", "page.snapshot"].includes(action)
@@ -2343,6 +2360,11 @@ async function runCommand(
           await requireMember(user, p.workspace_id, "editor");
           await transferPages(user, subtree, p.workspace_id, destination.workspace_id);
         }
+        // Protected pages (#950) go only where a protection password keeps
+        // them shut; the search index follows the move into or out of one.
+        if (sid !== p.space_id) await requireProtectionIn(subtree, sid);
+        const wasShielded = await underProtection(p.id);
+        afterMove.push(async () => await reindexIfShielded(p.id, wasShielded));
         for (const child of subtree)
           await run("UPDATE pages SET space_id=? WHERE id=?", sid, child);
         await applyMovePlan(user, subtree, foreignMeta, metaPlan, { workspaceId: destination.workspace_id, spaceId: sid });
@@ -2596,6 +2618,32 @@ async function runCommand(
       case "journal.relock": {
         const journal = await requirePage(user, pid());
         await lockJournalNow(user, journal);
+        break;
+      }
+      // Protected pages (#950, lib/protected-pages.ts): the space's
+      // protection password, unlocking and locking the space in this
+      // session, and the "Geschützt" mark of a page. Never with an API token
+      // (refused above with the other "protection." actions).
+      case "protection.status":
+        result = await protectionStatus(user, uuid.parse(b.spaceId));
+        break;
+      case "protection.set":
+        result = await setSpaceProtection(
+          user,
+          uuid.parse(b.spaceId),
+          b.password === null ? null : z.string().max(200).parse(b.password),
+          b.current === undefined ? undefined : z.string().max(200).parse(b.current),
+        );
+        break;
+      case "protection.unlock":
+        result = await unlockSpace(user, uuid.parse(b.spaceId), z.string().max(200).parse(b.password));
+        break;
+      case "protection.lock":
+        await lockSpaceNow(user, b.spaceId === undefined || b.spaceId === null ? null : uuid.parse(b.spaceId));
+        break;
+      case "protection.page": {
+        const page = await requirePage(user, pid(), true);
+        result = await setPageProtected(user, page, z.boolean().parse(b.protected));
         break;
       }
       case "journal.entry": {
@@ -5193,6 +5241,9 @@ const pinLocks = (user: Identity, b: Record<string, unknown>) => (typeof b.pageI
 const KEEPS_REFUSALS = new Map<string, (user: Identity, b: Record<string, unknown>) => string[]>([
   ["journal.unlock", pinLocks],
   ["journal.lock", pinLocks],
+  // The protection password of a space (#950).
+  ["protection.unlock", (user, b) => (typeof b.spaceId === "string" ? [protectionAttemptKey(user, b.spaceId)] : [])],
+  ["protection.set", (user, b) => (typeof b.spaceId === "string" ? [protectionAttemptKey(user, b.spaceId)] : [])],
 ]);
 // Commands that change one record (`rowId`) under its version.
 const rowVersionActions = new Set([

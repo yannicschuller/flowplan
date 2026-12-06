@@ -60,6 +60,9 @@ export const securityKinds = {
   "share.created": { severity: "info", de: "Freigabelink erstellt", en: "Share link created" },
   "share.public": { severity: "warn", de: "Seite öffentlich gemacht", en: "Page made public" },
   "share.revoked": { severity: "info", de: "Freigaben widerrufen", en: "Shares revoked" },
+  // Protected pages (#950, lib/protected-pages.ts): a workspace owner removed
+  // a space's protection password nobody knew.
+  "protection.reset": { severity: "warn", de: "Schutzpasswort zurückgesetzt", en: "Protection password reset" },
   "data.export": { severity: "info", de: "Export", en: "Export" },
   "request.origin": { severity: "warn", de: "Anfrage von fremder Herkunft", en: "Request from a foreign origin" },
   "request.probing": { severity: "warn", de: "Viele abgewiesene Anfragen", en: "Many refused requests" },

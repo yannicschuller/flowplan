@@ -44,7 +44,7 @@ export async function rescuePageDocument(user: Identity, page: Page, body: Recor
   );
   if (!existing) throw new HttpError(404, "Seite nicht gefunden.");
   const current = existing.state || htmlState(existing.html);
-  const found = mergeUnsent(current, Buffer.from(b.update, "base64"));
+  const found = merge(current, b.update);
   if (found.outcome === "none") return { outcome: "none", generation: existing.generation };
   if (found.outcome === "merged") {
     requireDocumentSize(found.state, current.byteLength);
@@ -76,7 +76,7 @@ export async function rescueRowDocument(user: Identity, pageId: string, rowId: s
   const b = input.parse(body);
   const { row, page } = await requireRow(user, pageId, rowId, true);
   const previous = await ensureRowDocument(row, true);
-  const found = mergeUnsent(previous.state, Buffer.from(b.update, "base64"));
+  const found = merge(previous.state, b.update);
   if (found.outcome === "none") return { outcome: "none", generation: previous.generation };
   if (found.outcome === "merged") {
     requireDocumentSize(found.state, previous.state.byteLength);
@@ -103,6 +103,15 @@ export async function rescueRowDocument(user: Identity, pageId: string, rowId: s
   return { outcome: "kept", generation: previous.generation };
 }
 
+// The device's document merged onto the current one; an update that is
+// no Yjs document at all is refused (400), not a server error.
+function merge(current: Uint8Array, update: string) {
+  try {
+    return mergeUnsent(current, Buffer.from(update, "base64"));
+  } catch {
+    throw new HttpError(400, "Ungültige Änderung.");
+  }
+}
 async function withDoc<T>(state: Uint8Array, use: (doc: Y.Doc) => Promise<T>) {
   const doc = new Y.Doc();
   try {

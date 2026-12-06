@@ -6,7 +6,8 @@
 // A page (and every record of a database page) is readable for the AI when
 //   1. the person may read it (page permissions, record access),
 //   2. it is not in the trash (nor any page above it, nor its space),
-//   3. it is not inside a journal protected with a PIN – even while unlocked,
+//   3. it is not inside a journal protected with a PIN or below a protected
+//      page (#950) – even while unlocked,
 //      nor in an end-to-end encrypted space (lib/e2ee-server.ts),
 //   4. no manager marked it, a page above it or its space "Für KI gesperrt"
 //      (ai_blocks) – this beats every personal rule,
@@ -69,9 +70,12 @@ class AccessContext {
           { deleted: !!s.deleted_at, encrypted: !!s.encrypted },
         ]),
       ),
-      pinned: new Set(
-        (await all<{ page_id: string }>("SELECT s.page_id FROM journal_settings s JOIN pages p ON p.id=s.page_id WHERE p.workspace_id=? AND s.lock_hash IS NOT NULL", id)).map((r) => r.page_id),
-      ),
+      // Journals with a PIN and protected pages (#950): never for the AI,
+      // not even while unlocked.
+      pinned: new Set([
+        ...(await all<{ page_id: string }>("SELECT s.page_id FROM journal_settings s JOIN pages p ON p.id=s.page_id WHERE p.workspace_id=? AND s.lock_hash IS NOT NULL", id)).map((r) => r.page_id),
+        ...(await all<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND protected_at IS NOT NULL", id)).map((r) => r.id),
+      ]),
     };
     this.workspaces.set(id, entry);
     return entry;

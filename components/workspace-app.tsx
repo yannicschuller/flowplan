@@ -348,6 +348,7 @@ import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedPage, EncryptedSpaceMembers
 import { createEncryptedSpace, encryptTitle, loadIdentity, openSpace, useE2ee } from "./e2ee-store";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
 import { Archive, BellRinging, Books, Broom, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
+import { PROTECTABLE_KINDS } from "@/lib/protected-kinds";
 import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "./page-reminder-open";
 import { queueDrawioOpen, setDrawioEditor } from "@/lib/drawio-prefs";
 import { PersonalFontStyle } from "./personal-font-style";
@@ -503,6 +504,8 @@ const SpaceManager = dynamic(() => loadView(() => import("./space-manager").then
 // Mounted with its first opening and kept (closing animation).
 const ShareDialog = dynamic(() => loadView(() => import("./share-dialog").then((m) => ({ default: m.ShareDialog }))), { ssr: false });
 // "Meine Aufgaben" brings the task status commands (Yjs): loaded when opened.
+// The lock screen of a protected page (#950): loaded when one is opened locked.
+const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
 const MyTasks = dynamic(() => loadView(() => import("./my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 type PageData = DatabaseData & {
   whiteboard?: { state: string; generation: string };
@@ -517,8 +520,12 @@ type PageData = DatabaseData & {
     options?: { place: boolean; events: boolean; completed?: boolean };
     entry: DayEntry;
   };
-  // Behind a journal PIN that was not entered yet.
-  locked?: { journalId: string; canReset?: boolean };
+  // Behind a journal PIN that was not entered yet – or a protected page
+  // whose space this session has not unlocked (#950).
+  locked?: { journalId: string; canReset?: boolean; protected?: import("./protected-lock").ProtectedLockInfo };
+  // An unlocked protected page (#950): its space, the protected page above
+  // (or itself) and until when the space stays open.
+  protection?: { spaceId: string; rootId: string; until: number | null };
   // Today's journal day before it exists (lib/journal-days.ts): created by
   // the first change, until then nothing is stored.
   // `local`: written offline, kept on this device until the day exists
@@ -1942,6 +1949,13 @@ export default function WorkspaceApp({
     },
     [mutate, notifyError],
   );
+  // "Jetzt sperren" on an unlocked protected page (#950): the space closes
+  // for this session.
+  const lockProtectedNow = async () => {
+    const spaceId = dataRef.current?.protection?.spaceId;
+    if (!spaceId) return;
+    if (await act({ action: "protection.lock", spaceId })) await refresh({ page: true });
+  };
   // Collections (#86): open, create, duplicate, delete (with undo), order.
   const openCollection = (id: string) => {
     location.hash = `collection/${id}`;
@@ -6446,6 +6460,23 @@ export default function WorkspaceApp({
                         <Lock />
                         {data.page.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
                       </PageMenu.Item>
+                      {/* Protected pages (#950): marked by who may edit;
+                          unmarking needs the space unlocked. */}
+                      {editable && !data.locked && !data.encrypted && PROTECTABLE_KINDS.includes(data.page.kind) && (!data.protection || data.protection.rootId === data.page.id) && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          onSelect={() => void act({ action: "protection.page", pageId: data.page.id, protected: !data.page.protected_at })}
+                        >
+                          <LockKey />
+                          {data.page.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                        </PageMenu.Item>
+                      )}
+                      {data.protection && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => void lockProtectedNow()}>
+                          <LockKey />
+                          {t("Jetzt sperren", "Lock now")}
+                        </PageMenu.Item>
+                      )}
                     </PageMenu.Section>
                     <PageMenu.Section label={t("Teilen & Export", "Share & export")}>
                       {!data.encrypted && (
@@ -6872,6 +6903,8 @@ export default function WorkspaceApp({
                         onSortInbox={boot.captureInbox?.pageId === data.page.id ? () => setInboxSort(data.page.id) : undefined}
                       />
                     </>
+                  ) : data.locked?.protected ? (
+                    <ProtectedLockScreen info={data.locked.protected} onUnlocked={refresh} />
                   ) : data.locked ? (
                     <JournalLockScreen
                       journalId={data.locked.journalId}
@@ -8585,6 +8618,16 @@ export default function WorkspaceApp({
                           <Lock />
                           {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
                         </Dropdown.Item>
+                        {/* Protected pages (#950); unmarking needs the space unlocked. */}
+                        {PROTECTABLE_KINDS.includes(target.kind) && (
+                          <Dropdown.Item
+                            className="dropdown-item"
+                            onSelect={() => void act({ action: "protection.page", pageId: target.id, protected: !target.protected_at })}
+                          >
+                            <LockKey />
+                            {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                          </Dropdown.Item>
+                        )}
                         <Dropdown.Separator className="dropdown-separator" />
                         <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
                           <Archive />

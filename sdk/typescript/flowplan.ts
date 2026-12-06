@@ -542,6 +542,8 @@ export type Page = {
   font: string;
   /** Day pages of a journal: YYYY-MM-DD */
   journal_date?: string | null;
+  /** When the page was marked "Protected" (null: not marked). A protected page and everything below it is never delivered to an API token or MCP (423); its title stays visible in the page tree and in search. */
+  protected_at?: string | null;
 };
 
 /** A database property (column). */
@@ -5666,7 +5668,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/settings`, { query }, options);
   }
 
-  /** Change something — The same actions the interface sends: one JSON object with `action` and its fields. Write tokens only; `admin.*`, `token.*`, `ai.*`, `emergency.*` (emergency access) and `deadman.*` (inactivity message) are refused for every token (session only). Bodies up to 10 MB. Actions that send mail (`member.invite`, `page.share`, `share.request.decide`) and requests for someone (`share.request`, also at most 10 per hour) are limited to 40 per hour per person (429). (POST /api/command) */
+  /** Change something — The same actions the interface sends: one JSON object with `action` and its fields. Write tokens only; `admin.*`, `token.*`, `ai.*`, `emergency.*` (emergency access), `deadman.*` (inactivity message) and `protection.*` (protected pages) are refused for every token (session only). A protected page (marked "Protected" in a space with a protection password) and everything below it is never delivered to a token: reads and writes answer 423 with "This page is protected" – tokens cannot unlock it. Bodies up to 10 MB. Actions that send mail (`member.invite`, `page.share`, `share.request.decide`) and requests for someone (`share.request`, also at most 10 per hour) are limited to 40 per hour per person (429). (POST /api/command) */
   async command<A extends Command>(body: A, options?: RequestOptions): Promise<CommandResultOf<A>> {
     return this.json<CommandResultOf<A>>("POST", `/api/command`, { json: body, idempotent: true }, options);
   }

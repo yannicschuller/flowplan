@@ -8,7 +8,7 @@
 // new target re-renders the row it leaves and the row it enters, nothing
 // else. The sub-pages below the row stay with the caller.
 import { memo, useRef, useState, useSyncExternalStore, type DragEvent, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { CaretRight, DotsSixVertical, Lock, Plus } from "@phosphor-icons/react";
+import { CaretRight, DotsSixVertical, Lock, LockKey, Plus } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
 import { PageIcon, SIDEBAR_EMOJI } from "./ui";
@@ -230,6 +230,13 @@ export const PageTreeRow = memo(function PageTreeRow({
           </span>
         )}
         {p.locked === 1 && <Lock size={12} />}
+        {/* Protected (#950): a closed lock with its name for screen readers. */}
+        {!!p.protected_at && (
+          <span className="tree-protected" title={t("Geschützt", "Protected")}>
+            <LockKey size={12} weight="fill" aria-hidden />
+            <span className="sr-only">{t("Geschützt", "Protected")}</span>
+          </span>
+        )}
         {p.offline && <OfflineMark state={p.offline} />}
       </button>
       {canCreate && (

@@ -1,6 +1,7 @@
 import { isEncryptedPage } from "./e2ee-server";
 import { archivedPageIds } from "./page-archive";
 import { lockedPageIds } from "./journal-extras";
+import { protectedTreeIds, underProtection } from "./protected-pages";
 import { publicHiddenFieldIds } from "./field-access";
 import { hiddenFileIds } from "./row-files";
 import { all, one, run, sql, transaction } from "./db";
@@ -109,6 +110,8 @@ async function indexPage(pageId: string) {
   if (!page || page.deleted_at) return;
   // End-to-end encrypted pages stay out of the index (lib/e2ee-server.ts).
   if (await isEncryptedPage(await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", pageId))) return;
+  // Protected pages and all below them (#950): only the title.
+  if (await underProtection(pageId)) return await addEntry(pageId, "", titleColumn(page.title, pageAliases(page)), "");
   await addEntry(
     pageId,
     "",
@@ -133,6 +136,8 @@ async function indexRow(pageId: string, rowId: string, fields: Field[]) {
   const hidden = publicHiddenFieldIds(fields);
   const [titleField, ...rest] = fields.filter((f) => !hidden.has(f.id));
   const title = titleField ? cellWords(cells[titleField.id]) : "";
+  // Records of a protected database (#950): only their title.
+  if (await underProtection(pageId)) return await addEntry(pageId, rowId, titleColumn(title || "Ohne Titel", recordAliases(fields, cells)), "");
   const values = rest
     .filter((f) => !IGNORED.includes(f.type) && f.type !== "aliases")
     // Formatted text (#126) as the words people read, without "**" or "\\_".
@@ -166,6 +171,8 @@ function withAttachmentNames(entry: { title: string; body: string; rich_body: st
 async function indexExtra(pageId: string, key: string) {
   await removeEntry(pageId, key);
   if (await isEncryptedPage(await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", pageId))) return;
+  // Comments and files of protected pages are not searched at all (#950).
+  if (await underProtection(pageId)) return;
   const [prefix, id] = [key.slice(0, 1), key.slice(2)];
   const entry =
     prefix === "c"
@@ -428,7 +435,11 @@ export async function searchWorkspace(
   const kind = options.kind || "all";
   const roles = new Map<string, boolean>();
   // Journals behind a PIN stay out of the results until unlocked.
-  const locked = await lockedPageIds(user, workspaceId);
+  // Protected pages (#950) are found by their title only, locked or not:
+  // the index holds nothing else of them.
+  // API tokens and MCP find nothing of them, not even the title.
+  const locked = await lockedPageIds(user, workspaceId, { titles: !user.apiScope });
+  const shielded = await protectedTreeIds(workspaceId);
   // Workflow pages are not for guests (#168).
   const guest = await isGuest(user, workspaceId);
   // The roles of all pages at once (#383): pageRole() answers from them.
@@ -487,6 +498,14 @@ export async function searchWorkspace(
       page = origin;
       title = origin.title;
       aliases = [];
+    }
+    // Protected (#950): no comments or files, no snippet, and only a hit
+    // in the title – content indexed before the page came under protection
+    // (moved below a protected page) is not answered from.
+    if (shielded.has(page.id)) {
+      if (/^[cmf]:/.test(key)) return;
+      snippet = "";
+      if (query && !foldText(title).includes(foldText(query)) && !aliases.some((a) => foldText(a).includes(foldText(query)))) return;
     }
     const rowId = await recordOf(key),
       type = hitKind(page, key);

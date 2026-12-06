@@ -13,6 +13,8 @@ import { ownLibrary } from "@/lib/workspace-navigation";
 import { api, Modal } from "./ui";
 // "Wer hat Zugriff" (#816), for workspace owners: loaded with the dialog.
 const SpaceAccess = dynamic(() => import("./space-access"), { ssr: false });
+// The protection password of protected pages (#950): loaded with the dialog.
+const SpaceProtection = dynamic(() => import("./space-protection"), { ssr: false });
 export function SpaceManager({
   space,
   purge = false,
@@ -316,6 +318,7 @@ export function SpaceManager({
             )}
             {!duplicating && <AiBlockToggle targetId={space.id} kind="space" onError={setError} />}
             {!duplicating && <SpaceGitExport spaceId={space.id} onError={setError} />}
+            {!duplicating && <SpaceProtection spaceId={space.id} onError={setError} />}
             {!duplicating && (
               <div className="lifecycle-buttons ws-modal-more" role="group" aria-label={t("Weitere Aktionen", "More actions")}>
                 {/* The space's content upkeep (#806, components/content-manager.tsx). */}

@@ -113,7 +113,15 @@ export async function identityFromToken(token: string, requestHeaders?: Headers)
     groups,
     isAdmin: !s.demo_until && groups.includes(adminGroup()),
     ...(!s.demo_until && await needsTwoFactorSetup(s.id) ? { twoFactorSetup: true } : {}),
+    // Spaces with protected pages unlock per session (#950).
+    unlockKey: sessionUnlockKey(hash(token)),
   };
+}
+// The key the unlocked spaces of a session are kept under (#950): derived
+// from the stored hash of its token, so neither the cookie nor the stored
+// session can be told from it.
+export function sessionUnlockKey(sessionHash: string) {
+  return createHash("sha256").update(`space-unlock:${sessionHash}`).digest("base64url");
 }
 export async function currentUser() {
   const user = await currentIdentity();

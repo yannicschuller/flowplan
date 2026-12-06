@@ -6,6 +6,23 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Protected pages (#950, lib/protected-pages.ts).
+  "Diese Seite ist geschützt. Entsperre sie mit dem Schutzpasswort des Bereichs.": "This page is protected. Unlock it with the space's protection password.",
+  "Diese Seite ist geschützt. API-Tokens und MCP können geschützte Seiten nicht lesen.": "This page is protected. API tokens and MCP cannot read protected pages.",
+  "Bitte bestätige das Zurücksetzen des Schutzpassworts zur Sicherheit noch einmal.": "Please confirm resetting the protection password once more for security.",
+  "Entsperren geht nur im Browser oder in der App, nicht mit einem API-Token.": "Unlocking works only in the browser or the app, not with an API token.",
+  "Dieser Bereich hat kein Schutzpasswort.": "This space has no protection password.",
+  "Das Schutzpasswort hat mindestens 8 Zeichen.": "The protection password has at least 8 characters.",
+  "Das Schutzpasswort hat höchstens 200 Zeichen.": "The protection password has at most 200 characters.",
+  "Das Schutzpasswort setzen nur, wer den Bereich verwaltet.": "Only those who manage the space set the protection password.",
+  "Der Bereich liegt im Papierkorb.": "The space is in the trash.",
+  "Das bisherige Schutzpasswort stimmt nicht.": "The current protection password is wrong.",
+  "Das Schutzpasswort stimmt nicht.": "The protection password is wrong.",
+  "Diese Art von Seite lässt sich nicht schützen.": "This kind of page cannot be protected.",
+  "Lege zuerst in den Einstellungen des Bereichs ein Schutzpasswort fest.": "First set a protection password in the space's settings.",
+  "Diese Seite ist über eine übergeordnete Seite geschützt.": "This page is protected through a page above it.",
+  "Entsperre zuerst den Bereich, um den Schutz aufzuheben.": "Unlock the space first to remove the protection.",
+  "Geschützte Seiten lassen sich nur in einen Bereich mit Schutzpasswort verschieben.": "Protected pages can only be moved to a space with a protection password.",
   // Files of the media library used elsewhere, duplicates merged (#947).
   "Die Datei, die bleiben soll, gehört nicht zur Gruppe.": "The file to keep is not part of the group.",
   "Zum Zusammenführen braucht es mindestens zwei Dateien.": "Merging needs at least two files.",
@@ -1036,7 +1053,7 @@ const exact: Record<string, string> = {
   "Höchstens drei Monate auf einmal.": "At most three months at once.",
   "Die bisherige PIN stimmt nicht.": "The current PIN is wrong.",
   "Bitte bestätige das Zurücksetzen der PIN zur Sicherheit noch einmal.": "Please confirm resetting the PIN once more for security.",
-  "Ein Journal mit PIN lässt sich nicht freigeben oder veröffentlichen.": "A journal with a PIN cannot be shared or published.",
+  "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht freigeben oder veröffentlichen.": "A journal with a PIN or a protected page cannot be shared or published.",
   "Die PIN setzen nur, wer das Journal angelegt hat, und Besitzer des Arbeitsbereichs.": "Only whoever created the journal and the workspace's owners set the PIN.",
   "Die PIN stimmt nicht.": "The PIN is wrong.",
   "Nur https- oder webcal-Adressen.": "Only https or webcal addresses.",

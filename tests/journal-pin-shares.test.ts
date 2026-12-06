@@ -141,8 +141,9 @@ test("the reset route confirms the step before it removes the PIN", () => {
   assert.ok(start > 0);
   const block = route.slice(start, start + 600);
   assert.match(block, /await confirm\(\);[\s\S]*command\(\{ \.\.\.user, stepUp: true \}, \{ action: "journal\.lock", pageId, pin: null \}\)/);
-  // Only that route sets stepUp.
-  assert.equal((route.match(/stepUp: true/g) || []).length, 1);
+  // Only that route and the reset of a space's protection password (#950,
+  // "protection-reset") set stepUp.
+  assert.equal((route.match(/stepUp: true/g) || []).length, 2);
   // The UI asks in the step-up dialog of the sign-in methods.
   const ui = readFileSync(join(import.meta.dirname, "../components/journal-parts.tsx"), "utf8");
   assert.match(ui, /StepUpDialog/);

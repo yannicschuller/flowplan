@@ -438,6 +438,10 @@ export function auditToSecurity(actor: string, action: string, resource: string,
   if (action.startsWith("instance.move.")) return ["instance.move", { actorId: actor || null, detail: `${action.slice(14)}${detail ? ` ${detail}` : ""}` }];
   // A journal PIN ended its share links, publications and public forms.
   if (action === "journal.lock.revoke") return ["share.revoked", { actorId: actor, detail: `journal ${resource} ${detail}`.trim() }];
+  // Marking a page protected did the same (#950); a workspace owner reset
+  // a space's protection password nobody knew.
+  if (action === "protection.revoke") return ["share.revoked", { actorId: actor, detail: `protected ${resource} ${detail}`.trim() }];
+  if (action === "protection.reset") return ["protection.reset", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   if (action === "share.create") return ["share.created", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   // Emergency access (lib/emergency-access.ts): every step, before the
   // export rule (its export is a kind of its own).

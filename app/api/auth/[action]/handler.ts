@@ -77,6 +77,9 @@ import {
   resendVerification,
   isLocalAccount,
   passkeyConfirmOptions,
+  passkeyUnlock,
+  passkeyUnlockOptions,
+  checkAttempt,
   setNewPassword,
   issueAppPasskeyToken,
   appPasskeyRegistrationOptions,
@@ -182,7 +185,8 @@ async function finishSsoSignIn(userId: string, sso: OidcProfile, remember: boole
 const LINK_COOKIE = "flowplan_link";
 // "Stay signed in on this device" from the sign-in form.
 const wantsRemember = (input: unknown) => !!input && typeof input === "object" && (input as { remember?: unknown }).remember === true;
-import { clientAddress } from "@/lib/client-address";
+import { addressKey, clientAddress } from "@/lib/client-address";
+import { unlockSpaceWithPasskey } from "@/lib/protected-pages";
 import { groupsClaimMissing, groupsClaimName, recordSsoGroups } from "@/lib/sso-group-report";
 import { demoSignInAllowed } from "@/lib/e2e-build";
 import { SIGNED_OUT_HEADERS } from "@/lib/sign-out";
@@ -679,7 +683,7 @@ async function handlePOST(
     // ---- Sign-in methods of the signed-in person (#101): SSO identities,
     // removing or setting the password; sensitive steps are confirmed
     // again (lib/step-up.ts) ----
-    if (["sign-in-methods", "confirm-passkey-options", "sso-link-start", "sso-unlink", "password-remove", "password-set", "journal-pin-reset", "email-change-status", "email-change", "email-change-cancel"].includes(action)) {
+    if (["sign-in-methods", "confirm-passkey-options", "sso-link-start", "sso-unlink", "password-remove", "password-set", "journal-pin-reset", "protection-reset", "protection-passkey-options", "protection-passkey", "email-change-status", "email-change", "email-change-cancel"].includes(action)) {
       const user = await currentUser();
       if (!user || user.demo || user.twoFactorSetup) throw new HttpError(401, translate(locale)("Bitte melde dich an.", "Please sign in."));
       if (user.apiScope) throw new HttpError(403, translate(locale)("Mit einem API-Token nicht möglich.", "Not possible with an API token."));
@@ -691,6 +695,26 @@ async function handlePOST(
         const { options, token } = await passkeyConfirmOptions(user.id, locale);
         await rememberChallenge(token);
         return NextResponse.json(options);
+      }
+      // Protected pages (#950, lib/protected-pages.ts): unlocking a space
+      // with a passkey of the person, the device verifying them (Face ID,
+      // Touch ID, Windows Hello …). A failed passkey counts against the
+      // same limits as confirming a step.
+      if (action === "protection-passkey-options") {
+        const { options, token } = await passkeyUnlockOptions(user.id, locale);
+        await rememberChallenge(token);
+        return NextResponse.json(options);
+      }
+      if (action === "protection-passkey") {
+        const input = z.object({ spaceId: z.uuid(), passkey: z.unknown() }).parse(await body());
+        const t = translate(locale);
+        await checkAttempt(
+          [...addressKey("ip", clientAddress(req.headers)), `totp:${user.id}`],
+          async () => await passkeyUnlock(user.id, await takeChallengeCookie(), input.passkey),
+          t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."),
+          t("Der Passkey konnte nicht bestätigt werden.", "The passkey could not be confirmed."),
+        );
+        return NextResponse.json({ ok: true, ...(await transaction(async () => await unlockSpaceWithPasskey(user, input.spaceId))) });
       }
       // Profile → "E-Mail ändern …" (#405, lib/email-change.ts): the pending
       // change, a new one after the confirmation, or cancelling it.
@@ -742,6 +766,15 @@ async function handlePOST(
         const { pageId } = z.object({ pageId: z.uuid() }).passthrough().parse(input);
         await confirm();
         const result = await command({ ...user, stepUp: true }, { action: "journal.lock", pageId, pin: null });
+        after(dispatchPush);
+        return NextResponse.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
+      }
+      // A workspace owner removes a space's protection password nobody
+      // knows any more (#950): only after confirming once more.
+      if (action === "protection-reset") {
+        const { spaceId } = z.object({ spaceId: z.uuid() }).passthrough().parse(input);
+        await confirm();
+        const result = await command({ ...user, stepUp: true }, { action: "protection.set", spaceId, password: null });
         after(dispatchPush);
         return NextResponse.json({ ok: true, ...(result && typeof result === "object" ? result : {}) });
       }

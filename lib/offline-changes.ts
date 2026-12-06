@@ -8,6 +8,7 @@
 import { all, one } from "./db";
 import { requireMember, pageRole } from "./permissions";
 import { lockedPageIds } from "./journal-extras";
+import { protectedTreeIds } from "./protected-pages";
 import { hiddenRowIds } from "./row-access";
 import type { Identity, Page } from "./types";
 import { filterAsync } from "./each-async";
@@ -49,7 +50,9 @@ export function parseSince(value: string | null): number | null {
 
 export async function readableOfflinePages(user: Identity, workspaceId: string) {
   await requireMember(user, workspaceId);
-  const locked = await lockedPageIds(user, workspaceId);
+  // Protected pages (#950) and all below them are never kept offline, not
+  // even while unlocked: the copy on the device has no lock.
+  const locked = new Set([...(await lockedPageIds(user, workspaceId)), ...(await protectedTreeIds(workspaceId))]);
   return await filterAsync(await all<Page>(
     "SELECT * FROM pages WHERE workspace_id=? AND deleted_at IS NULL ORDER BY position",
     workspaceId,
