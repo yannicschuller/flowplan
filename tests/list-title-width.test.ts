@@ -15,7 +15,7 @@ const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, database, pageData } = await import("../lib/api");
 const { view: viewSchema } = await import("../lib/database-schema");
 const { openApiDocument } = await import("../lib/openapi");
-const { LIST_TITLE_MAX, LIST_TITLE_MIN, LIST_TITLE_STEP, clampListTitleWidth, listTitleWidthAfterKey } = await import("../lib/list-title-width");
+const { LIST_TITLE_MAX, LIST_TITLE_MIN, LIST_TITLE_STEP, clampListTitleWidth, listTitleStart, listTitleWidthAfterKey } = await import("../lib/list-title-width");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -53,6 +53,26 @@ test("dragging and the arrow keys stay within the limits", () => {
   // Every width a drag or key can produce passes the schema.
   for (const width of [clampListTitleWidth(1), clampListTitleWidth(99999), listTitleWidthAfterKey(790, "ArrowRight")!])
     assert.equal(viewSchema.safeParse({ ...base, listTitleWidth: width }).success, true, String(width));
+});
+
+test("a drag starts at the titles' edge on screen, also when they are shorter than the least width", () => {
+  // Automatic, the widest title 80 px wide: the handle sits at 80 px. Moved
+  // 220 px to the right, the edge is at 300 px – not 340 px, as when the
+  // drag started from the least width (120 px) instead.
+  const start = listTitleStart(80, undefined);
+  assert.equal(start, 80);
+  assert.equal(clampListTitleWidth(start + 220), 300);
+  // Moved left of the least width: the least width.
+  assert.equal(clampListTitleWidth(start - 30), LIST_TITLE_MIN);
+  // The arrow keys from there: one step, at least the least width.
+  assert.equal(listTitleWidthAfterKey(listTitleStart(80, undefined), "ArrowRight"), LIST_TITLE_MIN);
+  assert.equal(listTitleWidthAfterKey(listTitleStart(200, undefined), "ArrowRight"), 220);
+  // A saved width, cut short where the list is narrower.
+  assert.equal(listTitleStart(300, 300), 300);
+  assert.equal(listTitleStart(250, 300), 250);
+  // No title on screen: the saved width, or the least one.
+  assert.equal(listTitleStart(0, 300), 300);
+  assert.equal(listTitleStart(0, undefined), LIST_TITLE_MIN);
 });
 
 test("the width is stored with its view, seen by everyone, and removed by automatic", async () => {
