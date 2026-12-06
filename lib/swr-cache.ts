@@ -198,14 +198,18 @@ export const bootKey = (workspaceId: string) => `boot:${workspaceId}`;
 export const LARGE_DATABASE_ROWS = 300;
 type PolicyPage = { id: string; parent_id: string | null; kind: string; journal_date?: string | null; space_id: string };
 // How a page's data may be kept: never for journals (and their days or pages
-// below them – a PIN may guard them) or a page shown behind a PIN; only in
-// memory for end-to-end encrypted spaces; otherwise also in the tab's storage.
+// below them – a PIN may guard them) or a page shown behind a PIN, nor for
+// a protected page or one below it (#950: `protection`, open only while the
+// session has its space unlocked – a kept copy would show it after
+// "Sperren" or the unlock running out, and stay in the tab's storage); only
+// in memory for end-to-end encrypted spaces; otherwise also in the tab's
+// storage.
 export function pageCachePolicy(
-  data: { page: PolicyPage; locked?: unknown; encrypted?: unknown; journal?: unknown; journalDay?: unknown; rows?: unknown[] },
+  data: { page: PolicyPage; locked?: unknown; encrypted?: unknown; journal?: unknown; journalDay?: unknown; protection?: unknown; rows?: unknown[] },
   pages: PolicyPage[] = [],
   encryptedSpaces: string[] = [],
 ): CachePolicy {
-  if (data.locked || data.journal || data.journalDay || data.page.kind === "journal" || data.page.journal_date) return "none";
+  if (data.locked || data.protection || data.journal || data.journalDay || data.page.kind === "journal" || data.page.journal_date) return "none";
   const byId = new Map(pages.map((p) => [p.id, p]));
   for (let p = data.page.parent_id ? byId.get(data.page.parent_id) : undefined, depth = 0; p && depth < 64; p = p.parent_id ? byId.get(p.parent_id) : undefined, depth++)
     if (p.kind === "journal" || p.journal_date) return "none";

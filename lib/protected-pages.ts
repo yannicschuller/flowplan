@@ -28,6 +28,7 @@ import { isGuest, memberRole, pageRole, spaceRole } from "./permissions";
 import { keepUntil } from "./read-memo";
 import type { Identity, Page, Space } from "./types";
 import { PROTECTABLE_KINDS } from "./protected-kinds";
+import { closeUnlockedStreams } from "./unlock-streams";
 
 export const PROTECT_UNLOCK_MS = 15 * 60_000;
 // Renewed at most once a minute while the person keeps opening the pages.
@@ -161,9 +162,17 @@ export async function renewWhileEditing(user: Identity, page: Pick<Page, "id">) 
   if (root) await renewUnlock(user, root.space_id);
 }
 // Unlocking opens nothing by itself – each page still needs its role – but
-// only members of the workspace unlock its spaces.
+// only who may read the space, or at least one of its protected pages (one
+// shared with them from a space they cannot see), may try its password.
+// Anyone else hears the same as for a space that does not exist, so
+// neither the space nor its password can be probed.
 async function requireReader(user: Identity, space: Space) {
-  if (space.deleted_at || !(await memberRole(user, space.workspace_id))) throw new HttpError(403, "Keine Berechtigung für diesen Bereich.");
+  const missing = new HttpError(404, "Bereich nicht gefunden.");
+  if (space.deleted_at || !(await memberRole(user, space.workspace_id))) throw missing;
+  if (await spaceRole(user, space)) return;
+  for (const page of await all<Page>("SELECT * FROM pages WHERE space_id=? AND protected_at IS NOT NULL AND deleted_at IS NULL", space.id))
+    if (await pageRole(user, page)) return;
+  throw missing;
 }
 // The counter of a person's attempts at a space's password; also the lock
 // the command takes for them (lib/api.ts KEEPS_REFUSALS). The same form as
@@ -241,6 +250,8 @@ export async function lockSpaceNow(user: Identity, spaceId: string | null) {
   if (!user.unlockKey) return;
   if (spaceId) await run("DELETE FROM space_unlocks WHERE session_key=? AND space_id=?", user.unlockKey, spaceId);
   else await run("DELETE FROM space_unlocks WHERE session_key=?", user.unlockKey);
+  // Its live streams of the space's pages close at once (lib/unlock-streams.ts).
+  closeUnlockedStreams(user.unlockKey, spaceId);
 }
 
 // ---- The space's password ----
@@ -306,8 +317,10 @@ export async function setSpaceProtection(user: Identity, spaceId: string, next: 
     Date.now(),
   );
   await audit(user.id, protection ? "protection.change" : "protection.set", space.id, space.name.slice(0, 200));
-  // A new password: every other session locks again; this one is open.
+  // A new password: every other session locks again (their live streams
+  // close); this one is open.
   await run("DELETE FROM space_unlocks WHERE space_id=?", space.id);
+  closeUnlockedStreams(null, space.id);
   if (user.unlockKey) await unlockFor(user, space.id);
   return { set: true, unprotected: 0 };
 }
@@ -524,6 +537,21 @@ export async function requireOpenProtected(user: Identity, pageId: string) {
   if (!z.uuid().safeParse(pageId).success || !(await anyProtected())) return;
   const root = await protectingRoot(pageId);
   if (root && !(await spaceUnlocked(user, root.space_id))) throw new HttpError(423, user.apiScope ? PROTECTED_TOKEN : PROTECTED_LOCKED);
+}
+// What a live stream of the page (its document, a record's, the board's
+// cursors) depends on: the session's unlock of the protecting space – the
+// stream closes when it ends (lib/unlock-streams.ts). null: the page is
+// not protected.
+export async function streamProtection(user: Identity, pageId: string) {
+  if (!(await anyProtected())) return null;
+  const root = await protectingRoot(pageId);
+  if (!root) return null;
+  return {
+    unlockKey: user.unlockKey || "",
+    spaceId: root.space_id,
+    until: (await unlockedUntil(user, root.space_id)) ?? 0,
+    recheck: async () => await unlockedUntil(user, root.space_id),
+  };
 }
 // Whether answers about the page must not be kept in the offline copy of
 // the service worker (public/sw.js: X-Flowplan-No-Copy).

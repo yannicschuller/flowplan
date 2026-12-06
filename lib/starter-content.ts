@@ -3,7 +3,8 @@
 // workspace from now on (first sign-in with e-mail and password, SSO, LDAP
 // or SCIM; lib/seed.ts ensureWorkspace) finds a copy of its pages there –
 // sub-pages, databases with records, fields and views, whiteboards,
-// dashboards, notebooks, workflows and their files, through the same copy
+// dashboards, notebooks, workflows and their files (protected pages not,
+// #950), through the same copy
 // as "Seite duplizieren" (lib/page-tree.ts duplicatePages). Comments,
 // version history, shares and public links, permissions and presence stay
 // behind: duplicatePages copies none of them. The pages are read as the
@@ -21,6 +22,7 @@ import { forEachAsync } from "./each-async";
 import { instanceSettings, type InstanceSettings } from "./instance-settings";
 import { duplicatePages } from "./page-tree";
 import { spaceRole } from "./permissions";
+import { protectedTreeIds } from "./protected-pages";
 import { createWorkspace, seedExamples, seedWelcome } from "./seed";
 import type { Identity, Page, Space, User } from "./types";
 
@@ -108,11 +110,17 @@ export async function copyStarterContent(settings: InstanceSettings, owner: Iden
     const space = await one<Space>("SELECT * FROM spaces WHERE id=?", source);
     const problem = await unusable(reader, space);
     if (problem) throw new Error(problem);
-    const pages = await all<Page>(
-      "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL ORDER BY position,id",
-      space!.id,
-      space!.workspace_id,
-    );
+    // Protected pages (#950) and everything below them stay behind: the
+    // copy has no session to unlock them, and new accounts would not know
+    // the password.
+    const shielded = await protectedTreeIds(space!.workspace_id);
+    const pages = (
+      await all<Page>(
+        "SELECT * FROM pages WHERE space_id=? AND workspace_id=? AND deleted_at IS NULL ORDER BY position,id",
+        space!.id,
+        space!.workspace_id,
+      )
+    ).filter((p) => !shielded.has(p.id));
     // A savepoint: a failed copy is undone, the workspace stays.
     await inSavepoint(() => duplicatePages(reader, pages, workspaceId, spaceId, undefined, owner));
     return true;

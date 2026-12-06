@@ -105,7 +105,8 @@ import {
 } from "@/lib/permissions";
 import { one, all, run, id, audit, sql, isUnstorableText } from "@/lib/db";
 import type { Identity, Page } from "@/lib/types";
-import { noOfflineCopy, requireOpenProtected } from "@/lib/protected-pages";
+import { noOfflineCopy, requireOpenProtected, streamProtection } from "@/lib/protected-pages";
+import { guardUnlockedStream } from "@/lib/unlock-streams";
 import { searchWorkspace, recentlyVisited, refreshSearchIndex } from "@/lib/search-index";
 import { listContent } from "@/lib/content-manager";
 import { offThread } from "@/lib/worker-pool";
@@ -1426,6 +1427,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         }
       };
       await check();
+      // Behind a protection: ends with the session's unlock (lib/unlock-streams.ts).
+      const shield = await streamProtection(user, pageId);
       const session = hash((await cookies()).get(cookieName)?.value || "");
       const allowed = streamGuard(session, check);
       const encoder = new TextEncoder();
@@ -1442,7 +1445,20 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       };
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
-          const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+          const raw = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+          const guard =
+            shield &&
+            guardUnlockedStream({
+              ...shield,
+              send: raw,
+              revoke: () => {
+                try {
+                  raw(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
+                } catch {}
+                stop();
+              },
+            });
+          const send = guard ? guard.send : raw;
           const unwatch = watchDocument(documentKey(pageId, rowId, generation), clientId, send);
           // The instance stops: the browser reconnects to another one.
           const forget = onShutdown(() => stop());
@@ -1461,6 +1477,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           }, 15_000);
           stop = () => {
             clearInterval(ping);
+            guard?.forget();
             unwatch();
             forget();
             try {
@@ -1498,12 +1515,16 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         return NextResponse.json(boardCursors(page.id, user.id), {
           headers: { "Cache-Control": "no-store" },
         });
-      // Live stream of the other cursors on this board.
+      // Live stream of the other cursors on this board; behind a protection
+      // it ends with the session's unlock (lib/unlock-streams.ts).
+      const shield = await streamProtection(user, page.id);
       const encoder = new TextEncoder();
       let stop = () => {};
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
-          const send = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+          const raw = (chunk: string) => controller.enqueue(encoder.encode(chunk));
+          const guard = shield && guardUnlockedStream({ ...shield, send: raw, revoke: () => stop() });
+          const send = guard ? guard.send : raw;
           const unwatch = watchBoard(page.id, user.id, send);
           // The instance stops: the browser reconnects to another one.
           const forget = onShutdown(() => stop());
@@ -1517,6 +1538,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           }, 15_000);
           stop = () => {
             clearInterval(ping);
+            guard?.forget();
             unwatch();
             forget();
             try {
