@@ -23,6 +23,16 @@ async function setup(page: Page) {
 }
 const content = (page: Page) => page.getByLabel("Dokumentinhalt", { exact: true });
 
+// The demo account is shared by every spec on this worker's server: the
+// later files expect documents to open for editing as for someone who never
+// chose ("edit" is stored as NULL). Put the personal setting back after
+// each test, also after a failure.
+test.afterEach(async ({ request }) => {
+  await request.post("/api/auth/demo", { headers: { origin } });
+  const response = await request.post("/api/command", { headers: { origin }, data: { action: "profile.pageMode", pageMode: "edit" } });
+  expect(response.ok(), await response.text()).toBe(true);
+});
+
 test("a space that opens for reading; switching a page keeps the choice", async ({ page }, info) => {
   test.setTimeout(180_000);
   const errors: string[] = [];
