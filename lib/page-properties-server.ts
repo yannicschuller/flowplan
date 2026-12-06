@@ -44,7 +44,6 @@ import {
   PAGE_PROPERTY_TYPES,
   PAGE_TAG_COLORS,
   propertyText,
-  tagColorFrom,
   type PageInfo,
   type PageMeta,
   type PagePropertyDef,
@@ -61,8 +60,10 @@ import {
 import type { Identity, Page, Space } from "./types";
 import { rewriteTagValues, syncTagFieldOptions, syncTagFieldOptionsAsync, taggedRecords } from "./tag-fields";
 import { filterAsync, forEachAsync, mapAsync } from "./each-async";
+import { cleanTagIcon, MAX_TAG_ICON, newTagColor, tagColorForName } from "./tag-look";
 
-export type TagRow = { id: string; workspace_id: string; space_id: string | null; name: string; color: string; position: number };
+// color_auto and icon: schema 166 (#948, lib/tag-look.ts).
+export type TagRow = { id: string; workspace_id: string; space_id: string | null; name: string; color: string; position: number; color_auto?: number | null; icon?: string | null };
 export type DefRow = { id: string; workspace_id: string; space_id: string | null; name: string; type: string; options: string; position: number };
 
 export const asTag = (t: TagRow): PageTag => ({
@@ -71,6 +72,7 @@ export const asTag = (t: TagRow): PageTag => ({
   color: (PAGE_TAG_COLORS as readonly string[]).includes(t.color) ? (t.color as PageTagColor) : "gray",
   position: t.position,
   spaceId: t.space_id ?? null,
+  ...(t.icon && cleanTagIcon(t.icon) ? { icon: t.icon } : {}),
 });
 export const asDef = (d: DefRow): PagePropertyDef => ({
   id: d.id,
@@ -347,7 +349,13 @@ async function findTag(scope: MetaScope, ref: string): Promise<string | undefine
 // A tag of the context by id or name; a new name creates the tag in the
 // context's space (or the workspace for spaceId null) when the person may.
 // A tag of another space is refused, never silently replaced.
-export async function resolveTag(user: Identity | null, scope: MetaScope, ref: string, color?: string): Promise<string | null> {
+// `color`: one chosen or brought along by an import, a copy or an archive
+// (lib/tag-look.ts newTagColor); without it a colour name's colour, else
+// the next in turn. `look`: the icon, whether a brought colour was
+// automatic (archives) and whether it comes from an import (a grey or
+// unknown colour there gives way to a colour name).
+export type TagLook = { icon?: string | null; auto?: boolean; imported?: boolean };
+export async function resolveTag(user: Identity | null, scope: MetaScope, ref: string, color?: string, look: TagLook = {}): Promise<string | null> {
   const { workspaceId, spaceId } = scope;
   const byId = await one<{ id: string; space_id: string | null }>("SELECT id,space_id FROM page_tags WHERE id=? AND workspace_id=?", ref, workspaceId);
   if (byId) {
@@ -375,13 +383,16 @@ export async function resolveTag(user: Identity | null, scope: MetaScope, ref: s
   if (((await one<{ n: number }>("SELECT COUNT(*) n FROM page_tags WHERE workspace_id=?", workspaceId))?.n ?? 0) >= MAX_TAGS)
     throw new HttpError(400, "Höchstens 1000 Tags je Arbeitsbereich.");
   const tagId = id();
+  const chosen = newTagColor(name, color, await autoColor(workspaceId), look);
   await run(
-    "INSERT INTO page_tags(id,workspace_id,space_id,name,color,position,created_by,created_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM page_tags WHERE workspace_id=?),?,?)",
+    "INSERT INTO page_tags(id,workspace_id,space_id,name,color,color_auto,icon,position,created_by,created_at) VALUES(?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM page_tags WHERE workspace_id=?),?,?)",
     tagId,
     workspaceId,
     spaceId,
     name,
-    color ? tagColorFrom(color) : (await autoColor(workspaceId)),
+    chosen.color,
+    chosen.auto ? 1 : 0,
+    cleanTagIcon(look.icon) || null,
     workspaceId,
     user?.id ?? null,
     Date.now(),
@@ -451,6 +462,28 @@ export async function pageTagNames(pageId: string): Promise<string[]> {
 const uuid = z.string().uuid();
 const tagRefs = z.array(z.string().min(1).max(200)).max(200);
 const colorSchema = z.enum(PAGE_TAG_COLORS);
+// tag.save's icon (#948): an emoji or "icon:<Name>"; "" or null removes it.
+const iconSchema = z
+  .string()
+  .max(MAX_TAG_ICON)
+  .nullable()
+  .transform((raw) => {
+    const icon = cleanTagIcon(raw ?? "");
+    if (icon === null) throw new HttpError(400, "Als Symbol geht ein Emoji oder ein Symbol aus der Auswahl.");
+    return icon;
+  });
+// What tag.save takes, on both databases.
+const tagSaveSchema = z.object({
+  workspaceId: uuid,
+  tagId: uuid.optional(),
+  name: z.string().max(1000),
+  color: colorSchema.optional(),
+  icon: iconSchema.optional(),
+  spaceId: uuid.nullable().optional(),
+});
+// A renamed tag with its automatic colour takes a colour name's colour
+// (#948); a chosen colour stays.
+const renamedColor = (before: TagRow, name: string) => (before.color_auto !== 0 && before.name !== name ? tagColorForName(name) : null);
 const optionsSchema = z.array(z.string().max(1000)).max(MAX_OPTIONS * 2);
 
 
@@ -516,14 +549,14 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       }
       return { ok: true, pages: pages.length };
     }
-    // { workspaceId, tagId?, name, color?, spaceId? } – a new tag (of the
-    // space `spaceId`, members who may write there; without it, or with
+    // { workspaceId, tagId?, name, color?, icon?, spaceId? } – a new tag (of
+    // the space `spaceId`, members who may write there; without it, or with
     // `spaceId: null`, of the whole workspace: owners) or a changed one
-    // (owners, and space managers for their space's tags).
+    // (owners, and space managers for their space's tags). A colour given
+    // is chosen (#948): kept from then on; without one a new tag named like
+    // a colour gets that colour.
     case "tag.save": {
-      const b = z
-        .object({ workspaceId: uuid, tagId: uuid.optional(), name: z.string().max(1000), color: colorSchema.optional(), spaceId: uuid.nullable().optional() })
-        .parse(input);
+      const b = tagSaveSchema.parse(input);
       await requireMember(user, b.workspaceId, "editor");
       const name = cleanTagName(b.name);
       if (!name) throw new HttpError(400, "Bitte einen Namen angeben.");
@@ -538,8 +571,7 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
         if (clash) throw new HttpError(409, await clashMessage("page_tags", clash));
         if (!(await canCreateTags(user, b.workspaceId, spaceId)))
           throw new HttpError(403, spaceId ? "Keine Schreibrechte in diesem Bereich." : "Tags für den ganzen Arbeitsbereich legen nur Eigentümer an.");
-        const tagId = await resolveTag(user, { workspaceId: b.workspaceId, spaceId }, name);
-        if (b.color) await run("UPDATE page_tags SET color=? WHERE id=?", b.color, tagId);
+        const tagId = await resolveTag(user, { workspaceId: b.workspaceId, spaceId }, name, b.color, { icon: b.icon });
         await audit(user.id, "tag.create", tagId!, `${name}${spaceId ? ` (${spaceId})` : ""}`);
         return { ok: true, id: tagId };
       }
@@ -548,7 +580,15 @@ export async function pagePropertiesCommand(user: Identity, action: string, inpu
       await requireManage(user, b.workspaceId, before.space_id);
       const clash = await scopeClash("page_tags", b.workspaceId, before.space_id, name, b.tagId);
       if (clash) throw new HttpError(409, `${await clashMessage("page_tags", clash)} Zum Zusammenführen „Zusammenführen“ wählen.`);
-      await run("UPDATE page_tags SET name=?,color=COALESCE(?,color) WHERE id=?", name, b.color ?? null, b.tagId);
+      await run(
+        "UPDATE page_tags SET name=?,color=COALESCE(?,color),color_auto=CASE WHEN ?=1 THEN 0 ELSE color_auto END,icon=CASE WHEN ?=1 THEN ? ELSE icon END WHERE id=?",
+        name,
+        b.color ?? renamedColor(before, name),
+        b.color ? 1 : 0,
+        b.icon !== undefined ? 1 : 0,
+        b.icon || null,
+        b.tagId,
+      );
       // Records of tag-backed properties keep the tag under its new name.
       if (before.name !== name) await rewriteTagValues(user, b.workspaceId, before.name, name, before.space_id);
       await syncTagFieldOptions(b.workspaceId);
@@ -774,7 +814,7 @@ export async function portableMeta(pageId: string): Promise<PortableMeta | undef
   const tags = (await all<TagRow>(
     "SELECT t.* FROM page_tag_links l JOIN page_tags t ON t.id=l.tag_id WHERE l.page_id=? ORDER BY l.position,t.position",
     pageId,
-  )).map((t) => ({ name: t.name, color: t.color, ...(t.space_id ? { space: true } : {}) }));
+  )).map((t) => ({ name: t.name, color: t.color, ...(t.icon ? { icon: t.icon } : {}), ...(t.space_id ? { space: true } : {}) }));
   const properties = (await all<DefRow & { value: string }>(
     "SELECT d.*,v.value FROM page_property_values v JOIN page_property_defs d ON d.id=v.property_id WHERE v.page_id=? ORDER BY d.position",
     pageId,
@@ -786,7 +826,10 @@ export async function portableMeta(pageId: string): Promise<PortableMeta | undef
 }
 export const portableMetaSchema = z
   .object({
-    tags: z.array(z.object({ name: z.string().max(1000), color: z.string().max(100).optional(), space: z.boolean().optional() })).max(200).optional(),
+    tags: z
+      .array(z.object({ name: z.string().max(1000), color: z.string().max(100).optional(), icon: z.string().max(100).optional(), space: z.boolean().optional() }))
+      .max(200)
+      .optional(),
     properties: z
       .array(
         z.object({
@@ -837,7 +880,9 @@ export async function applyPortableMeta(
       ))?.id ?? null;
     if (!tagId && mayCreateTags)
       try {
-        tagId = await resolveTag(null, workspaceTags && !tag.space ? { ...scope, spaceId: null } : scope, name, tag.color);
+        // A grey or unknown colour brought along gives way to a colour
+        // name (#948: imports bring grey for "no colour").
+        tagId = await resolveTag(null, workspaceTags && !tag.space ? { ...scope, spaceId: null } : scope, name, tag.color, { icon: tag.icon, imported: true });
       } catch {
         tagId = null;
       }
@@ -1114,7 +1159,7 @@ export async function syncMetaFromFrontmatter(user: Identity, page: Page, data: 
 export async function importTaxonomy(
   user: Identity,
   workspaceId: string,
-  taxonomy: { tags: { name: string; color?: string; spaceId?: string }[]; properties: { name: string; type: PagePropertyType; options?: string[]; spaceId?: string }[] } | undefined,
+  taxonomy: { tags: { name: string; color?: string; icon?: string; autoColor?: boolean; spaceId?: string }[]; properties: { name: string; type: PagePropertyType; options?: string[]; spaceId?: string }[] } | undefined,
   createDefinitions: boolean,
   spaceMap?: Map<string, string>,
 ) {
@@ -1130,7 +1175,13 @@ export async function importTaxonomy(
       const spaceId = scopeFor(tag.spaceId);
       if (spaceId === undefined || (spaceId === null && !workspaceTags) || await scopeClash("page_tags", workspaceId, spaceId, cleanTagName(tag.name))) continue;
       try {
-        await resolveTag(null, { workspaceId, spaceId }, tag.name, tag.color);
+        // Whether the colour was automatic (#948); archives from before
+        // do not say: like an import.
+        await resolveTag(null, { workspaceId, spaceId }, tag.name, tag.color, {
+          icon: tag.icon,
+          auto: tag.autoColor === true,
+          imported: tag.autoColor === undefined,
+        });
       } catch {
         break;
       }
@@ -1189,11 +1240,13 @@ async function tagClash(workspaceId: string, spaceId: string | null, name: strin
 }
 // A new tag `name` in the scope (checks done by the caller), or the one
 // that won a race for the same name (Postgres: two requests at once).
-async function createTag(user: Identity, workspaceId: string, spaceId: string | null, name: string, color?: PageTagColor) {
+async function createTag(user: Identity, workspaceId: string, spaceId: string | null, name: string, color?: PageTagColor, icon?: string) {
   const count = (await db.one<{ n: number }>("SELECT COUNT(*) n FROM page_tags WHERE workspace_id=?", workspaceId))?.n ?? 0;
   if (count >= MAX_TAGS) throw new HttpError(400, "Höchstens 1000 Tags je Arbeitsbereich.");
-  // New tags take the colours in turn, so neighbours differ.
+  // New tags take the colours in turn, so neighbours differ – a name like
+  // a colour that colour (#948).
   const palette = PAGE_TAG_COLORS.filter((c) => c !== "gray");
+  const chosen = newTagColor(name, color, palette[count % palette.length]);
   const tagId = id();
   try {
     // A savepoint: on Postgres a failed statement spoils the whole
@@ -1201,12 +1254,14 @@ async function createTag(user: Identity, workspaceId: string, spaceId: string | 
     // needs it there (SQLite does not care).
     await db.tx(() =>
       db.run(
-        "INSERT INTO page_tags(id,workspace_id,space_id,name,color,position,created_by,created_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM page_tags WHERE workspace_id=?),?,?)",
+        "INSERT INTO page_tags(id,workspace_id,space_id,name,color,color_auto,icon,position,created_by,created_at) VALUES(?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM page_tags WHERE workspace_id=?),?,?)",
         tagId,
         workspaceId,
         spaceId,
         name,
-        color ?? palette[count % palette.length],
+        chosen.color,
+        chosen.auto ? 1 : 0,
+        icon || null,
         workspaceId,
         user.id,
         Date.now(),
@@ -1219,12 +1274,10 @@ async function createTag(user: Identity, workspaceId: string, spaceId: string | 
   }
   return tagId;
 }
-// tag.save: { workspaceId, tagId?, name, color?, spaceId? } – the same
-// rules as the command (pagePropertiesCommand) in one transaction.
+// tag.save: { workspaceId, tagId?, name, color?, icon?, spaceId? } – the
+// same rules as the command (pagePropertiesCommand) in one transaction.
 export async function saveTag(user: Identity, input: unknown): Promise<{ ok: true; id: string }> {
-  const b = z
-    .object({ workspaceId: uuid, tagId: uuid.optional(), name: z.string().max(1000), color: colorSchema.optional(), spaceId: uuid.nullable().optional() })
-    .parse(input);
+  const b = tagSaveSchema.parse(input);
   return db.tx(async () => {
     await requireMember(user, b.workspaceId, "editor");
     const name = cleanTagName(b.name);
@@ -1237,7 +1290,7 @@ export async function saveTag(user: Identity, input: unknown): Promise<{ ok: tru
       if (clash) throw new HttpError(409, await clashMessage("page_tags", clash));
       if (!(await canCreateTags(user, b.workspaceId, spaceId)))
         throw new HttpError(403, spaceId ? "Keine Schreibrechte in diesem Bereich." : "Tags für den ganzen Arbeitsbereich legen nur Eigentümer an.");
-      const tagId = await createTag(user, b.workspaceId, spaceId, name, b.color);
+      const tagId = await createTag(user, b.workspaceId, spaceId, name, b.color, b.icon);
       await syncTagFieldOptionsAsync(b.workspaceId);
       await auditAsync(user.id, "tag.create", tagId, `${name}${spaceId ? ` (${spaceId})` : ""}`);
       return { ok: true as const, id: tagId };
@@ -1247,7 +1300,15 @@ export async function saveTag(user: Identity, input: unknown): Promise<{ ok: tru
     await requireManage(user, b.workspaceId, before.space_id);
     const clash = await tagClash(b.workspaceId, before.space_id, name, b.tagId);
     if (clash) throw new HttpError(409, `${await clashMessage("page_tags", clash)} Zum Zusammenführen „Zusammenführen“ wählen.`);
-    await db.run("UPDATE page_tags SET name=?,color=COALESCE(?,color) WHERE id=?", name, b.color ?? null, b.tagId);
+    await db.run(
+      "UPDATE page_tags SET name=?,color=COALESCE(?,color),color_auto=CASE WHEN ?=1 THEN 0 ELSE color_auto END,icon=CASE WHEN ?=1 THEN ? ELSE icon END WHERE id=?",
+      name,
+      b.color ?? renamedColor(before, name),
+      b.color ? 1 : 0,
+      b.icon !== undefined ? 1 : 0,
+      b.icon || null,
+      b.tagId,
+    );
     // Still synchronous (records of tag-backed properties): on Postgres it
     // refuses inside this transaction once it has records to rewrite.
     if (before.name !== name) await rewriteTagValues(user, b.workspaceId, before.name, name, before.space_id);

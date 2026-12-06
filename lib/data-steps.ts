@@ -40,6 +40,7 @@ export const MODEL_CHOICE_STEP = "model-choice-538";
 export const DISABLED_REASON_STEP = "disabled-reason-144";
 export const FORM_FINGERPRINT_STEP = "form-fingerprints-848";
 export const OPTION_COLORS_STEP = "option-colors-163";
+export const TAG_COLORS_STEP = "tag-colors-166";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -64,6 +65,7 @@ export const dataSteps = (): DataStep[] => [
   { name: DISABLED_REASON_STEP, run: disabledBeforeCountsAsLocked },
   { name: FORM_FINGERPRINT_STEP, run: clearPlainFormFingerprints },
   { name: OPTION_COLORS_STEP, run: storeOptionColors },
+  { name: TAG_COLORS_STEP, run: tagColorsFromNames },
 ];
 
 // Schema 163 (#868): options of selects and multi-selects get their colour
@@ -91,6 +93,22 @@ async function storeOptionColors() {
       await run("UPDATE databases SET fields=?,version=version+1 WHERE page_id=?", JSON.stringify(fields), d.page_id);
     }
     after = batch[batch.length - 1].page_id;
+  }
+}
+
+// Schema 166 (#948, lib/tag-look.ts): every tag from before starts with
+// an automatic colour. Tags someone changed in the tag settings (an audit
+// entry "tag.save": a new colour or name) keep theirs as chosen; the
+// others named like a colour ("Blau", "red", "vert" …) get that colour
+// once. A chosen colour is never replaced.
+async function tagColorsFromNames() {
+  if (!(await tableColumns("page_tags")).includes("color_auto")) return;
+  const { tagColorForName } = await import("./tag-look");
+  await run("UPDATE page_tags SET color_auto=0 WHERE color_auto=1 AND id IN (SELECT resource_id FROM audit WHERE action='tag.save' AND resource_id IS NOT NULL)");
+  const tags = await all<{ id: string; name: string; color: string }>("SELECT id,name,color FROM page_tags WHERE color_auto=1");
+  for (const tag of tags) {
+    const color = tagColorForName(tag.name);
+    if (color && color !== tag.color) await run("UPDATE page_tags SET color=? WHERE id=? AND color_auto=1", color, tag.id);
   }
 }
 

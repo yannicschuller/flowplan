@@ -85,12 +85,15 @@ async function createCopy(kind: MetaKind, source: TagRow | DefRow, workspaceId: 
   const newId = id();
   if (kind === "tag")
     await run(
-      "INSERT INTO page_tags(id,workspace_id,space_id,name,color,position,created_by,created_at) VALUES(?,?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM page_tags WHERE workspace_id=?),?,?)",
+      // The copy looks the same: colour (chosen or not) and icon (#948).
+      "INSERT INTO page_tags(id,workspace_id,space_id,name,color,color_auto,icon,position,created_by,created_at) VALUES(?,?,?,?,?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM page_tags WHERE workspace_id=?),?,?)",
       newId,
       workspaceId,
       spaceId,
       name,
       (source as TagRow).color,
+      (source as TagRow).color_auto === 0 ? 0 : 1,
+      (source as TagRow).icon ?? null,
       workspaceId,
       userId,
       Date.now(),
@@ -242,6 +245,7 @@ export async function moveForeignMeta(pageIds: string[], target: MoveTarget): Pr
       id: tag.id,
       name: tag.name,
       color: asTag(tag).color,
+      ...(asTag(tag).icon ? { icon: asTag(tag).icon } : {}),
       spaceId: tag.space_id,
       spaceName: await spaceName(tag.space_id),
       pages: tag.n,

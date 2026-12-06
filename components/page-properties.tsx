@@ -12,7 +12,7 @@
 // bar starts collapsed when the page shows more than four properties
 // (lib/page-properties.ts isBarCollapsed), decided when the page opens so it
 // never folds away while one is filling it in.
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   CalendarBlank,
@@ -40,6 +40,8 @@ import { formatDateValue, sqlTimestampToIso } from "@/lib/date-values";
 import { appCache, pageKey } from "@/lib/swr-cache";
 import { isLinkField } from "@/lib/cell-links";
 import { ScopeBadge, ScopeChoice } from "./meta-scope";
+import { TagSymbol } from "./tag-symbol";
+import { colorLabel } from "./color-label";
 import {
   contextOf,
   foldName,
@@ -49,6 +51,7 @@ import {
   isComputedProperty,
   isEmptyValue,
   PAGE_PROPERTY_TYPES,
+  PAGE_TAG_COLORS,
   propertyCountLabel,
   SUMMARY_TAGS,
   SUMMARY_TAGS_NARROW,
@@ -58,6 +61,7 @@ import {
   type PagePropertyDef,
   type PagePropertyType,
   type PageTag,
+  type PageTagColor,
   type WorkspaceTaxonomy,
 } from "@/lib/page-properties";
 import type { Field, Page, User } from "@/lib/types";
@@ -104,17 +108,22 @@ export function typeLabel(type: PagePropertyType, t: (de: string, en: string) =>
   return labels[type];
 }
 
-// A tag as a coloured chip; with `onOpen` a button to its view.
-export function TagChip({ tag, onOpen, onRemove }: { tag: Pick<PageTag, "name" | "color">; onOpen?: () => void; onRemove?: () => void }) {
+// A tag as a coloured chip, with its icon (#948); with `onOpen` a button
+// to its view.
+export function TagChip({ tag, onOpen, onRemove }: { tag: Pick<PageTag, "name" | "color" | "icon">; onOpen?: () => void; onRemove?: () => void }) {
   const t = useT();
   return (
     <span className={`page-tag page-tag-${tag.color}`}>
       {onOpen ? (
         <button type="button" className="page-tag-name" onClick={onOpen} title={t(`Alle Seiten mit #${tag.name}`, `All pages with #${tag.name}`)}>
+          <TagSymbol icon={tag.icon} />
           {tag.name}
         </button>
       ) : (
-        <span className="page-tag-name">{tag.name}</span>
+        <span className="page-tag-name">
+          <TagSymbol icon={tag.icon} />
+          {tag.name}
+        </span>
       )}
       {onRemove && (
         <button type="button" className="page-tag-remove" aria-label={t(`Tag ${tag.name} entfernen`, `Remove tag ${tag.name}`)} onClick={onRemove}>
@@ -217,9 +226,13 @@ export function PagePropertyBar({
   if (!editable && !tags.length && !shown.length) return null;
   // A new tag belongs to the page's space unless chosen for the whole
   // workspace (owners).
-  const addTag = async (ref: string, scope?: "workspace") => {
-    if (scope !== "workspace") return act({ action: "page.properties", pageId: page.id, addTags: [ref] });
-    const made = (await act({ action: "tag.save", workspaceId: page.workspace_id, name: ref, spaceId: null })) as { id?: string } | null;
+  // A colour chosen for a new tag (#948) creates it first, like one for
+  // the whole workspace.
+  const addTag = async (ref: string, scope?: "workspace", color?: PageTagColor) => {
+    if (scope !== "workspace" && !color) return act({ action: "page.properties", pageId: page.id, addTags: [ref] });
+    const made = (await act({ action: "tag.save", workspaceId: page.workspace_id, name: ref, spaceId: scope === "workspace" ? null : page.space_id, ...(color ? { color } : {}) })) as {
+      id?: string;
+    } | null;
     return made?.id ? act({ action: "page.properties", pageId: page.id, addTags: [made.id] }) : null;
   };
   const removeTag = (tagId: string) => act({ action: "page.properties", pageId: page.id, removeTags: [tagId] });
@@ -268,7 +281,10 @@ export function PagePropertyBar({
           <span className="sr-only">{t("Ausklappen:", "Expand:")} </span>
           {summary.shown.map((tag) => (
             <span key={tag.id} className={`page-tag page-tag-small page-tag-${tag.color}`}>
-              <span className="page-tag-name">{tag.name}</span>
+              <span className="page-tag-name">
+                <TagSymbol icon={tag.icon} size={11} />
+                {tag.name}
+              </span>
             </span>
           ))}
           {summary.more > 0 && (
@@ -323,6 +339,7 @@ export function PagePropertyBar({
                         onClose={() => setTagging(false)}
                         spaces={spaces}
                         createScopes={{ spaceName, workspace: !!taxonomy.manage }}
+                        chooseColor
                       />
                     ) : (
                       <button type="button" className="page-properties-add" onClick={() => setTagging(true)}>
@@ -484,7 +501,9 @@ function PropertyValue({ def, value, members }: { def: PagePropertyDef; value: u
 // "+ Tag": an input that suggests the workspace's tags as one types; Enter
 // picks the highlighted one or creates the typed tag (when allowed).
 // With `createScopes` (pages, #136) a typed name is offered for this space
-// and – for owners – for the whole workspace.
+// and – for owners – for the whole workspace. With `chooseColor` (#948) a
+// new tag's colour can be picked under the list ("Automatisch": a colour
+// name's colour, else the next in turn).
 export function TagPicker({
   taxonomy,
   exclude,
@@ -492,19 +511,22 @@ export function TagPicker({
   onClose,
   createScopes,
   spaces = [],
+  chooseColor,
 }: {
   taxonomy: Pick<WorkspaceTaxonomy, "tags" | "createTags">;
   exclude: string[];
-  onPick: (ref: string, scope?: "workspace") => Promise<unknown> | unknown;
+  onPick: (ref: string, scope?: "workspace", color?: PageTagColor) => Promise<unknown> | unknown;
   onClose: () => void;
   createScopes?: { spaceName?: string; workspace: boolean };
   spaces?: { id: string; name: string }[];
+  chooseColor?: boolean;
 }) {
   const t = useT();
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(""),
-    [active, setActive] = useState(0);
+    [active, setActive] = useState(0),
+    [color, setColor] = useState<PageTagColor | null>(null);
   useEffect(() => input.current?.focus(), []);
   const typed = query.replace(/^#+/, "").trim();
   const matches = useMemo(
@@ -529,12 +551,45 @@ export function TagPicker({
       ? [{ key: "new-workspace", label: t(`„${typed}“ im ganzen Arbeitsbereich anlegen`, `Create “${typed}” for the whole workspace`), ref: typed, scope: "workspace" as const }]
       : []),
   ];
-  const pick = async (ref: string, scope?: "workspace") => {
+  const creating = options.some((option) => !option.tag);
+  const pick = async (ref: string, scope?: "workspace", tag?: PageTag) => {
     setQuery("");
     setActive(0);
-    await onPick(ref, scope);
+    setColor(null);
+    await onPick(ref, scope, !tag && chooseColor && color ? color : undefined);
     input.current?.focus();
   };
+  // Focus leaving the picker (not into its list or colours) closes it.
+  const leave = (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.closest(".tag-picker")?.contains(e.relatedTarget as Node)) setTimeout(onClose, 120);
+  };
+  const list = (
+    <ul className="tag-picker-list" role="listbox" id={listId} aria-label={t("Tags", "Tags")}>
+      {options.map((option, i) => (
+        <li
+          key={option.key}
+          id={`${listId}-${option.key}`}
+          role="option"
+          aria-selected={i === active}
+          className={i === active ? "active" : ""}
+          onMouseDown={(e) => e.preventDefault()}
+          onMouseEnter={() => setActive(i)}
+          onClick={() => void pick(option.ref, option.scope, option.tag)}
+        >
+          {option.tag ? (
+            <>
+              <TagChip tag={option.tag} />
+              {createScopes && option.tag.spaceId && <ScopeBadge spaceId={option.tag.spaceId} spaces={spaces} compact />}
+            </>
+          ) : (
+            <span className="tag-picker-new">
+              <Plus size={13} aria-hidden /> {option.label}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -545,7 +600,7 @@ export function TagPicker({
     } else if (e.key === "Enter") {
       e.preventDefault();
       const option = options[active];
-      if (option) void pick(option.ref, option.scope);
+      if (option) void pick(option.ref, option.scope, option.tag);
       else if (!typed) onClose();
     } else if (e.key === "Escape") {
       e.preventDefault();
@@ -571,38 +626,40 @@ export function TagPicker({
           setActive(0);
         }}
         onKeyDown={onKey}
-        onBlur={(e) => {
-          // Clicks into the list keep it open (they come back to the input).
-          if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) setTimeout(onClose, 120);
-        }}
+        // Clicks into the list keep it open (they come back to the input).
+        onBlur={leave}
       />
-      {options.length > 0 && (
-        <ul className="tag-picker-list" role="listbox" id={listId} aria-label={t("Tags", "Tags")}>
-          {options.map((option, i) => (
-            <li
-              key={option.key}
-              id={`${listId}-${option.key}`}
-              role="option"
-              aria-selected={i === active}
-              className={i === active ? "active" : ""}
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => void pick(option.ref, option.scope)}
-            >
-              {option.tag ? (
-                <>
-                  <TagChip tag={option.tag} />
-                  {createScopes && option.tag.spaceId && <ScopeBadge spaceId={option.tag.spaceId} spaces={spaces} compact />}
-                </>
-              ) : (
-                <span className="tag-picker-new">
-                  <Plus size={13} aria-hidden /> {option.label}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {options.length > 0 &&
+        (chooseColor && creating ? (
+          <div className="tag-picker-pop">
+            {list}
+            <div className="tag-picker-colors" role="radiogroup" aria-label={t("Farbe des neuen Tags", "Colour of the new tag")}>
+              {([null, ...PAGE_TAG_COLORS] as (PageTagColor | null)[]).map((c) => (
+                <button
+                  key={c ?? "auto"}
+                  type="button"
+                  role="radio"
+                  aria-checked={color === c}
+                  aria-label={c ? colorLabel(c, t) : t("Automatisch", "Automatic")}
+                  title={c ? colorLabel(c, t) : t("Automatisch: die Farbe eines Farbnamens, sonst die nächste", "Automatic: a colour name's colour, else the next one")}
+                  className={`tag-color-swatch${c ? ` page-tag-${c}` : " tag-color-auto"}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => setColor(c)}
+                  onBlur={leave}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onClose();
+                    }
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          list
+        ))}
     </span>
   );
 }

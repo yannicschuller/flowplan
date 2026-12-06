@@ -7,7 +7,7 @@
 // change everything, space owners their space's; everybody else sees the
 // lists.
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowsLeftRight, PencilSimple, Plus, Tag as TagIcon, Trash } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp, ArrowsLeftRight, PencilSimple, Plus, Smiley, Tag as TagIcon, Trash } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Select } from "../../select";
@@ -15,7 +15,11 @@ import { Modal, api } from "../../ui";
 import { EmptyState, SettingGroup } from "../../settings-ui";
 import { PropertyDialog, TagChip, TYPE_ICONS, typeLabel } from "../../page-properties";
 import { ScopeBadge } from "../../meta-scope";
-import { PAGE_TAG_COLORS, type PagePropertyDef, type PageTag } from "@/lib/page-properties";
+import { PAGE_TAG_COLORS, type PagePropertyDef, type PageTag, type PageTagColor } from "@/lib/page-properties";
+import dynamic from "next/dynamic";
+import { loadView } from "../../view-fallback";
+// Loads when it opens (#948): the emoji and symbol pickers.
+const TagLookDialog = dynamic(() => loadView(() => import("../../tag-look-dialog")), { ssr: false });
 import { useUserSettings } from "../user-context";
 import { colorLabel } from "../../color-label";
 
@@ -43,6 +47,7 @@ export default function TagsSection() {
     properties = (taxonomy?.properties ?? []).filter(inFilter);
   const [busy, setBusy] = useState(false),
     [newTag, setNewTag] = useState(""),
+    [newColor, setNewColor] = useState<PageTagColor | "">(""),
     [editing, setEditing] = useState<PagePropertyDef | "new" | null>(null),
     [rescoping, setRescoping] = useState<ScopeTarget | null>(null);
   const counts = new Map<string, number>();
@@ -102,10 +107,22 @@ export default function TagsSection() {
             className="tag-settings-add"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (newTag.trim() && (await run({ action: "tag.save", name: newTag, spaceId: newScope || null }))) setNewTag("");
+              if (newTag.trim() && (await run({ action: "tag.save", name: newTag, spaceId: newScope || null, ...(newColor ? { color: newColor } : {}) }))) {
+                setNewTag("");
+                setNewColor("");
+              }
             }}
           >
             <input value={newTag} maxLength={60} onChange={(e) => setNewTag(e.target.value)} placeholder={t("Neuer Tag", "New tag")} aria-label={t("Neuer Tag", "New tag")} />
+            {/* #948: "Automatisch" – a colour name's colour, else the next. */}
+            <Select aria-label={t("Farbe des neuen Tags", "Colour of the new tag")} value={newColor} onChange={(e) => setNewColor(e.target.value as PageTagColor | "")}>
+              <option value="">{t("Farbe automatisch", "Automatic colour")}</option>
+              {PAGE_TAG_COLORS.map((color) => (
+                <option key={color} value={color}>
+                  {colorLabel(color, t)}
+                </option>
+              ))}
+            </Select>
             <Select aria-label={t("Geltungsbereich des neuen Tags", "Scope of the new tag")} value={newScope} onChange={(e) => setNewScope(e.target.value)}>
               {manage && <option value="">{t("Im ganzen Arbeitsbereich", "In the whole workspace")}</option>}
               {creatable.map((sp) => (
@@ -411,7 +428,8 @@ function TagRow({
   onMove: (delta: -1 | 1) => void;
 }) {
   const t = useT();
-  const [name, setName] = useState(tag.name);
+  const [name, setName] = useState(tag.name),
+    [look, setLook] = useState(false);
   const pages = count === 1 ? t("1 Seite", "1 page") : t(`${count} Seiten`, `${count} pages`);
   if (!manage)
     return (
@@ -423,7 +441,7 @@ function TagRow({
     );
   return (
     <li className="ws-item ws-item-inline tag-settings-row">
-      <TagChip tag={{ name: name || tag.name, color: tag.color }} />
+      <TagChip tag={{ name: name || tag.name, color: tag.color, icon: tag.icon }} />
       <ScopeBadge spaceId={tag.spaceId} spaces={spaces} />
       <input
         className="tag-settings-name"
@@ -444,6 +462,17 @@ function TagRow({
           </option>
         ))}
       </Select>
+      <button
+        type="button"
+        className="icon-button"
+        aria-label={t(`Farbe und Symbol von ${tag.name}`, `Colour and icon of ${tag.name}`)}
+        title={t("Farbe und Symbol", "Colour and icon")}
+        disabled={busy}
+        onClick={() => setLook(true)}
+      >
+        <Smiley size={16} />
+      </button>
+      {look && <TagLookDialog tag={tag} onClose={() => setLook(false)} save={(patch) => run({ action: "tag.save", tagId: tag.id, name: tag.name, ...patch })} />}
       <a className="text-button tag-settings-count" href={`#tags/${tag.id}`}>
         {pages}
       </a>

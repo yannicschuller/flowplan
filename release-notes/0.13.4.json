@@ -43,6 +43,13 @@
       "issues": [
         942
       ]
+    },
+    {
+      "de": "Tags: Wähle die Farbe beim Anlegen und später unter „Farbe und Symbol“, dazu optional ein Emoji oder Symbol im Tag. Tags mit Farbnamen wie „Blau“ oder „red“ bekommen diese Farbe, auch beim Import; gewählte Farben bleiben.",
+      "en": "Tags: choose the colour when creating a tag and later under “Colour and icon”, plus an optional emoji or icon in the tag. Tags named like a colour, such as “blue” or “Rot”, get that colour, also on import; chosen colours stay.",
+      "issues": [
+        948
+      ]
     }
   ],
   "fixes": [

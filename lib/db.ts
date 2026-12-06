@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 165;
+export const SCHEMA_VERSION = 166;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1790,6 +1790,9 @@ function migrate(d: DatabaseSync) {
   // Schema 165 – sorting the capture inbox (#940, lib/inbox-sort.ts): the
   // person's rules and the history of where they moved inbox items.
   migrateInboxSort(d);
+  // Schema 166 – a tag's chosen colour and its icon (#948, lib/tag-look.ts):
+  // page_tags.color_auto and page_tags.icon.
+  migrateTagLook(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1952,6 +1955,20 @@ export function migrateInboxSort(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS inbox_sort_rules(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,rules TEXT NOT NULL DEFAULT '[]',PRIMARY KEY(user_id,workspace_id));
     CREATE TABLE IF NOT EXISTS inbox_sort_history(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,target TEXT NOT NULL,words TEXT NOT NULL,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS inbox_sort_history_user ON inbox_sort_history(user_id,workspace_id,at);`);
+}
+// Schema 166 (#948, lib/tag-look.ts): page_tags.color_auto – 1 while the
+// tag has its automatic colour (a colour name's, else the next one in
+// turn), 0 once someone chose one (never replaced then); page_tags.icon –
+// an emoji or "icon:<Name>" of the icon library shown in the tag's chip
+// (NULL: none). Existing tags start automatic; the data step
+// tag-colors-166 (lib/data-steps.ts, on both databases) keeps the colours
+// of tags someone changed and gives the others named like a colour that
+// colour. An older version would insert tags without the flag and drop
+// icons from archives, hence the number.
+function migrateTagLook(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(page_tags)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("color_auto")) d.exec("ALTER TABLE page_tags ADD COLUMN color_auto INTEGER NOT NULL DEFAULT 1");
+  if (!columns.includes("icon")) d.exec("ALTER TABLE page_tags ADD COLUMN icon TEXT");
 }
 function migrateTranscriptionUsage(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS transcription_usage(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,month TEXT NOT NULL,seconds INTEGER NOT NULL DEFAULT 0,requests INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(user_id,month));

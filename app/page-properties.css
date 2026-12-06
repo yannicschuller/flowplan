@@ -36,6 +36,49 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A tag's icon (#948, components/tag-symbol.tsx): in front of the name, in
+   the chip's text colour (the tag's colour); emoji in their own colours. */
+.page-tag-icon {
+  display: inline-block;
+  flex: none;
+  margin-inline-end: 3px;
+  vertical-align: -0.125em;
+}
+.page-tag-emoji {
+  font-size: 0.95em;
+  line-height: 1;
+  vertical-align: 0;
+}
+/* The palette as round swatches (#948): the tag picker and the tag's
+   colour and icon dialog (components/tag-look-dialog.tsx). Each swatch
+   takes its colour from the .page-tag-<colour> custom properties. */
+.tag-color-swatch {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--tag-fg, var(--chip-gray-fg)) 45%, transparent);
+  border-radius: 50%;
+  background: var(--tag-bg, var(--chip-gray-bg));
+  cursor: pointer;
+}
+.tag-color-swatch.tag-color-auto {
+  border-style: dashed;
+  border-color: var(--muted);
+  background: transparent;
+}
+.tag-color-swatch[aria-checked="true"] {
+  border-color: var(--tag-fg, var(--chip-gray-fg));
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--tag-fg, var(--chip-gray-fg));
+}
+.tag-color-swatch.tag-color-auto[aria-checked="true"] {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+}
+.tag-color-swatch:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
 button.page-tag-name,
 button.page-tag {
   padding: 0;
@@ -587,6 +630,35 @@ button.page-tag:focus-visible,
   gap: 6px;
   color: var(--text);
 }
+/* Creating a tag (#948): the list and the colour of the new tag in one
+   popup. */
+.tag-picker-pop {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 220px;
+  max-width: min(320px, 86vw);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.tag-picker-pop > .tag-picker-list {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  max-height: 220px;
+  border: 0;
+  box-shadow: none;
+}
+.tag-picker-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--border);
+}
 
 /* ---- Property dialog ---- */
 .property-form {
@@ -630,6 +702,20 @@ button.page-tag:focus-visible,
   align-items: center;
   gap: 5px;
   margin-left: 4px;
+}
+/* The tag's icon before its name, in its colour (#948). */
+.tag-view-title-icon {
+  color: var(--tag-fg, var(--chip-gray-fg));
+}
+/* "Farbe und Symbol" next to the tag's name (#948). */
+.tag-view-look {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 10px;
+  font-size: var(--text-sm);
+  font-weight: 400;
+  vertical-align: middle;
 }
 .tag-view-filters {
   display: flex;
@@ -778,6 +864,31 @@ button.page-tag:focus-visible,
   justify-content: flex-end;
   align-items: center;
   gap: 4px;
+}
+
+/* ---- A tag's colour and icon (#948, components/tag-look-dialog.tsx) ---- */
+.tag-look {
+  display: grid;
+  gap: 16px;
+}
+.tag-look-preview {
+  margin: 0;
+}
+.tag-look-section {
+  display: grid;
+  gap: 8px;
+}
+.tag-look-label {
+  font-weight: 600;
+  font-size: var(--text-sm-plus);
+}
+.tag-look-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.icon-library-tinted .icon-grid button {
+  color: var(--text);
 }
 
 /* ---- Search: recognised #tag and name:value tokens ---- */

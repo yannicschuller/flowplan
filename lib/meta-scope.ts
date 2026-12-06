@@ -32,6 +32,8 @@ export type ForeignMeta = {
   id: string;
   name: string;
   color?: PageTagColor;
+  // A tag's icon (#948).
+  icon?: string;
   type?: PagePropertyType;
   // Where it comes from (null: the whole workspace) and its name.
   spaceId: string | null;

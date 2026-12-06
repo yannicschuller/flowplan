@@ -45,7 +45,9 @@ export const MAX_TAG_NAME = 60,
 // `spaceId` is the scope (#136): null for the whole workspace, else the
 // space ("Bereich") the tag or definition belongs to – only pages of that
 // space use it. Optional for values built in the browser.
-export type PageTag = { id: string; name: string; color: PageTagColor; position: number; spaceId?: string | null };
+// `icon` (#948, lib/tag-look.ts): an emoji or "icon:<Name>" shown in the
+// chip in the tag's colour; missing without one.
+export type PageTag = { id: string; name: string; color: PageTagColor; position: number; spaceId?: string | null; icon?: string };
 export type PagePropertyDef = { id: string; name: string; type: PagePropertyType; options: string[]; position: number; spaceId?: string | null };
 // Who made the page and who changed it last (the read-only types).
 export type PageInfo = { createdAt: string | null; createdBy: string | null; updatedAt: string | null; updatedBy: string | null };
@@ -84,7 +86,7 @@ export type WorkspaceTaxonomy = {
 // page, a missing one is created for that page's space, never for the whole
 // workspace.
 export type PortableMeta = {
-  tags?: { name: string; color?: string; space?: boolean }[];
+  tags?: { name: string; color?: string; icon?: string; space?: boolean }[];
   properties?: { name: string; type: PagePropertyType; options?: string[]; value: unknown; space?: boolean }[];
 };
 

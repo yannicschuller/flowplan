@@ -1867,6 +1867,7 @@ const exact: Record<string, string> = {
   // Tags and properties of pages (lib/page-properties-server.ts).
   "Bitte einen Typ wählen.": "Please choose a type.",
   "Bitte einen Namen angeben.": "Please enter a name.",
+  "Als Symbol geht ein Emoji oder ein Symbol aus der Auswahl.": "The icon can be an emoji or an icon from the choice.",
   "Einen Tag mit sich selbst zusammenführen geht nicht.": "A tag cannot be merged with itself.",
   "Höchstens 100 Eigenschaften je Arbeitsbereich.": "At most 100 properties per workspace.",
   "Höchstens 100 Optionen.": "At most 100 options.",
