@@ -453,7 +453,7 @@ Sicherheitslücken bitte vertraulich melden – wie, was dazugehört und welche 
 - **OpenAPI**-Beschreibung jeder Instanz (`/api/openapi.json`, lesbar unter `/api/docs`; für Angemeldete und API-Tokens, öffentlich mit `FLOWPLAN_PUBLIC_API_DOCS=true`) mit generierten [TypeScript- und Python-Clients](sdk/)
 - **n8n-Community-Knoten** (`n8n-nodes-flowplan`)
 - [MCP-Server](https://docs.flowplan.org/de/mcp) für Claude, ChatGPT und andere Assistenten – nur mit den Rechten der jeweiligen Person
-- Kalender-Abos und CalDAV in beide Richtungen, Git-Anbindung, Web-Clipper
+- Kalender-Abos und CalDAV in beide Richtungen, Git-Anbindung, Web-Clipper ([Chrome Web Store](https://chromewebstore.google.com/detail/flowplan-web-clipper/nfbdggkpnbofffgknafclhiiopjdgkfc))
 - Import aus Notion, AppFlowy, Obsidian, Markdown, HTML, CSV, Jira und Trello ([Umzugsanleitung](https://docs.flowplan.org/de/migrate))
 
 </details>

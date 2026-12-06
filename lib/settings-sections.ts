@@ -393,7 +393,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "BookmarkSimple",
     title: { de: "Web-Clipper", en: "Web clipper" },
     description: { de: "Webseiten speichern, Lesezeichen importieren, Schnell erfassen.", en: "Save web pages, import bookmarks, quick capture." },
-    keywords: { de: "clipper lesezeichen bookmarklet browser erweiterung erfassen", en: "clipper bookmarks bookmarklet browser extension capture" },
+    keywords: { de: "clipper lesezeichen bookmarklet browser erweiterung erfassen chrome web store", en: "clipper bookmarks bookmarklet browser extension capture chrome web store" },
     entries: [
       { title: { de: "Erfassen", en: "Capture" }, keywords: { de: "schnell erfassen datenbank eingang", en: "quick capture database inbox" }, anchor: "capture" },
       { title: { de: "Browser-Lesezeichen importieren", en: "Import browser bookmarks" }, anchor: "bookmarks", level: "normal" },

@@ -481,7 +481,7 @@ Please report vulnerabilities privately – see [SECURITY.md](SECURITY.md) for h
 - **OpenAPI** description of every instance (`/api/openapi.json`, readable at `/api/docs`; for signed-in people and API tokens, public with `FLOWPLAN_PUBLIC_API_DOCS=true`) with generated [TypeScript and Python clients](sdk/)
 - **n8n community node** (`n8n-nodes-flowplan`)
 - [MCP server](https://docs.flowplan.org/en/mcp) for Claude, ChatGPT and other assistants – with the person's own permissions only
-- Calendar subscriptions and two-way CalDAV, Git connection, web clipper
+- Calendar subscriptions and two-way CalDAV, Git connection, web clipper ([Chrome Web Store](https://chromewebstore.google.com/detail/flowplan-web-clipper/nfbdggkpnbofffgknafclhiiopjdgkfc))
 - Import from Notion, AppFlowy, Obsidian, Markdown, HTML, CSV, Jira and Trello ([moving guide](https://docs.flowplan.org/en/migrate))
 
 </details>

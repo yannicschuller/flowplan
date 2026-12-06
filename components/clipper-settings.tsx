@@ -4,7 +4,10 @@
 // bookmarks file browsers export.
 import { useT } from "./i18n";
 import { useEffect, useRef, useState } from "react";
-import { BookmarkSimple, Key, UploadSimple } from "@phosphor-icons/react";
+import { BookmarkSimple, Key, PuzzlePiece, UploadSimple } from "@phosphor-icons/react";
+
+// The extension in the Chrome Web Store (also for Edge, Brave and Opera).
+export const CHROME_WEB_STORE_URL = "https://chromewebstore.google.com/detail/flowplan-web-clipper/nfbdggkpnbofffgknafclhiiopjdgkfc";
 import { settingsHash } from "@/lib/settings-sections";
 import { CONTROL, SettingGroup, SettingRow } from "./settings-ui";
 import { Select } from "./select";
@@ -62,10 +65,13 @@ export function ClipperSettings({
         <SettingRow
           label={t("Browser-Erweiterung", "Browser extension")}
           description={t(
-            "Für Chrome, Edge und Firefox: ganze Artikel, Auswahlen, Lesezeichen mit Tags und Markierungen per Rechtsklick. Sie meldet sich mit einem API-Token mit dem Recht „Nur Browser-Erweiterung“ an.",
-            "For Chrome, Edge and Firefox: whole articles, selections, bookmarks with tags and highlights by right-click. It signs in with an API token with the permission “Browser extension only”.",
+            "Ganze Artikel, Auswahlen, Lesezeichen mit Tags und Markierungen per Rechtsklick. Für Chrome, Edge, Brave und Opera im Chrome Web Store; sie aktualisiert sich selbst. Sie meldet sich mit einem API-Token mit dem Recht „Nur Browser-Erweiterung“ an.",
+            "Whole articles, selections, bookmarks with tags and highlights by right-click. For Chrome, Edge, Brave and Opera in the Chrome Web Store; it updates itself. It signs in with an API token with the permission “Browser extension only”.",
           )}
         >
+          <a className="button" href={CHROME_WEB_STORE_URL} target="_blank" rel="noopener noreferrer">
+            <PuzzlePiece aria-hidden /> {t("Im Chrome Web Store installieren", "Install from the Chrome Web Store")}
+          </a>
           <a className="button" href={settingsHash({ area: "settings", section: "api", anchor: "tokens" })}>
             <Key aria-hidden /> {t("Token anlegen", "Create token")}
           </a>
