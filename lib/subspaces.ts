@@ -26,6 +26,7 @@ import { all, one, run, sql } from "./db";
 import { pageRole, requireMember, spaceRole } from "./permissions";
 import { applyMovePlan, moveForeignMeta, parseMetaPlan } from "./meta-scope-server";
 import { lockedPageIds } from "./journal-extras";
+import { requireProtectedMovable } from "./protected-pages";
 import { isEncryptedPage } from "./e2ee-server";
 import { isComputedProperty } from "./page-properties";
 import { CARD_DATES, MAX_CARD_PROPERTIES, OVERVIEWS, SUBSPACE_DEPTH, cardFieldsOf, pinnedIds, type CardFields } from "./subspace-tree";
@@ -234,6 +235,9 @@ export async function emptyIntoParent(user: Identity, space: Space) {
   if (!writes(await spaceRole(user, parent))) throw new HttpError(403, "Keine Schreibrechte im Zielbereich.");
   const pages = await all<Page>("SELECT * FROM pages WHERE space_id=?", space.id);
   const ids = pages.map((p) => p.id);
+  // Protected pages (#950): only unlocked, only into a parent with a
+  // protection password.
+  await requireProtectedMovable(user, ids, parent.id);
   const target = { workspaceId: parent.workspace_id, spaceId: parent.id };
   const foreign = await moveForeignMeta(ids, target);
   await applyMovePlan(user, ids, foreign, parseMetaPlan("auto"), target);

@@ -150,7 +150,7 @@ import {
   trackerSchema,
   unlockJournal,
 } from "./journal-extras";
-import { lockSpaceNow, openProtection, protectedLockInfo, renewWhileEditing, protectionAttemptKey, protectionStatus, reindexIfShielded, requireProtectionIn, setPageProtected, setSpaceProtection, underProtection, unlockSpace } from "./protected-pages";
+import { lockSpaceNow, openProtection, PROTECTED_NO_TEMPLATE, protectedLockInfo, renewWhileEditing, protectionAttemptKey, protectionStatus, reindexIfShielded, requireProtectionIn, setPageProtected, setSpaceProtection, underProtection, unlockSpace } from "./protected-pages";
 import { setCompletedMine } from "./journal-completed";
 import { templateFromSaved } from "./journal-saved-template";
 import { transferPages } from "./page-transfer";
@@ -4714,6 +4714,10 @@ async function runCommand(
       }
       case "template.save": {
         const p = await write();
+        // A protected page's copies stay protected (#950): no template of
+        // it, which every member, their tokens – and as an instance or
+        // public template everyone – would read.
+        if (await underProtection(p.id)) throw new HttpError(409, PROTECTED_NO_TEMPLATE);
         const payload = await pageTemplatePayload(user, p);
         const templateId = id();
         if (payload.length > 20_000_000)
@@ -4764,6 +4768,7 @@ async function runCommand(
         const template = await requireEditableTemplate(user, wid(), b.templateId, b.version);
         const p = await write();
         await requirePlaintext(p);
+        if (await underProtection(p.id)) throw new HttpError(409, PROTECTED_NO_TEMPLATE);
         result = await replaceTemplateContent(user, template, p, await pageTemplatePayload(user, p), b);
         break;
       }

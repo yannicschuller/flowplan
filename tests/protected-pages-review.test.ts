@@ -225,6 +225,55 @@ test("uploads to a locked protected page or database are refused", async () => {
   await lock(max);
 });
 
+test("no template of a protected page: copies stay protected", async () => {
+  await unlock(max);
+  for (const pageId of [secret, below, db])
+    assert.equal(await status(() => act({ action: "template.save", pageId, name: "Vorlage" }, max)), 409);
+  assert.equal(await status(() => act({ action: "template.save", pageId: open, name: "Vorlage" }, max)), 200);
+  await lock(max);
+});
+
+test("a sub-space's pages go to its parent only unlocked, never under a password of someone else's choosing", async () => {
+  // Max owns a space; Olga's sub-space in it has a password only she knows.
+  const department = (await act({ action: "space.create", workspaceId: wid, name: "Abteilung" }, max)).id;
+  const sub = (await act({ action: "space.create", workspaceId: wid, name: "Personal", parentId: department })).id;
+  await act({ action: "protection.set", spaceId: sub, password: "nur-olga-1" });
+  const file = (await act({ action: "page.create", workspaceId: wid, spaceId: sub, title: "Akte" })).id;
+  await setHtml(file, "<p>SECRET-FILE</p>");
+  await act({ action: "protection.page", pageId: file, protected: true });
+  await lock(olga);
+  // As the parent's owner Max manages the sub-space, but cannot change its password.
+  assert.equal(await status(() => act({ action: "protection.set", spaceId: sub, password: "von-max-123", current: "geraten-123" }, max)), 403);
+  const space = (await one<{ version: number; name: string }>("SELECT version,name FROM spaces WHERE id=?", sub))!;
+  assert.equal(await status(() => act({ action: "space.delete", spaceId: sub, version: space.version, confirmName: space.name, pagesTo: "parent" }, max)), 423);
+  assert.equal((await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", file))!.space_id, sub);
+  // Unlocked, into a parent without a password: refused as page.move is.
+  await act({ action: "protection.unlock", spaceId: sub, password: "nur-olga-1" });
+  assert.equal(await status(() => act({ action: "space.delete", spaceId: sub, version: space.version, confirmName: space.name, pagesTo: "parent" })), 409);
+  await lock(olga);
+});
+
+test("a record's protected sub-pages move with it only unlocked", async () => {
+  const other = (await act({ action: "space.create", workspaceId: wid, name: "Max' Bereich" }, max)).id;
+  await act({ action: "protection.set", spaceId: other, password: "von-max-123" }, max);
+  const target = (await act({ action: "page.create", workspaceId: wid, spaceId: other, title: "Ziel", kind: "database", databaseKind: "empty" }, max)).id;
+  const source = await create({ title: "Kontakte", kind: "database", databaseKind: "empty" });
+  const field = (await api.database(source)).fields[0].id;
+  const row = (await act({ action: "row.create", pageId: source, cells: { [field]: "Bernd" } })).id;
+  const notes = await create({ title: "Notizen", parentId: source, parentRowId: row });
+  await setHtml(notes, "<p>SECRET-NOTES</p>");
+  await unlock(olga);
+  await act({ action: "protection.page", pageId: notes, protected: true });
+  await lock(olga);
+  await lock(max);
+  assert.equal(await status(() => act({ action: "rows.transfer", pageId: source, rowIds: [row], targetPageId: target, mode: "move" }, max)), 423);
+  assert.equal((await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", notes))!.space_id, team);
+  // Unlocked (he knows the team's password), as page.move would allow.
+  await unlock(max);
+  assert.equal(await status(() => act({ action: "rows.transfer", pageId: source, rowIds: [row], targetPageId: target, mode: "move" }, max)), 200);
+  await lock(max);
+});
+
 test("a review mark needs the page unlocked", async () => {
   assert.equal(await status(() => act({ action: "page.review", pageId: secret, everyDays: 30 }, max)), 423);
   await unlock(max);

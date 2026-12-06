@@ -42,6 +42,7 @@ export const PROTECTED_TOKEN = "Diese Seite ist geschützt. API-Tokens und MCP k
 export const PROTECTION_RESET_STEP_UP = "Bitte bestätige das Zurücksetzen des Schutzpassworts zur Sicherheit noch einmal.";
 export const PROTECTION_SESSION_ONLY = "Entsperren geht nur im Browser oder in der App, nicht mit einem API-Token.";
 export const NO_PROTECTION_PASSWORD = "Dieser Bereich hat kein Schutzpasswort.";
+export const PROTECTED_NO_TEMPLATE = "Eine geschützte Seite lässt sich nicht als Vorlage speichern.";
 
 export const protectionPasswordSchema = z
   .string()
@@ -438,6 +439,26 @@ export async function requireProtectionIn(pageIds: string[], spaceId: string) {
       return;
     }
   }
+}
+// Pages that go into another space along with something else – a record's
+// sub-pages (lib/record-pages.ts), a sub-space's pages into its parent
+// (lib/subspaces.ts): a protected one among them only for a session that
+// has its space unlocked (as page.move, which checks every page), and only
+// where a protection password keeps it shut. Otherwise whoever manages
+// the target space could set a password of their own and read it.
+export async function requireProtectedMovable(user: Identity, pageIds: string[], spaceId: string) {
+  let marked = false;
+  for (let i = 0; i < pageIds.length; i += 500) {
+    const part = pageIds.slice(i, i + 500);
+    for (const page of await all<{ space_id: string }>(
+      `SELECT DISTINCT space_id FROM pages WHERE id IN (${part.map(() => "?").join(",")}) AND protected_at IS NOT NULL`,
+      ...part,
+    )) {
+      marked = true;
+      if (!(await spaceUnlocked(user, page.space_id))) throw new HttpError(423, user.apiScope ? PROTECTED_TOKEN : PROTECTED_LOCKED);
+    }
+  }
+  if (marked) await requireProtectionIn(pageIds, spaceId);
 }
 // After copying pages (lib/page-tree.ts duplicatePages; the copier has
 // unlocked every source): the copies of protected pages are protected too.

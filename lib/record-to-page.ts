@@ -319,7 +319,7 @@ export async function recordToPage(
   const below = new Set((await recordSubTree(database.id, row.id, true)).map((p) => p.id));
   for (let at: Page | undefined = created; at?.parent_id; at = await one<Page>("SELECT * FROM pages WHERE id=?", at.parent_id))
     if (below.has(at.parent_id)) throw new HttpError(400, "Wähle ein Ziel außerhalb der Unterseiten des Eintrags.");
-  await adoptRecordSubPages(database, row.id, created);
+  await adoptRecordSubPages(user, database, row.id, created);
   // The record goes to the trash (restorable, under the same id).
   await trashRow(user, database, row.id);
   await maintainRowOrders(database.id);

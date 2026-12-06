@@ -97,6 +97,10 @@ export async function moveRecordSubPages(user: Identity, source: Page, target: P
   if (!tree.length) return;
   if (target.space_id !== source.space_id || target.workspace_id !== source.workspace_id) {
     const ids = tree.map((p) => p.id);
+    // Protected sub-pages (#950): only unlocked, only into a space with a
+    // protection password.
+    const { requireProtectedMovable } = await import("./protected-pages");
+    await requireProtectedMovable(user, ids, target.space_id);
     const to = { workspaceId: target.workspace_id, spaceId: target.space_id };
     const foreign = await moveForeignMeta(ids, to);
     for (const p of tree) await run("UPDATE pages SET space_id=? WHERE id=?", target.space_id, p.id);
@@ -106,11 +110,15 @@ export async function moveRecordSubPages(user: Identity, source: Page, target: P
 }
 // The record becomes a page (lib/record-to-page.ts): its sub-pages become
 // that page's sub-pages.
-export async function adoptRecordSubPages(database: Page, rowId: string, page: Page) {
+export async function adoptRecordSubPages(user: Identity, database: Page, rowId: string, page: Page) {
   const tree = await recordSubTree(database.id, rowId, true);
   if (!tree.length) return;
-  if (page.space_id !== database.space_id)
+  if (page.space_id !== database.space_id) {
+    // Protected sub-pages (#950): as when the record moves.
+    const { requireProtectedMovable } = await import("./protected-pages");
+    await requireProtectedMovable(user, tree.map((p) => p.id), page.space_id);
     for (const p of tree) await run("UPDATE pages SET space_id=? WHERE id=?", page.space_id, p.id);
+  }
   await run("UPDATE pages SET parent_id=?,parent_row_id=NULL WHERE parent_id=? AND parent_row_id=?", page.id, database.id, rowId);
 }
 

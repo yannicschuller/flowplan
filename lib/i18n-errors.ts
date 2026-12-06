@@ -12,6 +12,7 @@ const exact: Record<string, string> = {
   "Bitte bestätige das Zurücksetzen des Schutzpassworts zur Sicherheit noch einmal.": "Please confirm resetting the protection password once more for security.",
   "Entsperren geht nur im Browser oder in der App, nicht mit einem API-Token.": "Unlocking works only in the browser or the app, not with an API token.",
   "Dieser Bereich hat kein Schutzpasswort.": "This space has no protection password.",
+  "Eine geschützte Seite lässt sich nicht als Vorlage speichern.": "A protected page cannot be saved as a template.",
   "Das Schutzpasswort hat mindestens 8 Zeichen.": "The protection password has at least 8 characters.",
   "Das Schutzpasswort hat höchstens 200 Zeichen.": "The protection password has at most 200 characters.",
   "Das Schutzpasswort setzen nur, wer den Bereich verwaltet.": "Only those who manage the space set the protection password.",
