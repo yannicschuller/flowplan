@@ -2,6 +2,84 @@
 
 All releases of Flowplan, newest first. Written by the release workflow: the curated notes of release-notes/ where a release has them, and its commits.
 
+## v0.13.3 – 2026-12-06
+
+### Security
+
+- Security update: the limit on unfinished large uploads also holds when many start at once, unfinished uploads count towards your storage, and the web clipper only reports “already there” for records and bookmarks you may see. Updating is recommended.
+- Security update: flashcard views with filters treat properties you may not read as empty, like the regular database view, and new filters on such properties are not saved. Updating is recommended.
+- Security update: very large imported documents no longer slow the server down for everyone – they are converted faster, long texts in the background, and documents of more than 50,000 elements are refused with a clear message. Updating is recommended.
+- Security update: transcription minutes also hold for audio formats whose length Flowplan cannot read from the file – what the file can contain at most is reserved, not what the browser says. Updating is recommended.
+
+### Improved
+
+- Move page: a search field finds spaces, sub-spaces, pages and databases by name and path, and Enter moves right away. The destinations used last are at the top ([#929](https://github.com/yannicschuller/flowplan/issues/929)).
+- MCP: AI assistants can upload pictures and files – as base64 or from a public https address – with the same limits and checks as in the browser, and get the ready Markdown for the page back ([#924](https://github.com/yannicschuller/flowplan/issues/924)).
+- Admins can check for a new version right away with “Check now” under Name & version and see when it was last checked. The update hint shows the matching command for Docker Compose or Helm.
+- MCP: assistants create, change and delete the views of a database – layout, grouping, date property, filters, sorts, visible properties – with the same rights as in Flowplan. Reading a database shows its views with all their settings ([#921](https://github.com/yannicschuller/flowplan/issues/921)).
+- MCP: assistants create spaces and sub-spaces (name, icon, library, private) and change their name, icon and library – with the same rights as in Flowplan. Encrypted spaces are still created in Flowplan only ([#922](https://github.com/yannicschuller/flowplan/issues/922)).
+- MCP: assistants replace a single section of a database record's document, and a change based on an outdated read is refused – as for pages ([#925](https://github.com/yannicschuller/flowplan/issues/925)).
+- MCP: assistants write and read mentions, status badges, spoilers, link cards, columns, embedded pages, tables of contents and sub-page lists in Markdown. Reading a section, editing it and writing it back keeps every block – synced blocks and queries too ([#920](https://github.com/yannicschuller/flowplan/issues/920)).
+- MCP: assistants create whiteboards from Mermaid or an Obsidian canvas, read their elements and add, change or remove sticky notes, text, shapes, connectors, frames and link cards ([#923](https://github.com/yannicschuller/flowplan/issues/923)).
+- When a file page with a picture becomes a database record, the record's document shows the picture too – the same file as in the Files property, no copy. PDFs and other shown files stay visible as well ([#930](https://github.com/yannicschuller/flowplan/issues/930)).
+- A database's Import button offers “Files (one record each)”: pick several files and each becomes a record – as when dropping them, also on phones and in the app ([#931](https://github.com/yannicschuller/flowplan/issues/931)).
+- List: drag the edge of the titles to set their width – the properties then follow right after them instead of sitting at the far right. The width is saved with the view; a double-click goes back to automatic ([#932](https://github.com/yannicschuller/flowplan/issues/932)).
+- Board without a select property: “Add group” creates a “Status” property, groups the board by it and shows the new group as a column. A hint explains where the columns come from and opens “Group by” ([#933](https://github.com/yannicschuller/flowplan/issues/933)).
+- Obsidian import: drawings of the Excalidraw plugin (.excalidraw.md) become whiteboards – compressed ones too, with their pictures – and links to them lead to the whiteboard. A drawing that cannot be read stays a page and is listed in the import report. The ZIP import does the same ([#935](https://github.com/yannicschuller/flowplan/issues/935)).
+
+### Bug fixes
+
+- Android: typing with Gboard right after a page chip, a mention or a status no longer repeats its text (“GlossaryGlossary…”), and Backspace deletes in the right place there again ([#916](https://github.com/yannicschuller/flowplan/issues/916)).
+- Phones: a long press in the text selects the word with its handles again. The text menu appears only once the selection is made – below it instead of right over the text ([#917](https://github.com/yannicschuller/flowplan/issues/917)).
+- Android: Markdown shortcuts for bold, italic, strikethrough and code work reliably with Gboard, also when a space or comma comes along, and the formatting ends after the closing character. Formatting from the menu leaves out spaces at the edges of the selection ([#918](https://github.com/yannicschuller/flowplan/issues/918)).
+- MCP and Markdown download: links to database records keep their record. When an assistant reads a page and writes it back, the links still point to the record instead of only the database ([#919](https://github.com/yannicschuller/flowplan/issues/919)).
+- Table view: the column of a Files property no longer looks cut off on the right. File names stay inside their cell and end in “…” instead of breaking off mid-letter – with the sidebar shown or hidden ([#927](https://github.com/yannicschuller/flowplan/issues/927)).
+- Dragging several selected pages takes them all along: onto a page as sub-pages, onto a database as records. Moving them into a database asks “As records” or “As sub-pages”, and one dialog shows what changes for all of them ([#926](https://github.com/yannicschuller/flowplan/issues/926)).
+- Images in a Files property open in the image viewer, which closes with Escape, the close button or a click beside it – Flowplan stays where it was. In the desktop app the image used to replace the window with no way back ([#928](https://github.com/yannicschuller/flowplan/issues/928)).
+- Timeline: “Go to” in the view settings also jumps to today, and ‹, › and “Today” move the period even without valid date fields. Before, the view stayed where it was ([#934](https://github.com/yannicschuller/flowplan/issues/934)).
+- Import: a PDF not explicitly chosen as GoodNotes no longer silently becomes a notebook. The preview asks: as a file page with the PDF viewer (as when dropped into the sidebar) or as a notebook to write on ([#936](https://github.com/yannicschuller/flowplan/issues/936)).
+
+<details>
+<summary>All commits</summary>
+
+- Browser specs: select pages as the sidebar does, the Group chip by its name ([381b14f](https://github.com/yannicschuller/flowplan/commit/381b14fa8f49729d1dc3332a099366989ba9bc4a))
+- Move dialog: the chosen destination survives the page becoming known (#929) ([7546528](https://github.com/yannicschuller/flowplan/commit/7546528230015b1874eae9e71533a4763f37f0e6))
+- List title width: a drag starts at the titles' edge on screen (#932) ([1497ba2](https://github.com/yannicschuller/flowplan/commit/1497ba2a2d795b47ba3fc5cd0bdd5e7c602f7fd2))
+- Markdown import: inline extensions search only as far as marked reads ([76aed9f](https://github.com/yannicschuller/flowplan/commit/76aed9fc1542921aebc793e4dc86b8bbb2bcb00b))
+- Help docs: PDF import choice ([9149b1b](https://github.com/yannicschuller/flowplan/commit/9149b1bb22141bb8445e61b7f1a1e7db328334ce))
+- Import: ask how a recognised PDF is imported – file page or notebook (#936) ([1d60e0c](https://github.com/yannicschuller/flowplan/commit/1d60e0c936656665f9f8598cc72bbd9abc54d730))
+- Help docs: Excalidraw drawings from Obsidian ([7bb8c5c](https://github.com/yannicschuller/flowplan/commit/7bb8c5c4e9b5159980b46db6b6def28ad59f6616))
+- Obsidian import: Excalidraw plugin drawings (.excalidraw.md) as whiteboards (#935) ([d8c091c](https://github.com/yannicschuller/flowplan/commit/d8c091c9e5e3d0ccb77cdd8700b144d189efdae2))
+- Help docs: list title width, board groups ([8b5fdea](https://github.com/yannicschuller/flowplan/commit/8b5fdeaeabf9d89103fc0b73c01f817d5f59e913))
+- List title width and Add group on boards without a select (#932, #933) ([f1d5fe0](https://github.com/yannicschuller/flowplan/commit/f1d5fe0b5529d315b2c4ea6bbd0d24006fb06db5))
+- Help docs: picture pages as records, Import files ([b677c52](https://github.com/yannicschuller/flowplan/commit/b677c520a9662c8168c364da8079877a9603c7a3))
+- Timeline: Go to, Today and arrows work without a grid (#934) ([c0ba01d](https://github.com/yannicschuller/flowplan/commit/c0ba01df67fc39c4e935b72d29b2e827c65714bb))
+- Picture pages keep their picture as records; Import picks files as records (#930, #931) ([b3f0929](https://github.com/yannicschuller/flowplan/commit/b3f09296b6243a043f15432a9c5c8662742c9f46))
+- Bulk move dialog: the destination picker with search and recently used (#929) ([eff9d1f](https://github.com/yannicschuller/flowplan/commit/eff9d1ff293c1e521e3f837d0a772eecde3dfdf7))
+- Move dialog: search destinations, recently used at the top (#929) ([214dc2d](https://github.com/yannicschuller/flowplan/commit/214dc2da937f6d17a9123c87597abe7a9126fdab))
+- Several selected pages: drag them all along, move them into a database as records (#926) ([c6abc84](https://github.com/yannicschuller/flowplan/commit/c6abc84aa008794a7adb47f4fc23cacdf21e9196))
+- Open images of a Files property in the in-app viewer (#928) ([d7d7832](https://github.com/yannicschuller/flowplan/commit/d7d7832282e85ad5c3e331e59c6964dbc8652356))
+- Keep file chips inside their table cell ([e4864ca](https://github.com/yannicschuller/flowplan/commit/e4864ca774dfcb1676b788129150c469793087fd))
+- Browser specs: Gboard offsets with line breaks, no app promo over typing, touch menu placement in a scrolled record ([6ebb944](https://github.com/yannicschuller/flowplan/commit/6ebb944e913d93df2d08029873d34d2d14438559))
+- Help docs: MCP uploads, views, spaces and the new MCP tools page ([3105578](https://github.com/yannicschuller/flowplan/commit/310557886d4cabaaf75d7d2f9b8d80d30418ea9c))
+- MCP: Flowplan's own blocks as Markdown directives (#920), whiteboards over MCP (#923) ([d06bcc8](https://github.com/yannicschuller/flowplan/commit/d06bcc8cff39fad424019fe2aaa1999b6a48be2b))
+- MCP: record links keep their record (#919), set_view (#921), create_space and update_space (#922), record document sections (#925) ([b6279ba](https://github.com/yannicschuller/flowplan/commit/b6279ba0ab804f93c79ecee52af85a62fe253ccf))
+- MCP: upload_file for pictures and files (#924) ([cccd13b](https://github.com/yannicschuller/flowplan/commit/cccd13b3fc0a28daa889b98960c24cdadff46540))
+- Android editor: Markdown shortcuts for inline formatting work with Gboard and end after the closing delimiter; menu formatting leaves edge spaces out (#918) ([6a09e9a](https://github.com/yannicschuller/flowplan/commit/6a09e9a223698c1efe6a5139153174e3c5e314e6))
+- Help docs: long press on Android (#917) ([22e74c3](https://github.com/yannicschuller/flowplan/commit/22e74c3f003313f4d2a17a56c299f28d52ba4838))
+- Test: change the stored update check in JS, so it also runs on PostgreSQL ([b8afb97](https://github.com/yannicschuller/flowplan/commit/b8afb97c2b97db4eb8505f751b5db30ff065a2d3))
+- Android editor: no repeated chip text with Gboard (#916), long press selects before the text menu shows (#917) ([edf08b5](https://github.com/yannicschuller/flowplan/commit/edf08b5c1c69f473ad1a2fbfb72d04ef1081c3f4))
+- CI health: JS budget headroom, deadlock-free quick edits, event-timed flicks, robust timing tests, check:fast ([8ed15a0](https://github.com/yannicschuller/flowplan/commit/8ed15a09782a04725821b26b88c94d41f0304be8))
+- Security: linear document conversion with limits; transcription minutes not reserved from the client's length ([db3aab2](https://github.com/yannicschuller/flowplan/commit/db3aab210c344fdbfa6b7f752c01174bbfc249d2))
+- Security: study views treat properties hidden from the reader as empty ([f44cfa4](https://github.com/yannicschuller/flowplan/commit/f44cfa4667eef11f30878db80ef800382d95489e))
+- Help docs: check for updates now ([faf362f](https://github.com/yannicschuller/flowplan/commit/faf362f5e6b07d18e44b2c341c5772cc6dce43ae))
+- Update check: "Jetzt prüfen" asks GitHub now; the hint fits the installation ([e4ca927](https://github.com/yannicschuller/flowplan/commit/e4ca927d24a2b7e2a7e5712db4bb9d20f8161f55))
+- Help docs: docs design relaunch content, whiteboard publishing, facts ([0252ee1](https://github.com/yannicschuller/flowplan/commit/0252ee1e6e949412a36b6ddd083e1b9c1c25c7b7))
+- Security: lock chunked upload starts per person; clip duplicate checks skip hidden records ([078444f](https://github.com/yannicschuller/flowplan/commit/078444f3436cc623d081ebc42d952b8915134702))
+- Whiteboard: the middle mouse button pans the board without starting the browser's autoscroll (#915) ([3ca4c75](https://github.com/yannicschuller/flowplan/commit/3ca4c75d9178d4689b4ca618d415629af4b2f491))
+
+</details>
+
 ## v0.13.2 – 2026-12-05
 
 ### Improved
