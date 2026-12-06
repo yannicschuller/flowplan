@@ -1,5 +1,7 @@
 import { MAX_PROPERTIES } from "./page-properties";
 import { fillPagePlaceholders } from "./page-placeholders";
+import { replacedState } from "./document-lineage";
+import { rescuePageDocument, rescueRowDocument } from "./document-rescue";
 import { withReadMemo } from "./read-memo";
 import { duplicateNewOptions } from "./option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "./bootstrap-pages";
@@ -2833,6 +2835,17 @@ async function runCommand(
         }
         break;
       }
+      // Changes a device kept under an older generation of the document
+      // (#943, lib/document-rescue.ts): merged, or kept as a version.
+      case "document.rescue": {
+        const { update, ...rescued } = await rescuePageDocument(user, await write(), b);
+        if (update) {
+          const key = documentKey(pid(), null, rescued.generation);
+          afterCommit.push(() => publishDocumentUpdate(key, update));
+        }
+        result = rescued;
+        break;
+      }
       // Source view (components/markdown-source.tsx): the page as Markdown,
       // with the blocks Markdown cannot hold kept aside. Reading suffices.
       case "document.markdown": {
@@ -2938,10 +2951,33 @@ async function runCommand(
           // Versions of a dashboard or notebook only hold its appearance
           // (restored above); notebook sheets keep their own ink versions.
         } else if (p.kind === "document") {
+          // The current state is kept as a version first (#943), as record
+          // documents do – unless the latest version holds it already.
+          const current = await one<{ state: Uint8Array | null; html: string }>(
+            `SELECT state,html FROM documents WHERE page_id=?${sql.forUpdate()}`,
+            p.id,
+          );
+          const latest = await one<{ html: string }>(
+            "SELECT html FROM snapshots WHERE page_id=? ORDER BY created_at DESC,seq DESC LIMIT 1",
+            p.id,
+          );
+          if (current && (current.state || current.html) && latest?.html !== current.html)
+            await run(
+              "INSERT INTO snapshots(id,page_id,state,html,title,created_by) VALUES(?,?,?,?,?,?)",
+              id(),
+              p.id,
+              current.state || htmlState(current.html),
+              current.html,
+              p.title,
+              user.id,
+            );
+          // A new generation that keeps the document's lineage: what another
+          // device has not sent yet still merges (lib/document-lineage.ts).
+          const restored = replacedState(current?.state, s.html);
           await run(
             "UPDATE documents SET state=?,html=?,generation=? WHERE page_id=?",
-            htmlState(s.html),
-            s.html,
+            restored.state,
+            restored.html,
             id(),
             p.id,
           );
@@ -3460,6 +3496,16 @@ async function runCommand(
         const key = documentKey(pid(), uuid.parse(b.rowId), String(b.generation));
         const update = String(b.update);
         afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
+        break;
+      }
+      case "row.document.rescue": {
+        const rowId = uuid.parse(b.rowId);
+        const { update, ...rescued } = await rescueRowDocument(user, pid(), rowId, b);
+        if (update) {
+          const key = documentKey(pid(), rowId, rescued.generation);
+          afterCommit.push(() => publishDocumentUpdate(key, update));
+        }
+        result = rescued;
         break;
       }
       case "row.snapshot":

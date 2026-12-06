@@ -153,3 +153,79 @@ test("record versions show changes and compare two saved versions", async ({
   expect(errors).toEqual([]);
   await command({ action: "page.delete", pageId: p.id });
 });
+
+test("restoring a version asks first, by keyboard too, and keeps the current state as a version (#943)", async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const p = await command({
+    action: "page.create",
+    workspaceId: boot.workspace.id,
+    spaceId: boot.spaces[0].id,
+    title: `Wiederherstellen ${testInfo.project.name} ${Date.now()}`,
+  });
+  const read = async () => await (await page.request.get(`/api/pages/${p.id}`)).json();
+  const html = async () => (await read()).html as string;
+  await page.goto(`/#page=${p.id}`);
+  const editor = page.locator(".tiptap");
+  await expect(editor).toBeVisible();
+  await editor.click();
+  await page.keyboard.type("Erste Fassung");
+  await expect.poll(html, { timeout: 15000 }).toContain("Erste Fassung");
+  const openHistory = async () => {
+    await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await page.getByRole("menuitem", { name: "Versionsverlauf" }).click();
+    return page.getByRole("dialog", { name: "Versionsverlauf" });
+  };
+  let history = await openHistory();
+  await history.getByRole("button", { name: "Aktuelle Version sichern" }).click();
+  await expect(history.getByText("Manuell gesichert").first()).toBeVisible();
+  await history.getByRole("button", { name: "Schließen", exact: true }).click();
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" und noch mehr");
+  await expect.poll(html, { timeout: 15000 }).toContain("und noch mehr");
+  const before = ((await read()).snapshots as unknown[]).length;
+
+  history = await openHistory();
+  const restore = history
+    .locator(".utility-row")
+    .filter({ hasText: "Manuell gesichert" })
+    .first()
+    .getByRole("button", { name: "Wiederherstellen" });
+  // Asked first; Escape cancels and nothing changes.
+  await restore.focus();
+  await page.keyboard.press("Enter");
+  const ask = page.getByRole("alertdialog", {
+    name: "Diese Version wiederherstellen? Der aktuelle Stand wird vorher als Version gesichert.",
+  });
+  await expect(ask).toBeVisible();
+  await expect(ask.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ask).toHaveCount(0);
+  expect(await html()).toContain("und noch mehr");
+  // Confirmed by keyboard: restored, and the state before it is a version.
+  await restore.focus();
+  await page.keyboard.press("Enter");
+  await expect(ask).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(ask.getByRole("button", { name: "Wiederherstellen" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(html, { timeout: 15000 }).not.toContain("und noch mehr");
+  expect(await html()).toContain("Erste Fassung");
+  await expect(editor).not.toContainText("und noch mehr");
+  const after = (await read()).snapshots as { kind: string }[];
+  expect(after.length).toBe(before + 1);
+  expect(after[0].kind).toBe("auto");
+  expect(errors).toEqual([]);
+  await command({ action: "page.delete", pageId: p.id });
+});

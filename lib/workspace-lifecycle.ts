@@ -13,6 +13,7 @@ import type { Field, Identity, Page, Space } from "./types";
 import { dropLiveProjectionsOfRoot } from "./shared-live";
 import { emptyIntoParent, storedAncestors, storedDescendants } from "./subspaces";
 import { pinnedIds } from "./subspace-tree";
+import { fileHeirs } from "./file-usage";
 const uuid = z.string().uuid();
 // Workspace owners, and editors who own the space – or, for a sub-space
 // (#818), a space it sits in.
@@ -58,8 +59,24 @@ async function revokePage(pageId: string) {
   forgetPagePresence(pageId);
 }
 // Only invoked inside the command transaction. File removal is queued until commit.
-export async function purgePages(workspaceId: string, pages: Page[]) {
+// `whole`: the workspace goes with them (purgeWorkspace), nothing is left
+// that could still use a file.
+export async function purgePages(workspaceId: string, pages: Page[], whole = false) {
   const ids = new Set(pages.map((page) => page.id));
+  // Files of these pages that other pages still show (#944: an image moved
+  // to another page by copying its address, a record or a board using it)
+  // stay and belong to one of those pages from now on – its rights and its
+  // workspace's storage, as for any file of that page. Only the others are
+  // deleted. One scan of the workspace for the whole batch, and none when
+  // the pages have no files.
+  const files: string[] = [];
+  for (const page of pages)
+    for (const f of await all<{ id: string }>("SELECT id FROM files WHERE page_id=?", page.id)) files.push(f.id);
+  const heirs = whole || !files.length ? new Map<string, string>() : await fileHeirs(workspaceId, files, ids);
+  for (const [fileId, heir] of heirs) {
+    await run("UPDATE files SET page_id=? WHERE id=?", heir, fileId);
+    await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", heir, `f:${fileId}`);
+  }
   // Sever pairs before deleting their endpoints. Remaining relation fields stay visible,
   // but their references to deleted records are removed as referential cleanup.
   for (const page of pages)
@@ -98,6 +115,7 @@ export async function purgePages(workspaceId: string, pages: Page[]) {
   }
   for (const page of pages) {
     await revokePage(page.id);
+    // What is left of the page's files (the ones still used moved above).
     await run(
       "INSERT INTO pending_file_deletions(id) SELECT id FROM files WHERE page_id=? ON CONFLICT DO NOTHING",
       page.id,
@@ -156,7 +174,7 @@ export async function keepSpaceTemplates(spaceId: string) {
 }
 // Removes a workspace with everything in it. Inside a transaction.
 export async function purgeWorkspace(wid: string) {
-  await purgePages(wid, await all<Page>("SELECT * FROM pages WHERE workspace_id=?", wid));
+  await purgePages(wid, await all<Page>("SELECT * FROM pages WHERE workspace_id=?", wid), true);
   await run(
     "DELETE FROM grants WHERE resource_id IN (SELECT id FROM spaces WHERE workspace_id=?) OR group_id IN (SELECT id FROM groups WHERE workspace_id=?)",
     wid,

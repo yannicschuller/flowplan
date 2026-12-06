@@ -16,6 +16,7 @@ import { mentionWebhook } from "./webhooks";
 import { mapHtmlPlaceholders, mapPlaceholders, mapTextCells, storeKey } from "./record-placeholders";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import { documentRevision } from "./document-revision";
+import { replacedState } from "./document-lineage";
 type StoredDocument = { state: Uint8Array; html: string; generation: string };
 export type RowTemplate = {
   id: string;
@@ -90,8 +91,8 @@ export async function rowDocumentData(user: Identity, pageId: string, rowId: str
     state: Buffer.from(d.state).toString("base64"),
     html: d.html,
     generation: d.generation,
-    snapshots: await all<{ id: string; created_at: string }>(
-      "SELECT id,created_at FROM row_snapshots WHERE row_id=? ORDER BY created_at DESC,seq DESC LIMIT 50",
+    snapshots: await all<{ id: string; created_at: string; kind: string }>(
+      "SELECT id,created_at,kind FROM row_snapshots WHERE row_id=? ORDER BY created_at DESC,seq DESC LIMIT 50",
       rowId,
     ),
   };
@@ -212,11 +213,15 @@ export async function replaceRowDocument(
   userId: string,
 ) {
   const safe = cleanHtml(html);
+  // A new generation that keeps the lineage: what a device has not sent
+  // yet still merges (#943, lib/document-lineage.ts).
+  const current = await one<{ state: Uint8Array }>(`SELECT state FROM row_documents WHERE row_id=?${sql.forUpdate()}`, rowId);
+  const replaced = current ? replacedState(current.state, safe) : { state: htmlState(safe), html: safe };
   await run(
     "INSERT INTO row_documents(row_id,state,html,generation) VALUES(?,?,?,?) ON CONFLICT(row_id) DO UPDATE SET state=excluded.state,html=excluded.html,generation=excluded.generation,updated_at=?",
     rowId,
-    htmlState(safe),
-    safe,
+    replaced.state,
+    replaced.html,
     id(), nowText(),
   );
   await run(

@@ -1,6 +1,7 @@
 "use client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useStatusLabel, useT } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import dynamic from "next/dynamic";
 import { ViewBoundary, loadView } from "@/components/view-fallback";
@@ -20,7 +21,7 @@ type RowDocumentData = {
   html: string;
   state: string;
   generation: string;
-  snapshots: { id: string; created_at: string }[];
+  snapshots: { id: string; created_at: string; kind?: string }[];
 };
 // A record made offline (#370) starts with an empty document of its own,
 // kept on this device. The server creates it blank with the same
@@ -297,6 +298,7 @@ export default function RowDocument({
               {new Date(s.created_at.replace(" ", "T") + "Z").toLocaleString(
                 LOCALE_TAG,
               )}
+              {s.kind === "unsent" && ` · ${t("Nicht gesendete Änderungen", "Unsent changes")}`}
             </span>
             <button
               className="button compact"
@@ -311,6 +313,8 @@ export default function RowDocument({
               <button
                 className="button compact"
                 onClick={async () => {
+                  // Asked first (#943); the current text is kept as a version.
+                  if (!(await confirmDanger(t("Diese Version wiederherstellen? Der aktuelle Stand wird vorher als Version gesichert.", "Restore this version? The current state is saved as a version first."), t("Wiederherstellen", "Restore")))) return;
                   if (await act("row.snapshot.restore", { snapshotId: s.id }))
                     setHistory(false);
                 }}

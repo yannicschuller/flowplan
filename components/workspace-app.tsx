@@ -16,6 +16,7 @@ import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, 
 import { currentOS } from "@/lib/device-os";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
+import { confirmDanger } from "./confirm-dialog";
 import { OfflineStatus } from "./offline-status";
 import { SaveStatusBadge, useSaveStatusStore } from "./save-status-badge";
 import { BrandMark } from "./brand-mark";
@@ -559,7 +560,7 @@ type PageData = DatabaseData & {
     id: string;
     title: string;
     created_at: string;
-    kind?: "auto" | "manual";
+    kind?: "auto" | "manual" | "unsent";
   }[];
   present: { id: string; name: string }[];
 };
@@ -7917,7 +7918,9 @@ export default function WorkspaceApp({
                       {" · "}
                       {s.kind === "manual"
                         ? t("Manuell gesichert", "Saved manually")
-                        : t("Automatisch", "Automatic")}
+                        : s.kind === "unsent"
+                          ? t("Konfliktkopie", "Conflict copy")
+                          : t("Automatisch", "Automatic")}
                     </small>
                   </span>
                   <span className="version-actions">
@@ -7940,6 +7943,9 @@ export default function WorkspaceApp({
                     className="button compact"
                     disabled={!editable}
                     onClick={async () => {
+                      // Asked first (#943); the current state is kept as a
+                      // version by the server before it is replaced.
+                      if (!(await confirmDanger(t("Diese Version wiederherstellen? Der aktuelle Stand wird vorher als Version gesichert.", "Restore this version? The current state is saved as a version first."), t("Wiederherstellen", "Restore")))) return;
                       const r = await act({
                         action: "snapshot.restore",
                         pageId,

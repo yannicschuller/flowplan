@@ -72,6 +72,7 @@ import {
 } from "@/lib/block-ids";
 import { BlockIds, HeadingLinks } from "@/lib/block-ids-plugin";
 import { showToast, showUndo } from "./toast";
+import { documentStoreName, markUnsent, rescueOlderGenerations } from "./unsent-rescue";
 import { copyImage } from "@/lib/copy-image";
 import { whiteboardEmbedNode } from "./whiteboard/embed";
 import { drawBlockNode } from "./ink/draw-block";
@@ -247,7 +248,7 @@ import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
 import { WorkflowButtonView } from "./workflow-button";
-import { api, apiIfChanged, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
+import { api, ApiError, apiIfChanged, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
 import { pageLocationHash } from "@/lib/page-location";
@@ -458,6 +459,13 @@ export default function DocumentEditor({
     // an error), the push channel and the last full poll.
     pending = useRef<Uint8Array[]>([]),
     sendAll = useRef(true),
+    // This document's store on the device, and whether it is marked as
+    // holding unsent changes (components/unsent-rescue.ts, #943).
+    stored = useRef<IndexeddbPersistence | null>(null),
+    marked = useRef(false),
+    // The server has a newer generation (409): nothing more is sent from
+    // this editor; it is replaced by one of the new generation.
+    outdated = useRef(false),
     live = useRef(false),
     lastPoll = useRef(0),
     saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
@@ -1509,7 +1517,7 @@ export default function DocumentEditor({
   );
   const sync = useCallback(async () => {
     // Signed out: the changes wait on this device until the next sign-in.
-    if (!editor || !ready.current || inflight.current || !navigator.onLine || sessionEnded())
+    if (!editor || !ready.current || inflight.current || outdated.current || !navigator.onLine || sessionEnded())
       return;
     // A draft day: nothing to poll; created by the first change the person made.
     if (!created.current && !(dirty.current && editable && changedByUser.current)) return;
@@ -1553,6 +1561,11 @@ export default function DocumentEditor({
           ride = null;
           pending.current.splice(0, sent);
           if (all) sendAll.current = false;
+          // Everything is on the server: the store holds nothing unsent.
+          if (marked.current && !pending.current.length && !dirty.current && stored.current) {
+            marked.current = false;
+            markUnsent(stored.current, false);
+          }
           applyRemote(result.state);
           // Page cards of whiteboards in this window show it anew (#549).
           if (!rowId) announcePageSaved(pageId);
@@ -1593,6 +1606,19 @@ export default function DocumentEditor({
     } catch (e) {
       dirty.current = true;
       sendAll.current = true;
+      // A new generation of the document (a version restored meanwhile,
+      // #943): the changes stay in this device's store (marked unsent) and
+      // go to the server once the editor of the new generation opens
+      // (components/unsent-rescue.ts). The page is loaded anew.
+      if (e instanceof ApiError && e.status === 409 && created.current) {
+        const now = await apiIfChanged<{ generation?: string }>(rowId ? `/api/pages/${pageId}/rows/${rowId}` : `/api/pages/${pageId}`).catch(() => null);
+        if (now?.generation && now.generation !== generation) {
+          outdated.current = true;
+          onStatus("reloading");
+          window.dispatchEvent(new Event("flowplan:pages-changed"));
+          return;
+        }
+      }
       // Server briefly away (e.g. restarting): the changes stay here and
       // go out with the next try, without an error message.
       const away = !navigator.onLine || isTransient(e);
@@ -1791,9 +1817,11 @@ export default function DocumentEditor({
     if (!editor) return;
     let alive = true;
     const persistence = new IndexeddbPersistence(
-      `flowplan:${userId}:${pageId}:${rowId || "page"}:${generation}`,
+      documentStoreName(userId, pageId, rowId, generation),
       doc,
     );
+    stored.current = persistence;
+    marked.current = false;
     let started = false;
     // `kept`: the device holds the document (IndexedDB). Without room (the
     // device refuses to open the store, #370) the editor works in memory
@@ -1818,9 +1846,15 @@ export default function DocumentEditor({
       // right away (changes kept in IndexedDB, content set from the HTML):
       // opening an unchanged document asks nothing.
       dirty.current = editable && !sameAsServer(doc, initial.current.state);
+      if (dirty.current && kept && !marked.current) {
+        marked.current = true;
+        markUnsent(persistence, true);
+      }
       const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!draftRef.current) ? "not-kept" : navigator.onLine ? (editable ? "syncing" : "saved") : "saved-offline";
       checkPending.current = status === "syncing";
       onStatus(status);
+      // Changes this device kept under an older generation (#943).
+      if (editable && created.current && !draftRef.current) void rescueOlderGenerations(userId, pageId, rowId, generation);
     };
     void persistence.whenSynced.then(() => start(true));
     (persistence as unknown as { _db: Promise<unknown> })._db.catch(() => start(false));
@@ -1829,6 +1863,10 @@ export default function DocumentEditor({
       if (touched.current) changedByUser.current = true;
       // Kept even before loading finished: the first save sends everything.
       pending.current.push(change);
+      if (!marked.current) {
+        marked.current = true;
+        markUnsent(persistence, true);
+      }
       if (ready.current) {
         dirty.current = true;
         saveSoon.current();
@@ -1840,6 +1878,7 @@ export default function DocumentEditor({
       alive = false;
       ready.current = false;
       doc.off("update", update);
+      if (stored.current === persistence) stored.current = null;
       void persistence.destroy().catch(() => {});
     };
   }, [
