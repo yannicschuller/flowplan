@@ -30,7 +30,9 @@ const uuid = z.string().uuid();
 async function purgeable(user: Identity, page: Page) {
   if (!page.deleted_at) return false;
   const role = await pageRole(user, page);
-  return role === "editor" || role === "owner";
+  // Not unseen: behind a journal PIN or a protection this session has not
+  // opened (#950), as moving it to the trash needed.
+  return (role === "editor" || role === "owner") && !(await journalLocked(user, page));
 }
 // The page with its trashed sub-pages – those this person may delete. Others
 // (e.g. sub-pages shared with someone else only) stay in the trash on their own.
@@ -92,6 +94,7 @@ export async function purgeTrashedPage(user: Identity, input: Record<string, unk
   if (!page || !(await pageRole(user, page))) throw new HttpError(404, "Seite nicht gefunden.");
   if (!page.deleted_at)
     throw new HttpError(409, "Die Seite zuerst in den Papierkorb verschieben.");
+  await requireUnlocked(user, page);
   if (!(await purgeable(user, page)))
     throw new HttpError(403, "Keine Berechtigung für diese Seite.");
   const pages = await trashedTree(user, page);

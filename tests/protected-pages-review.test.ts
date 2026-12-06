@@ -274,6 +274,20 @@ test("a record's protected sub-pages move with it only unlocked", async () => {
   await lock(max);
 });
 
+test("a protected page in the trash is deleted for good only unlocked", async () => {
+  await unlock(olga);
+  const gone = await create({ title: "Alt", parentId: secret });
+  await act({ action: "page.delete", pageId: gone });
+  await lock(olga);
+  assert.equal(await status(() => act({ action: "page.purge", pageId: gone }, max)), 423);
+  await act({ action: "trash.empty", workspaceId: wid }, max);
+  assert.ok(await one("SELECT 1 FROM pages WHERE id=?", gone), "emptying the trash leaves it");
+  await unlock(max);
+  assert.equal(await status(() => act({ action: "page.purge", pageId: gone }, max)), 200);
+  assert.equal(await one("SELECT 1 FROM pages WHERE id=?", gone), undefined);
+  await lock(max);
+});
+
 test("a review mark needs the page unlocked", async () => {
   assert.equal(await status(() => act({ action: "page.review", pageId: secret, everyDays: 30 }, max)), 423);
   await unlock(max);
