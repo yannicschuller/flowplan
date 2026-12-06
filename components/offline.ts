@@ -55,6 +55,9 @@ export const PERIODIC_SYNC_TAG = "flowplan-offline";
 // Requests of a refresh carry this header: the service worker passes them
 // to the network (no stored copy as answer) and pages skip presence.
 const OFFLINE_HEADER = "X-Flowplan-Offline";
+// An answer about a protected page (#950): never kept on the device, not
+// even while the space is unlocked (app/api/[...path]/handler.ts withNoCopy).
+const noCopy = (response: Response) => response.headers.get("X-Flowplan-No-Copy") === "1";
 
 export type OfflineMarker = {
   user: string;
@@ -543,7 +546,8 @@ async function refreshNow({
     const fetchInto = async (url: string) => {
       try {
         const answer = await fetchJson(url);
-        if (answer.text !== null) {
+        if (answer.text !== null && noCopy(answer.response)) await drop(url);
+        else if (answer.text !== null) {
           if (await live()) await data.put(url, stored(answer.response, answer.text));
           result.fetched++;
         } else if ([403, 404, 410, 423].includes(answer.response.status)) await drop(url);
@@ -725,7 +729,11 @@ async function refreshNow({
             const response = await fetch(url, { cache: "no-store", credentials: "same-origin", headers: { [OFFLINE_HEADER]: "1" } });
             if (response.status === 401) throw new SignedOut();
             const length = Number(response.headers.get("content-length")) || 0;
-            if (!response.ok || (length && !(await room(length, isKept, counted)))) await response.body?.cancel();
+            // A file of a protected page (#950), e.g. one an open page refers to.
+            if (response.ok && noCopy(response)) {
+              await response.body?.cancel();
+              await forget(url);
+            } else if (!response.ok || (length && !(await room(length, isKept, counted)))) await response.body?.cancel();
             else {
               const blob = await response.blob();
               if ((length || (await room(blob.size, isKept, counted))) && (await live())) {

@@ -415,7 +415,9 @@ async function backgroundRefresh() {
   const fetchInto = async (url) => {
     try {
       const result = await offlineJson(url);
-      if (result.text !== null) {
+      // Protected pages (#950): never in the offline copy.
+      if (result.text !== null && result.response.headers.get("X-Flowplan-No-Copy") === "1") await data.delete(url);
+      else if (result.text !== null) {
         if (await owner()) await data.put(url, new Response(result.text, { headers: result.response.headers }));
       } else if ([403, 404, 410, 423].includes(result.response.status)) await data.delete(url);
       else incomplete = true;
