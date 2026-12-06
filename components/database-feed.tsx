@@ -13,7 +13,8 @@ import {
   PencilSimple,
 } from "@phosphor-icons/react";
 import { ReadOnlyDocument } from "./read-only-document";
-import { defaultFeed } from "@/lib/database-feed";
+import { FeedCompact } from "./feed-compact";
+import { defaultFeed, feedExcerpt } from "@/lib/database-feed";
 import { cellText } from "@/lib/cell-text";
 import type { Comment, Field, Row, User, View } from "@/lib/types";
 import { Avatar } from "./ui";
@@ -51,8 +52,7 @@ function FeedEntry({
 }) {
   const t = useT();
   const config = view.feed || defaultFeed;
-  const [expanded, setExpanded] = useState(false),
-    [comment, setComment] = useState(""),
+  const [comment, setComment] = useState(""),
     [sending, setSending] = useState(false);
   const name =
     members.find((m) => m.id === row.created_by)?.name || t("Unbekannte Person", "Unknown person");
@@ -116,29 +116,23 @@ function FeedEntry({
       {!editing &&
         config.content !== "hidden" &&
         (preview?.hasContent ? (
-          <>
-            {config.content === "full" || expanded ? (
+          config.content === "compact" ? (
+            // The document cut to a fixed height, drawn once the record
+            // comes near the screen; the plain-text excerpt until then (#939).
+            <FeedCompact
+              placeholder={
+                <p className="feed-excerpt">
+                  {preview.text
+                    ? feedExcerpt(preview.text)
+                    : t("Dieser Eintrag enthält Medien.", "This record contains media.")}
+                </p>
+              }
+            >
               <ReadOnlyDocument html={preview.html} className="feed-document" />
-            ) : (
-              <p className="feed-excerpt">
-                {preview.text
-                  ? [...preview.text].slice(0, 400).join("") +
-                    ([...preview.text].length > 400 ? "…" : "")
-                  : t("Dieser Eintrag enthält Medien.", "This record contains media.")}
-              </p>
-            )}
-            {config.content === "compact" && (
-              <button
-                className="feed-expand"
-                onClick={() => setExpanded((v) => !v)}
-                aria-expanded={expanded}
-              >
-                {expanded
-                  ? t("Inhaltsvorschau anzeigen", "Show content preview")
-                  : t("Vollständigen Inhalt anzeigen", "Show full content")}
-              </button>
-            )}
-          </>
+            </FeedCompact>
+          ) : (
+            <ReadOnlyDocument html={preview.html} className="feed-document" />
+          )
         ) : (
           <p className="feed-empty muted">{t("Kein Dokumentinhalt", "No document content")}</p>
         ))}

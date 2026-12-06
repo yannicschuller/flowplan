@@ -12,6 +12,7 @@ import { fileCredit } from "@/lib/file-credits";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { pageLocationHash } from "@/lib/page-location";
 import { ReadOnlyDocument } from "./read-only-document";
+import { FeedCompact } from "./feed-compact";
 import { WhiteboardStatic } from "./whiteboard/render";
 import { PublicNotebook } from "./notebook/public-notebook";
 import { publicNotebookSheets } from "@/lib/ink-export";
@@ -496,9 +497,15 @@ async function renderPublishedPage({
                       </span>
                     ))}
                 </p>
-                {body.trim() && (
-                  <ReadOnlyDocument shareToken={token} linkPages={linkPages} html={await documentHtml(body, r.id)} />
-                )}
+                {body.trim() &&
+                  (activeView.feed?.content === "compact" ? (
+                    // Compact content (#939): cut to a fixed height, as in the app.
+                    <FeedCompact>
+                      <ReadOnlyDocument shareToken={token} linkPages={linkPages} html={await documentHtml(body, r.id)} />
+                    </FeedCompact>
+                  ) : (
+                    <ReadOnlyDocument shareToken={token} linkPages={linkPages} html={await documentHtml(body, r.id)} />
+                  ))}
               </article>
             );
           })}

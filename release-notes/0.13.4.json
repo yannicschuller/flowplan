@@ -1,0 +1,11 @@
+{
+  "improvements": [
+    {
+      "de": "Feed-Ansicht: Kompakt zeigt den Inhalt eines Eintrags formatiert wie Vollständig – Codeblöcke mit Zeilen und Kopieren-Knopf, Tabellen und Listen –, auf eine feste Höhe gekürzt und unten ausgeblendet. „Vollständigen Inhalt anzeigen“ klappt ihn auf.",
+      "en": "Feed view: Compact shows a record's content formatted like Full – code blocks with their lines and copy button, tables and lists – cut to a fixed height with a fade. “Show full content” expands it.",
+      "issues": [
+        939
+      ]
+    }
+  ]
+}

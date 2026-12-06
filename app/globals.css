@@ -11157,6 +11157,28 @@ tr.order-drop-after > td {
   font-size: 13px;
   padding: 4px 0;
 }
+/* Compact content (#939, components/feed-compact.tsx): the document cut to
+   about twelve lines, faded out at the bottom when it is taller. */
+.feed-compact {
+  --feed-compact-height: 240px;
+  --feed-compact-fade: 56px;
+  min-width: 0;
+}
+.feed-compact:not(.expanded) {
+  max-height: var(--feed-compact-height);
+  overflow: hidden;
+}
+.feed-compact.clipped {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--feed-compact-fade)), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--feed-compact-fade)), transparent);
+}
+/* Holds its children's margins, so its height is all there is to show. */
+.feed-compact-content {
+  display: flow-root;
+}
+.feed-compact .feed-excerpt {
+  margin: 0;
+}
 .feed-expand {
   font-size: 12px;
   color: var(--blue);

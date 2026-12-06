@@ -2500,21 +2500,21 @@ test("feed views show rich documents, load more entries and preserve searchable 
   await settings
     .getByRole("button", { name: "Schließen", exact: true })
     .click();
-  await expect(alpha.locator(".feed-document")).toHaveCount(0);
-  await expect(alpha.locator(".feed-excerpt")).toHaveText(
+  // Compact (#939): the document rendered and cut to a fixed height; a
+  // short one shows no "Show full content".
+  await expect(alpha.locator(".feed-compact .feed-document")).toHaveText(
     "Aktualisierter Feed-Inhalt",
   );
+  await expect(alpha.locator(".feed-excerpt")).toHaveCount(0);
+  await expect(alpha.locator(".feed-compact")).not.toHaveClass(/clipped/);
+  await expect(
+    alpha.getByRole("button", { name: "Vollständigen Inhalt anzeigen", exact: true }),
+  ).toHaveCount(0);
   await expect(alpha.locator(".feed-properties")).toHaveCount(0);
   await expect(alpha.locator("time")).toHaveCount(0);
-  await alpha
-    .getByRole("button", { name: "Vollständigen Inhalt anzeigen", exact: true })
-    .click();
-  await expect(alpha.locator(".feed-document")).toHaveText(
-    "Aktualisierter Feed-Inhalt",
-  );
   await page.reload();
   await page.getByRole("button", { name: "Feed", exact: true }).click();
-  await expect(alpha.locator(".feed-excerpt")).toHaveText(
+  await expect(alpha.locator(".feed-compact .feed-document")).toHaveText(
     "Aktualisierter Feed-Inhalt",
   );
   await expect(alpha.locator("time")).toHaveCount(0);
