@@ -142,6 +142,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
       peer.state = state === "connected" ? "connected" : state === "failed" ? "failed" : state === "closed" ? "closed" : "connecting";
       // A changed network: try other paths (a new offer follows).
       if (state === "failed") pc.restartIce?.();
+      if (state === "connected") applyQuality(peer);
       changed();
     };
     if (speaker) addSlots(peer);
@@ -217,6 +218,8 @@ export function meshTransport(options: MeshOptions): CallTransport {
           if (sender && sender.track !== tracks[slot]) swaps.push(sender.replaceTrack(tracks[slot]).catch(() => {}));
         }
       await Promise.all(swaps);
+      // The encodings exist once negotiated: the ceiling of the call's size.
+      for (const peer of peers.values()) applyQuality(peer);
     },
     setMode(next: CallMode) {
       mode = next;

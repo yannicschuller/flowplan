@@ -206,12 +206,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     const speaker = !!me?.speaker;
     const mode = callMode(call.people.length);
     const lost = view.speaker && !speaker;
+    const modeChanged = mode !== view.mode;
     set({ call, speaker, mode, hand: !!me?.hand });
     transport?.setPeers(
       call.people.map((p) => ({ id: p.id, speaker: p.speaker, camStream: p.media.camStream, screenStream: p.media.screenStream })),
       speaker,
     );
-    if (mode !== view.mode || !transport) transport?.setMode(mode);
+    if (modeChanged) transport?.setMode(mode);
     // No longer allowed to speak, or the call grew to audio only.
     if (lost) {
       stopAll();
@@ -221,7 +222,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       tracks.screen?.stop();
       tracks.screen = null;
       await publishMedia().catch(() => {});
-    } else if (tracks.camera && rawCamera) await fitCamera(rawCamera, mode);
+    } else if (modeChanged && tracks.camera && rawCamera) await fitCamera(rawCamera, mode);
   }
 
   function onEvent(data: Record<string, unknown>) {
