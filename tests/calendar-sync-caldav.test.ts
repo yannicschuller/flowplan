@@ -379,3 +379,60 @@ test("a refused password ends the run with an error on the connection; the passw
   assert.equal(status.mappings[0].lastError, null);
   assert.ok(!logged.some((line) => line.includes(password) || line.includes(Buffer.from(`${username}:${password}`).toString("base64"))));
 });
+
+// #964: the dialog showed the setup form and "already connected to another
+// view" with no way to sync or stop – the sync belonged to another view
+// (deleted, duplicated, or of a copied or trashed database).
+test("a calendar synced elsewhere: status names the view, the sync moves here, a trashed database's sync stays visible", async () => {
+  const cid = await connection();
+  const cal = mock.calendarUrl("work");
+  // Free the calendar from earlier tests.
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const pageId = await calendarDatabase("Termine 964");
+  const rid = (await act({ action: "row.create", pageId, cells: { title: "Treffen", start: `${soon(4)}T08:00Z`, end: `${soon(4)}T09:00Z` } })).id;
+  const mapped = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: cal, calendarName: "Arbeit" })).id;
+  await sync.syncCalendarMapping(mapped);
+  const linked = await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE mapping_id=? AND row_id=?", mapped, rid);
+  assert.ok(linked);
+  // A second view (e.g. a duplicate of the first, with a new id).
+  const d = await database(pageId);
+  await act({ action: "database.update", pageId, version: d.version, fields: d.fields, views: [...d.views, { ...d.views[0], id: "copy", name: "Kalender (Kopie)" }] });
+  let status = await sync.calendarSyncStatus(owner, pageId);
+  assert.deepEqual(
+    status.mappings.map((m) => [m.viewId, m.viewName, m.viewMissing, m.pageDeleted]),
+    [["cal", "Kalender", false, false]],
+  );
+  // Connecting the same calendar to the other view: refused without "move" …
+  await assert.rejects(act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "copy", calendarId: cal }), /schon mit einer anderen Ansicht/);
+  // … moved with it, keeping the links (same records).
+  const moved = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "copy", calendarId: cal, calendarName: "Arbeit", move: true })).id;
+  assert.equal(moved, mapped);
+  assert.equal((await one<{ view_id: string }>("SELECT view_id FROM calendar_sync_mappings WHERE id=?", mapped))!.view_id, "copy");
+  assert.ok(await one("SELECT 1 FROM calendar_sync_items WHERE mapping_id=? AND row_id=?", mapped, rid));
+  // The view is deleted: the sync is still listed, as paused, and can move back.
+  const d2 = await database(pageId);
+  await act({ action: "database.update", pageId, version: d2.version, fields: d2.fields, views: d2.views.filter((v: { id: string }) => v.id !== "copy") });
+  status = await sync.calendarSyncStatus(owner, pageId);
+  assert.deepEqual(status.mappings.map((m) => [m.id, m.viewId, m.viewName, m.viewMissing]), [[mapped, "copy", "", true]]);
+  await assert.rejects(sync.syncCalendarMapping(mapped), /Ansicht nicht gefunden/);
+  assert.equal((await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: cal, move: true })).id, mapped);
+  status = await sync.calendarSyncStatus(owner, pageId);
+  assert.deepEqual(status.mappings.map((m) => [m.viewId, m.viewMissing, m.lastError, m.failures]), [["cal", false, null, 0]]);
+  await sync.syncCalendarMapping(mapped);
+
+  // Another database (a copy, the same view id): the sync starts anew there.
+  const other = await calendarDatabase("Termine 964 Kopie");
+  await assert.rejects(act({ action: "calendarSync.map", connectionId: cid, pageId: other, viewId: "cal", calendarId: cal }), /schon mit einer anderen Ansicht/);
+  const fresh = (await act({ action: "calendarSync.map", connectionId: cid, pageId: other, viewId: "cal", calendarId: cal, move: true })).id;
+  assert.notEqual(fresh, mapped);
+  assert.equal(await one("SELECT 1 FROM calendar_sync_mappings WHERE id=?", mapped), undefined);
+  assert.equal(await one("SELECT 1 FROM calendar_sync_items WHERE mapping_id=?", mapped), undefined);
+
+  // That database goes to the trash: its sync is still in the status (paused), so it can be ended.
+  await act({ action: "page.delete", pageId: other });
+  status = await sync.calendarSyncStatus(owner);
+  const trashed = status.mappings.find((m) => m.id === fresh)!;
+  assert.deepEqual([trashed.pageDeleted, trashed.pageTitle], [true, "Termine 964 Kopie"]);
+  await act({ action: "calendarSync.unmap", id: fresh });
+  assert.equal((await sync.calendarSyncStatus(owner)).mappings.some((m) => m.id === fresh), false);
+});

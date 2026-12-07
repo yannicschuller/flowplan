@@ -30265,6 +30265,30 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .calendar-sync-mapping {
   display: block;
 }
+/* A sync's error as a block of its own below its line, not a box laid
+   over the text (#968). */
+.error.calendar-sync-error {
+  display: block;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.calendar-sync-mapping-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* The syncs of a database in its "Kalender-Sync" dialog (#964). */
+.calendar-sync-current {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.calendar-sync-current p {
+  margin: 0;
+}
 .issue-sync-connection + .issue-sync-connection {
   border-top: 4px solid var(--hover);
 }

@@ -1105,6 +1105,9 @@ const mappingInput = z.object({
   viewId: z.string().min(1).max(100),
   calendarId: z.string().min(1).max(1000),
   calendarName: z.string().max(300).optional(),
+  // The calendar is already synced with another view of the caller (#964):
+  // move that sync here instead of refusing.
+  move: z.boolean().optional(),
 });
 // One external calendar per view and person; a calendar belongs to one view.
 export async function saveCalendarMapping(user: Identity, input: unknown) {
@@ -1124,14 +1127,31 @@ export async function saveCalendarMapping(user: Identity, input: unknown) {
     conn.id,
     b.calendarId,
   );
-  if (taken && (taken.page_id !== page.id || taken.view_id !== view.id))
-    throw new HttpError(409, "Dieser Kalender ist schon mit einer anderen Ansicht verbunden.");
+  const elsewhere = taken && (taken.page_id !== page.id || taken.view_id !== view.id) ? taken : null;
+  if (elsewhere && !b.move) throw new HttpError(409, "Dieser Kalender ist schon mit einer anderen Ansicht verbunden.");
   const current = await one<{ id: string; connection_id: string; calendar_id: string }>(
     "SELECT id,connection_id,calendar_id FROM calendar_sync_mappings WHERE user_id=? AND page_id=? AND view_id=?",
     user.id,
     page.id,
     view.id,
   );
+  if (elsewhere) {
+    // The connection is the caller's, so the sync it is taken by is theirs too.
+    if (current) await run("DELETE FROM calendar_sync_mappings WHERE id=?", current.id);
+    if (elsewhere.page_id === page.id) {
+      // Another view of the same database (a deleted or duplicated one): the
+      // records are the same, so the links and the sync state stay.
+      await run(
+        "UPDATE calendar_sync_mappings SET view_id=?,calendar_name=?,last_error=NULL,failures=0,next_at=0 WHERE id=?",
+        view.id,
+        b.calendarName || "",
+        elsewhere.id,
+      );
+      return { id: elsewhere.id };
+    }
+    // Another database: its records are not these, so the sync starts anew.
+    await run("DELETE FROM calendar_sync_mappings WHERE id=?", elsewhere.id);
+  }
   if (current && current.connection_id === conn.id && current.calendar_id === b.calendarId) {
     await run("UPDATE calendar_sync_mappings SET calendar_name=? WHERE id=?", b.calendarName || "", current.id);
     return { id: current.id };
@@ -1162,41 +1182,67 @@ export async function disconnectCalendar(user: Identity, input: unknown) {
     throw new HttpError(404, "Kalenderverbindung nicht gefunden.");
   await audit(user.id, "calendar.disconnect", cid);
 }
-// What the settings and the mapping dialog show.
+// The view a mapping syncs, as the dialog and the settings name it: gone
+// when the view was deleted or has no date any more (#964).
+async function mappedViews(pageIds: string[]) {
+  const databases = new Map<string, { fields: Field[]; views: View[] }>();
+  for (const pid of new Set(pageIds)) {
+    const d = await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", pid);
+    if (d) databases.set(pid, { fields: JSON.parse(d.fields) as Field[], views: JSON.parse(d.views) as View[] });
+  }
+  return (pageId: string, viewId: string) => {
+    const d = databases.get(pageId);
+    const view = d?.views.find((v) => v.id === viewId);
+    return { viewName: view?.name || "", viewMissing: !d || !view || !scheduleFields(d.fields, view).start };
+  };
+}
+// What the settings and the mapping dialog show: all the person's mappings,
+// also those of a page in the trash or of a view that is gone, so they can
+// still be ended (#964).
 export async function calendarSyncStatus(user: Identity, pageId?: string | null) {
+  const rows = await all<{
+    id: string;
+    connection_id: string;
+    page_id: string;
+    title: string;
+    deleted_at: string | null;
+    view_id: string;
+    calendar_id: string;
+    calendar_name: string;
+    last_sync_at: number | null;
+    last_error: string | null;
+    failures: number;
+    next_at: number;
+    items: number;
+  }>(
+    `SELECT m.id,m.connection_id,m.page_id,p.title,p.deleted_at,m.view_id,m.calendar_id,m.calendar_name,m.last_sync_at,m.last_error,m.failures,m.next_at,
+       (SELECT COUNT(*) FROM calendar_sync_items i WHERE i.mapping_id=m.id) AS items
+     FROM calendar_sync_mappings m JOIN pages p ON p.id=m.page_id
+     WHERE m.user_id=? ${pageId ? "AND m.page_id=?" : ""} ORDER BY m.created_at`,
+    ...(pageId ? [user.id, pageId] : [user.id]),
+  );
+  const viewOf = await mappedViews(rows.map((m) => m.page_id));
   return {
     providers: calendarProviders.map((p) => ({ id: p, configured: providerConfigured(p) })),
     connections: (await all<{ id: string; provider: CalendarProvider; account: string; last_error: string | null; created_at: number }>(
       "SELECT id,provider,account,last_error,created_at FROM calendar_connections WHERE user_id=? ORDER BY created_at",
       user.id,
     )).map((c) => ({ id: c.id, provider: c.provider, account: c.account, lastError: c.last_error, createdAt: c.created_at })),
-    mappings: (await all<{
-      id: string;
-      connection_id: string;
-      page_id: string;
-      title: string;
-      view_id: string;
-      calendar_id: string;
-      calendar_name: string;
-      last_sync_at: number | null;
-      last_error: string | null;
-      items: number;
-    }>(
-      `SELECT m.id,m.connection_id,m.page_id,p.title,m.view_id,m.calendar_id,m.calendar_name,m.last_sync_at,m.last_error,
-         (SELECT COUNT(*) FROM calendar_sync_items i WHERE i.mapping_id=m.id) AS items
-       FROM calendar_sync_mappings m JOIN pages p ON p.id=m.page_id
-       WHERE m.user_id=? AND p.deleted_at IS NULL ${pageId ? "AND m.page_id=?" : ""} ORDER BY m.created_at`,
-      ...(pageId ? [user.id, pageId] : [user.id]),
-    )).map((m) => ({
+    mappings: rows.map((m) => ({
       id: m.id,
       connectionId: m.connection_id,
       pageId: m.page_id,
       pageTitle: m.title,
+      pageDeleted: !!m.deleted_at,
       viewId: m.view_id,
+      ...viewOf(m.page_id, m.view_id),
       calendarId: m.calendar_id,
       calendarName: m.calendar_name,
       lastSyncAt: m.last_sync_at,
       lastError: m.last_error,
+      // Failed runs back off (20 minutes, 40 … a day): when the next one is.
+      failures: m.failures,
+      nextAt: m.next_at,
       events: m.items,
     })),
   };

@@ -11,28 +11,36 @@ import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge } from "./se
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
+import { mappingState, type CalendarSyncMapping, type CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
-type Provider = "google" | "microsoft" | "caldav";
-export type CalendarSyncStatus = {
-  providers: { id: Provider; configured: boolean }[];
-  connections: { id: string; provider: Provider; account: string; lastError: string | null; createdAt: number }[];
-  mappings: {
-    id: string;
-    connectionId: string;
-    pageId: string;
-    pageTitle: string;
-    viewId: string;
-    calendarId: string;
-    calendarName: string;
-    lastSyncAt: number | null;
-    lastError: string | null;
-    events: number;
-  }[];
-};
+export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
+
 export const providerName = (provider: string) => (provider === "google" ? "Google Calendar" : provider === "caldav" ? "CalDAV" : "Microsoft Outlook / 365");
 export const syncedAt = (ms: number | null) =>
   ms ? new Date(ms).toLocaleString(LOCALE_TAG, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
 
+// Where a sync stands (#964): paused while its database is in the trash or
+// its view is gone, the error of the last run with the next try, or fine.
+export function MappingStatus({ mapping: m }: { mapping: CalendarSyncMapping }) {
+  const t = useT();
+  const state = mappingState(m);
+  if (state === "paused")
+    return (
+      <span className="error calendar-sync-error">
+        {m.pageDeleted
+          ? t("Pausiert: Die Datenbank liegt im Papierkorb.", "Paused: the database is in the trash.")
+          : t("Pausiert: Die Ansicht gibt es nicht mehr oder sie hat kein Datum.", "Paused: the view is gone or has no date.")}
+      </span>
+    );
+  if (state === "error")
+    return (
+      <span className="error calendar-sync-error">
+        {serverMessage(m.lastError!)}
+        {m.nextAt > Date.now() && ` · ${t("nächster Versuch", "next try")} ${syncedAt(m.nextAt)}`}
+      </span>
+    );
+  return null;
+}
 export function CalendarConnections({ onError }: { onError: (message: string) => void }) {
   const t = useT();
   const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
@@ -73,14 +81,19 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
       setBusy(false);
     }
   };
-  const act = async (body: Record<string, unknown>) => {
+  const act = async (body: Record<string, unknown>, path = "/api/command") => {
+    setBusy(true);
     try {
-      await api("/api/command", body);
+      await api(path, body);
       await load();
     } catch (e) {
       onError((e as Error).message);
+      await load();
+    } finally {
+      setBusy(false);
     }
   };
+  const run = (body: { id: string }) => act(body, "/api/calendar-sync/run");
   return (
     <SettingGroup
       id="calendar"
@@ -102,7 +115,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
       )}
       {status.connections.map((c) => {
         const mappings = status.mappings.filter((m) => m.connectionId === c.id);
-        const failing = !!c.lastError || mappings.some((m) => m.lastError);
+        const failing = !!c.lastError || mappings.some((m) => mappingState(m) !== "ok");
         return (
           <SettingRow
             key={c.id}
@@ -112,11 +125,23 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                 {mappings.length === 0 && t("Noch keine Ansicht verbunden.", "No view connected yet.")}
                 {mappings.map((m) => (
                   <span key={m.id} className="calendar-sync-mapping">
-                    {m.pageTitle} → {m.calendarName || m.calendarId} · {t("zuletzt", "last")} {syncedAt(m.lastSyncAt)}
-                    {m.lastError && <span className="error"> · {serverMessage(m.lastError)}</span>}
+                    {m.pageTitle}
+                    {m.viewName && ` · ${m.viewName}`} → {m.calendarName || m.calendarId} · {t("zuletzt", "last")} {syncedAt(m.lastSyncAt)}{" "}
+                    <MappingStatus mapping={m} />
+                    {/* Here too, for a database that is gone, locked or no longer editable (#964). */}
+                    <span className="calendar-sync-mapping-actions">
+                      {mappingState(m) !== "paused" && (
+                        <button type="button" className="text-button" disabled={busy} onClick={() => void run({ id: m.id })}>
+                          {t("Jetzt synchronisieren", "Sync now")}
+                        </button>
+                      )}
+                      <button type="button" className="text-button" disabled={busy} onClick={() => void act({ action: "calendarSync.unmap", id: m.id })}>
+                        {t("Synchronisierung beenden", "Stop syncing")}
+                      </button>
+                    </span>
                   </span>
                 ))}
-                {c.lastError && <span className="error">{serverMessage(c.lastError)}</span>}
+                {c.lastError && <span className="error calendar-sync-error">{serverMessage(c.lastError)}</span>}
               </>
             }
           >
