@@ -124,6 +124,9 @@ const PERSONAL = [
   "chat_scheduled",
   "chat_reminders",
   "call_members",
+  // Scheduled meetings (#953): the invitations and answers; meetings the
+  // person organised stay for the others, without an organiser.
+  "sched_attendees",
   // The chat status: custom status, do not disturb, quiet hours (#951).
   "user_status",
   // Directory links: SCIM provisioning and LDAP sign-in.

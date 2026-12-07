@@ -151,6 +151,15 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
     icon: "PhoneCall",
     description: { de: "Mit Audio, Video und Bildschirm direkt auf Seiten und Whiteboards sprechen – Peer-to-Peer, ohne Medienserver.", en: "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server." },
   },
+  scheduling: {
+    icon: "CalendarCheck",
+    description: { de: "Termine mit Einladung, Agenda, Protokollseite und Beitrittslink – auch als Serie.", en: "Meetings with invitation, agenda, minutes page and join link – also as a series." },
+    content: { one: { de: "Meeting", en: "meeting" }, other: { de: "Meetings", en: "meetings" } },
+  },
+  guestlinks: {
+    icon: "UserCirclePlus",
+    description: { de: "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings.", en: "People without an account join a meeting's call through a link and a waiting room." },
+  },
   // ---- Learning
   flashcards: {
     icon: "Cards",

@@ -1761,6 +1761,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           exportedAt: new Date().toISOString(),
           // Name, icon, look and link rules (lib/archive.ts).
           workspace: await jsonExportWorkspace(wid),
+          // Scheduled meetings this person organises, is invited to or
+          // moderates (#953), as the meeting screen shows them.
+          meetings: await (await import("@/lib/scheduling/meetings")).exportMeetings(user, wid),
           pages: await mapAsync(pages, async (p) => ({
             ...p,
             data:

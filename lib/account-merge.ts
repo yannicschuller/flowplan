@@ -205,6 +205,14 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "chat_messages.pinned_by": "move",
   "chat_scheduled.user_id": "move",
   "chat_reminders.user_id": "move",
+  // Scheduled meetings (#953, lib/scheduling/): the meetings the source
+  // organises, its invitations with their answers (an invitation the
+  // target has to the same meeting stays its own) and the action items it
+  // took over move; its place in a running call's waiting room has no
+  // account (sched_guests).
+  "sched_meetings.organizer_id": "move",
+  "sched_attendees.user_id": "move",
+  "sched_actions.created_by": "move",
   "notifications.user_id": "move",
   // Who caused a notification: the merged account from now on.
   "notifications.actor_id": "move",

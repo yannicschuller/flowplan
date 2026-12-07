@@ -126,8 +126,9 @@ const status = async (fn: () => Promise<unknown>) => {
 };
 const stored = async (uid: string) => (await one<{ modules: string | null }>("SELECT modules FROM users WHERE id=?", uid))!.modules;
 
-// A new workspace has calls (#952) off until its owners switch them on.
-const optIn = { workspaceOff: ["calls"], workspaceOffBy: null };
+// A new workspace has calls (#952), scheduled meetings and guest links
+// (#953) off until its owners switch them on.
+const optIn = { workspaceOff: ["calls", "scheduling", "guestlinks"], workspaceOffBy: null };
 test("new accounts follow the instance's default; an own choice wins and stays", async () => {
   assert.deepEqual((await instanceSettings()).modulesDefault, []);
   const anna = await account("Anna");

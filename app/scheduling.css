@@ -1,0 +1,224 @@
+/* Scheduled meetings (#953): the meetings screen, the dialog to plan one,
+   the invitation page and the guest page. No inline styles (strict CSP). */
+.meetings-screen {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) 1fr;
+  gap: 24px;
+  padding: 24px;
+  max-width: 1200px;
+}
+@media (max-width: 760px) {
+  .meetings-screen {
+    grid-template-columns: 1fr;
+    padding: 16px;
+  }
+}
+.meetings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meetings-list h2,
+.meeting-detail h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+.meetings-day {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 12px 0 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.meetings-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.meetings-item:hover,
+.meetings-item.selected {
+  background: var(--hover);
+}
+.meetings-item.selected {
+  border-color: var(--focus-border);
+}
+.meetings-item small {
+  color: var(--muted);
+}
+.meeting-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.meeting-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.meeting-head h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+.meeting-when {
+  color: var(--muted);
+}
+.meeting-actions,
+.meeting-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.meeting-section {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.meeting-section h3 {
+  font-size: 0.95rem;
+  margin: 0 0 8px;
+}
+.meeting-people {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meeting-people li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.meeting-badge {
+  font-size: 0.75rem;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+}
+.meeting-badge[data-response="accepted"],
+.meeting-badge[data-state="incall"] {
+  background: rgba(46, 160, 67, 0.15);
+}
+.meeting-badge[data-response="declined"] {
+  background: rgba(218, 54, 51, 0.15);
+}
+.meeting-badge[data-response="tentative"],
+.meeting-badge[data-state="waiting"] {
+  background: rgba(210, 153, 34, 0.18);
+}
+.meeting-agenda {
+  white-space: pre-wrap;
+  margin: 0;
+}
+.meeting-poll {
+  width: 100%;
+  border-collapse: collapse;
+}
+.meeting-poll th,
+.meeting-poll td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.meeting-link {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+.meeting-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.meeting-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meeting-form .meeting-row label {
+  flex: 1 1 160px;
+}
+.meeting-form .check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.meeting-people-pick {
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.meeting-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.meeting-slots button[aria-pressed="true"] {
+  border-color: var(--focus-border);
+}
+
+/* The pages without an account: the invitation and the guest link. */
+.meet-public {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  justify-content: center;
+  padding: 32px 16px;
+}
+.meet-card {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.meet-card h1 {
+  font-size: 1.5rem;
+  margin: 0;
+}
+.meet-guest {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  width: 100%;
+  max-width: 1400px;
+}
+.meet-guest[data-share="true"] {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+}
+@media (max-width: 900px) {
+  .meet-guest[data-share="true"] {
+    grid-template-columns: 1fr;
+  }
+}
+.meet-share-frame {
+  width: 100%;
+  min-height: 70vh;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
+.meet-dock {
+  position: relative;
+  min-height: 60vh;
+}
+.meet-dock .side-panel {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+}

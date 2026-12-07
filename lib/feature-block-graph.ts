@@ -136,6 +136,22 @@ export const BLOCK_CORE: readonly BlockCore[] = [
     requires: [],
     label: { de: "Anrufe", en: "Calls" },
   },
+  // Scheduled meetings (#953): off until a workspace's owners switch them
+  // on (OPT_IN_MODULES). The call of a meeting needs "calls"; without it a
+  // meeting is an invitation with its minutes page.
+  {
+    id: "scheduling",
+    group: "planning",
+    requires: [],
+    label: { de: "Meetings planen", en: "Scheduled meetings" },
+  },
+  // Guest links into a meeting's call (#953), off until switched on.
+  {
+    id: "guestlinks",
+    group: "planning",
+    requires: ["scheduling", "calls"],
+    label: { de: "Gastlinks", en: "Guest links" },
+  },
   // ---- Learning
   {
     id: "flashcards",

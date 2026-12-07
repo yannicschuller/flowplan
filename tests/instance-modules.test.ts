@@ -95,7 +95,7 @@ test("stored strictly, read leniently, audited per change, admins only", async (
 test("the person's switches and the instance's: effective = on for the instance and not hidden by the person", async () => {
   // Calls (#952) are off until a workspace switches them on: on here, so
   // only the person's and the instance's switches count.
-  await act({ action: "workspace.modules", workspaceId: wid, turnOn: ["calls"] });
+  await act({ action: "workspace.modules", workspaceId: wid, turnOn: ["calls", "scheduling", "guestlinks"] });
   await act({ action: "profile.modules", hidden: ["journal"] });
   assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: ["journal"], own: true, standard: [] });
   await saveInstanceSettings({ modulesOff: ["workflows"] });

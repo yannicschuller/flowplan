@@ -157,6 +157,7 @@ export function resetPresence() {
 // which of these people of the workspace are in a meeting now.
 export type StatusSource = (workspaceId: string, userIds: string[], now: number) => Promise<Iterable<string>>;
 const sources = ((globalThis as { flowplanChatStatusSources?: Set<StatusSource> }).flowplanChatStatusSources ??= new Set());
+let schedulingSource: Promise<unknown> | null = null;
 export function registerStatusSource(source: StatusSource) {
   sources.add(source);
   return () => void sources.delete(source);
@@ -190,6 +191,8 @@ export async function workspacePresence(user: Identity, workspaceId: unknown, op
     ).map((r) => r.user_id),
   );
   const meeting = new Set<string>();
+  // Scheduled meetings (#953) register their source on first use.
+  await (schedulingSource ??= import("./scheduling/presence").catch(() => null));
   for (const source of sources)
     try {
       for (const id of await source(wid, people, now)) meeting.add(id);

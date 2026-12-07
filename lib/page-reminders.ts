@@ -211,6 +211,8 @@ export async function pageReminderRound(onFired: () => void = () => {}, now = Da
     if (await processPageReminders(now)) onFired();
     // The chat's messages sent later and its reminders (#951, lib/chat-extras.ts).
     if (await (await import("./chat-extras")).chatDueRound(now)) onFired();
+    // Scheduled meetings (#953): reminders, minutes pages of a series.
+    if (await (await import("./scheduling/reminders")).schedulingDueRound(now)) onFired();
   } catch (error) {
     console.error("Page reminders failed", error);
   } finally {
