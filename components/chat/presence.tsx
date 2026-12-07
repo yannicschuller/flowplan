@@ -11,7 +11,9 @@ import { useT } from "../i18n";
 
 const POLL_MS = 60_000;
 const ACTIVE_MS = 60_000;
-type Entry = { people: Record<string, PersonPresence>; users: number; timer: number | null; loading: boolean };
+// A view that opens (a picker) asks again when the copy is older than this.
+const FRESH_MS = 10_000;
+type Entry = { people: Record<string, PersonPresence>; users: number; timer: number | null; loading: boolean; at: number };
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let revision = 0;
@@ -44,6 +46,7 @@ async function load(workspaceId: string) {
     const response = await fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}${active}`, { cache: "no-store" });
     if (response.ok) {
       entry.people = ((await response.json()) as { people: Record<string, PersonPresence> }).people ?? {};
+      entry.at = Date.now();
       emit();
     }
   } catch {
@@ -58,12 +61,10 @@ export const refreshPresence = (workspaceId: string) => void load(workspaceId);
 function follow(workspaceId: string) {
   watchInput();
   let entry = entries.get(workspaceId);
-  if (!entry) entries.set(workspaceId, (entry = { people: {}, users: 0, timer: null, loading: false }));
+  if (!entry) entries.set(workspaceId, (entry = { people: {}, users: 0, timer: null, loading: false, at: 0 }));
   entry.users++;
-  if (entry.users === 1) {
-    void load(workspaceId);
-    entry.timer = window.setInterval(() => void load(workspaceId), POLL_MS);
-  }
+  if (entry.users === 1) entry.timer = window.setInterval(() => void load(workspaceId), POLL_MS);
+  if (Date.now() - entry.at > FRESH_MS) void load(workspaceId);
   return () => {
     entry.users--;
     if (entry.users <= 0 && entry.timer !== null) {

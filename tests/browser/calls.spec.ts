@@ -106,3 +106,66 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     await context.close();
   }
 });
+
+// A call in a direct conversation (#951 with #952): starting it rings the
+// other person – a toast with "Annehmen" –, who joins from it; the call's
+// chat goes into the conversation.
+test("a call in a direct message rings the other person, who accepts", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
+  if (!dataDir.startsWith("/tmp/")) throw new Error("The call spec writes a second account into the server's database: it needs a throwaway data directory under /tmp.");
+  const errors: string[] = [];
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { data, headers: { origin } });
+    expect(r.ok(), await r.text()).toBe(true);
+    return r.json();
+  };
+  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["calls", "chat"] });
+  const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, "Ruf Kollege", `${uid}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
+  db.close();
+  const dm = await command({ action: "chat.dm.open", workspaceId: boot.workspace.id, userIds: [uid] });
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    permissions: ["microphone", "camera"],
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+  });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
+  const other = await context.newPage();
+  for (const p of [page, other]) p.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await other.goto(`${origin}/#home`);
+    await expect(other.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
+    await page.goto(`${origin}/#home`);
+    await page.locator("[data-chat-nav]").getByRole("link", { name: /^Ruf Kollege/ }).click();
+    await page.getByRole("button", { name: "Anruf starten" }).click();
+    await expect(page.locator(".side-panel-call .call-tile")).toHaveCount(1, { timeout: 15_000 });
+
+    // The ring: accepted from the toast, the conversation opens beside the call.
+    const ring = other.getByRole("alert").filter({ hasText: "ruft dich an" });
+    await expect(ring).toBeVisible({ timeout: 30_000 });
+    await ring.getByRole("button", { name: "Annehmen" }).click();
+    await expect(other.locator(".side-panel-call .call-tile")).toHaveCount(2, { timeout: 15_000 });
+    await expect(other.locator("[data-chat-message]").filter({ hasText: "hat einen Anruf gestartet" })).toBeVisible({ timeout: 15_000 });
+
+    // The call's chat is the conversation's.
+    const otherPanel = other.locator(".side-panel-call");
+    await otherPanel.getByRole("button", { name: "Chat im Anruf" }).click();
+    await otherPanel.getByRole("textbox", { name: "Nachricht an die Unterhaltung" }).fill("Aus dem Anruf");
+    await other.keyboard.press("Enter");
+    await expect(page.locator("[data-chat-message]").filter({ hasText: "Aus dem Anruf" })).toBeVisible({ timeout: 30_000 });
+
+    await otherPanel.getByRole("button", { name: "Auflegen" }).click();
+    await page.locator(".side-panel-call").getByRole("button", { name: "Auflegen" }).click();
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

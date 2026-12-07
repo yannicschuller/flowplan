@@ -8,7 +8,8 @@ import { join } from "node:path";
 // picker; Ben sees the mention as an unread badge in the sidebar's Chat
 // section, opens the channel (the badge goes), reacts and answers in a
 // thread "also to the channel"; Olga sees reaction and reply live. Then a
-// direct message from Olga reaches Ben's sidebar.
+// direct message from Olga reaches Ben's sidebar, Ben answers with a file
+// from his device (uploaded into the conversation) and sets his status.
 test("two members chat: post, mention, unread, reaction, thread and a direct message", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
   test.skip(info.project.name !== "desktop", "Once is enough.");
@@ -101,6 +102,32 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await expect(dmRow.locator(".chat-nav-count")).toHaveText("1", { timeout: 30_000 });
     await dmRow.click();
     await expect(b.page.locator("[data-chat-message]").filter({ hasText: "Nur für dich" })).toBeVisible();
+
+    // A file from Ben's device goes into the conversation; Olga sees it live.
+    await b.page.locator(".chat-composer input[type=file]").first().setInputFiles({ name: "notiz.txt", mimeType: "text/plain", buffer: Buffer.from("Hallo Olga") });
+    await expect(b.page.locator(".chat-composer-files")).toContainText("notiz.txt", { timeout: 30_000 });
+    const bDm = b.page.getByRole("combobox", { name: "Nachricht an Olga Ost" });
+    await bDm.fill("Die Notiz");
+    await bDm.press("Enter");
+    const withFile = o.page.locator("[data-chat-message]").filter({ hasText: "Die Notiz" });
+    await expect(withFile.locator(".chat-files")).toContainText("notiz.txt", { timeout: 30_000 });
+    const fileUrl = await withFile.locator(".chat-files a").first().getAttribute("href");
+    expect((await o.page.request.get(fileUrl!)).ok()).toBe(true);
+
+    // Ben's status: a preset with do not disturb.
+    await b.page.locator("[data-chat-nav]").getByRole("button", { name: "Dein Status" }).click();
+    const statusDialog = b.page.getByRole("dialog", { name: "Status" });
+    await statusDialog.getByRole("button", { name: /Im Urlaub/ }).click();
+    await statusDialog.getByLabel("Pausieren").selectOption("1h");
+    await statusDialog.getByRole("button", { name: "Speichern" }).click();
+    await expect(statusDialog).toHaveCount(0);
+    const own = await (await b.page.request.get("/api/chat/status")).json();
+    expect(own.text).toBe("Im Urlaub");
+    expect(own.silenced).toBe(true);
+    // Olga sees it in the people picker of a new direct message.
+    await o.page.goto(`${origin}/#chat`);
+    await o.page.getByRole("button", { name: "Neue Direktnachricht" }).click();
+    await expect(o.page.getByRole("dialog", { name: "Neue Direktnachricht" }).locator(".chat-status-emoji")).toContainText("🌴", { timeout: 30_000 });
     expect(o.errors).toEqual([]);
     expect(b.errors).toEqual([]);
   } finally {
