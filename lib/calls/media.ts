@@ -31,7 +31,8 @@ import { revokeCallTokens } from "./app-tokens";
 import { bestEffort, roomName } from "./livekit";
 import { callFeatures } from "./media-config";
 import { BREAKOUT_MAX_ROOMS, BREAKOUT_MESSAGE_MAX, QUESTION_MAX, QUESTIONS_MAX, assignBreakouts, breakoutEndsAt, mayRemoveQuestion, type SpeakerLevel } from "./media-rules";
-import { announce, breakoutOf, participant, personIdentities, registerCallTick, removedFrom, type Breakout, type CallRow } from "./store";
+import { announce, breakoutOf, contextOf, participant, personIdentities, registerCallTick, removedFrom, type Breakout, type CallRow } from "./store";
+import { prepareBreakoutBoard } from "./breakout-board";
 
 export const MEDIA_TEXTS = {
   moderators: "Das kann, wer diesen Anruf moderiert.",
@@ -175,6 +176,9 @@ export const breakoutSchema = z.object({
   assign: z.record(z.uuid(), z.number().int().min(0).max(BREAKOUT_MAX_ROOMS)).optional(),
   minutes: z.number().int().min(0).max(240).nullable().optional(),
   message: z.string().trim().max(BREAKOUT_MESSAGE_MAX).optional(),
+  // A frame per room on a whiteboard (lib/calls/breakout-board.ts): the
+  // call's own whiteboard, or a new one with the context's rights.
+  board: z.enum(["context", "new"]).optional(),
 });
 // Opens breakout rooms (or reassigns while open).
 export async function openBreakouts(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now(), random = Math.random) {
@@ -189,7 +193,12 @@ export async function openBreakouts(user: Identity, callId: string, clientId: st
     keep: people.filter((p) => p.moderator).map((p) => p.user_id),
     random,
   });
-  const breakout: Breakout = { rooms: b.rooms, endsAt: breakoutEndsAt(now, b.minutes), message: b.message || null, at: now };
+  // The rooms' board first: when the moderator may not edit it, nothing opens.
+  // Rooms open on a board already keep it (their frames stay, new rooms get one).
+  const current = breakoutOf(row)?.board ?? null;
+  const choice = b.board ?? (current ? (current.pageId === row.context_id ? "context" : "new") : null);
+  const board = choice ? await prepareBreakoutBoard(user, contextOf(row), choice, b.rooms, current) : null;
+  const breakout: Breakout = { rooms: b.rooms, endsAt: breakoutEndsAt(now, b.minutes), message: b.message || null, at: now, ...(board ? { board } : {}) };
   await run("UPDATE calls SET breakout=? WHERE id=?", JSON.stringify(breakout), callId);
   for (const p of people) {
     const room = assignment.get(p.user_id) ?? 0;

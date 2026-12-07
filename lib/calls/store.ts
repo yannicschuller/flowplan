@@ -60,6 +60,7 @@ import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type
 import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal";
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
+import { boardOf, boardOptions, type BoardOptions, type BreakoutBoard } from "./breakout-board";
 import { extraParticipants } from "./extras";
 import { silencedPeople } from "../chat-presence";
 import { endRings, noteRings, ringsOpen } from "./ring-end";
@@ -91,7 +92,9 @@ export type Participant = {
   // The devices they added beside the main one (absent: just the one).
   devices?: DeviceView[];
 };
-export type Breakout = { rooms: number; endsAt: number | null; message: string | null; at: number };
+// `board`: the whiteboard whose frames the rooms work in (lib/calls/
+// breakout-board.ts), when the moderator opened them on one.
+export type Breakout = { rooms: number; endsAt: number | null; message: string | null; at: number; board?: BreakoutBoard | null };
 export type RecordingView = { id: string; kind: "av" | "audio"; status: RecordingStatus; by: string | null; transcript: boolean; agreed: string[]; requestedAt: number };
 export type QuestionView = { id: string; by: string; byId: string; text: string; at: number; votes: number; answered: boolean };
 export type CallView = {
@@ -104,6 +107,8 @@ export type CallView = {
   // How the media travels and what this instance offers (#954).
   media: "mesh" | "livekit";
   features: CallFeatures;
+  // Which whiteboard breakout rooms can get frames on (lib/calls/breakout-board.ts).
+  boards: BoardOptions;
   webinar: boolean;
   breakout: Breakout | null;
   // A recording asked for, running or being stopped (null: none).
@@ -146,7 +151,9 @@ export function breakoutOf(row: Pick<CallRow, "breakout">): Breakout | null {
   if (!row.breakout) return null;
   try {
     const b = JSON.parse(row.breakout) as Breakout;
-    return Number.isInteger(b.rooms) && b.rooms > 0 ? { rooms: b.rooms, endsAt: typeof b.endsAt === "number" ? b.endsAt : null, message: typeof b.message === "string" ? b.message : null, at: Number(b.at) || 0 } : null;
+    if (!Number.isInteger(b.rooms) || b.rooms <= 0) return null;
+    const board = boardOf(b.board);
+    return { rooms: b.rooms, endsAt: typeof b.endsAt === "number" ? b.endsAt : null, message: typeof b.message === "string" ? b.message : null, at: Number(b.at) || 0, ...(board ? { board } : {}) };
   } catch {
     return null;
   }
@@ -263,6 +270,7 @@ export async function view(row: CallRow): Promise<CallView> {
     people,
     media: features.mediaServer ? "livekit" : "mesh",
     features,
+    boards: await boardOptions(contextOf(row)),
     webinar: !!row.webinar,
     breakout: breakoutOf(row),
     recording: await recordingView(row.id),

@@ -217,6 +217,7 @@ import { editedBoardMessage, mayChangeBoardMessage, withoutBoardMessage } from "
 import { presentationSlides } from "@/lib/whiteboard-frames";
 // Workshop facilitation: private mode, planning poker, timer music, gathering.
 import { boardSignal, useFacilitation, type ToolPanel } from "./facilitation";
+import { useBreakoutFollow } from "./breakout-follow";
 import { sharedUpdate } from "@/lib/whiteboard-private-mode";
 // Rack planning: racks, devices, ports and cables (#90).
 import { applyRackLayout, cableTypeFor, deviceOf, isCable, portAt, rackOf, remapRack, snapDevice, RACK_HEADER, RACK_U, RACK_FOOTER, RACK_MAX_U } from "@/lib/whiteboard-rack";
@@ -1424,10 +1425,37 @@ export default function Whiteboard({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [amPresenter, view, queueCursor]);
+  // Breakout rooms on this board (components/whiteboard/breakout-follow.ts):
+  // to the frame of this person's room while they are open, back to where
+  // the board was when everyone comes back. The room's frame wins over
+  // following a presenter.
+  const breakout = useBreakoutFollow(pageId);
+  const breakoutFrame = breakout?.frame ?? null;
+  const breakoutBack = useRef<View | null>(null);
+  const frameReady = !!breakoutFrame && byId.get(breakoutFrame)?.type === "frame";
+  function toBreakoutFrame() {
+    const frame = breakoutFrame ? byId.get(breakoutFrame) : undefined;
+    if (!frame) return;
+    const rect = svg.current?.getBoundingClientRect();
+    const w = rect?.width || 800,
+      h = rect?.height || 600;
+    const box = { x: frame.x - 40, y: frame.y - 60, w: frame.w + 80, h: frame.h + 100 };
+    const zoom = Math.max(0.1, Math.min(4, Math.min(w / box.w, h / box.h)));
+    moveCamera({ zoom, x: box.x + box.w / 2 - w / 2 / zoom, y: box.y + box.h / 2 - h / 2 / zoom });
+  }
+  useEffect(() => {
+    if (frameReady) {
+      breakoutBack.current ??= { ...viewRef.current };
+      toBreakoutFrame();
+    } else if (!breakoutFrame && breakoutBack.current) {
+      moveCamera(breakoutBack.current);
+      breakoutBack.current = null;
+    }
+  }, [breakoutFrame, frameReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const presenterCursor = presenter ? presence.find((p) => p.user_id === presenter.userId) : undefined;
   useEffect(() => {
     const target = presenterCursor?.view;
-    if (!target || amPresenter || !following) return;
+    if (!target || amPresenter || !following || frameReady) return;
     const rect = svg.current?.getBoundingClientRect();
     const w = rect?.width || 800,
       h = rect?.height || 600;
@@ -4737,7 +4765,7 @@ export default function Whiteboard({
           {extras.worldLayer}
         </g>
       </svg>
-      {presence.map((p) => {
+      {presence.filter((p) => !breakout?.away.has(p.user_id)).map((p) => {
         const s = toScreen(p);
         const box = svg.current?.getBoundingClientRect();
         const w = box?.width || 0,
@@ -4989,6 +5017,20 @@ export default function Whiteboard({
       {/* What runs for everyone – "Folge mir", the timer, private mode and
           notices – in one column at the top, one below the other. */}
       <div className="wb-running" onPointerDown={(e) => e.stopPropagation()}>
+        {breakout && breakout.room > 0 && (
+          <div className="wb-presenting" role="status">
+            <UsersThree size={16} />
+            <span>
+              {t(`Du bist in Raum ${breakout.room}`, `You are in room ${breakout.room}`)}
+              {!editable && ` · ${t("Hier kannst du nur zusehen", "You can only watch here")}`}
+            </span>
+            {frameReady && (
+              <button type="button" onClick={() => toBreakoutFrame()}>
+                {t("Zum Rahmen", "To the frame")}
+              </button>
+            )}
+          </div>
+        )}
         {presenter && (
           <div className="wb-presenting" role="status" onPointerDown={(e) => e.stopPropagation()}>
             <UsersThree size={16} />
