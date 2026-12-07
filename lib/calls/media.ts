@@ -27,6 +27,7 @@ import { HttpError } from "../auth";
 import { all, id as newId, one, run } from "../db";
 import type { Identity } from "../types";
 import { deliver } from "./hub";
+import { revokeCallTokens } from "./app-tokens";
 import { bestEffort, roomName } from "./livekit";
 import { callFeatures } from "./media-config";
 import { BREAKOUT_MAX_ROOMS, BREAKOUT_MESSAGE_MAX, QUESTION_MAX, QUESTIONS_MAX, assignBreakouts, breakoutEndsAt, mayRemoveQuestion, type SpeakerLevel } from "./media-rules";
@@ -79,7 +80,9 @@ export async function removeParticipant(user: Identity, callId: string, clientId
   if (!removed.includes(target)) removed.push(target);
   await run("UPDATE calls SET removed=? WHERE id=?", JSON.stringify(removed.slice(-500)), callId);
   const identities = await personIdentities(callId, target);
+  // Every device of theirs goes (call_devices follow the row), with its call token (#955).
   await run("DELETE FROM call_members WHERE call_id=? AND user_id=?", callId, target);
+  await revokeCallTokens(callId, target);
   deliver({ callId, to: target, payload: { type: "removed" } });
   for (const identity of identities) await bestEffort("remove", (api) => api.remove(roomName(callId, Number(member.room) || 0), identity));
   await announce(row);

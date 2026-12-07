@@ -14,7 +14,8 @@
 // it, or move the call here. An added device starts muted, camera off and
 // with the others' sound off (no echo when both are in the same room); the
 // others know it by its own peer id, the call screen shows it under its
-// person.
+// person. When the main device leaves, an added one takes over ("promoted",
+// promoteHere below).
 import { callLoad, callMode, videoAllowed, type CallMode } from "@/lib/calls/limits";
 import type { CallContext, CallRight } from "@/lib/calls/rights";
 import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant } from "@/lib/calls/store";
@@ -77,6 +78,12 @@ export type SessionView = {
   added: boolean;
   sound: boolean;
   deviceChoice: { devices: number; options: ("add" | "transfer")[] } | null;
+  // This added device became the main one (the main device left or dropped
+  // out, lib/calls/store.ts "Promotion"): the screen asks "Ton an?" until
+  // answered.
+  promoted: boolean;
+  // It took over at some point: its sound switch stays on the screen.
+  handedOver: boolean;
 };
 // What a failed action leaves for the call screen to show.
 export type Notice = { text: string; at: number };
@@ -138,6 +145,8 @@ export type CallSession = {
   // Devices: the answer to "choose", and the others' sound on this device.
   chooseDevice: (how: "add" | "transfer") => void;
   toggleSound: () => void;
+  // The answer to "Du bist jetzt hier im Anruf – Ton an?" (true: sound on).
+  answerPromoted: (soundOn: boolean) => void;
 };
 // The devices of a call as the transport connects to them: each person's
 // main device (their id) and the ones they added (their peer ids).
@@ -202,6 +211,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     added: false,
     sound: true,
     deviceChoice: null,
+    promoted: false,
+    handedOver: false,
   };
   let notice: Notice | null = null;
   // Peer id → the person (an added device speaks for its person).
@@ -246,8 +257,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     queue = next.catch(() => {});
     return next;
   };
+  // A transport closing for a new one (promotion): its goodbyes would go out
+  // under this tab's new id and end the others' fresh connection to it.
+  let hushed = false;
   const send = (signal: MeshSignal) => {
-    if (ended || !callId) return;
+    if (ended || !callId || hushed) return;
     void post("signal", signal as unknown as Record<string, unknown>).catch((e) => {
       // A peer that left meanwhile is no error worth showing.
       if (!/nicht mehr im Anruf|no longer in the call/i.test((e as Error).message)) console.warn("Call signal", e);
@@ -371,7 +385,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         const from = String(data.from);
         const kind = String(data.kind);
         if (kind === "offer" || kind === "answer" || kind === "ice" || kind === "bye") {
-          transport?.receive(from, data as { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null });
+          const signal = data as { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null };
+          if (waiting) waiting.push({ from, data: signal });
+          else transport?.receive(from, signal);
           return;
         }
         const name = String(data.name || "");
@@ -389,6 +405,18 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       }
       case "replaced":
         finish("replaced");
+        return;
+      // The person's main device left or dropped out: this one takes over.
+      case "promoted":
+        if (view.added && !promoting)
+          promoting = promoteHere()
+            .catch(fail)
+            .finally(() => (promoting = null));
+        return;
+      // Another person's added device took over from their main one: the
+      // connection to their main device starts over (it reached the old one).
+      case "device-promoted":
+        transport?.forget?.(String(data.user));
         return;
       case "ended":
       case "revoked":
@@ -424,6 +452,75 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     }
   }
 
+  // The transport for this tab's peer id: LiveKit with the join's (or a
+  // fresh) token, or the mesh.
+  let iceServers: RTCIceServer[] = [];
+  // A connection that fails is reported once per person: without TURN,
+  // the administrators get a recommendation to set one up
+  // (lib/calls/failures.ts). The person sees the hint in the call.
+  const reported = new Set<string>();
+  async function connect(access: MediaAccess | undefined, peer: string): Promise<CallTransport> {
+    let next: CallTransport;
+    if (access?.kind === "livekit") {
+      // Loaded only for a call through the media server.
+      const { livekitTransport } = await import("./livekit-transport");
+      next = await livekitTransport({
+        selfId: peer,
+        url: access.url,
+        token: access.token,
+        onServerVersion: (version) => void post("server-info", { version }).catch(() => {}),
+      });
+    } else next = meshTransport({ selfId: peer, iceServers, send });
+    next.onChange(() => {
+      if (transport !== next) return;
+      const remote = next.remote();
+      for (const r of remote)
+        if (r.state === "failed" && !reported.has(r.userId)) {
+          reported.add(r.userId);
+          void post("failed", { peer: r.userId }).catch(() => {});
+        }
+      // Who speaks, as people (an added device's microphone is its person's voice).
+      set({ remote, speaking: [...new Set((next.speaking?.() ?? []).map((id) => owners.get(id) ?? id))] });
+    });
+    return next;
+  }
+
+  // This added device became the main one (lib/calls/store.ts "Promotion"):
+  // it takes the account's id and connects again under it – the mesh anew,
+  // LiveKit with a fresh token for the main identity. What it sends goes on
+  // (the same tracks); microphone and sound stay as they were, the screen
+  // asks. Signals that arrive meanwhile wait for the new transport.
+  let promoting: Promise<void> | null = null;
+  let waiting: { from: string; data: { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null } }[] | null = null;
+  async function promoteHere() {
+    const old = transport;
+    if (ended || !callId || !old) return;
+    const buffer: NonNullable<typeof waiting> = [];
+    waiting = buffer;
+    transport = null;
+    set({ peer: self.id, added: false, handedOver: true, promoted: !view.sound || (view.speaker && !view.mic) });
+    hushed = true;
+    try {
+      old.close();
+    } finally {
+      hushed = false;
+    }
+    try {
+      const access: MediaAccess = old.kind === "livekit" ? await post<MediaAccess>("token", {}) : { kind: "mesh" };
+      if (ended) return;
+      const next = await connect(access, self.id);
+      if (ended) return next.close();
+      transport = next;
+      next.setMode(view.mode);
+      if (view.call) await applyState(view.call);
+      for (const s of buffer.splice(0)) next.receive(s.from, s.data);
+      // The new transport's stream ids go out with the media state.
+      await publishMedia();
+    } finally {
+      waiting = null;
+    }
+  }
+
   async function join(consent = false) {
     try {
       let joined: Joined;
@@ -446,32 +543,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       const peer = joined.me?.device ?? self.id;
       const added = !!joined.me?.added;
       set({ peer, added, sound: !added, deviceChoice: null });
+      iceServers = joined.ice.iceServers as RTCIceServer[];
       // A meeting's guest link (#953) answers without `media` when it has none of its own.
-      if (joined.media?.kind === "livekit") {
-        // Loaded only for a call through the media server.
-        const { livekitTransport } = await import("./livekit-transport");
-        transport = await livekitTransport({
-          selfId: peer,
-          url: joined.media.url,
-          token: joined.media.token,
-          onServerVersion: (version) => void post("server-info", { version }).catch(() => {}),
-        });
-        if (ended) return transport.close();
-      } else transport = meshTransport({ selfId: peer, iceServers: joined.ice.iceServers as RTCIceServer[], send });
-      // A connection that fails is reported once per person: without TURN,
-      // the administrators get a recommendation to set one up
-      // (lib/calls/failures.ts). The person sees the hint in the call.
-      const reported = new Set<string>();
-      transport.onChange(() => {
-        const remote = transport?.remote() ?? [];
-        for (const r of remote)
-          if (r.state === "failed" && !reported.has(r.userId)) {
-            reported.add(r.userId);
-            void post("failed", { peer: r.userId }).catch(() => {});
-          }
-        // Who speaks, as people (an added device's microphone is its person's voice).
-        set({ remote, speaking: [...new Set((transport?.speaking?.() ?? []).map((id) => owners.get(id) ?? id))] });
-      });
+      const connected = await connect(joined.media, peer);
+      if (ended) return connected.close();
+      transport = connected;
       set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: !!joined.me.moderator, turn: joined.ice.turn, googleStun: joined.media?.kind !== "livekit" && !!joined.ice.googleStun });
       // The stream first, then the connections: an offer the others send
       // to this tab must find it listening (else it is lost and both sides
@@ -675,6 +751,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       set({ status: "joining", error: null });
       void join();
     },
-    toggleSound: () => set({ sound: !view.sound }),
+    toggleSound: () => set({ sound: !view.sound, promoted: false }),
+    answerPromoted: (soundOn) => set({ promoted: false, ...(soundOn ? { sound: true } : {}) }),
   };
 }
