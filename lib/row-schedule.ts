@@ -31,6 +31,7 @@ const changeSchema = z.discriminatedUnion("operation", [
     operation: z.enum(["move", "resize-start", "resize-end"]),
     days: z.number().int().min(-366000).max(366000),
   }),
+  z.object({ operation: z.literal("clear") }),
 ]);
 export { linkedDelta };
 // Executes inside the command transaction, including linked-view mutations.
@@ -248,7 +249,8 @@ export async function restoreTimeline(user: Identity, pageId: string, input: Rec
   if (!stored) throw new HttpError(400, "Datenbank fehlt.");
   const fields = JSON.parse(stored.fields) as Field[],
     view = (JSON.parse(stored.views) as View[]).find((v) => v.id === input.viewId);
-  if (!view || view.type !== "timeline") throw new HttpError(400, "Timeline-Ansicht fehlt.");
+  // The calendar too: "Rückgängig" after a record was unscheduled (#970).
+  if (!view || !["timeline", "calendar"].includes(view.type)) throw new HttpError(400, "Kalender- oder Timeline-Ansicht fehlt.");
   const { start, end, invalidEnd } = scheduleFields(fields, view);
   if (!start || invalidEnd) throw new HttpError(400, "Gültige, unterschiedliche Datumsfelder für Beginn und Ende auswählen.");
   const entries = restoreSchema.parse(input.rows);

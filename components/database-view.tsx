@@ -1912,6 +1912,19 @@ function DatabaseViewBody({
       return null;
     }
   };
+  // "Termin entfernen" in a record's context menu in a timeline or calendar
+  // (#970): both date properties of the view emptied, with the rights
+  // their change needs; the workspace offers "Rückgängig" (lib/undo.ts).
+  const unschedulable = (rowId: string) => {
+    if (!editable || (view.type !== "timeline" && view.type !== "calendar")) return null;
+    const row = data.rows.find((r) => r.id === rowId);
+    const { start, end, invalidEnd } = scheduleFields(fields, view);
+    const locked = new Set(data.readOnlyFields || []);
+    if (!row || !start || invalidEnd || row.role === "viewer" || locked.has(start.id) || (end && locked.has(end.id))) return null;
+    if (![start, end].some((f) => !!f && typeof row.cells[f.id] === "string" && row.cells[f.id] !== "")) return null;
+    return () =>
+      void act({ action: "row.schedule", viewId: view.id, version: data.database.version, rowId, rowVersion: row.version, change: { operation: "clear" } });
+  };
   async function updateSchema(
     nextFields: Field[] = fields,
     nextViews: View[] = data.database.views,
@@ -5236,6 +5249,7 @@ function DatabaseViewBody({
           onView={updateView}
           onSchedule={(input) => rowChange(input, (sent) => mutate({ pageId: page.id, ...sent }))}
           titleText={recordTitleText}
+          readOnlyFields={data.readOnlyFields}
         />
       )}
       {view.type === "timeline" && (
@@ -7901,6 +7915,7 @@ function DatabaseViewBody({
             if (row) setRecordQr({ id: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled") });
           }}
           onQrLabels={() => setQrLabels({ rowIds: recordMenu.rowIds })}
+          onUnschedule={recordMenu.rowIds.length === 1 ? unschedulable(recordMenu.rowIds[0]) || undefined : undefined}
           onRemind={() => {
             const row = data.rows.find((r) => r.id === recordMenu.rowIds[0]);
             if (row) openPageReminder({ pageId: page.id, rowId: row.id, title: cellText(row.cells[fields[0]?.id || "title"]) });

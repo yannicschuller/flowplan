@@ -424,8 +424,74 @@
     0 0 4px var(--bg);
 }
 
+/* ---- unscheduling: a bar dragged back into the title column (#970) ---- */
+/* While a bar moves, the column is the drop target: tinted, with a dashed
+   edge and the hint in its heading; over it, the bar stays put, faded. */
+.timeline-view.is-unschedule-target .timeline-heading > strong,
+.timeline-view.is-unschedule-target .timeline-entry-label {
+  background-color: color-mix(in srgb, var(--blue) 6%, var(--bg));
+  border-right: 1px dashed var(--blue);
+  transition: background-color 0.12s ease-out;
+}
+.timeline-view.is-unschedule-target .timeline-heading > strong {
+  outline: 2px dashed color-mix(in srgb, var(--blue) 70%, transparent);
+  outline-offset: -3px;
+}
+.timeline-view.is-unschedule-over .timeline-heading > strong,
+.timeline-view.is-unschedule-over .timeline-entry-label {
+  background-color: color-mix(in srgb, var(--blue) 16%, var(--bg));
+}
+.timeline-unschedule-hint {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--blue);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: normal;
+}
+.timeline-range.is-unscheduling {
+  opacity: 0.45;
+  outline: 2px dashed var(--blue);
+  outline-offset: 1px;
+}
+/* The calendar's list of records without a date, or a drop zone in its
+   place, while a dated entry is dragged (components/database-calendar.tsx). */
+.undated.is-unschedule-target {
+  padding: 10px 12px;
+  border: 2px dashed color-mix(in srgb, var(--blue) 70%, transparent);
+  border-radius: 7px;
+  background-color: color-mix(in srgb, var(--blue) 6%, var(--bg));
+}
+.undated.is-unschedule-over {
+  background-color: color-mix(in srgb, var(--blue) 16%, var(--bg));
+}
+.calendar-unschedule-zone {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.calendar-unschedule-hint {
+  margin: 4px 0 0;
+  color: var(--blue);
+  font-weight: 600;
+}
+.calendar-unschedule-zone .calendar-unschedule-hint {
+  margin: 0;
+}
+/* "Termin entfernen" in the date dialogs stays apart from save/cancel. */
+.modal-actions > .schedule-clear,
+.dialog-actions > .schedule-clear {
+  margin-right: auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .timeline-dependencies > path {
+    transition: none;
+  }
+  .timeline-view.is-unschedule-target .timeline-heading > strong,
+  .timeline-view.is-unschedule-target .timeline-entry-label {
     transition: none;
   }
 }

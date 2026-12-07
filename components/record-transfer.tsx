@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { BellRinging, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
+import { BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, PageIcon, api } from "./ui";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
@@ -30,6 +30,7 @@ export function RecordMenu({
   onQr,
   onQrLabels,
   onRemind,
+  onUnschedule,
   onClose,
 }: {
   x: number;
@@ -47,6 +48,9 @@ export function RecordMenu({
   onQrLabels?: () => void;
   // "Erinnern …" (#810): a reminder of the record for oneself.
   onRemind?: () => void;
+  // "Termin entfernen" (#970): in a timeline or calendar, a record with a
+  // date that this person may change.
+  onUnschedule?: () => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -57,6 +61,7 @@ export function RecordMenu({
   items.push({ icon: <Copy />, label: many ? t(`${count} kopieren nach …`, `Copy ${count} to …`) : t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") });
   if (onQr && !many) items.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });
   if (onRemind && !many) items.push({ icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: onRemind });
+  if (onUnschedule && !many) items.push({ icon: <CalendarX />, label: t("Termin entfernen", "Unschedule"), run: onUnschedule });
   if (onQrLabels && many) items.push({ icon: <QrCode />, label: t(`QR-Etiketten für ${count} drucken …`, `Print QR labels for ${count} …`), run: onQrLabels });
   if (editable)
     items.push(
