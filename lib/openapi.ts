@@ -2102,6 +2102,7 @@ export const commandActions: ActionDoc[] = [
       viewId: z.string().max(100),
       calendarId: z.string().min(1).max(1000).describe("Calendar ID from the provider's calendar list"),
       calendarName: z.string().max(300).optional(),
+      move: z.boolean().optional().describe("The calendar is already synced with another view of the caller: move that sync to this view (same database: links kept; another database: starts anew)"),
     }),
     result: idResult,
   },
