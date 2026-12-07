@@ -5,6 +5,7 @@
 // Client-safe: plain data only; `tr` is ct() on the server, the reader's
 // language in the browser.
 import { colorOptions } from "./option-colors";
+import { newGallery } from "./database-gallery";
 import type { Field, View } from "./types";
 import { studySettingsSchema } from "./study-schema";
 
@@ -70,7 +71,7 @@ export const defaultViews = (tr: Translate): View[] => [
     sorts: [],
     dateField: "date",
   },
-  { id: "gallery", name: tr("Galerie", "Gallery"), type: "gallery", filters: [], sorts: [] },
+  { id: "gallery", name: tr("Galerie", "Gallery"), type: "gallery", filters: [], sorts: [], gallery: newGallery },
   {
     id: "timeline",
     name: "Timeline",
@@ -131,7 +132,7 @@ function setupOf(kind: DatabaseKind, tr: Translate): { fields: Field[]; views: V
       ],
       views: [
         { id: "list", name: tr("Alle Dokumente", "All documents"), type: "list", filters: [], sorts: [{ field: "edited", direction: "desc" }] },
-        { id: "gallery", name: tr("Galerie", "Gallery"), type: "gallery", filters: [], sorts: [] },
+        { id: "gallery", name: tr("Galerie", "Gallery"), type: "gallery", filters: [], sorts: [], gallery: newGallery },
         { id: "table", name: tr("Tabelle", "Table"), type: "table", filters: [], sorts: [] },
       ],
       recordLayout: { open: "full", properties: "top", hideEmpty: true, hidden: [] },
@@ -191,7 +192,7 @@ export function contactsSetup(tr: Translate): { fields: Field[]; views: View[]; 
         sorts: [],
         dateField: F.birthday,
       },
-      { id: "gallery", name: tr("Galerie", "Gallery"), type: "gallery", filters: [], sorts: [{ field: F.lastName, direction: "asc" }] },
+      { id: "gallery", name: tr("Galerie", "Gallery"), type: "gallery", filters: [], sorts: [{ field: F.lastName, direction: "asc" }], gallery: newGallery },
     ],
     recordLayout: { open: "full", properties: "top", hideEmpty: true, hidden: [], card: "contact" },
   };

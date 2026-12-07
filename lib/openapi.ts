@@ -21,6 +21,7 @@ import { commentMarginSchema } from "./comment-margin-pref";
 import { strikeDoneTasksSchema } from "./done-strike-pref";
 import { unassignedTasksSchema } from "./unassigned-tasks-pref";
 import { foldedGroupsSchema } from "./my-tasks-folded";
+import { feedViewFoldsSchema } from "./feed-folds";
 import { MY_TASK_PROPERTIES_MAX, taskPropertiesSchema } from "./my-task-properties";
 import { whiteboardCanvasSchema } from "./whiteboard-canvas-pref";
 import { pageOpenSchema } from "./page-open-pref";
@@ -118,7 +119,7 @@ export const commandActionNames = [
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
-  "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
+  "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "database.feedFolds", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
   "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
@@ -1529,6 +1530,13 @@ export const commandActions: ActionDoc[] = [
     description: "`pageId` is the database. The page data of the database (GET /api/pages/{id}) carries the choice as `recordRelatedCollapsed` (null: none).",
     input: z.object({ action: z.literal("database.collapseRelated"), pageId: uuid, collapsed: z.boolean().nullable() }),
     result: z.object({ collapsed: z.boolean().nullable() }),
+  },
+  {
+    action: "database.feedFolds",
+    summary: "Fold or open records in a database's feed view, for yourself on all devices – a folded record shows its title and properties, not its content",
+    description: "`pageId` is the database, `viewId` the feed view. `folds.all`: every record folded (true; also records added later) or open (false); `folds.rows`: the records that differ from it (at most 500). The view's whole state is replaced; `{ all: false, rows: [] }` opens every record. The page data of the database (GET /api/pages/{id}) carries the states as `feedFolds` ({ viewId: { all, rows } }).",
+    input: z.object({ action: z.literal("database.feedFolds"), pageId: uuid, viewId: z.string().min(1).max(100), folds: feedViewFoldsSchema }),
+    result: z.object({ viewId: z.string(), folds: feedViewFoldsSchema.nullable() }),
   },
   {
     action: "journal.completedMine",

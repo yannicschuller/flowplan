@@ -101,7 +101,7 @@ import {
   isTimed,
   validDateValue,
 } from "@/lib/date-values";
-import { defaultGallery, galleryImage } from "@/lib/database-gallery";
+import { defaultGallery, galleryColor, galleryImage, galleryShowsCovers, newGallery } from "@/lib/database-gallery";
 import { cardFields } from "@/lib/card-fields";
 import { GalleryCover } from "./gallery-cover";
 import { fileImageProps } from "./file-image-viewer";
@@ -150,6 +150,7 @@ import {
   typedRecently,
 } from "@/lib/motion";
 import { defaultFeed } from "@/lib/database-feed";
+import type { FeedFolds } from "@/lib/feed-folds";
 import { dropCommitted, dropTicker, keepSame } from "@/lib/drag-feedback";
 import { useFilterClock } from "./use-filter-clock";
 import DatabaseFilterEditor from "./database-filter-editor";
@@ -370,6 +371,8 @@ export type DatabaseData = {
   // Whether this person folds "Verwandte Seiten" below the records (null:
   // never chosen, folded).
   recordRelatedCollapsed?: boolean | null;
+  // The records this person folded in the feed views (#981, per view).
+  feedFolds?: FeedFolds;
   // A linked view in a record's content (#649): the record it sits in, for
   // "Relation = this record" (lib/this-record.ts).
   thisRecord?: ThisRecord;
@@ -3170,10 +3173,7 @@ function DatabaseViewBody({
   const galleryConfig = view.gallery || defaultGallery;
   const galleryImages = new Set((data.images || []).map((image) => image.url));
   // No cover boxes while no record has an image (or a colour) to show.
-  const galleryCovers =
-    view.type === "gallery" &&
-    galleryConfig.cover !== "none" &&
-    (galleryConfig.cover === "record" || shown.some((r) => galleryImage(r, galleryConfig, fields, galleryImages)));
+  const galleryCovers = view.type === "gallery" && galleryShowsCovers(shown, galleryConfig, fields, galleryImages);
   function card(r: Row, groupKey?: string) {
     return (
       <div
@@ -3200,7 +3200,7 @@ function DatabaseViewBody({
               }
               url={galleryImage(r, galleryConfig, fields, galleryImages)}
               fit={galleryConfig.fit}
-              color={galleryConfig.cover === "record" ? r.cover : undefined}
+              color={galleryColor(r, galleryConfig)}
             />
           )}
           <strong>
@@ -5141,6 +5141,8 @@ function DatabaseViewBody({
       {view.type === "feed" && (
         <DatabaseFeed
           key={view.id}
+          databaseId={page.id}
+          folds={data.feedFolds?.[view.id]}
           rows={shown}
           fields={fields}
           visibleFields={visibleFields}
@@ -5644,13 +5646,14 @@ function DatabaseViewBody({
                           updateView({
                             gallery: {
                               ...galleryConfig,
-                              cover: ["none", "document", "record"].includes(event.target.value) ? (event.target.value as "none" | "document" | "record") : "field",
-                              fieldId: ["none", "document", "record"].includes(event.target.value) ? undefined : event.target.value.slice(6),
+                              cover: ["none", "document", "record", "auto"].includes(event.target.value) ? (event.target.value as "none" | "document" | "record" | "auto") : "field",
+                              fieldId: ["none", "document", "record", "auto"].includes(event.target.value) ? undefined : event.target.value.slice(6),
                             },
                           })
                         }
                       >
                         <option value="none">{t("Keine Bilder", "No images")}</option>
+                        <option value="auto">{t("Cover, sonst erstes Bild", "Cover, else first image")}</option>
                         <option value="record">{t("Datensatz-Cover", "Record cover")}</option>
                         <option value="document">{t("Erstes Bild im Eintragsinhalt", "First image in the record content")}</option>
                         {fields
@@ -7129,6 +7132,8 @@ function DatabaseViewBody({
                 sorts: [],
                 // New timelines draw calm arrows (#395).
                 ...(viewType === "timeline" ? { timeline: NEW_TIMELINE } : {}),
+                // New galleries show the cover, else the first image (#982).
+                ...(viewType === "gallery" ? { gallery: newGallery } : {}),
               },
             ]);
             if (r) {

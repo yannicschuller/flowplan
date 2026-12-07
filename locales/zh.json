@@ -4235,6 +4235,7 @@
   "Cover preview": "封面预览",
   "Cover source": "封面来源",
   "Cover tape {0}": "遮住胶带 {0}",
+  "Cover, else first image": "封面，否则第一张图片",
   "CPU and memory in % of the limit, per 5 minutes, 24 hours.": "CPU 和内存占上限的百分比，每 5 分钟，24 小时。",
   "CPU time by area": "按区域划分的 CPU 时间",
   "CPU, memory and disk of Flowplan, {0} · {1}": "Flowplan 的 CPU、内存和磁盘，{0} · {1}",

@@ -16,7 +16,7 @@ import { command, database } from "./api";
 import { view as viewSchema } from "./database-schema";
 import { calendarSchema } from "./database-calendar";
 import { timelineSchema, NEW_TIMELINE } from "./database-timeline";
-import { defaultGallery } from "./database-gallery";
+import { defaultGallery, GALLERY_COVERS, newGallery } from "./database-gallery";
 import { feedSchema, defaultFeed } from "./database-feed";
 import { chartConfigError, chartSchema, defaultChart } from "./database-chart";
 import { filterOperators, operatorsFor } from "./database-filters";
@@ -93,7 +93,7 @@ const settings = z.object({
   timeline: timelineSchema.partial().optional().describe("timeline: scale, showWeekends, dependencyField, milestoneField, labelFields … (properties by name or ID)"),
   gallery: z
     .object({
-      cover: z.enum(["none", "document", "field", "record"]).optional(),
+      cover: z.enum(GALLERY_COVERS).optional().describe("none, document (first image in the content), field (a files property), record (the record cover), auto (the cover, else the first image in the content; new galleries)"),
       fieldId: z.string().max(500).optional().describe("cover field: the files property (name or ID)"),
       fit: z.enum(["cover", "contain"]).optional(),
       size: z.enum(["small", "medium", "large"]).optional(),
@@ -308,12 +308,14 @@ function changedView(args: SetViewArgs, old: View | undefined, ctx: Context, sto
   assertLayoutSettings(type, args.settings);
   const next: View = old
     ? structuredClone(old)
-    : { id: randomUUID(), name: args.name ?? type, type, filters: [], sorts: [], ...(type === "timeline" ? { timeline: NEW_TIMELINE } : {}) };
+    : { id: randomUUID(), name: args.name ?? type, type, filters: [], sorts: [], ...(type === "timeline" ? { timeline: NEW_TIMELINE } : {}), ...(type === "gallery" ? { gallery: newGallery } : {}) };
   if (args.name !== undefined) next.name = args.name;
   if (old && args.type !== undefined && args.type !== old.type) {
     next.type = args.type;
     // A new timeline draws calm arrows, as in the "Add view" dialog.
     if (args.type === "timeline" && !next.timeline) next.timeline = NEW_TIMELINE;
+    // A new gallery: the cover, else the first image (#982).
+    if (args.type === "gallery" && !next.gallery) next.gallery = newGallery;
   }
   if ((type === "calendar" || type === "timeline") && !dateProperties(fields).length && (!old || old.type !== type))
     throw new HttpError(400, `Eine Ansicht „${type}“ braucht eine Datumseigenschaft; lege zuerst eine an (add_property mit type date).`);

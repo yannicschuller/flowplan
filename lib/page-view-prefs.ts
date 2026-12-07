@@ -86,7 +86,7 @@ export async function setRecordPropertiesCollapsed(user: Identity, body: unknown
   if (value === null)
     await run(
       `DELETE FROM page_view_prefs WHERE user_id=? AND page_id=? AND properties_collapsed IS NULL AND completed_mine IS NULL
-       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL`,
+       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL AND feed_folds IS NULL`,
       user.id,
       page.id,
     );
@@ -126,7 +126,7 @@ export async function setRecordRelatedCollapsed(user: Identity, body: unknown): 
   if (value === null)
     await run(
       `DELETE FROM page_view_prefs WHERE user_id=? AND page_id=? AND properties_collapsed IS NULL AND completed_mine IS NULL
-       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL`,
+       AND record_properties_phone IS NULL AND record_properties_desktop IS NULL AND related_collapsed IS NULL AND feed_folds IS NULL`,
       user.id,
       page.id,
     );
