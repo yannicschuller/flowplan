@@ -500,26 +500,9 @@ export function moveGroup(layout: Layout, frame: number, groupId: string, delta:
 // Kept per device (components/frame-tabs.tsx: localStorage and the
 // browser tab's sessionStorage).
 
-export const TABS_STORE_PREFIX = "flowplan-tabs:";
-export const tabsStoreKey = (userId: string, workspaceId: string) => `${TABS_STORE_PREFIX}${userId}:${workspaceId}`;
-
-// Forgets every kept tab layout of this device and browser tab, so the
-// next start opens only the address – the way out of an error screen that
-// a restored tab would bring back on every start (#950: the desktop app
-// reopens its last layout).
-export function forgetTabLayouts() {
-  for (const storage of [() => sessionStorage, () => localStorage]) {
-    try {
-      const store = storage();
-      const keys: string[] = [];
-      for (let i = 0; i < store.length; i++) {
-        const key = store.key(i);
-        if (key?.startsWith(TABS_STORE_PREFIX)) keys.push(key);
-      }
-      for (const key of keys) store.removeItem(key);
-    } catch {}
-  }
-}
+// The storage keys and forgetting them live in lib/tab-store.ts (no imports:
+// the error screen loads it on every page, the sign-in page too).
+export { TABS_STORE_PREFIX, forgetTabLayouts, tabsStoreKey } from "./tab-store";
 
 // `pinned` and the groups (#444) are only written when set: layouts from
 // before stay valid and older versions of the app read the new ones

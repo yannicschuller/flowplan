@@ -77,12 +77,9 @@ async function cleanup(now: number) {
 
 async function insertToken(input: { userId: string; session: string; deviceId: string | null; context: CallContext; callId: string | null; now: number }) {
   await cleanup(input.now);
-  const extra = await all<{ token_hash: string }>(
-    "SELECT token_hash FROM call_app_tokens WHERE user_id=? ORDER BY created_at DESC LIMIT -1 OFFSET ?",
-    input.userId,
-    MAX_CALL_TOKENS - 1,
-  );
-  for (const row of extra) await run("DELETE FROM call_app_tokens WHERE token_hash=?", row.token_hash);
+  // The newest MAX_CALL_TOKENS - 1 stay (no "LIMIT -1": Postgres refuses it).
+  const kept = await all<{ token_hash: string }>("SELECT token_hash FROM call_app_tokens WHERE user_id=? ORDER BY created_at DESC", input.userId);
+  for (const row of kept.slice(MAX_CALL_TOKENS - 1)) await run("DELETE FROM call_app_tokens WHERE token_hash=?", row.token_hash);
   const token = secret("fpc_");
   const expiresAt = input.now + CALL_TOKEN_TTL_MS;
   await run(

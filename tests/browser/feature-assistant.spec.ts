@@ -291,7 +291,8 @@ test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, conte
     await expect(assistant).toBeVisible();
     await shot(page, info, "838-settings-q1");
     await answer(assistant, ["Persönliches"]);
-    for (let i = 0; i < 4; i++) await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
+    // purpose answered; team, talk, video, guests, writing, planning, automation follow (#956).
+    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
     await assistant.getByRole("button", { name: "Vorschlag ansehen" }).click();
     // Locked by the workspace: greyed, its switch disabled, no reason of the
     // assistant.
@@ -430,7 +431,7 @@ test("Administration → Instanz → Assistent öffnen: Für alle abschalten ask
     await group.getByRole("button", { name: "Assistent öffnen" }).click();
     const assistant = page.getByRole("dialog", { name: "Was braucht deine Instanz?" });
     await answer(assistant, ["Arbeit & Projekte"]);
-    for (let i = 0; i < 4; i++) await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
+    for (let i = 0; i < 7; i++) await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
     await answer(assistant, ["Nein"]);
     await answer(assistant, []);
     await answer(assistant, [], "Vorschlag ansehen");
@@ -576,7 +577,7 @@ test("English: the person's step in English", async ({ browser }, info) => {
     await intro.getByRole("button", { name: "Continue", exact: true }).click();
     await expect(intro.getByRole("radio", { name: "As a team" })).toBeChecked();
     await shot(page, info, "838-en-q2");
-    for (let i = 0; i < 4; i++) await intro.getByRole("button", { name: "Continue", exact: true }).click();
+    for (let i = 0; i < 7; i++) await intro.getByRole("button", { name: "Continue", exact: true }).click();
     await intro.locator(".assistant-tile", { hasText: "Yes" }).click();
     await intro.getByRole("button", { name: "Show proposal" }).click();
     const off = proposalOff(proposeFeatures({ purpose: ["work"], team: "team", ai: "yes" }));

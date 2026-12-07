@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "@/components/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/lib/stale-copy";
-import { forgetTabLayouts } from "@/lib/frame-tabs";
+import { forgetTabLayouts } from "@/lib/tab-store";
 
 export default function AppError({ error, retry, reset }: { error: unknown; retry: () => void; reset: () => void }) {
   const t = useT();
