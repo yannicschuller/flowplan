@@ -581,6 +581,7 @@ test("bulk editing and per-view columns work on desktop and mobile", async ({
     .getByRole("button", { name: "Ansicht und Eigenschaften", exact: true })
     .click();
   const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren" });
+  await settings.getByRole("tab", { name: "Spalten", exact: true }).click();
   await settings
     .getByRole("button", { name: "Status nach oben", exact: true })
     .click();
@@ -2477,6 +2478,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
         ).feed?.content,
     )
     .toBe("compact");
+  await settings.getByRole("tab", { name: "Spalten", exact: true }).click();
   await settings.getByRole("checkbox", { name: "Status", exact: true }).click();
   await expect
     .poll(
@@ -2486,6 +2488,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
         ).hiddenFields,
     )
     .toEqual(["status"]);
+  await settings.getByRole("tab", { name: "Allgemein", exact: true }).click();
   await settings
     .getByRole("checkbox", { name: "Erstellungsdatum anzeigen", exact: true })
     .click();

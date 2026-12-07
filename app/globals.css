@@ -34944,6 +34944,20 @@ td.ai-filled {
   margin: -8px 0 12px;
   font-size: 12px;
 }
+/* "Ansicht konfigurieren": the view's type as the section's description,
+   the properties as compact rows. */
+.sd-head .view-type-line {
+  margin: 0;
+  font-size: inherit;
+}
+.property-order-list > .sd-row.property-order {
+  padding: 8px 16px;
+}
+.property-order-list .column-width-input {
+  width: 84px;
+  margin: 0;
+  padding: 7px 9px;
+}
 .modal .settings-heading {
   margin: 8px 0 4px;
   font-size: var(--text-md);
