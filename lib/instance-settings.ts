@@ -153,6 +153,12 @@ export const instanceSettingsSchema = z.object({
   // "Feedback geht an" (#846, lib/feedback-target.ts): the Feedback entries
   // of the help menu lead to the Flowplan project on GitHub, to a form of
   // this instance (its database page and form view) or nowhere.
+  // Calls with the media server (#954, lib/calls/recording.ts): days a
+  // recording is kept before it is deleted (0 = until someone deletes it),
+  // and the speech recognition for their transcripts (null: the local
+  // service when there is one, lib/calls/transcription.ts).
+  callRecordingDays: z.number().int().min(0).max(3650).default(30),
+  callTranscription: z.enum(["off", "local", "external"]).nullable().default(null),
   feedback: z.enum(["github", "form", "off"]).default("github"),
   feedbackForm: z
     .object({ pageId: z.string().uuid(), viewId: z.string().regex(/^[\w-]{1,64}$/) })
@@ -209,6 +215,8 @@ const defaults: InstanceSettings = {
   publicDailyLimit: 0,
   feedback: "github",
   feedbackForm: null,
+  callRecordingDays: 30,
+  callTranscription: null,
 };
 // Read on every use: route handlers and pages run as separate module
 // instances, so an in-memory cache would go stale.

@@ -72,7 +72,7 @@ test("the right on a page: comment rights or more speak, readers listen", () => 
 });
 
 test("limits: full up to 3, reduced video from 4, audio only from 7, at most 12", () => {
-  assert.deepEqual([1, 3, 4, 6, 7, 12].map(callMode), ["full", "full", "reduced", "reduced", "audio", "audio"]);
+  assert.deepEqual([1, 3, 4, 6, 7, 12].map((n) => callMode(n)), ["full", "full", "reduced", "reduced", "audio", "audio"]);
   assert.ok(CAMERA_QUALITY.reduced!.width < CAMERA_QUALITY.full!.width);
   assert.ok(CAMERA_QUALITY.reduced!.frameRate < CAMERA_QUALITY.full!.frameRate);
   assert.equal(CAMERA_QUALITY.audio, null);

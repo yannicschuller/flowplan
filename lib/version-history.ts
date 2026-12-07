@@ -254,6 +254,8 @@ export async function startRetentionWorker() {
       await pruneSearchVisits();
       // Chat messages past their workspace's retention (#951, lib/chat.ts).
       await (await import("./chat")).pruneChatMessages();
+      // Call recordings past the instance's retention (#954).
+      await (await import("./calls/recording")).pruneCallRecordings();
     } catch (error) {
       console.error("Snapshot retention failed", error);
     }

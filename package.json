@@ -87,6 +87,8 @@
     "htmlparser2": "^12.0.0",
     "isomorphic-git": "1.44.6",
     "katex": "^0.19.1",
+    "livekit-client": "2.25.0",
+    "livekit-server-sdk": "2.20.1",
     "marked": "^18.2.0",
     "mathjs": "^15.3.0",
     "mermaid": "^12.2.0",

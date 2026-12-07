@@ -183,7 +183,7 @@ type WhisperAnswer = { status: number; body: string };
 // One multipart request with node:http(s): its own timer covers the whole
 // request – fetch (undici) would end any answer whose headers take longer
 // than five minutes (headersTimeout), and Whisper sends them only at the end.
-function post(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number): Promise<WhisperAnswer> {
+function post(url: URL, fields: [string, string][], audio: Blob, name: string, timeoutMs: number, apiKey = process.env.WHISPER_API_KEY): Promise<WhisperAnswer> {
   const boundary = `----flowplan${randomUUID().replace(/-/g, "")}`;
   const quote = (value: string) => value.replace(/["\r\n\\]/g, "_");
   const head = fields.map(([key, value]) => `--${boundary}\r\nContent-Disposition: form-data; name="${quote(key)}"\r\n\r\n${value}\r\n`).join("");
@@ -210,7 +210,7 @@ function post(url: URL, fields: [string, string][], audio: Blob, name: string, t
         headers: {
           "content-type": `multipart/form-data; boundary=${boundary}`,
           "content-length": String(body.size),
-          ...(process.env.WHISPER_API_KEY ? { authorization: `Bearer ${process.env.WHISPER_API_KEY}` } : {}),
+          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
         },
         agent: false,
       },
@@ -384,6 +384,11 @@ export type TranscribeOptions = {
   chargedUntil?: number;
   // Check the person's longest recording (default: yes).
   checkLength?: boolean;
+  // Another OpenAI-compatible service than WHISPER_URL (call recordings,
+  // #954, lib/calls/transcription.ts): its address, key and model. Only
+  // the audio, the model, the language and the response format go there –
+  // no vocabulary (it may hold names).
+  endpoint?: { url: string; apiKey?: string; model?: string; uploadMaxBytes?: number };
 };
 
 // One file to the service (one part): the request, the fallback to plain
@@ -391,7 +396,19 @@ export type TranscribeOptions = {
 async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, name: string, options: TranscribeOptions): Promise<Transcript> {
   const preferred = provider === "mistral" ? "json" : process.env.WHISPER_RESPONSE_FORMAT?.trim() || "verbose_json";
   const timeout = transcribeTimeoutMs(audio.size);
-  const request = (format: string, bias = true) => post(url, whisperFields(provider, format, { ...options, bias }), audio, name, timeout);
+  const endpoint = options.endpoint;
+  const fieldsFor = (format: string, bias: boolean): [string, string][] => {
+    if (!endpoint) return whisperFields(provider, format, { ...options, bias });
+    // Nothing but the audio's own settings: no prompt, no diarization flags of the instance.
+    const fields: [string, string][] = [
+      ["model", endpoint.model || "whisper-1"],
+      ["language", transcribeLanguage(options.language)],
+      ["response_format", format],
+    ];
+    if (format !== "json" && format !== "text") fields.push(["timestamp_granularities[]", "segment"]);
+    return fields;
+  };
+  const request = (format: string, bias = true) => post(url, fieldsFor(format, bias), audio, name, timeout, endpoint ? endpoint.apiKey : process.env.WHISPER_API_KEY);
   let response: WhisperAnswer;
   try {
     response = await withTranscriptionSlot(async () => {
@@ -423,7 +440,7 @@ async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, n
 }
 
 export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options: TranscribeOptions = {}): Promise<Transcript> {
-  const base = process.env.WHISPER_URL?.trim().replace(/\/$/, "");
+  const base = (options.endpoint ? options.endpoint.url : process.env.WHISPER_URL)?.trim().replace(/\/$/, "");
   if (!base) throw new HttpError(501, "Transkription ist auf diesem Server nicht eingerichtet.");
   if (audio.size > transcribeMaxBytes()) throw new HttpError(413, "Die Aufnahme ist zu lang.");
   let url: URL;
@@ -433,13 +450,13 @@ export async function transcribe(audio: Blob, name = "sprachnotiz.webm", options
   } catch {
     throw new TranscribeError(502, UNREACHABLE, "WHISPER_URL is not an http(s) address");
   }
-  const provider = whisperProvider();
+  const provider = options.endpoint ? "openai" : whisperProvider();
   const bytes = await audioBytes(audio);
   // The length from the file's header – when its bytes fit it
   // (lib/audio-split.ts plausibleAudioDuration).
   const known = plausibleAudioDuration(bytes, audio.type);
   // Parts under the service's upload limit (before anything is reserved).
-  const limit = whisperUploadMaxBytes();
+  const limit = options.endpoint ? (options.endpoint.uploadMaxBytes ?? 0) : whisperUploadMaxBytes();
   let parts: AudioPart[];
   try {
     parts = limit ? splitAudio(bytes, audio.type, limit) : [{ blob: audio, start: 0 }];
