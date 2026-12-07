@@ -154,7 +154,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
   if (!call) return null;
   const features = call.features;
   const serverHint = admin
-    ? t("Dafür braucht die Instanz einen Medienserver (LiveKit) – siehe Selbst hosten → Medienserver.", "This needs a media server (LiveKit) for the instance – see Self-hosting → Media server.")
+    ? t("Dafür braucht die Instanz einen Medienserver (LiveKit) – siehe die Seite „Medienserver“ der Dokumentation.", "This needs a media server (LiveKit) for the instance – see the “Media server” page of the documentation.")
     : t("Dafür braucht die Instanz einen Medienserver – die Administration kann ihn einrichten.", "This needs a media server for the instance – the administrators can set one up.");
   const others = call.people.filter((p) => p.id !== view.self.id);
   return (
@@ -164,7 +164,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
           <Record size={14} aria-hidden /> {t("Aufzeichnen", "Record")}
         </legend>
         {!features.recording ? (
-          <p className="call-hint subtle">{admin ? t("Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress – siehe Selbst hosten → Medienserver.", "Recordings need a media server with LiveKit Egress – see Self-hosting → Media server.") : serverHint}</p>
+          <p className="call-hint subtle">{admin ? t("Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress – siehe die Seite „Medienserver“ der Dokumentation.", "Recordings need a media server with LiveKit Egress – see the “Media server” page of the documentation.") : serverHint}</p>
         ) : (
           <>
             <label className="call-device">

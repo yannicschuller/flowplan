@@ -1,5 +1,5 @@
 "use client";
-// Administration → General → Calls (#954): how long recordings of calls are
+// Settings → Instance → Name & version → Calls (#954): how long recordings of calls are
 // kept and which speech recognition makes their transcripts. The media
 // server itself (LiveKit) is set up with environment variables only; its
 // state shows in the monitoring.

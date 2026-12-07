@@ -1010,6 +1010,15 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "modules-default",
       },
       {
+        // Recordings and transcripts of calls with the media server (#954).
+        title: { de: "Anrufe: Aufzeichnungen und Transkripte", en: "Calls: recordings and transcripts" },
+        keywords: {
+          de: "anrufe medienserver livekit aufzeichnung aufzeichnungen aufbewahren tage löschen transkript spracherkennung whisper lokal extern",
+          en: "calls media server livekit recording recordings keep days delete transcript speech recognition whisper local external",
+        },
+        anchor: "calls-media",
+      },
+      {
         title: { de: "Einstellungen exportieren / importieren", en: "Export / import settings" },
         keywords: {
           de: "einstellungen datei json export import sichern übertragen andere instanz versionskontrolle wiederherstellen ki grenzen konfiguration",

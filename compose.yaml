@@ -198,7 +198,7 @@ services:
   # Optional: local speech recognition for call transcripts (faster-whisper
   # behind an OpenAI-compatible API, speaches). Nothing leaves the server.
   # Set CALLS_WHISPER_URL=http://whisper:8000 in .env (and choose "Lokal"
-  # under Administration → General → Calls). Model "small" by default
+  # under Settings → Instance → Name & version → Calls). Model "small" by default
   # (CALLS_WHISPER_MODEL); about 15–30 minutes per hour of audio on 4 cores.
   # If the image does not fetch the model by itself, download it once:
   #   docker compose exec whisper curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small

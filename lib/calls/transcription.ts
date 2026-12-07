@@ -1,5 +1,5 @@
 // Speech recognition for call recordings (#954): administrators choose
-// (Administration → Calls, instance setting `callTranscription`):
+// (Settings → Instance → Name & version → Calls, instance setting `callTranscription`):
 //
 //   "local"     a Whisper service on the own server – nothing leaves it:
 //               CALLS_WHISPER_URL (the Compose profile `calls` brings
