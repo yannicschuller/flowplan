@@ -108,7 +108,8 @@ import { commentRecipients, commentTextMentions, mayHearComment } from "./commen
 import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
 import { saveSidebarState, sidebarState } from "./sidebar-state";
-import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks, taskBadges } from "./doc-tasks";
+import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "./doc-tasks";
+import { taskBadges } from "./task-badges";
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
