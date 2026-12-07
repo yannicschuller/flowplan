@@ -145,7 +145,8 @@ export const BLOCK_CORE: readonly BlockCore[] = [
     requires: [],
     label: { de: "Meetings planen", en: "Scheduled meetings" },
   },
-  // Guest links into a meeting's call (#953), off until switched on.
+  // Guest links into a meeting's call (#953) or a running call (#974),
+  // off until switched on.
   {
     id: "guestlinks",
     group: "planning",

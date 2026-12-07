@@ -9,6 +9,8 @@
 // join only agreeing (lib/calls/recording.ts). Every request checks the link,
 // the guest's key and that they were let in; the stream's keepalive does it
 // again every 15 s – sent out or link withdrawn, they are out at once.
+// The guests of a running call's own link (#974) take part the same way;
+// their link ends with that call.
 import { z } from "zod";
 import { HttpError } from "../auth";
 import { one, run } from "../db";
@@ -17,10 +19,10 @@ import { registerCallExtras } from "../calls/extras";
 import { callHasRoom, callMode, videoAllowed } from "../calls/limits";
 import { delivered, isDirect, overBudget, signalSchema } from "../calls/signal";
 import { iceConfig } from "../calls/turn";
-import { announceCall, callOf, peerTarget, callViewOf, mediaSchema, runningCall, RECORDING_CONSENT, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
+import { announceCall, callOf, peerTarget, callViewOf, mediaSchema, RECORDING_CONSENT, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
 import { joinNeedsConsent, type RecordingStatus } from "../calls/media-rules";
 import { all } from "../db";
-import { requireGuest, type GuestRow } from "./guests";
+import { hostCall, requireGuest, type GuestRow } from "./guests";
 
 export const GUEST_CALL_TEXTS = {
   notStarted: "Das Meeting hat noch nicht begonnen. Bitte warte, bis jemand den Anruf startet.",
@@ -45,19 +47,21 @@ registerCallExtras({
 
 type Auth = { t: unknown; guest: unknown; key: unknown };
 async function inCall(auth: Auth, callId: string, clientId: string) {
-  const { m, guest } = await requireGuest(auth.t, auth.guest, auth.key);
+  const { host, guest } = await requireGuest(auth.t, auth.guest, auth.key);
   if (guest.state !== "incall" || guest.call_id !== callId || guest.client_id !== clientId) fail(409, "Du bist nicht (mehr) in diesem Anruf.");
   const call = await callOf(callId);
-  if (!call || call.context.kind !== "meeting" || call.context.id !== m.id) fail(404, "Dieser Anruf ist beendet.");
-  return { m, guest, call: call! };
+  // The meeting's call, or the very call of the link (#974) – no other.
+  const belongs = host.kind === "meeting" ? call?.context.kind === "meeting" && call.context.id === host.id : call?.id === host.link?.call_id;
+  if (!call || !belongs) fail(404, "Dieser Anruf ist beendet.");
+  return { host, guest, call: call! };
 }
 
 // Joins the meeting's running call from the tab `clientId`. `consent`:
 // agrees to the recording that is asked for or running (428 without).
 export async function guestJoin(auth: Auth, clientId: string, now = Date.now(), options: { consent?: boolean } = {}) {
-  const { m, guest } = await requireGuest(auth.t, auth.guest, auth.key);
+  const { host, guest } = await requireGuest(auth.t, auth.guest, auth.key);
   if (guest.state === "waiting") fail(403, GUEST_CALL_TEXTS.waiting);
-  const running = await runningCall({ kind: "meeting", id: m.id });
+  const running = await hostCall(host);
   if (!running) fail(409, GUEST_CALL_TEXTS.notStarted);
   const call = (await callOf(running!.id))!;
   const { extraParticipants } = await import("../calls/extras");

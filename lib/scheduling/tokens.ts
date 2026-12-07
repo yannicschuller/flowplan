@@ -15,7 +15,9 @@ import { createHash } from "node:crypto";
 import { signValue, validSignature } from "../secret-box";
 import { clientAddress } from "../client-address";
 
-export const TOKEN_SCOPES = ["respond", "guest"] as const;
+// "call": the guest link of a running call (#974) – `meeting` holds the
+// link's id (call_guest_links), `nonce` its nonce.
+export const TOKEN_SCOPES = ["respond", "guest", "call"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 export type MeetingToken = { scope: TokenScope; meeting: string; attendee: string | null; nonce: string; expires: number };
 

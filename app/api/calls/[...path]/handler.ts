@@ -48,6 +48,12 @@
 //   POST /api/calls/question-vote | question-answer { call, client, question, on }
 //   POST /api/calls/question-remove { call, client, question }
 //
+// A guest link for this call (#974, lib/scheduling/call-guest-link.ts),
+// for its moderators – browser sessions only:
+//   GET  /api/calls/guest-link?call=          { available, url, share, guests }
+//   POST /api/calls/guest-link  { call, mode: on|off, share? }   create / revoke
+//   POST /api/calls/guest-admit { call, guest, allow }   let in or send away
+//
 // The iPhone/Android app (#955, lib/calls/app-tokens.ts):
 //   POST /api/calls/app-token { kind, id }   the page's session asks for a
 //                                            call token to hand to the app
@@ -176,6 +182,11 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
       const context = parseContext({ kind: url.searchParams.get("kind"), id: url.searchParams.get("id") });
       if (app) checkCallTokenScope(app.token, "state", { context });
       return NextResponse.json(await callState(user, context), noStore);
+    }
+    if (path.length === 1 && path[0] === "guest-link") {
+      if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+      const { callGuestLink } = await import("@/lib/scheduling/call-guest-link");
+      return NextResponse.json(await callGuestLink(user, uuid.parse(url.searchParams.get("call"))), noStore);
     }
     if (path.length === 1 && path[0] === "stream") {
       const callId = uuid.parse(url.searchParams.get("call"));
@@ -379,6 +390,18 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "question-answer": {
         const b = callBody.extend({ question: z.string(), on: z.boolean() }).parse(body);
         return NextResponse.json(await media.answerQuestion(user, b.call, b.client, b.question, b.on), noStore);
+      }
+      case "guest-link": {
+        if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+        const { call, ...rest } = z.object({ call: uuid }).passthrough().parse(body);
+        const { setCallGuestLink } = await import("@/lib/scheduling/call-guest-link");
+        return NextResponse.json(await setCallGuestLink(user, call, rest), noStore);
+      }
+      case "guest-admit": {
+        if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+        const b = z.object({ call: uuid, guest: uuid, allow: z.boolean() }).parse(body);
+        const { admitCallGuest } = await import("@/lib/scheduling/call-guest-link");
+        return NextResponse.json(await admitCallGuest(user, b.call, b.guest, b.allow), noStore);
       }
       case "question-remove": {
         const b = callBody.extend({ question: z.string() }).parse(body);
