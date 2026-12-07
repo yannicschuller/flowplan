@@ -180,3 +180,74 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
     await context.close();
   }
 });
+
+// One account on several devices (#956): the second device asks – "Dieses Gerät
+// hinzufügen" keeps both in the call, the person shows once with two
+// devices; "Hierher übertragen" from a third tab moves the call there and
+// the first tab shows it was transferred.
+test("the same account on a second tab adds the device or transfers the call", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  const errors: string[] = [];
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const r = await page.request.post("/api/command", {
+    data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Geräte ${randomUUID().slice(0, 8)}`, kind: "whiteboard" },
+    headers: { origin },
+  });
+  expect(r.ok(), await r.text()).toBe(true);
+  const board = await r.json();
+  restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
+  // The other "devices": browser contexts of their own with the same
+  // session (a context's six connections per host would not carry three
+  // tabs' event streams).
+  const cookies = await page.context().cookies();
+  const device = async () => {
+    const context = await browser.newContext({
+      viewport: page.viewportSize(),
+      permissions: ["microphone", "camera"],
+      storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+    });
+    await context.addCookies(cookies);
+    return context;
+  };
+  const contexts = [await device(), await device()];
+  const second = await contexts[0].newPage();
+  const third = await contexts[1].newPage();
+  for (const p of [page, second, third]) p.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await open(page, board.id);
+    await page.getByRole("button", { name: "Anruf starten" }).click();
+    const panel = page.locator(".side-panel-call");
+    await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+
+    // The second tab asks; added, both stay in – one person, two devices.
+    await open(second, board.id);
+    await second.getByRole("button", { name: "Anruf läuft – beitreten" }).click({ timeout: 15_000 });
+    const secondPanel = second.locator(".side-panel-call");
+    await expect(secondPanel.getByText("Du bist schon auf einem anderen Gerät in diesem Anruf.")).toBeVisible({ timeout: 15_000 });
+    await secondPanel.getByRole("button", { name: "Dieses Gerät hinzufügen" }).click();
+    await expect(secondPanel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+    await expect(secondPanel.locator(".call-tile")).toContainText("2 Geräte");
+    await expect(panel.locator(".call-tile")).toHaveCount(1);
+    await expect(panel.locator(".call-tile")).toContainText("2 Geräte", { timeout: 15_000 });
+    // The added device starts muted, with the others' sound off.
+    await expect(secondPanel.getByRole("button", { name: "Mikrofon an" })).toBeVisible();
+    await expect(secondPanel.getByRole("button", { name: "Ton auf diesem Gerät an" })).toBeVisible();
+
+    // A third tab takes the call over: the first one shows it moved.
+    await open(third, board.id);
+    await third.getByRole("button", { name: "Anruf läuft – beitreten" }).click({ timeout: 15_000 });
+    const thirdPanel = third.locator(".side-panel-call");
+    await thirdPanel.getByRole("button", { name: "Hierher übertragen" }).click({ timeout: 15_000 });
+    await expect(panel.getByText("Auf ein anderes Gerät übertragen.")).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Hierher zurückholen" })).toBeVisible();
+    await expect(thirdPanel.locator(".call-tile")).toContainText("2 Geräte", { timeout: 15_000 });
+
+    // Leaving on the main device ends the added one too.
+    await thirdPanel.getByRole("button", { name: "Auflegen" }).click();
+    await expect(secondPanel.getByText("Der Anruf ist für dich beendet.")).toBeVisible({ timeout: 15_000 });
+    expect(errors).toEqual([]);
+  } finally {
+    for (const context of contexts) await context.close();
+  }
+});
