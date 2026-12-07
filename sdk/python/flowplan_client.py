@@ -1437,12 +1437,12 @@ CommandProfileSettingsLevelResult = TypedDict("CommandProfileSettingsLevelResult
     "settingsLevel": Required[dict[str, Any]],
 }, total=False)
 
-# Features the caller switches off for a calmer interface. For the caller, on all devices: `hidden` lists the features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except `comments`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's `modules` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and `off` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools. Instead of the whole `hidden` list, `hide` and `show` change only the features they name, merged into the list as stored now (without an own choice: the instance's default) – a change made meanwhile on another device is kept.
+# Features the caller switches off for a calmer interface. For the caller, on all devices: `hidden` lists the features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except `comments`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's `modules` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and `off` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools. Instead of the whole `hidden` list, `hide` and `show` change only the features they name, merged into the list as stored now (without an own choice: the instance's default) – a change made meanwhile on another device is kept.
 CommandProfileModules = TypedDict("CommandProfileModules", {
     "action": Required[Literal["profile.modules"]],
-    "hidden": Optional[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls"]]],
-    "hide": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls"]],
-    "show": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls"]],
+    "hidden": Optional[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks"]]],
+    "hide": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks"]],
+    "show": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks"]],
 }, total=False)
 
 CommandProfileModulesResult = TypedDict("CommandProfileModulesResult", {
@@ -1460,17 +1460,17 @@ CommandFeaturesCountsResult = TypedDict("CommandFeaturesCountsResult", {
     "counts": Required[dict[str, int]],
 }, total=False)
 
-# Features switched off for a workspace (owners). The features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's `modules.workspaceOff` (only when there are any) carries the list and `workspaceOffBy` who changed it last. Instead of the whole `off` list, `turnOff` and `turnOn` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept. Chat is off in a workspace until its owners switch it on: only `turnOn: ["chat"]` does (a whole `off` list without it keeps its state).
+# Features switched off for a workspace (owners). The features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's `modules.workspaceOff` (only when there are any) carries the list and `workspaceOffBy` who changed it last. Instead of the whole `off` list, `turnOff` and `turnOn` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept. Chat is off in a workspace until its owners switch it on: only `turnOn: ["chat"]` does (a whole `off` list without it keeps its state).
 CommandWorkspaceModules = TypedDict("CommandWorkspaceModules", {
     "action": Required[Literal["workspace.modules"]],
     "workspaceId": Required[str],
-    "off": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls"]],
-    "turnOff": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls"]],
-    "turnOn": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls"]],
+    "off": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks"]],
+    "turnOff": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks"]],
+    "turnOn": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks"]],
 }, total=False)
 
 CommandWorkspaceModulesResult = TypedDict("CommandWorkspaceModulesResult", {
-    "workspaceOff": Required[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls"]]],
+    "workspaceOff": Required[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks"]]],
     "workspaceOffBy": Required[Optional[str]],
 }, total=False)
 
@@ -3142,8 +3142,152 @@ CommandChatReceiptsResult = TypedDict("CommandChatReceiptsResult", {
     "receipts": Required[bool],
 }, total=False)
 
+# Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). Returns the meeting as `GET /api/scheduling/meeting` shows it.
+CommandSchedulingCreate = TypedDict("CommandSchedulingCreate", {
+    "action": Required[Literal["scheduling.create"]],
+    "workspaceId": Required[str],
+    "spaceId": Optional[str],
+    "title": Required[str],
+    "agenda": str,
+    "start": Required[str],
+    "timeZone": Required[str],
+    "duration": Required[int],
+    "rule": Optional[dict[str, Any]],
+    "members": list[str],
+    "emails": list[dict[str, Any]],
+    "remindMin": int,
+    "poll": list[str],
+    "calendar": dict[str, Any],
+    "guestLink": bool,
+}, total=False)
+
+CommandSchedulingCreateResult = TypedDict("CommandSchedulingCreateResult", {
+    "id": Required[str],
+}, total=False)
+
+# Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working.
+CommandSchedulingUpdate = TypedDict("CommandSchedulingUpdate", {
+    "action": Required[Literal["scheduling.update"]],
+    "meetingId": Required[str],
+    "title": str,
+    "agenda": str,
+    "start": str,
+    "timeZone": str,
+    "duration": int,
+    "rule": Any,
+    "members": list[str],
+    "emails": list[dict[str, Any]],
+    "remindMin": int,
+}, total=False)
+
+CommandSchedulingUpdateResult = TypedDict("CommandSchedulingUpdateResult", {
+    "id": Required[str],
+}, total=False)
+
+# Cancel a meeting or one occurrence. Moderators. Without `occurrence`: everyone gets a cancellation (`METHOD:CANCEL`), the meeting is deleted with its invited addresses, the record of a calendar view goes to its trash; minutes pages stay. With `occurrence` (its start, epoch ms) of a series: only that one is skipped (`EXDATE`) and announced with its `RECURRENCE-ID`.
+CommandSchedulingCancel = TypedDict("CommandSchedulingCancel", {
+    "action": Required[Literal["scheduling.cancel"]],
+    "meetingId": Required[str],
+    "occurrence": int,
+}, total=False)
+
+CommandSchedulingCancelResult = TypedDict("CommandSchedulingCancelResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Answer a meeting invitation. Members invited answer `accepted`, `tentative` or `declined` (addresses answer through their link, `POST /api/meet/respond`). Who accepted (or tentatively) shows as “im Meeting” while it runs.
+CommandSchedulingRespond = TypedDict("CommandSchedulingRespond", {
+    "action": Required[Literal["scheduling.respond"]],
+    "meetingId": Required[str],
+    "response": Required[Literal["accepted", "declined", "tentative"]],
+}, total=False)
+
+CommandSchedulingRespondResult = TypedDict("CommandSchedulingRespondResult", {
+    "id": Required[str],
+}, total=False)
+
+# Vote on the proposed times. Members invited to a meeting whose time is being voted on: `votes` maps slot ids to `yes`, `maybe` or `no`.
+CommandSchedulingVote = TypedDict("CommandSchedulingVote", {
+    "action": Required[Literal["scheduling.vote"]],
+    "meetingId": Required[str],
+    "votes": Required[dict[str, Literal["yes", "maybe", "no"]]],
+}, total=False)
+
+CommandSchedulingVoteResult = TypedDict("CommandSchedulingVoteResult", {
+    "id": Required[str],
+}, total=False)
+
+# Pick the time of a poll. Moderators: the meeting gets this slot's time, the votes go and the invitations with their calendar files are sent.
+CommandSchedulingDecide = TypedDict("CommandSchedulingDecide", {
+    "action": Required[Literal["scheduling.decide"]],
+    "meetingId": Required[str],
+    "slotId": Required[str],
+}, total=False)
+
+CommandSchedulingDecideResult = TypedDict("CommandSchedulingDecideResult", {
+    "id": Required[str],
+}, total=False)
+
+# The minutes page of an occurrence. The page of a single meeting, or of a series' occurrence (`occurrence`: its start, epoch ms; default the next) – made from the template under the series page when it does not exist yet. `pageId` null: the meeting has no space for pages, or no occurrence starts then.
+CommandSchedulingMinutes = TypedDict("CommandSchedulingMinutes", {
+    "action": Required[Literal["scheduling.minutes"]],
+    "meetingId": Required[str],
+    "occurrence": int,
+}, total=False)
+
+CommandSchedulingMinutesResult = TypedDict("CommandSchedulingMinutesResult", {
+    "pageId": Required[Optional[str]],
+}, total=False)
+
+# Take over action items as records. The open tasks of one of the meeting's minutes pages become records of a database you may add to (`databaseId`), each task once; the records link back to the meeting.
+CommandSchedulingActions = TypedDict("CommandSchedulingActions", {
+    "action": Required[Literal["scheduling.actions"]],
+    "meetingId": Required[str],
+    "pageId": Required[str],
+    "databaseId": Required[str],
+}, total=False)
+
+CommandSchedulingActionsResult = TypedDict("CommandSchedulingActionsResult", {
+    "created": Required[list[dict[str, Any]]],
+}, total=False)
+
+# A meeting's guest link. Moderators, while guest links are on for the workspace (403 otherwise). `on`: a link (kept when there is one), `new`: a new one – every earlier link stops working and waiting guests go, `off`: none. `share`: the token of a share link of the workspace whose page guests may see beside the call (null: none). Guests come into a waiting room and join only the meeting's call (audio, video, screen) once let in; never the chat, nothing else of the workspace.
+CommandSchedulingGuestLink = TypedDict("CommandSchedulingGuestLink", {
+    "action": Required[Literal["scheduling.guestLink"]],
+    "meetingId": Required[str],
+    "mode": Required[Literal["on", "new", "off"]],
+    "share": Optional[str],
+}, total=False)
+
+CommandSchedulingGuestLinkResult = TypedDict("CommandSchedulingGuestLinkResult", {
+    "url": Required[Optional[str]],
+    "share": Required[Optional[str]],
+}, total=False)
+
+# Admit or send away a guest. Moderators: `allow` lets a guest from the waiting room in; false refuses them or takes them out of the call at once.
+CommandSchedulingGuest = TypedDict("CommandSchedulingGuest", {
+    "action": Required[Literal["scheduling.guest"]],
+    "meetingId": Required[str],
+    "guestId": Required[str],
+    "allow": Required[bool],
+}, total=False)
+
+CommandSchedulingGuestResult = TypedDict("CommandSchedulingGuestResult", {
+    "guests": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Show your busy times in finding a time. `off`: nobody sees when you are busy (not even that you are free) – `GET /api/scheduling/freebusy` says `shared: false` for you. On by default; only busy blocks are ever shown, never titles.
+CommandSchedulingFreebusy = TypedDict("CommandSchedulingFreebusy", {
+    "action": Required[Literal["scheduling.freebusy"]],
+    "off": Required[bool],
+}, total=False)
+
+CommandSchedulingFreebusyResult = TypedDict("CommandSchedulingFreebusyResult", {
+    "off": Required[bool],
+}, total=False)
+
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -3172,6 +3316,30 @@ ChatThreadQuery = TypedDict("ChatThreadQuery", {
 
 ChatScheduledQuery = TypedDict("ChatScheduledQuery", {
     "channel": Required[str],  # Conversation ID
+}, total=False)
+
+SchedulingMeetingsQuery = TypedDict("SchedulingMeetingsQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "from": Required[int],  # Start of the span (epoch ms)
+    "to": Required[int],  # End of the span (epoch ms)
+}, total=False)
+
+SchedulingMeetingQuery = TypedDict("SchedulingMeetingQuery", {
+    "id": Required[str],  # Meeting ID
+}, total=False)
+
+SchedulingFreeBusyQuery = TypedDict("SchedulingFreeBusyQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "users": Required[str],  # Member ids, comma-separated
+    "from": Required[int],  # Start (epoch ms)
+    "to": Required[int],  # End (epoch ms)
+    "duration": int,  # Length of a free slot in minutes
+    "zone": str,  # IANA time zone of the working hours
+    "except": str,  # A meeting whose own times are not busy
+}, total=False)
+
+SchedulingStatusQuery = TypedDict("SchedulingStatusQuery", {
+    "user": Required[str],  # User ID
 }, total=False)
 
 ChatSearchQuery = TypedDict("ChatSearchQuery", {
@@ -4001,6 +4169,22 @@ class FlowplanClient:
     def chat_scheduled(self, query: "ChatScheduledQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Your chat messages sent later — Your messages waiting in a conversation (`chat.schedule`), the next first. Answered with `Cache-Control: no-store`. (GET /api/chat/scheduled)"""
         return self._json("GET", "/api/chat/scheduled", query=dict(query) if query else None, headers=headers)
+
+    def scheduling_meetings(self, query: "SchedulingMeetingsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Scheduled meetings of a workspace — The meetings you organise, are invited to or moderate, one item per occurrence in [`from`, `to`) (epoch ms, at most 400 days), and polls still running. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meetings)"""
+        return self._json("GET", "/api/scheduling/meetings", query=dict(query) if query else None, headers=headers)
+
+    def scheduling_meeting(self, query: "SchedulingMeetingQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """One scheduled meeting — Time, zone, series rule, agenda, who is invited with their answers (addresses only for moderators), your answer and rights, the minutes page, the next occurrence and whether it runs; for moderators the guest link and the waiting room. 404 when you may not see it. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meeting)"""
+        return self._json("GET", "/api/scheduling/meeting", query=dict(query) if query else None, headers=headers)
+
+    def scheduling_free_busy(self, query: "SchedulingFreeBusyQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """When members are busy — Busy blocks (start and end, epoch ms) of up to 30 members over at most 62 days – from their meetings, their connected calendars and calendar records that name them – never titles or sources. Someone who switched it off shows `shared: false` without blocks. With `duration` (minutes) and `zone`: free `slots` for everyone on weekdays, 8–18 h. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/freebusy)"""
+        return self._json("GET", "/api/scheduling/freebusy", query=dict(query) if query else None, headers=headers)
+
+    def scheduling_status(self, query: "SchedulingStatusQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Whether someone is in a meeting — `status: "meeting"` while a meeting runs that the member organises or accepted, with `until` – never which meeting. Only about people you share a workspace with as a full member. Answered with `Cache-Control: no-store`. (GET /api/scheduling/status)"""
+        return self._json("GET", "/api/scheduling/status", query=dict(query) if query else None, headers=headers)
 
     def chat_search(self, query: "ChatSearchQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Search chat messages — Messages containing all words of `q`, newest first, in the conversations you may read – never of end-to-end encrypted spaces. Answered with `Cache-Control: no-store`. (GET /api/chat/search)"""

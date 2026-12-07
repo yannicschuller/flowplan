@@ -91,7 +91,7 @@ export const TEXTS = {
 export const meetingRow = async (id: string) => await one<MeetingRow>("SELECT * FROM sched_meetings WHERE id=?", id);
 export const ruleOf = (m: Pick<MeetingRow, "rrule">) => parseRule(m.rrule);
 export const timeOf = (m: MeetingRow): MeetingTime => ({ start_local: m.start_local, time_zone: m.time_zone, duration_min: m.duration_min, rrule: ruleOf(m) });
-export const attendeesOf = async (meetingId: string) => await all<AttendeeRow>("SELECT * FROM sched_attendees WHERE meeting_id=? ORDER BY created_at,id", meetingId);
+export const attendeesOf = async (meetingId: string) => await all<AttendeeRow>("SELECT * FROM sched_attendees WHERE meeting_id=? ORDER BY CASE WHEN user_id IS NULL THEN 1 ELSE 0 END,created_at,name,id", meetingId);
 
 // A full member of the workspace (not a workspace guest): their role.
 export async function fullMember(user: Identity, workspaceId: string) {

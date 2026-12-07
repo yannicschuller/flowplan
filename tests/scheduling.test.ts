@@ -377,6 +377,24 @@ test("cancel: CANCEL to everyone, the meeting and its addresses gone; minutes pa
   void otherWid;
 });
 
+test("MCP: list and plan meetings with the token owner's rights", async () => {
+  const { handleMcpMessage } = await import("../lib/mcp");
+  const mcp = async (who: Identity, name: string, args: Record<string, unknown>) =>
+    JSON.stringify(await handleMcpMessage(who, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }));
+  const writer = { ...anna, apiScope: "write" } as Identity;
+  const reader = { ...ben, apiScope: "read" } as Identity;
+  const created = await mcp(writer, "create_scheduled_meeting", { workspaceId: wid, title: "From MCP", start: future(4, "15:00"), timeZone: zone, duration: 45, members: [ben.id] });
+  assert.match(created, /From MCP/);
+  assert.match(await mcp(reader, "list_scheduled_meetings", { workspaceId: wid, days: 10 }), /From MCP/);
+  assert.ok(!(await mcp({ ...cleo, apiScope: "read" } as Identity, "list_scheduled_meetings", { workspaceId: wid })).includes("From MCP"));
+  assert.match(await mcp(reader, "create_scheduled_meeting", { workspaceId: wid, title: "No", start: future(4), timeZone: zone, duration: 30 }), /isError/);
+  // Switched off for the workspace: nothing new; what exists stays readable.
+  await act(anna, { action: "workspace.modules", workspaceId: wid, turnOff: ["scheduling"] });
+  assert.match(await mcp(writer, "create_scheduled_meeting", { workspaceId: wid, title: "Off", start: future(4), timeZone: zone, duration: 30 }), /isError/);
+  assert.match(await mcp(reader, "list_scheduled_meetings", { workspaceId: wid, days: 10 }), /From MCP/);
+  await act(anna, { action: "workspace.modules", workspaceId: wid, turnOn: ["scheduling"] });
+});
+
 test("schema 173 and the PostgreSQL schema know the tables", async () => {
   const { SCHEMA_VERSION } = await import("../lib/db");
   assert.equal(SCHEMA_VERSION, 173);
