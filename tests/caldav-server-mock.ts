@@ -41,6 +41,12 @@ export type MockOptions = {
   weakEtags?: boolean;
   // Refuse every write to an event (412), with or without If-Match (#968).
   refuseWrites?: boolean;
+  // The ETag header of a PUT's answer, from the etag stored (a server that
+  // names the etag of what it received, not of what it stored, #977).
+  putEtag?: (etag: string) => string;
+  // Called before a PUT or DELETE of an event is handled: a change "in the
+  // calendar app" between Flowplan's sync and its write.
+  beforeWrite?: (method: string, calendar: string, file: string) => void;
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -210,7 +216,7 @@ export class CalDavMock {
         .join("");
       return send(207, multistatus(out));
     }
-    const existing = cal.events.get(file);
+    let existing = cal.events.get(file);
     const ifMatch = req.headers["if-match"] as string | undefined;
     if (req.method === "GET") {
       if (!existing) return send(404);
@@ -220,12 +226,16 @@ export class CalDavMock {
     }
     if (req.method === "PROPFIND") return existing ? send(207, multistatus(ok(path, `<D:getetag>${esc(existing.etag)}</D:getetag>`))) : send(404);
     if (!cal.writable) return send(403);
+    if (req.method === "PUT" || req.method === "DELETE") {
+      this.options.beforeWrite?.(req.method, id, file);
+      existing = cal.events.get(file);
+    }
     if (req.method === "PUT") {
       if (req.headers["if-none-match"] === "*" && existing) return send(412);
       if (this.options.refuseWrites) return send(412);
       if (ifMatch && (!existing || ifMatch !== existing.etag || this.options.refuseIfMatch)) return send(412);
       const etag = this.putEvent(id, file, this.options.rewriteOnPut ? this.options.rewriteOnPut(body) : body);
-      return send(existing ? 204 : 201, "", this.options.omitEtagOnPut ? {} : { etag });
+      return send(existing ? 204 : 201, "", this.options.omitEtagOnPut ? {} : { etag: this.options.putEtag ? this.options.putEtag(etag) : etag });
     }
     if (req.method === "DELETE") {
       if (!existing) return send(404);

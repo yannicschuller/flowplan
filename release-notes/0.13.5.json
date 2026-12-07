@@ -43,6 +43,13 @@
       ]
     },
     {
+      "de": "CalDAV-Sync: Entfernst du bei einem Eintrag die Daten, verschwindet sein Termin jetzt auch dann aus dem Kalender, wenn der Server Termine auf seine eigene Art speichert oder der Termin vorher im Kalender geändert wurde. Bisher blieb er manchmal stehen, z. B. als ganztägiger Termin.",
+      "en": "CalDAV sync: when you remove a record's dates, its event now also leaves the calendar when the server stores events its own way or the event was changed in the calendar before. It sometimes stayed, e.g. as an all-day event.",
+      "issues": [
+        977
+      ]
+    },
+    {
       "de": "Meine Aufgaben: Die Zahl in der Seitenleiste zählt jetzt dasselbe wie Meine Aufgaben mit „Fällig: Heute“ – heute fällige und überfällige offene Aufgaben aus Dokumenten und auch Einträge aus Datenbanken, in denen du als Person eingetragen bist. Bisher fehlten die Einträge.",
       "en": "My tasks: the number in the sidebar now counts the same as My tasks with “Due: Today” – open tasks due today or overdue from documents, and records from databases you are assigned to as well. The records used to be missing.",
       "issues": [
