@@ -11,7 +11,7 @@ import { join } from "node:path";
 import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-extras-"));
-const { all, id, one, run, SCHEMA_VERSION } = await import("../lib/db");
+const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const api = await import("../lib/api");
 const chat = await import("../lib/chat");
@@ -47,10 +47,9 @@ const send = async (as: Identity, channelId: string, text: string) =>
 test("schema 171: the chat's extras", async () => {
   assert.equal(SCHEMA_VERSION, 171);
   for (const table of ["chat_scheduled", "chat_reminders"]) assert.ok(await one(`SELECT 1 FROM ${table} WHERE 1=0 UNION SELECT 1`), table);
-  const columns = async (table: string) => (await all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name);
-  assert.ok((await columns("chat_channels")).includes("name_cipher"));
-  assert.ok((await columns("chat_messages")).includes("pinned_at"));
-  assert.ok((await columns("users")).includes("chat_receipts"));
+  assert.ok((await tableColumns("chat_channels")).includes("name_cipher"));
+  assert.ok((await tableColumns("chat_messages")).includes("pinned_at"));
+  assert.ok((await tableColumns("users")).includes("chat_receipts"));
 });
 
 test("pins: who may post pins, the list comes with the messages", async () => {
@@ -138,4 +137,41 @@ test("administrators: chat on in new workspaces, or now in all of them", async (
   const result = (await act(admin, { action: "admin.chatOnAll" })) as unknown as { changed: number };
   assert.ok(result.changed >= 1);
   assert.equal((await chat.listChannels(olga, before)).enabled, true);
+});
+
+test("account merge and deletion take pins, messages sent later and reminders along", async () => {
+  const admin = { ...(await account("Admin2")), isAdmin: true } as Identity;
+  const { mergeAccounts } = await import("../lib/account-merge");
+  const { deleteAccount } = await import("../lib/account-deletion");
+  const { transaction } = await import("../lib/db");
+  const g = await general(ed);
+  const now = Date.now();
+  // Ed's twin pins, plans a message and asks to be reminded; the merge
+  // gives all three to Ed.
+  const twin = await account("Ed Zwei");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, twin.id, "editor");
+  const pinned = await send(olga, g.id, "Angepinnt");
+  await act(twin, { action: "chat.pin", messageId: pinned.id });
+  const planned = await act(twin, { action: "chat.schedule", channelId: g.id, text: "Später", sendAt: now + 600_000 });
+  await act(twin, { action: "chat.remind", messageId: pinned.id, at: now + 600_000 });
+  await mergeAccounts(admin, twin.id, ed.id);
+  assert.equal((await one<{ pinned_by: string }>("SELECT pinned_by FROM chat_messages WHERE id=?", pinned.id))!.pinned_by, ed.id);
+  assert.equal((await one<{ user_id: string }>("SELECT user_id FROM chat_scheduled WHERE id=?", planned.id))!.user_id, ed.id);
+  assert.equal((await all("SELECT 1 FROM chat_reminders WHERE user_id=? AND message_id=?", ed.id, pinned.id)).length, 1);
+  await act(ed, { action: "chat.schedule.cancel", id: planned.id });
+  await run("DELETE FROM chat_reminders WHERE user_id=?", ed.id);
+  // Deletion: nothing goes out or reminds as the deleted account, and the
+  // pin stays without who set it.
+  const leaving = await account("Lea");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, leaving.id, "editor");
+  const other = await send(olga, g.id, "Noch einer");
+  await act(leaving, { action: "chat.pin", messageId: other.id });
+  await act(leaving, { action: "chat.schedule", channelId: g.id, text: "Nie", sendAt: now + 600_000 });
+  await act(leaving, { action: "chat.remind", messageId: other.id, at: now + 600_000 });
+  await run("UPDATE users SET disabled=1 WHERE id=?", leaving.id);
+  await transaction(async () => await deleteAccount(admin, leaving.id));
+  for (const table of ["chat_scheduled", "chat_reminders"]) assert.equal(await one(`SELECT 1 FROM ${table} WHERE user_id=?`, leaving.id), undefined, table);
+  const kept = await one<{ pinned_at: number | null; pinned_by: string | null }>("SELECT pinned_at,pinned_by FROM chat_messages WHERE id=?", other.id);
+  assert.ok(kept!.pinned_at);
+  assert.equal(kept!.pinned_by, null);
 });

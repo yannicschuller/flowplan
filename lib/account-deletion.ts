@@ -118,6 +118,12 @@ const PERSONAL = [
   "chat_reactions",
   "chat_reads",
   "chat_members",
+  // Messages to send later and reminders (schema 171, lib/chat-extras.ts):
+  // nothing goes out or reminds as a deleted account (also a shell), and
+  // a call the person is still in (#952) is left.
+  "chat_scheduled",
+  "chat_reminders",
+  "call_members",
   // Directory links: SCIM provisioning and LDAP sign-in.
   "scim_users",
   "scim_group_members",
@@ -366,6 +372,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   await run("UPDATE share_links SET created_by=NULL WHERE created_by=?", userId);
   await run("UPDATE record_shares SET created_by=NULL WHERE created_by=?", userId);
   await run("UPDATE invite_links SET created_by=NULL WHERE created_by=?", userId);
+  // Pinned chat messages stay pinned, without who pinned them (#951).
+  await run("UPDATE chat_messages SET pinned_by=NULL WHERE pinned_by=?", userId);
   // Tracked time stays with the records (reports, billing); a timer still
   // running stops now (after the devices went: no push to them).
   await stopRunning(userId);

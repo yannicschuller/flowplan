@@ -197,6 +197,12 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "chat_reactions.user_id": "move",
   "chat_reads.user_id": "move",
   "chat_links.created_by": "move",
+  // The chat's extras (schema 171, lib/chat-extras.ts): who pinned a
+  // message, messages to send later (they go out as the target, with its
+  // rights of then) and "Später erinnern" reminders move too.
+  "chat_messages.pinned_by": "move",
+  "chat_scheduled.user_id": "move",
+  "chat_reminders.user_id": "move",
   "notifications.user_id": "move",
   // Who caused a notification: the merged account from now on.
   "notifications.actor_id": "move",
