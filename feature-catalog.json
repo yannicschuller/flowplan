@@ -1142,6 +1142,121 @@
       }
     },
     {
+      "id": "scheduling",
+      "group": "planning",
+      "fixed": false,
+      "icon": "CalendarCheck",
+      "requires": [],
+      "label": {
+        "de": "Meetings planen",
+        "en": "Scheduled meetings",
+        "fr": "Réunions planifiées",
+        "pl": "Zaplanowane spotkania",
+        "pt": "Reuniões agendadas",
+        "zh": "已安排的会议",
+        "ru": "Запланированные встречи"
+      },
+      "description": {
+        "de": "Termine mit Einladung, Agenda, Protokollseite und Beitrittslink – auch als Serie.",
+        "en": "Meetings with invitation, agenda, minutes page and join link – also as a series.",
+        "fr": "Des réunions avec invitation, ordre du jour, page de compte rendu et lien de participation – aussi en série.",
+        "pl": "Spotkania z zaproszeniem, porządkiem obrad, stroną protokołu i linkiem do dołączenia – także w serii.",
+        "pt": "Reuniões com convite, agenda, página de ata e ligação de acesso – também em série.",
+        "zh": "带邀请、议程、纪要页面和加入链接的会议——也可以是系列会议。",
+        "ru": "Встречи с приглашением, повесткой, страницей протокола и ссылкой для входа – в том числе серией."
+      },
+      "content": {
+        "one": {
+          "de": "Meeting",
+          "en": "meeting",
+          "fr": "réunion",
+          "pl": "spotkanie",
+          "pt": "reunião",
+          "zh": "个会议",
+          "ru": "встреча"
+        },
+        "other": {
+          "de": "Meetings",
+          "en": "meetings",
+          "fr": "réunions",
+          "pl": "spotkań",
+          "pt": "reuniões",
+          "zh": "个会议",
+          "ru": "встреч"
+        }
+      },
+      "optIn": true,
+      "media": {
+        "still": "/features/en/scheduling.webp",
+        "video": "/features/en/scheduling.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/scheduling.webp",
+            "video": "/features/de/scheduling.webm",
+            "stillDark": "/features/de/scheduling-dark.webp",
+            "videoDark": "/features/de/scheduling-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/scheduling.webp",
+            "video": "/features/en/scheduling.webm",
+            "stillDark": "/features/en/scheduling-dark.webp",
+            "videoDark": "/features/en/scheduling-dark.webm"
+          }
+        }
+      }
+    },
+    {
+      "id": "guestlinks",
+      "group": "planning",
+      "fixed": false,
+      "icon": "UserCirclePlus",
+      "requires": [
+        "scheduling",
+        "calls"
+      ],
+      "label": {
+        "de": "Gastlinks",
+        "en": "Guest links",
+        "fr": "Liens d’invité",
+        "pl": "Linki gościnne",
+        "pt": "Ligações de convidado",
+        "zh": "访客链接",
+        "ru": "Гостевые ссылки"
+      },
+      "description": {
+        "de": "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings.",
+        "en": "People without an account join a meeting's call through a link and a waiting room.",
+        "fr": "Des personnes sans compte rejoignent l’appel d’une réunion via un lien et une salle d’attente.",
+        "pl": "Osoby bez konta dołączają do połączenia spotkania przez link i poczekalnię.",
+        "pt": "Pessoas sem conta entram na chamada de uma reunião através de uma ligação e de uma sala de espera.",
+        "zh": "没有帐户的人可以通过链接和等候室加入会议通话。",
+        "ru": "Люди без учётной записи присоединяются к звонку встречи по ссылке через зал ожидания."
+      },
+      "optIn": true,
+      "media": {
+        "still": "/features/en/guestlinks.webp",
+        "video": "/features/en/guestlinks.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/guestlinks.webp",
+            "video": "/features/de/guestlinks.webm",
+            "stillDark": "/features/de/guestlinks-dark.webp",
+            "videoDark": "/features/de/guestlinks-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/guestlinks.webp",
+            "video": "/features/en/guestlinks.webm",
+            "stillDark": "/features/en/guestlinks-dark.webp",
+            "videoDark": "/features/en/guestlinks-dark.webm"
+          }
+        }
+      }
+    },
+    {
       "id": "flashcards",
       "group": "learning",
       "fixed": false,
@@ -1935,7 +2050,9 @@
         "comments",
         "meetings",
         "chat",
-        "calls"
+        "calls",
+        "scheduling",
+        "guestlinks"
       ]
     },
     {
@@ -1943,7 +2060,8 @@
       "answer": "small",
       "on": [
         "comments",
-        "meetings"
+        "meetings",
+        "scheduling"
       ]
     },
     {
@@ -1955,7 +2073,9 @@
         "views",
         "calendar",
         "chat",
-        "calls"
+        "calls",
+        "scheduling",
+        "guestlinks"
       ]
     },
     {
