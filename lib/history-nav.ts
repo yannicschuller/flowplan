@@ -7,7 +7,8 @@
 // What is a step: every place with an address of its own – a page (a
 // database, a journal day, a whiteboard), a record opened from a database
 // (it has its link, #page=…&row=…), a screen (start page, inbox, my tasks,
-// tags, a collection, a library or a book of it, graph, media, trash) and a
+// tags, a collection, a library or a book of it, graph, media, trash, the
+// chat and a conversation, the meetings and a meeting) and a
 // section of the settings or the administration. Not a step: dialogs, menus, the search, hover cards,
 // the split view (?split= is replaced) and what only passes through the
 // address (#search, #new, block links – replaced at once). Closing a record
@@ -55,6 +56,15 @@ export function stepOf(fragment: string): string | null {
   if ((base === "tags" || base === "collection" || base === "space") && id && UUID.test(id) && !rest.length) return `${base}/${id.toLowerCase()}`;
   // A library, a book's and a chapter's overview (#329, lib/library.ts).
   if (base === "library" && id && UUID.test(id) && rest.length <= 2 && rest.every((r) => UUID.test(r))) return [base, id, ...rest].join("/").toLowerCase();
+  // The chat (#951, lib/chat-client.ts chatHash): the overview and a
+  // conversation – a message's link (#chat/<conversation>/<message>) is a
+  // part of its conversation, like a block of a page.
+  if (base === "chat" && !id) return "chat";
+  if (base === "chat" && UUID.test(id) && rest.length <= 1 && rest.every((r) => UUID.test(r))) return `chat/${id.toLowerCase()}`;
+  // Meetings (#953, components/scheduling/meeting-format.ts meetingHash):
+  // the list and a meeting (#meeting/<id>, also written #meetings/<id>).
+  if ((base === "meetings" || base === "meeting") && !id) return "meetings";
+  if ((base === "meetings" || base === "meeting") && UUID.test(id) && !rest.length) return `meeting/${id.toLowerCase()}`;
   return null;
 }
 

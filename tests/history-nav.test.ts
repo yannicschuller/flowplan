@@ -32,7 +32,15 @@ test("places: pages with their record, screens, settings sections – not quick 
   assert.equal(stepOf(`collection/${B}`), `collection/${B}`);
   assert.equal(stepOf(`tags/${B}`), `tags/${B}`);
   for (const screen of ["inbox", "tasks", "tags", "graph", "media", "trash"]) assert.equal(stepOf(screen), screen);
-  for (const none of ["search", "new", "capture", "page=nope", `workspace=${A}`, "main-content"]) assert.equal(stepOf(none), null, none);
+  // The chat and the meetings are places too: a reload or a link opening
+  // one of them keeps it in the tabs instead of going to the start page.
+  assert.equal(stepOf("#chat"), "chat");
+  assert.equal(stepOf(`#chat/${B}`), `chat/${B}`);
+  assert.equal(stepOf(`chat/${B}/${C}`), `chat/${B}`);
+  assert.equal(stepOf("meetings"), "meetings");
+  assert.equal(stepOf(`#meeting/${B}`), `meeting/${B}`);
+  assert.equal(stepOf(`meetings/${B}`), `meeting/${B}`);
+  for (const none of ["search", "new", "capture", "page=nope", `workspace=${A}`, "main-content", "chat/nope", `meeting/${B}/${C}`]) assert.equal(stepOf(none), null, none);
 });
 
 test("the places before and after, the nearest first", () => {

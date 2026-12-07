@@ -2949,6 +2949,8 @@ export default function WorkspaceApp({
       return { title: name || kept?.title || t("Sammlung", "Collection"), icon: <FolderSimple size={16} />, remember: name ? { title: name } : undefined };
     }
     if (base === "tags" && id) return { title: kept?.title || t("Tag", "Tag"), detail: t("Tags", "Tags"), icon: <TagIcon size={16} /> };
+    if (base === "meetings" || base === "meeting")
+      return { title: kept?.title || t("Meetings", "Meetings"), detail: id ? t("Meetings", "Meetings") : undefined, icon: <CalendarCheck size={16} /> };
     if (base === "chat") {
       const conversation = id ? knownChat(id) : undefined;
       const name = conversation ? conversationTitle(conversation, boot.user.id, { general: t("Allgemein", "General"), self: t("Nur du", "Just you") }) : "";
