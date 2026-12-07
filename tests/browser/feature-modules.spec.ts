@@ -176,7 +176,10 @@ test("the administration's default reaches new accounts, and can be applied to e
     await freshPage.goto(`${origin}/`);
     await expect(freshPage.getByRole("button", { name: /Neue Seite/ }).first()).toBeVisible({ timeout: 30_000 });
     const freshBoot = await (await freshPage.request.get(`${origin}/api/bootstrap`)).json();
-    expect(freshBoot.modules).toEqual({ hidden: ["whiteboards", "ai"], own: false, standard: ["whiteboards", "ai"] });
+    // The new workspace has chat and calls off until its owners switch them
+    // on (OPT_IN_MODULES), by nobody.
+    const fromDefault = { hidden: ["whiteboards", "ai"], own: false, standard: ["whiteboards", "ai"], workspaceOff: ["chat", "calls"], workspaceOffBy: null };
+    expect(freshBoot.modules).toEqual(fromDefault);
     await freshPage.goto(`${origin}/`);
     const dialog = await openNewPage(freshPage, false);
     await expect(dialog.getByRole("radio", { name: "Dokument" })).toBeVisible();
@@ -192,7 +195,7 @@ test("the administration's default reaches new accounts, and can be applied to e
     await card.getByRole("button", { name: "Allen zuweisen" }).click();
     await adminPage.getByRole("alertdialog").getByRole("button", { name: "Zuweisen" }).click();
     await expect(card.getByText(/Zugewiesen/)).toBeVisible();
-    expect((await (await freshPage.request.get(`${origin}/api/bootstrap`)).json()).modules).toEqual({ hidden: ["whiteboards", "ai"], own: false, standard: ["whiteboards", "ai"] });
+    expect((await (await freshPage.request.get(`${origin}/api/bootstrap`)).json()).modules).toEqual(fromDefault);
     await freshContext.close();
   } finally {
     await adminPage.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "admin.settings", settings: { modulesDefault: [] } } });
