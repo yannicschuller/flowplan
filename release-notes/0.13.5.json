@@ -57,6 +57,13 @@
       "issues": [
         960
       ]
+    },
+    {
+      "de": "Zeiterfassung in der Ansicht: „Zeiterfassung-Knopf zeigen“ unter „Ansicht konfigurieren“ setzt in Tabelle, Liste, Board und Galerie ▶️ auf jeden Eintrag – ein Klick startet deinen Timer, der Knopf wird zu ⏹️ mit der laufenden Zeit. Ihn sieht nur, wer dort Zeit erfassen darf.",
+      "en": "Time tracking in the view: “Show time tracking button” in “Configure view” puts ▶️ on every record of a table, list, board or gallery – one click starts your timer and the button turns into ⏹️ with the running time. Only those who may track time there see it.",
+      "issues": [
+        963
+      ]
     }
   ]
 }

@@ -10612,7 +10612,7 @@ tr.order-drop-after > td {
   align-items: center;
   border-bottom: 1px solid var(--border);
 }
-.record-list-item > button:not(.row-order-handle) {
+.record-list-item > button:not(.row-order-handle):not(.row-timer) {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -10621,7 +10621,7 @@ tr.order-drop-after > td {
   padding: 12px;
   gap: 12px;
 }
-.record-list-item > button:not(.row-order-handle) > span:last-child {
+.record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
   display: flex;
   gap: 12px;
   color: var(--secondary);
@@ -10639,7 +10639,7 @@ tr.order-drop-after > td {
 .record-list {
   position: relative;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle) {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
   justify-content: flex-start;
 }
 .record-list-sized .record-list-title {
@@ -10649,7 +10649,7 @@ tr.order-drop-after > td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
@@ -10686,12 +10686,12 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle) {
+  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
   }
   /* Phones keep the stacked rows: no title width there. */
   .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
     flex: none;
   }
   .list-title-resizer {
@@ -10702,11 +10702,11 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle) {
+  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
   }
   .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
     flex: none;
   }
   .list-title-resizer {
@@ -27344,6 +27344,57 @@ h3 .block-reactions {
 .record-time-clock {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+/* The time tracking button of database views (#963, components/row-timer.tsx):
+   ▶️ on each record, ⏹️ with the elapsed time on the running one. */
+.row-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1;
+}
+.row-timer.running {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+@media (hover: hover) {
+  .row-timer:not(.running):hover:not(:disabled) {
+    color: var(--blue);
+    border-color: var(--blue);
+  }
+}
+.row-timer-clock {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.title-cell > .row-timer {
+  margin-left: auto;
+}
+.record-list-item > .row-timer {
+  margin: 0 10px 0 2px;
+}
+/* Cards: bottom right, where the "open" mark was. */
+.record-card-wrap > .row-timer {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+.record-card-wrap.has-row-timer .card-open {
+  visibility: hidden;
+}
+.record-card-wrap.has-row-timer .card-bottom {
+  min-height: 26px;
+  padding-right: 90px;
 }
 .progress-track.wide {
   display: block;
