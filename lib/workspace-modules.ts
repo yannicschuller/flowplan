@@ -19,13 +19,16 @@
 //
 //   workspaces.modules_off     JSON array of the switched-off blocks,
 //                              NULL: none (schema 158)
+//   workspaces.modules_on      JSON array of the blocks of OPT_IN_MODULES
+//                              (calls, #952) switched on – those are off
+//                              until then; NULL: none (schema 170)
 //   workspaces.modules_off_by  who changed it last (a name for members to
 //                              ask; account merge: moves to the target)
 // Every change is in the activity log (workspace.modules: "off: …; on: …").
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { audit, one, run, sql } from "./db";
-import { FEATURE_MODULES, hiddenModulesOf, type FeatureModule } from "./feature-modules";
+import { FEATURE_MODULES, OPT_IN_MODULES, hiddenModulesOf, type FeatureModule } from "./feature-modules";
 import { applyListDelta } from "./list-delta";
 import { hiddenModulesSchema } from "./feature-modules-schema";
 import { withDependents } from "./feature-blocks";
@@ -52,17 +55,31 @@ export const WORKSPACE_OFF_TEXT: Record<FeatureModule, string> = {
   timetracking: "Die Zeiterfassung ist in diesem Arbeitsbereich ausgeschaltet.",
   publishing: "Veröffentlichen und öffentliche Links sind in diesem Arbeitsbereich ausgeschaltet.",
   marketplace: "Marketplace und Block-Erweiterungen sind in diesem Arbeitsbereich ausgeschaltet.",
+  calls: "Anrufe sind in diesem Arbeitsbereich ausgeschaltet.",
 };
 export const workspaceModuleOffError = (module: FeatureModule) => new HttpError(403, WORKSPACE_OFF_TEXT[module]);
 
 // The workspace's own list as stored (read leniently: unknown ids of a
 // later version are left out), without what it takes along.
+// The features of OPT_IN_MODULES (#952, calls) count as off until the owners
+// switched them on (workspaces.modules_on): the list says them off then.
 export async function storedWorkspaceModules(workspaceId: string): Promise<{ off: FeatureModule[]; by: string | null }> {
-  const row = await one<{ modules_off: string | null; name: string | null }>(
-    "SELECT w.modules_off,u.name FROM workspaces w LEFT JOIN users u ON u.id=w.modules_off_by WHERE w.id=?",
+  const row = await one<{ modules_off: string | null; modules_on: string | null; name: string | null }>(
+    "SELECT w.modules_off,w.modules_on,u.name FROM workspaces w LEFT JOIN users u ON u.id=w.modules_off_by WHERE w.id=?",
     workspaceId,
   );
-  return { off: hiddenModulesOf(row?.modules_off), by: row?.name ?? null };
+  if (!row) return { off: [], by: null };
+  const on = hiddenModulesOf(row.modules_on);
+  const off = new Set([...hiddenModulesOf(row.modules_off), ...OPT_IN_MODULES.filter((m) => !on.includes(m))]);
+  return { off: FEATURE_MODULES.filter((m) => off.has(m)), by: row.name ?? null };
+}
+// What is stored for a list of switched-off features: the features that
+// are on unless switched off (modules_off) and those switched on of the
+// ones that are off unless switched on (modules_on).
+export function storedLists(next: readonly FeatureModule[]) {
+  const off = next.filter((m) => !OPT_IN_MODULES.includes(m));
+  const on = OPT_IN_MODULES.filter((m) => !next.includes(m));
+  return { off: off.length ? JSON.stringify(off) : null, on: on.length ? JSON.stringify(on) : null };
 }
 // What is off in this workspace in the end: its list with every block that
 // needs one of them (lib/feature-blocks.ts).
@@ -140,7 +157,8 @@ export async function setWorkspaceModules(user: Identity, input: unknown) {
   if (!b.off) await one(`SELECT id FROM workspaces WHERE id=?${sql.forUpdate()}`, b.workspaceId);
   const before = await workspaceModulesOff(b.workspaceId);
   const next = withDependents(b.off ?? applyListDelta(before, { hide: b.turnOff, show: b.turnOn }));
-  await run("UPDATE workspaces SET modules_off=?,modules_off_by=? WHERE id=?", next.length ? JSON.stringify(next) : null, user.id, b.workspaceId);
+  const stored = storedLists(next);
+  await run("UPDATE workspaces SET modules_off=?,modules_on=?,modules_off_by=? WHERE id=?", stored.off, stored.on, user.id, b.workspaceId);
   const change = modulesOffChange(before, next);
   // Besides the command's own entry: what changed (like admin.modulesOff).
   if (change) await audit(user.id, "workspace.modulesOff", b.workspaceId, change);

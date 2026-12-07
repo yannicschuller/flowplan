@@ -120,6 +120,14 @@ export const BLOCK_CORE: readonly BlockCore[] = [
     requires: ["databases"],
     label: { de: "Zeiterfassung", en: "Time tracking" },
   },
+  // Calls (#952): off until a workspace's owners switch them on
+  // (OPT_IN_MODULES, lib/feature-modules.ts).
+  {
+    id: "calls",
+    group: "planning",
+    requires: [],
+    label: { de: "Anrufe", en: "Calls" },
+  },
   // ---- Learning
   {
     id: "flashcards",

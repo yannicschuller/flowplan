@@ -125,22 +125,24 @@ const status = async (fn: () => Promise<unknown>) => {
 };
 const stored = async (uid: string) => (await one<{ modules: string | null }>("SELECT modules FROM users WHERE id=?", uid))!.modules;
 
+// A new workspace has calls (#952) off until its owners switch them on.
+const optIn = { workspaceOff: ["calls"], workspaceOffBy: null };
 test("new accounts follow the instance's default; an own choice wins and stays", async () => {
   assert.deepEqual((await instanceSettings()).modulesDefault, []);
   const anna = await account("Anna");
   const wid = await createWorkspace(anna.id, "Funktionen");
   assert.equal(await stored(anna.id), null);
-  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: [], own: false, standard: [] });
+  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: [], own: false, standard: [], ...optIn });
   await saveInstanceSettings({ modulesDefault: ["whiteboards", "flashcards"] });
   assert.deepEqual((await instanceSettings()).modulesDefault, ["flashcards", "whiteboards"]);
-  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: ["flashcards", "whiteboards"], own: false, standard: ["flashcards", "whiteboards"] });
+  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: ["flashcards", "whiteboards"], own: false, standard: ["flashcards", "whiteboards"], ...optIn });
   assert.deepEqual(await command(anna, { action: "profile.modules", hidden: ["ai"] }), { modules: { hidden: ["ai"], own: true, standard: ["flashcards", "whiteboards"] } });
   await saveInstanceSettings({ modulesDefault: ["journal"] });
-  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: ["ai"], own: true, standard: ["journal"] });
+  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: ["ai"], own: true, standard: ["journal"], ...optIn });
   // Showing everything is a choice of its own too.
   await command(anna, { action: "profile.modules", hidden: [] });
   assert.equal(await stored(anna.id), "[]");
-  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: [], own: true, standard: ["journal"] });
+  assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: [], own: true, standard: ["journal"], ...optIn });
   // null: back to the default.
   await command(anna, { action: "profile.modules", hidden: null });
   assert.equal(await stored(anna.id), null);

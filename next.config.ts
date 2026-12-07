@@ -45,6 +45,9 @@ const e2eBuild = process.env.FLOWPLAN_E2E_BUILD === "1";
 if (e2eBuild && process.env.FLOWPLAN_CHANNEL)
   throw new Error("FLOWPLAN_E2E_BUILD=1 is for the browser specs' build only, not for an image (FLOWPLAN_CHANNEL is set).");
 
+// What the pages may ask the browser for (tests/calls.test.ts reads it).
+const PERMISSIONS_POLICY = "camera=(self), microphone=(self), display-capture=(self)";
+
 const config: NextConfig = {
   // The CI checks types; image builds there set FLOWPLAN_SKIP_TYPECHECK=1 so
   // the check does not run again per architecture.
@@ -244,6 +247,10 @@ const config: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          // Camera, microphone and screen for Flowplan itself only (calls,
+          // #952; voice notes and meeting recordings): never for a frame it
+          // embeds (players, block extensions, draw.io).
+          { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
         ],
       },
       // The HTML preview (#398, lib/html-preview.ts) sends no referrer at

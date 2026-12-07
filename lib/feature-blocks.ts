@@ -141,6 +141,11 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
     description: { de: "Mit Stoppuhr oder von Hand erfassen, wie lange an Einträgen gearbeitet wurde.", en: "Track with a stopwatch or by hand how long was spent on records." },
     content: { one: { de: "Zeiteintrag", en: "time entry" }, other: { de: "Zeiteinträge", en: "time entries" } },
   },
+  // Nothing of a call is stored: no content to count.
+  calls: {
+    icon: "PhoneCall",
+    description: { de: "Mit Audio, Video und Bildschirm direkt auf Seiten und Whiteboards sprechen – Peer-to-Peer, ohne Medienserver.", en: "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server." },
+  },
   // ---- Learning
   flashcards: {
     icon: "Cards",

@@ -6,6 +6,23 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Calls without a media server (#952, lib/calls/).
+  "Anrufe sind auf dieser Instanz ausgeschaltet.": "Calls are switched off on this instance.",
+  "Anrufe sind in diesem Arbeitsbereich ausgeschaltet.": "Calls are switched off in this workspace.",
+  "Anrufe sind hier noch nicht möglich.": "Calls are not possible here yet.",
+  "Du hörst in diesem Anruf zu. Hebe die Hand, um mitzumachen.": "You are listening in this call. Raise your hand to take part.",
+  "Einen Anruf starten kann, wer hier kommentieren darf.": "Whoever may comment here can start a call.",
+  "Der Anruf ist voll.": "The call is full.",
+  "Dieser Anruf ist beendet.": "This call has ended.",
+  "Du bist nicht (mehr) in diesem Anruf.": "You are not (or no longer) in this call.",
+  "Keine Berechtigung für diesen Anruf.": "No permission for this call.",
+  "Dieser Bildschirm wird nicht mehr geteilt.": "This screen is no longer being shared.",
+  "Zu viele Nachrichten in kurzer Zeit.": "Too many messages in a short time.",
+  "Diese Person ist nicht mehr im Anruf.": "This person is no longer in the call.",
+  "Ab 7 Personen ist der Anruf nur Audio.": "From 7 people on, the call is audio only.",
+  "Es teilt gerade schon jemand den Bildschirm.": "Someone is already sharing their screen.",
+  "Sprechen lassen kann, wer hier kommentieren darf.": "Whoever may comment here can let others speak.",
+  "Anklingeln kann, wer hier kommentieren darf.": "Whoever may comment here can ring others.",
   // Protected pages (#950, lib/protected-pages.ts).
   "Diese Seite ist geschützt. Entsperre sie mit dem Schutzpasswort des Bereichs.": "This page is protected. Unlock it with the space's protection password.",
   "Diese Seite ist geschützt. API-Tokens und MCP können geschützte Seiten nicht lesen.": "This page is protected. API tokens and MCP cannot read protected pages.",

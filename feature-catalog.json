@@ -1030,6 +1030,51 @@
       }
     },
     {
+      "id": "calls",
+      "group": "planning",
+      "fixed": false,
+      "icon": "PhoneCall",
+      "requires": [],
+      "label": {
+        "de": "Anrufe",
+        "en": "Calls",
+        "fr": "Calls",
+        "pl": "Calls",
+        "pt": "Calls",
+        "zh": "Calls",
+        "ru": "Calls"
+      },
+      "description": {
+        "de": "Mit Audio, Video und Bildschirm direkt auf Seiten und Whiteboards sprechen – Peer-to-Peer, ohne Medienserver.",
+        "en": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "fr": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "pl": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "pt": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "zh": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
+        "ru": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server."
+      },
+      "media": {
+        "still": "/features/en/calls.webp",
+        "video": "/features/en/calls.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/calls.webp",
+            "video": "/features/de/calls.webm",
+            "stillDark": "/features/de/calls-dark.webp",
+            "videoDark": "/features/de/calls-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/calls.webp",
+            "video": "/features/en/calls.webm",
+            "stillDark": "/features/en/calls-dark.webp",
+            "videoDark": "/features/en/calls-dark.webm"
+          }
+        }
+      }
+    },
+    {
       "id": "flashcards",
       "group": "learning",
       "fixed": false,
@@ -1821,7 +1866,8 @@
       "answer": "alone",
       "off": [
         "comments",
-        "meetings"
+        "meetings",
+        "calls"
       ]
     },
     {
@@ -1839,7 +1885,8 @@
         "comments",
         "meetings",
         "views",
-        "calendar"
+        "calendar",
+        "calls"
       ]
     },
     {

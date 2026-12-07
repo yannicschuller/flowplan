@@ -38,8 +38,17 @@ export const FEATURE_MODULES = [
   "timetracking",
   "publishing",
   "marketplace",
+  // Communication (epic #956): calls on pages and whiteboards (#952).
+  "calls",
 ] as const;
 export type FeatureModule = (typeof FEATURE_MODULES)[number];
+
+// Features that are off until someone switches them on (#952): unlike the
+// others ("a feature a later version adds … shows"), a workspace has them
+// only once its owners switched them on (workspaces.modules_on, Settings →
+// Arbeitsbereich → Funktionen; lib/workspace-modules.ts). Calls change how
+// a team works together, so nobody finds them on their pages unasked.
+export const OPT_IN_MODULES: readonly FeatureModule[] = ["calls"];
 
 const known = new Set<string>(FEATURE_MODULES);
 export const isFeatureModule = (value: unknown): value is FeatureModule => typeof value === "string" && known.has(value);
@@ -150,6 +159,8 @@ export const OTHER_ENTRY_POINTS: Partial<Record<FeatureModule, string[]>> = {
   publishing: ["components/share-links.tsx", "components/share-dialog.tsx"],
   // Templates from the marketplace and the block extensions.
   marketplace: ["components/marketplace.tsx", "components/settings/user/extensions.tsx"],
+  // "Anruf starten" and "Anruf läuft – beitreten" on a page (#952).
+  calls: ["components/calls/call-button.tsx"],
 };
 
 // Whether an entry point belonging to `module` (none: always) shows.

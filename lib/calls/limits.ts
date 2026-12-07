@@ -1,0 +1,40 @@
+// How big a call without a media server gets and what it sends (#952,
+// decisions of epic #956). Peer to peer (a mesh) every participant sends
+// their audio and video to each of the others, so the upload grows with
+// every person:
+//
+//   up to 3 people   video in full quality (720p, 30 fps);
+//   4 to 6           video in lower quality (360p, 15 fps) – no simulcast in a
+//                    mesh, the sender itself sends less;
+//   7 and more       audio only (no camera, no screen), with a hint for
+//                    administrators that a media server (LiveKit, #954)
+//                    carries larger calls.
+// At most CALL_MAX_PEOPLE are in one call at all (audio only by then).
+// Pure: the server's join and the browser's call screen read the same.
+
+export const CALL_REDUCED_FROM = 4;
+export const CALL_AUDIO_ONLY_FROM = 7;
+export const CALL_MAX_PEOPLE = 12;
+
+export type CallMode = "full" | "reduced" | "audio";
+export const callMode = (people: number): CallMode =>
+  people >= CALL_AUDIO_ONLY_FROM ? "audio" : people >= CALL_REDUCED_FROM ? "reduced" : "full";
+
+// What a camera sends in a mode: the constraints for getUserMedia /
+// applyConstraints and the encoder's ceiling (RTCRtpSender.setParameters).
+// null: no video at all.
+export type VideoQuality = { width: number; height: number; frameRate: number; maxBitrate: number };
+export const CAMERA_QUALITY: Record<CallMode, VideoQuality | null> = {
+  full: { width: 1280, height: 720, frameRate: 30, maxBitrate: 1_200_000 },
+  reduced: { width: 640, height: 360, frameRate: 15, maxBitrate: 350_000 },
+  audio: null,
+};
+// A shared screen: sharp text matters more than motion.
+export const SCREEN_QUALITY: Record<CallMode, VideoQuality | null> = {
+  full: { width: 1920, height: 1080, frameRate: 15, maxBitrate: 2_000_000 },
+  reduced: { width: 1280, height: 720, frameRate: 8, maxBitrate: 800_000 },
+  audio: null,
+};
+export const videoAllowed = (mode: CallMode) => mode !== "audio";
+// Whether one more person may join a call of `people`.
+export const callHasRoom = (people: number) => people < CALL_MAX_PEOPLE;

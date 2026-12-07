@@ -1,0 +1,77 @@
+// Who may do what in a call (#952). A call belongs to a context – a page
+// (or whiteboard) now; channels and direct messages of the chat (#951)
+// register their own resolver later (registerCallContext) – and the rights
+// come from it, checked on every join, every signal and every keepalive:
+//
+//   "speak"   start a call, speak, show the camera or the screen, write in
+//             the call's chat, mark on a shared screen, let others speak.
+//             On a page: comment rights or more – editors and owners, and
+//             members who read the page while comments are on (#794);
+//   "listen"  join, listen and watch, raise the hand and react – until
+//             someone with "speak" lets them speak. On a page: readers who
+//             may not comment (workspace guests, or comments switched off);
+//   null      nothing – not even that a call is running.
+import { HttpError } from "../auth";
+import { isGuest, pageRole, requirePage } from "../permissions";
+import { requireUnlocked } from "../journal-extras";
+import { moduleOffIn, requireModuleIn } from "../workspace-modules";
+import type { Identity, Role } from "../types";
+
+export type CallRight = "speak" | "listen";
+export type CallContextKind = "page" | "channel" | "direct";
+export const CALL_CONTEXT_KINDS: readonly CallContextKind[] = ["page", "channel", "direct"];
+export type CallContext = { kind: CallContextKind; id: string };
+// What a context says about one person: their right and where it lives.
+export type ContextAccess = { right: CallRight; workspaceId: string; title: string };
+
+// The rule for a page, pure (tests/calls.test.ts).
+export function pageCallRight(input: { role: Role | null; guest: boolean; commentsOn: boolean; readToken?: boolean }): CallRight | null {
+  if (!input.role) return null;
+  if (input.readToken) return "listen";
+  if (input.role === "owner" || input.role === "editor") return "speak";
+  return input.commentsOn && !input.guest ? "speak" : "listen";
+}
+
+type Resolver = (user: Identity, id: string) => Promise<ContextAccess>;
+const runtime = globalThis as { flowplanCallContexts?: Map<CallContextKind, Resolver> };
+const resolvers = (runtime.flowplanCallContexts ??= new Map());
+
+// A context kind of its own (the chat's channels and direct messages): the
+// resolver throws an HttpError when the person may not take part.
+export function registerCallContext(kind: CallContextKind, resolver: Resolver) {
+  resolvers.set(kind, resolver);
+}
+
+async function pageAccess(user: Identity, id: string): Promise<ContextAccess> {
+  const page = await requirePage(user, id);
+  // A journal behind its PIN, a protected page not unlocked: no call either.
+  await requireUnlocked(user, page);
+  const role = await pageRole(user, page);
+  const right = pageCallRight({
+    role,
+    guest: await isGuest(user, page.workspace_id),
+    commentsOn: !(await moduleOffIn("comments", page.workspace_id)),
+    readToken: user.apiScope === "read",
+  });
+  if (!right) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
+  return { right, workspaceId: page.workspace_id, title: page.title || "" };
+}
+resolvers.set("page", pageAccess);
+
+// The person's access to a context, with the feature switched on there.
+export async function contextAccess(user: Identity, context: CallContext): Promise<ContextAccess> {
+  const resolver = resolvers.get(context.kind);
+  if (!resolver) throw new HttpError(400, "Anrufe sind hier noch nicht möglich.");
+  const access = await resolver(user, context.id);
+  await requireModuleIn("calls", access.workspaceId);
+  return access;
+}
+// The same without throwing: null when the person has no access.
+export async function contextRight(user: Identity, context: CallContext): Promise<CallRight | null> {
+  try {
+    return (await contextAccess(user, context)).right;
+  } catch (e) {
+    if (e instanceof HttpError) return null;
+    throw e;
+  }
+}

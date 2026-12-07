@@ -103,6 +103,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "push_tests.user_id": "drop",
   "presence.user_id": "drop",
   "whiteboard_presence.user_id": "drop",
+  // Who is in a call right now (#952): the source's tab leaves it.
+  "call_members.user_id": "drop",
   "calendar_oauth_flows.user_id": "drop",
   "telegram_links.user_id": "drop",
   "carddav_profile_links.user_id": "drop",
@@ -124,6 +126,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // Who last switched building blocks off for a workspace (#836,
   // lib/workspace-modules.ts): members see the target's name then.
   "workspaces.modules_off_by": "move",
+  // Who started a running call (#952).
+  "calls.started_by": "move",
   // Who created an invitation link (#320).
   "invite_links.created_by": "move",
   "group_members.user_id": "move",

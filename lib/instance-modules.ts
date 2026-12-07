@@ -46,6 +46,7 @@ export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
   timetracking: "Die Zeiterfassung ist auf dieser Instanz ausgeschaltet.",
   publishing: "Veröffentlichen und öffentliche Links sind auf dieser Instanz ausgeschaltet.",
   marketplace: "Marketplace und Block-Erweiterungen sind auf dieser Instanz ausgeschaltet.",
+  calls: "Anrufe sind auf dieser Instanz ausgeschaltet.",
 };
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
 

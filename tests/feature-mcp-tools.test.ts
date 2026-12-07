@@ -133,7 +133,7 @@ test("list_features: every block, on/off, where it is off and whether the person
   assert.deepEqual(block("calendar").requires, ["views"]);
   assert.deepEqual(block("views").neededBy, ["calendar"]);
   assert.deepEqual([block("ai").on, block("ai").mayChange], [true, true]);
-  assert.match(state.summary, /^16 of 20 features are on for you in this workspace\.$/);
+  assert.match(state.summary, /^17 of 21 features are on for you in this workspace\.$/);
   // Without the workspace: only the instance's and the person's switches.
   const anywhere = await ok(read(anna), "list_features");
   assert.equal(anywhere.blocks.find((b: { id: string }) => b.id === "views").on, true);
@@ -243,7 +243,7 @@ test("propose_instance_features: a link an administrator confirms – and nothin
       { kind: "fixedBlock", id: "documents" },
       { kind: "unknownQuestion", id: "mood" },
     ]);
-    assert.match(proposal.summary, /Switch off for everyone \(also API and MCP\): More views, Calendar sync – 18 of 20 features stay on\./);
+    assert.match(proposal.summary, /Switch off for everyone \(also API and MCP\): More views, Calendar sync – 19 of 21 features stay on\./);
     assert.match(proposal.summary, /Going along because they need a feature that goes: Calendar sync\./);
     assert.match(proposal.summary, /sign-up by invitation only; at most 10 public links per day and account/);
     assert.match(proposal.summary, /Nothing has changed/);

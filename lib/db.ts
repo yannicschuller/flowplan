@@ -41,7 +41,9 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 168;
+// NOTE (#952): written as 170 while #951 (chat) takes 169 in parallel –
+// renumber when merging if 169 is not taken by then.
+export const SCHEMA_VERSION = 170;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1800,6 +1802,10 @@ function migrate(d: DatabaseSync) {
   // Schema 168 – protected pages (#950, lib/protected-pages.ts):
   // pages.protected_at, space_protection and space_unlocks.
   migrateProtectedPages(d);
+  // Schema 170 – calls on pages and whiteboards (#952, lib/calls/store.ts):
+  // calls and call_members; workspaces.modules_on (features that are off
+  // until the owners switch them on, lib/feature-modules.ts OPT_IN_MODULES).
+  migrateCalls(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -1991,6 +1997,29 @@ export function migrateFileReuse(d: DatabaseSync) {
   d.exec(`CREATE INDEX IF NOT EXISTS files_sha256 ON files(sha256) WHERE sha256 IS NOT NULL;
     CREATE TABLE IF NOT EXISTS file_links(file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(file_id,page_id));
     CREATE INDEX IF NOT EXISTS file_links_page ON file_links(page_id);`);
+}
+// Schema 170 (#952, lib/calls/store.ts): calls without a media server.
+// Only what a running call needs, never anything said or shown in it:
+// calls – one running call per context (context_kind 'page' now; channels
+//   and direct messages of the chat later), who started it and when. The
+//   row goes when the last participant leaves (or drops out).
+// call_members – who is in it right now: one row per person (their newest
+//   tab, client_id), when they joined and were last seen (a heartbeat),
+//   whether they may speak (speaker), a raised hand, and their media state
+//   (microphone, camera, screen: a short JSON object) for those joining
+//   later. Rows go when the person leaves or drops out.
+// workspaces.modules_on – features of OPT_IN_MODULES (lib/feature-modules.ts)
+//   the owners switched on (JSON array, NULL: none). #951 (chat) adds the
+//   same column: whichever migration runs first adds it.
+// An older version would not know the tables, hence the number.
+export function migrateCalls(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("modules_on")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_on TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS calls(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,context_kind TEXT NOT NULL,context_id TEXT NOT NULL,started_by TEXT REFERENCES users(id) ON DELETE SET NULL,started_at INTEGER NOT NULL,UNIQUE(context_kind,context_id));
+    CREATE INDEX IF NOT EXISTS calls_workspace ON calls(workspace_id);
+    CREATE TABLE IF NOT EXISTS call_members(call_id TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,client_id TEXT NOT NULL,joined_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,speaker INTEGER NOT NULL DEFAULT 0,hand_at INTEGER,media TEXT,PRIMARY KEY(call_id,user_id));
+    CREATE INDEX IF NOT EXISTS call_members_user ON call_members(user_id);
+    CREATE INDEX IF NOT EXISTS call_members_seen ON call_members(seen_at);`);
 }
 // Schema 168 (#950, lib/protected-pages.ts): protected pages – a lock on
 // the server, not encryption. pages.protected_at – when the page was
