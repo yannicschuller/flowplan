@@ -1,0 +1,27 @@
+{
+  "fixes": [
+    {
+      "de": "Geschützte Seiten: Eine geschützte Datenbank zeigt gesperrt wieder das Passwortfeld statt „Etwas ist schiefgelaufen.“ und öffnet sich direkt von dort – auch in der geteilten Ansicht und bei Einträgen aus einer Verknüpfung.",
+      "en": "Protected pages: a locked protected database shows the password field again instead of “Something went wrong.” and opens right from there – in the split view and for records opened from a relation too.",
+      "issues": [
+        950
+      ]
+    }
+  ],
+  "improvements": [
+    {
+      "de": "Formenbibliothek bleibt offen: Wechselst du zu einer anderen Seite und zurück zum Whiteboard, ist die Bibliothek wieder da – mit der gewählten Kategorie und an derselben Stelle. Auf dem Handy bleibt sie zu.",
+      "en": "The shape library stays open: switch to another page and back to the whiteboard and the library is there again – with the chosen category and at the same spot. On phones it stays closed.",
+      "issues": [
+        957
+      ]
+    },
+    {
+      "de": "Verbindungslinien zeigen ihren Anfang: Mit dem Werkzeug „Verbindungslinie“ zeigt das Whiteboard schon über einer Form, wo die Linie andockt – fest an einer Seite oder schwebend in der Mitte –, genauso wie am Ende der Linie.",
+      "en": "Connectors show their start: with the connector tool, the whiteboard shows over a shape where the line will attach – fixed on a side or floating in the middle – just as at the end of the line.",
+      "issues": [
+        942
+      ]
+    }
+  ]
+}

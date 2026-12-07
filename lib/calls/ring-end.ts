@@ -3,7 +3,7 @@
 // person declined it (on any of their devices), the caller hung up before
 // they answered, or the call ended.
 //
-// Who was rung for a running call is kept in call_rings (schema 175) with
+// Who was rung for a running call is kept in call_rings (schema 177) with
 // whether that ring is over. Ending a ring sends a `call_end` message
 // through the push relay (flowplan-push PROTOCOL §6.13) to the person's app
 // installations, end-to-end encrypted like every relay message: a VoIP

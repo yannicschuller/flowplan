@@ -129,6 +129,7 @@ import {
   sharedMap,
   textEditable,
   anchorPoint,
+  connectorPoint,
   endAnchor,
   type AnchorSide,
   type ConnectorAnchor,
@@ -154,7 +155,7 @@ import {
   type ConnectChoice,
 } from "@/lib/whiteboard-connect";
 import { isContainerShape, libraryShapes } from "@/lib/whiteboard-shapes-library";
-import { ConnectHandles, ConnectPicker, ConnectPreview } from "./connect-handles";
+import { ConnectHandles, ConnectPicker, ConnectPreview, ConnectTarget } from "./connect-handles";
 import { compressImage } from "@/lib/image-compress";
 import { DURATION, interpolateCamera, tween } from "@/lib/motion";
 import { MediaSearch } from "./media-search";
@@ -270,6 +271,17 @@ const store = (key: string, value: boolean) => {
     localStorage.setItem(key, value ? "1" : "0");
   } catch {}
 };
+// Which layout fits the board element: the tool dock along the bottom on
+// phones and small boards, the menu instead of the full top bar when narrow.
+const PHONE_QUERY = "(max-width: 760px), (max-height: 500px)";
+const boardLayout = (el: Element) => {
+  const { width, height } = el.getBoundingClientRect();
+  const dock = window.matchMedia(PHONE_QUERY).matches || width < 420 || height < 360;
+  return { width, height, dock, menu: dock || width < 760 };
+};
+// The shape library stays open when you leave the board and come back
+// (#957), per person (this browser), like the snapping switches above.
+const LIBRARY_OPEN = "flowplan-board-library";
 const to64 = (bytes: Uint8Array) => {
   let text = "";
   for (let i = 0; i < bytes.length; i += 0x8000)
@@ -547,6 +559,9 @@ export default function Whiteboard({
     [snapping, setSnapping] = useState(() => stored("flowplan-board-snapping", true)),
     // The element a connector end being drawn will attach to (#942).
     [connectTarget, setConnectTarget] = useState<{ connector: string; end: "from" | "to"; target: string } | null>(null),
+    // With the connector tool, before pressing: where a connector started
+    // under the pointer would attach (#942) – the same start as create().
+    [startHint, setStartHint] = useState<ConnectorEnd | null>(null),
     // The line drawn from an arrow handle, and the shapes offered where it
     // was let go on the empty board (`at` on the board) (#942).
     [linkDraft, setLinkDraft] = useState<{ source: string; side: AnchorSide; to: Point; target?: string; anchor?: ConnectorAnchor } | null>(null),
@@ -1205,11 +1220,9 @@ export default function Whiteboard({
   useLayoutEffect(() => {
     const el = container.current;
     if (!el) return;
-    const phone = window.matchMedia("(max-width: 760px), (max-height: 500px)");
+    const phone = window.matchMedia(PHONE_QUERY);
     const measure = () => {
-      const { width, height } = el.getBoundingClientRect();
-      const dock = phone.matches || width < 420 || height < 360;
-      const menu = dock || width < 760;
+      const { width, height, dock, menu } = boardLayout(el);
       setLayout((l) => (l.dock === dock && l.menu === menu ? l : { dock, menu }));
       setBoardSize((b) => (b.w === width && b.h === height ? b : { w: width, h: height }));
     };
@@ -1885,6 +1898,29 @@ export default function Whiteboard({
     setConnectPicker(null);
     gesture.current = { kind: "link", source: item.id, side, client: { x: e.clientX, y: e.clientY }, moved: false };
   }
+  // The start of a connector drawn from `p` with the connector tool: on the
+  // element there, on a device's port under the pointer (#90), fixed near a
+  // side, floating in the middle (#942); else loose.
+  function connectorStart(p: Point): ConnectorEnd {
+    const hit = hitItem(p);
+    if (!hit) return { x: p.x, y: p.y };
+    const port = hit.type === "device" ? portAt(hit, p, byId, 4 / view.zoom) : null;
+    const anchor = !port ? dropAnchor(hit, p, 8 / view.zoom) : null;
+    return { id: hit.id, x: p.x, y: p.y, ...(port ? { port } : {}), ...(anchor ? { anchor } : {}) };
+  }
+  // The pointer resting over the board with the connector tool (mouse or a
+  // hovering pen, no button): where a connector would start (#942).
+  function hintConnectorStart(e: ReactPointerEvent, p: Point) {
+    const end = editable && tool === "connector" && e.pointerType !== "touch" && !e.buttons ? connectorStart(p) : null;
+    const next = end?.id ? end : null;
+    setStartHint((current) => {
+      if (!current || !next) return current === next ? current : next;
+      const a = endAnchor(current),
+        b = endAnchor(next);
+      const same = current.id === next.id && current.port === next.port && a?.side === b?.side && a?.x === b?.x && a?.y === b?.y;
+      return same ? current : next;
+    });
+  }
   function hitItem(p: Point, exclude?: string) {
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
@@ -2073,14 +2109,8 @@ export default function Whiteboard({
           fill: "#ffffff",
         });
       else if (kind === "connector") {
-        const hit = hitItem(p);
-        // On a device the end sits on the port under the pointer (#90).
-        const port = hit?.type === "device" ? portAt(hit, p, byId, 4 / view.zoom) : null;
-        // Started near a side: fixed there (#942).
-        const anchor = hit && !port ? dropAnchor(hit, p, 8 / view.zoom) : null;
-        const end: ConnectorEnd = hit
-          ? { id: hit.id, x: p.x, y: p.y, ...(port ? { port } : {}), ...(anchor ? { anchor } : {}) }
-          : { x: p.x, y: p.y };
+        const end = connectorStart(p);
+        setStartHint(null);
         id = addItem({
           type: "connector",
           x: 0,
@@ -2163,8 +2193,13 @@ export default function Whiteboard({
       gesture.current = null;
       return;
     }
-    if (kind === "connector") gesture.current = { kind: "connector", id, created: true };
-    else if (kind === "pen") {
+    if (kind === "connector") {
+      gesture.current = { kind: "connector", id, created: true };
+      // Pressed on an element: where the start attaches shows at once,
+      // before the pointer moves (#942).
+      const start = (itemsMap.get(id)?.toJSON() as WhiteboardItem | undefined)?.from;
+      setConnectTarget(start?.id ? { connector: id, end: "from", target: start.id } : null);
+    } else if (kind === "pen") {
       // A stylus stroke keeps its pressures (lib/stylus.ts pushPressure).
       const track = { pressures: [] as number[], measured: false };
       if (e.pointerType === "pen") pushPressure(track, e.pressure);
@@ -2324,7 +2359,7 @@ export default function Whiteboard({
       }
     }
     const g = gesture.current;
-    if (!g) return;
+    if (!g) return hintConnectorStart(e, p);
     if (g.kind === "erase") {
       eraseAt(samples(e).map((s) => toWorld(s.clientX, s.clientY)));
       return;
@@ -3239,6 +3274,22 @@ export default function Whiteboard({
       if (keep !== "poker" && estimating && !pokerHidden) setPokerHidden(true);
     } else if (pokerHidden && (!estimating || (!framesOpen && !libraryDock))) setPokerHidden(false);
   }, [framesOpen, diagram?.kind, estimating, pokerHidden]);
+  // The shape library stays open when you leave the board and come back
+  // (#957): remembered as it opens and closes, opened again when the board
+  // mounts – not on phones, where it is a sheet covering the board.
+  const libraryWasOpen = useRef(false),
+    libraryRestored = useRef(false);
+  useEffect(() => {
+    const open = diagram?.kind === "library";
+    if (open !== libraryWasOpen.current) store(LIBRARY_OPEN, open);
+    libraryWasOpen.current = open;
+  }, [diagram?.kind]);
+  useEffect(() => {
+    if (libraryRestored.current || !editable) return;
+    libraryRestored.current = true;
+    const el = container.current;
+    if (el && stored(LIBRARY_OPEN, false) && !boardLayout(el).dock) setDiagram((d) => d ?? { kind: "library" });
+  }, [editable]);
 
   // ---- rendering ----
   const frames = items.filter((i) => i.type === "frame"),
@@ -4456,6 +4507,7 @@ export default function Whiteboard({
         onPointerLeave={() => {
           queueCursor(null);
           setHover(null);
+          setStartHint(null);
           deviceCard.hover(null);
         }}
         onDoubleClick={onDoubleClick}
@@ -4648,28 +4700,18 @@ export default function Whiteboard({
                 line = byId.get(connectTarget.connector);
               if (!target || line?.type !== "connector") return null;
               const { a, b } = connectorGeometry(line, byId);
-              const at = connectTarget.end === "from" ? a : b;
-              const end = line[connectTarget.end];
-              // Fixed near a side (a filled dot; the side midpoints it snaps
-              // to are marked), floating in the middle (#942).
-              const fixed = !end?.port && !!endAnchor(end);
-              return (
-                <g data-ui className="wb-connect-target" data-connect-target={target.id} {...(fixed ? { "data-connect-fixed": "" } : {})} pointerEvents="none">
-                  <path
-                    className="wb-connect-outline"
-                    d={shapePath(target.type === "shape" ? target.shape : "rectangle", target.w, target.h)}
-                    transform={`translate(${target.x} ${target.y})${target.rotation ? ` rotate(${target.rotation} ${target.w / 2} ${target.h / 2})` : ""}`}
-                    fill="none"
-                    strokeWidth={2 / view.zoom}
-                  />
-                  {!end?.port &&
-                    (["top", "right", "bottom", "left"] as const).map((side) => {
-                      const m = anchorPoint(target, sideMidpoint(side));
-                      return <circle key={side} className="wb-connect-mid" cx={m.x} cy={m.y} r={3 / view.zoom} />;
-                    })}
-                  <circle className={`wb-connect-anchor${fixed ? " fixed" : ""}`} cx={at.x} cy={at.y} r={5 / view.zoom} strokeWidth={2 / view.zoom} />
-                </g>
-              );
+              return <ConnectTarget target={target} end={line[connectTarget.end]} at={connectTarget.end === "from" ? a : b} zoom={view.zoom} />;
+            })()}
+          {/* With the connector tool, before pressing (#942): the same
+              marks for where the start would attach. */}
+          {startHint &&
+            !connectTarget &&
+            editable &&
+            tool === "connector" &&
+            (() => {
+              const target = startHint.id ? byId.get(startHint.id) : undefined;
+              if (!target) return null;
+              return <ConnectTarget target={target} end={startHint} at={connectorPoint(startHint, byId)} zoom={view.zoom} start />;
             })()}
           {[...trails].map(([key, points]) => {
             if (!points.length) return null;

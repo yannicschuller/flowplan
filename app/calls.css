@@ -42,14 +42,40 @@
 .call-hint.warn {
   color: var(--warn);
 }
+/* The controls with the session's notice floating above them: a notice
+   never pushes the controls down (CallNotice). */
+.call-controls-area {
+  position: relative;
+}
 .call-notice {
-  margin: 0;
-  padding: 8px 10px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 3;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 6px 8px 10px;
   border: 1px solid var(--danger-border);
   border-radius: var(--radius);
-  background: var(--danger-soft);
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)), var(--bg);
+  box-shadow: var(--shadow);
   color: var(--danger);
   font-size: var(--text-sm);
+}
+.call-notice p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.call-notice .icon-button {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  margin: -3px 0;
+  color: inherit;
 }
 
 /* A shared screen with the pointers on it. */

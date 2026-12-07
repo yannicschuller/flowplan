@@ -156,7 +156,11 @@ async function recordingView(callId: string): Promise<RecordingView | null> {
   );
   if (!r) return null;
   const by = r.requested_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", r.requested_by) : undefined;
-  const agreed = (await all<{ user_id: string }>("SELECT user_id FROM call_consents WHERE recording_id=? AND agreed=1", r.id)).map((c) => c.user_id);
+  // Members' and a meeting's guests' (#953) agreements.
+  const agreed = [
+    ...(await all<{ user_id: string }>("SELECT user_id FROM call_consents WHERE recording_id=? AND agreed=1", r.id)).map((c) => c.user_id),
+    ...(await all<{ guest_id: string }>("SELECT guest_id FROM call_guest_consents WHERE recording_id=? AND agreed=1", r.id)).map((c) => c.guest_id),
+  ];
   return { id: r.id, kind: r.kind, status: r.status, by: by?.name.slice(0, 200) ?? null, transcript: !!r.transcript, agreed, requestedAt: r.requested_at };
 }
 async function questionsView(callId: string): Promise<QuestionView[]> {

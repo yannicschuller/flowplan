@@ -26,7 +26,7 @@
 // features). It ends with the session it came from, the installation, a
 // leave, the end of the call, being replaced or removed, and lost rights –
 // every request checks the rights again (lib/calls/store.ts participant).
-// Only hashes are stored (schema 175, call_app_tokens / call_answer_tickets).
+// Only hashes are stored (schema 177, call_app_tokens / call_answer_tickets).
 import { createHash, randomBytes } from "node:crypto";
 import { HttpError, sessionUnlockKey } from "../auth";
 import { all, one, run, transaction } from "../db";

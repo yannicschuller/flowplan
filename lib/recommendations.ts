@@ -24,6 +24,7 @@ export const RECOMMENDATION_IDS = [
   "https",
   "metrics-token",
   "calls-turn",
+  "calls-stun",
   "slow-endpoints",
   "documents-per-person",
   "ai-latency",
@@ -45,6 +46,7 @@ export const RECOMMENDATION_GROUP: Record<RecommendationId, RecommendationGroup>
   https: "setup",
   "metrics-token": "setup",
   "calls-turn": "setup",
+  "calls-stun": "setup",
   "slow-endpoints": "performance",
   "documents-per-person": "performance",
   "ai-latency": "performance",
@@ -162,8 +164,10 @@ export type RecommendationInput = {
   // Calls without a media server (#952): whether a TURN server is set
   // (TURN_URLS and TURN_SECRET) and how many connections of calls did not
   // come about in the last 7 days (lib/calls/failures.ts). Optional: older
-  // snapshots have none.
-  calls?: { turn: boolean; failed: number };
+  // snapshots have none. `googleStun`: calls reach Google's STUN server
+  // (no STUN or TURN of the instance, no media server, lib/calls/turn.ts);
+  // `on`: calls are switched on in at least one workspace.
+  calls?: { turn: boolean; failed: number; googleStun?: boolean; on?: boolean };
   routes: RouteStat[];
   searchBacklog: number;
   live: { documents: number; connections: number; activeNow: number };
@@ -431,6 +435,21 @@ export const callsTurn: Rule = (x) =>
       )
     : null;
 
+// Calls that find each other through Google's STUN server: Google sees the
+// IP addresses of the people calling. The default when the instance names
+// no STUN or TURN server; STUN_URLS=none switches it off.
+export const callsStun: Rule = (x) =>
+  x.calls?.googleStun && x.calls.on
+    ? make(
+        "calls-stun",
+        "info",
+        ["Anrufe über Googles STUN-Server", "Calls through Google's STUN server"],
+        ["Calls nutzen Googles STUN-Server; dabei sieht Google die IP-Adressen der Teilnehmenden.", "Calls use Google's STUN server; Google sees the IP addresses of the participants."],
+        ["Richte einen eigenen TURN/STUN ein (Compose-Profil „calls“) oder schalte es mit STUN_URLS=none ab.", "Set up your own TURN/STUN (Compose profile “calls”) or switch it off with STUN_URLS=none."],
+        docs("calls"),
+      )
+    : null;
+
 // A known cause per kind of route, for the reason.
 function routeCause(route: string, backlog: number): [string, string] {
   if (/\/search|search\./.test(route) && backlog >= 500) return say([" – der Suchindex wird gerade neu aufgebaut (", n(backlog), " Einträge warten)"], [" – the search index is being rebuilt (", n(backlog), " entries waiting)"]);
@@ -595,6 +614,7 @@ export const RULES: Record<RecommendationId, Rule> = {
   https,
   "metrics-token": metricsToken,
   "calls-turn": callsTurn,
+  "calls-stun": callsStun,
   "slow-endpoints": slowEndpoints,
   "documents-per-person": documentsPerPerson,
   "ai-latency": aiLatency,

@@ -12,6 +12,10 @@
 //   POST /api/meet/guest/leave { t, guest, key }
 //   …/guest/call/join|leave|signal|media|hand|failed (POST) and
 //   …/guest/call/stream (GET): the call, as /api/calls/* for members
+//   …/guest/call/join { consent? }: agree to a running recording (428 without)
+//   …/guest/call/consent { call, client, recording, agree }   answer a
+//                                               recording request (#954)
+//   …/guest/call/record-stop { call, client }   stop a running recording
 // Limited per address (hashed, in memory only) and per meeting.
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -27,7 +31,7 @@ import { KEEPALIVE_MS } from "@/lib/calls/store";
 import { ipKey } from "@/lib/scheduling/tokens";
 import { publicInvitation, publicRespond, publicVote } from "@/lib/scheduling/public";
 import { guestLanding, guestLeaves, guestState, knock, requireGuest } from "@/lib/scheduling/guests";
-import { guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestSignal } from "@/lib/scheduling/guest-call";
+import { guestConsent, guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestSignal, guestStopRecording } from "@/lib/scheduling/guest-call";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -128,7 +132,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "guest/leave":
         return NextResponse.json(await guestLeaves(body.t, body.guest, body.key), noStore);
       case "guest/call/join":
-        return NextResponse.json(await guestJoin(auth, uuid.parse(body.client)), noStore);
+        return NextResponse.json(await guestJoin(auth, uuid.parse(body.client), Date.now(), { consent: body.consent === true }), noStore);
       case "guest/call/leave": {
         const c = call();
         return NextResponse.json(await guestLeaveCall(auth, c.callId, c.clientId), noStore);
@@ -141,6 +145,14 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "guest/call/media": {
         const c = call();
         return NextResponse.json(await guestMedia(auth, c.callId, c.clientId, body.media), noStore);
+      }
+      case "guest/call/consent": {
+        const c = call();
+        return NextResponse.json(await guestConsent(auth, c.callId, c.clientId, body.recording, z.boolean().parse(body.agree)), noStore);
+      }
+      case "guest/call/record-stop": {
+        const c = call();
+        return NextResponse.json(await guestStopRecording(auth, c.callId, c.clientId), noStore);
       }
       // Guests speak by being let in; a raised hand and the connection
       // report have nothing to do for them.

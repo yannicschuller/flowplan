@@ -6,7 +6,7 @@
 // message's link (#chat/<conversation>/<message>) scrolls to it, or opens
 // its thread when it is a reply. In end-to-end encrypted spaces the
 // messages are encrypted and decrypted here with the space key.
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, Check, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
@@ -110,6 +110,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   // The conversation's call (#952, components/chat/chat-call.tsx).
   const call = useConversationCall(channel ? channel.kind : null, channelId);
   const [announce, setAnnounce] = useState(false);
+  const announceId = useId();
+  const closeAnnounce = useCallback(() => setAnnounce(false), []);
   useEffect(() => setAnnounce(false), [channelId]);
 
   // The "Neu" line: fixed when the conversation opens.
@@ -445,7 +447,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           {channel && !channel.archived && (
             <CallStartButton
               call={call}
-              onStart={() => (channel.kind === "direct" ? void startConversationCall(ctx, "direct", channelId, "") : setAnnounce(true))}
+              open={channel.kind === "channel" ? announce : undefined}
+              controls={announceId}
+              onStart={() => (channel.kind === "direct" ? void startConversationCall(ctx, "direct", channelId, "") : setAnnounce((a) => !a))}
             />
           )}
           {channel && (
@@ -480,9 +484,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               <GearSix size={18} />
             </button>
           )}
+          {announce && channel?.kind === "channel" && <CallAnnounce ctx={ctx} id={announceId} channelId={channelId} people={mentionable} onClose={closeAnnounce} />}
         </header>
         {channel && <CallBanner ctx={ctx} kind={channel.kind} channelId={channelId} call={call} />}
-        {announce && channel?.kind === "channel" && <CallAnnounce ctx={ctx} channelId={channelId} people={mentionable} onClose={() => setAnnounce(false)} />}
         {showPins && pinnedMessages.length > 0 && (
           <div className="chat-pins" aria-label={t("Angeheftete Nachrichten", "Pinned messages")}>
             {pinnedMessages.map((m) => (
