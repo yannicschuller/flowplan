@@ -2508,6 +2508,7 @@ const patterns: [RegExp, string][] = [
   [/^Unbekannte Person in einer Erwähnung: (.+)$/, "Unknown person in a mention: $1"],
   [/^Unbekannte Seite in einer Erwähnung: (.+)$/, "Unknown page in a mention: $1"],
   [/^Ungültiges Datum in einer Erwähnung: (.+)$/, "Invalid date in a mention: $1"],
+  [/^Ungültiges Datum in :date: (.+)$/, "Invalid date in :date: $1"],
   [/^Unbekannte Seite zum Einbetten: (.+)$/, "Unknown page to embed: $1"],
   [/^Spaltenbreite (.+) ungültig \((\d+) bis (\d+)\)\.$/, "Column width $1 invalid ($2 to $3)."],
   [/^::(\w+) kann noch nicht neu angelegt werden; nur ein unveränderter Platzhalter aus read_page behält seinen Block\.$/, "::$1 cannot be created yet; only an unchanged placeholder from read_page keeps its block."],

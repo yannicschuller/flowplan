@@ -193,6 +193,9 @@ export function documentJira(html: string, context: TextExportContext): string {
         return `{color:#${STATUS_HEX[statusColor(node.attrs.color)]}}*${jiraText(statusText(node.attrs.text))}*{color}`;
       case "meetingCite":
         return jiraText(cites.label(node.attrs));
+      // A date chip (#983): its ISO text.
+      case "dateChip":
+        return jiraText(node.textContent);
       case "mathInline":
         return `{{${jiraText(String(node.attrs.expression || ""))}}}`;
     }

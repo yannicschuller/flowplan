@@ -71,8 +71,8 @@ export function useBoardMention({
     if (choice.kind === "record")
       return insertMention(choice.title, { kind: "page", pageId: choice.record.id, rowId: choice.record.rowId });
     if (choice.kind === "person") return insertMention(`@${choice.member.name}`, { kind: "person", userId: choice.member.id });
-    // Files are not offered here (no `files` on the dialog).
-    if (choice.kind === "file") return close();
+    // Files and date chips are not offered here (no `files`, `dates` on the dialog).
+    if (choice.kind === "file" || choice.kind === "date") return close();
     try {
       const day = await linkJournalDay(workspaceId || "", pageId, choice.date);
       insertMention(day.title, { kind: "page", pageId: day.dayId });

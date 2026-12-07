@@ -276,6 +276,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
       // The meeting block's language (on its <div data-meeting>), a
       // column's width.
       div: [meetingLanguageAttr, columnWidthAttr],
+      // A date chip (#983, lib/date-chip-node.ts): its ISO value and zone.
+      time: ["datetime", { name: "data-date-chip", multiple: false, values: [""] }, "data-zone"],
       video: ["src", "controls", "preload"],
       audio: ["src", "controls", "preload"],
       iframe: ["src", "title", "allowfullscreen", "sandbox", "loading"],

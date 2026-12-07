@@ -20,7 +20,7 @@ import { PAGE_BREAK_HTML } from "./page-break-node";
 import { BLOCK_COLOR_COMMENT, CELL_COLORS_COMMENT, blockColor, parseCellColors } from "./block-colors";
 import { dollarMathAt } from "./math-dollars";
 import { inlineStart } from "./marked-start";
-import { directiveExtensions, type DirectiveLookup } from "./markdown-directives";
+import { dateDirectiveExtension, directiveExtensions, type DirectiveLookup } from "./markdown-directives";
 import { recentAttribute, subPagesAttribute, tocLevel } from "./page-blocks";
 import { embedAttributes, parseEmbedSyntax } from "./page-embed";
 
@@ -385,7 +385,8 @@ export function markdownToRawHtml(
     extensions: [
       ...(options.directive
         ? directiveExtensions(options.directive, escaped, { toc: tocLevel, subPages: subPagesAttribute, recent: recentAttribute, embed: embedAttributes, parseEmbed: parseEmbedSyntax })
-        : []),
+        : // Dates (#983) need no lookup: read in every import.
+          [dateDirectiveExtension(escaped)]),
       footnoteRef,
       caret,
       pageBreak,
@@ -519,8 +520,9 @@ export function markdownToRawHtml(
         // <div style="page-break-after: always"></div> (#216).
         if (/^<div\s+(?:class="page-break"\s+)?style="\s*(?:page-)?break-(?:after|before)\s*:\s*(?:always|page)\s*;?\s*"\s*(?:\/>|>\s*<\/div>)\s*$/i.test(text)) return PAGE_BREAK_HTML;
         // In the source view inline formatting comes as HTML; what is kept
-        // is decided by the cleaning below and the editor's schema.
-        if (options.source && /^<\/?(?:u|mark|sup|sub|s|span)\b[^<>]*>$|^<br\s*\/?>$/i.test(text)) return text;
+        // is decided by the cleaning below and the editor's schema (also a
+        // date chip's <time>, #983).
+        if (options.source && /^<\/?(?:u|mark|sup|sub|s|span|time)\b[^<>]*>$|^<br\s*\/?>$/i.test(text)) return text;
         return escaped(text);
       },
     },

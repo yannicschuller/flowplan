@@ -937,6 +937,18 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #983: a date chip's dialog (change the date, open the journal day).
+    id: "date-chip-dialog",
+    group: "Documents & editor",
+    title: "Date chip: change the date",
+    covers: ["components/date-chip-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, '<p>Review on <time data-date-chip datetime="2026-12-08T14:00+01:00" data-zone="Europe/Berlin">2026-12-08T14:00+01:00</time> with the team.</p>');
+      await editor(page).locator("time.date-chip").click();
+      await waitDialog(page, "Change date");
+    },
+  },
+  {
     id: "link-insert",
     group: "Documents & editor",
     title: "Insert a link",

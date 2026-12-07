@@ -69,6 +69,7 @@ import { calloutColor, calloutIcon } from "./callout-types";
 import { blockFigcaption, captionAttribute, captionText } from "./block-captions";
 import { Tab, Tabs } from "./tabs-block";
 import { Column, Columns } from "./columns-block";
+import { DateChip } from "./date-chip-node";
 import { PLAIN_VIEW, cropAttribute, parseCrop, parseFlip, parseRotation, viewAttrs } from "./image-view";
 export const IMAGE_ALIGNS = ["center", "right"] as const;
 export const imageAlign = (value: unknown): (typeof IMAGE_ALIGNS)[number] | null =>
@@ -1451,3 +1452,5 @@ export const LinkCard = Node.create({
   },
 });
 documentExtensions.push(Mention, PageLink, Columns, Column, Tabs, Tab, Media, LinkCard, Citation, Bibliography, ...meetingExtensions);
+// A date in the text (#983, lib/date-chip-node.ts).
+documentExtensions.push(DateChip);
