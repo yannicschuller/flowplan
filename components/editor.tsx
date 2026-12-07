@@ -10,6 +10,9 @@ import { reveal } from "@/lib/motion";
 import { nativeScan, nativeScanAvailable } from "@/lib/native-app";
 import { useLocale, useT } from "./i18n";
 import { MentionPicker, linkJournalDay, type MentionChoice, type ReferenceOptionProps } from "./mention-picker";
+import { DateChipDialog } from "./date-chip-dialog";
+import { DATE_CHIP, DateChip, chipValue } from "@/lib/date-chip-node";
+import type { DateChipValue } from "@/lib/date-chip";
 import { localDate as todayLocal } from "@/lib/journal-links";
 import { TaskDue, pickTaskDue } from "@/lib/task-due-plugin";
 import { CalcHint, calcHintShown } from "@/lib/calc-hint-plugin";
@@ -887,6 +890,11 @@ export default function DocumentEditor({
     setSyncedPicker(null);
   }
   const openFootnote = useRef((_target: FootnoteEdit) => {});
+  // The dialog of a date chip (#983): where the chip is (mapped through
+  // every change, also others' while the dialog is open) and its value.
+  const [dateChip, setDateChip] = useState<{ pos: number; value: DateChipValue } | null>(null);
+  const dateChipPos = useRef(-1);
+  const openDateChip = useRef((_pos: number) => {});
   // The menu of a task's states (#201): right click or long press on its box.
   const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
   // Emoji suggestions after ":" (#388).
@@ -1108,6 +1116,8 @@ export default function DocumentEditor({
         PageLink,
         // Tags in the text (#984): chips in the tag's look that open its pages.
         TagMentionView,
+        // Dates (#983): a click opens the chip's dialog.
+        DateChip.configure({ onOpen: (pos) => openDateChip.current(pos) }),
         // The linked page's or record's own icon in front of the link (#96).
         PageLinkIcons,
         // Android keyboards next to mentions and badges (#916).
@@ -3320,6 +3330,17 @@ export default function DocumentEditor({
   // as a mention.
   const pickReference = (choice: MentionChoice) => {
     if (choice.kind === "day") return void insertDayLink(choice.date);
+    // A date (#983): the chip and a space after it.
+    if (choice.kind === "date") {
+      editor
+        ?.chain()
+        .focus()
+        .insertContent([{ type: DATE_CHIP, attrs: choice.value }, { type: "text", text: " " }])
+        .run();
+      setReferences(false);
+      setReferenceQuery("");
+      return;
+    }
     // A file of the media library (#947): linked to this page (media.use),
     // then its name as a link to the file.
     if (choice.kind === "file") {
@@ -3350,6 +3371,52 @@ export default function DocumentEditor({
   const blocksLabelId = useId();
   // Opened by "@" and left without a hit: the "@" and what was searched
   // are typed into the text, as without the dialog.
+  // A date chip's dialog (#983): opened on the chip at `pos`, it follows
+  // the chip while the text changes; when the chip is gone, it closes.
+  openDateChip.current = (pos: number) => {
+    const node = editor?.state.doc.nodeAt(pos);
+    const value = node?.type.name === DATE_CHIP ? chipValue(node) : null;
+    if (!value) return;
+    dateChipPos.current = pos;
+    setDateChip({ pos, value });
+  };
+  const dateChipOpen = !!dateChip;
+  useEffect(() => {
+    if (!editor || !dateChipOpen) return;
+    const follow = ({ transaction }: { transaction: { mapping: { mapResult: (pos: number) => { pos: number; deleted: boolean } } } }) => {
+      const mapped = transaction.mapping.mapResult(dateChipPos.current);
+      const node = mapped.deleted ? null : editor.state.doc.nodeAt(mapped.pos);
+      const value = node?.type.name === DATE_CHIP ? chipValue(node) : null;
+      dateChipPos.current = value ? mapped.pos : -1;
+      setDateChip(value ? { pos: mapped.pos, value } : null);
+    };
+    editor.on("transaction", follow);
+    return () => {
+      editor.off("transaction", follow);
+    };
+  }, [editor, dateChipOpen]);
+  const changeDateChip = (value: DateChipValue) => {
+    const pos = dateChipPos.current;
+    const node = pos >= 0 ? editor?.state.doc.nodeAt(pos) : null;
+    if (!editor || node?.type.name !== DATE_CHIP) return;
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...value }));
+  };
+  const removeDateChip = () => {
+    const pos = dateChipPos.current;
+    const node = pos >= 0 ? editor?.state.doc.nodeAt(pos) : null;
+    setDateChip(null);
+    if (!editor || node?.type.name !== DATE_CHIP) return;
+    editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize));
+  };
+  // "Journal-Tag öffnen": the day's entry (today's is created when missing).
+  const openDateChipDay = (date: string) => {
+    setDateChip(null);
+    void linkJournalDay(workspaceId, pageId, date)
+      .then((link) => {
+        window.location.hash = `page=${link.dayId}`;
+      })
+      .catch((e) => onError(serverMessage((e as Error).message) || t("Der Journal-Tag konnte nicht geöffnet werden.", "The journal day could not be opened.")));
+  };
   const typeReferenceAt = () => {
     referenceByAt.current = false;
     editor?.chain().focus().insertContent({ type: "text", text: `@${referenceQuery}` }).run();
@@ -4576,10 +4643,29 @@ export default function DocumentEditor({
         excludePageId={pageId}
         excludeRowId={rowId}
         files
+        dates
         extra={{
           items: referenceBlockItems,
           render: (option) => <BlockReferences hits={referenceBlocks} labelId={`${blocksLabelId}-blocks`} option={option} />,
         }}
+      />
+      <DateChipDialog
+        value={dateChip?.value ?? null}
+        onChange={changeDateChip}
+        onRemove={removeDateChip}
+        onClose={() => setDateChip(null)}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          editor?.commands.focus(undefined, { scrollIntoView: false });
+        }}
+        journal={
+          dateChip && !embedded
+            ? {
+                available: dateChip.value.date === todayLocal() || pages.some((p) => p.journal_date === dateChip.value.date),
+                open: () => openDateChipDay(dateChip.value.date),
+              }
+            : null
+        }
       />
       <Modal sheet
         onCloseAutoFocus={(event) => {

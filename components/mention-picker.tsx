@@ -7,14 +7,25 @@
 // (#947: images and documents, only what the person may read). The arrows move the highlight while the focus stays in the
 // search field, Enter picks, Escape closes. What is picked goes back to
 // the caller, which writes it into its own text.
+//
+// Dates (#983, where the caller takes them – documents): a text that is a
+// date ("morgen", "next friday 2pm", lib/date-chip-parse.ts) offers it as
+// a date chip under "Datum einfügen", first in the list. Only "@heute" /
+// "@today" (also while typed, "heu") keep their journal day first, under
+// "Link zum Journal-Tag", with today's date chip right below. A word still
+// being typed ("übermo") offers its date after the pages
+// (dateChipPlace()).
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
-import { CalendarBlank } from "@phosphor-icons/react";
-import { useT } from "./i18n";
+import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
+import { useLocale, useT } from "./i18n";
 import { api, Modal, PageIcon } from "./ui";
 import { matchedAlias, pageAliases } from "@/lib/aliases";
 import { journalDayQuery, localDate as todayLocal } from "@/lib/journal-links";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { shownPageIcon } from "@/lib/page-link-icons";
+import { chipIso, type DateChipValue } from "@/lib/date-chip";
+import { dateChipPlace, dateChipSuggestions } from "@/lib/date-chip-parse";
+import { readerZone, shownDateChip } from "@/lib/date-chip-show";
 
 // A page as the dialog needs it (the person's page list: only what they may read).
 export type MentionPage = {
@@ -35,7 +46,9 @@ export type MentionChoice =
   | { kind: "record"; record: RecordHit; title: string }
   | { kind: "person"; member: MentionMember }
   | { kind: "file"; file: FileHit }
-  | { kind: "day"; date: string };
+  | { kind: "day"; date: string }
+  // A date chip (#983).
+  | { kind: "date"; value: DateChipValue };
 // One hit of the dialog: an option of its list.
 export type ReferenceOptionProps = ComponentProps<"button"> & { "data-active": boolean };
 type Item = { key: string; pick: () => void };
@@ -70,6 +83,7 @@ export function MentionPicker({
   excludeRowId,
   extra,
   files = false,
+  dates = false,
 }: {
   open: boolean;
   query: string;
@@ -90,8 +104,11 @@ export function MentionPicker({
   extra?: { items: Item[]; render: (option: (key: string) => ReferenceOptionProps) => ReactNode };
   // Files of the media library too (the caller links them, #947).
   files?: boolean;
+  // Dates as date chips too (#983).
+  dates?: boolean;
 }) {
   const t = useT();
+  const locale = useLocale();
   const listId = useId();
   const [active, setActive] = useState<string | null>(null);
   const term = query.trim().toLowerCase();
@@ -117,13 +134,20 @@ export function MentionPicker({
   const fileHits = useFileReferences(files ? workspaceId : undefined, open ? query : "");
   const people = open ? members.filter((u) => !term || u.name.toLowerCase().includes(term)) : [];
   const untitled = t("Ohne Titel", "Untitled");
+  // The text is a date: first; a word being typed: after the pages.
+  const dateHits = dates && open ? dateChipSuggestions(query, { today: todayLocal(), locale, zone: readerZone() }) : { exact: false, dates: [] };
+  const dateItems = dateHits.dates.map((value) => ({ key: `date:${chipIso(value)}`, pick: () => onPick({ kind: "date", value }) }));
+  const place = dateChipPlace({ exact: dateHits.exact, journalToday: !!day && dayOpen && day.label === "today" });
   const items: Item[] = [
+    ...(place === "first" ? dateItems : []),
     ...(day && dayOpen ? [{ key: "day", pick: () => onPick({ kind: "day", date: day.date }) }] : []),
+    ...(place === "after-journal" ? dateItems : []),
     ...found.map(({ page, alias }) => ({
       key: `page:${page.id}`,
       // Found by an alias: the alias is the link text.
       pick: () => onPick({ kind: "page", page, title: alias || page.title || untitled }),
     })),
+    ...(place === "after-pages" ? dateItems : []),
     ...(extra?.items || []),
     ...records.map((record) => ({
       key: `record:${record.rowId}`,
@@ -164,6 +188,23 @@ export function MentionPicker({
       onClick: () => items[i]?.pick(),
     };
   };
+  const dateGroup = dateHits.dates.length > 0 && (
+    <div role="group" aria-labelledby={`${listId}-dates`}>
+      <h3 id={`${listId}-dates`} role="presentation">{t("Datum einfügen", "Insert date")}</h3>
+      {dateHits.dates.map((value) => {
+        const shown = shownDateChip(value);
+        return (
+          <button key={chipIso(value)} className="reference-date" {...option(`date:${chipIso(value)}`)}>
+            <CalendarDots />
+            <span>
+              {shown.label}
+              <small className="muted"> · {shown.title}</small>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
   return (
     <Modal sheet
       onCloseAutoFocus={onCloseAutoFocus}
@@ -201,9 +242,10 @@ export function MentionPicker({
           aria-label={t("Seiten, Einträge und Personen suchen", "Search pages, records and people")}
         />
         <div id={`${listId}-list`} role="listbox" aria-label={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}>
+          {place === "first" && dateGroup}
           {day && (
             <div role="group" aria-labelledby={`${listId}-day`}>
-              <h3 id={`${listId}-day`} role="presentation">{t("Journal", "Journal")}</h3>
+              <h3 id={`${listId}-day`} role="presentation">{dates ? t("Link zum Journal-Tag", "Link to journal day") : t("Journal", "Journal")}</h3>
               <button
                 className="reference-day"
                 disabled={!dayOpen}
@@ -218,6 +260,7 @@ export function MentionPicker({
               </button>
             </div>
           )}
+          {place === "after-journal" && dateGroup}
           {found.length > 0 && (
             <div role="group" aria-labelledby={`${listId}-pages`}>
               <h3 id={`${listId}-pages`} role="presentation">{t("Seiten", "Pages")}</h3>
@@ -230,6 +273,7 @@ export function MentionPicker({
               ))}
             </div>
           )}
+          {place === "after-pages" && dateGroup}
           {extra?.render(option)}
           <RecordReferences hits={records} query={query} labelId={`${listId}-records`} option={option} />
           {people.length > 0 && (

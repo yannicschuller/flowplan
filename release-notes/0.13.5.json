@@ -204,6 +204,13 @@
       "issues": [
         984
       ]
+    },
+    {
+      "de": "Datum im Text: Tippe @morgen, @nächsten Freitag 14 Uhr oder @next friday 2pm und wähle „Datum einfügen“ – das Datum wird ein Chip, den jeder in seinem Format und seiner Zeitzone sieht. Ein Klick darauf ändert es oder öffnet den Journal-Tag.",
+      "en": "Dates in the text: type @tomorrow, @next friday 2pm or @nächsten Freitag 14 Uhr and pick “Insert date” – the date becomes a chip everyone sees in their own format and time zone. Click it to change it or open the journal day.",
+      "issues": [
+        983
+      ]
     }
   ]
 }
