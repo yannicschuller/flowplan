@@ -4766,6 +4766,11 @@ tr:hover .row-open,
 .empty-state svg {
   color: #abb9cc;
 }
+/* Icons in an empty state's buttons take the button's colour: the light
+   grey of the illustration made "+" all but vanish on a primary button. */
+.empty-state :is(.button, button) svg {
+  color: currentColor;
+}
 .empty-state h3 {
   color: var(--secondary);
   margin: 0;
