@@ -26,7 +26,9 @@ import { plainHttpInstance } from "./instance-https";
 import { transactionTimes } from "./runtime-metrics";
 import { instanceMetrics } from "./instance-ops";
 import { callFailures } from "./calls/failures";
-import { iceConfig } from "./calls/turn";
+import { googleStunUsed, iceConfig } from "./calls/turn";
+import { mediaServerConfig } from "./calls/media-config";
+import { modulesOff } from "./instance-modules";
 import { AI_LATENCY_FEATURES, cleanThresholds, dataGrowthPerDay, evaluate, RECOMMENDATION_IDS, type Recommendation, type RecommendationId, type RecommendationInput, type Thresholds } from "./recommendations";
 
 const MINUTE = 60_000,
@@ -161,7 +163,7 @@ export async function recommendationInput(now = Date.now()): Promise<Recommendat
       plainHttp: plainHttpInstance(),
       metricsToken: process.env.FLOWPLAN_METRICS_TOKEN?.trim() || null,
     },
-    calls: { turn: iceConfig().turn, failed: await callFailures(now).catch(() => 0) },
+    calls: { turn: iceConfig().turn, failed: await callFailures(now).catch(() => 0), googleStun: googleStunUsed(!!mediaServerConfig()), on: await callsSwitchedOn().catch(() => false) },
     routes,
     searchBacklog,
     live: { documents: current.live.documents, connections: current.live.connections, activeNow: activeRecently(now) ?? 0 },
@@ -209,5 +211,12 @@ export async function recommendations(now = Date.now(), force = false) {
     off: state.off,
   };
 }
+// Calls are on somewhere: not off for the instance, and switched on in a
+// workspace (an opt-in feature, workspaces.modules_on).
+async function callsSwitchedOn() {
+  if ((await modulesOff()).includes("calls")) return false;
+  return !!(await one("SELECT 1 x FROM workspaces WHERE modules_on LIKE ? LIMIT 1", '%"calls"%'));
+}
+
 export type Recommendations = Awaited<ReturnType<typeof recommendations>>;
 

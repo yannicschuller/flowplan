@@ -1,0 +1,11 @@
+{
+  "fixes": [
+    {
+      "de": "Geschützte Seiten: Eine geschützte Datenbank zeigt gesperrt wieder das Passwortfeld statt „Etwas ist schiefgelaufen.“ und öffnet sich direkt von dort – auch in der geteilten Ansicht und bei Einträgen aus einer Verknüpfung.",
+      "en": "Protected pages: a locked protected database shows the password field again instead of “Something went wrong.” and opens right from there – in the split view and for records opened from a relation too.",
+      "issues": [
+        950
+      ]
+    }
+  ]
+}

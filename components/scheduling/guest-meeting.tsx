@@ -3,8 +3,11 @@
 // account give their name, wait until a moderator lets them in, and then
 // join the meeting's call – audio, video and screen sharing only – once it
 // runs. A page shared through a share link shows beside it when a
-// moderator chose one. Nothing is kept in the browser: no cookie, no
-// storage; the guest's key lives in this tab's memory only.
+// moderator chose one. A recording (#954) is asked for on this page like
+// in the app: the guest agrees or declines, and joins a recorded call only
+// agreeing – or not at all, then joins again later with the button.
+// Nothing is kept in the browser: no cookie, no storage; the guest's key
+// lives in this tab's memory only.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { useT } from "../i18n";
@@ -36,6 +39,9 @@ export function GuestMeeting({ token }: { token: string }) {
   const [state, setState] = useState<State | null>(null);
   const [callRuns, setCallRuns] = useState(false);
   const [busy, setBusy] = useState(false);
+  // False after the guest left the call (or did not agree to its
+  // recording): no joining again until they ask.
+  const [wantCall, setWantCall] = useState(true);
   const joined = useRef(false);
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
 
@@ -68,12 +74,15 @@ export function GuestMeeting({ token }: { token: string }) {
   }, [me, poll]);
   // Let in and the call runs: join it (once per admission).
   useEffect(() => {
-    if (!me || joined.current || (state !== "admitted" && state !== "incall") || !callRuns) return;
+    if (!me || !wantCall || joined.current || (state !== "admitted" && state !== "incall") || !callRuns) return;
     joined.current = true;
     void joinCall({ kind: "meeting", id: me.guest }, { id: me.guest, name: me.name }, { base: "/api/meet/guest/call", extra: { t: token, guest: me.guest, key: me.key } });
-  }, [me, state, callRuns, token]);
+  }, [me, state, callRuns, token, wantCall]);
   useEffect(() => {
-    if (!active && joined.current) joined.current = false;
+    if (!active && joined.current) {
+      joined.current = false;
+      setWantCall(false);
+    }
   }, [active]);
   // Leaving the page leaves the waiting room.
   useEffect(() => {
@@ -132,6 +141,11 @@ export function GuestMeeting({ token }: { token: string }) {
           )}
           {me && state === "waiting" && <p role="status">{t("Du bist im Warteraum. Gleich lässt dich jemand herein.", "You are in the waiting room. Someone will let you in shortly.")}</p>}
           {me && (state === "admitted" || state === "incall") && !callRuns && <p role="status">{t("Du bist dabei. Der Anruf beginnt, sobald jemand aus dem Meeting ihn startet.", "You are in. The call begins as soon as someone from the meeting starts it.")}</p>}
+          {me && (state === "admitted" || state === "incall") && callRuns && !wantCall && !active && (
+            <button type="button" className="button primary" onClick={() => setWantCall(true)}>
+              {t("Dem Anruf beitreten", "Join the call")}
+            </button>
+          )}
           {me && state === "refused" && <p role="alert">{t("Du wurdest nicht hereingelassen.", "You were not let in.")}</p>}
           {error && state !== "refused" && <p role="alert">{error}</p>}
           <div id={SIDE_DOCK_ROOT} className="meet-dock" />

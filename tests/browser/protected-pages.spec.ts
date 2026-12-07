@@ -129,3 +129,84 @@ test("an open tab shows the lock screen when another tab or the API locks", asyn
   await second.close();
   expect(errors, info.project.name).toEqual([]);
 });
+
+// A protected database (and a whiteboard) shows the lock screen, not the
+// error screen "Etwas ist schiefgelaufen." – unlocked straight from there,
+// its rows show; in the split pane too (components/split-pane.tsx).
+test("a locked database and whiteboard show the lock screen and open from it", async ({ page }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const spaceId = boot.spaces[0].id;
+  const stamp = `${info.project.name} ${Date.now()}`;
+  const { id: db } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title: `Gehälter ${stamp}`, kind: "database", databaseKind: "empty" });
+  const titleField = (await (await page.request.get(`/api/pages/${db}`)).json()).database.fields[0].id;
+  await command({ action: "row.create", pageId: db, cells: { [titleField]: "Vertrauliche Zeile" } });
+  const { id: board } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title: `Tafel ${stamp}`, kind: "whiteboard" });
+  const { id: other } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId, title: `Offen ${stamp}` });
+  await command({ action: "protection.set", spaceId, password: "geheim-und-lang", current: "geheim-und-lang" });
+  await command({ action: "protection.page", pageId: db, protected: true });
+  await command({ action: "protection.page", pageId: board, protected: true });
+  await command({ action: "protection.lock", spaceId });
+  const heading = page.getByRole("heading", { name: "Diese Seite ist geschützt" });
+  const failed = page.getByText("Etwas ist schiefgelaufen.");
+
+  // The database: the lock screen, a wrong and the right password, the rows.
+  await page.goto(`/#page=${db}`);
+  await dismissWelcome(page);
+  await expect(heading).toBeVisible({ timeout: 30_000 });
+  await expect(failed).toHaveCount(0);
+  await expect(page.getByText("Vertrauliche Zeile")).toHaveCount(0);
+  const password = page.getByLabel("Schutzpasswort", { exact: true });
+  await password.fill("ganz-falsch-123");
+  await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+  await expect(page.locator(".protected-lock .journal-lock-error")).toContainText("stimmt nicht");
+  await password.fill("geheim-und-lang");
+  await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+  await expect(page.locator(".split-primary .database")).toContainText("Vertrauliche Zeile", { timeout: 30_000 });
+  await expect(heading).toHaveCount(0);
+  await expect(failed).toHaveCount(0);
+
+  // Locked again while open: the database switches to the lock screen.
+  await command({ action: "protection.lock", spaceId });
+  await expect(heading).toBeVisible({ timeout: 15_000 });
+  await expect(failed).toHaveCount(0);
+
+  // The whiteboard: the lock screen, unlocked from there.
+  await page.goto(`/#page=${board}`);
+  await expect(heading).toBeVisible({ timeout: 30_000 });
+  await expect(failed).toHaveCount(0);
+  await page.getByLabel("Schutzpasswort", { exact: true }).fill("geheim-und-lang");
+  await page.getByRole("button", { name: "Entsperren", exact: true }).click();
+  await expect(page.locator(".whiteboard").first()).toBeVisible({ timeout: 30_000 });
+  await expect(heading).toHaveCount(0);
+
+  // The split pane (desktop only; phones have no second frame): the locked
+  // database shows the lock screen there and opens from it.
+  if (info.project.name === "desktop") {
+    await command({ action: "protection.lock", spaceId });
+    await page.goto(`/?split=${db}#page=${other}`);
+    const pane = page.locator(".split-pane");
+    await expect(pane.getByRole("heading", { name: "Diese Seite ist geschützt" })).toBeVisible({ timeout: 30_000 });
+    await expect(failed).toHaveCount(0);
+    await pane.getByLabel("Schutzpasswort", { exact: true }).fill("geheim-und-lang");
+    await pane.getByRole("button", { name: "Entsperren", exact: true }).click();
+    await expect(pane.locator(".database")).toContainText("Vertrauliche Zeile", { timeout: 30_000 });
+  }
+  // The demo account is shared by the specs: a whiteboard left behind makes
+  // hiding whiteboards ask first (features.counts, feature-modules.spec.ts).
+  await command({ action: "protection.unlock", spaceId, password: "geheim-und-lang" });
+  await command({ action: "page.delete", pageId: board });
+  await command({ action: "page.delete", pageId: db });
+  await command({ action: "page.delete", pageId: other });
+  expect(errors, info.project.name).toEqual([]);
+});

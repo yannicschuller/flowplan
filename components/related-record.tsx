@@ -22,6 +22,7 @@ import type { Page, Role, User } from "@/lib/types";
 
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false });
 const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
+const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
 
 export type RelatedTarget = { pageId: string; rowId: string };
 type Open = RelatedTarget & { token: string };
@@ -81,7 +82,7 @@ export function useRelatedRecord() {
 type RecordData = DatabaseData & {
   page: Page;
   role: Role;
-  locked?: { journalId: string; canReset?: boolean };
+  locked?: { journalId: string; canReset?: boolean; protected?: import("./protected-lock").ProtectedLockInfo };
 };
 
 export function RelatedRecord({
@@ -172,6 +173,9 @@ export function RelatedRecord({
     <Modal open onClose={onClose} title={t("Eintrag", "Record")} wide sheet className="record-dialog related-record-pending">
       {!data && !failed ? (
         <ViewSkeleton />
+      ) : data?.locked?.protected ? (
+        // A database behind its space's protection (#950).
+        <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />
       ) : data?.locked ? (
         <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} onUnlocked={reload} />
       ) : (

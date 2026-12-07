@@ -187,6 +187,8 @@ import { listFileTrash } from "@/lib/file-trash";
 import { ARCHIVE_LIMIT, jsonExportWorkspace } from "@/lib/archive";
 import { buildInfo } from "@/lib/build-info";
 import { plainHttpInstance } from "@/lib/instance-https";
+import { googleStunUsed } from "@/lib/calls/turn";
+import { mediaServerConfig } from "@/lib/calls/media-config";
 import { lastUpdateCheck, updateCheckForcedOff, updateHintFor, updateStatus } from "@/lib/update-check";
 import { groupLimitsView, maxUploadMbFor, usersUsage } from "@/lib/user-limits";
 import { exportTemplate, importTemplate } from "@/lib/template-exchange";
@@ -1587,6 +1589,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         updateCheckedAt: await lastUpdateCheck(),
         installMethod: installMethod().method,
         plainHttp: plainHttpInstance(),
+        // Calls reach Google's STUN server: the calls settings say so.
+        callsGoogleStun: googleStunUsed(!!mediaServerConfig()),
         userUsage: await usersUsage(),
         groupLimits: await groupLimitsView(),
         users: await all(

@@ -46,6 +46,8 @@ const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), 
 const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageSkeleton compact /> });
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
 const Whiteboard = dynamic(() => loadView(() => import("./whiteboard/whiteboard")), { ssr: false, loading: () => <PageSkeleton compact /> });
+const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: false });
+const JournalLockScreen = dynamic(() => import("./journal-parts").then((m) => m.JournalLockScreen), { ssr: false });
 
 type PaneData = DatabaseData & {
   page: Page;
@@ -56,7 +58,7 @@ type PaneData = DatabaseData & {
   whiteboard?: { state: string; generation: string };
   dashboard?: import("./dashboard-view").DashboardPayload;
   notebook?: import("@/lib/notebook").NotebookPayload;
-  locked?: { journalId: string };
+  locked?: { journalId: string; canReset?: boolean; protected?: import("./protected-lock").ProtectedLockInfo };
   journal?: unknown;
   properties?: import("@/lib/page-properties").PageMeta;
   propertiesCollapsed?: boolean | null;
@@ -305,6 +307,10 @@ export function SplitPane({
   let body: React.ReactNode;
   if (failed) body = <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
   else if (!data) body = <PageSkeleton kind={page?.kind === "database" ? "database" : "document"} />;
+  // Locked (#950, a journal PIN): the lock screen, whatever the kind – a
+  // locked database comes without its rows.
+  else if (data.locked?.protected) body = <ProtectedLockScreen info={data.locked.protected} onUnlocked={reload} />;
+  else if (data.locked) body = <JournalLockScreen journalId={data.locked.journalId} canReset={!!data.locked.canReset} onUnlocked={reload} />;
   else if (data.page.kind === "database") {
     const waiting = offlineQueue.queue.filter((c) => c.pageId === data.page.id && c.kind !== "page" && c.kind !== "upload").length;
     body = (

@@ -28,6 +28,7 @@ const RULE_NAMES: Record<RecommendationId, [string, string]> = {
   https: ["HTTPS", "HTTPS"],
   "metrics-token": ["Token für /api/metrics", "Token for /api/metrics"],
   "calls-turn": ["TURN-Server für Anrufe", "TURN server for calls"],
+  "calls-stun": ["Googles STUN-Server für Anrufe", "Google's STUN server for calls"],
   "slow-endpoints": ["Langsame Endpunkte", "Slow endpoints"],
   "documents-per-person": ["Offene Dokumente je Person", "Open documents per person"],
   "ai-latency": ["KI-Antwortzeit", "AI response time"],

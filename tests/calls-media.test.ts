@@ -392,6 +392,107 @@ test("recording: starts only when everyone agreed; newcomers agree first; one no
   mediaServerOff();
 });
 
+test("only moderators ask for a recording; speaking is not enough", async () => {
+  mediaServerOn();
+  const page = await newPage("Moderators record");
+  const ctx = { kind: "page" as const, id: page };
+  const mc = client(),
+    vc = client();
+  const { call } = await store.joinCall(mara, ctx, mc);
+  await store.joinCall(vera, ctx, vc);
+  // Let speak, but no moderator: refused, with the reason.
+  await store.allowSpeaking(mara, call.id, mc, vera.id, true);
+  const view = (await store.callViewOf(call.id))!;
+  assert.ok(view.people.find((p) => p.id === vera.id)?.speaker && !view.people.find((p) => p.id === vera.id)?.moderator);
+  await assert.rejects(
+    async () => recording.requestRecording(vera, call.id, vc, { kind: "audio" }),
+    (e: { status?: number; message?: string }) => e.status === 403 && e.message === recording.RECORDING_TEXTS.moderators,
+  );
+  assert.equal(await one("SELECT 1 x FROM call_recordings WHERE call_id=?", call.id), undefined);
+  // The call's starter may.
+  const r = await recording.requestRecording(mara, call.id, mc, { kind: "audio" });
+  await recording.stopRecording(mara, call.id, mc);
+  assert.equal((await one<{ status: string }>("SELECT status FROM call_recordings WHERE id=?", r.id))!.status, "declined");
+  await store.leaveCall(vera, call.id, vc);
+  await store.leaveCall(mara, call.id, mc);
+  mediaServerOff();
+});
+
+test("meeting guests answer recording requests on the guest page; nothing starts without them", async () => {
+  mediaServerOn();
+  const meetings = await import("../lib/scheduling/meetings");
+  const guests = await import("../lib/scheduling/guests");
+  const guestCall = await import("../lib/scheduling/guest-call");
+  await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["scheduling", "guestlinks"] });
+  const start = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16);
+  const m = (await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "With guests", start, timeZone: "Europe/Berlin", duration: 60, members: [ida.id] })) as { id: string };
+  void meetings;
+  const link = (await command(mara, { action: "scheduling.guestLink", meetingId: m.id, mode: "on" })) as { url: string };
+  const token = /\/meet\/([A-Za-z0-9_.-]+)$/.exec(link.url)![1];
+  const admit = async (name: string, address: string) => {
+    const g = await guests.knock(token, name, address);
+    await command(mara, { action: "scheduling.guest", meetingId: m.id, guestId: g.guest, allow: true });
+    return { auth: { t: token, guest: g.guest, key: g.key }, id: g.guest };
+  };
+  const gina = await admit("Gina", "addr-gina");
+  const ctx = { kind: "meeting" as const, id: m.id };
+  const mc = client(),
+    ic = client(),
+    gc = client();
+  const { call } = await store.joinCall(mara, ctx, mc);
+  await store.joinCall(ida, ctx, ic);
+  await guestCall.guestJoin(gina.auth, gc);
+  // Ida is invited and speaks, but only reads the workspace: she does not moderate
+  // (the organiser and who may edit the meeting's space do).
+  await fails(() => recording.requestRecording(ida, call.id, ic, { kind: "audio" }), 403);
+  // A guest in the call no longer blocks a request: they are asked too.
+  asked.length = 0;
+  const first = await recording.requestRecording(mara, call.id, mc, { kind: "audio" });
+  await recording.answerConsent(ida, call.id, ic, first.id, true);
+  assert.equal(asked.length, 0, "the guest has not answered");
+  assert.equal((await one<{ status: string }>("SELECT status FROM call_recordings WHERE id=?", first.id))!.status, "consent");
+  // The guest's answer needs the guest's own key and tab.
+  await fails(() => guestCall.guestConsent({ ...gina.auth, key: "wrong" }, call.id, gc, first.id, true), 403);
+  await fails(() => guestCall.guestConsent(gina.auth, call.id, client(), first.id, true), 409);
+  // Gina declines: nothing recorded, nobody learns who said no.
+  const maraTab = tab(call.id, mara, mc);
+  await guestCall.guestConsent(gina.auth, call.id, gc, first.id, false);
+  assert.deepEqual(maraTab.of("recording"), [{ type: "recording", outcome: "declined" }]);
+  assert.equal(asked.length, 0);
+  // Again: everyone agrees, guest included – the egress starts.
+  const second = await recording.requestRecording(mara, call.id, mc, { kind: "audio" });
+  await recording.answerConsent(ida, call.id, ic, second.id, true);
+  await guestCall.guestConsent(gina.auth, call.id, gc, second.id, true);
+  assert.deepEqual(asked, [`record ${call.id} ${second.id}.ogg true`]);
+  const view = (await store.callViewOf(call.id))!;
+  assert.equal(view.recording?.status, "recording");
+  assert.ok(view.recording?.agreed.includes(gina.id), "the guest shows as agreed");
+  // A second guest while it runs: not without agreeing.
+  const gus = await admit("Gus", "addr-gus");
+  await fails(() => guestCall.guestJoin(gus.auth, client()), 428);
+  assert.equal((await store.callViewOf(call.id))!.people.length, 3);
+  const gusClient = client();
+  await guestCall.guestJoin(gus.auth, gusClient, Date.now(), { consent: true });
+  assert.ok((await store.callViewOf(call.id))!.recording?.agreed.includes(gus.id));
+  // A guest stops it, like anyone in the call.
+  await guestCall.guestStopRecording(gus.auth, call.id, gusClient);
+  assert.equal((await one<{ status: string }>("SELECT status FROM call_recordings WHERE id=?", second.id))!.status, "stopping");
+  // A request the last guest leaves without answering starts when they go.
+  await run("UPDATE call_recordings SET status='done' WHERE id=?", second.id);
+  asked.length = 0;
+  const third = await recording.requestRecording(mara, call.id, mc, { kind: "audio" });
+  await recording.answerConsent(ida, call.id, ic, third.id, true);
+  await guestCall.guestConsent(gina.auth, call.id, gc, third.id, true);
+  assert.equal(asked.length, 0, "Gus has not answered");
+  await guestCall.guestLeaveCall(gus.auth, call.id, gusClient);
+  assert.equal((await one<{ status: string }>("SELECT status FROM call_recordings WHERE id=?", third.id))!.status, "recording");
+  maraTab.stop();
+  await guestCall.guestLeaveCall(gina.auth, call.id, gc);
+  await store.leaveCall(ida, call.id, ic);
+  await store.leaveCall(mara, call.id, mc);
+  mediaServerOff();
+});
+
 test("a request lapses after two minutes; the last one left completes it", async () => {
   mediaServerOn();
   const page = await newPage("Lapse");
@@ -616,12 +717,12 @@ test("monitoring shows the media server: configured, reachable, version as repor
   mkdirSync(EGRESS_DIR, { recursive: true });
 });
 
-test("schema 174 and the PostgreSQL schema know the tables and columns", async () => {
+test("schema 175 and the PostgreSQL schema know the tables and columns", async () => {
   const { SCHEMA_VERSION } = await import("../lib/db");
-  assert.ok(SCHEMA_VERSION >= 174);
+  assert.ok(SCHEMA_VERSION >= 175);
   const { readFileSync } = await import("node:fs");
   const schema = JSON.parse(readFileSync("lib/db-driver/postgres-schema.json", "utf8")) as { tables: { name: string; sql?: string }[] };
-  for (const name of ["call_recordings", "call_consents", "call_questions", "call_question_votes"])
+  for (const name of ["call_recordings", "call_consents", "call_guest_consents", "call_questions", "call_question_votes"])
     assert.ok(schema.tables.some((t) => t.name === name), name);
   const { tableColumns } = await import("../lib/db");
   const columns = async (table: string) => await tableColumns(table);
