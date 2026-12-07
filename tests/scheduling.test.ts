@@ -76,7 +76,7 @@ test("off until switched on: no meeting before the owners turn \"scheduling\" on
 let meetingId = "";
 let externalToken = "";
 test("create: members and an address invited, minutes page from the template, mails with REQUEST", async () => {
-  sent.length = 0;
+  await mails(); // what earlier tests queued goes first
   const m = await act(anna, {
     action: "scheduling.create",
     workspaceId: wid,
@@ -154,7 +154,7 @@ test("answers: members in the app, addresses by their signed link – POST only,
 });
 
 test("update: a new time asks again with SEQUENCE+1; removing the address cancels and forgets it", async () => {
-  sent.length = 0;
+  await mails(); // what earlier tests queued goes first
   const before = (await meetings.meetingRow(meetingId))!;
   const changed = await act(anna, { action: "scheduling.update", meetingId, start: future(6, "14:00") });
   assert.equal((await meetings.meetingRow(meetingId))!.sequence, before.sequence + 1);
@@ -189,7 +189,7 @@ test("free/busy: only blocks, never titles; the opt-out shows nothing; members o
 });
 
 test("a series: each occurrence gets its own minutes page; one occurrence cancelled with RECURRENCE-ID", async () => {
-  sent.length = 0;
+  await mails(); // what earlier tests queued goes first
   const s = await act(anna, { action: "scheduling.create", workspaceId: wid, spaceId: space, title: "Standup", start: future(1, "09:00"), timeZone: zone, duration: 15, rule: { freq: "daily", interval: 1, count: 5 }, members: [ben.id] });
   assert.ok(s.rule && s.pageId);
   assert.match((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", s.pageId))!.title, /Standup \(Serie\)|Standup \(series\)/);
@@ -229,7 +229,7 @@ test("a series: each occurrence gets its own minutes page; one occurrence cancel
 });
 
 test("poll: members and addresses vote, the organiser picks, then the invitations go out", async () => {
-  sent.length = 0;
+  await mails(); // what earlier tests queued goes first
   const p = await act(anna, { action: "scheduling.create", workspaceId: wid, title: "Offsite", start: future(10), timeZone: zone, duration: 120, members: [ben.id], emails: [{ email: "vera@example.org" }], poll: [future(10), future(11), future(12)] });
   assert.equal(p.status, "poll");
   assert.equal(p.poll.length, 3);
@@ -368,7 +368,7 @@ test("action items of the minutes page become records, each once", async () => {
 
 test("cancel: CANCEL to everyone, the meeting and its addresses gone; minutes page stays", async () => {
   await act(anna, { action: "scheduling.update", meetingId, emails: [{ email: "late@example.org" }] });
-  sent.length = 0;
+  await mails(); // what earlier tests queued goes first
   const pageId = (await meetings.meetingRow(meetingId))!.page_id;
   await act(anna, { action: "scheduling.cancel", meetingId });
   const out = await mails();
