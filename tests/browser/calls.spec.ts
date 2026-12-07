@@ -184,7 +184,8 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
 // One account on several devices (#956): the second device asks – "Dieses Gerät
 // hinzufügen" keeps both in the call, the person shows once with two
 // devices; "Hierher übertragen" from a third tab moves the call there and
-// the first tab shows it was transferred.
+// the first tab shows it was transferred; hanging up there hands the call
+// to the added device (promotion), until the last device leaves.
 test("the same account on a second tab adds the device or transfers the call", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "Once is enough.");
   const errors: string[] = [];
@@ -243,8 +244,18 @@ test("the same account on a second tab adds the device or transfers the call", a
     await expect(panel.getByRole("button", { name: "Hierher zurückholen" })).toBeVisible();
     await expect(thirdPanel.locator(".call-tile")).toContainText("2 Geräte", { timeout: 15_000 });
 
-    // Leaving on the main device ends the added one too.
+    // Leaving on the main device hands the call to the added one: it stays
+    // in, is the person's only device now, and asks about the sound.
     await thirdPanel.getByRole("button", { name: "Auflegen" }).click();
+    await expect(secondPanel.getByText("Du bist jetzt hier im Anruf – Ton an?")).toBeVisible({ timeout: 15_000 });
+    await expect(secondPanel.locator(".call-tile")).toHaveCount(1);
+    await expect(secondPanel.locator(".call-tile")).not.toContainText("2 Geräte", { timeout: 15_000 });
+    await expect(secondPanel.getByRole("button", { name: "Mikrofon an", exact: true })).toBeVisible();
+    await secondPanel.getByRole("button", { name: "Ton an", exact: true }).click();
+    await expect(secondPanel.getByText("Du bist jetzt hier im Anruf – Ton an?")).toHaveCount(0);
+    await expect(secondPanel.getByRole("button", { name: "Ton auf diesem Gerät aus" })).toBeVisible();
+    // The last device leaving ends the call for the person.
+    await secondPanel.getByRole("button", { name: "Auflegen" }).click();
     await expect(secondPanel.getByText("Der Anruf ist für dich beendet.")).toBeVisible({ timeout: 15_000 });
     expect(errors).toEqual([]);
   } finally {

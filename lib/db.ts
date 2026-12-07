@@ -1842,6 +1842,12 @@ function migrate(d: DatabaseSync) {
   // Schema 178 – "Ton beim Abhaken von Aufgaben" (#960,
   // lib/task-done-sound.ts): users.task_done_sound. 
   migrateTaskDoneSound(d);
+  // Schema 183 – the chat's Slack import and typing indicator (#951,
+  // lib/chat-slack-import.ts, lib/chat-typing.ts): where a channel or a
+  // message came from (import_key), the name of an imported writer without
+  // an account (import_author) and users.chat_typing. (179–182 are taken by
+  // parallel branches.)
+  migrateChatImport(d);
   // Schema 184 – a guest link for a running call (#974,
   // lib/scheduling/call-guest-link.ts): call_guest_links, and
   // sched_guests.link_id with meeting_id no longer required.
@@ -2125,6 +2131,23 @@ export function migrateChatExtras(d: DatabaseSync) {
 // ticking a task off in My tasks or the task widget plays a short chime
 // (NULL: never chosen, on; 0: off; 1: on). An older version would ignore
 // it, hence the number.
+// Schema 183 – the chat's Slack import (#951, lib/chat-slack-import.ts):
+// chat_channels.import_key and chat_messages.import_key ("slack:<team>:<channel>"
+// and "slack:<ts>") find what an earlier import brought in, so a second import
+// of the same export adds only what is new; chat_messages.import_author is
+// the name of an imported writer who has no account here (author_id NULL).
+// users.chat_typing – 0: this person's typing is not shown to the others
+// (lib/chat-typing.ts; NULL: shown).
+export function migrateChatImport(d: DatabaseSync) {
+  const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!cols("chat_channels").includes("import_key")) d.exec("ALTER TABLE chat_channels ADD COLUMN import_key TEXT");
+  const messages = cols("chat_messages");
+  if (!messages.includes("import_key")) d.exec("ALTER TABLE chat_messages ADD COLUMN import_key TEXT");
+  if (!messages.includes("import_author")) d.exec("ALTER TABLE chat_messages ADD COLUMN import_author TEXT");
+  if (!cols("users").includes("chat_typing")) d.exec("ALTER TABLE users ADD COLUMN chat_typing INTEGER");
+  d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_import ON chat_channels(workspace_id,import_key) WHERE import_key IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_import ON chat_messages(channel_id,import_key) WHERE import_key IS NOT NULL;`);
+}
 // Schema 184 (#974, lib/scheduling/call-guest-link.ts): a guest link for a
 // running call on a page, a whiteboard or in the chat.
 // call_guest_links – at most one per call (call_id): its nonce (a new link

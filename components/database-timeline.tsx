@@ -87,6 +87,10 @@ type Drag = {
   x: number;
   days: number;
   pointer: number;
+  // Over the title column: let go, the record loses its period (#970).
+  unschedule?: boolean;
+  // The pointer has moved (a click shows no drop target).
+  moved?: boolean;
 };
 type Range = { start: number; end: number };
 // Drawing a dependency from the end of a bar onto another one.
@@ -201,6 +205,11 @@ export default function DatabaseTimeline({
   const locked = new Set(readOnlyFields || []);
   const placeable = (row: Row) =>
     canEdit && row.role !== "viewer" && !locked.has(start?.id || "") && !(end && locked.has(end.id)) && !rowRange(row, start, end);
+  // A scheduled record loses its period (#970) with the same rights: dragged
+  // back into the title column, from its context menu or the date dialog.
+  const hasDates = (row: Row) => [start, end].some((f) => !!f && typeof row.cells[f.id] === "string" && row.cells[f.id] !== "");
+  const clearable = (row: Row) =>
+    canEdit && row.role !== "viewer" && !locked.has(start?.id || "") && !(end && locked.has(end.id)) && hasDates(row);
   // The grid spans the saved range, all records or today's period and the
   // records; the zoom is continuous (components/timeline-frame.tsx, #390).
   const frame = useTimelineFrame({
@@ -232,6 +241,12 @@ export default function DatabaseTimeline({
       ? t(
           "Einträge ohne Zeitraum mit der Maus an ihrem Titel auf die Timeline ziehen oder in ihrer leeren Zeile aufziehen.",
           "Drag records without a period by their title onto the timeline with the mouse, or draw them in their empty row.",
+        )
+      : "",
+    canEdit
+      ? t(
+          "Einen Balken zurück in die Titelspalte ziehen entfernt seinen Termin; das geht auch über das Kontextmenü oder den Zeitraum-Dialog.",
+          "Dragging a bar back into the title column unschedules it; so do the context menu and the period dialog.",
         )
       : "",
     t("Strg/⌘ + Mausrad oder zwei Finger zoomen; T springt zu heute, F passt ein.", "Ctrl/⌘ + mouse wheel or two fingers zoom; T jumps to today, F fits."),
@@ -661,18 +676,39 @@ export default function DatabaseTimeline({
       clearHold();
     const current = dragging.current;
     if (!current || current.pointer !== event.pointerId) return;
+    // Over the title column a moved bar stays where it was and would lose
+    // its period when let go (#970).
+    const over = current.operation === "move" && clearable(current.row) && overTitles(event.clientX, event.clientY);
     // An edge stops on the other edge's day: the bar keeps one day.
-    const days = clampScheduleDays(
-      rowRange(current.row, start, end),
-      current.operation,
-      Math.round((event.clientX - current.x) / period.dayWidth),
-    );
-    if (days !== current.days) {
-      const next = { ...current, days };
+    const days = over
+      ? 0
+      : clampScheduleDays(
+          rowRange(current.row, start, end),
+          current.operation,
+          Math.round((event.clientX - current.x) / period.dayWidth),
+        );
+    const moved = !!current.moved || over || Math.abs(event.clientX - current.x) > 4;
+    if (days !== current.days || over !== !!current.unschedule || moved !== !!current.moved) {
+      const next = { ...current, days, unschedule: over, moved };
       dragging.current = next;
       setDrag(next);
-      if (days) suppressed.current = true;
+      if (days || over) suppressed.current = true;
     }
+  }
+  // The pointer over the title column (sticky at the left of the visible
+  // timeline), within the scrolled area.
+  function overTitles(x: number, y: number) {
+    const root = grid.current,
+      box = root?.parentElement?.getBoundingClientRect(),
+      column = root?.querySelector(":scope > .timeline-heading > strong")?.getBoundingClientRect();
+    return !!box && !!column && y >= box.top && y <= box.bottom && x >= box.left && x < column.right;
+  }
+  // "Termin entfernen" (#970): start and end emptied in one command; the
+  // workspace offers "Rückgängig" with the exact previous values
+  // (lib/undo.ts).
+  function unschedule(row: Row, schemaVersion: number, close = false) {
+    if (!clearable(row)) return;
+    void apply(row, schemaVersion, { operation: "clear" }, close);
   }
   function finish(event: ReactPointerEvent<HTMLButtonElement>) {
     if (held.current?.pointer === event.pointerId) clearHold();
@@ -680,7 +716,8 @@ export default function DatabaseTimeline({
     if (!current || current.pointer !== event.pointerId) return;
     dragging.current = null;
     setDrag(null);
-    if (current.days) {
+    if (current.unschedule) unschedule(current.row, current.version);
+    else if (current.days) {
       setLanding(current);
       void apply(current.row, current.version, {
         operation: current.operation,
@@ -1008,7 +1045,7 @@ export default function DatabaseTimeline({
         {ghost(id)}
         {bar ? (
           <div
-            className={`timeline-range${preview.changed.has(row.id) || drag?.row.id === row.id ? " is-dragging" : ""}${critical.has(row.id) ? " critical" : ""}${color ? ` colored opt-${color}` : ""}${linkHover ? " link-hover" : ""}${linking && linking.from !== row.id ? " link-target" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
+            className={`timeline-range${preview.changed.has(row.id) || drag?.row.id === row.id ? " is-dragging" : ""}${drag?.row.id === row.id && drag.unschedule ? " is-unscheduling" : ""}${critical.has(row.id) ? " critical" : ""}${color ? ` colored opt-${color}` : ""}${linkHover ? " link-hover" : ""}${linking && linking.from !== row.id ? " link-target" : ""}${outside ? ` label-${outside}` : ""}${bar.clippedStart ? " clipped-start" : ""}${bar.clippedEnd ? " clipped-end" : ""}${milestone ? " milestone" : ""}`}
             style={{ left: bar.left, width: bar.width, "--bar-left": `${bar.left}px` } as React.CSSProperties}
             title={`${label(range!.start, { day: "numeric", month: "short", year: "numeric" })} – ${label(range!.end, { day: "numeric", month: "short", year: "numeric" })}`}
             onPointerEnter={() => setHoverLine(id)}
@@ -1202,11 +1239,14 @@ export default function DatabaseTimeline({
     );
   }
   const rowsById = new Map(rows.map((r) => [r.id, r]));
+  // While a bar is moved, the title column is where it loses its period
+  // (#970): highlighted, with the hint in its heading.
+  const unscheduleTarget = drag?.operation === "move" && !!drag.moved && clearable(drag.row);
   const selectFields = fields.filter((f) => f.type === "select" || f.type === "multiselect");
   const groupable = fields.filter((f) => !!timelineGroupField(fields, f.id) && f.id !== start?.id && f.id !== end?.id);
   return (
     <section
-      className={`timeline-view arrows-${settings.arrowOverlap}`}
+      className={`timeline-view arrows-${settings.arrowOverlap}${unscheduleTarget ? " is-unschedule-target" : ""}${drag?.unschedule ? " is-unschedule-over" : ""}`}
       aria-label={t("Timeline", "Timeline")}
       onKeyDown={(event) => timelineKey(event, frame)}
     >
@@ -1695,8 +1735,14 @@ export default function DatabaseTimeline({
             <div className="timeline-grid" ref={grid} style={frameStyle(frame, weekends)}>
               <div className="timeline-heading">
                 <strong>
-                  <span>{t("Eintrag", "Record")}</span>
-                  {collapsible.length > 0 && (
+                  {unscheduleTarget ? (
+                    <span className="timeline-unschedule-hint" role="status">
+                      {t("Hier ablegen, um Termin zu entfernen", "Drop here to unschedule")}
+                    </span>
+                  ) : (
+                    <span>{t("Eintrag", "Record")}</span>
+                  )}
+                  {!unscheduleTarget && collapsible.length > 0 && (
                     <span className="timeline-outline-all">
                       <button
                         type="button"
@@ -1827,6 +1873,11 @@ export default function DatabaseTimeline({
               </p>
             )}
             <div className="modal-actions">
+              {clearable(draft.row) && (
+                <button type="button" className="button schedule-clear" disabled={busy} onClick={() => unschedule(draft.row, draft.version, true)}>
+                  {t("Termin entfernen", "Unschedule")}
+                </button>
+              )}
               <button
                 type="button"
                 className="button"

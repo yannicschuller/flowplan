@@ -38367,6 +38367,42 @@ html.split-resizing.split-resizing-stacked * {
   color: var(--text);
   text-decoration: none;
 }
+/* "Slack-Export importieren" (components/settings/user/slack-import.tsx):
+   the preview's lists use the row's whole width. */
+.ws-stack.slack-import {
+  max-width: none;
+  justify-items: stretch;
+}
+.slack-import-field {
+  display: grid;
+  gap: 4px;
+}
+.slack-import-list {
+  display: grid;
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.slack-import-list summary {
+  cursor: pointer;
+}
+.slack-import-people {
+  width: 100%;
+  border-collapse: collapse;
+}
+.slack-import-people th {
+  text-align: left;
+  font-weight: 500;
+  padding: 4px 8px 4px 0;
+}
+.slack-import-people td {
+  padding: 2px 0;
+  text-align: right;
+}
 .ws-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -40921,6 +40957,126 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
+}
+/* "Worauf buchen?" of the focus widget (#966). */
+.home-track-note {
+  margin: 6px 0 0;
+}
+.home-track {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.home-track-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-track-chips li {
+  min-width: 0;
+  max-width: 100%;
+}
+.home-track-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.home-track-chip:hover:not(:disabled) {
+  background: var(--surface);
+}
+.home-track-reason {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-track-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-track-open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.home-track-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.home-track-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.home-track-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 0;
+  outline: none;
+}
+.home-track-field:focus-within {
+  border-color: var(--blue);
+}
+.home-track-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.home-track-results button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.home-track-results button:hover:not(:disabled),
+.home-track-results button:focus-visible {
+  background: var(--surface);
+}
+.home-track-results small {
+  margin-left: auto;
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
 }
 .home-progress {
   height: 6px;
@@ -46414,4 +46570,17 @@ td > span > .required-missing:only-child {
 .media-delete-blocked {
   cursor: help;
   opacity: 0.7;
+}
+
+/* "In der App öffnen" (components/open-in-app.tsx, #972): the banner's
+   second choice, a quiet link next to the first. */
+.open-in-app .open-in-app-always {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+  .open-in-app .open-in-app-always {
+    margin-left: 0;
+  }
 }

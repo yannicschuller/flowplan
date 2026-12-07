@@ -159,7 +159,9 @@ export function rowRange(row: Pick<Row, "cells">, start?: Field, end?: Field) {
 }
 export type ScheduleChange =
   | { operation: "move" | "resize-start" | "resize-end"; days: number }
-  | { operation: "set"; start: string; end: string };
+  | { operation: "set"; start: string; end: string }
+  // Unscheduled (#970): the start and end properties emptied.
+  | { operation: "clear" };
 // Days a drag or arrow key moves a bar's edge, held so the bar keeps at
 // least one day: an end dragged past the start stops on the start's day
 // (and a start past the end on the end's), so the bar ends as a one-day
@@ -194,6 +196,10 @@ export function schedulePatch(
         : "")
     );
   };
+  // Unscheduled (#970): a bar dragged back into the title column, or
+  // "Termin entfernen" – both properties of a range, or the one date.
+  if (change.operation === "clear")
+    return { [start.id]: "", ...(end ? { [end.id]: "" } : {}) };
   if (change.operation === "set") {
     const a = dateDay(change.start),
       b = change.end ? dateDay(change.end) : a;

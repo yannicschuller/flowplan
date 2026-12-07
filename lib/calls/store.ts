@@ -33,8 +33,11 @@
 //               person's. At most CALL_MAX_DEVICES (3) per person; how they
 //               count towards the call's size: lib/calls/limits.ts.
 //               Removed by a moderator or out of rights, the person goes on
-//               all devices; leaving on the main device ends the added ones
-//               too (an added device takes over with "transfer").
+//               all devices. When the main device leaves or drops out
+//               (stale), the most recently active added device becomes the
+//               main one ("Promotion" below): the person stays in the call,
+//               the others see no leave or join. Only when the last device
+//               leaves does the person leave.
 //   "transfer"  "Hierher übertragen": this device becomes the main one; the
 //               old one hears "replaced" ("Auf ein anderes Gerät übertragen",
 //               with "Hierher zurückholen").
@@ -57,6 +60,7 @@ import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type
 import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal";
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
+import { boardOf, boardOptions, type BoardOptions, type BreakoutBoard } from "./breakout-board";
 import { extraParticipants } from "./extras";
 import { silencedPeople } from "../chat-presence";
 import { endRings, noteRings, ringsOpen } from "./ring-end";
@@ -88,7 +92,9 @@ export type Participant = {
   // The devices they added beside the main one (absent: just the one).
   devices?: DeviceView[];
 };
-export type Breakout = { rooms: number; endsAt: number | null; message: string | null; at: number };
+// `board`: the whiteboard whose frames the rooms work in (lib/calls/
+// breakout-board.ts), when the moderator opened them on one.
+export type Breakout = { rooms: number; endsAt: number | null; message: string | null; at: number; board?: BreakoutBoard | null };
 export type RecordingView = { id: string; kind: "av" | "audio"; status: RecordingStatus; by: string | null; transcript: boolean; agreed: string[]; requestedAt: number };
 export type QuestionView = { id: string; by: string; byId: string; text: string; at: number; votes: number; answered: boolean };
 export type CallView = {
@@ -101,6 +107,8 @@ export type CallView = {
   // How the media travels and what this instance offers (#954).
   media: "mesh" | "livekit";
   features: CallFeatures;
+  // Which whiteboard breakout rooms can get frames on (lib/calls/breakout-board.ts).
+  boards: BoardOptions;
   webinar: boolean;
   breakout: Breakout | null;
   // A recording asked for, running or being stopped (null: none).
@@ -143,7 +151,9 @@ export function breakoutOf(row: Pick<CallRow, "breakout">): Breakout | null {
   if (!row.breakout) return null;
   try {
     const b = JSON.parse(row.breakout) as Breakout;
-    return Number.isInteger(b.rooms) && b.rooms > 0 ? { rooms: b.rooms, endsAt: typeof b.endsAt === "number" ? b.endsAt : null, message: typeof b.message === "string" ? b.message : null, at: Number(b.at) || 0 } : null;
+    if (!Number.isInteger(b.rooms) || b.rooms <= 0) return null;
+    const board = boardOf(b.board);
+    return { rooms: b.rooms, endsAt: typeof b.endsAt === "number" ? b.endsAt : null, message: typeof b.message === "string" ? b.message : null, at: Number(b.at) || 0, ...(board ? { board } : {}) };
   } catch {
     return null;
   }
@@ -260,6 +270,7 @@ export async function view(row: CallRow): Promise<CallView> {
     people,
     media: features.mediaServer ? "livekit" : "mesh",
     features,
+    boards: await boardOptions(contextOf(row)),
     webinar: !!row.webinar,
     breakout: breakoutOf(row),
     recording: await recordingView(row.id),
@@ -267,20 +278,87 @@ export async function view(row: CallRow): Promise<CallView> {
   };
 }
 
-// Drops participants whose tab went quiet; a call nobody is in ends.
-// True when something changed.
+// ---- Promotion ----
+//
+// The main device of a person leaves or drops out while they still have an
+// added device in the call: that device becomes the main one and the person
+// stays in the call. The most recently active one (last seen, then last
+// joined) takes over with its media state and hand; its microphone and
+// sound stay as they were (an added device starts with both off – its call
+// screen then asks "Du bist jetzt hier im Anruf – Ton an?").
+//
+// The main device is known by the account's id – as a peer of the mesh and
+// as its LiveKit identity (lib/calls/identity.ts), which the apps, the
+// webhook and the moderation rely on. So the promoted device takes that id
+// rather than the call mapping a per-device identity: it hears "promoted"
+// and connects again under it (the mesh with its new id; LiveKit with a
+// fresh token for the bare account id – a short reconnect of that one
+// device, while LiveKit drops a leftover connection of the old main device
+// under the same identity by itself). Everyone else hears "device-promoted":
+// their connection to the person's main device starts over (it reached the
+// old device); the added device's peer id is gone from the state. The
+// person's row – speaking, room, moderating, joined at – stays: no leave, no
+// join for the others.
+export type Promotion = { user: string; client: string; peer: string; from: string };
+async function promote(callId: string, userId: string, leaving: string): Promise<Promotion | null> {
+  return await transaction(async () => {
+    const next = await one<DeviceRow>(
+      "SELECT user_id,client_id,peer_id,joined_at,seen_at,hand_at,media FROM call_devices WHERE call_id=? AND user_id=? ORDER BY seen_at DESC,joined_at DESC,peer_id LIMIT 1",
+      callId,
+      userId,
+    );
+    if (!next) return null;
+    const moved = await run(
+      "UPDATE call_members SET client_id=?,seen_at=?,media=?,hand_at=? WHERE call_id=? AND user_id=? AND client_id=?",
+      next.client_id,
+      next.seen_at,
+      next.media,
+      next.hand_at,
+      callId,
+      userId,
+      leaving,
+    );
+    if (!moved.changes) return null;
+    await run("DELETE FROM call_devices WHERE call_id=? AND client_id=?", callId, next.client_id);
+    return { user: userId, client: next.client_id, peer: next.peer_id, from: leaving };
+  });
+}
+// Tells the promoted device and everyone else (see above); the added
+// device's own LiveKit identity goes (it comes back as the main one).
+async function announcePromotions(callId: string, promoted: Promotion[]) {
+  for (const p of promoted) {
+    deliver({ callId, to: p.user, client: p.client, payload: { type: "promoted", peer: p.peer } });
+    deliver({ callId, exceptClient: p.client, payload: { type: "device-promoted", user: p.user, peer: p.peer } });
+    const room = Number((await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, p.user))?.room) || 0;
+    await bestEffort("remove", (api) => api.remove(roomName(callId, room), deviceIdentity(p.user, p.peer)));
+  }
+}
+
+// Drops participants whose tab went quiet – a person whose main device went
+// quiet stays on an added device that is still there (promoted) – and a call
+// nobody is in ends. `changed`: something changed; `promoted`: to announce
+// (announcePromotions) once the caller's transaction went through.
 // Reads first: nothing is written while everyone is there.
 async function sweep(row: CallRow, now = Date.now()) {
-  const stale = await one("SELECT 1 x FROM call_members WHERE call_id=? AND seen_at<? LIMIT 1", row.id, now - STALE_MS);
+  const stale = await all<{ user_id: string; client_id: string }>("SELECT user_id,client_id FROM call_members WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS);
   const staleDevice = await one("SELECT 1 x FROM call_devices WHERE call_id=? AND seen_at<? LIMIT 1", row.id, now - STALE_MS);
   const goneDevices = staleDevice ? await run("DELETE FROM call_devices WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS) : { changes: 0 };
-  const gone = stale ? await run("DELETE FROM call_members WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS) : { changes: 0 };
+  const promoted: Promotion[] = [];
+  let gone = 0;
+  for (const m of stale) {
+    const p = await promote(row.id, m.user_id, m.client_id);
+    if (p) {
+      promoted.push(p);
+      // The vanished device's call token ends with it (#955) – only that one.
+      await revokeCallTokens(row.id, m.user_id, m.client_id);
+    } else gone += (await run("DELETE FROM call_members WHERE call_id=? AND user_id=? AND client_id=? AND seen_at<?", row.id, m.user_id, m.client_id, now - STALE_MS)).changes;
+  }
   const left = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", row.id);
   if (!Number(left?.n)) {
     await run("DELETE FROM calls WHERE id=?", row.id);
-    return { changed: true, ended: true };
+    return { changed: true, ended: true, promoted: [] as Promotion[] };
   }
-  return { changed: gone.changes > 0 || goneDevices.changes > 0, ended: false };
+  return { changed: gone > 0 || goneDevices.changes > 0 || promoted.length > 0, ended: false, promoted };
 }
 
 // Tells everyone in the call (and the readers of its context) what changed.
@@ -327,6 +405,7 @@ export async function callState(user: Identity, context: CallContext): Promise<C
   let row = await one<CallRow>("SELECT * FROM calls WHERE context_kind=? AND context_id=?", context.kind, context.id);
   if (row) {
     const swept = await sweep(row);
+    await announcePromotions(row.id, swept.promoted);
     if (swept.changed) await announce(row, swept.ended);
     if (swept.ended) row = undefined;
   }
@@ -378,9 +457,16 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
   if (user.apiScope) throw new HttpError(403, "Nur im Browser verfügbar.");
   const access = await contextAccess(user, context);
   const features = callFeatures();
+  // Promotions of the sweep below: announced once the join went through.
+  let promoted: Promotion[] = [];
   const result = await transaction(async () => {
+    promoted = [];
     let row = await one<CallRow>("SELECT * FROM calls WHERE context_kind=? AND context_id=?", context.kind, context.id);
-    if (row && (await sweep(row, now)).ended) row = undefined;
+    if (row) {
+      const swept = await sweep(row, now);
+      promoted = swept.promoted;
+      if (swept.ended) row = undefined;
+    }
     if (!row) {
       if (access.right !== "speak") throw new HttpError(403, "Einen Anruf starten kann, wer hier kommentieren darf.");
       await run(
@@ -475,6 +561,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
       device: null as string | null,
     };
   });
+  await announcePromotions(result.row.id, promoted);
   // "Hierher übertragen": the old main device hears it (its screen offers
   // to take the call back).
   if (result.replaced) deliver({ callId: result.row.id, to: user.id, client: result.replaced, payload: { type: "replaced", transferred: true } });
@@ -567,25 +654,22 @@ async function ticks(row: CallRow, now: number, ended: boolean) {
     }
 }
 
-// Leaving on the main device ends the added ones too; an added device
-// leaves alone.
+// Leaving on the main device with an added device still in the call
+// promotes that one ("Promotion" above); an added device leaves alone; the
+// last device leaving takes the person out.
 export async function leaveCall(user: Identity, callId: string, clientId: string) {
   const row = await callRow(callId);
   if (!row) return { ok: true };
-  const added = await all<{ client_id: string; peer_id: string }>("SELECT client_id,peer_id FROM call_devices WHERE call_id=? AND user_id=?", callId, user.id);
-  const room = Number((await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, user.id))?.room) || 0;
-  const gone = await run("DELETE FROM call_members WHERE call_id=? AND user_id=? AND client_id=?", callId, user.id, clientId);
-  // That client's call token ends with it (#955).
+  const promoted = await promote(callId, user.id, clientId);
+  const gone = promoted ? { changes: 0 } : await run("DELETE FROM call_members WHERE call_id=? AND user_id=? AND client_id=?", callId, user.id, clientId);
+  // That client's call token ends with it (#955) – only that one.
   await revokeCallTokens(callId, user.id, clientId);
-  if (gone.changes)
-    for (const d of added) {
-      deliver({ callId, to: user.id, client: d.client_id, payload: { type: "ended" } });
-      await bestEffort("remove", (api) => api.remove(roomName(callId, room), deviceIdentity(user.id, d.peer_id)));
-    }
-  else if (!(await run("DELETE FROM call_devices WHERE call_id=? AND user_id=? AND client_id=?", callId, user.id, clientId)).changes) return { ok: true };
-  // Hung up on the main device: the people this person rang stop ringing (#955).
+  if (promoted) await announcePromotions(callId, [promoted]);
+  else if (!gone.changes && !(await run("DELETE FROM call_devices WHERE call_id=? AND user_id=? AND client_id=?", callId, user.id, clientId)).changes) return { ok: true };
+  // Hung up on the last device: the people this person rang stop ringing (#955).
   if (gone.changes) await endRings({ id: row.id, context: contextKey(contextOf(row)) }, { by: user.id }, "cancelled");
   const swept = await sweep(row);
+  await announcePromotions(callId, swept.promoted);
   await ticks(row, Date.now(), swept.ended);
   await announce(row, swept.ended);
   return { ok: true };
@@ -621,6 +705,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
       deliver({ callId, to: user.id, payload: { type: "revoked" } });
       for (const identity of identities) await bestEffort("remove", (api) => api.remove(roomName(callId, Number(member.room) || 0), identity));
       const swept = await sweep(row, now);
+      await announcePromotions(callId, swept.promoted);
       await ticks(row, now, swept.ended);
       await announce(row, swept.ended);
       return false;
@@ -632,7 +717,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
     const moderator = isModerator({ starter, moderate: !!access.moderate, right }) ? 1 : 0;
     const changed = speaker !== member.speaker || moderator !== Number(member.moderator);
     // The person's row is renewed by the main device's keepalive only: when
-    // that device vanished, the person drops out (with the added ones).
+    // that device vanished, an added one takes over (sweep, "Promotion").
     if (changed || (!device && now - member.seen_at >= SEEN_EVERY_MS))
       await run(
         `UPDATE call_members SET ${device ? "" : "seen_at=?,"}speaker=?,moderator=?${speaker ? "" : ",media=NULL"} WHERE call_id=? AND user_id=?`,
@@ -648,6 +733,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
       for (const identity of await personIdentities(callId, user.id))
         await bestEffort("permission", (api) => api.setPublish(roomName(callId, Number(member.room) || 0), identity, speaker > 0));
     const swept = await sweep(row, now);
+    await announcePromotions(callId, swept.promoted);
     await ticks(row, now, swept.ended);
     if (swept.changed || changed) await announce(row, swept.ended);
     return true;

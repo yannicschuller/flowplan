@@ -68,6 +68,10 @@ const exact: Record<string, string> = {
   "Dafür braucht die Instanz einen Medienserver (LiveKit).": "This needs a media server (LiveKit) for the instance.",
   "Dich selbst kannst du so nicht entfernen.": "You cannot remove yourself this way.",
   "Gerade sind keine Breakout-Räume offen.": "No breakout rooms are open right now.",
+  // Breakout rooms on a whiteboard (lib/calls/breakout-board.ts).
+  "Für diesen Anruf gibt es kein Whiteboard mit denselben Rechten.": "This call has no whiteboard with the same rights.",
+  "Der Anruf läuft nicht auf einem Whiteboard.": "The call does not run on a whiteboard.",
+  "Rahmen für die Räume legt an, wer moderiert und das Whiteboard bearbeiten darf.": "Frames for the rooms are created by moderators who may edit the whiteboard.",
   "Diese Frage gibt es nicht mehr.": "This question no longer exists.",
   "Es sind schon sehr viele Fragen offen.": "There are already very many questions.",
   "Das gibt es nur in einem Webinar.": "This is only available in a webinar.",
@@ -119,6 +123,14 @@ const exact: Record<string, string> = {
   "In verschlüsselten Bereichen lassen sich keine Dateien in den Chat hochladen.": "In encrypted spaces files cannot be uploaded into the chat.",
   "Wähle ein Ende zwischen jetzt und einem Jahr.": "Choose an end between now and one year from now.",
   "Beginn und Ende der Ruhezeit sind gleich.": "The quiet hours start and end at the same time.",
+  // The chat's Slack import (#951, lib/chat-slack-import.ts).
+  "Einen Slack-Export importieren nur die Eigentümer des Arbeitsbereichs.": "Only the workspace's owners can import a Slack export.",
+  "In diesen Bereich darfst du keine Kanäle anlegen.": "You may not create channels in this space.",
+  "In verschlüsselte Bereiche lässt sich kein Slack-Export importieren.": "A Slack export cannot be imported into encrypted spaces.",
+  "Das ist kein Slack-Export: users.json fehlt oder ist ungültig.": "This is not a Slack export: users.json is missing or invalid.",
+  "Eine Datei des Slack-Exports ist ungültig.": "A file of the Slack export is invalid.",
+  "Der Slack-Export ist zu groß (zu viele Unterhaltungen, Personen oder Nachrichten).": "The Slack export is too large (too many conversations, people or messages).",
+  "Personen lassen sich nur Mitgliedern dieses Arbeitsbereichs zuordnen.": "People can only be matched to members of this workspace.",
   // Protected pages (#950, lib/protected-pages.ts).
   "Diese Seite ist geschützt. Entsperre sie mit dem Schutzpasswort des Bereichs.": "This page is protected. Unlock it with the space's protection password.",
   "Diese Seite ist geschützt. API-Tokens und MCP können geschützte Seiten nicht lesen.": "This page is protected. API tokens and MCP cannot read protected pages.",
@@ -2070,6 +2082,8 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // The chat's Slack import (#951, lib/chat-slack-import.ts).
+  [/^Der Slack-Export darf höchstens (\d+) MB groß sein \(FLOWPLAN_SLACK_IMPORT_MAX_MB\)\.$/, "The Slack export may be at most $1 MB (FLOWPLAN_SLACK_IMPORT_MAX_MB)."],
   // lib/mcp-files.ts: a url that answered with an error (#924).
   [/^Die Adresse hat keine Datei geliefert \(Status (\d+)\)\.$/, "The address delivered no file (status $1)."],
   // Views through MCP (#921, lib/mcp-structure.ts).

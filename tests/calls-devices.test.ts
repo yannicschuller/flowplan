@@ -25,6 +25,7 @@ const livekit = await import("../lib/calls/livekit");
 const store = await import("../lib/calls/store");
 const media = await import("../lib/calls/media");
 const recording = await import("../lib/calls/recording");
+const ringEnd = await import("../lib/calls/ring-end");
 const { watchCall } = await import("../lib/calls/hub");
 const { devicePeers } = await import("../components/calls/call-session");
 
@@ -162,6 +163,9 @@ test("joining again: ask offers add and transfer, no choice (older clients) tran
   assert.equal(moved.call.people.find((p) => p.id === mara.id)?.devices?.length, 1);
   first.stop();
   await store.leaveCall(mara, callId, m3);
+  // The added device took over; leaving there too ends the call.
+  assert.notEqual(await store.callViewOf(callId), null);
+  await store.leaveCall(mara, callId, m2);
   assert.equal(await store.callViewOf(callId), null);
 });
 
@@ -254,15 +258,22 @@ test("between devices: signals reach only the addressed device, the chat reaches
   await media.lowerHands(mara, call.id, m1);
   view = (await store.callViewOf(call.id))!;
   assert.equal(view.people.find((p) => p.id === mara.id)?.devices?.[0].hand, null);
-  // The added device leaves alone; then leaving on the main device ends the added ones.
+  // The added device leaves alone; then leaving on the main device promotes the other one.
   const m3 = client();
   await store.joinCall(mara, context, m3, Date.now(), { device: "add" });
   const third = tab(call.id, mara, m3);
   await store.leaveCall(mara, call.id, m2);
   assert.equal((await store.callViewOf(call.id))?.people.find((p) => p.id === mara.id)?.devices?.length, 1);
   await store.leaveCall(mara, call.id, m1);
-  assert.equal(third.of("ended").length, 1);
-  assert.equal(await store.keepalive(mara, call.id, m3), false);
+  assert.equal(third.of("ended").length, 0);
+  assert.equal(third.of("promoted").length, 1);
+  assert.equal(await store.keepalive(mara, call.id, m3), true);
+  assert.deepEqual(
+    (await store.callViewOf(call.id))?.people.filter((p) => p.id === mara.id).map((p) => p.devices),
+    [undefined],
+  );
+  // The last device leaving takes her out.
+  await store.leaveCall(mara, call.id, m3);
   assert.equal((await store.callViewOf(call.id))?.people.some((p) => p.id === mara.id), false);
   for (const t of [main, second, bens, third]) t.stop();
   await store.leaveCall(ben, call.id, b1);
@@ -305,7 +316,7 @@ test("rights stay the person's on every device; a moderator's remove takes them 
   await store.leaveCall(mara, call.id, m1);
 });
 
-test("a vanished device drops out; a vanished main device takes the added ones along", async () => {
+test("a vanished device drops out; a vanished main device hands over to the added one", async () => {
   const context = await newPage("Stale");
   const t0 = Date.now();
   const m1 = client(),
@@ -322,15 +333,27 @@ test("a vanished device drops out; a vanished main device takes the added ones a
   await store.keepalive(mara, call.id, m1, later);
   await store.keepalive(ben, call.id, b1, later);
   assert.equal((await store.callViewOf(call.id))?.people.find((p) => p.id === mara.id)?.devices, undefined);
-  // Added again; then only it keeps going – the person is out with it.
-  await store.joinCall(mara, context, m2, later, { device: "add" });
+  // Added again; then only it keeps going – it becomes the main device, she stays.
+  const added = await store.joinCall(mara, context, m2, later, { device: "add" });
+  const second = tab(call.id, mara, m2),
+    bens = tab(call.id, ben, b1);
   const mid = later + store.SEEN_EVERY_MS + 1000,
     muchLater = later + store.STALE_MS + 1000;
   assert.equal(await store.keepalive(mara, call.id, m2, mid), true);
   await store.keepalive(ben, call.id, b1, mid);
   await store.keepalive(ben, call.id, b1, muchLater);
-  assert.equal((await store.callViewOf(call.id))?.people.some((p) => p.id === mara.id), false);
+  assert.deepEqual(second.of("promoted"), [{ type: "promoted", peer: added.me.device }]);
+  assert.deepEqual(bens.of("device-promoted"), [{ type: "device-promoted", user: mara.id, peer: added.me.device }]);
+  assert.equal(bens.of("state").at(-1) && (bens.of("state").at(-1)!.call as { people: { id: string }[] }).people.some((p) => p.id === mara.id), true);
   assert.equal(await one("SELECT 1 x FROM call_devices WHERE call_id=?", call.id), undefined);
+  assert.equal(await store.keepalive(mara, call.id, m1, muchLater), false);
+  assert.equal(await store.keepalive(mara, call.id, m2, muchLater), true);
+  // Then that one goes quiet too: she is out.
+  const end = muchLater + store.STALE_MS + 1000;
+  await store.keepalive(ben, call.id, b1, end);
+  assert.equal((await store.callViewOf(call.id))?.people.some((p) => p.id === mara.id), false);
+  second.stop();
+  bens.stop();
   await store.leaveCall(ben, call.id, b1);
 });
 
@@ -374,11 +397,21 @@ test("with LiveKit: a token per device, grants the person's, the webhook knows a
     const stranger = `${mara.id}:${id()}`;
     assert.deepEqual(await recording.onMediaEvent({ event: "participant_joined", room: main.call.id, identity: stranger, egress: null, createdAt: 0 }), { handled: true, removed: true });
     assert.deepEqual(asked, [`remove ${main.call.id} ${stranger}`]);
-    // Leaving on the main device takes the added one out of the room too.
+    // Leaving on the main device promotes the added one: its own identity
+    // goes, its fresh token is the main identity (the bare account id).
     asked.length = 0;
     await store.leaveCall(mara, main.call.id, m1);
     assert.deepEqual(asked, [`remove ${main.call.id} ${mara.id}:${added.me.device}`]);
+    const promoted = await store.mediaToken(mara, main.call.id, m2);
+    const promotedClaims = await verify(promoted.kind === "livekit" ? promoted.token : "");
+    assert.equal(promotedClaims.sub, mara.id);
+    assert.deepEqual(JSON.parse(String(promotedClaims.metadata)), { person: mara.id, device: mara.id });
+    // The webhook knows it as the main device.
+    asked.length = 0;
+    assert.deepEqual(await recording.onMediaEvent({ event: "participant_joined", room: main.call.id, identity: mara.id, egress: null, createdAt: 0 }), { handled: false });
+    await store.leaveCall(mara, main.call.id, m2);
     await store.leaveCall(gus, main.call.id, g1);
+    await store.leaveCall(gus, main.call.id, g2);
   } finally {
     for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET"]) delete process.env[key];
   }
@@ -406,4 +439,122 @@ test("answered on one device, the ring stops on the person's others", async () =
   stop();
   await store.leaveCall(ben, call.id, b1);
   await store.leaveCall(mara, call.id, m1);
+});
+
+// App call tokens bound to a call client (#955, lib/calls/app-tokens.ts),
+// written directly: which of them a leave or a remove ends.
+async function boundToken(who: Identity, context: { kind: "page"; id: string }, callId: string, clientId: string) {
+  const session = `s-${id()}`;
+  await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,'[]',?)", session, who.id, Date.now() + 3600_000);
+  const hash = `h-${id()}`;
+  await run(
+    "INSERT INTO call_app_tokens(token_hash,user_id,session_token,device_id,context_kind,context_id,call_id,client_id,created_at,expires_at) VALUES(?,?,?,NULL,?,?,?,?,?,?)",
+    hash,
+    who.id,
+    session,
+    context.kind,
+    context.id,
+    callId,
+    clientId,
+    Date.now(),
+    Date.now() + 600_000,
+  );
+  return hash;
+}
+const tokenAlive = async (hash: string) => !!(await one("SELECT 1 x FROM call_app_tokens WHERE token_hash=?", hash));
+
+test("promotion: the main device leaves – the most recently active added device takes over with its media and hand, nobody sees a leave", async () => {
+  const context = await newPage("Promote");
+  const t0 = Date.now();
+  const m1 = client(),
+    m2 = client(),
+    m3 = client(),
+    b1 = client();
+  const { call } = await store.joinCall(mara, context, m1, t0);
+  const older = await store.joinCall(mara, context, m2, t0, { device: "add" });
+  const newer = await store.joinCall(mara, context, m3, t0 + 1000, { device: "add" });
+  await store.joinCall(ben, context, b1, t0);
+  // The newer added device shares its screen and raises its hand; Mara rang Gus.
+  await store.setMedia(mara, call.id, m3, { mic: false, cam: false, screen: true });
+  await store.raiseHand(mara, call.id, m3, true, t0 + 2000);
+  await store.ringCall(mara, call.id, m1, [gus.id]);
+  const tokens = { m1: await boundToken(mara, context, call.id, m1), m2: await boundToken(mara, context, call.id, m2), m3: await boundToken(mara, context, call.id, m3) };
+  const joinedAt = (await store.callViewOf(call.id))!.people.find((p) => p.id === mara.id)!.joinedAt;
+  const tabs = { m2: tab(call.id, mara, m2), m3: tab(call.id, mara, m3), b1: tab(call.id, ben, b1) };
+  await store.leaveCall(mara, call.id, m1);
+  // m3 joined last: it is the main device now – the same person, no new join.
+  assert.deepEqual(tabs.m3.of("promoted"), [{ type: "promoted", peer: newer.me.device }]);
+  assert.equal(tabs.m2.of("promoted").length, 0);
+  assert.deepEqual(tabs.b1.of("device-promoted"), [{ type: "device-promoted", user: mara.id, peer: newer.me.device }]);
+  assert.equal(tabs.m2.of("device-promoted").length, 1);
+  for (const t of Object.values(tabs)) assert.equal(t.of("ended").length, 0);
+  const view = (await store.callViewOf(call.id))!;
+  const her = view.people.filter((p) => p.id === mara.id);
+  assert.equal(her.length, 1);
+  assert.equal(her[0].joinedAt, joinedAt);
+  assert.equal(her[0].moderator, true);
+  assert.equal(her[0].media.screen, true);
+  assert.equal(her[0].media.mic, false);
+  assert.ok(her[0].hand);
+  assert.deepEqual(her[0].devices?.map((d) => d.peer), [older.me.device]);
+  // The promoted tab is the main one: it renews the person and speaks as her account.
+  assert.equal(await store.keepalive(mara, call.id, m3), true);
+  assert.equal(await store.keepalive(mara, call.id, m1), false);
+  const joinedAgain = await store.joinCall(mara, context, m3, Date.now(), { device: "ask" });
+  assert.deepEqual([joinedAgain.me.device, joinedAgain.me.added], [mara.id, false]);
+  await store.relaySignal(mara, call.id, m3, { kind: "chat", text: "Jetzt hier" });
+  assert.equal(tabs.b1.events.find((e) => e.kind === "chat")?.from, mara.id);
+  // Only the leaving device's call token ended; the ring she started goes on.
+  assert.deepEqual([await tokenAlive(tokens.m1), await tokenAlive(tokens.m2), await tokenAlive(tokens.m3)], [false, true, true]);
+  assert.deepEqual((await ringEnd.openRings(call.id)).map((r) => r.user_id), [gus.id]);
+  // The added device leaves alone, then the last one: now she is out, and the ring she started ends.
+  await store.leaveCall(mara, call.id, m2);
+  assert.deepEqual([await tokenAlive(tokens.m2), await tokenAlive(tokens.m3)], [false, true]);
+  await store.leaveCall(mara, call.id, m3);
+  assert.equal((await store.callViewOf(call.id))?.people.some((p) => p.id === mara.id), false);
+  assert.equal(await tokenAlive(tokens.m3), false);
+  assert.deepEqual(await ringEnd.openRings(call.id), []);
+  for (const t of Object.values(tabs)) t.stop();
+  await store.leaveCall(ben, call.id, b1);
+});
+
+test("promotion: a stale main device hands over; a moderator's remove takes every device; without an added device the person drops out", async () => {
+  const context = await newPage("Promote stale");
+  const t0 = Date.now();
+  const m1 = client(),
+    b1 = client(),
+    b2 = client();
+  const { call } = await store.joinCall(mara, context, m1, t0);
+  await store.joinCall(ben, context, b1, t0);
+  const bensAdded = await store.joinCall(ben, context, b2, t0, { device: "add" });
+  const tokens = { b1: await boundToken(ben, context, call.id, b1), b2: await boundToken(ben, context, call.id, b2) };
+  // Ben's main device vanishes; his added one keeps going.
+  const mid = t0 + store.SEEN_EVERY_MS + 1000,
+    late = t0 + store.STALE_MS + 1000;
+  await store.keepalive(mara, call.id, m1, mid);
+  await store.keepalive(ben, call.id, b2, mid);
+  const marasTab = tab(call.id, mara, m1);
+  await store.keepalive(mara, call.id, m1, late);
+  assert.deepEqual(marasTab.of("device-promoted"), [{ type: "device-promoted", user: ben.id, peer: bensAdded.me.device }]);
+  assert.equal((await store.callViewOf(call.id))?.people.some((p) => p.id === ben.id && !p.devices), true);
+  // The vanished device's token ended, the promoted one's goes on.
+  assert.deepEqual([await tokenAlive(tokens.b1), await tokenAlive(tokens.b2)], [false, true]);
+  assert.equal(await store.keepalive(ben, call.id, b2, late), true);
+  // Another device beside the promoted one; a moderator removes Ben: all of his devices go, none is promoted.
+  const b3 = client();
+  await store.joinCall(ben, context, b3, late, { device: "add" });
+  const t2 = tab(call.id, ben, b2),
+    t3 = tab(call.id, ben, b3);
+  await media.removeParticipant(mara, call.id, m1, ben.id);
+  assert.equal(t2.of("removed").length, 1);
+  assert.equal(t3.of("removed").length, 1);
+  assert.equal(t3.of("promoted").length, 0);
+  assert.equal(await store.keepalive(ben, call.id, b3, late), false);
+  assert.equal(await tokenAlive(tokens.b2), false);
+  assert.equal((await store.callViewOf(call.id))?.people.some((p) => p.id === ben.id), false);
+  for (const t of [marasTab, t2, t3]) t.stop();
+  // Mara alone, without an added device, goes quiet: she is out and the call ends.
+  const fresh = await store.joinCall(mara, { ...context }, client(), late + store.STALE_MS + 1000);
+  assert.notEqual(fresh.call.id, call.id);
+  await store.leaveCall(mara, fresh.call.id, (await one<{ client_id: string }>("SELECT client_id FROM call_members WHERE call_id=? AND user_id=?", fresh.call.id, mara.id))!.client_id);
 });

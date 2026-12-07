@@ -64,6 +64,34 @@
       "issues": [
         963
       ]
+    },
+    {
+      "de": "Worauf buchen? Im Widget „Fokus & Zeit“ der Startseite startest du die Zeiterfassung mit einem Klick auf einen Vorschlag – jetzt geplant, als Nächstes heute, zuletzt gebucht – oder suchst den Eintrag. Eine Fokuszeit bucht auf den Eintrag, dessen Zeiterfassung läuft.",
+      "en": "Track time on…: in the start page’s “Focus & time” widget, start time tracking with one click on a suggestion – scheduled now, next today, tracked recently – or search for the record. A focus session books to the record whose timer runs.",
+      "issues": [
+        966
+      ]
+    },
+    {
+      "de": "Tastenfolgen: G, dann T öffnet Meine Aufgaben, G, dann H die Startseite und G, dann I den Posteingang – außerhalb von Textfeldern, auf dem Mac wie unter Windows und Linux. Unter Tastenkürzel änderst du sie wie jedes andere Kürzel, auch eigene Folgen aus zwei Tasten.",
+      "en": "Key sequences: G, then T opens My tasks, G, then H the start page and G, then I the inbox – outside text fields, on the Mac as on Windows and Linux. Change them under Keyboard shortcuts like any other shortcut, including sequences of two keys of your own.",
+      "issues": [
+        967
+      ]
+    },
+    {
+      "de": "In der App öffnen: Öffnest du eine Seite im Browser – etwa aus deinem Kalender – und nutzt die Handy- oder Desktop-App, bietet ein Hinweis an, sie dort zu öffnen, auf Wunsch immer. Auf app.flowplan.org öffnen Links auf Seiten direkt in der App fürs iPhone und Android.",
+      "en": "Open in the app: when you open a page in the browser – from your calendar, say – and use the phone or desktop app, a notice offers to open it there, always if you like. On app.flowplan.org, links to pages open straight in the iPhone and Android app.",
+      "issues": [
+        972
+      ]
+    },
+    {
+      "de": "Termin per Ziehen entfernen: Ziehst du in der Timeline einen Balken zurück in die Titelspalte, verliert sein Eintrag Beginn und Ende; im Kalender legst du den Termin in der Liste „Ohne gültigen Zeitraum“ ab. „Rückgängig“ holt die Daten genau zurück. Oder: „Termin entfernen“ im Kontextmenü.",
+      "en": "Unschedule by dragging: drag a timeline bar back into the title column and the record loses its start and end; in the calendar, drop it on the “Without a valid period” list. “Undo” brings the exact dates back. Or: “Unschedule” in the context menu.",
+      "issues": [
+        970
+      ]
     }
   ]
 }

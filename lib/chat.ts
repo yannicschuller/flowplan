@@ -161,6 +161,10 @@ export type ChatMessageRow = {
   deleted_at: number | null;
   // Schema 172: the message announces this call of the conversation.
   call_id?: string | null;
+  // Schema 183: brought in by the Slack import (lib/chat-slack-import.ts) –
+  // where from, and the writer's name when they have no account here.
+  import_key?: string | null;
+  import_author?: string | null;
 };
 export type NotifyLevel = "all" | "mentions" | "muted";
 
@@ -603,6 +607,8 @@ export async function sendMessage(user: Identity, input: unknown) {
   // The call's announcement rings (lib/chat-calls.ts).
   if (callId) await (await import("./chat-calls")).ringForAnnouncement(user, channel, callId, stored.mentions.people);
   (await import("./chat-presence")).noteActive(user.id);
+  // "… schreibt" ends with the message (lib/chat-typing.ts).
+  (await import("./chat-typing")).stopTypingIn(user.id, channel.id);
   chatsChanged([channel.id]);
   return { message: await messageView(user, channel, access, message) };
 }
@@ -853,6 +859,9 @@ export type ChatMessageView = {
   mayDelete: boolean;
   // The message announces this call of the conversation (#952).
   callId?: string;
+  // Imported from Slack (lib/chat-slack-import.ts) by a writer without an
+  // account here: their name there (author is null).
+  importedAuthor?: string;
 };
 
 async function reactionsOf(user: Identity, ids: string[]) {
@@ -921,6 +930,7 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
       mayEdit: mine && !m.deleted_at && access.post,
       mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin),
       ...(m.call_id && !m.deleted_at ? { callId: m.call_id } : {}),
+      ...(!m.author_id && m.import_author ? { importedAuthor: m.import_author } : {}),
     });
   }
   return out;
@@ -1031,7 +1041,9 @@ export async function listChannels(user: Identity, workspaceId: string) {
   }
   direct.sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
   const retention = (await one<{ chat_retention_days: number | null }>("SELECT chat_retention_days FROM workspaces WHERE id=?", workspaceId))?.chat_retention_days ?? null;
-  return { enabled, retentionDays: retention === null ? null : Number(retention), channels, direct };
+  // "Anzeigen, wenn ich schreibe" (lib/chat-typing.ts).
+  const showTyping = await (await import("./chat-typing")).typingShown(user.id);
+  return { enabled, retentionDays: retention === null ? null : Number(retention), showTyping, channels, direct };
 }
 export async function channelInfo(user: Identity, channelId: string) {
   const { channel, access } = await requireChannel(user, channelId);
@@ -1275,7 +1287,7 @@ export async function readableThroughChat(user: Identity, fileId: string, ownerP
 
 // The channels of the spaces the exporter may read, with their messages
 // (not of encrypted spaces, not direct conversations – those are
-// personal). Not imported again (the Slack import comes later).
+// personal). Not imported again (Slack exports are, lib/chat-slack-import.ts).
 export async function chatArchive(user: Identity, workspaceId: string) {
   if (!(await chatRole(user, workspaceId))) return undefined;
   const channels = [];
@@ -1283,7 +1295,7 @@ export async function chatArchive(user: Identity, workspaceId: string) {
     const access = await chatAccess(user, channel);
     if (!access.read || access.encrypted) continue;
     const messages = await all<ChatMessageRow & { author: string | null }>(
-      "SELECT m.*,u.name author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
+      "SELECT m.*,COALESCE(u.name,m.import_author) author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
       channel.id,
     );
     const files = await (await import("./chat-files")).chatArchiveFiles(messages.map((m) => m.id));
@@ -1360,12 +1372,15 @@ export const CHAT_ACTIONS = [
   "chat.status",
   "chat.dnd",
   "chat.quiet",
+  // lib/chat-typing.ts (schema 183).
+  "chat.typing",
+  "chat.showTyping",
 ] as const;
 export type ChatAction = (typeof CHAT_ACTIONS)[number];
 export const isChatAction = (action: string): action is ChatAction => (CHAT_ACTIONS as readonly string[]).includes(action);
 // Private: no trace in the activity log (each message would be one); what
 // changes a channel or deletes someone else's message is logged.
-export const UNAUDITED_CHAT_ACTIONS = new Set<string>(["chat.send", "chat.edit", "chat.react", "chat.read", "chat.notify", "chat.dm.open", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet"]);
+export const UNAUDITED_CHAT_ACTIONS = new Set<string>(["chat.send", "chat.edit", "chat.react", "chat.read", "chat.notify", "chat.dm.open", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet", "chat.typing", "chat.showTyping"]);
 
 export async function chatCommand(user: Identity, action: ChatAction, b: Record<string, unknown>): Promise<unknown> {
   switch (action) {
@@ -1415,5 +1430,9 @@ export async function chatCommand(user: Identity, action: ChatAction, b: Record<
       return await (await import("./chat-presence")).setDoNotDisturb(user, b);
     case "chat.quiet":
       return await (await import("./chat-presence")).setQuietHours(user, b);
+    case "chat.typing":
+      return await (await import("./chat-typing")).setTyping(user, b);
+    case "chat.showTyping":
+      return await (await import("./chat-typing")).setTypingShown(user, b);
   }
 }

@@ -399,6 +399,33 @@ const pages: Scene[] = [
       await page.getByRole("dialog").waitFor();
     },
   },
+  // The gallery's workspace has no second member: the picker's empty state.
+  {
+    id: "chat-new-direct",
+    group: "Dialogs",
+    title: "Chat – new direct message",
+    covers: ["components/chat/chat-dialogs.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#chat");
+      await page.getByRole("button", { name: /Neue Direktnachricht|New direct message/ }).first().click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
+  {
+    id: "chat-new-private-channel",
+    group: "Dialogs",
+    title: "Chat – new private channel with its member picker",
+    covers: ["components/chat/chat-dialogs.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#chat");
+      await page.getByRole("button", { name: /Neuer Kanal|New channel/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("checkbox", { name: /Privat|Private/ }).check();
+      await dialog.getByRole("combobox", { name: /Mitglieder|Members/ }).waitFor();
+    },
+  },
   // A channel's call (#952): the card below the header's call button.
   {
     id: "chat-call-announce",
