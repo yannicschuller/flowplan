@@ -11,9 +11,12 @@ import { useT } from "../i18n";
 
 const POLL_MS = 60_000;
 const ACTIVE_MS = 60_000;
-// A view that opens (a picker) asks again when the copy is older than this.
+// A view that comes up (the chat's screen, a conversation) asks again when
+// the copy is older than this – several of them at once ask only once.
 const FRESH_MS = 10_000;
-type Entry = { people: Record<string, PersonPresence>; users: number; timer: number | null; loading: boolean; at: number };
+// again: asked for while a request was under way – asked once more after it,
+// as the answer on its way may predate what the asking view should show.
+type Entry = { people: Record<string, PersonPresence>; users: number; timer: number | null; loading: boolean; again: boolean; at: number };
 const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
 let revision = 0;
@@ -37,9 +40,13 @@ function watchInput() {
   seen();
 }
 
-async function load(workspaceId: string) {
+async function load(workspaceId: string, now = false) {
   const entry = entries.get(workspaceId);
-  if (!entry || entry.loading || document.visibilityState === "hidden") return;
+  if (!entry || document.visibilityState === "hidden") return;
+  if (entry.loading) {
+    if (now) entry.again = true;
+    return;
+  }
   entry.loading = true;
   try {
     const active = Date.now() - lastInput < ACTIVE_MS ? "&active=1" : "";
@@ -53,18 +60,25 @@ async function load(workspaceId: string) {
     // Tried again with the next round.
   } finally {
     entry.loading = false;
+    if (entry.again) {
+      entry.again = false;
+      void load(workspaceId);
+    }
   }
 }
 // Asked again at once (one's own status changed).
-export const refreshPresence = (workspaceId: string) => void load(workspaceId);
+export const refreshPresence = (workspaceId: string) => void load(workspaceId, true);
 
-function follow(workspaceId: string) {
+// now: the view was just opened by the person (a picker of people) and
+// shows what holds now – someone's status set a moment ago included –
+// rather than a copy that is only a few seconds old.
+function follow(workspaceId: string, now: boolean) {
   watchInput();
   let entry = entries.get(workspaceId);
-  if (!entry) entries.set(workspaceId, (entry = { people: {}, users: 0, timer: null, loading: false, at: 0 }));
+  if (!entry) entries.set(workspaceId, (entry = { people: {}, users: 0, timer: null, loading: false, again: false, at: 0 }));
   entry.users++;
   if (entry.users === 1) entry.timer = window.setInterval(() => void load(workspaceId), POLL_MS);
-  if (Date.now() - entry.at > FRESH_MS) void load(workspaceId);
+  if (now || Date.now() - entry.at > FRESH_MS) void load(workspaceId, now);
   return () => {
     entry.users--;
     if (entry.users <= 0 && entry.timer !== null) {
@@ -80,10 +94,11 @@ const subscribe = (listener: () => void) => {
 const snapshot = () => revision;
 
 // The people's presence in this workspace (an empty map until loaded).
-// null: nothing to follow.
-export function usePresence(workspaceId: string | null): Readonly<Record<string, PersonPresence>> {
+// null: nothing to follow. `fresh`: asked anew when the view mounts (see
+// follow).
+export function usePresence(workspaceId: string | null, { fresh = false }: { fresh?: boolean } = {}): Readonly<Record<string, PersonPresence>> {
   useSyncExternalStore(subscribe, snapshot, () => 0);
-  useEffect(() => (workspaceId ? follow(workspaceId) : undefined), [workspaceId]);
+  useEffect(() => (workspaceId ? follow(workspaceId, fresh) : undefined), [workspaceId, fresh]);
   return (workspaceId && entries.get(workspaceId)?.people) || NONE;
 }
 const NONE: Readonly<Record<string, PersonPresence>> = {};

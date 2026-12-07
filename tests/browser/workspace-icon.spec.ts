@@ -31,7 +31,7 @@ test("workspaces get an emoji or an image as their symbol", async ({
     await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   await openSidebarTool(page, "Einstellungen");
   // Name and icon of the workspace: Settings → Arbeitsbereich → Allgemein.
-  await page.getByRole("link", { name: /^Allgemein/ }).click();
+  await page.getByRole("navigation", { name: "Bereiche der Einstellungen" }).getByRole("link", { name: /^Allgemein/ }).click();
   await page.getByRole("button", { name: "Emoji oder Symbol" }).click();
   const picker = page.getByRole("dialog", {
     name: "Symbol für den Arbeitsbereich",

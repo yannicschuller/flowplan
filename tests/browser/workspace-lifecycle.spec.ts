@@ -304,7 +304,7 @@ test("workspace owners delete a confirmed workspace with uploads and revoke its 
   await switchWorkspace(page, name, mobile);
   await nav(page, "Einstellungen", mobile);
   // Leaving and deleting live in Settings → Arbeitsbereich → Allgemein.
-  await page.getByRole("link", { name: /^Allgemein/ }).click();
+  await page.getByRole("navigation", { name: "Bereiche der Einstellungen" }).getByRole("link", { name: /^Allgemein/ }).click();
   await expect(
     page.getByRole("button", { name: "Arbeitsbereich verlassen", exact: true }),
   ).toBeDisabled();
@@ -422,7 +422,7 @@ test("leaving a workspace transfers private areas and removes the leaving member
     const tab = await member.newPage();
     await tab.goto(f.origin + "/");
     await nav(tab, "Einstellungen", mobile);
-    await tab.getByRole("link", { name: /^Allgemein/ }).click();
+    await tab.getByRole("navigation", { name: "Bereiche der Einstellungen" }).getByRole("link", { name: /^Allgemein/ }).click();
     await expect(
       tab.getByRole("button", { name: "Arbeitsbereich löschen", exact: true }),
     ).toHaveCount(0);

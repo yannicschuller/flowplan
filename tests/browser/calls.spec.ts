@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
+import { switchOn } from "./workspace-modules";
 
 // Calls without a media server (#952): two people open the same whiteboard,
 // one starts a call, the other sees "Anruf läuft" and joins; their browsers
@@ -17,6 +18,14 @@ test.use({
 });
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+// The demo's workspace goes back to its features afterwards: the next specs
+// of this worker share it (tests/browser/workspace-modules.ts).
+let restore: (() => Promise<void>) | null = null;
+test.afterEach(async () => {
+  await restore?.();
+  restore = null;
+});
 
 async function open(p: Page, pageId: string) {
   await p.goto("about:blank");
@@ -37,7 +46,7 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     return r.json();
   };
   // Calls are off until the workspace's owners switch them on.
-  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["calls"] });
+  restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
   const board = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Anruf ${randomUUID().slice(0, 8)}`, kind: "whiteboard" });
 
   // A colleague with a session of her own.
@@ -122,12 +131,14 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
     expect(r.ok(), await r.text()).toBe(true);
     return r.json();
   };
-  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["calls", "chat"] });
+  restore = await switchOn(page.request, boot.workspace.id, ["calls", "chat"]);
   const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
   db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
   const uid = randomUUID(),
     token = randomBytes(32).toString("hex");
-  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, "Ruf Kollege", `${uid}@test.invalid`, Date.now());
+  // A name of its own: a retry finds the earlier attempt's colleague in the sidebar too.
+  const colleague = `Ruf Kollege ${uid.slice(0, 8)}`;
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, colleague,`${uid}@test.invalid`, Date.now());
   db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
   db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
   db.close();
@@ -144,7 +155,7 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
     await other.goto(`${origin}/#home`);
     await expect(other.locator("[data-chat-nav]")).toBeVisible({ timeout: 60_000 });
     await page.goto(`${origin}/#home`);
-    await page.locator("[data-chat-nav]").getByRole("link", { name: /^Ruf Kollege/ }).click();
+    await page.locator("[data-chat-nav]").getByRole("link", { name: new RegExp(`^${colleague}`) }).click();
     await page.getByRole("button", { name: "Anruf starten" }).click();
     await expect(page.locator(".side-panel-call .call-tile")).toHaveCount(1, { timeout: 15_000 });
 

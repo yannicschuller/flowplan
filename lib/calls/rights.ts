@@ -73,9 +73,25 @@ export async function contextAccess(user: Identity, context: CallContext): Promi
   if ((context.kind === "channel" || context.kind === "direct") && !resolvers.has(context.kind)) await import("../chat-calls");
   const resolver = resolvers.get(context.kind);
   if (!resolver) throw new HttpError(400, "Anrufe sind hier noch nicht möglich.");
-  const access = await resolver(user, context.id);
+  let access: ContextAccess;
+  try {
+    access = await resolver(user, context.id);
+  } catch (e) {
+    throw ownHttpError(e);
+  }
   await requireModuleIn("calls", access.workspaceId);
   return access;
+}
+// The resolvers live in a map on globalThis, shared by every copy of this
+// module – the build bundles route handlers and server rendering apart, each
+// with its own lib/auth. A resolver registered by the other copy throws that
+// copy's HttpError, which `instanceof HttpError` here does not recognise: a
+// page deleted meanwhile came out as a server error (500, logged) instead of
+// "no access". Such a refusal is made one of this copy's again.
+function ownHttpError(e: unknown) {
+  if (e instanceof HttpError || !(e instanceof Error)) return e;
+  const status = (e as { status?: unknown }).status;
+  return typeof status === "number" && Number.isInteger(status) && status >= 400 && status < 600 ? new HttpError(status, e.message) : e;
 }
 // The same without throwing: null when the person has no access.
 export async function contextRight(user: Identity, context: CallContext): Promise<CallRight | null> {
