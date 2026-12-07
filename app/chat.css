@@ -555,6 +555,19 @@
   font-size: var(--text-xs);
   color: var(--muted);
 }
+/* "Olga schreibt …" (components/chat/typing.tsx): a line that keeps its
+   place, so the composer does not jump when it comes and goes. */
+.chat-typing {
+  margin: 0;
+  padding: 0 20px;
+  min-height: 1.4em;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chat-readonly {
   padding: 12px 20px;
   border-top: 1px solid var(--border);

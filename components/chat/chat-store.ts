@@ -8,7 +8,8 @@ import { useSyncExternalStore } from "react";
 import type { ChannelSummary } from "@/lib/chat";
 import { CHAT_CHANGED_EVENT } from "../use-workspace-signals";
 
-export type ChatList = { enabled: boolean; retentionDays: number | null; channels: ChannelSummary[]; direct: ChannelSummary[] };
+// showTyping: "Anzeigen, wenn ich schreibe" (lib/chat-typing.ts).
+export type ChatList = { enabled: boolean; retentionDays: number | null; showTyping?: boolean; channels: ChannelSummary[]; direct: ChannelSummary[] };
 type Entry = { list: ChatList | null; error: string | null; loading: Promise<void> | null; again: boolean };
 
 const entries = new Map<string, Entry>();
@@ -59,6 +60,13 @@ export function patchConversation(workspaceId: string, id: string, patch: Partia
   if (!list) return;
   const change = (c: ChannelSummary) => (c.id === id ? { ...c, ...patch } : c);
   entries.get(workspaceId)!.list = { ...list, channels: list.channels.map(change), direct: list.direct.map(change) };
+  emit();
+}
+// "Anzeigen, wenn ich schreibe" changed here: every view at once.
+export function patchChatList(workspaceId: string, patch: Partial<Pick<ChatList, "showTyping">>) {
+  const entry = entries.get(workspaceId);
+  if (!entry?.list) return;
+  entry.list = { ...entry.list, ...patch };
   emit();
 }
 export function conversationOf(workspaceId: string, id: string | null | undefined): ChannelSummary | undefined {

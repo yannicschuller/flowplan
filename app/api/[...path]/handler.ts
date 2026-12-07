@@ -1824,7 +1824,10 @@ async function handlePOST(
     // 12 MB below cut every larger upload off, whatever the limit said. So
     // is the Markdown/Notion ZIP (/api/import/zip), against the import limit.
     const zipImport = path.length === 2 && path[0] === "import" && path[1] === "zip";
-    const maxBody = rawImport || zipImport || (path.length === 1 && path[0] === "upload")
+    // The Slack export (#951, lib/chat-slack-import.ts) as the raw body,
+    // checked against FLOWPLAN_SLACK_IMPORT_MAX_MB below.
+    const slackUpload = path.length === 2 && path[0] === "import" && path[1] === "slack" && !req.headers.get("content-type")?.startsWith("application/json");
+    const maxBody = rawImport || zipImport || slackUpload || (path.length === 1 && path[0] === "upload")
       ? Number.MAX_SAFE_INTEGER
       : path[0] === "import" || path[1] === "import" || path[2] === "import-markdown" || path[2] === "import-sheet" || (path[0] === "marketplace" && path[1] === "check")
         ? ARCHIVE_LIMIT + 1_000_000
@@ -2371,6 +2374,60 @@ async function handlePOST(
       } finally {
         if (kept && !keep) upload.discardImportUpload(user.id, kept);
       }
+    }
+    // A Slack export into the chat (#951, lib/chat-slack-import.ts), for the
+    // workspace's owners: the ZIP as the raw body (query workspaceId, name)
+    // answers with a preview and keeps the upload; then JSON
+    // {action:"import", upload, workspaceId, spaceId, users?, conversations?}
+    // starts the import as a background job (its state at GET
+    // /api/import/source/job), {action:"discard", upload} drops the upload.
+    if (path.length === 2 && path[0] === "import" && path[1] === "slack") {
+      const slack = await import("@/lib/chat-slack-import");
+      const upload = await import("@/lib/importers/upload");
+      if (slackUpload) {
+        const query = new URL(req.url).searchParams;
+        const workspaceId = z.uuid().parse(query.get("workspaceId"));
+        // Rights before a large body is read; the size must be stated.
+        await slack.requireSlackImport(user, workspaceId);
+        requireBodySize(req, Number.MAX_SAFE_INTEGER, "Anfrage zu groß.");
+        const limitMb = slack.slackImportMaxMb();
+        if (Number(req.headers.get("content-length")) > upload.importLimitBytes(limitMb)) throw slack.slackTooLarge(limitMb);
+        if (!req.body) throw new HttpError(400, "Datei fehlt.");
+        const saved = await upload.saveImportUpload(user.id, req.body, upload.importLimitBytes(limitMb), () => slack.slackTooLarge(limitMb));
+        try {
+          return NextResponse.json({ upload: saved.id, ...(await slack.slackPreview(user, workspaceId, saved.path)) }, { headers: { "Cache-Control": "no-store" } });
+        } catch (e) {
+          upload.discardImportUpload(user.id, saved.id);
+          throw e;
+        }
+      }
+      const body = z
+        .object({ action: z.enum(["import", "discard"]), upload: z.uuid(), workspaceId: z.uuid().optional(), spaceId: z.uuid().optional() })
+        .passthrough()
+        .parse(await req.json());
+      if (body.action === "discard") {
+        upload.discardImportUpload(user.id, body.upload);
+        return NextResponse.json({ ok: true });
+      }
+      await slack.requireSlackImport(user, z.uuid().parse(body.workspaceId), z.uuid().parse(body.spaceId));
+      const { launchJob, runningJob } = await import("@/lib/background-jobs");
+      if (await runningJob(user, "import")) throw new HttpError(409, "Es läuft schon ein Import. Bitte warte, bis er fertig ist.");
+      // Cluster mode: the preview may have run on another instance.
+      const file = await upload.importUploadFile(user.id, body.upload);
+      const job = await launchJob(
+        user,
+        "import",
+        "Slack",
+        async () => {
+          try {
+            return await slack.importSlack(user, body, file);
+          } finally {
+            upload.discardImportUpload(user.id, body.upload);
+          }
+        },
+        (task) => after(task),
+      );
+      return NextResponse.json({ job }, { status: 202 });
     }
     // Notion through its API: "list" the pages and databases the token
     // sees, "import" the chosen ones as a background job (#163), its state

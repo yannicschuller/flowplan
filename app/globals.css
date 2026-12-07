@@ -38339,6 +38339,42 @@ html.split-resizing.split-resizing-stacked * {
   color: var(--text);
   text-decoration: none;
 }
+/* "Slack-Export importieren" (components/settings/user/slack-import.tsx):
+   the preview's lists use the row's whole width. */
+.ws-stack.slack-import {
+  max-width: none;
+  justify-items: stretch;
+}
+.slack-import-field {
+  display: grid;
+  gap: 4px;
+}
+.slack-import-list {
+  display: grid;
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.slack-import-list summary {
+  cursor: pointer;
+}
+.slack-import-people {
+  width: 100%;
+  border-collapse: collapse;
+}
+.slack-import-people th {
+  text-align: left;
+  font-weight: 500;
+  padding: 4px 8px 4px 0;
+}
+.slack-import-people td {
+  padding: 2px 0;
+  text-align: right;
+}
 .ws-buttons {
   display: flex;
   flex-wrap: wrap;

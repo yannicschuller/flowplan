@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 178;
+export const SCHEMA_VERSION = 183;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1842,6 +1842,12 @@ function migrate(d: DatabaseSync) {
   // Schema 178 – "Ton beim Abhaken von Aufgaben" (#960,
   // lib/task-done-sound.ts): users.task_done_sound. 
   migrateTaskDoneSound(d);
+  // Schema 183 – the chat's Slack import and typing indicator (#951,
+  // lib/chat-slack-import.ts, lib/chat-typing.ts): where a channel or a
+  // message came from (import_key), the name of an imported writer without
+  // an account (import_author) and users.chat_typing. (179–182 are taken by
+  // parallel branches.)
+  migrateChatImport(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2121,6 +2127,23 @@ export function migrateChatExtras(d: DatabaseSync) {
 // ticking a task off in My tasks or the task widget plays a short chime
 // (NULL: never chosen, on; 0: off; 1: on). An older version would ignore
 // it, hence the number.
+// Schema 183 – the chat's Slack import (#951, lib/chat-slack-import.ts):
+// chat_channels.import_key and chat_messages.import_key ("slack:<team>:<channel>"
+// and "slack:<ts>") find what an earlier import brought in, so a second import
+// of the same export adds only what is new; chat_messages.import_author is
+// the name of an imported writer who has no account here (author_id NULL).
+// users.chat_typing – 0: this person's typing is not shown to the others
+// (lib/chat-typing.ts; NULL: shown).
+export function migrateChatImport(d: DatabaseSync) {
+  const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!cols("chat_channels").includes("import_key")) d.exec("ALTER TABLE chat_channels ADD COLUMN import_key TEXT");
+  const messages = cols("chat_messages");
+  if (!messages.includes("import_key")) d.exec("ALTER TABLE chat_messages ADD COLUMN import_key TEXT");
+  if (!messages.includes("import_author")) d.exec("ALTER TABLE chat_messages ADD COLUMN import_author TEXT");
+  if (!cols("users").includes("chat_typing")) d.exec("ALTER TABLE users ADD COLUMN chat_typing INTEGER");
+  d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_import ON chat_channels(workspace_id,import_key) WHERE import_key IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_import ON chat_messages(channel_id,import_key) WHERE import_key IS NOT NULL;`);
+}
 export function migrateTaskDoneSound(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "task_done_sound"))
     d.exec("ALTER TABLE users ADD COLUMN task_done_sound INTEGER");

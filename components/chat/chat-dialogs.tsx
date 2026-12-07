@@ -8,7 +8,7 @@ import { useT } from "../i18n";
 import { Avatar, Modal, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
-import { loadChatList } from "./chat-store";
+import { loadChatList, patchChatList, useChatList } from "./chat-store";
 import { NAME_PART, useChatWords } from "./chat-names";
 import { encryptChat } from "../e2ee-store";
 import type { ChatContext } from "./chat-view";
@@ -199,6 +199,7 @@ export function ChannelSettingsDialog({
   const [members, setMembers] = useState(channel.members ?? []);
   const [adding, setAdding] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const showTyping = useChatList(ctx.workspaceId).list?.showTyping !== false;
   const run = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
@@ -322,6 +323,23 @@ export function ChannelSettingsDialog({
           </span>
         </label>
       )}
+      <label className="chat-check">
+        <input
+          type="checkbox"
+          checked={showTyping}
+          disabled={busy}
+          onChange={(e) => {
+            const on = e.target.checked;
+            void run({ action: "chat.showTyping", on }).then((r) => r && patchChatList(ctx.workspaceId, { showTyping: on }));
+          }}
+        />
+        <span>
+          {t("Anzeigen, wenn ich schreibe", "Show when I'm typing")}
+          <small className="muted">
+            {t("Gilt für alle deine Unterhaltungen: Aus, sehen die anderen nicht, dass du gerade schreibst.", "Applies to all your conversations: off, the others don't see that you're typing.")}
+          </small>
+        </span>
+      </label>
       <div className="modal-actions chat-settings-danger">
         {manage && !channel.general && (
           <button type="button" className="button" disabled={busy} onClick={() => void run({ action: "chat.channel.update", channelId: channel.id, archived: !channel.archived }).then((r) => r && onClose())}>
