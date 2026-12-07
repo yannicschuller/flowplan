@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SpeakerSlash, SquaresFour, Stop, Trash, UserMinus, X } from "@phosphor-icons/react";
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
+import { mediaNoticeText } from "@/lib/calls/media-errors";
 import { useT } from "../i18n";
 import type { CallSession, SessionView } from "./call-session";
 
@@ -36,7 +37,7 @@ export function noticeText(t: T, text: string) {
   if (text === "recording:expired") return t("Nicht alle haben rechtzeitig zugestimmt – es wird nicht aufgezeichnet.", "Not everyone agreed in time – nothing is recorded.");
   if (text === "recording:failed") return t("Die Aufzeichnung ließ sich nicht starten.", "The recording could not be started.");
   if (text.startsWith("mute:")) return t(`${text.slice(5)} hat alle stummgeschaltet.`, `${text.slice(5)} muted everyone.`);
-  return text;
+  return mediaNoticeText(t, text) ?? text;
 }
 
 // The recording's notice, for everyone while it is asked for or runs.
