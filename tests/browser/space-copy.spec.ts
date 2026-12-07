@@ -157,6 +157,7 @@ test("create and edit searchable space icons, persist color, and duplicate saved
       name: "Bereich verwalten",
       exact: true,
     });
+    await dialog.getByRole("tab", { name: "Aussehen", exact: true }).click();
     await dialog.getByLabel("Hintergrundfarbe").selectOption("green");
     await dialog
       .getByRole("button", { name: "Symbol auswählen", exact: true })
@@ -208,8 +209,10 @@ test("create and edit searchable space icons, persist color, and duplicate saved
       name: "Bereich verwalten",
       exact: true,
     });
+    await dialog.getByRole("tab", { name: "Aussehen", exact: true }).click();
     await expect(dialog.locator(".space-icon")).toContainText("🐈");
     await expect(dialog.getByLabel("Hintergrundfarbe")).toHaveValue("green");
+    await dialog.getByRole("tab", { name: "Allgemein", exact: true }).click();
     await dialog
       .getByRole("button", { name: "Bereich duplizieren", exact: true })
       .click();

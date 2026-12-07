@@ -56,6 +56,7 @@ test("a space switched to a library: books, contents, reading with previous and 
   await section.getByRole("button", { name: `Bereich ${f.name} verwalten`, exact: true }).click();
   await page.getByRole("menuitem", { name: "Bereich bearbeiten …" }).click();
   const dialog = page.getByRole("dialog", { name: "Bereich verwalten" });
+  await dialog.getByRole("tab", { name: "Lesen und Bibliothek" }).click();
   const toggle = dialog.getByRole("checkbox", { name: /Als Bibliothek anzeigen/ });
   await expect(toggle).not.toBeChecked();
   await toggle.check();

@@ -90,6 +90,7 @@ test("the space dialog lists who has access and adds, changes and removes groups
     await page.getByRole("button", { name: `Bereich ${spaceName} verwalten`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Bereich bearbeiten …" }).click();
     const dialog = page.getByRole("dialog", { name: "Bereich verwalten", exact: true });
+    await dialog.getByRole("tab", { name: "Zugriff" }).click();
     const access = dialog.getByRole("region", { name: "Wer hat Zugriff" });
     await expect(access).toBeVisible();
     await expect(access).toContainText("Nur wer hier steht, sieht den Bereich.");

@@ -462,3 +462,14 @@ input.sd-switch:focus-visible {
 .sd-embed:has(> .sd-block:only-child:empty) {
   display: none;
 }
+/* A space's settings, the cards' setup, a view's settings and the
+   journal's settings: selects in a row of one width, on phones as wide as
+   the row. */
+:is(.space-manager, .study-setup, .view-settings, .journal-settings) .sd-row:not(.wide) > .sd-row-control > .fp-select {
+  min-width: 200px;
+}
+@media (max-width: 600px) {
+  :is(.space-manager, .study-setup, .view-settings, .journal-settings) .sd-row:not(.wide, .inline) > .sd-row-control > .fp-select {
+    width: 100%;
+  }
+}

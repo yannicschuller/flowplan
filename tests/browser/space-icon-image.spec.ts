@@ -97,6 +97,7 @@ test("upload an image as space symbol, see it in the sidebar, remove it again", 
     await page.getByRole("button", { name: `Bereich ${name} verwalten`, exact: true }).click();
     await page.getByRole("menuitem", { name: "Bereich bearbeiten …", exact: true }).click();
     dialog = page.getByRole("dialog", { name: "Bereich verwalten", exact: true });
+    await dialog.getByRole("tab", { name: "Aussehen", exact: true }).click();
     await dialog.getByRole("button", { name: "Entfernen", exact: true }).click();
     await expect(dialog.locator(".space-icon.has-image")).toHaveCount(0);
     await expect(dialog.getByLabel("Hintergrundfarbe")).toBeVisible();
