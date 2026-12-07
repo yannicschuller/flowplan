@@ -120,6 +120,17 @@ export async function timeCommand(user: Identity, page: Page, action: string, in
   throw new HttpError(400, "Unbekannte Aktion.");
 }
 
+// My running timer, for the time tracking button of database views (#963):
+// which record and property it runs on, while I may still read them.
+export async function runningTimer(user: Identity) {
+  const entry = await one<Entry>(`SELECT * FROM time_entries WHERE user_id=? AND "end" IS NULL ORDER BY start DESC LIMIT 1`, user.id);
+  if (!entry) return null;
+  const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", entry.page_id);
+  if (!page || !(await pageRole(user, page))) return null;
+  if ((await hiddenRowIds(user, page)).has(entry.row_id) || (await hiddenFieldsFor(user, page)).has(entry.field_id)) return null;
+  return { pageId: entry.page_id, rowId: entry.row_id, fieldId: entry.field_id, start: entry.start };
+}
+
 // Entries of one record, newest first, and whether my timer runs here.
 export async function recordTime(user: Identity, page: Page, rowId: string, fieldId: string) {
   await requireRow(user, page.id, rowId);
