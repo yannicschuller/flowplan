@@ -577,6 +577,29 @@ export const DEMOS: Demo[] = [
     },
   },
   {
+    id: "calls",
+    shows: "A call starts on a whiteboard and docks beside it; a hand goes up, a reaction rises.",
+    prepare: async (page, ctx) => {
+      // Calls are off until the workspace switches them on (#952).
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      const id = await ctx.fixture({ kind: "whiteboard", title: ctx.tx("Retro Sprint 14", "Sprint 14 retro") });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".wb-canvas").first().waitFor({ timeout: 20_000 });
+      await loaded(page);
+      await button(page, ctx.tx("Anruf starten", "Start a call")).waitFor({ timeout: 20_000 });
+    },
+    play: async (page, ctx) => {
+      await clickOn(page, button(page, ctx.tx("Anruf starten", "Start a call")), { pause: 900 });
+      const panel = page.locator(".side-panel-call");
+      await panel.locator(".call-tile").first().waitFor({ timeout: 20_000 });
+      await clickOn(page, button(panel, ctx.tx("Hand heben", "Raise hand")), { pause: 500 });
+      await clickOn(page, button(panel, ctx.tx("Reagieren", "React")), { pause: 300 });
+      await clickOn(page, panel.locator(".call-reaction").nth(4), { pause: 500 });
+      await ctx.still();
+      await pause(page, 900);
+    },
+  },
+  {
     id: "calendar",
     shows: "A calendar view of a database and its iCal subscription.",
     prepare: async (page, ctx) => {

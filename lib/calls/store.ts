@@ -7,9 +7,12 @@
 //
 // Rights come from the context on every join, signal and keepalive
 // (lib/calls/rights.ts). A participant's tab keeps a stream open
-// (/api/calls/stream); its keepalive every KEEPALIVE_MS renews them and
-// checks the rights again – whoever loses access is out of the call at the
-// next one, whoever's tab vanished drops out after STALE_MS.
+// (/api/calls/stream); its keepalive every KEEPALIVE_MS checks the rights
+// again – whoever loses access is out of the call at the next one – and
+// renews the participant in the database every SEEN_EVERY_MS only (a write
+// moves the read memo and the live signal's comparison, lib/db.ts). A tab
+// that closes leaves at once (components/calls/call-session.ts sends the
+// leave); one that vanished (a crash, no network) drops out after STALE_MS.
 import { z } from "zod";
 import { HttpError } from "../auth";
 import { all, id as newId, one, run, transaction } from "../db";
@@ -23,7 +26,8 @@ import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
 
 export const KEEPALIVE_MS = 15_000;
-export const STALE_MS = 45_000;
+export const SEEN_EVERY_MS = 30_000;
+export const STALE_MS = 70_000;
 
 export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; blur?: boolean; camStream?: string; screenStream?: string };
 export type Participant = {
@@ -93,8 +97,10 @@ async function view(row: CallRow): Promise<CallView> {
 
 // Drops participants whose tab went quiet; a call nobody is in ends.
 // True when something changed.
+// Reads first: nothing is written while everyone is there.
 async function sweep(row: CallRow, now = Date.now()) {
-  const gone = await run("DELETE FROM call_members WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS);
+  const stale = await one("SELECT 1 x FROM call_members WHERE call_id=? AND seen_at<? LIMIT 1", row.id, now - STALE_MS);
+  const gone = stale ? await run("DELETE FROM call_members WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS) : { changes: 0 };
   const left = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", row.id);
   if (!Number(left?.n)) {
     await run("DELETE FROM calls WHERE id=?", row.id);
@@ -200,7 +206,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
   return await withReadMemo(async () => {
     const row = await callRow(callId);
     if (!row) return false;
-    const member = await one<{ client_id: string; speaker: number }>("SELECT client_id,speaker FROM call_members WHERE call_id=? AND user_id=?", callId, user.id);
+    const member = await one<{ client_id: string; speaker: number; seen_at: number }>("SELECT client_id,speaker,seen_at FROM call_members WHERE call_id=? AND user_id=?", callId, user.id);
     if (!member || member.client_id !== clientId) return false;
     const right = await contextRight(user, contextOf(row));
     if (!right) {
@@ -211,13 +217,14 @@ export async function keepalive(user: Identity, callId: string, clientId: string
     }
     // A right gained or lost since: speaking follows it (being let speak stays).
     const speaker = right === "speak" ? BY_RIGHT : member.speaker === ADMITTED ? ADMITTED : 0;
-    await run(
-      `UPDATE call_members SET seen_at=?,speaker=?${speaker ? "" : ",media=NULL"} WHERE call_id=? AND user_id=?`,
-      now,
-      speaker,
-      callId,
-      user.id,
-    );
+    if (speaker !== member.speaker || now - member.seen_at >= SEEN_EVERY_MS)
+      await run(
+        `UPDATE call_members SET seen_at=?,speaker=?${speaker ? "" : ",media=NULL"} WHERE call_id=? AND user_id=?`,
+        now,
+        speaker,
+        callId,
+        user.id,
+      );
     const swept = await sweep(row, now);
     if (swept.changed || speaker !== member.speaker) await announce(row, swept.ended);
     return true;
