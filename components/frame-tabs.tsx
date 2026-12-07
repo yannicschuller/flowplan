@@ -75,6 +75,7 @@ import {
   type Change,
   type Frame,
   type Layout,
+  tabsStoreKey,
 } from "@/lib/frame-tabs";
 import { browserGo, browserPlaceAt, LIST_SIZE, refreshSteps, setStepSource, stepOf, type Steps } from "@/lib/history-nav";
 import { OPEN_PLACE_EVENT, type OpenRequest } from "@/lib/open-place";
@@ -84,7 +85,7 @@ import { desktopApp } from "@/lib/native-app";
 import { parseSplitDirection, SPLIT_DIRECTION_KEY, STACK_MEDIA, type SplitDirection } from "@/lib/split-layout";
 import { useMedia } from "./use-media";
 
-const storeKey = (userId: string, workspaceId: string) => `flowplan-tabs:${userId}:${workspaceId}`;
+const storeKey = tabsStoreKey;
 const readStored = (storage: () => Storage, key: string) => {
   try {
     return JSON.parse(storage().getItem(key) || "null");

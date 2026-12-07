@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { CloudSlash, WarningCircle } from "@phosphor-icons/react";
 import { useT } from "@/components/i18n";
 import { CHECK_EVENT, STALE_CHUNK_EVENT } from "@/lib/stale-copy";
+import { forgetTabLayouts } from "@/lib/frame-tabs";
 
 export default function AppError({ error, retry, reset }: { error: unknown; retry: () => void; reset: () => void }) {
   const t = useT();
@@ -42,9 +43,24 @@ export default function AppError({ error, retry, reset }: { error: unknown; retr
           ? t("Nicht offline verfügbar – versuche es wieder, wenn du online bist.", "Not available offline – try again when you're online.")
           : t("Etwas ist schiefgelaufen.", "Something went wrong.")}
       </h3>
-      <button type="button" className="button primary" onClick={() => (navigator.onLine ? retry() : reset())}>
-        {t("Erneut versuchen", "Try again")}
-      </button>
+      <div className="app-error-actions">
+        <button type="button" className="button primary" onClick={() => (navigator.onLine ? retry() : reset())}>
+          {t("Erneut versuchen", "Try again")}
+        </button>
+        {/* The way out when the same place fails again (#950): the start page,
+            without the kept tabs that would reopen it. */}
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            forgetTabLayouts();
+            location.hash = "home";
+            location.reload();
+          }}
+        >
+          {t("Zur Startseite", "Go to the start page")}
+        </button>
+      </div>
     </main>
   );
 }

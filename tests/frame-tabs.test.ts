@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  forgetTabLayouts,
+  tabsStoreKey,
   activate,
   activePlace,
   close,
@@ -524,4 +526,38 @@ test("groups are kept and read back; older layouts and junk load", () => {
   assert.equal(og.length, 1);
   assert.deepEqual([og[0].name.length, og[0].color, og[0].collapsed], [60, "gray", undefined]);
   assert.deepEqual(odd.frames[0].tabs.map((t) => [!!t.pinned, t.group ? "g" : "-"]), [[true, "-"], [false, "g"], [false, "-"], [false, "-"]]);
+});
+
+// #950: "Zur Startseite" on the error screen forgets the kept layouts, so a
+// restored tab cannot bring the failing place back on the next start.
+test("forgetTabLayouts removes only the kept tab layouts of both storages", () => {
+  const fake = () => {
+    const m = new Map<string, string>();
+    return {
+      get length() { return m.size; },
+      key: (i: number) => [...m.keys()][i] ?? null,
+      getItem: (k: string) => m.get(k) ?? null,
+      setItem: (k: string, v: string) => void m.set(k, v),
+      removeItem: (k: string) => void m.delete(k),
+      clear: () => m.clear(),
+      keys: () => [...m.keys()],
+    };
+  };
+  const g = globalThis as unknown as Record<string, unknown>;
+  const session = fake(), local = fake();
+  g.sessionStorage = session;
+  g.localStorage = local;
+  try {
+    for (const s of [session, local]) {
+      s.setItem(tabsStoreKey("u1", "w1"), "{}");
+      s.setItem(tabsStoreKey("u1", "w2"), "{}");
+      s.setItem("flowplan-theme", "dark");
+    }
+    forgetTabLayouts();
+    assert.deepEqual(session.keys(), ["flowplan-theme"]);
+    assert.deepEqual(local.keys(), ["flowplan-theme"]);
+  } finally {
+    delete g.sessionStorage;
+    delete g.localStorage;
+  }
 });

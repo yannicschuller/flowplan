@@ -8,6 +8,13 @@
       ]
     },
     {
+      "de": "„Etwas ist schiefgelaufen.“ hat jetzt auch „Zur Startseite“: Es öffnet die Startseite ohne die gemerkten Tabs, damit die Desktop-App nicht bei jedem Start wieder auf derselben Seite hängen bleibt.",
+      "en": "“Something went wrong.” now also offers “Go to the start page”: it opens the start page without the kept tabs, so the desktop app no longer gets stuck on the same page at every start.",
+      "issues": [
+        950
+      ]
+    },
+    {
       "de": "Meine Aufgaben auf dem Handy: In der Liste steht die Aufgabe in der ersten Zeile über die ganze Breite, darunter rechtsbündig Seite, Datum und Knöpfe – die Seite hängt nicht mehr mittig in einer eigenen Zeile, und lange Seitennamen werden gekürzt.",
       "en": "My tasks on phones: in the list, the task takes the whole first line, with its page, date and buttons flush right below – the page no longer hangs centred on a line of its own, and long page names are shortened.",
       "issues": [
