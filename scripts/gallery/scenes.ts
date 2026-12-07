@@ -306,6 +306,41 @@ const TABLE_HTML =
 const pages: Scene[] = [
   { id: "home", group: "Pages", title: "Start page", path: "#home" },
   { id: "inbox", group: "Pages", title: "Inbox", path: "#inbox" },
+  // The chat (#951): switched on for the seeded workspace first.
+  {
+    id: "chat-overview",
+    group: "Pages",
+    title: "Chat – all conversations",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#chat");
+    },
+  },
+  {
+    id: "chat-general",
+    group: "Pages",
+    title: "Chat – a space's General channel with a message",
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      if (!general) return;
+      if (!general.lastSeq) await ctx.command({ action: "chat.send", channelId: general.id, text: "**Willkommen** im Kanal – siehe die Roadmap." });
+      await ctx.open(`#chat/${general.id}`);
+    },
+  },
+  {
+    id: "chat-new-channel",
+    group: "Dialogs",
+    title: "Chat – new channel",
+    covers: ["components/chat/chat-dialogs.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      await ctx.open("#chat");
+      await page.getByRole("button", { name: /Neuer Kanal|New channel/ }).first().click();
+      await page.getByRole("dialog").waitFor();
+    },
+  },
   // Similar notifications collapsed into one row, opened.
   {
     id: "inbox-similar",
