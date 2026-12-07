@@ -129,6 +129,10 @@ export const instanceSettingsSchema = z.object({
   // features switched off for everyone, on the server as well. Read and
   // saved like modulesDefault.
   modulesOff: z.unknown().transform(hiddenModulesOf),
+  // Chat (#951) in new workspaces: on from the start (workspaces.modules_on,
+  // lib/seed.ts); off (the default), owners switch it on themselves.
+  // "Jetzt überall einschalten": admin.chatOnAll.
+  chatDefault: z.boolean().default(false),
   // "Meldungen auf öffentlichen Seiten" (lib/content-reports.ts): visitors
   // of published and shared pages and public forms may report content
   // ("Inhalt melden"). On by default; off, no link shows and the report
@@ -198,6 +202,7 @@ const defaults: InstanceSettings = {
   starterKeepWelcome: true,
   modulesDefault: [],
   modulesOff: [],
+  chatDefault: false,
   contentReports: true,
   contentReportsContact: "",
   publicMinAgeDays: 0,

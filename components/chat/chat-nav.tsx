@@ -1,0 +1,201 @@
+"use client";
+// "Chat" in the sidebar (#951): the channels of the workspace's spaces this
+// person may read (grouped by space when there are several) and the direct
+// conversations (the latest first), each with its unread badge. A row opens
+// the conversation in the main area – or, like a page, with ⌘/Ctrl+Shift
+// or the middle button in the split view or a new tab. Folding is kept in
+// the account (lib/sidebar-folds.ts, g:chat). Only shown while chat is on
+// for the workspace and the person is a full member; loaded with it.
+import "@/app/chat.css";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { At, CaretRight, ChatsCircle, Hash, Lock, Plus, UsersThree } from "@phosphor-icons/react";
+import { useT } from "../i18n";
+import { Collapse } from "../motion";
+import { Avatar } from "../ui";
+import { useChatList } from "./chat-store";
+import { useChatWords } from "./chat-names";
+import { badgeOf, chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
+import type { ChannelSummary } from "@/lib/chat";
+
+// Direct conversations shown without unread messages.
+const DIRECT_SHOWN = 8;
+
+export default function ChatNav({
+  workspaceId,
+  userId,
+  spaces,
+  current,
+  folded,
+  onFold,
+  onOpen,
+  onNewChannel,
+  onNewDirect,
+}: {
+  workspaceId: string;
+  userId: string;
+  spaces: readonly { id: string; name: string; deleted_at?: string | null }[];
+  // The open conversation ("" for the overview, null: no chat open).
+  current: string | null;
+  folded: boolean;
+  onFold: (folded: boolean) => void;
+  // A place (#chat…) with the click that chose it (for the open mode).
+  onOpen: (place: string, event: React.MouseEvent) => void;
+  onNewChannel: (() => void) | null;
+  onNewDirect: () => void;
+}) {
+  const t = useT();
+  const { list } = useChatList(workspaceId);
+  const channels = (list?.channels ?? []).filter((c) => !c.archived);
+  const direct = list?.direct ?? [];
+  const shownDirect = direct.filter((c, i) => i < DIRECT_SHOWN || c.unread > 0 || c.id === current);
+  const total = chatBadgeTotal([...channels, ...direct]);
+  const spaceName = (id: string | null) => spaces.find((s) => s.id === id)?.name ?? "";
+  // Spaces in the sidebar's order; a channel of a space not listed at the end.
+  const bySpace = new Map<string, ChannelSummary[]>();
+  for (const c of channels) {
+    const key = c.spaceId ?? "";
+    bySpace.set(key, [...(bySpace.get(key) ?? []), c]);
+  }
+  const groups = [...bySpace.entries()].sort(
+    (a, b) => (spaces.findIndex((s) => s.id === a[0]) + 1 || 1e6) - (spaces.findIndex((s) => s.id === b[0]) + 1 || 1e6),
+  );
+  const words = useChatWords(channels);
+  const row = (c: ChannelSummary) => {
+    const title = conversationTitle(c, userId, words);
+    const badge = badgeOf(c);
+    const others = (c.members ?? []).filter((m) => m.id !== userId);
+    const unreadText =
+      badge.count > 0
+        ? c.mentions > 0 && c.kind === "channel"
+          ? t(`${c.mentions} Erwähnungen`, `${c.mentions} mentions`)
+          : t(`${badge.count} ungelesen`, `${badge.count} unread`)
+        : badge.dot
+          ? t("Neue Nachrichten", "New messages")
+          : "";
+    return (
+      <a
+        key={c.id}
+        href={`#${chatHash(c.id)}`}
+        className={`favorite-nav chat-nav-row${current === c.id ? " selected" : ""}${badge.count || badge.dot ? " unread" : ""}${c.notify === "muted" ? " muted" : ""}`}
+        aria-current={current === c.id ? "page" : undefined}
+        aria-label={unreadText ? `${title}, ${unreadText}` : title}
+        data-chat-conversation={c.id}
+        data-open-place=""
+        onClick={(e) => {
+          e.preventDefault();
+          onOpen(chatHash(c.id), e);
+        }}
+        onAuxClick={(e) => {
+          if (e.button !== 1) return;
+          e.preventDefault();
+          onOpen(chatHash(c.id), e);
+        }}
+      >
+        <span className="chat-nav-icon" aria-hidden="true">
+          {c.kind === "direct" ? (
+            others.length === 1 ? (
+              <Avatar name={others[0].name} userId={others[0].id} small />
+            ) : (
+              <UsersThree size={16} />
+            )
+          ) : c.private ? (
+            <Lock size={15} />
+          ) : (
+            <Hash size={15} />
+          )}
+        </span>
+        <span className="chat-nav-title">{title}</span>
+        {badge.count > 0 ? (
+          <span className={`notification-count chat-nav-count${badge.strong ? "" : " quiet"}`} aria-hidden="true">
+            {badge.count > 99 ? "99+" : badge.count}
+          </span>
+        ) : badge.dot ? (
+          <span className="chat-nav-dot" aria-hidden="true" />
+        ) : null}
+      </a>
+    );
+  };
+  return (
+    <section className={`nav-section chat-section${folded ? " space-collapsed" : ""}`} aria-label={t("Chat", "Chat")} data-chat-nav="">
+      <div className="nav-section-title">
+        <button type="button" className="space-toggle" aria-expanded={!folded} aria-controls="chat-nav-list" onClick={() => onFold(!folded)}>
+          <CaretRight size={10} className="space-caret" aria-hidden="true" />
+          <span className="space-name">{t("Chat", "Chat")}</span>
+          {folded && total.count > 0 && (
+            <span className="notification-count chat-nav-count" aria-label={t(`${total.count} ungelesen`, `${total.count} unread`)}>
+              {total.count > 99 ? "99+" : total.count}
+            </span>
+          )}
+        </button>
+        <span className="nav-section-tools">
+          <a
+            href={`#${chatHash()}`}
+            className={`icon-button chat-nav-overview${current === "" ? " selected" : ""}`}
+            aria-label={t("Alle Unterhaltungen", "All conversations")}
+            title={t("Alle Unterhaltungen", "All conversations")}
+            data-open-place=""
+            onClick={(e) => {
+              e.preventDefault();
+              onOpen(chatHash(), e);
+            }}
+          >
+            <ChatsCircle size={14} />
+          </a>
+          <Dropdown.Root>
+            <Dropdown.Trigger className="icon-button" aria-label={t("Neue Unterhaltung", "New conversation")} title={t("Neue Unterhaltung", "New conversation")}>
+              <Plus size={14} />
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <Dropdown.Content className="dropdown" align="end">
+                {onNewChannel && (
+                  <Dropdown.Item className="dropdown-item" onSelect={onNewChannel}>
+                    <Hash /> {t("Neuer Kanal", "New channel")}
+                  </Dropdown.Item>
+                )}
+                <Dropdown.Item className="dropdown-item" onSelect={onNewDirect}>
+                  <At /> {t("Neue Direktnachricht", "New direct message")}
+                </Dropdown.Item>
+              </Dropdown.Content>
+            </Dropdown.Portal>
+          </Dropdown.Root>
+        </span>
+      </div>
+      <Collapse open={!folded} className="space-tree">
+        {!folded ? (
+          <div id="chat-nav-list">
+            {!list && <div className="sidebar-empty chat-nav-loading">{t("Lädt …", "Loading…")}</div>}
+            {groups.map(([spaceId, items]) => (
+              <div key={spaceId} className="chat-nav-group" role="group" aria-label={groups.length > 1 ? spaceName(spaceId) : t("Kanäle", "Channels")}>
+                {groups.length > 1 && <div className="collection-nav-heading chat-nav-heading">{spaceName(spaceId)}</div>}
+                {items.map(row)}
+              </div>
+            ))}
+            {list && (
+              <div className="chat-nav-group" role="group" aria-label={t("Direktnachrichten", "Direct messages")}>
+                <div className="collection-nav-heading chat-nav-heading">{t("Direktnachrichten", "Direct messages")}</div>
+                {shownDirect.map(row)}
+                {!direct.length && (
+                  <button type="button" className="sidebar-empty chat-nav-empty" onClick={onNewDirect}>
+                    {t("Jemandem direkt schreiben", "Write to someone directly")}
+                  </button>
+                )}
+                {direct.length > shownDirect.length && (
+                  <a
+                    href={`#${chatHash()}`}
+                    className="sidebar-empty chat-nav-more"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onOpen(chatHash(), e);
+                    }}
+                  >
+                    {t(`Alle ${direct.length} Direktnachrichten`, `All ${direct.length} direct messages`)}
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        ) : null}
+      </Collapse>
+    </section>
+  );
+}

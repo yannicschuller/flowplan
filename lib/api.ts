@@ -1579,6 +1579,22 @@ async function runCommand(
         requireAdmin(user);
         result = await applyModulesToAll();
         break;
+      // Chat (#951) switched on in every workspace at once; owners can
+      // switch it off again. In the activity log.
+      case "admin.chatOnAll": {
+        requireAdmin(user);
+        const { hiddenModulesOf } = await import("./feature-modules");
+        let changed = 0;
+        for (const w of await all<{ id: string; modules_on: string | null; modules_off: string | null }>("SELECT id,modules_on,modules_off FROM workspaces")) {
+          const on = hiddenModulesOf(w.modules_on);
+          if (on.includes("chat")) continue;
+          await run("UPDATE workspaces SET modules_on=?,modules_off=? WHERE id=?", JSON.stringify([...on, "chat"]), JSON.stringify(hiddenModulesOf(w.modules_off).filter((m) => m !== "chat")), w.id);
+          changed++;
+        }
+        await audit(user.id, "admin.chatOnAll", "instance", String(changed));
+        result = { changed };
+        break;
+      }
       case "admin.updateNotes": {
         requireAdmin(user);
         result = await adminSetUpdateNotes(b);
@@ -5082,6 +5098,11 @@ async function runCommand(
       case "chat.toTask":
       case "chat.toPage":
       case "chat.retention":
+      case "chat.pin":
+      case "chat.schedule":
+      case "chat.schedule.cancel":
+      case "chat.remind":
+      case "chat.receipts":
         if (!isChatAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
         result = await chatCommand(user, action, b);
         break;

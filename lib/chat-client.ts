@@ -1,0 +1,273 @@
+// The chat in the browser (#951, lib/chat.ts): what the interface works out
+// on its own – the address of a conversation or message, merging pages of
+// messages, where the "Neu" line goes, which messages run on under one
+// name, the badges of the sidebar, and the composer's references (people
+// and pages show as "@Name" and "#Title" while typing, and go to the server
+// as the tokens <@id>, <!channel> and <#page:id>). Pure: no browser or Node
+// APIs, so tests/chat-client.test.ts runs it as it is.
+import type { ChannelSummary, ChatMessageView, NotifyLevel } from "./chat";
+
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+
+// ---- Addresses ----
+
+// #chat (the overview), #chat/<conversation>, #chat/<conversation>/<message>
+// (a message's link, also of notifications: lib/chat.ts messageLink).
+export type ChatPlace = { channelId: string | null; messageId: string | null };
+const CHAT_HASH = new RegExp(`^chat(?:/(${UUID})(?:/(${UUID}))?)?$`, "i");
+export function parseChatHash(fragment: string): ChatPlace | null {
+  const match = CHAT_HASH.exec(fragment.replace(/^#/, ""));
+  if (!match) return null;
+  return { channelId: match[1]?.toLowerCase() ?? null, messageId: match[2]?.toLowerCase() ?? null };
+}
+export const chatHash = (channelId?: string | null, messageId?: string | null) =>
+  channelId ? `chat/${channelId}${messageId ? `/${messageId}` : ""}` : "chat";
+export const isChatPlace = (place: string | null | undefined) => !!place && parseChatHash(place) !== null;
+
+// ---- Messages ----
+
+// A message as the list keeps it: as the server sent it, or written here and
+// on its way (`pending`, numbered after every stored one) or refused
+// (`failed`, sent again with the same id – the server answers a repeat with
+// the stored message).
+export type ChatMessage = ChatMessageView & { pending?: boolean; failed?: boolean };
+// Numbers for messages on their way: after every stored one, in the order written.
+export const PENDING_SEQ = Number.MAX_SAFE_INTEGER - 1_000_000;
+
+// The messages of both lists, each once (the incoming copy wins), by number.
+export function mergeMessages<M extends { id: string; seq: number }>(current: readonly M[], incoming: readonly M[]): M[] {
+  const byId = new Map<string, M>();
+  for (const m of current) byId.set(m.id, m);
+  for (const m of incoming) byId.set(m.id, m);
+  return [...byId.values()].sort((a, b) => a.seq - b.seq || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+// The highest number of a stored message (what to ask for after; null: none).
+export function lastStoredSeq(messages: readonly { seq: number; pending?: boolean }[]): number | null {
+  let last: number | null = null;
+  for (const m of messages) if (!m.pending && m.seq < PENDING_SEQ && (last === null || m.seq > last)) last = m.seq;
+  return last;
+}
+export function firstStoredSeq(messages: readonly { seq: number; pending?: boolean }[]): number | null {
+  let first: number | null = null;
+  for (const m of messages) if (!m.pending && m.seq < PENDING_SEQ && (first === null || m.seq < first)) first = m.seq;
+  return first;
+}
+
+// Counts as unread as lib/chat.ts does: in the conversation itself (a reply
+// only when also sent there), not deleted, not one's own.
+const countsAsUnread = (m: Pick<ChatMessageView, "deleted" | "author" | "threadId" | "alsoChannel">, me: string) =>
+  !m.deleted && m.author?.id !== me && (!m.threadId || m.alsoChannel);
+// The message the "Neu" line goes above: of the loaded messages, the
+// `unread` newest that count (null: nothing unread). More unread than
+// loaded: the oldest loaded one that counts.
+export function firstUnread(messages: readonly ChatMessage[], unread: number, me: string): string | null {
+  if (unread <= 0) return null;
+  let left = unread,
+    at: string | null = null;
+  for (let i = messages.length - 1; i >= 0 && left > 0; i--) {
+    const m = messages[i];
+    if (m.pending || !countsAsUnread(m, me)) continue;
+    at = m.id;
+    left--;
+  }
+  return at;
+}
+
+// A day as the list's separators name it (local time).
+export function dayKey(ms: number) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+// Messages of one person within this time run on under one name.
+export const RUN_ON_MS = 5 * 60_000;
+export function runsOn(previous: ChatMessage | undefined, m: ChatMessage) {
+  if (!previous || previous.deleted || m.deleted || !m.author || previous.author?.id !== m.author.id) return false;
+  if (dayKey(previous.createdAt) !== dayKey(m.createdAt)) return false;
+  // A thread's reply sent to the channel too stands on its own.
+  if (m.threadId || previous.threadId) return false;
+  return m.createdAt - previous.createdAt < RUN_ON_MS;
+}
+
+// What to mark as read: the newest stored message, if beyond what was sent.
+export function readMark(messages: readonly { seq: number; pending?: boolean }[], sent: number): number | null {
+  const last = lastStoredSeq(messages);
+  return last !== null && last > sent ? last : null;
+}
+
+// ---- Conversations ----
+
+// A conversation's name: "Allgemein" for a space's general channel, a
+// channel's name, the other people of a direct conversation.
+// An encrypted channel's name (schema 171) comes through `decrypt` once the
+// space's key is open, `locked` until then.
+export function conversationTitle(
+  c: Pick<ChannelSummary, "kind" | "general" | "name" | "members"> & { nameCipher?: string | null },
+  me: string,
+  words: { general: string; self: string; locked?: string; decrypt?: (cipher: string) => string | undefined },
+): string {
+  if (c.kind === "direct") {
+    const others = (c.members ?? []).filter((m) => m.id !== me).map((m) => m.name);
+    return others.length ? others.join(", ") : words.self;
+  }
+  if (c.general) return words.general;
+  if (c.nameCipher) return words.decrypt?.(c.nameCipher) ?? words.locked ?? "";
+  return c.name || "";
+}
+
+// What a conversation's row in the sidebar shows: a number (mentions; for
+// direct conversations and channels set to "all" every unread message),
+// else a dot for unread messages that do not notify. Muted: nothing.
+export type ChatBadge = { count: number; dot: boolean; strong: boolean };
+export function badgeOf(c: Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived">): ChatBadge {
+  if (c.notify === "muted" || c.archived) return { count: c.notify === "muted" ? 0 : c.mentions, dot: false, strong: false };
+  if (c.kind === "direct" || c.notify === "all") return { count: c.unread, dot: false, strong: c.kind === "direct" || c.mentions > 0 };
+  return { count: c.mentions, dot: c.unread > 0 && c.mentions === 0, strong: c.mentions > 0 };
+}
+// The sidebar section's own badge: the numbers of all conversations.
+export function chatBadgeTotal(list: readonly Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived">[]) {
+  let count = 0,
+    dot = false;
+  for (const c of list) {
+    const b = badgeOf(c);
+    count += b.count;
+    dot ||= b.dot;
+  }
+  return { count, dot };
+}
+export const NOTIFY_LEVELS: readonly NotifyLevel[] = ["all", "mentions", "muted"];
+
+// ---- References in the text ----
+
+const TOKEN = new RegExp(`<@(${UUID})>|<!channel>|<#page:(${UUID})(?:/(${UUID}))?>`, "gi");
+export type TokenPart =
+  | { kind: "text"; text: string }
+  | { kind: "user"; id: string }
+  | { kind: "channel" }
+  | { kind: "page"; id: string; rowId: string | null };
+
+// The people a text mentions and whether it mentions @channel – for an
+// encrypted message, whose text the server cannot read (lib/chat.ts).
+export function mentionsOf(text: string): { people: string[]; channel: boolean } {
+  const people = new Set<string>();
+  let channel = false;
+  for (const m of text.matchAll(TOKEN)) {
+    if (m[1]) people.add(m[1].toLowerCase());
+    else if (!m[2]) channel = true;
+  }
+  return { people: [...people].slice(0, 50), channel };
+}
+
+// Markdown is read with the references out of the way: each becomes a
+// character of the Private Use Area pair around its number, which no
+// Markdown rule touches, and is put back when the text is drawn.
+const OPEN = "",
+  CLOSE = "";
+export function protectTokens(text: string): { text: string; tokens: TokenPart[] } {
+  const tokens: TokenPart[] = [];
+  const out = text.replace(/[]/g, "").replace(TOKEN, (_, user?: string, page?: string, row?: string) => {
+    tokens.push(user ? { kind: "user", id: user.toLowerCase() } : page ? { kind: "page", id: page.toLowerCase(), rowId: row?.toLowerCase() ?? null } : { kind: "channel" });
+    return `${OPEN}${tokens.length - 1}${CLOSE}`;
+  });
+  return { text: out, tokens };
+}
+export function restoreTokens(text: string, tokens: readonly TokenPart[]): TokenPart[] {
+  const parts: TokenPart[] = [];
+  let last = 0;
+  for (const m of text.matchAll(/(\d+)/g)) {
+    if (m.index! > last) parts.push({ kind: "text", text: text.slice(last, m.index) });
+    const token = tokens[Number(m[1])];
+    if (token) parts.push(token);
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) parts.push({ kind: "text", text: text.slice(last) });
+  return parts;
+}
+
+// ---- The composer ----
+
+// A reference typed in the composer: how it reads there and its token.
+export type ComposerRef = { label: string; token: string };
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const WORD = /[\p{L}\p{N}_]/u;
+// The text for the server: every reference label (the longest first) as its
+// token, where it stands as a word of its own.
+export function toTokens(text: string, refs: readonly ComposerRef[]): string {
+  const labels = [...new Map(refs.filter((r) => r.label.length > 1).map((r) => [r.label, r.token])).entries()].sort((a, b) => b[0].length - a[0].length);
+  if (!labels.length) return text;
+  const byLabel = new Map(labels);
+  const pattern = new RegExp(labels.map(([label]) => escapeRegExp(label)).join("|"), "g");
+  return text.replace(pattern, (label: string, offset: number, whole: string) => {
+    const before = offset > 0 ? whole[offset - 1] : "";
+    const after = whole[offset + label.length] ?? "";
+    if ((before && WORD.test(before)) || (after && WORD.test(after))) return label;
+    return byLabel.get(label) ?? label;
+  });
+}
+// A stored text for editing: tokens as labels, with the references to turn
+// them back. A person or page the reader does not know keeps its token, so
+// an edit never drops it.
+export function toComposer(
+  text: string,
+  refs: { users: Record<string, string | null>; pages: Record<string, { title: string } | null> },
+  words: { untitled: string },
+): { text: string; refs: ComposerRef[] } {
+  const out: ComposerRef[] = [];
+  const shown = text.replace(TOKEN, (token: string, user?: string, page?: string) => {
+    if (user) {
+      const name = refs.users[user.toLowerCase()];
+      if (!name) return token;
+      out.push({ label: `@${name}`, token });
+      return `@${name}`;
+    }
+    if (page) {
+      const found = refs.pages[page.toLowerCase()];
+      if (!found) return token;
+      const label = `#${found.title || words.untitled}`;
+      out.push({ label, token });
+      return label;
+    }
+    out.push({ label: "@channel", token: "<!channel>" });
+    return "@channel";
+  });
+  return { text: shown, refs: out };
+}
+// The references still in the text (the others were deleted by hand).
+export const refsIn = (text: string, refs: readonly ComposerRef[]) => refs.filter((r) => text.includes(r.label));
+
+// "@" and "#" open the pickers of people and pages: right after the start,
+// a space or an opening bracket, with what was typed after it (one space
+// allowed, for "Anna Mü"). "# " (a heading) opens nothing.
+export type Trigger = { kind: "@" | "#"; query: string; start: number };
+export function triggerAt(text: string, caret: number): Trigger | null {
+  const before = text.slice(0, caret);
+  const match = /(^|[\s(])([@#])([^\s@#<>]{1,40}(?: [^\s@#<>]{0,40})?|)$/u.exec(before);
+  if (!match) return null;
+  return { kind: match[2] as "@" | "#", query: match[3], start: match.index + match[1].length };
+}
+// The text with the picked label in place of the trigger and what was typed.
+export function applyChoice(text: string, trigger: Trigger, caret: number, label: string): { text: string; caret: number } {
+  const insert = `${label} `;
+  return { text: text.slice(0, trigger.start) + insert + text.slice(caret), caret: trigger.start + insert.length };
+}
+// Bold, italic and code around the selection (or an empty pair at the caret).
+export function wrapSelection(text: string, start: number, end: number, marker: string): { text: string; start: number; end: number } {
+  const selected = text.slice(start, end);
+  if (selected.startsWith(marker) && selected.endsWith(marker) && selected.length >= 2 * marker.length) {
+    const inner = selected.slice(marker.length, selected.length - marker.length);
+    return { text: text.slice(0, start) + inner + text.slice(end), start, end: start + inner.length };
+  }
+  return { text: `${text.slice(0, start)}${marker}${selected}${marker}${text.slice(end)}`, start: start + marker.length, end: end + marker.length };
+}
+// People matching what was typed after "@" (by any part of the name), at most `limit`.
+export function matchPeople<P extends { id: string; name: string }>(people: readonly P[], query: string, limit = 8): P[] {
+  const q = query.trim().toLocaleLowerCase();
+  const scored = people
+    .map((p) => {
+      const name = p.name.toLocaleLowerCase();
+      const at = name.indexOf(q);
+      return { p, score: !q ? 1 : at === 0 ? 0 : at > 0 && /\s/.test(name[at - 1]) ? 1 : at > 0 ? 2 : -1 };
+    })
+    .filter((s) => s.score >= 0)
+    .sort((a, b) => a.score - b.score || a.p.name.localeCompare(b.p.name));
+  return scored.slice(0, limit).map((s) => s.p);
+}

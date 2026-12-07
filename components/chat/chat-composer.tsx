@@ -1,0 +1,354 @@
+"use client";
+// Writing a chat message (#951): a text field for Markdown (Enter sends,
+// Shift+Enter a new line), "@" for people and @channel, "#" for pages and
+// records – shown as "@Name" and "#Title" while typing, sent as tokens
+// (lib/chat-client.ts toTokens) –, bold, italic and code around the
+// selection, files of the media library (and, where the conversation takes
+// them, from the device). Used for new messages, replies and edits.
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { At, Clock, Code, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, X } from "@phosphor-icons/react";
+import { useT } from "../i18n";
+import { PageIcon } from "../ui";
+import { applyChoice, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/lib/chat-client";
+import type { MediaPick } from "../media-picker";
+
+const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false });
+
+export type ComposerPage = { id: string; title: string; icon: string; kind: string };
+type Option = { key: string; label: string; token: string; icon: React.ReactNode; hint?: string };
+
+export function ChatComposer({
+  label,
+  placeholder,
+  initial,
+  people,
+  channelMention,
+  pages,
+  workspaceId,
+  attach,
+  upload,
+  disabled,
+  onSend,
+  onCancel,
+  extra,
+  submitLabel,
+  autoFocus,
+  draftKey,
+  schedule,
+}: {
+  label: string;
+  placeholder: string;
+  initial?: { text: string; refs: ComposerRef[] };
+  people: readonly { id: string; name: string }[];
+  channelMention: boolean;
+  pages: readonly ComposerPage[];
+  workspaceId: string;
+  // Files of the media library may be attached (not in encrypted spaces).
+  attach: boolean;
+  // Files from the device (stored with the conversation), when given.
+  upload?: (file: File) => Promise<MediaPick>;
+  disabled?: boolean;
+  onSend: (text: string, files: MediaPick[]) => Promise<boolean>;
+  onCancel?: () => void;
+  extra?: React.ReactNode;
+  submitLabel?: string;
+  autoFocus?: boolean;
+  // Unsent text kept per conversation in this tab.
+  draftKey?: string;
+  // Sending later (#951): the composer offers a time.
+  schedule?: (text: string, files: MediaPick[], at: number) => Promise<boolean>;
+}) {
+  const t = useT();
+  const [text, setText] = useState(initial?.text ?? (draftKey ? (drafts.get(draftKey) ?? "") : ""));
+  const [refs, setRefs] = useState<ComposerRef[]>(initial?.refs ?? (draftKey ? (draftRefs.get(draftKey) ?? []) : []));
+  const [files, setFiles] = useState<MediaPick[]>([]);
+  const [trigger, setTrigger] = useState<Trigger | null>(null);
+  const [active, setActive] = useState(0);
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // "Später senden": the chosen time (local, datetime-local) while open.
+  const [later, setLater] = useState<string | null>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const deviceInput = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  useEffect(() => {
+    if (!draftKey) return;
+    drafts.set(draftKey, text);
+    draftRefs.set(draftKey, refs);
+  }, [draftKey, text, refs]);
+  useEffect(() => {
+    if (autoFocus) field.current?.focus();
+  }, [autoFocus]);
+
+  const options = useMemo<Option[]>(() => {
+    if (!trigger) return [];
+    if (trigger.kind === "@") {
+      const found: Option[] = matchPeople(people, trigger.query).map((p) => ({ key: p.id, label: `@${p.name}`, token: `<@${p.id}>`, icon: <At size={14} /> }));
+      if (channelMention && "channel".startsWith(trigger.query.toLowerCase()))
+        found.push({ key: "channel", label: "@channel", token: "<!channel>", icon: <At size={14} />, hint: t("Alle in der Unterhaltung", "Everyone in the conversation") });
+      return found;
+    }
+    const q = trigger.query.toLocaleLowerCase();
+    return pages
+      .filter((p) => (p.title || "").toLocaleLowerCase().includes(q))
+      .slice(0, 8)
+      .map((p) => ({ key: p.id, label: `#${p.title || t("Ohne Titel", "Untitled")}`, token: `<#page:${p.id}>`, icon: <PageIcon name={p.icon} /> }));
+  }, [trigger, people, pages, channelMention, t]);
+  const open = !!trigger && options.length > 0;
+
+  const look = (value: string, caret: number) => {
+    setTrigger(triggerAt(value, caret));
+    setActive(0);
+  };
+  const choose = (option: Option) => {
+    const el = field.current;
+    if (!el || !trigger) return;
+    const next = applyChoice(text, trigger, el.selectionStart, option.label);
+    setText(next.text);
+    setRefs((r) => [...r.filter((x) => x.label !== option.label), { label: option.label, token: option.token }]);
+    setTrigger(null);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.caret, next.caret);
+    });
+  };
+  const insert = (what: string) => {
+    const el = field.current;
+    if (!el) return;
+    const at = el.selectionStart;
+    const before = at > 0 && !/\s/.test(text[at - 1]) ? " " : "";
+    const value = `${text.slice(0, at)}${before}${what}${text.slice(el.selectionEnd)}`;
+    const caret = at + before.length + what.length;
+    setText(value);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(caret, caret);
+      look(value, caret);
+    });
+  };
+  const wrap = (marker: string) => {
+    const el = field.current;
+    if (!el) return;
+    const next = wrapSelection(text, el.selectionStart, el.selectionEnd, marker);
+    setText(next.text);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.start, next.end);
+    });
+  };
+  const send = async () => {
+    const body = toTokens(text.trim(), refsIn(text, refs));
+    if ((!body && !files.length) || busy || disabled) return;
+    setBusy(true);
+    try {
+      const at = later ? new Date(later).getTime() : NaN;
+      if (later !== null && schedule && !(at > Date.now())) return;
+      if (await (later !== null && schedule ? schedule(body, files, at) : onSend(body, files))) {
+        setLater(null);
+        setText("");
+        setRefs([]);
+        setFiles([]);
+        if (draftKey) {
+          drafts.delete(draftKey);
+          draftRefs.delete(draftKey);
+        }
+      }
+    } finally {
+      setBusy(false);
+      field.current?.focus();
+    }
+  };
+  const fromDevice = async (list: FileList | null) => {
+    if (!list || !upload) return;
+    setBusy(true);
+    try {
+      for (const file of [...list].slice(0, 10)) {
+        const picked = await upload(file);
+        setFiles((f) => [...f, picked].slice(0, 10));
+      }
+    } catch (e) {
+      const { reportError } = await import("../ui");
+      reportError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={`chat-composer${disabled ? " disabled" : ""}`}>
+      {files.length > 0 && (
+        <ul className="chat-composer-files" aria-label={t("Angehängte Dateien", "Attached files")}>
+          {files.map((f) => (
+            <li key={f.id} className="chip">
+              <Paperclip size={12} aria-hidden="true" />
+              <span>{f.name}</span>
+              <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
+                <X size={12} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="chat-composer-field">
+        <textarea
+          ref={field}
+          rows={1}
+          value={text}
+          disabled={disabled}
+          aria-label={label}
+          placeholder={placeholder}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={open ? `${listId}-${active}` : undefined}
+          maxLength={8000}
+          onChange={(e) => {
+            setText(e.target.value);
+            look(e.target.value, e.target.selectionStart);
+          }}
+          onSelect={(e) => look(e.currentTarget.value, e.currentTarget.selectionStart)}
+          onBlur={() => window.setTimeout(() => setTrigger(null), 150)}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (open) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setActive((a) => (a + (e.key === "ArrowDown" ? 1 : options.length - 1)) % options.length);
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                choose(options[Math.min(active, options.length - 1)]);
+                return;
+              }
+              if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                setTrigger(null);
+                return;
+              }
+            }
+            if (e.key === "Escape" && onCancel) {
+              e.preventDefault();
+              e.stopPropagation();
+              onCancel();
+              return;
+            }
+            if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "b" || e.key === "i")) {
+              e.preventDefault();
+              wrap(e.key === "b" ? "**" : "_");
+              return;
+            }
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              void send();
+            }
+          }}
+        />
+        {open && (
+          <ul className="chat-suggest" id={listId} role="listbox" aria-label={trigger?.kind === "@" ? t("Personen", "People") : t("Seiten", "Pages")}>
+            {options.map((o, i) => (
+              <li
+                key={o.key}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? "active" : ""}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  choose(o);
+                }}
+                onMouseMove={() => setActive(i)}
+              >
+                <span className="chat-suggest-icon" aria-hidden="true">
+                  {o.icon}
+                </span>
+                <span className="chat-suggest-label">{o.label}</span>
+                {o.hint && <span className="chat-suggest-hint">{o.hint}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="chat-composer-bar">
+        <span className="chat-composer-tools" role="group" aria-label={t("Formatieren und einfügen", "Format and insert")}>
+          <button type="button" className="icon-button" disabled={disabled} aria-label={t("Fett", "Bold")} title={t("Fett", "Bold")} onClick={() => wrap("**")}>
+            <TextB size={16} />
+          </button>
+          <button type="button" className="icon-button" disabled={disabled} aria-label={t("Kursiv", "Italic")} title={t("Kursiv", "Italic")} onClick={() => wrap("_")}>
+            <TextItalic size={16} />
+          </button>
+          <button type="button" className="icon-button" disabled={disabled} aria-label={t("Code", "Code")} title={t("Code", "Code")} onClick={() => wrap("`")}>
+            <Code size={16} />
+          </button>
+          <button type="button" className="icon-button" disabled={disabled} aria-label={t("Person erwähnen", "Mention someone")} title={t("Person erwähnen", "Mention someone")} onClick={() => insert("@")}>
+            <At size={16} />
+          </button>
+          <button type="button" className="icon-button" disabled={disabled} aria-label={t("Seite verlinken", "Link a page")} title={t("Seite verlinken", "Link a page")} onClick={() => insert("#")}>
+            <Hash size={16} />
+          </button>
+          {(attach || upload) && (
+            <button type="button" className="icon-button" disabled={disabled || busy} aria-label={t("Datei anhängen", "Attach a file")} title={t("Datei anhängen", "Attach a file")} onClick={() => (attach ? setPicking(true) : deviceInput.current?.click())}>
+              <Paperclip size={16} />
+            </button>
+          )}
+          {upload && <input ref={deviceInput} type="file" multiple hidden onChange={(e) => void fromDevice(e.target.files).finally(() => (e.target.value = ""))} />}
+        </span>
+        {extra}
+        {schedule && later !== null && (
+          <label className="chat-later">
+            <span>{t("Senden am", "Send on")}</span>
+            <input type="datetime-local" value={later} min={localInput(Date.now() + 60_000)} onChange={(e) => setLater(e.target.value)} />
+          </label>
+        )}
+        <span className="chat-composer-send">
+          {schedule && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-pressed={later !== null}
+              disabled={disabled}
+              aria-label={t("Später senden", "Send later")}
+              title={t("Später senden", "Send later")}
+              onClick={() => setLater(later === null ? localInput(Date.now() + 3_600_000) : null)}
+            >
+              <Clock size={16} />
+            </button>
+          )}
+          {onCancel && (
+            <button type="button" className="button compact" onClick={onCancel}>
+              {t("Abbrechen", "Cancel")}
+            </button>
+          )}
+          <button type="button" className="button primary compact" disabled={disabled || busy || (!text.trim() && !files.length)} onClick={() => void send()} aria-label={submitLabel ?? t("Senden", "Send")}>
+            {submitLabel ?? <PaperPlaneRight size={16} />}
+          </button>
+        </span>
+      </div>
+      {picking && (
+        <MediaPickerDialog
+          open
+          workspaceId={workspaceId}
+          pageId=""
+          choose={async (item) => ({ id: item.id, url: `/api/files/${item.id}`, name: item.name, mime: item.mime, size: item.size })}
+          onPick={(file) => {
+            setFiles((f) => [...f.filter((x) => x.id !== file.id), file].slice(0, 10));
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+          onUpload={upload ? () => deviceInput.current?.click() : undefined}
+        />
+      )}
+    </div>
+  );
+}
+// A time for <input type="datetime-local"> (local, to the minute).
+function localInput(ms: number) {
+  const d = new Date(ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+// Unsent texts of this tab, per conversation (and thread).
+const drafts = new Map<string, string>();
+const draftRefs = new Map<string, ComposerRef[]>();

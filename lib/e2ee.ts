@@ -267,7 +267,7 @@ export async function spaceKeyFromRaw(version: number, raw: Uint8Array): Promise
 
 // ---- Content: [format][iv][ciphertext+tag] ----
 
-export type Purpose = "update" | "snapshot" | "title";
+export type Purpose = "update" | "snapshot" | "title" | "chat";
 export function contentContext(purpose: Purpose, pageId: string, version: number) {
   return `flowplan:e2ee:${purpose}:v1:${pageId}:${version}`;
 }
@@ -294,6 +294,21 @@ export async function decryptTitle(keys: (version: number) => SpaceKey | undefin
   const key = keys(parsed.v);
   if (!key) throw new DecryptError();
   return decoder.decode(await decryptContent(key, fromBase64(parsed.d), contentContext("title", pageId, parsed.v)));
+}
+
+// Chat messages of encrypted spaces (#951, lib/chat.ts): shaped like a
+// title, {v: key version, d: base64}, bound to the conversation and the
+// message (its id is chosen in the browser), so a ciphertext cannot be
+// moved to another message.
+export async function encryptChat(key: SpaceKey, channelId: string, messageId: string, text: string) {
+  const data = await encryptContent(key, utf8(text), contentContext("chat", `${channelId}/${messageId}`, key.version));
+  return JSON.stringify({ v: key.version, d: toBase64(data) });
+}
+export async function decryptChat(keys: (version: number) => SpaceKey | undefined, channelId: string, messageId: string, cipher: string) {
+  const parsed = JSON.parse(cipher) as { v: number; d: string };
+  const key = keys(parsed.v);
+  if (!key) throw new DecryptError();
+  return decoder.decode(await decryptContent(key, fromBase64(parsed.d), contentContext("chat", `${channelId}/${messageId}`, parsed.v)));
 }
 
 // ---- Files: "FPX1" | header length (4 bytes) | header JSON | content ----

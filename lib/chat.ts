@@ -1,7 +1,9 @@
 // Chat (#951, epic #956): channels per space, direct messages and threads.
 // The server foundation – the UI (a "Chat" section in the sidebar, opening
 // in the main area or the split pane) builds on these commands and reads.
-// Tables: lib/db.ts migrateChat (schema 169).
+// Tables: lib/db.ts migrateChat (schema 169) and migrateChatExtras (171,
+// lib/chat-extras.ts: pins, messages sent later, reminders, read receipts,
+// encrypted channel names, files uploaded into a conversation).
 //
 // Who may do what (no permission model of its own – the space's rights):
 //   - Only full members of the workspace: guests of the workspace, people
@@ -139,6 +141,8 @@ export type ChatChannel = {
   archived_at: number | null;
   last_seq: number;
   last_message_at: number | null;
+  // Schema 171: the name in an end-to-end encrypted space (name NULL).
+  name_cipher?: string | null;
 };
 export type ChatMessageRow = {
   id: string;
@@ -301,7 +305,16 @@ async function addMembers(user: Identity, channel: ChatChannel, people: string[]
 
 export async function createChannel(user: Identity, input: unknown) {
   const b = z
-    .object({ spaceId: uuid, name: channelName, topic: topic.optional(), private: z.boolean().optional(), members: userIds(CHAT_LIMITS.members).optional() })
+    .object({
+      // A client-chosen id: an encrypted name is bound to it.
+      id: uuid.optional(),
+      spaceId: uuid,
+      name: channelName.optional(),
+      nameCipher: cipherText.optional(),
+      topic: topic.optional(),
+      private: z.boolean().optional(),
+      members: userIds(CHAT_LIMITS.members).optional(),
+    })
     .parse(input);
   const space = await spaceRow(b.spaceId);
   if (!space || space.deleted_at) fail(404, "Bereich nicht gefunden.");
@@ -310,14 +323,20 @@ export async function createChannel(user: Identity, input: unknown) {
   const role = await spaceRole(user, space!);
   if (!role || rank[role] < rank[MANAGE_MIN] || user.apiScope === "read") fail(403, CHAT_TEXTS.noManage);
   await ensureGeneral(space!);
-  await nameFree(space!.id, b.name);
-  const channelId = id();
+  // End-to-end encrypted spaces: the name encrypted in the browser, the
+  // topic left out (it would be readable).
+  const encrypted = !!(await encryptedSpace(space!.id));
+  if (encrypted ? !b.nameCipher || b.name !== undefined || !!b.topic : !b.name || b.nameCipher !== undefined) fail(400, encrypted ? CHAT_TEXTS.cipherNeeded : CHAT_TEXTS.plainNeeded);
+  if (!encrypted) await nameFree(space!.id, b.name!);
+  if (b.id && (await channelRow(b.id))) fail(409, "Diese Kennung ist bereits vergeben.");
+  const channelId = b.id ?? id();
   await run(
-    "INSERT INTO chat_channels(id,workspace_id,space_id,kind,name,topic,private,created_by,created_at) VALUES(?,?,?,'channel',?,?,?,?,?)",
+    "INSERT INTO chat_channels(id,workspace_id,space_id,kind,name,name_cipher,topic,private,created_by,created_at) VALUES(?,?,?,'channel',?,?,?,?,?,?)",
     channelId,
     space!.workspace_id,
     space!.id,
-    b.name,
+    b.name ?? null,
+    b.nameCipher ?? null,
     b.topic || null,
     b.private ? 1 : 0,
     user.id,
@@ -330,11 +349,15 @@ export async function createChannel(user: Identity, input: unknown) {
 }
 
 export async function updateChannel(user: Identity, input: unknown) {
-  const b = z.object({ channelId: uuid, name: channelName.optional(), topic: topic.nullable().optional(), archived: z.boolean().optional() }).parse(input);
+  const b = z
+    .object({ channelId: uuid, name: channelName.optional(), nameCipher: cipherText.optional(), topic: topic.nullable().optional(), archived: z.boolean().optional() })
+    .parse(input);
   const { channel, access } = await requireChannel(user, b.channelId);
   if (channel.kind !== "channel" || !access.manage) fail(403, CHAT_TEXTS.noManage);
   await requireModuleIn("chat", channel.workspace_id);
-  if (channel.general && (b.name !== undefined || b.archived !== undefined)) fail(409, CHAT_TEXTS.general);
+  if (channel.general && (b.name !== undefined || b.nameCipher !== undefined || b.archived !== undefined)) fail(409, CHAT_TEXTS.general);
+  if (access.encrypted ? b.name !== undefined || !!b.topic : b.nameCipher !== undefined) fail(400, access.encrypted ? CHAT_TEXTS.cipherNeeded : CHAT_TEXTS.plainNeeded);
+  if (b.nameCipher !== undefined) await run("UPDATE chat_channels SET name_cipher=? WHERE id=?", b.nameCipher, channel.id);
   if (b.name !== undefined) {
     await nameFree(channel.space_id!, b.name, channel.id);
     await run("UPDATE chat_channels SET name=? WHERE id=?", b.name, channel.id);
@@ -678,7 +701,8 @@ async function forgetNotifications(channelId: string) {
   await run("DELETE FROM notifications WHERE link LIKE ?", `#chat/${channelId}/%`);
 }
 async function channelLabel(channel: ChatChannel) {
-  if (channel.kind === "direct") return null;
+  // An encrypted name stays unread by the server: no label.
+  if (channel.kind === "direct" || channel.name_cipher) return null;
   return channel.general ? "Allgemein" : channel.name;
 }
 async function notify(recipient: string, kind: "mention" | "chat", body: string, actor: Identity, subtype: "chat_mention" | "chat_message", channel: ChatChannel, message: ChatMessageRow, excerpt: string | null) {
@@ -729,6 +753,9 @@ async function notifyMessage(
 ) {
   const excerpt = message.text ? await plainExcerpt(message.text) : null;
   const label = await channelLabel(channel);
+  // End-to-end encrypted: the notification says no more than that there is
+  // a new message (no channel, no thread, no text).
+  const secret = !!message.cipher;
   const told = new Set<string>([user.id]);
   const may = async (person: string) => !told.has(person) && (await mayReadChannel(asUser(person), channel));
   // Mentions.
@@ -738,7 +765,7 @@ async function notifyMessage(
     if (!(await may(person))) continue;
     told.add(person);
     if ((await levelOf(person, channel)) === "muted") continue;
-    await notify(person, "mention", label ? `${user.name} hat dich in „#${label}“ erwähnt` : `${user.name} hat dich im Chat erwähnt`, user, "chat_mention", channel, message, excerpt);
+    await notify(person, "mention", secret ? "Neue Nachricht" : label ? `${user.name} hat dich in „#${label}“ erwähnt` : `${user.name} hat dich im Chat erwähnt`, user, "chat_mention", channel, message, excerpt);
   }
   if (options.edit) return;
   // Every message: direct conversations and channels set to "all".
@@ -761,7 +788,9 @@ async function notifyMessage(
     const level = await levelOf(person, channel);
     const thread = parentWriters.includes(person) && !everyMessage.includes(person);
     if (level === "muted" || (level === "mentions" && !thread)) continue;
-    const body = thread
+    const body = secret
+      ? "Neue Nachricht"
+      : thread
       ? `${user.name} hat in einem Thread geantwortet`
       : channel.kind === "direct"
         ? `${user.name} hat dir eine Nachricht geschrieben`
@@ -911,6 +940,11 @@ export type ChannelSummary = {
   mayPost: boolean;
   mayManage: boolean;
   mayDelete: boolean;
+  // Schema 171: an encrypted channel's name (decrypted in the browser).
+  nameCipher?: string | null;
+  // Direct conversations: up to which message the others read (only for a
+  // person who shows read receipts, only of people who do).
+  receipts?: { userId: string; seq: number }[];
 };
 async function summary(user: Identity, channel: ChatChannel, access: ChatAccess): Promise<ChannelSummary> {
   const own = (await one<{ notify: NotifyLevel | null }>("SELECT notify FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, user.id))?.notify ?? null;
@@ -935,6 +969,8 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
     mayPost: access.post && !channel.archived_at,
     mayManage: access.manage && channel.kind === "channel",
     mayDelete: access.admin && channel.kind === "channel" && !channel.general,
+    ...(channel.name_cipher ? { nameCipher: channel.name_cipher } : {}),
+    ...(channel.kind === "direct" ? { receipts: await (await import("./chat-extras")).readReceipts(user.id, channel) } : {}),
   };
 }
 
@@ -993,6 +1029,7 @@ export async function channelMessages(user: Identity, input: { channelId: string
     channel: await summary(user, channel, access),
     messages,
     refs: await refsOf(user, channel.workspace_id, messages),
+    pinned: await (await import("./chat-extras")).pinnedIds(channel.id),
     // More before the first (scrolling back) or after the last (catching up).
     ...(input.after !== undefined ? { hasNewer: more } : { hasOlder: more }),
   };
@@ -1261,12 +1298,18 @@ export const CHAT_ACTIONS = [
   "chat.toTask",
   "chat.toPage",
   "chat.retention",
+  // lib/chat-extras.ts (schema 171).
+  "chat.pin",
+  "chat.schedule",
+  "chat.schedule.cancel",
+  "chat.remind",
+  "chat.receipts",
 ] as const;
 export type ChatAction = (typeof CHAT_ACTIONS)[number];
 export const isChatAction = (action: string): action is ChatAction => (CHAT_ACTIONS as readonly string[]).includes(action);
 // Private: no trace in the activity log (each message would be one); what
 // changes a channel or deletes someone else's message is logged.
-export const UNAUDITED_CHAT_ACTIONS = new Set<string>(["chat.send", "chat.edit", "chat.react", "chat.read", "chat.notify", "chat.dm.open"]);
+export const UNAUDITED_CHAT_ACTIONS = new Set<string>(["chat.send", "chat.edit", "chat.react", "chat.read", "chat.notify", "chat.dm.open", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts"]);
 
 export async function chatCommand(user: Identity, action: ChatAction, b: Record<string, unknown>): Promise<unknown> {
   switch (action) {
@@ -1300,5 +1343,15 @@ export async function chatCommand(user: Identity, action: ChatAction, b: Record<
       return await messageToPage(user, b);
     case "chat.retention":
       return await setChatRetention(user, b);
+    case "chat.pin":
+      return await (await import("./chat-extras")).pinMessage(user, b);
+    case "chat.schedule":
+      return await (await import("./chat-extras")).scheduleMessage(user, b);
+    case "chat.schedule.cancel":
+      return await (await import("./chat-extras")).cancelScheduled(user, b);
+    case "chat.remind":
+      return await (await import("./chat-extras")).remindOfMessage(user, b);
+    case "chat.receipts":
+      return await (await import("./chat-extras")).setReceipts(user, b);
   }
 }

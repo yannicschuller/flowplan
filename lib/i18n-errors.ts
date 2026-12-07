@@ -28,6 +28,12 @@ const exact: Record<string, string> = {
   "Diese Datei lässt sich hier nicht anhängen.": "This file cannot be attached here.",
   "Einen Kanal mit diesem Namen gibt es in diesem Bereich schon.": "This space already has a channel with this name.",
   "Diese Nachricht wurde gelöscht.": "This message was deleted.",
+  "Neue Nachricht": "New message",
+  "Erinnerung an eine Nachricht": "Reminder about a message",
+  "Wähle einen Zeitpunkt zwischen einer Minute und einem Jahr ab jetzt.": "Choose a time between one minute and one year from now.",
+  "Höchstens 50 angeheftete Nachrichten je Unterhaltung.": "At most 50 pinned messages per conversation.",
+  "Höchstens 100 geplante Nachrichten.": "At most 100 scheduled messages.",
+  "Höchstens 200 offene Erinnerungen.": "At most 200 open reminders.",
   "Die Aufbewahrung legen die Eigentümer des Arbeitsbereichs fest.": "The workspace's owners set the retention.",
   "Wähle einen Bereich für die Seite.": "Choose a space for the page.",
   // Calls without a media server (#952, lib/calls/).
@@ -2243,6 +2249,7 @@ const patterns: [RegExp, string][] = [
   [/^(.+) hat dich in „(.+)“ erwähnt$/, "$1 mentioned you in “$2”"],
   // Chat (#951, lib/chat.ts).
   [/^(.+) hat dich im Chat erwähnt$/, "$1 mentioned you in the chat"],
+  [/^Erinnerung: Nachricht von (.+)$/, "Reminder: message from $1"],
   [/^(.+) hat dir eine Nachricht geschrieben$/, "$1 sent you a message"],
   [/^(.+) hat in einem Thread geantwortet$/, "$1 replied in a thread"],
   [/^(.+) hat in „(.+)“ geschrieben$/, "$1 wrote in “$2”"],

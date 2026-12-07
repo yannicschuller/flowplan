@@ -28,6 +28,7 @@ const size = (bytes: number) =>
 // The list and its search, without a dialog around it (the cover dialog
 // shows it as a tab).
 export function MediaPickerList({
+  choose: chooseFile,
   workspaceId,
   pageId,
   filters = ["all", "images", "documents"],
@@ -40,6 +41,9 @@ export function MediaPickerList({
   filters?: MediaFilter[];
   onPick: (file: MediaPick) => void;
   onBusy?: (busy: boolean) => void;
+  // What choosing a file means (default: media.use links it to the page);
+  // the chat attaches it to a message instead (#951).
+  choose?: (item: MediaItem) => Promise<MediaPick>;
 }) {
   const t = useT();
   const [filter, setFilter] = useState<MediaFilter>(filters[0]);
@@ -89,7 +93,7 @@ export function MediaPickerList({
     setChoosing(item.id);
     onBusy?.(true);
     try {
-      onPick(await api<MediaPick>("/api/command", { action: "media.use", fileId: item.id, pageId }));
+      onPick(chooseFile ? await chooseFile(item) : await api<MediaPick>("/api/command", { action: "media.use", fileId: item.id, pageId }));
     } catch (e) {
       setError(serverMessage((e as Error).message) || t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted."));
     } finally {
@@ -195,7 +199,9 @@ export default function MediaPickerDialog({
   onPick,
   onClose,
   onUpload,
+  choose,
 }: {
+  choose?: (item: MediaItem) => Promise<MediaPick>;
   open: boolean;
   workspaceId: string;
   pageId: string;
@@ -235,7 +241,7 @@ export default function MediaPickerDialog({
           "Files from all pages you can read. The file isn't copied: whoever can read this page sees it here.",
         )}
       </p>
-      <MediaPickerList workspaceId={workspaceId} pageId={pageId} filters={filters} onPick={onPick} onBusy={setBusy} />
+      <MediaPickerList workspaceId={workspaceId} pageId={pageId} filters={filters} onPick={onPick} onBusy={setBusy} choose={choose} />
     </Modal>
   );
 }

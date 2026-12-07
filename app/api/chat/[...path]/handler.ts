@@ -8,6 +8,7 @@
 //                                            a page of messages (cursor: seq)
 //   GET /api/chat/thread?message=            a message with its replies
 //   GET /api/chat/search?workspace=&q=       messages with these words
+//   GET /api/chat/scheduled?channel=         one's own messages sent later (lib/chat-extras.ts)
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -45,6 +46,8 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           });
         case "thread":
           return await threadMessages(user, uuid.parse(q("message")));
+        case "scheduled":
+          return await (await import("@/lib/chat-extras")).scheduledMessages(user, uuid.parse(q("channel")));
         case "search":
           return await searchChat(user, uuid.parse(q("workspace")), z.string().max(500).parse(q("q") ?? ""));
         default:
