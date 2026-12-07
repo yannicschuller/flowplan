@@ -136,7 +136,7 @@ export const boardSourceFields = {
 
 // ---- The board ----
 
-async function board(user: Identity, pageId: string, write: boolean) {
+export async function board(user: Identity, pageId: string, write: boolean) {
   const page = await requirePage(user, pageId, write);
   if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
   await requireUnlocked(user, page);
@@ -148,7 +148,7 @@ async function board(user: Identity, pageId: string, write: boolean) {
 }
 // One change of the board, saved like the board's own saving. `change`
 // gets the items map of the stored state.
-async function changeBoard(user: Identity, page: Page, change: (items: Y.Map<Y.Map<unknown>>, current: WhiteboardItem[]) => void) {
+export async function changeBoard(user: Identity, page: Page, change: (items: Y.Map<Y.Map<unknown>>, current: WhiteboardItem[]) => void) {
   const stored = await whiteboardData(page);
   const doc = new Y.Doc();
   try {
@@ -163,7 +163,7 @@ async function changeBoard(user: Identity, page: Page, change: (items: Y.Map<Y.M
     doc.destroy();
   }
 }
-function setItem(items: Y.Map<Y.Map<unknown>>, item: WhiteboardItem) {
+export function setItem(items: Y.Map<Y.Map<unknown>>, item: WhiteboardItem) {
   const map = new Y.Map<unknown>();
   for (const [key, value] of Object.entries(item)) if (key !== "id" && value !== undefined) map.set(key, value);
   items.set(item.id, map);

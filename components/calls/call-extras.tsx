@@ -122,9 +122,16 @@ export function BreakoutBar({ view }: { view: SessionView }) {
   if (!b) return null;
   const left = b.endsAt ? Math.max(0, Math.round((b.endsAt - now) / 1000)) : null;
   const clock = left === null ? "" : ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  // The rooms work on a whiteboard: a way there when it is not the call's own page.
+  const board = b.board && view.call?.context !== `page:${b.board.pageId}` ? b.board : null;
   return (
     <p className="call-hint call-breakout-bar" role="status">
       <SquaresFour size={16} aria-hidden /> {view.room > 0 ? t(`Du bist in Raum ${view.room}${clock}`, `You are in room ${view.room}${clock}`) : t(`Breakout-Räume sind offen${clock}`, `Breakout rooms are open${clock}`)}
+      {board && (
+        <a className="call-breakout-board" href={`/#page=${board.pageId}`}>
+          {view.room > 0 ? t("Zum Rahmen deines Raums", "To your room's frame") : t("Zum Whiteboard der Räume", "To the rooms' whiteboard")}
+        </a>
+      )}
     </p>
   );
 }
@@ -158,7 +165,12 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
   const [minutes, setMinutes] = useState(10);
   const [message, setMessage] = useState("");
   const [say, setSay] = useState("");
+  // A frame per room on the call's whiteboard (on by default there), or a new whiteboard.
+  const [onBoard, setOnBoard] = useState(true);
+  const [newBoard, setNewBoard] = useState(false);
   if (!call) return null;
+  const boards = call.boards ?? { context: false, create: false };
+  const boardChoice: "context" | "new" | undefined = boards.context ? (onBoard ? "context" : undefined) : boards.create && newBoard ? "new" : undefined;
   const features = call.features;
   const serverHint = admin
     ? t("Dafür braucht die Instanz einen Medienserver (LiveKit) – siehe die Seite „Medienserver“ der Dokumentation.", "This needs a media server (LiveKit) for the instance – see the “Media server” page of the documentation.")
@@ -255,7 +267,19 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
                   </label>
                 </div>
                 <input type="text" value={message} maxLength={500} placeholder={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} aria-label={t("Aufgabe für die Räume (optional)", "Task for the rooms (optional)")} onChange={(e) => setMessage(e.target.value)} />
-                <button type="button" className="button compact" disabled={others.length < 1} onClick={() => void session.openBreakouts({ rooms, mode: "auto", minutes: minutes || null, message: message.trim() || undefined })}>
+                {boards.context ? (
+                  <label className="call-check">
+                    <input type="checkbox" checked={onBoard} onChange={(e) => setOnBoard(e.target.checked)} /> {t("Jeder Raum bekommt einen Rahmen auf diesem Whiteboard", "Each room gets a frame on this whiteboard")}
+                  </label>
+                ) : (
+                  boards.create && (
+                    <label className="call-check">
+                      <input type="checkbox" checked={newBoard} onChange={(e) => setNewBoard(e.target.checked)} /> {t("Whiteboard für die Räume anlegen", "Create a whiteboard for the rooms")}
+                    </label>
+                  )
+                )}
+                {boardChoice && <p className="call-hint subtle">{t("Alle springen zum Rahmen ihres Raums; zeichnen kann, wer das Whiteboard bearbeiten darf. Die Rahmen bleiben, wenn alle zurückkommen.", "Everyone jumps to their room's frame; whoever may edit the whiteboard can draw. The frames stay when everyone comes back.")}</p>}
+                <button type="button" className="button compact" disabled={others.length < 1} onClick={() => void session.openBreakouts({ rooms, mode: "auto", minutes: minutes || null, message: message.trim() || undefined, ...(boardChoice ? { board: boardChoice } : {}) })}>
                   {t("Gleichmäßig aufteilen", "Split evenly")}
                 </button>
                 <p className="call-hint subtle">{t("Wer moderiert, bleibt im Hauptraum und kann danach jede Person in einen anderen Raum schieben.", "Moderators stay in the main room and can then move anyone into another room.")}</p>

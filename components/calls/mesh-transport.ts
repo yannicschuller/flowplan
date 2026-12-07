@@ -261,6 +261,9 @@ export function meshTransport(options: MeshOptions): CallTransport {
         return { userId: peer.id, audio: peer.audio, camera, screen, state: peer.state };
       });
     },
+    forget(id) {
+      drop(id);
+    },
     onChange(listener) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

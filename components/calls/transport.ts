@@ -42,6 +42,9 @@ export interface CallTransport {
   setVisible?(userIds: string[], large: string | null): void;
   // Who is speaking now, loudest first.
   speaking?(): string[];
+  // The mesh: the connection to this peer starts over at the next setPeers
+  // (their main device is another one now, lib/calls/store.ts "Promotion").
+  forget?(id: string): void;
   // Into another room of the call (a breakout room and back), with a new token.
   move?(access: { url: string; token: string }): Promise<void>;
 }

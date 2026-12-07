@@ -68,6 +68,10 @@ const exact: Record<string, string> = {
   "Dafür braucht die Instanz einen Medienserver (LiveKit).": "This needs a media server (LiveKit) for the instance.",
   "Dich selbst kannst du so nicht entfernen.": "You cannot remove yourself this way.",
   "Gerade sind keine Breakout-Räume offen.": "No breakout rooms are open right now.",
+  // Breakout rooms on a whiteboard (lib/calls/breakout-board.ts).
+  "Für diesen Anruf gibt es kein Whiteboard mit denselben Rechten.": "This call has no whiteboard with the same rights.",
+  "Der Anruf läuft nicht auf einem Whiteboard.": "The call does not run on a whiteboard.",
+  "Rahmen für die Räume legt an, wer moderiert und das Whiteboard bearbeiten darf.": "Frames for the rooms are created by moderators who may edit the whiteboard.",
   "Diese Frage gibt es nicht mehr.": "This question no longer exists.",
   "Es sind schon sehr viele Fragen offen.": "There are already very many questions.",
   "Das gibt es nur in einem Webinar.": "This is only available in a webinar.",
