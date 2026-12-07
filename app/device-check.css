@@ -1,0 +1,150 @@
+/* The device check before joining a call (components/calls/device-check.tsx,
+   pre-join.tsx and the guest page): the camera's picture (or a calm
+   placeholder) with the two join switches on it, then the devices as a
+   settings group – the microphone's level as a row of bars. No inline
+   styles: the bars light through data-lit. */
+.dc {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.dc-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 82%, var(--bg));
+  color: #f4f3f0;
+}
+.dc-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Like a mirror, as in the call's own tile. */
+  transform: scaleX(-1);
+}
+.dc-placeholder {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-bottom: 40px;
+  font-size: var(--text-md);
+  opacity: 0.9;
+}
+.dc-initials {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--blue) 55%, #2a2930);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 600;
+}
+.dc-toggles {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  translate: -50% 0;
+}
+.dc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(20, 19, 24, 0.62);
+  color: #fff;
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+}
+.dc-toggle[data-on="false"] {
+  background: rgba(190, 40, 30, 0.82);
+  border-color: transparent;
+}
+@media (hover: hover) {
+  .dc-toggle:hover {
+    filter: brightness(1.12);
+  }
+}
+.dc-toggle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.dc-devices .sd-row-control {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dc-row .sd-row-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dc-select.input {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 100%;
+}
+.dc-meter {
+  display: inline-flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 3px;
+  height: 10px;
+}
+.dc-bar {
+  flex: 1;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--hover);
+  transition: background-color 0.08s linear;
+}
+.dc-bar[data-lit="true"] {
+  background: var(--ok);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-bar {
+    transition: none;
+  }
+}
+
+/* The check in the call's column (components/calls/pre-join.tsx). */
+.pre-join {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
+  padding: 12px 16px 0;
+}
+.pre-join-intro {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.pre-join-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: auto -16px 0;
+  padding: 12px 16px calc(12px + var(--safe-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.pre-join-actions .button.primary {
+  flex: 1 1 auto;
+}

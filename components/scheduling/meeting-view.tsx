@@ -8,15 +8,18 @@
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { CalendarCheck, CaretLeft, Copy, FileText, Hourglass, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { api, reportError } from "../ui";
+import { Avatar, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { joinCall } from "../calls/call-store";
+import { WaitingBanner } from "../calls/waiting-room";
+import { ContextMenu } from "../context-menu";
+import { Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
 import { formatDay, formatTime, formatWhen, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import "@/app/scheduling.css";
@@ -101,7 +104,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           </span>
         </button>
         {live && callsShown && (
-          <button type="button" className="button compact primary meetings-item-join" onClick={() => void joinCall({ kind: "meeting", id: i.id }, ctx.me)}>
+          <button type="button" className="button compact primary meetings-item-join" onClick={() => void joinCall({ kind: "meeting", id: i.id }, ctx.me, undefined, undefined, { check: true })}>
             <PhoneCall size={14} aria-hidden /> {t("Beitreten", "Join")}
           </button>
         )}
@@ -207,6 +210,12 @@ function responseLabel(t: ReturnType<typeof useT>, r: MeetingResponse) {
   return { needs: t("Offen", "Pending"), accepted: t("Zugesagt", "Accepted"), declined: t("Abgesagt", "Declined"), tentative: t("Vielleicht", "Maybe") }[r];
 }
 
+// One meeting (rebuilt with the settings dialogs' groups): the waiting
+// room's banner for moderators; a top card with time, status, "Beitreten"
+// and "Protokoll"; the answer, the poll and the agenda; the people
+// invited with their roles; the guest link (one field with "Kopieren", the
+// rest in ⋯ and a disclosure); taking over action items – and "Bearbeiten"
+// / "Absagen" in a footer that stays at the bottom.
 function MeetingDetailView({
   id,
   ctx,
@@ -229,6 +238,7 @@ function MeetingDetailView({
   const [editing, setEditing] = useState(false);
   const [database, setDatabase] = useState(databases[0]?.id ?? "");
   const [share, setShare] = useState("");
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const load = useCallback(async () => {
     try {
       setM(await api<MeetingDetail>(`/api/scheduling/meeting?id=${encodeURIComponent(id)}`));
@@ -240,11 +250,20 @@ function MeetingDetailView({
   useEffect(() => {
     void load();
   }, [load]);
-  // The waiting room and the call change while one looks: asked again.
+  // The waiting room and the call change while one looks: asked again –
+  // at once when the live signal says this meeting changed (a guest knocked).
   useEffect(() => {
     if (!m) return;
     const timer = window.setInterval(() => void load(), m.me.moderator && m.guest ? 5000 : 30_000);
-    return () => window.clearInterval(timer);
+    const changed = (e: Event) => {
+      const keys = (e as CustomEvent<string[] | null>).detail;
+      if (!keys || keys.includes(`meeting:${m.id}`)) void load();
+    };
+    window.addEventListener("flowplan:calls-changed", changed);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("flowplan:calls-changed", changed);
+    };
   }, [m, load]);
   const command = async (body: Record<string, unknown>, done?: string) => {
     try {
@@ -264,232 +283,269 @@ function MeetingDetailView({
   const callsShown = m.calls && moduleShownIn(hidden, "calls");
   const guestsShown = m.guestLinks && moduleShownIn(hidden, "guestlinks");
   const series = !!m.rule;
+  const guest = (guestId: string, allow: boolean) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow });
+  const admitAll = async () => {
+    for (const g of m.waiting.filter((x) => x.state === "waiting")) await guest(g.id, true);
+  };
+  const minutes = async () => {
+    if (!series) return openPage(m.pageId!);
+    const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
+    const pageId = (opened?.pageId as string | null) ?? m.pageId;
+    if (pageId) openPage(pageId);
+  };
+  const copy = () => void navigator.clipboard?.writeText(m.guest!.url).then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
+  const status = m.status === "poll" ? "poll" : m.running ? "running" : "scheduled";
+  const admittedGuests = m.waiting.filter((g) => g.state !== "waiting");
   return (
-    <>
-      <header className="meeting-head">
-        <div>
-          <h1>{m.title}</h1>
-          <p className="meeting-when">
-            {m.status === "poll" ? t("Termin wird abgestimmt", "Time is being voted on") : formatWhen(when, m.duration, m.timeZone, LOCALE_TAG)} · {m.timeZone}
-            {series ? ` · ${t("Serie", "Series")}` : ""}
-            {m.running ? ` · ${t("läuft gerade", "running now")}` : ""}
-          </p>
-        </div>
-        <div className="meeting-actions">
-          {callsShown && m.status === "scheduled" && (
-            <button type="button" className="button primary" onClick={() => void joinCall({ kind: "meeting", id: m.id }, ctx.me)}>
-              <PhoneCall size={16} /> {t("Beitreten", "Join")}
-            </button>
-          )}
-          {m.pageId && (
-            <button
-              type="button"
-              className="button"
-              onClick={async () => {
-                if (!series) return openPage(m.pageId!);
-                const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
-                const pageId = (opened?.pageId as string | null) ?? m.pageId;
-                if (pageId) openPage(pageId);
-              }}
-            >
-              <FileText size={16} /> {t("Protokoll", "Minutes")}
-            </button>
+    <div className="mv">
+      {m.me.moderator && guestsShown && <WaitingBanner guests={m.waiting} onDecide={guest} onAll={admitAll} />}
+      <section className="mv-top" aria-labelledby="mv-title">
+        <div className="mv-top-text">
+          <span className="mv-status" data-status={status}>
+            {status === "poll" ? t("Termin wird abgestimmt", "Time is being voted on") : status === "running" ? t("Läuft gerade", "Running now") : t("Geplant", "Planned")}
+            {series && ` · ${t("Serie", "Series")}`}
+          </span>
+          <h1 id="mv-title">{m.title}</h1>
+          {m.status !== "poll" && (
+            <p className="mv-when">
+              <CalendarBlank size={16} aria-hidden />
+              <span>{formatWhen(when, m.duration, m.timeZone, LOCALE_TAG)}</span>
+              <small>{m.timeZone}</small>
+            </p>
           )}
         </div>
-      </header>
-      {m.me.attendee && m.status === "scheduled" && (
-        <section className="meeting-section" aria-label={t("Deine Antwort", "Your answer")}>
-          <div className="meeting-row" role="group" aria-label={t("Deine Antwort", "Your answer")}>
-            {(["accepted", "tentative", "declined"] as const).map((r) => (
-              <button key={r} type="button" className={`button compact${m.me.response === r ? " primary" : ""}`} aria-pressed={m.me.response === r} onClick={() => void command({ action: "scheduling.respond", meetingId: m.id, response: r })}>
-                {r === "accepted" ? t("Zusagen", "Accept") : r === "tentative" ? t("Vielleicht", "Maybe") : t("Absagen", "Decline")}
+        {((callsShown && m.status === "scheduled") || m.pageId) && (
+          <div className="mv-top-actions">
+            {callsShown && m.status === "scheduled" && (
+              <button type="button" className="button primary" onClick={() => void joinCall({ kind: "meeting", id: m.id }, ctx.me, undefined, undefined, { check: true })}>
+                <PhoneCall size={16} aria-hidden /> {t("Beitreten", "Join")}
               </button>
-            ))}
+            )}
+            {m.pageId && (
+              <button type="button" className="button" onClick={() => void minutes()}>
+                <FileText size={16} aria-hidden /> {t("Protokoll", "Minutes")}
+              </button>
+            )}
           </div>
-        </section>
+        )}
+      </section>
+      {m.me.attendee && m.status === "scheduled" && (
+        <SettingsGroup title={t("Deine Antwort", "Your answer")}>
+          <SettingsRow label={t("Kommst du?", "Are you coming?")} inline>
+            <Segmented
+              name={`answer-${m.id}`}
+              label={t("Deine Antwort", "Your answer")}
+              value={m.me.response === "needs" || !m.me.response ? ("" as "accepted") : m.me.response}
+              options={[
+                { value: "accepted", title: t("Zusagen", "Accept") },
+                { value: "tentative", title: t("Vielleicht", "Maybe") },
+                { value: "declined", title: t("Absagen", "Decline") },
+              ]}
+              onPick={(r) => command({ action: "scheduling.respond", meetingId: m.id, response: r })}
+            />
+          </SettingsRow>
+        </SettingsGroup>
       )}
       {m.poll && (
-        <section className="meeting-section">
-          <h3>{t("Terminabstimmung", "Finding a time")}</h3>
-          <table className="meeting-poll">
-            <thead>
-              <tr>
-                <th>{t("Zeit", "Time")}</th>
-                <th>{t("Ja · Vielleicht · Nein", "Yes · Maybe · No")}</th>
-                {m.me.attendee && <th>{t("Deine Stimme", "Your vote")}</th>}
-                {m.me.moderator && <th />}
-              </tr>
-            </thead>
-            <tbody>
-              {m.poll.map((s) => (
-                <tr key={s.id}>
-                  <td>{formatWhen(s.startsAt, m.duration, m.timeZone, LOCALE_TAG)}</td>
-                  <td>
-                    {s.yes} · {s.maybe} · {s.no}
-                  </td>
-                  {m.me.attendee && (
-                    <td>
-                      <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
-                        <option value="" disabled>
-                          –
-                        </option>
-                        <option value="yes">{t("Ja", "Yes")}</option>
-                        <option value="maybe">{t("Vielleicht", "Maybe")}</option>
-                        <option value="no">{t("Nein", "No")}</option>
-                      </select>
-                    </td>
-                  )}
-                  {m.me.moderator && (
-                    <td>
-                      <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
-                        {t("Diese Zeit nehmen", "Take this time")}
-                      </button>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+        <SettingsGroup title={t("Terminabstimmung", "Finding a time")}>
+          {m.poll.map((s) => (
+            <SettingsRow key={s.id} label={formatWhen(s.startsAt, m.duration, m.timeZone, LOCALE_TAG)} hint={t(`${s.yes} ja · ${s.maybe} vielleicht · ${s.no} nein`, `${s.yes} yes · ${s.maybe} maybe · ${s.no} no`)}>
+              {m.me.attendee && (
+                <select className="input" aria-label={t("Deine Stimme", "Your vote")} value={s.mine ?? ""} onChange={(e) => void command({ action: "scheduling.vote", meetingId: m.id, votes: { [s.id]: e.target.value } })}>
+                  <option value="" disabled>
+                    –
+                  </option>
+                  <option value="yes">{t("Ja", "Yes")}</option>
+                  <option value="maybe">{t("Vielleicht", "Maybe")}</option>
+                  <option value="no">{t("Nein", "No")}</option>
+                </select>
+              )}
+              {m.me.moderator && (
+                <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.decide", meetingId: m.id, slotId: s.id }, t("Termin festgelegt – die Einladungen sind unterwegs.", "Time set – the invitations are on their way."))}>
+                  {t("Diese Zeit nehmen", "Take this time")}
+                </button>
+              )}
+            </SettingsRow>
+          ))}
+        </SettingsGroup>
       )}
       {m.agenda.trim() && (
-        <section className="meeting-section">
-          <h3>{t("Agenda", "Agenda")}</h3>
-          <p className="meeting-agenda">{m.agenda}</p>
-        </section>
+        <SettingsGroup title={t("Agenda", "Agenda")}>
+          <SettingsBlock>
+            <p className="mv-agenda">{m.agenda}</p>
+          </SettingsBlock>
+        </SettingsGroup>
       )}
-      <section className="meeting-section">
-        <h3>{t("Eingeladen", "Invited")}</h3>
-        <ul className="meeting-people">
+      <SettingsGroup title={t("Teilnehmende", "Participants")} labelled>
+        <ul className="mv-people">
           {m.organizer && (
             <li>
-              <span>{m.organizer.name}</span>
-              <span className="meeting-badge">{t("Organisation", "Organiser")}</span>
-            </li>
-          )}
-          {m.attendees.map((a) => (
-            <li key={a.id}>
-              <span>{a.name || a.email || t("Gast", "Guest")}</span>
-              {a.external && <span className="meeting-badge">{t("per E-Mail", "by e-mail")}</span>}
-              <span className="meeting-badge" data-response={a.response}>
-                {responseLabel(t, a.response)}
+              <Avatar name={m.organizer.name} userId={m.organizer.id} small />
+              <span className="mv-person-name">{m.organizer.name}</span>
+              <span className="mv-badge" data-role="organizer">
+                {t("Organisation", "Organiser")}
               </span>
             </li>
-          ))}
+          )}
+          {m.attendees.map((a) => {
+            const name = a.name || a.email || t("Gast", "Guest");
+            return (
+              <li key={a.id}>
+                <Avatar name={name} userId={a.userId} small />
+                <span className="mv-person-name">{name}</span>
+                {a.external && <span className="mv-badge">{t("per E-Mail", "by e-mail")}</span>}
+                <span className="mv-badge" data-response={a.response}>
+                  {responseLabel(t, a.response)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
-      </section>
+      </SettingsGroup>
       {m.me.moderator && guestsShown && m.status === "scheduled" && (
-        <section className="meeting-section">
-          <h3>
-            <UserCirclePlus size={16} aria-hidden /> {t("Gastlink", "Guest link")}
-          </h3>
+        <SettingsGroup title={t("Gastlink", "Guest link")} labelled className="mv-guest">
           {m.guest ? (
             <>
-              <p className="muted">{t("Wer den Link hat, kommt in den Warteraum; du lässt Gäste herein. Gäste hören, sehen und teilen nur den Anruf.", "Whoever has the link gets into the waiting room; you let guests in. Guests only hear, see and share in the call.")}</p>
-              <p className="meeting-link">{m.guest.url}</p>
-              <div className="meeting-row">
-                <button
-                  type="button"
-                  className="button compact"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(m.guest!.url).then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
-                  }}
-                >
-                  <Copy size={14} /> {t("Kopieren", "Copy")}
-                </button>
-                <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works."))}>
-                  {t("Neuer Link", "New link")}
-                </button>
-                <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" })}>
-                  {t("Link aufheben", "Withdraw link")}
-                </button>
-              </div>
-              <form
-                className="meeting-row"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const token = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(share)?.[1] ?? null;
-                  void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on", share: token }, token ? t("Gäste sehen diese geteilte Seite.", "Guests see this shared page.") : t("Gäste sehen keine Seite.", "Guests see no page."));
-                }}
-              >
-                <input
-                  className="input"
-                  value={share}
-                  onChange={(e) => setShare(e.target.value)}
-                  placeholder={m.guest.share ? t("Eine geteilte Seite ist gewählt", "A shared page is chosen") : t("Freigabelink einer Seite (optional)", "Share link of a page (optional)")}
-                  aria-label={t("Freigabelink einer Seite für Gäste", "Share link of a page for guests")}
-                />
-                <button type="submit" className="button compact">
-                  {t("Für Gäste zeigen", "Show to guests")}
-                </button>
-              </form>
-              <h3>{t("Warteraum", "Waiting room")}</h3>
-              {!m.waiting.length && <p className="muted">{t("Niemand wartet.", "Nobody is waiting.")}</p>}
-              <ul className="meeting-people">
-                {m.waiting.map((g) => (
-                  <li key={g.id}>
-                    <span>{g.name}</span>
-                    <span className="meeting-badge" data-state={g.state}>
-                      {g.state === "waiting" ? t("wartet", "waiting") : g.state === "incall" ? t("im Anruf", "in the call") : t("hereingelassen", "let in")}
-                    </span>
-                    {g.state === "waiting" && (
-                      <button type="button" className="button compact primary" onClick={() => void command({ action: "scheduling.guest", meetingId: m.id, guestId: g.id, allow: true })}>
-                        {t("Hereinlassen", "Admit")}
-                      </button>
-                    )}
-                    <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.guest", meetingId: m.id, guestId: g.id, allow: false })}>
-                      {g.state === "waiting" ? t("Ablehnen", "Refuse") : t("Entfernen", "Remove")}
+              <SettingsBlock>
+                <small>{t("Wer den Link hat, kommt in den Warteraum; du lässt Gäste herein. Gäste hören, sehen und teilen nur den Anruf.", "Whoever has the link gets into the waiting room; you let guests in. Guests only hear, see and share in the call.")}</small>
+                <div className="mv-link">
+                  <input className="input mv-link-field" readOnly value={m.guest.url} aria-label={t("Gastlink", "Guest link")} onFocus={(e) => e.currentTarget.select()} />
+                  <button type="button" className="button compact" onClick={copy}>
+                    <Copy size={14} aria-hidden /> {t("Kopieren", "Copy")}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button mv-link-more"
+                    aria-label={t("Mehr zum Gastlink", "More for the guest link")}
+                    title={t("Mehr zum Gastlink", "More for the guest link")}
+                    aria-haspopup="menu"
+                    aria-expanded={!!menu}
+                    onClick={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      setMenu(menu ? null : { x: r.right - 220, y: r.bottom + 4 });
+                    }}
+                  >
+                    <DotsThree size={18} weight="bold" aria-hidden />
+                  </button>
+                </div>
+                {m.guest.share && <small>{t("Gäste sehen eine geteilte Seite neben dem Anruf.", "Guests see a shared page beside the call.")}</small>}
+              </SettingsBlock>
+              {admittedGuests.length > 0 && (
+                <SettingsBlock>
+                  <ul className="mv-people">
+                    {admittedGuests.map((g) => (
+                      <li key={g.id}>
+                        <Avatar name={g.name} small />
+                        <span className="mv-person-name">{g.name}</span>
+                        <span className="mv-badge" data-state={g.state}>
+                          {g.state === "incall" ? t("im Anruf", "in the call") : t("hereingelassen", "let in")}
+                        </span>
+                        <button type="button" className="button compact" onClick={() => void guest(g.id, false)}>
+                          {t("Entfernen", "Remove")}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </SettingsBlock>
+              )}
+              <SettingsBlock>
+                <SettingsDisclosure label={t("Eine Seite für Gäste zeigen", "Show a page to guests")}>
+                  <form
+                    className="mv-share"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const token = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(share)?.[1] ?? null;
+                      void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on", share: token }, token ? t("Gäste sehen diese geteilte Seite.", "Guests see this shared page.") : t("Gäste sehen keine Seite.", "Guests see no page."));
+                    }}
+                  >
+                    <input
+                      className="input"
+                      value={share}
+                      onChange={(e) => setShare(e.target.value)}
+                      placeholder={m.guest.share ? t("Eine geteilte Seite ist gewählt", "A shared page is chosen") : t("Freigabelink einer Seite (optional)", "Share link of a page (optional)")}
+                      aria-label={t("Freigabelink einer Seite für Gäste", "Share link of a page for guests")}
+                    />
+                    <button type="submit" className="button compact">
+                      {t("Für Gäste zeigen", "Show to guests")}
                     </button>
-                  </li>
-                ))}
-              </ul>
+                  </form>
+                </SettingsDisclosure>
+              </SettingsBlock>
+              {menu && (
+                <ContextMenu
+                  x={menu.x}
+                  y={menu.y}
+                  label={t("Gastlink", "Guest link")}
+                  onClose={() => setMenu(null)}
+                  items={[
+                    {
+                      icon: <ArrowsClockwise size={16} />,
+                      label: t("Neuer Link", "New link"),
+                      run: () => {
+                        setMenu(null);
+                        void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "new" }, t("Neuer Link – der alte gilt nicht mehr.", "New link – the old one no longer works."));
+                      },
+                    },
+                    {
+                      icon: <LinkBreak size={16} />,
+                      label: t("Link aufheben", "Withdraw link"),
+                      danger: true,
+                      run: () => {
+                        setMenu(null);
+                        void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "off" });
+                      },
+                    },
+                  ]}
+                />
+              )}
             </>
           ) : (
-            moduleShownIn(hidden, "guestlinks") && (
+            <SettingsRow label={t("Gäste ohne Konto einladen", "Invite guests without an account")} hint={t("Über einen Link kommen sie in den Warteraum; du lässt sie herein.", "Through a link they get into the waiting room; you let them in.")}>
               <button type="button" className="button compact" onClick={() => void command({ action: "scheduling.guestLink", meetingId: m.id, mode: "on" })}>
-                {t("Gastlink erstellen", "Create a guest link")}
+                <UserCirclePlus size={14} aria-hidden /> {t("Gastlink erstellen", "Create a guest link")}
               </button>
-            )
+            </SettingsRow>
           )}
-        </section>
+        </SettingsGroup>
       )}
       {m.pageId && databases.length > 0 && (
-        <section className="meeting-section">
-          <h3>{t("Aufgaben übernehmen", "Take over action items")}</h3>
-          <p className="muted">{t("Offene Aufgaben der Protokollseite werden Einträge der gewählten Datenbank – jede einmal.", "Open tasks of the minutes page become records of the chosen database – each once.")}</p>
-          <div className="meeting-row">
-            <select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
-              {databases.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="button compact"
-              disabled={!database}
-              onClick={async () => {
-                let pageId = m.pageId!;
-                if (series) {
-                  const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
-                  if (opened?.pageId) pageId = opened.pageId as string;
-                }
-                const result = await command({ action: "scheduling.actions", meetingId: m.id, pageId, databaseId: database });
-                const n = ((result?.created as unknown[]) ?? []).length;
-                showToast({ text: n ? t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`) : t("Keine neuen offenen Aufgaben.", "No new open tasks.") });
-              }}
-            >
-              {t("Übernehmen", "Take over")}
-            </button>
-          </div>
-        </section>
+        <SettingsGroup title={t("Aufgaben übernehmen", "Take over action items")}>
+          <SettingsRow label={t("In die Datenbank", "Into the database")} hint={t("Offene Aufgaben der Protokollseite werden Einträge der gewählten Datenbank – jede einmal.", "Open tasks of the minutes page become records of the chosen database – each once.")} wide>
+            <div className="mv-actions-row">
+              <select className="input" aria-label={t("Datenbank", "Database")} value={database} onChange={(e) => setDatabase(e.target.value)}>
+                {databases.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.title}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="button compact"
+                disabled={!database}
+                onClick={async () => {
+                  let pageId = m.pageId!;
+                  if (series) {
+                    const opened = await command({ action: "scheduling.minutes", meetingId: m.id, ...(m.next ? { occurrence: m.next } : {}) });
+                    if (opened?.pageId) pageId = opened.pageId as string;
+                  }
+                  const result = await command({ action: "scheduling.actions", meetingId: m.id, pageId, databaseId: database });
+                  const n = ((result?.created as unknown[]) ?? []).length;
+                  showToast({ text: n ? t(`${n} Aufgaben übernommen.`, `${n} action items taken over.`) : t("Keine neuen offenen Aufgaben.", "No new open tasks.") });
+                }}
+              >
+                {t("Übernehmen", "Take over")}
+              </button>
+            </div>
+          </SettingsRow>
+        </SettingsGroup>
       )}
       {m.me.moderator && (
-        <section className="meeting-section meeting-actions">
+        <footer className="mv-footer">
           <button type="button" className="button" onClick={() => setEditing(true)}>
-            {t("Bearbeiten", "Edit")}
+            <PencilSimple size={16} aria-hidden /> {t("Bearbeiten", "Edit")}
           </button>
+          <span className="mv-footer-gap" />
           {series && m.next && (
             <button
               type="button"
@@ -504,7 +560,7 @@ function MeetingDetailView({
           )}
           <button
             type="button"
-            className="button danger"
+            className="button sd-danger-button"
             onClick={async () => {
               if (!(await confirmDanger(t("Alle Eingeladenen werden benachrichtigt. Die Protokollseiten bleiben, Adressen ohne Konto werden gelöscht.", "Everyone invited is told. The minutes pages stay; addresses without an account are deleted."), t("Meeting absagen", "Cancel meeting"))))
                 return;
@@ -513,7 +569,7 @@ function MeetingDetailView({
           >
             {series ? t("Ganze Serie absagen", "Cancel the whole series") : t("Absagen", "Cancel")}
           </button>
-        </section>
+        </footer>
       )}
       {editing && (
         <MeetingDialog
@@ -527,6 +583,6 @@ function MeetingDetailView({
           }}
         />
       )}
-    </>
+    </div>
   );
 }

@@ -27,6 +27,12 @@ test.afterEach(async () => {
   restore = null;
 });
 
+// The device check before joining (components/calls/pre-join.tsx):
+// "Direkt beitreten" – muted, camera off.
+async function skipCheck(p: Page) {
+  await p.locator(".side-panel-call").getByRole("button", { name: "Direkt beitreten" }).click({ timeout: 15_000 });
+}
+
 async function open(p: Page, pageId: string) {
   await p.goto("about:blank");
   await p.goto(`${origin}/#page=${pageId}`);
@@ -70,6 +76,7 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
   try {
     await open(page, board.id);
     await page.getByRole("button", { name: "Anruf starten" }).click();
+    await skipCheck(page);
     const panel = page.locator(".side-panel-call");
     await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
     await panel.getByRole("button", { name: "Mikrofon an" }).click();
@@ -80,6 +87,7 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     const join = other.getByRole("button", { name: "Anruf läuft – beitreten" });
     await expect(join).toBeVisible({ timeout: 15_000 });
     await join.click();
+    await skipCheck(other);
     const otherPanel = other.locator(".side-panel-call");
     await expect(otherPanel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
@@ -157,6 +165,7 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
     await page.goto(`${origin}/#home`);
     await page.locator("[data-chat-nav]").getByRole("link", { name: new RegExp(`^${colleague}`) }).click();
     await page.getByRole("button", { name: "Anruf starten" }).click();
+    await skipCheck(page);
     await expect(page.locator(".side-panel-call .call-tile")).toHaveCount(1, { timeout: 15_000 });
 
     // The ring: accepted from the toast, the conversation opens beside the call.
@@ -218,12 +227,14 @@ test("the same account on a second tab adds the device or transfers the call", a
   try {
     await open(page, board.id);
     await page.getByRole("button", { name: "Anruf starten" }).click();
+    await skipCheck(page);
     const panel = page.locator(".side-panel-call");
     await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
 
     // The second tab asks; added, both stay in – one person, two devices.
     await open(second, board.id);
     await second.getByRole("button", { name: "Anruf läuft – beitreten" }).click({ timeout: 15_000 });
+    await skipCheck(second);
     const secondPanel = second.locator(".side-panel-call");
     await expect(secondPanel.getByText("Du bist schon auf einem anderen Gerät in diesem Anruf.")).toBeVisible({ timeout: 15_000 });
     await secondPanel.getByRole("button", { name: "Dieses Gerät hinzufügen" }).click();
@@ -238,6 +249,7 @@ test("the same account on a second tab adds the device or transfers the call", a
     // A third tab takes the call over: the first one shows it moved.
     await open(third, board.id);
     await third.getByRole("button", { name: "Anruf läuft – beitreten" }).click({ timeout: 15_000 });
+    await skipCheck(third);
     const thirdPanel = third.locator(".side-panel-call");
     await thirdPanel.getByRole("button", { name: "Hierher übertragen" }).click({ timeout: 15_000 });
     await expect(panel.getByText("Auf ein anderes Gerät übertragen.")).toBeVisible({ timeout: 15_000 });

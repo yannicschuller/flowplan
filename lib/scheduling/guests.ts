@@ -149,8 +149,16 @@ async function hostChanged(host: GuestHost) {
   meetingsChanged({ id: host.id });
 }
 
+// Who a guest page names as the host: the organiser's (or the link's
+// maker's) display name – nothing else of them.
+async function hostName(userId: string | null) {
+  if (!userId) return null;
+  return (await one<{ name: string }>("SELECT name FROM users WHERE id=?", userId))?.name || null;
+}
+
 // What the guest page shows before knocking: the meeting's title and time,
-// whether its call runs, and the shared page's link – nothing else.
+// who organises it, whether its call runs, and the shared page's link –
+// nothing else.
 export async function guestLanding(token: unknown, now = Date.now()) {
   const host = await hostOfGuestLink(token);
   // A call's link (#974): its title (empty for a direct conversation) and
@@ -164,6 +172,7 @@ export async function guestLanding(token: unknown, now = Date.now()) {
       duration: 0,
       timeZone: "",
       running: true,
+      organizer: await hostName(link.created_by),
       call: !!(await hostCall(host)),
       share: link.share && (await one("SELECT 1 FROM share_links WHERE token=?", link.share)) ? link.share : null,
     };
@@ -180,6 +189,7 @@ export async function guestLanding(token: unknown, now = Date.now()) {
     duration: m.duration_min,
     timeZone: m.time_zone,
     running: runningAt(timeOf(m), next, now),
+    organizer: await hostName(m.organizer_id),
     call: !!(await runningCall({ kind: "meeting", id: m.id })),
     share: m.guest_share && (await one("SELECT 1 FROM share_links WHERE token=?", m.guest_share)) ? m.guest_share : null,
   };
@@ -236,11 +246,16 @@ export async function requireGuest(token: unknown, guestId: unknown, key: unknow
   if (!guest || guest.state === "refused") return fail(403, GUEST_TEXTS.gone);
   return { host, guest: guest! };
 }
-// The waiting room asks: the guest's state (seen now).
+// The waiting room asks: the guest's state (seen now) and, while waiting,
+// their place in the line (1: next) – a count, no names.
 export async function guestState(token: unknown, guestId: unknown, key: unknown, now = Date.now()) {
   const { host, guest } = await requireGuest(token, guestId, key);
   if (now - Number(guest.seen_at) > 15_000) await run("UPDATE sched_guests SET seen_at=? WHERE id=?", now, guest.id);
-  return { state: guest.state, call: !!(await hostCall(host)) };
+  const ahead =
+    guest.state === "waiting"
+      ? await one<{ n: number }>(`SELECT COUNT(*) n FROM sched_guests WHERE ${hostColumn(host)}=? AND state='waiting' AND seen_at>=? AND (created_at<? OR (created_at=? AND id<?))`, host.id, now - GUEST_STALE_MS, guest.created_at, guest.created_at, guest.id)
+      : null;
+  return { state: guest.state, call: !!(await hostCall(host)), ...(ahead ? { position: Number(ahead.n) + 1 } : {}) };
 }
 export async function guestLeaves(token: unknown, guestId: unknown, key: unknown) {
   const { host, guest } = await requireGuest(token, guestId, key);

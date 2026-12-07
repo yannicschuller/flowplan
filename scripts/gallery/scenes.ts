@@ -494,7 +494,49 @@ const pages: Scene[] = [
       await seedMeetings(ctx);
       await openMeetings(page, ctx);
       await page.locator(".meetings-screen").getByText("Design review").first().click();
-      await page.locator(".meeting-head h1").first().waitFor();
+      await page.locator(".mv-top h1").first().waitFor();
+    },
+  },
+  // The meeting for a moderator with a guest link and two guests waiting:
+  // the coloured banner at the top, the guest link in one line (the
+  // answer of the server with the waiting room filled in).
+  {
+    id: "meetings-detail-waiting",
+    group: "Pages",
+    title: "Meetings – guests in the waiting room",
+    realTime: true,
+    steps: async (page, ctx) => {
+      const [id] = await seedMeetings(ctx);
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls", "guestlinks"] });
+      await ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" }).catch(() => {});
+      await page.route("**/api/scheduling/meeting?*", async (route) => {
+        const answer = await route.fetch();
+        const m = await answer.json();
+        const now = Date.now();
+        m.waiting = [
+          { id: "00000000-0000-4000-8000-000000000001", name: "Gina Gast", since: now - 60_000, state: "waiting" },
+          { id: "00000000-0000-4000-8000-000000000002", name: "Theo Tester", since: now - 20_000, state: "waiting" },
+        ];
+        await route.fulfill({ response: answer, json: m });
+      });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".mv .waiting-banner").waitFor();
+    },
+  },
+  // Before joining a call: the device check in the call's column (no
+  // camera in the gallery's browser: the calm placeholder).
+  {
+    id: "call-pre-join",
+    group: "Pages",
+    title: "Call – device check before joining",
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".mv-top").getByRole("button", { name: /^(Join|Beitreten)$/ }).click();
+      await page.locator(".pre-join").waitFor();
     },
   },
   {
@@ -2893,7 +2935,40 @@ const authScenes: Scene[] = [
   { id: "keep-account", group: "Auth", title: "Keep the account before its deletion", path: "/reactivate?token=gallery-example&keep=1", signedOut: true },
 ];
 
+// The guest page of a meeting's link (/meet/<token>): the start with the
+// name and the device check, and the waiting room (its answers made up).
+async function openGuestPage(page: Page, ctx: SceneContext) {
+  const [id] = await seedMeetings(ctx);
+  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls", "guestlinks"] });
+  const link = (await ctx.command({ action: "scheduling.guestLink", meetingId: id, mode: "on" })) as { url: string };
+  await ctx.open(new URL(link.url).pathname);
+  await page.locator(".meet-join").waitFor();
+}
 const publicScenes: Scene[] = [
+  {
+    id: "meet-guest-start",
+    group: "Public",
+    title: "Meeting guest link: start page",
+    signedOut: true,
+    realTime: true,
+    steps: openGuestPage,
+  },
+  {
+    id: "meet-guest-waiting",
+    group: "Public",
+    title: "Meeting guest link: waiting room",
+    signedOut: true,
+    realTime: true,
+    steps: async (page, ctx) => {
+      await page.route("**/api/meet/guest/knock", (route) => route.fulfill({ json: { guest: "00000000-0000-4000-8000-000000000001", key: "gallery", name: "Gina Gast" } }));
+      await page.route("**/api/meet/guest/wait?*", (route) => route.fulfill({ json: { state: "waiting", call: false, position: 2 } }));
+      await page.route("**/api/meet/guest/leave", (route) => route.fulfill({ json: { ok: true } }));
+      await openGuestPage(page, ctx);
+      await page.locator(".meet-name input").fill("Gina Gast");
+      await page.locator(".meet-join button[type=submit]").click();
+      await page.locator(".meet-pulse").waitFor();
+    },
+  },
   { id: "public-document", group: "Public", title: "Published document", path: (c) => `/share/${c.ids.publicDocToken}`, signedOut: true },
   { id: "public-database", group: "Public", title: "Published database", path: (c) => `/share/${c.ids.publicDbToken}`, signedOut: true },
   { id: "share-link", group: "Public", title: "Share link (editor)", path: (c) => `/share/${c.ids.shareLinkToken}`, signedOut: true },

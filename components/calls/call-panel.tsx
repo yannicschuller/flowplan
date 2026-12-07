@@ -45,7 +45,8 @@ import { devicePeers, type CallSession, type Notice, type PointerShown, type Ses
 import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
 import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionList, RecordingNotice } from "./call-extras";
 import type { RemoteMedia } from "./transport";
-import { CallGuestLinkTool, CallWaitingGuests } from "./call-guests";
+import { CallGuestLinkTool, CallWaitingGuests, CallWaitingNotice, useCallWaitingRoom } from "./call-guests";
+import { PreJoinPanel } from "./pre-join";
 import "@/app/calls.css";
 import dynamic from "next/dynamic";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -63,14 +64,19 @@ export function CallScreen({ self }: { self: Self }) {
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
   const session = active?.session ?? null;
   const view = useSyncExternalStore(session?.subscribe ?? noop, session?.snapshot ?? none, none);
+  // Who waits to be let in (moderators): a banner in the call, a notice.
+  const room = useCallWaitingRoom(view);
   if (!active) return null;
+  // The device check before joining (components/calls/pre-join.tsx).
+  if (active.prepare) return <PreJoinPanel self={active.prepare.self} />;
   return (
     <>
       {view && <RemoteAudio view={view} />}
+      <CallWaitingNotice room={room} />
       {active.docked ? (
-        <CallPanel session={session} view={view} self={self} pageId={active.context.kind === "page" ? active.context.id : null} />
+        <CallPanel session={session} view={view} self={self} pageId={active.context.kind === "page" ? active.context.id : null} room={room} />
       ) : (
-        <CallBar session={session} view={view} pageId={active.context.kind === "page" ? active.context.id : null} />
+        <CallBar session={session} view={view} pageId={active.context.kind === "page" ? active.context.id : null} waiting={room.on ? room.guests.filter((g) => g.state === "waiting").length : 0} />
       )}
     </>
   );
@@ -127,7 +133,7 @@ function statusText(t: ReturnType<typeof useT>, view: SessionView | null) {
   return null;
 }
 
-function CallPanel({ session, view, self, pageId }: { session: CallSession | null; view: SessionView | null; self: Self; pageId: string | null }) {
+function CallPanel({ session, view, self, pageId, room }: { session: CallSession | null; view: SessionView | null; self: Self; pageId: string | null; room: ReturnType<typeof useCallWaitingRoom> }) {
   const t = useT();
   const [chatOpen, setChatOpen] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -175,6 +181,7 @@ function CallPanel({ session, view, self, pageId }: { session: CallSession | nul
         {view?.status === "choose" && session && <DeviceChoiceGate view={view} session={session} />}
         {joined && view && (
           <>
+            <CallWaitingGuests room={room} />
             <Hints view={view} self={self} />
             <PromotedPrompt view={view} session={session} />
             <RecordingNotice view={view} session={session} />
@@ -183,7 +190,6 @@ function CallPanel({ session, view, self, pageId }: { session: CallSession | nul
             <Stage view={view} session={session} />
             <Tiles view={view} self={self} session={session} />
             <Hands view={view} session={session} />
-            <CallWaitingGuests view={view} />
             <QuestionList view={view} session={session} />
             <div className="call-controls-area">
               <CallNotice notice={notice ?? null} />
@@ -785,7 +791,9 @@ function Chat({ view, session }: { view: SessionView; session: CallSession }) {
 }
 
 // The small bar: the call goes on while the column shows something else.
-function CallBar({ session, view, pageId }: { session: CallSession | null; view: SessionView | null; pageId: string | null }) {
+// `waiting`: how many wait in the waiting room (moderators): a button
+// that opens the call, where they are let in.
+function CallBar({ session, view, pageId, waiting = 0 }: { session: CallSession | null; view: SessionView | null; pageId: string | null; waiting?: number }) {
   const t = useT();
   const people = view?.call?.people.length ?? 0;
   if (!session || !view) return null;
@@ -815,6 +823,11 @@ function CallBar({ session, view, pageId }: { session: CallSession | null; view:
       {view.speaker && (
         <button type="button" className={`call-control small${view.mic ? " on" : ""}`} aria-pressed={view.mic} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => void session.toggleMic()}>
           {view.mic ? <Microphone size={18} /> : <MicrophoneSlash size={18} />}
+        </button>
+      )}
+      {waiting > 0 && (
+        <button type="button" className="button compact call-bar-waiting" onClick={() => showCall(true)}>
+          {waiting === 1 ? t("1 wartet", "1 waiting") : t(`${waiting} warten`, `${waiting} waiting`)}
         </button>
       )}
       {pageId && (

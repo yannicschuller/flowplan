@@ -1,0 +1,72 @@
+/* The waiting room's banner for moderators (components/calls/waiting-room.tsx):
+   at the top of a meeting and of the call, in the warning colour so it is
+   seen at a glance – who waits, "Hereinlassen" per person, "Alle
+   hereinlassen". */
+.waiting-banner {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--warn) 12%, var(--bg));
+  color: var(--text);
+  animation: waiting-banner-in 0.25s var(--ease-out, ease-out);
+}
+.waiting-banner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.waiting-banner-head > svg {
+  flex: none;
+  color: var(--warn);
+}
+.waiting-banner-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-md-plus);
+  font-weight: 600;
+}
+.waiting-banner-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.waiting-banner-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.waiting-banner-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+}
+.waiting-banner-list .button {
+  flex: none;
+}
+@keyframes waiting-banner-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waiting-banner {
+    animation: none;
+  }
+}
+/* The small bar of a call: who waits, as a button that opens the call. */
+.call-bar-waiting.button {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg));
+  white-space: nowrap;
+}

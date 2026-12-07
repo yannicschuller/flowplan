@@ -265,10 +265,11 @@ test("guest links: their own switch, a waiting room, moderators admit, guests re
   // Members who are not moderators do not manage guests.
   await act(anna, { action: "scheduling.update", meetingId, members: [ben.id, cleo.id] });
   await fails(() => act(cleo, { action: "scheduling.guestLink", meetingId, mode: "new" }), 403);
-  // The landing page: title and time only.
+  // The landing page: title, time and who organises it only.
   const landing = await guests.guestLanding(token);
   assert.equal(landing.title, "Quarterly planning");
-  assert.ok(!JSON.stringify(landing).match(/Ben|Cleo|ben@|space|page/i));
+  assert.equal(landing.organizer, "Anna");
+  assert.ok(!JSON.stringify(landing).match(/Ben|Cleo|ben@|anna@|space|page/i));
   // Knocking: names cleaned; a place in the waiting room and a key.
   await fails(() => guests.knock(token, "   ", "addr-1"), 400);
   const g = await guests.knock(token, " Gina <b>Gast</b> ", "addr-1");
@@ -342,11 +343,20 @@ test("guest links: their own switch, a waiting room, moderators admit, guests re
 test("the waiting room is rate limited per address and per meeting", async () => {
   const link = await act(anna, { action: "scheduling.guestLink", meetingId, mode: "new" });
   const token = /\/meet\/([A-Za-z0-9_.-]+)$/.exec(link.url)![1];
-  for (let i = 0; i < 10; i++) await guests.knock(token, `G${i}`, "same-address");
+  const first = await guests.knock(token, "G0", "same-address");
+  for (let i = 1; i < 10; i++) await guests.knock(token, `G${i}`, "same-address");
   await fails(() => guests.knock(token, "One too many", "same-address"), 429);
+  // Each guest's place in the line (1: next) – a count, no names.
+  assert.equal((await guests.guestState(token, first.guest, first.key)).position, 1);
+  // The moderators' waiting room (GET /api/scheduling/waiting): who waits, in order.
+  const waiting = await guests.waitingGuests(meetingId);
+  assert.deepEqual(waiting.slice(0, 2).map((g) => g.name), ["G0", "G1"]);
+
   for (let i = 0; i < 10; i++) await guests.knock(token, `H${i}`, `address-${i}`);
   // 20 waiting: the room is full.
   await fails(() => guests.knock(token, "Full", "another"), 429);
+  await act(anna, { action: "scheduling.guest", meetingId, guestId: first.guest, allow: true });
+  assert.equal((await guests.guestState(token, first.guest, first.key)).position, undefined, "let in: no place in the line");
   await act(anna, { action: "scheduling.guestLink", meetingId, mode: "off" });
   assert.equal((await all("SELECT 1 FROM sched_guests WHERE meeting_id=?", meetingId)).length, 0);
 });

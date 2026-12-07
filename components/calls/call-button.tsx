@@ -58,7 +58,7 @@ export function CallButton({ pageId, self }: { pageId: string; self: { id: strin
       <button
         type="button"
         className="call-running"
-        onClick={() => void joinCall({ kind: "page", id: pageId }, self)}
+        onClick={() => void joinCall({ kind: "page", id: pageId }, self, undefined, undefined, { check: true })}
         title={state.call.people.map((p) => p.name).join(", ")}
         aria-label={t("Anruf läuft – beitreten", "Call running – join")}
       >
@@ -74,7 +74,7 @@ export function CallButton({ pageId, self }: { pageId: string; self: { id: strin
       className="icon-button topbar-phone-hidden call-start"
       title={t("Anruf starten", "Start a call")}
       aria-label={t("Anruf starten", "Start a call")}
-      onClick={() => void joinCall({ kind: "page", id: pageId }, self)}
+      onClick={() => void joinCall({ kind: "page", id: pageId }, self, undefined, undefined, { check: true })}
     >
       <PhoneCall size={20} />
     </button>

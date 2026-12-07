@@ -53,9 +53,16 @@ export function useConversationCall(kind: Kind | null, channelId: string) {
 
 // Waits until this tab's call of `key` is joined (true) or failed (false).
 async function joined(key: string) {
-  for (let i = 0; i < 100; i++) {
+  // The device check before joining does not count (up to ten minutes).
+  for (let i = 0, checking = 0; i < 100 && checking < 4000; ) {
     const a = activeCall();
     if (!a || a.key !== key) return false;
+    if (a.prepare) {
+      checking++;
+      await new Promise((done) => setTimeout(done, 150));
+      continue;
+    }
+    i++;
     const status = a.session?.snapshot().status;
     if (status === "joined") return true;
     if (status && status !== "joining") return false;
@@ -68,7 +75,7 @@ async function joined(key: string) {
 // conversation with `text` (a direct conversation rings everyone in it).
 export async function startConversationCall(ctx: ChatContext, kind: Kind, channelId: string, announce: string | false) {
   const key = callKey({ kind, id: channelId });
-  await joinCall({ kind, id: channelId }, ctx.me);
+  await joinCall({ kind, id: channelId }, ctx.me, undefined, undefined, { check: true });
   if (announce === false || !(await joined(key))) return;
   try {
     await api("/api/command", { action: "chat.send", channelId, text: announce, call: true });
