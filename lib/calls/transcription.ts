@@ -24,6 +24,8 @@
 type Env = Record<string, string | undefined>;
 export const CALL_TRANSCRIPTION = ["off", "local", "external"] as const;
 export type CallTranscription = (typeof CALL_TRANSCRIPTION)[number];
+// faster-whisper "small" (the Compose service's default model).
+export const LOCAL_MODEL = "Systran/faster-whisper-small";
 export type Transcriber = { kind: "local" | "external"; url: string; apiKey?: string; model?: string; uploadMaxBytes: number };
 
 const http = (v: string | undefined, httpsOnly: boolean) => {
@@ -37,10 +39,10 @@ const http = (v: string | undefined, httpsOnly: boolean) => {
 };
 export function localTranscriber(env: Env = process.env): Transcriber | null {
   const own = http(env.CALLS_WHISPER_URL, false);
-  if (own) return { kind: "local", url: own, model: env.CALLS_WHISPER_MODEL?.trim() || undefined, uploadMaxBytes: 0 };
+  if (own) return { kind: "local", url: own, model: env.CALLS_WHISPER_MODEL?.trim() || LOCAL_MODEL, uploadMaxBytes: 0 };
   const instance = http(env.WHISPER_URL, false);
   const cloud = instance && (env.WHISPER_API_KEY?.trim() || env.WHISPER_PROVIDER?.trim().toLowerCase() === "mistral" || /^(api\.openai\.com|api\.mistral\.ai)$/.test(new URL(instance).hostname));
-  if (instance && !cloud) return { kind: "local", url: instance, model: env.WHISPER_MODEL?.trim() || undefined, uploadMaxBytes: 0 };
+  if (instance && !cloud) return { kind: "local", url: instance, model: env.WHISPER_MODEL?.trim() || LOCAL_MODEL, uploadMaxBytes: 0 };
   return null;
 }
 export function externalTranscriber(env: Env = process.env): Transcriber | null {

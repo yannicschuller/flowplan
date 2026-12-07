@@ -202,7 +202,7 @@ test("speech recognition: local, external or off – chosen by the administrator
   assert.equal(transcription.callTranscriber(null, {}), null);
   const local = { CALLS_WHISPER_URL: "http://whisper:8000" };
   assert.equal(transcription.effectiveTranscription(null, local), "local");
-  assert.deepEqual(transcription.callTranscriber(null, local), { kind: "local", url: "http://whisper:8000", model: undefined, uploadMaxBytes: 0 });
+  assert.deepEqual(transcription.callTranscriber(null, local), { kind: "local", url: "http://whisper:8000", model: "Systran/faster-whisper-small", uploadMaxBytes: 0 });
   // The instance's Whisper counts as local only without a key or a cloud host.
   assert.equal(transcription.localTranscriber({ WHISPER_URL: "http://speaches:8000" })?.url, "http://speaches:8000");
   assert.equal(transcription.localTranscriber({ WHISPER_URL: "https://api.openai.com" }), null);

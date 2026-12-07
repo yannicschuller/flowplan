@@ -42,6 +42,12 @@ if [ "$(id -u)" = 0 ]; then
     echo "Giving the data folder $DATA to UID $uid, GID $gid."
     chown -R "$uid:$gid" "$DATA" || echo "Could not change the owner of $DATA." >&2
   fi
+  # The folder LiveKit Egress hands call recordings over in (#954,
+  # LIVEKIT_EGRESS_DIR): Flowplan removes each file once it took it over, so
+  # the folder itself (not the files the egress wrote) becomes its own.
+  if [ -n "${LIVEKIT_EGRESS_DIR:-}" ] && [ -d "$LIVEKIT_EGRESS_DIR" ] && [ "$(stat -c %u:%g "$LIVEKIT_EGRESS_DIR")" != "$uid:$gid" ]; then
+    chown "$uid:$gid" "$LIVEKIT_EGRESS_DIR" || echo "Could not change the owner of $LIVEKIT_EGRESS_DIR." >&2
+  fi
   if [ "$uid" = 1000 ]; then HOME=/home/node; else HOME=/tmp; fi
   export HOME
   exec setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$0" "$@"

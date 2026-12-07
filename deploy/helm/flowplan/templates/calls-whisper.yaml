@@ -1,0 +1,102 @@
+{{- if .Values.calls.whisper.enabled }}
+{{- $name := printf "%s-whisper" (include "flowplan.fullname" .) }}
+# Local speech recognition for call transcripts (#954): faster-whisper behind
+# an OpenAI-compatible API (speaches). Own labels – not Flowplan's selector,
+# so neither Flowplan's Service nor its PodDisruptionBudget counts it.
+{{- if .Values.calls.whisper.persistence.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: whisper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: whisper
+    app.kubernetes.io/part-of: flowplan
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.calls.whisper.persistence.storageClass }}
+  {{- if eq "-" .Values.calls.whisper.persistence.storageClass }}
+  storageClassName: ""
+  {{- else }}
+  storageClassName: {{ .Values.calls.whisper.persistence.storageClass | quote }}
+  {{- end }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.calls.whisper.persistence.size | quote }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: whisper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: whisper
+    app.kubernetes.io/part-of: flowplan
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: whisper
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: whisper
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: whisper
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: whisper
+        app.kubernetes.io/part-of: flowplan
+    spec:
+      containers:
+        - name: whisper
+          image: "{{ .Values.calls.whisper.image.repository }}:{{ .Values.calls.whisper.image.tag }}"
+          imagePullPolicy: {{ .Values.calls.whisper.image.pullPolicy }}
+          env:
+            - name: PRELOAD_MODELS
+              value: {{ printf "[%q]" .Values.calls.whisper.model | quote }}
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          resources:
+            {{- toYaml .Values.calls.whisper.resources | nindent 12 }}
+          volumeMounts:
+            - name: models
+              mountPath: /home/ubuntu/.cache/huggingface/hub
+      volumes:
+        - name: models
+          {{- if .Values.calls.whisper.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ $name }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: whisper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: whisper
+    app.kubernetes.io/part-of: flowplan
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: whisper
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/component: whisper
+{{- end }}

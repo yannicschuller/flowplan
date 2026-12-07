@@ -113,6 +113,7 @@ docker compose up -d
 
 - **Lokale KI (optional):** `docker compose --profile ai up -d` startet Ollama neben Flowplan; `OLLAMA_URL=http://ollama:11434` setzen und unter **Einstellungen → Instanz → KI** ein Modell wählen ([KI](https://docs.flowplan.org/de/ai)).
 - **TURN für Anrufe (optional):** `docker compose --profile calls up -d` startet coturn; `TURN_SECRET` und `TURN_URLS` setzen, damit Anrufe auch hinter strengen Firewalls verbinden ([Anrufe](https://docs.flowplan.org/de/calls)).
+- **Medienserver für Anrufe (optional):** dasselbe Profil startet LiveKit und ein lokales Whisper; mit `LIVEKIT_URL`, `LIVEKIT_API_KEY` und `LIVEKIT_API_SECRET` haben Anrufe bis zu 100 Personen (`CALLS_MAX_PARTICIPANTS`), Webinare und Breakout-Räume und – mit `--profile recording` (LiveKit Egress) – Aufzeichnungen mit Transkript und KI-Zusammenfassung ([Medienserver](https://docs.flowplan.org/de/media-server)).
 - **Kubernetes:** das Helm-Chart in [`deploy/helm/flowplan`](deploy/helm/flowplan/README.md) (ein Pod mit Volume, wie SQLite es braucht; mehrere Pods im [Cluster-Modus](https://docs.flowplan.org/de/cluster#kubernetes-helm)).
 - **Single Sign-on:** beim OIDC-Anbieter einen vertraulichen Web-Client mit der Weiterleitungsadresse `https://<deine-domain>/api/auth/callback` anlegen ([Anmeldung](https://docs.flowplan.org/de/sign-in)).
 
@@ -416,6 +417,20 @@ Gestrichelte Linien sind optional. Alles, was Flowplan speichert, liegt in einem
 | **Ohne Docker** | Node.js 24 oder neuer (das Image nutzt Node 26) |
 
 Mit SQLite läuft pro Datenverzeichnis **genau ein** Container – SQLite wird nicht zwischen Replikaten geteilt. Mehrere Instanzen brauchen den [Cluster-Modus](https://docs.flowplan.org/de/cluster) mit PostgreSQL, Redis und S3.
+
+#### Medienserver für Anrufe
+
+Anrufe laufen ohne alles Weitere direkt zwischen den Browsern (bis 12 Personen, Video bis 6). Der optionale Medienserver [LiveKit](https://docs.flowplan.org/de/media-server) trägt größere Besprechungen und Webinare; er braucht eigene CPU und vor allem Bandbreite (Richtwerte für einen Anruf gleichzeitig mit Video; reine Audio-Anrufe brauchen einen Bruchteil):
+
+| Besprechung | CPU | RAM | Bandbreite | | Webinar (wenige Vortragende) | CPU | Bandbreite |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 Personen | 2 Kerne | 2 GB | ~20 Mbit/s | | 100 Zuschauende | 2–4 Kerne | 150–250 Mbit/s |
+| 25 Personen | 2–4 Kerne | 4 GB | 50–75 Mbit/s | | 500 Zuschauende | 8 Kerne | 0,8–1,2 Gbit/s |
+| 50 Personen | 4 Kerne | 8 GB | 100–150 Mbit/s | | 1.000 Zuschauende | 16 Kerne | 1,5–2,5 Gbit/s |
+| 100 Personen | 8 Kerne | 16 GB | 250–300 Mbit/s | | 3.000+ Zuschauende | mehrere LiveKit-Knoten | |
+| 150+ Personen | 16 Kerne | 16+ GB | 400+ Mbit/s | | | | |
+
+Eine Aufzeichnung (LiveKit Egress) braucht während sie läuft 2–4 Kerne mehr; das lokale Whisper (Modell „small“) schreibt eine Stunde Ton auf 4 Kernen in etwa 15–30 Minuten ab.
 
 ### Sicherheit
 

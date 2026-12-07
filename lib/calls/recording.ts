@@ -477,7 +477,14 @@ export async function processRecording(rid: string, now = Date.now()) {
     await fail(String((error as Error)?.message || error));
   } finally {
     // Out of the shared folder, whatever happened.
-    for (const path of [mainPath, audioPath]) if (path) rmSync(path, { force: true });
+    for (const path of [mainPath, audioPath])
+      if (path)
+        try {
+          rmSync(path, { force: true });
+        } catch (error) {
+          // The folder must be Flowplan's (docker/entrypoint.sh gives it over).
+          console.error("A recording stays in LIVEKIT_EGRESS_DIR – Flowplan may not delete there:", (error as Error)?.message || error);
+        }
   }
 }
 
