@@ -169,6 +169,13 @@
       "issues": [
         975
       ]
+    },
+    {
+      "de": "Mehrere Elemente auf einmal skalieren: Jede Auswahl aus zwei oder mehr Elementen auf dem Whiteboard hat jetzt Griffe an den Ecken – ziehen macht alles zusammen größer oder kleiner, die Anordnung bleibt. Neu ist auch „Alle Gruppen auflösen“, das auch verschachtelte Gruppen auf einmal auflöst.",
+      "en": "Scale several elements at once: any selection of two or more elements on the whiteboard now has handles at its corners – drag to make everything bigger or smaller together, keeping the layout. New too: “Ungroup all” dissolves nested groups in one go.",
+      "issues": [
+        985
+      ]
     }
   ]
 }

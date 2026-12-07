@@ -16598,6 +16598,8 @@
   "Ungroup (G)": "Gruppe lösen (G)",
   "Ungroup (Shift+Ctrl/⌘+G)": "Gruppierung aufheben (Umschalt+Strg/⌘+G)",
   "Ungroup {0}": "{0} auflösen",
+  "Ungroup all": "Alle Gruppen auflösen",
+  "Ungroup all – every element on its own, also from nested groups": "Alle Gruppen auflösen – jedes Element einzeln, auch aus verschachtelten Gruppen",
   "Uniform": "Einheitlich",
   "Unique value proposition": "Alleinstellungsmerkmal",
   "unique(list)": "",

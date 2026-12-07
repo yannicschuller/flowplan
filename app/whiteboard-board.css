@@ -313,6 +313,17 @@ a.wb-mention:hover {
   stroke: var(--blue, #3b3fd8);
   pointer-events: none;
 }
+/* Fingers get a larger target at the corners of a selection (#985). */
+.wb-group-handle-hit {
+  display: none;
+  fill: transparent;
+  pointer-events: all;
+}
+@media (pointer: coarse) {
+  .wb-group-handle-hit {
+    display: inline;
+  }
+}
 .wb-search-hit {
   fill: none;
   stroke: #f59f00;

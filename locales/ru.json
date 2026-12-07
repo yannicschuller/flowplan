@@ -16598,6 +16598,8 @@
   "Ungroup (G)": "Разгруппировать (G)",
   "Ungroup (Shift+Ctrl/⌘+G)": "Разгруппировать (Shift+Ctrl/⌘+G)",
   "Ungroup {0}": "Разгруппировать {0}",
+  "Ungroup all": "Разгруппировать всё",
+  "Ungroup all – every element on its own, also from nested groups": "Разгруппировать всё – каждый элемент отдельно, в том числе из вложенных групп",
   "Uniform": "Единообразно",
   "Unique value proposition": "Уникальное ценностное предложение",
   "unique(list)": "unique(список)",

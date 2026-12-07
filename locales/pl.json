@@ -16598,6 +16598,8 @@
   "Ungroup (G)": "Rozgrupuj (G)",
   "Ungroup (Shift+Ctrl/⌘+G)": "Rozgrupuj (Shift+Ctrl/⌘+G)",
   "Ungroup {0}": "Rozgrupuj {0}",
+  "Ungroup all": "Rozgrupuj wszystko",
+  "Ungroup all – every element on its own, also from nested groups": "Rozgrupuj wszystko – każdy element osobno, także z zagnieżdżonych grup",
   "Uniform": "Jednolity",
   "Unique value proposition": "Unikalna propozycja wartości",
   "unique(list)": "unikalny(lista)",

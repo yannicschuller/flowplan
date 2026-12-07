@@ -127,6 +127,98 @@ test("groups move and lock as one; double click enters the group", async ({ page
   expect(errors).toEqual([]);
 });
 
+test("a selection of several elements resizes as a whole; ungroup all (#985)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Desktop pointer gestures");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { board } = await setup(page, `Skalieren ${Date.now()}`, [
+    note("a", 0, 0, "Eins"),
+    note("b", 260, 0, "Zwei"),
+    note("c", 0, 320, "Drei", { groups: ["g1", "g2"] }),
+    note("d", 260, 320, "Vier", { groups: ["g1", "g2"] }),
+    note("e", 520, 320, "Fünf", { groups: ["g1"] }),
+  ]);
+  await page.goto(`/#page=${board.id}`);
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  await expect(wb.locator(".wb-toolbar")).toBeVisible();
+  const one = wb.locator(".wb-sticky", { hasText: "Eins" }),
+    two = wb.locator(".wb-sticky", { hasText: "Zwei" });
+  // Two single notes (no group): handles at the corners of the selection.
+  await one.click();
+  await page.keyboard.down("Shift");
+  await two.click();
+  await page.keyboard.up("Shift");
+  await expect(wb.locator(".wb-item.selected")).toHaveCount(2);
+  await expect(wb.locator(".wb-group-handle")).toHaveCount(4);
+  const a0 = (await one.boundingBox())!,
+    b0 = (await two.boundingBox())!;
+  const handle = (await wb.locator(".wb-group-handle.wb-handle-se").boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  // Slowly, with a pause: still one undo step.
+  const cx = handle.x + handle.width / 2,
+    cy = handle.y + handle.height / 2;
+  await page.mouse.move(cx + 40, cy + 10, { steps: 4 });
+  await page.waitForTimeout(600);
+  await page.mouse.move(cx + (b0.x + b0.width - a0.x) / 2, cy + a0.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const a1 = (await one.boundingBox())!,
+    b1 = (await two.boundingBox())!;
+  // 1.5 times as large, the gap between them too; the top left stays.
+  expect(a1.width / a0.width).toBeCloseTo(1.5, 1);
+  expect(b1.width / b0.width).toBeCloseTo(1.5, 1);
+  expect((b1.x - a1.x) / (b0.x - a0.x)).toBeCloseTo(1.5, 1);
+  expect(Math.abs(a1.x - a0.x)).toBeLessThan(3);
+  await shot(page, "groups-resize-selection");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(async () => Math.round((await two.boundingBox())!.width)).toBe(Math.round(b0.width));
+  expect(Math.round((await one.boundingBox())!.x)).toBe(Math.round(a0.x));
+  await page.keyboard.press("Escape");
+  // Nested groups: one level at a time, or every level at once.
+  const three = wb.locator(".wb-sticky", { hasText: "Drei" });
+  await three.click();
+  await expect(wb.locator(".wb-item.selected")).toHaveCount(3);
+  await expect(wb.getByRole("button", { name: "Gruppierung aufheben" })).toBeVisible();
+  await wb.getByRole("button", { name: "Alle Gruppen auflösen" }).click();
+  await page.keyboard.press("Escape");
+  await three.click();
+  await expect(wb.locator(".wb-item.selected")).toHaveCount(1);
+  await expect(wb.getByRole("button", { name: "Alle Gruppen auflösen" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("touch: the handles of a selected group resize it (#985)", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Touch");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { board } = await setup(page, `Skalieren Touch ${Date.now()}`, [
+    note("a", 0, 0, "Eins", { w: 120, h: 120, groups: ["g1"] }),
+    note("b", 160, 0, "Zwei", { w: 120, h: 120, groups: ["g1"] }),
+  ]);
+  await page.goto(`/#page=${board.id}`);
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  const one = wb.locator(".wb-sticky", { hasText: "Eins" }),
+    two = wb.locator(".wb-sticky", { hasText: "Zwei" });
+  await expect(one).toBeVisible();
+  await one.tap();
+  await expect(wb.locator(".wb-item.selected")).toHaveCount(2);
+  const b0 = (await two.boundingBox())!;
+  const handle = (await wb.locator(".wb-group-handle.wb-handle-se").boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: string, x = 0, y = 0) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  // A finger a little off the small square still takes the handle.
+  const x = handle.x + handle.width / 2 + 8,
+    y = handle.y + handle.height / 2 + 8;
+  await touch("touchStart", x, y);
+  for (let i = 1; i <= 6; i++) await touch("touchMove", x + i * 6, y + i * 6);
+  await touch("touchEnd");
+  const b1 = (await two.boundingBox())!;
+  expect(b1.width).toBeGreaterThan(b0.width * 1.1);
+  await shot(page, "groups-resize-touch");
+  expect(errors).toEqual([]);
+});
+
 test("frames panel: order, hidden frame, notes; presenting shows only the frame; minimap", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

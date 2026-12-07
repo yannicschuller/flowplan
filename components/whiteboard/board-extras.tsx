@@ -37,14 +37,16 @@ import type { PageRef, RowCard } from "./render";
 import { connectorPoint, type Point, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { contentBounds } from "@/lib/whiteboard-geometry";
 import {
+  canScaleSelection,
   expandSelection,
   groupPath,
   groupSelection,
   remapGroups,
   resizeBox,
-  scaleItems,
-  selectedGroup,
+  scaleOrigin,
+  scaleSelection,
   selectionUnit,
+  ungroupAllSelection,
   ungroupSelection,
   unitGroup,
   type ScaleOrigin,
@@ -90,6 +92,8 @@ export type BoardApi = {
   view: View;
   setView: (view: View) => void;
   moveCamera: (view: View) => void;
+  // While true, every change is part of one undo step (a resize drag).
+  holdUndo: (on: boolean) => void;
   fitToContent: (list?: WhiteboardItem[], animate?: boolean) => void;
   toScreen: (p: Point) => Point;
   toWorld: (x: number, y: number) => Point;
@@ -295,51 +299,39 @@ export function useBoardExtras(api: BoardApi) {
   };
   const canGroup = editable && !!groupSelection(selected, items, () => "probe");
   const canUngroup = editable && !!ungroupSelection(selected, items);
-  // Resizing a group as one, from the corners of the selection.
+  // "Alle Gruppen auflösen" (#985): the selected elements leave every group.
+  const ungroupAll = () => {
+    const paths = ungroupAllSelection(selected);
+    if (!paths) return;
+    api.change(() => paths.forEach((_, id) => api.setProps(id, { groups: undefined })));
+    setEntered(null);
+  };
+  const canUngroupAll = editable && !!ungroupAllSelection(selected);
+  // Resizing a group or any selection of two or more elements as one, from
+  // the corners of the selection (#985). The whole drag is one undo step.
   const scaling = useRef<{ handle: string; start: Point; box: { x: number; y: number; w: number; h: number }; origins: ScaleOrigin[] } | null>(null);
-  const unitGroupSelected = editable && !api.editing && selected.length > 1 && !selected.some((i) => i.locked) ? selectedGroup(selected, items) : null;
+  const scalable = editable && !api.editing && presenting === null && canScaleSelection(selected);
   function handleDown(e: React.PointerEvent, handle: string) {
     e.stopPropagation();
     const box = contentBounds(selected, byId);
     if (!box) return;
     api.svg.current?.setPointerCapture(e.pointerId);
-    scaling.current = {
-      handle,
-      start: api.toWorld(e.clientX, e.clientY),
-      box,
-      origins: selected.map((i) => ({
-        id: i.id,
-        x: i.x,
-        y: i.y,
-        w: i.w,
-        h: i.h,
-        fontSize: i.fontSize,
-        ...(i.type === "connector"
-          ? { from: i.from && !i.from.id ? { x: i.from.x, y: i.from.y } : undefined, to: i.to && !i.to.id ? { x: i.to.x, y: i.to.y } : undefined }
-          : {}),
-      })),
-    };
+    api.holdUndo(true);
+    scaling.current = { handle, start: api.toWorld(e.clientX, e.clientY), box, origins: selected.map(scaleOrigin) };
   }
   function onMove(e: React.PointerEvent): boolean {
     const s = scaling.current;
     if (!s) return false;
     const p = ref.current.toWorld(e.clientX, e.clientY);
     const next = resizeBox(s.box, s.handle, p.x - s.start.x, p.y - s.start.y, true);
-    const props = scaleItems(s.origins, s.box, next);
-    ref.current.change(() =>
-      props.forEach(({ id, ...rest }) => {
-        const item = ref.current.byId.get(id);
-        if (item?.type === "connector") {
-          const { from, to } = rest;
-          ref.current.setProps(id, { ...(from ? { from } : {}), ...(to ? { to } : {}) });
-        } else ref.current.setProps(id, { x: rest.x, y: rest.y, w: rest.w, h: rest.h, ...(rest.fontSize ? { fontSize: rest.fontSize } : {}) });
-      }),
-    );
+    const changes = scaleSelection(s.origins, s.box, next);
+    ref.current.change(() => changes.forEach(({ id, props }) => ref.current.setProps(id, props)));
     return true;
   }
   function onUp(): boolean {
     if (!scaling.current) return false;
     scaling.current = null;
+    ref.current.holdUndo(false);
     return true;
   }
 
@@ -582,7 +574,7 @@ export function useBoardExtras(api: BoardApi) {
   // ---- pieces for whiteboard.tsx ----
   const z = api.view.zoom;
   const enteredBox = entered ? contentBounds(items.filter((i) => groupPath(i).includes(entered)), byId) : null;
-  const groupBox = unitGroupSelected ? contentBounds(selected, byId) : null;
+  const groupBox = scalable ? contentBounds(selected, byId) : null;
   const worldLayer = (
     <>
       {enteredBox && (
@@ -618,19 +610,32 @@ export function useBoardExtras(api: BoardApi) {
           );
         })}
       {groupBox &&
-        (["nw", "ne", "sw", "se"] as const).map((h) => (
-          <rect
-            key={`group-${h}`}
-            data-ui
-            className={`wb-handle wb-handle-${h} wb-group-handle`}
-            x={(h.includes("w") ? groupBox.x : groupBox.x + groupBox.w) - 5 / z}
-            y={(h.includes("n") ? groupBox.y : groupBox.y + groupBox.h) - 5 / z}
-            width={10 / z}
-            height={10 / z}
-            rx={2 / z}
-            onPointerDown={(e) => handleDown(e, h)}
-          />
-        ))}
+        (["nw", "ne", "sw", "se"] as const).map((h) => {
+          const x = h.includes("w") ? groupBox.x : groupBox.x + groupBox.w,
+            y = h.includes("n") ? groupBox.y : groupBox.y + groupBox.h;
+          return (
+            <g key={`group-${h}`} data-ui>
+              {/* A larger invisible target for fingers (CSS shows it on touch screens). */}
+              <rect
+                className="wb-group-handle-hit"
+                x={x - 18 / z}
+                y={y - 18 / z}
+                width={36 / z}
+                height={36 / z}
+                onPointerDown={(e) => handleDown(e, h)}
+              />
+              <rect
+                className={`wb-handle wb-handle-${h} wb-group-handle`}
+                x={x - 5 / z}
+                y={y - 5 / z}
+                width={10 / z}
+                height={10 / z}
+                rx={2 / z}
+                onPointerDown={(e) => handleDown(e, h)}
+              />
+            </g>
+          );
+        })}
     </>
   );
 
@@ -775,9 +780,11 @@ export function useBoardExtras(api: BoardApi) {
       items={items}
       canGroup={canGroup}
       canUngroup={canUngroup}
+      canUngroupAll={canUngroupAll}
       editingText={!!api.editing}
       onGroup={group}
       onUngroup={ungroup}
+      onUngroupAll={ungroupAll}
       set={set}
       onList={onList}
       onTextLink={onTextLink}

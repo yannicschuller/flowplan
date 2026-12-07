@@ -97,6 +97,52 @@ test("groups: resizing as one scales positions, sizes and text", () => {
   assert.deepEqual(scaled[0], { id: "a", x: 200, y: 100, w: 200, h: 100, fontSize: 32 });
 });
 
+test("groups: a mixed selection scales as a whole; ungroup all (#985)", () => {
+  const sel = [
+    item({ id: "note", x: 0, y: 0, w: 100, h: 100, fontSize: 16 }),
+    item({ id: "text", type: "text", x: 200, y: 0, w: 100, h: 40, fontSize: 20 }),
+    item({ id: "img", type: "image", x: 0, y: 200, w: 300, h: 100 }),
+    item({ id: "line", type: "connector", x: 0, y: 0, w: 0, h: 0, from: { id: "note" } as WhiteboardItem["from"], to: { x: 300, y: 300 } }),
+    item({ id: "pin", type: "comment", x: 280, y: 280, w: 40, h: 40 }),
+  ];
+  assert.equal(groups.canScaleSelection(sel), true);
+  assert.equal(groups.canScaleSelection([sel[0]]), false);
+  assert.equal(groups.canScaleSelection([sel[0], { ...sel[1], locked: true }]), false);
+  assert.equal(groups.canScaleSelection([sel[0], item({ id: "r", type: "rack" })]), false);
+  const box = { x: 0, y: 0, w: 300, h: 300 };
+  const next = groups.resizeBox(box, "se", 300, 100, true);
+  assert.deepEqual(next, { x: 0, y: 0, w: 600, h: 600 });
+  const out = new Map(groups.scaleSelection(sel.map(groups.scaleOrigin), box, next).map((c) => [c.id, c.props]));
+  // Positions, sizes and text sizes double; the layout stays.
+  assert.deepEqual(out.get("note"), { x: 0, y: 0, w: 200, h: 200, fontSize: 32 });
+  assert.deepEqual(out.get("text"), { x: 400, y: 0, w: 200, h: 80, fontSize: 40 });
+  assert.deepEqual(out.get("img"), { x: 0, y: 400, w: 600, h: 200 });
+  // A connector: the free end scales, the end tied to the note follows it.
+  assert.deepEqual(out.get("line"), { to: { x: 600, y: 600 } });
+  // A comment pin keeps its size and moves with its centre.
+  assert.deepEqual(out.get("pin"), { x: 580, y: 580, w: 40, h: 40 });
+  // Shrinking from the top left corner keeps the bottom right one.
+  const small = groups.resizeBox(box, "nw", 150, 150, true);
+  assert.deepEqual(small, { x: 150, y: 150, w: 150, h: 150 });
+  assert.deepEqual(groups.scaleSelection([groups.scaleOrigin(sel[2])], box, small)[0].props, { x: 150, y: 250, w: 150, h: 50 });
+
+  // Ungroup all: every level goes from the selected elements, however deep.
+  const nested = [
+    item({ id: "a", groups: ["g1", "g2", "g3"] }),
+    item({ id: "b", groups: ["g1", "g2"] }),
+    item({ id: "c", groups: ["g1"] }),
+    item({ id: "d" }),
+    item({ id: "e", groups: ["g9"] }),
+  ];
+  // Plain ungroup takes one level only.
+  assert.deepEqual([...groups.ungroupSelection(nested.slice(0, 3), nested)!.entries()], [["a", ["g2", "g3"]], ["b", ["g2"]], ["c", []]]);
+  const all = groups.ungroupAllSelection(nested.slice(0, 4))!;
+  assert.deepEqual([...all.entries()], [["a", []], ["b", []], ["c", []]]);
+  // Elements outside the selection keep their groups; nothing grouped, nothing to do.
+  assert.equal(all.has("e"), false);
+  assert.equal(groups.ungroupAllSelection([nested[3]]), null);
+});
+
 test("frames: presentation order, hidden frames, members", () => {
   const items = [
     item({ id: "f1", type: "frame", x: 0, y: 0, w: 400, h: 300 }),
