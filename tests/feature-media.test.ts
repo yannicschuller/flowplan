@@ -29,6 +29,7 @@ import { FEATURE_BLOCKS } from "../lib/feature-blocks";
 import {
   FEATURE_MEDIA,
   MEDIA_LOCALES,
+  MEDIA_PENDING,
   STILL_MAX_BYTES,
   TOTAL_MAX_BYTES,
   VIDEO_MAX_BYTES,
@@ -45,14 +46,17 @@ const root = process.cwd();
 test("committed media: every block, both languages, light and dark, listed, catalogued, within budget", () => {
   const report = checkFeatureMedia(root);
   assert.deepEqual(report.problems, []);
-  assert.equal(report.blocks.length, FEATURE_BLOCKS.length);
-  assert.equal(report.files.length, FEATURE_BLOCKS.length * MEDIA_LOCALES.length * 2 * 2);
-  assert.deepEqual(Object.keys(FEATURE_MEDIA).sort(), FEATURE_BLOCKS.map((b) => b.id).sort());
+  // Blocks whose interface is still being built have no pictures yet.
+  const made = FEATURE_BLOCKS.filter((b) => !MEDIA_PENDING.includes(b.id));
+  assert.equal(report.blocks.length, made.length);
+  assert.equal(report.files.length, made.length * MEDIA_LOCALES.length * 2 * 2);
+  assert.deepEqual(Object.keys(FEATURE_MEDIA).sort(), made.map((b) => b.id).sort());
   assert.ok(report.total <= TOTAL_MAX_BYTES, `${report.total} bytes`);
   for (const f of report.files) assert.ok(f.bytes <= (f.path.endsWith(".webm") ? VIDEO_MAX_BYTES : STILL_MAX_BYTES), f.path);
   const catalog = JSON.parse(readFileSync(join(root, "feature-catalog.json"), "utf8"));
   for (const b of catalog.blocks) {
-    assert.equal(b.media.made, true, b.id);
+    assert.equal(b.media.made, !MEDIA_PENDING.includes(b.id), b.id);
+    if (!b.media.made) continue;
     for (const locale of MEDIA_LOCALES)
       for (const path of Object.values(b.media.files[locale]) as string[]) assert.ok(report.files.some((f) => f.path === path), path);
   }

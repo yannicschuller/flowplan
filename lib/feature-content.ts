@@ -72,6 +72,9 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
     (await count(`SELECT COUNT(*) n FROM share_links x JOIN pages p ON p.id=x.root_id WHERE ${sw}`, sp)) +
     (await count(`SELECT COUNT(*) n FROM record_shares x JOIN pages p ON p.id=x.page_id WHERE x.kind IN ('link','publication') AND ${sw}`, sp)) +
     (await count(`SELECT COUNT(*) n FROM pages p WHERE p.public_token IS NOT NULL AND p.deleted_at IS NULL AND ${where}`, params));
+  // Chat messages (#951): the channels' workspace stands in for the page's.
+  const [chw, chp] = authored(s, "m.author_id");
+  out.chat = await count(`SELECT COUNT(*) n FROM chat_messages m JOIN chat_channels p ON p.id=m.channel_id WHERE m.deleted_at IS NULL AND ${chw}`, chp);
   out.marketplace =
     s.kind === "me"
       ? await count("SELECT COUNT(*) n FROM plugins WHERE created_by=?", [s.userId])
