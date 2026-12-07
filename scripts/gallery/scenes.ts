@@ -2433,7 +2433,7 @@ const dialogScenes: Scene[] = [
       const assistant = dialog(page, "What does your instance need?");
       await assistant.waitFor();
       await assistant.getByText("Club & community", { exact: true }).click();
-      for (let i = 0; i < 6; i++) await button(assistant, "Continue").click();
+      for (let i = 0; i < 9; i++) await button(assistant, "Continue").click(); // purpose … ai (team unanswered: chat, calls and guests are asked)
       await assistant.getByText("Anyone", { exact: true }).click();
       await button(assistant, "Continue").click();
       await assistant.getByText("More than 100", { exact: true }).click();

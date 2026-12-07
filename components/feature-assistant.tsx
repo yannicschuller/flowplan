@@ -1,6 +1,7 @@
 "use client";
-// The feature assistant (#838, epic #835): "Was brauchst du?" – the six
-// questions of lib/feature-assistant/questions.ts as large answer tiles,
+// The feature assistant (#838, epic #835): "Was brauchst du?" – the
+// questions of lib/feature-assistant/questions.ts as large answer tiles
+// (those about chat, calls and guests skipped for "Allein"),
 // one question at a time with progress dots, then the proposal as the
 // feature cards (components/feature-cards.tsx) with a reason per card
 // ("Weil du „Lernen“ gewählt hast: Lernkarten an"), the switches to adjust
@@ -39,6 +40,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowCounterClockwise,
+  ArrowSquareOut,
+  ChatCircleSlash,
+  ChatsCircle,
+  PhoneCall,
+  PhoneSlash,
+  UserCirclePlus,
+  VideoCamera,
   DownloadSimple,
   LinkSimple,
   Briefcase,
@@ -72,6 +80,7 @@ import { hiddenModulesOf, type FeatureModule } from "@/lib/feature-modules";
 import {
   QUESTIONS,
   TOTAL_BLOCKS,
+  askedQuestions,
   confirmedSettings,
   exportedConfig,
   instanceChange,
@@ -117,6 +126,14 @@ const ANSWER_ICONS: Record<string, Icon> = {
   "team.alone": User,
   "team.small": Users,
   "team.team": UsersThree,
+  "talk.flowplan": ChatsCircle,
+  "talk.other": ArrowSquareOut,
+  "talk.none": ChatCircleSlash,
+  "video.often": VideoCamera,
+  "video.sometimes": PhoneCall,
+  "video.never": PhoneSlash,
+  "guests.yes": UserCirclePlus,
+  "guests.no": Prohibit,
   "writing.typing": Keyboard,
   "writing.pen": PenNib,
   "writing.diagrams": TreeStructure,
@@ -191,13 +208,16 @@ export type FeatureAssistantOptions = {
 export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onApplied, preset }: FeatureAssistantOptions) {
   const t = useT();
   const locale = useLocale();
-  const questions = useMemo<readonly Question[]>(() => QUESTIONS.filter((q) => mode === "instance" || q.audience === "everyone"), [mode]);
+  const [answers, setAnswers] = useState<Answers>(() => preset?.config.answers ?? {});
+  // The questions asked with the answers so far: those about chat, calls
+  // and guests are skipped for "Allein" (and their answers don't count).
+  const forMode = useMemo<readonly Question[]>(() => QUESTIONS.filter((q) => mode === "instance" || q.audience === "everyone"), [mode]);
+  const questions = useMemo(() => askedQuestions(forMode, answers), [forMode, answers]);
   // 0 … questions.length - 1: a question; questions.length: the proposal.
   // A setup link starts at its proposal; nothing is applied before
   // "Übernehmen" either way.
   const [start] = useState(() => (preset ? linkProposal(t, preset.config) : null));
   const [index, setIndex] = useState(start ? questions.length : 0);
-  const [answers, setAnswers] = useState<Answers>(() => preset?.config.answers ?? {});
   const [off, setOff] = useState<FeatureModule[]>(start?.off ?? []);
   const [proposed, setProposed] = useState<Proposed | null>(start);
   const [aiText, setAiText] = useState("");
@@ -265,9 +285,9 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
       setConfirmed([]);
       setApplied(false);
       setError("");
-      setIndex(questions.length);
+      setIndex(askedQuestions(forMode, given).length);
     },
-    [answers, questions.length, t],
+    [answers, forMode, t],
   );
   // Answers known already (the goal of the introduction, the admin step's
   // answers): taken where none was given; `toProposal` opens the proposal.

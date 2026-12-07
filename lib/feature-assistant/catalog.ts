@@ -31,7 +31,10 @@ import { setupLinkFormat } from "./setup-link";
 //              (de, en) { still, video, stillDark, videoDark }; every
 //              other language shows `fallback`'s. made: false – no
 //              pictures yet, the icon instead.
-//   questions  [{ id, audience, multiple, label, answers: [{ id, label }] }]
+//   questions  [{ id, audience, multiple, label, answers: [{ id, label }],
+//               skipIf? }]; skipIf: { question, answers } – not asked when
+//               one of these answers was given, and its answer then does
+//               not count (talk, video, guests for team "alone", 0.14.0)
 //   rules      [{ question, answer, on?, off?, force? }] (./rules.ts)
 //   settingRules [{ question, answer, settings }]
 //   reasons    the sentences of ./rules.ts REASON_TEXTS ({0}, {1})
@@ -99,6 +102,7 @@ export function featureCatalog() {
       multiple: q.multiple,
       label: text(q.label),
       answers: q.answers.map((a) => ({ id: a.id, label: text(a.label) })),
+      ...(q.skipIf ? { skipIf: q.skipIf } : {}),
     })),
     rules: RULES,
     settingRules: SETTING_RULES,
