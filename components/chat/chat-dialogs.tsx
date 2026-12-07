@@ -1,21 +1,19 @@
 "use client";
-// The chat's dialogs (#951): a new channel, a new direct message, a
-// conversation's settings (name, topic, members of a private channel,
-// archive, delete, leave), making a task or page of a message where one
-// click is not enough, "Später erinnern" and one's own status.
+// The chat's dialogs (#951): a new channel, a new direct message, making a
+// task or page of a message where one click is not enough, "Später
+// erinnern" and one's own status. A conversation's settings:
+// components/chat/channel-settings.tsx.
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../i18n";
-import { Avatar, Modal, api, reportError } from "../ui";
+import { Modal, api, reportError } from "../ui";
 import { PeoplePicker } from "../people-picker";
 import { showToast } from "../toast";
-import { confirmDanger } from "../confirm-dialog";
-import { loadChatList, patchChatList, useChatList } from "./chat-store";
-import { NAME_PART, useChatWords } from "./chat-names";
+import { loadChatList, useChatList } from "./chat-store";
+import { NAME_PART } from "./chat-names";
 import { encryptChat } from "../e2ee-store";
 import type { ChatContext } from "./chat-view";
-import { chatHash, conversationTitle, type ChatMessage } from "@/lib/chat-client";
+import { chatHash, type ChatMessage } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import type { ChannelSummary } from "@/lib/chat";
 import type { OwnStatus } from "@/lib/chat-presence";
 import { refreshPresence } from "./presence";
 
@@ -23,7 +21,6 @@ const DIRECT_OTHERS = 8;
 // How many people one request may invite to a new private channel or add
 // to one (the server's limits for chat.channel.create / chat.channel.members).
 const CHANNEL_INVITES = 200;
-const MEMBERS_ADDED = 50;
 
 const fullMembers = (ctx: ChatContext) => ctx.members.filter((m) => !m.guest && m.id !== ctx.me.id);
 
@@ -166,215 +163,6 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
         <button type="button" className="button primary" disabled={busy || !people.length} onClick={() => void open()}>
           {existing ? t("Unterhaltung öffnen", "Open conversation") : t("Unterhaltung starten", "Start conversation")}
         </button>
-      </div>
-    </Modal>
-  );
-}
-
-export function ChannelSettingsDialog({
-  ctx,
-  channel,
-  onClose,
-  onChanged,
-  onLeft,
-}: {
-  ctx: ChatContext;
-  channel: ChannelSummary;
-  onClose: () => void;
-  onChanged: () => void;
-  onLeft: () => void;
-}) {
-  const t = useT();
-  const [name, setName] = useState(channel.nameCipher ? "" : (channel.name ?? ""));
-  const [topic, setTopic] = useState(channel.topic ?? "");
-  const [members, setMembers] = useState(channel.members ?? []);
-  const [adding, setAdding] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const showTyping = useChatList(ctx.workspaceId).list?.showTyping !== false;
-  const run = async (body: Record<string, unknown>) => {
-    setBusy(true);
-    try {
-      const result = await api<Record<string, unknown>>("/api/command", body);
-      onChanged();
-      return result;
-    } catch (e) {
-      reportError(e);
-      return null;
-    } finally {
-      setBusy(false);
-    }
-  };
-  const words = useChatWords([channel]);
-  const title = conversationTitle(channel, ctx.me.id, words);
-  const manage = channel.mayManage && channel.kind === "channel";
-  const candidates = useMemo(() => ctx.members.filter((m) => !m.guest && !members.some((x) => x.id === m.id)), [ctx.members, members]);
-  return (
-    <Modal open onClose={onClose} title={t(`Einstellungen: ${title}`, `Settings: ${title}`)} sheet className="chat-dialog">
-      {manage && !channel.general && (
-        <form
-          className="chat-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void (async () =>
-              run(
-                channel.encrypted && channel.spaceId
-                  ? { action: "chat.channel.update", channelId: channel.id, nameCipher: await encryptChat(channel.spaceId, channel.id, NAME_PART, name.trim()) }
-                  : { action: "chat.channel.update", channelId: channel.id, name: name.trim(), topic: topic.trim() || null },
-              ).catch(reportError))();
-          }}
-        >
-          <label>
-            <span>{t("Name", "Name")}</span>
-            <input className="input" value={name} maxLength={80} required onChange={(e) => setName(e.target.value)} />
-          </label>
-          <label>
-            <span>{t("Thema", "Topic")}</span>
-            <input className="input" value={topic} maxLength={250} onChange={(e) => setTopic(e.target.value)} />
-          </label>
-          <div className="modal-actions">
-            <button type="submit" className="button primary" disabled={busy || !name.trim()}>
-              {t("Speichern", "Save")}
-            </button>
-          </div>
-        </form>
-      )}
-      {manage && channel.general && (
-        <form
-          className="chat-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run({ action: "chat.channel.update", channelId: channel.id, topic: topic.trim() || null });
-          }}
-        >
-          <label>
-            <span>{t("Thema", "Topic")}</span>
-            <input className="input" value={topic} maxLength={250} onChange={(e) => setTopic(e.target.value)} />
-          </label>
-          <div className="modal-actions">
-            <button type="submit" className="button primary" disabled={busy}>
-              {t("Speichern", "Save")}
-            </button>
-          </div>
-        </form>
-      )}
-      {(channel.private || channel.kind === "direct") && (
-        <section className="chat-settings-members">
-          <h3>{t("Mitglieder", "Members")}</h3>
-          <ul>
-            {members.map((m) => (
-              <li key={m.id}>
-                <Avatar name={m.name} userId={m.id} small /> <span>{m.name}</span>
-                {manage && channel.private && m.id !== ctx.me.id && (
-                  <button
-                    type="button"
-                    className="button compact"
-                    disabled={busy}
-                    onClick={() => void run({ action: "chat.channel.members", channelId: channel.id, remove: [m.id] }).then((r) => r && setMembers(r.members as typeof members))}
-                  >
-                    {t("Entfernen", "Remove")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {channel.private && channel.mayPost && (
-            <>
-              <PeoplePicker
-                people={candidates}
-                chosen={adding}
-                onChange={setAdding}
-                max={MEMBERS_ADDED}
-                label={t("Mitglieder hinzufügen", "Add members")}
-                full={t(`Höchstens ${MEMBERS_ADDED} auf einmal.`, `At most ${MEMBERS_ADDED} at once.`)}
-                workspaceId={ctx.workspaceId}
-              />
-              <div className="chat-picker-actions">
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy || !adding.length}
-                  onClick={() =>
-                    void run({ action: "chat.channel.members", channelId: channel.id, add: adding }).then((r) => {
-                      if (!r) return;
-                      setMembers(r.members as typeof members);
-                      setAdding([]);
-                    })
-                  }
-                >
-                  {t("Hinzufügen", "Add")}
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-      )}
-      {channel.kind === "direct" && (
-        <label className="chat-check">
-          <input
-            type="checkbox"
-            checked={channel.receipts !== undefined}
-            disabled={busy}
-            onChange={(e) => void run({ action: "chat.receipts", on: e.target.checked }).then((r) => r && onClose())}
-          />
-          <span>
-            {t("Lesebestätigungen", "Read receipts")}
-            <small className="muted">
-              {t("Gilt für alle deine Direktnachrichten: Aus, siehst du auch nicht, was die anderen gelesen haben.", "Applies to all your direct messages: off, you also don't see what the others have read.")}
-            </small>
-          </span>
-        </label>
-      )}
-      <label className="chat-check">
-        <input
-          type="checkbox"
-          checked={showTyping}
-          disabled={busy}
-          onChange={(e) => {
-            const on = e.target.checked;
-            void run({ action: "chat.showTyping", on }).then((r) => r && patchChatList(ctx.workspaceId, { showTyping: on }));
-          }}
-        />
-        <span>
-          {t("Anzeigen, wenn ich schreibe", "Show when I'm typing")}
-          <small className="muted">
-            {t("Gilt für alle deine Unterhaltungen: Aus, sehen die anderen nicht, dass du gerade schreibst.", "Applies to all your conversations: off, the others don't see that you're typing.")}
-          </small>
-        </span>
-      </label>
-      <div className="modal-actions chat-settings-danger">
-        {manage && !channel.general && (
-          <button type="button" className="button" disabled={busy} onClick={() => void run({ action: "chat.channel.update", channelId: channel.id, archived: !channel.archived }).then((r) => r && onClose())}>
-            {channel.archived ? t("Wiederherstellen", "Restore") : t("Archivieren", "Archive")}
-          </button>
-        )}
-        {(channel.private || channel.kind === "direct") && (
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={() =>
-              void confirmDanger(t("Diese Unterhaltung verlassen?", "Leave this conversation?"), t("Verlassen", "Leave")).then(async (ok) => {
-                if (ok && (await run({ action: "chat.channel.leave", channelId: channel.id }))) onLeft();
-              })
-            }
-          >
-            {t("Verlassen", "Leave")}
-          </button>
-        )}
-        {channel.mayDelete && (
-          <button
-            type="button"
-            className="button danger"
-            disabled={busy}
-            onClick={() =>
-              void confirmDanger(t("Diesen Kanal mit allen Nachrichten löschen?", "Delete this channel with all its messages?"), t("Löschen", "Delete")).then(async (ok) => {
-                if (ok && (await run({ action: "chat.channel.delete", channelId: channel.id }))) onLeft();
-              })
-            }
-          >
-            {t("Kanal löschen", "Delete channel")}
-          </button>
-        )}
       </div>
     </Modal>
   );

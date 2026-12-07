@@ -53,7 +53,9 @@ export default function ChatNav({
   // Who of the direct conversations is online (#951, components/chat/presence.tsx).
   const presence = usePresence(workspaceId);
   const [status, setStatus] = useState(false);
-  const channels = (list?.channels ?? []).filter((c) => !c.archived);
+  // Public channels one left (schema 185) stay out unless open; the
+  // overview (#chat) lists them to join again.
+  const channels = (list?.channels ?? []).filter((c) => !c.archived && (c.joined !== false || c.id === current));
   const direct = list?.direct ?? [];
   const shownDirect = direct.filter((c, i) => i < DIRECT_SHOWN || c.unread > 0 || c.id === current);
   const total = chatBadgeTotal([...channels, ...direct]);
@@ -109,6 +111,8 @@ export default function ChatNav({
             ) : (
               <UsersThree size={16} />
             )
+          ) : c.icon ? (
+            <span className="chat-nav-emoji">{c.icon}</span>
           ) : c.private ? (
             <Lock size={15} />
           ) : (

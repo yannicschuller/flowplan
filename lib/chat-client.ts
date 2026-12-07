@@ -118,13 +118,15 @@ export function conversationTitle(
 // direct conversations and channels set to "all" every unread message),
 // else a dot for unread messages that do not notify. Muted: nothing.
 export type ChatBadge = { count: number; dot: boolean; strong: boolean };
-export function badgeOf(c: Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived">): ChatBadge {
+export function badgeOf(c: Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived"> & { joined?: boolean }): ChatBadge {
+  // A public channel one left: only personal mentions count.
+  if (c.joined === false) return { count: c.notify === "muted" ? 0 : c.mentions, dot: false, strong: false };
   if (c.notify === "muted" || c.archived) return { count: c.notify === "muted" ? 0 : c.mentions, dot: false, strong: false };
   if (c.kind === "direct" || c.notify === "all") return { count: c.unread, dot: false, strong: c.kind === "direct" || c.mentions > 0 };
   return { count: c.mentions, dot: c.unread > 0 && c.mentions === 0, strong: c.mentions > 0 };
 }
 // The sidebar section's own badge: the numbers of all conversations.
-export function chatBadgeTotal(list: readonly Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived">[]) {
+export function chatBadgeTotal(list: readonly (Pick<ChannelSummary, "kind" | "unread" | "mentions" | "notify" | "archived"> & { joined?: boolean })[]) {
   let count = 0,
     dot = false;
   for (const c of list) {

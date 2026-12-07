@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 184;
+export const SCHEMA_VERSION = 185;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1855,6 +1855,11 @@ function migrate(d: DatabaseSync) {
   // lib/scheduling/call-guest-link.ts): call_guest_links, and
   // sched_guests.link_id with meeting_id no longer required.
   migrateCallGuestLinks(d);
+  // Schema 185 – a channel's settings (#951, lib/chat-settings.ts): its
+  // icon, description, linked page and rules (who posts, @channel, calls,
+  // threads only, slow mode, retention), channel admins, and per person a
+  // snooze and having left a public channel.
+  migrateChatSettings(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2150,6 +2155,47 @@ export function migrateChatImport(d: DatabaseSync) {
   if (!cols("users").includes("chat_typing")) d.exec("ALTER TABLE users ADD COLUMN chat_typing INTEGER");
   d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_import ON chat_channels(workspace_id,import_key) WHERE import_key IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_import ON chat_messages(channel_id,import_key) WHERE import_key IS NOT NULL;`);
+}
+// Schema 185 (#951, lib/chat-settings.ts): a channel's settings.
+// chat_channels.icon – an emoji shown instead of "#"; description – a longer
+//   text than the topic (neither in end-to-end encrypted spaces);
+//   linked_page_id – a page or database pinned to the channel (shown only
+//   to who may read it; NULL when the page goes);
+//   post_rule – who writes new messages: NULL/'all' everyone with access,
+//   'editors' editors of the space and channel admins, 'admins' channel
+//   admins only (an announcement channel); mention_rule – @channel: NULL/'all'
+//   or 'admins'; call_rule – who starts calls: NULL/'all', 'editors', 'none';
+//   threads_only – 1: replies only in threads (never also to the channel),
+//   open to everyone who may write there at all; slow_mode – seconds
+//   between two messages of one person (channel admins exempt);
+//   retention_days – kept shorter than (or as long as) the workspace's.
+// chat_admins – people promoted to channel admin (besides who manages the
+//   space and who created the channel).
+// chat_reads.muted_until – muted until then (a snooze); left_at – the
+//   person left this public channel (hidden from their list, no
+//   notifications but personal mentions) until they join again.
+// An older version would not know the table, hence the number.
+export function migrateChatSettings(d: DatabaseSync) {
+  const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  const channels = cols("chat_channels");
+  for (const [name, type] of [
+    ["icon", "TEXT"],
+    ["description", "TEXT"],
+    ["linked_page_id", "TEXT REFERENCES pages(id) ON DELETE SET NULL"],
+    ["post_rule", "TEXT"],
+    ["mention_rule", "TEXT"],
+    ["call_rule", "TEXT"],
+    ["threads_only", "INTEGER NOT NULL DEFAULT 0"],
+    ["slow_mode", "INTEGER"],
+    ["retention_days", "INTEGER"],
+  ])
+    if (!channels.includes(name)) d.exec(`ALTER TABLE chat_channels ADD COLUMN ${name} ${type}`);
+  const reads = cols("chat_reads");
+  if (!reads.includes("muted_until")) d.exec("ALTER TABLE chat_reads ADD COLUMN muted_until INTEGER");
+  if (!reads.includes("left_at")) d.exec("ALTER TABLE chat_reads ADD COLUMN left_at INTEGER");
+  d.exec(`CREATE TABLE IF NOT EXISTS chat_admins(channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,added_by TEXT REFERENCES users(id) ON DELETE SET NULL,added_at INTEGER NOT NULL,PRIMARY KEY(channel_id,user_id));
+    CREATE INDEX IF NOT EXISTS chat_admins_user ON chat_admins(user_id);
+    CREATE INDEX IF NOT EXISTS chat_channels_linked_page ON chat_channels(linked_page_id) WHERE linked_page_id IS NOT NULL;`);
 }
 // Schema 184 (#974, lib/scheduling/call-guest-link.ts): a guest link for a
 // running call on a page, a whiteboard or in the chat.

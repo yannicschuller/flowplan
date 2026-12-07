@@ -102,7 +102,7 @@ export const chatTools: ChatTool[] = [
     name: "post_chat_message",
     title: "Post a chat message",
     description:
-      "Posts a message (Markdown) to a chat channel or direct conversation, or with threadId as a reply in that thread (alsoChannel: also shown in the channel). Mention people as <@accountId>. Needs comment rights in the space (and membership of a private channel). Not possible in encrypted spaces.",
+      "Posts a message (Markdown) to a chat channel or direct conversation, or with threadId as a reply in that thread (alsoChannel: also shown in the channel). Mention people as <@accountId>. Needs comment rights in the space (and membership of a private channel). The channel's rules apply: some channels take new messages only from channel admins or editors, some only replies in threads (then no alsoChannel), @channel may be for channel admins only, and slow mode lets one write only every so many seconds – the error says which. Not possible in encrypted spaces.",
     input: z.object({
       channelId: id("Conversation ID"),
       text: z.string().min(1).max(8000),

@@ -26,7 +26,9 @@ export type CallContext = { kind: CallContextKind; id: string };
 // `moderate`: they moderate its calls (#954, lib/calls/media-rules.ts) – on
 // a page its owners and editors; a context of its own (a meeting, #953)
 // names its organisers. Who started a call moderates it anyway.
-export type ContextAccess = { right: CallRight; workspaceId: string; title: string; moderate?: boolean };
+// `start`: false – they may join a running call but not start one (a
+// channel's call rule, lib/chat-rules.ts); missing: who speaks starts.
+export type ContextAccess = { right: CallRight; workspaceId: string; title: string; moderate?: boolean; start?: boolean };
 
 // The rule for a page, pure (tests/calls.test.ts).
 export function pageCallRight(input: { role: Role | null; guest: boolean; commentsOn: boolean; readToken?: boolean }): CallRight | null {
