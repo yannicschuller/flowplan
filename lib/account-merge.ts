@@ -143,6 +143,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "calls.started_by": "move",
   // Who asked for a call's recording (its storage counted for them).
   "call_recordings.requested_by": "move",
+  // Who created a call's guest link (#974).
+  "call_guest_links.created_by": "move",
   // Who created an invitation link (#320).
   "invite_links.created_by": "move",
   "group_members.user_id": "move",

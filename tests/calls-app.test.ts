@@ -56,7 +56,7 @@ async function phone(user: Identity, options: { shareToken?: boolean } = {}) {
     publicKey: rawX(keys.publicKey).toString("base64url"),
     ...(options.shareToken ? { shareToken: true } : {}),
   })) as { deviceToken: string; shareToken?: string };
-  const device = (await one<{ id: string }>("SELECT id FROM mobile_devices WHERE user_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1", user.id))!.id;
+  const device = (await one<{ id: string }>("SELECT id FROM mobile_devices WHERE session_token=?", session))!.id;
   return { session, keys, device, deviceToken: registered.deviceToken, shareToken: registered.shareToken ?? null };
 }
 // What the app reads from a relay payload (PROTOCOL §4).
