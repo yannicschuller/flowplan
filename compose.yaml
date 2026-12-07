@@ -82,6 +82,7 @@ services:
   # and set in .env (see .env.example):
   #   TURN_SECRET=<openssl rand -hex 32>
   #   TURN_URLS=turn:<your host>:3478?transport=udp,turn:<your host>:3478?transport=tcp
+  #   TURN_RELAY_IP=<the host's public IPv4>,<its public IPv6>
   # Open 3478 (UDP and TCP) and the relay ports 49160–49200/UDP in the
   # firewall. Host networking: TURN needs the real addresses and many UDP
   # ports. It never relays into private networks (the denied-peer-ip lines),
@@ -94,15 +95,25 @@ services:
       TURN_SECRET: ${TURN_SECRET:-}
       TURN_REALM: ${TURN_REALM:-flowplan}
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
+      # The host's own public address(es), comma-separated (IPv4 and/or
+      # IPv6): coturn listens and relays only there. Without it, it uses
+      # every address of the host – Docker's bridges (172.17.0.1, …) too,
+      # and a call handed such a relay does not connect.
+      TURN_RELAY_IP: ${TURN_RELAY_IP:-}
     entrypoint:
       - sh
       - -c
       - >-
         test -n "$$TURN_SECRET" || { echo "Set TURN_SECRET in .env for the calls profile."; exit 1; };
+        set -f; set --;
+        for ip in $$(echo "$$TURN_RELAY_IP" | tr ',' ' '); do
+        case "$$ip" in *[!0-9A-Fa-f.:]*) echo "TURN_RELAY_IP: not an IP address: $$ip"; exit 1;; esac;
+        set -- "$$@" --relay-ip="$$ip" --listening-ip="$$ip"; done;
+        test $$# -gt 0 || echo "Note: TURN_RELAY_IP is not set – coturn relays on every address of this host, Docker's bridges included. Set it to the public address(es) in .env.";
         exec turnserver -n --log-file=stdout --no-cli --fingerprint
         --use-auth-secret --static-auth-secret="$$TURN_SECRET" --realm="$$TURN_REALM"
         --listening-port=3478 --min-port=49160 --max-port=49200
-        $${TURN_EXTERNAL_IP:+--external-ip=$$TURN_EXTERNAL_IP}
+        $${TURN_EXTERNAL_IP:+--external-ip=$$TURN_EXTERNAL_IP} "$$@"
         --no-multicast-peers --no-tlsv1 --no-tlsv1_1
         --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255
         --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255
