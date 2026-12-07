@@ -148,6 +148,7 @@
   padding: 40px 16px;
 }
 .chat-header {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -444,7 +445,11 @@
 }
 .chat-composer:focus-within {
   border-color: var(--focus-border);
-  box-shadow: var(--focus-ring);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+/* The box shows the focus; the field inside it has no ring of its own. */
+.chat-composer textarea:focus {
+  box-shadow: none;
 }
 .chat-message .chat-composer {
   margin: 4px 0;
@@ -760,25 +765,89 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* A channel's call: a card below the header's call button (CallAnnounce),
+   padded like the dialogs; one bordered field with the usual focus ring. */
 .chat-call-announce {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 12px;
+  z-index: 30;
   display: grid;
-  gap: 6px;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  gap: 10px;
+  width: min(440px, calc(100% - 24px));
+  padding: 14px 16px 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  animation: menu-in var(--motion-fast) var(--ease-standard) both;
+  transform-origin: top right;
 }
 .chat-call-announce header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  margin: -4px -8px 0 0;
 }
-.chat-call-announce header strong {
+.chat-call-announce-icon {
+  display: inline-flex;
+  color: var(--secondary);
+}
+.chat-header .chat-call-announce h2 {
   flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  white-space: normal;
+}
+.chat-call-announce-hint {
+  margin: 0;
+  color: var(--secondary);
   font-size: var(--text-sm);
 }
-.chat-call-announce p {
+.chat-call-announce .chat-composer {
   margin: 0;
-  font-size: var(--text-xs);
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.chat-call-announce .chat-composer:focus-within {
+  box-shadow: none;
+}
+.chat-call-announce .chat-composer-field {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.chat-call-announce .chat-composer-field:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.chat-call-announce .chat-composer textarea {
+  min-height: 38px;
+  padding: 8px 11px;
+}
+.chat-call-announce .chat-composer-bar {
+  padding: 12px 0 0;
+  gap: 8px;
+}
+.chat-call-announce .chat-composer-tools {
+  margin-inline-start: -6px;
+}
+/* The "@" list opens below the field: above it is the header. */
+.chat-call-announce .chat-suggest {
+  top: 100%;
+  bottom: auto;
+  margin: 4px 0 0;
+}
+@media (max-width: 600px) {
+  .chat-call-announce {
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
 }
 .chat-call-note {
   display: flex;

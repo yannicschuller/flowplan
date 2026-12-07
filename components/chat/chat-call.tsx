@@ -6,7 +6,7 @@
 // notice, and its announcement may name people (@…), who are rung. Only
 // while the feature "calls" is on; the live signal's "calls" part says
 // when to ask again (components/use-workspace-signals.ts).
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { PhoneCall, X } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
@@ -78,7 +78,18 @@ export async function startConversationCall(ctx: ChatContext, kind: Kind, channe
 }
 
 // The header's button: start, or go to the call this tab is in.
-export function CallStartButton({ call, onStart }: { call: ReturnType<typeof useConversationCall>; onStart: () => void }) {
+// `open`: the channel's announcement card (CallAnnounce) is open below it.
+export function CallStartButton({
+  call,
+  onStart,
+  open,
+  controls,
+}: {
+  call: ReturnType<typeof useConversationCall>;
+  onStart: () => void;
+  open?: boolean;
+  controls?: string;
+}) {
   const t = useT();
   if (!call.shown || !call.state) return null;
   if (call.mine)
@@ -90,7 +101,16 @@ export function CallStartButton({ call, onStart }: { call: ReturnType<typeof use
     );
   if (call.state.call || call.state.right !== "speak") return null;
   return (
-    <button type="button" className="icon-button chat-call-start" title={t("Anruf starten", "Start a call")} aria-label={t("Anruf starten", "Start a call")} onClick={onStart}>
+    <button
+      type="button"
+      className="icon-button chat-call-start"
+      title={t("Anruf starten", "Start a call")}
+      aria-label={t("Anruf starten", "Start a call")}
+      aria-haspopup={open === undefined ? undefined : "dialog"}
+      aria-expanded={open}
+      aria-controls={open ? controls : undefined}
+      onClick={onStart}
+    >
       <PhoneCall size={18} />
     </button>
   );
@@ -116,48 +136,86 @@ export function CallBanner({ ctx, kind, channelId, call }: { ctx: ChatContext; k
   );
 }
 
-// A channel's call: the announcement first – who it names (@…) is rung.
+// A channel's call: a small card below the header's call button with the
+// announcement – who it names (@…) is rung. Enter starts, Escape or a click
+// outside closes it; focus goes back to the call button.
 export function CallAnnounce({
   ctx,
+  id,
   channelId,
   people,
   onClose,
 }: {
   ctx: ChatContext;
+  id: string;
   channelId: string;
   people: readonly { id: string; name: string }[];
   onClose: () => void;
 }) {
   const t = useT();
+  const titleId = useId();
+  const hintId = useId();
+  const box = useRef<HTMLElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+  const dismiss = (restore: boolean) => {
+    const button = box.current?.closest(".chat-header")?.querySelector<HTMLButtonElement>(".chat-call-start");
+    close.current();
+    if (restore) button?.focus();
+  };
+  useEffect(() => {
+    const outside = (e: PointerEvent) => {
+      const target = e.target as Element | null;
+      if (!target || box.current?.contains(target) || target.closest(".chat-call-start")) return;
+      close.current();
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, []);
   return (
-    <section className="chat-call-announce" aria-label={t("Anruf starten", "Start a call")}>
+    <section
+      ref={box}
+      id={id}
+      className="chat-call-announce"
+      role="dialog"
+      aria-labelledby={titleId}
+      aria-describedby={hintId}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.defaultPrevented) return;
+        e.preventDefault();
+        dismiss(true);
+      }}
+    >
       <header>
-        <PhoneCall size={16} aria-hidden="true" />
-        <strong>{t("Anruf im Kanal starten", "Start a call in the channel")}</strong>
-        <button type="button" className="icon-button" aria-label={t("Abbrechen", "Cancel")} onClick={onClose}>
+        <span className="chat-call-announce-icon" aria-hidden="true">
+          <PhoneCall size={16} />
+        </span>
+        <h2 id={titleId}>{t("Anruf im Kanal starten", "Start a call in the channel")}</h2>
+        <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={() => dismiss(true)}>
           <X size={16} />
         </button>
       </header>
-      <p className="muted">
-        {t(
-          "Im Kanal klingelt es nicht – alle sehen, dass ein Anruf läuft. Wen du hier mit @ erwähnst, bei dem klingelt es.",
-          "Nobody's phone rings in a channel – everyone sees that a call is running. The people you mention here with @ are rung.",
-        )}
+      <p id={hintId} className="chat-call-announce-hint">
+        {t("Im Kanal klingelt es nur bei Personen, die du mit @ erwähnst.", "In a channel, only people you @mention get a ring.")}
       </p>
       <ChatComposer
         draftKey={`call:${channelId}`}
-        label={t("Ankündigung des Anrufs", "Call announcement")}
+        label={t("Worum geht's? (optional)", "What is it about? (optional)")}
         placeholder={t("Worum geht's? (optional)", "What is it about? (optional)")}
         people={people}
         channelMention={false}
-        pages={ctx.pages}
+        pages={[]}
         workspaceId={ctx.workspaceId}
         attach={false}
         allowEmpty
+        tools="mention"
         submitLabel={t("Anruf starten", "Start the call")}
         autoFocus
+        onCancel={() => dismiss(true)}
         onSend={async (text) => {
-          onClose();
+          dismiss(false);
           await startConversationCall(ctx, "channel", channelId, text);
           return true;
         }}

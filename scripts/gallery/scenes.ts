@@ -341,6 +341,22 @@ const pages: Scene[] = [
       await page.getByRole("dialog").waitFor();
     },
   },
+  // A channel's call (#952): the card below the header's call button.
+  {
+    id: "chat-call-announce",
+    group: "Dialogs",
+    title: "Chat – start a call in a channel",
+    covers: ["components/chat/chat-call.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat", "calls"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      if (!general) return;
+      await ctx.open(`#chat/${general.id}`);
+      await page.locator(".chat-call-start").click();
+      await page.getByRole("dialog", { name: /Anruf im Kanal starten|Start a call in the channel/ }).waitFor();
+    },
+  },
   // Similar notifications collapsed into one row, opened.
   {
     id: "inbox-similar",

@@ -11,6 +11,8 @@
 import { callMode, videoAllowed, type CallMode } from "@/lib/calls/limits";
 import type { CallContext, CallRight } from "@/lib/calls/rights";
 import type { CallMedia, CallView, Joined, MediaAccess } from "@/lib/calls/store";
+import { mediaNoticeCode, type MediaKind } from "@/lib/calls/media-errors";
+import { desktopApp } from "@/lib/native-app";
 import { api } from "../ui";
 import { canvasBlur, camera, fitCamera, listDevices, microphone, nativeBlur, readDeviceChoice, screen, writeDeviceChoice, type Blurred, type Device, type DeviceChoice } from "./media";
 import { meshTransport } from "./mesh-transport";
@@ -61,6 +63,18 @@ export type SessionView = {
 };
 // What a failed action leaves for the call screen to show.
 export type Notice = { text: string; at: number };
+
+// A microphone, camera or screen that would not start: its notice code
+// (lib/calls/media-errors.ts) as the message, "" when the person cancelled.
+class MediaFailure extends Error {}
+async function acquire<R>(kind: MediaKind, start: () => Promise<R>): Promise<R> {
+  try {
+    return await start();
+  } catch (e) {
+    const app = desktopApp();
+    throw new MediaFailure(mediaNoticeCode(kind, e, { desktop: !!app, desktopCalls: typeof app?.callRing === "function" }) ?? "");
+  }
+}
 
 const REACTION_MS = 4000;
 const POINTER_MS = 2500;
@@ -166,6 +180,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     for (const listener of [...listeners]) listener();
   };
   const fail = (error: unknown) => {
+    if (error instanceof MediaFailure && !error.message) return;
     notice = { text: (error as Error)?.message || String(error), at: Date.now() };
     for (const listener of [...listeners]) listener();
   };
@@ -467,14 +482,14 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       if (tracks.audio) {
         tracks.audio.stop();
         tracks.audio = null;
-      } else tracks.audio = await microphone(view.choice.audioinput);
+      } else tracks.audio = await acquire("microphone", () => microphone(view.choice.audioinput));
       await publishMedia();
       void listDevices().then((devices) => set({ devices }));
     }),
     toggleCam: guarded(async () => {
       if (tracks.camera) stopCamera();
       else {
-        rawCamera = await camera(view.mode, view.choice.videoinput);
+        rawCamera = await acquire("camera", () => camera(view.mode, view.choice.videoinput));
         tracks.camera = await cameraTrack(rawCamera);
       }
       await publishMedia();
@@ -485,7 +500,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         tracks.screen.stop();
         tracks.screen = null;
       } else {
-        const track = await screen(view.mode);
+        const track = await acquire("screen", () => screen(view.mode));
         // Ended from the browser's own bar.
         track.addEventListener("ended", () => {
           if (tracks.screen !== track) return;
@@ -551,12 +566,12 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       try {
         // A running microphone or camera switches at once.
         if (kind === "audioinput" && tracks.audio) {
-          const next = await microphone(choice.audioinput);
+          const next = await acquire("microphone", () => microphone(choice.audioinput));
           tracks.audio.stop();
           tracks.audio = next;
           await publishMedia();
         } else if (kind === "videoinput" && rawCamera) {
-          const raw = await camera(view.mode, choice.videoinput);
+          const raw = await acquire("camera", () => camera(view.mode, choice.videoinput));
           stopCamera();
           rawCamera = raw;
           tracks.camera = await cameraTrack(raw);
