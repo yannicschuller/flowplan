@@ -22,13 +22,33 @@ import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant 
 import { mediaNoticeCode, type MediaKind } from "@/lib/calls/media-errors";
 import { desktopApp } from "@/lib/native-app";
 import { api } from "../ui";
-import { canvasBlur, camera, fitCamera, listDevices, microphone, nativeBlur, readDeviceChoice, screen, writeDeviceChoice, type Blurred, type Device, type DeviceChoice } from "./media";
+import { DEFAULT_BLUR, effectNotice, NO_EFFECT, type EffectNotice, type EffectPipeline, type VideoEffect } from "@/lib/calls/video-effects";
+import {
+  camera,
+  fitCamera,
+  listDevices,
+  microphone,
+  nativeBlur,
+  readCallPrefs,
+  readDeviceChoice,
+  readOwnBackground,
+  removeOwnBackground,
+  saveOwnBackground,
+  screen,
+  writeCallPrefs,
+  writeDeviceChoice,
+  type Device,
+  type DeviceChoice,
+} from "./media";
+import { releaseSegmenter, segmentationState, startEffects, type EffectRenderer } from "./effects";
+import type { Denoised } from "./noise";
 import { meshTransport } from "./mesh-transport";
 import type { CallTransport, MeshSignal, RemoteMedia } from "./transport";
 
 export type ChatLine = { id: string; from: string; name: string; text: string; at: number; mine: boolean };
 export type ReactionShown = { id: string; from: string; name: string; emoji: string; at: number };
-export type PointerShown = { from: string; name: string; x: number; y: number; at: number; mark: boolean };
+// `screen`: whose shared screen it points at (several can be shared).
+export type PointerShown = { from: string; name: string; x: number; y: number; at: number; mark: boolean; screen?: string };
 // "consent": a recording runs – joining needs the person's agreement first.
 // "removed": a moderator took them out of the call.
 // "choose": the person is in the call on another device – add this one or
@@ -47,7 +67,25 @@ export type SessionView = {
   mic: boolean;
   cam: boolean;
   screen: boolean;
+  // A camera effect is on (what the others see announced).
   blur: boolean;
+  // The camera's effect chosen on this device, and how it is drawn while
+  // the camera runs (lib/calls/video-effects.ts; null: camera off).
+  effect: VideoEffect;
+  // The last effect switched on: the effect button brings it back.
+  lastEffect: VideoEffect;
+  effectPipeline: EffectPipeline | null;
+  // A simpler blur than chosen (the model did not load), or none possible here.
+  effectNotice: EffectNotice;
+  // An own background picture is stored on this device.
+  ownBackground: boolean;
+  // The stronger noise suppression (RNNoise) chosen, and running on the
+  // microphone now.
+  noise: boolean;
+  noiseActive: boolean;
+  // "Ton teilen": a shared screen sends its sound; whether this tab's does now.
+  shareAudio: boolean;
+  screenAudio: boolean;
   hand: boolean;
   preview: MediaStream | null;
   screenPreview: MediaStream | null;
@@ -112,7 +150,15 @@ export type CallSession = {
   toggleMic: () => Promise<void>;
   toggleCam: () => Promise<void>;
   toggleScreen: () => Promise<void>;
+  // The camera's effect: on and off (the last one chosen), or a given one.
   toggleBlur: () => Promise<void>;
+  setEffect: (effect: VideoEffect) => Promise<void>;
+  // The person's own background picture (kept on this device) – chosen, it
+  // becomes the effect; removed, the effect goes off if it was that.
+  setOwnBackground: (file: File) => Promise<void>;
+  removeOwnBackground: () => Promise<void>;
+  toggleNoise: () => Promise<void>;
+  toggleShareAudio: () => Promise<void>;
   toggleHand: () => Promise<void>;
   react: (emoji: string) => Promise<void>;
   say: (text: string) => Promise<void>;
@@ -148,6 +194,25 @@ export type CallSession = {
   // The answer to "Du bist jetzt hier im Anruf – Ton an?" (true: sound on).
   answerPromoted: (soundOn: boolean) => void;
 };
+// The screens shared in this tab's room – several at once (at most
+// CALL_MAX_SCREENS, lib/calls/limits.ts): this tab's own first, then the
+// others' in the order of the call's people. `audio`: it sends its sound.
+export type ScreenShare = { peer: string; name: string; mine: boolean; stream: MediaStream; audio: boolean };
+export function screenShares(view: SessionView): ScreenShare[] {
+  const out: ScreenShare[] = [];
+  if (view.screen && view.screenPreview) out.push({ peer: view.peer, name: view.self.name, mine: true, stream: view.screenPreview, audio: view.screenAudio });
+  const remote = new Map(view.remote.map((r) => [r.userId, r]));
+  for (const d of devicePeers(view.call?.people ?? [], view.peer)) {
+    if (!d.media.screen || (d.person.room ?? 0) !== view.room) continue;
+    const stream = remote.get(d.id)?.screen;
+    if (stream) out.push({ peer: d.id, name: d.person.name, mine: false, stream, audio: !!d.media.screenAudio });
+  }
+  return out;
+}
+// How many share a screen in this tab's room now (as the server counts them).
+export const screensShared = (view: SessionView) =>
+  (view.screen ? 1 : 0) + devicePeers(view.call?.people ?? [], view.peer).filter((d) => d.media.screen && (d.person.room ?? 0) === view.room).length;
+
 // The devices of a call as the transport connects to them: each person's
 // main device (their id) and the ones they added (their peer ids).
 export function devicePeers(people: Participant[], self: string) {
@@ -177,6 +242,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     .join("");
   const client = crypto.randomUUID();
   const listeners = new Set<() => void>();
+  const prefs = readCallPrefs();
   let view: SessionView = {
     status: "joining",
     error: null,
@@ -189,7 +255,16 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     mic: false,
     cam: false,
     screen: false,
-    blur: false,
+    blur: prefs.effect.kind !== "none",
+    effect: prefs.effect,
+    lastEffect: prefs.effect.kind !== "none" ? prefs.effect : DEFAULT_BLUR,
+    effectPipeline: null,
+    effectNotice: null,
+    ownBackground: false,
+    noise: prefs.noise,
+    noiseActive: false,
+    shareAudio: prefs.shareAudio,
+    screenAudio: false,
     hand: false,
     preview: null,
     screenPreview: null,
@@ -220,9 +295,15 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   let transport: CallTransport | null = null;
   let source: EventSource | null = null;
   let callId: string | null = null;
-  let tracks: { audio: MediaStreamTrack | null; camera: MediaStreamTrack | null; screen: MediaStreamTrack | null } = { audio: null, camera: null, screen: null };
+  let tracks: { audio: MediaStreamTrack | null; camera: MediaStreamTrack | null; screen: MediaStreamTrack | null; screenAudio: MediaStreamTrack | null } = { audio: null, camera: null, screen: null, screenAudio: null };
+  // The camera and microphone as they come; what is sent may be drawn
+  // (effects) or cleaned (RNNoise) from them.
   let rawCamera: MediaStreamTrack | null = null;
-  let blurred: Blurred | null = null;
+  let effects: EffectRenderer | null = null;
+  let rawMic: MediaStreamTrack | null = null;
+  let denoised: Denoised | null = null;
+  // The effect's notice is said once per effect.
+  let effectNoticed: EffectNotice = null;
   let ended = false;
   const timers = new Set<number>();
 
@@ -273,37 +354,123 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     cam: !!tracks.camera,
     screen: !!tracks.screen,
     blur: view.blur,
+    ...(tracks.screen && tracks.screenAudio ? { screenAudio: true } : {}),
     ...(transport ? { camStream: transport.streamIds.camera, screenStream: transport.streamIds.screen } : {}),
   });
   const publishMedia = async () => {
-    set({ mic: !!tracks.audio, cam: !!tracks.camera, screen: !!tracks.screen, preview: tracks.camera ? new MediaStream([tracks.camera]) : null, screenPreview: tracks.screen ? new MediaStream([tracks.screen]) : null });
+    set({
+      mic: !!tracks.audio,
+      cam: !!tracks.camera,
+      screen: !!tracks.screen,
+      screenAudio: !!tracks.screen && !!tracks.screenAudio,
+      noiseActive: !!tracks.audio && !!denoised,
+      effectPipeline: tracks.camera ? view.effectPipeline : null,
+      preview: tracks.camera ? new MediaStream([tracks.camera]) : null,
+      screenPreview: tracks.screen ? new MediaStream([tracks.screen]) : null,
+    });
     await transport?.setLocal(tracks);
     if (callId && !ended) await post("media", { media: media() });
   };
+  const stopEffects = () => {
+    effects?.stop();
+    effects = null;
+  };
   const stopCamera = () => {
-    blurred?.stop();
-    blurred = null;
+    stopEffects();
     rawCamera?.stop();
     rawCamera = null;
     tracks.camera = null;
   };
-  const stopAll = () => {
-    tracks.audio?.stop();
-    tracks.screen?.stop();
-    stopCamera();
-    tracks = { audio: null, camera: null, screen: null };
+  const stopMic = () => {
+    denoised?.stop();
+    denoised = null;
+    rawMic?.stop();
+    rawMic = null;
+    tracks.audio = null;
   };
-  // The camera track sent: the raw one, or blurred.
+  const stopScreen = () => {
+    tracks.screen?.stop();
+    tracks.screenAudio?.stop();
+    tracks.screen = null;
+    tracks.screenAudio = null;
+  };
+  const stopAll = () => {
+    stopMic();
+    stopScreen();
+    stopCamera();
+    tracks = { audio: null, camera: null, screen: null, screenAudio: null };
+  };
+  // The effect's way changed: shown, and its notice said once (a simpler
+  // blur than chosen, or none possible here).
+  const notePipeline = (pipeline: EffectPipeline) => {
+    if (ended) return;
+    const said = effectNotice(view.effect, pipeline, segmentationState());
+    set({ effectPipeline: pipeline, effectNotice: said });
+    if (said && said !== effectNoticed) {
+      effectNoticed = said;
+      notice = { text: `effect:${said}`, at: Date.now() };
+      for (const listener of [...listeners]) listener();
+    }
+  };
+  // The camera track sent: the raw one (no effect, or the camera's own
+  // blur), or drawn with the effect (one drawn track per camera: a new
+  // effect changes what it draws).
   const cameraTrack = async (raw: MediaStreamTrack) => {
-    blurred?.stop();
-    blurred = null;
-    if (!view.blur) {
+    const effect = view.effect;
+    if (effect.kind === "none") {
+      stopEffects();
       await nativeBlur(raw, false);
+      notePipeline("none");
       return raw;
     }
-    if (await nativeBlur(raw, true)) return raw;
-    blurred = canvasBlur(raw);
-    return blurred?.track ?? raw;
+    if (effect.kind === "blur" && (await nativeBlur(raw, true))) {
+      stopEffects();
+      notePipeline("native");
+      return raw;
+    }
+    await nativeBlur(raw, false);
+    if (effects && effects.source === raw) {
+      effects.setEffect(effect);
+      notePipeline(effects.pipeline());
+      return effects.track;
+    }
+    stopEffects();
+    effects = startEffects(raw, effect, { ownImage: readOwnBackground, onPipeline: notePipeline });
+    notePipeline(effects ? effects.pipeline() : "unavailable");
+    return effects?.track ?? raw;
+  };
+  // The microphone track sent: the raw one, or through RNNoise when chosen
+  // (the browser's own suppression when that does not start).
+  const micTrack = async (raw: MediaStreamTrack) => {
+    denoised?.stop();
+    denoised = null;
+    if (!view.noise) return raw;
+    try {
+      const { denoise } = await import("./noise");
+      const next = await denoise(raw);
+      if (ended || rawMic !== raw) {
+        next.stop();
+        return raw;
+      }
+      denoised = next;
+      return next.track;
+    } catch (e) {
+      console.warn("Call: noise suppression", (e as Error)?.message || e);
+      notice = { text: "noise:failed", at: Date.now() };
+      for (const listener of [...listeners]) listener();
+      return raw;
+    }
+  };
+  const savePrefs = () => writeCallPrefs({ effect: view.effect, noise: view.noise, shareAudio: view.shareAudio });
+  const applyEffect = async (effect: VideoEffect, reload = false) => {
+    effectNoticed = null;
+    set({ effect, blur: effect.kind !== "none", ...(effect.kind === "none" ? { effectNotice: null } : { lastEffect: effect }) });
+    savePrefs();
+    if (rawCamera) {
+      if (reload && effects?.source === rawCamera) effects.setEffect(effect, true);
+      tracks.camera = await cameraTrack(rawCamera);
+    }
+    await publishMedia();
   };
 
   function finish(status: SessionStatus, error: string | null = null) {
@@ -313,9 +480,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     source = null;
     transport?.close();
     stopAll();
+    releaseSegmenter();
     for (const timer of timers) window.clearTimeout(timer);
     window.removeEventListener("pagehide", onPageHide);
-    set({ status, error, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false });
+    set({ status, error, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false, screenAudio: false, noiseActive: false, effectPipeline: null });
     onEnd();
   }
   function onPageHide() {
@@ -370,8 +538,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       await publishMedia().catch(() => {});
     } else if (!videoAllowed(mode) && (tracks.camera || tracks.screen)) {
       stopCamera();
-      tracks.screen?.stop();
-      tracks.screen = null;
+      stopScreen();
       await publishMedia().catch(() => {});
     } else if (modeChanged && tracks.camera && rawCamera) await fitCamera(rawCamera, mode);
   }
@@ -399,7 +566,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           set({ reactions: [...view.reactions, shown].slice(-20) });
           later(() => set({ reactions: view.reactions.filter((r) => r.id !== shown.id) }), REACTION_MS);
         } else if (kind === "pointer") {
-          addPointer({ from, name, x: Number(data.x), y: Number(data.y), at: Date.now(), mark: !!data.mark });
+          addPointer({ from, name, x: Number(data.x), y: Number(data.y), at: Date.now(), mark: !!data.mark, ...(typeof data.screen === "string" ? { screen: data.screen } : {}) });
         }
         return;
       }
@@ -429,8 +596,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // switched on again).
       case "mute":
         if (tracks.audio) {
-          tracks.audio.stop();
-          tracks.audio = null;
+          stopMic();
           void publishMedia().catch(fail);
         }
         notice = { text: `mute:${String(data.by || "")}`, at: Date.now() };
@@ -575,6 +741,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       };
       window.addEventListener("pagehide", onPageHide);
       void listDevices().then((devices) => set({ devices }));
+      void readOwnBackground().then((own) => !ended && set({ ownBackground: !!own }));
     } catch (e) {
       finish("error", (e as Error).message);
     }
@@ -613,10 +780,12 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       if (id) await api(`${base}/leave`, { call: id, client, ...extra }).catch(() => {});
     },
     toggleMic: guarded(async () => {
-      if (tracks.audio) {
-        tracks.audio.stop();
-        tracks.audio = null;
-      } else tracks.audio = await acquire("microphone", () => microphone(view.choice.audioinput));
+      if (tracks.audio) stopMic();
+      else {
+        const raw = await acquire("microphone", () => microphone(view.choice.audioinput));
+        rawMic = raw;
+        tracks.audio = await micTrack(raw);
+      }
       await publishMedia();
       void listDevices().then((devices) => set({ devices }));
     }),
@@ -630,30 +799,80 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       void listDevices().then((devices) => set({ devices }));
     }),
     toggleScreen: guarded(async () => {
-      if (tracks.screen) {
-        tracks.screen.stop();
-        tracks.screen = null;
-      } else {
-        const track = await acquire("screen", () => screen(view.mode));
+      if (tracks.screen) stopScreen();
+      else {
+        const captured = await acquire("screen", () => screen(view.mode, view.shareAudio));
+        const track = captured.video;
         // Ended from the browser's own bar.
         track.addEventListener("ended", () => {
           if (tracks.screen !== track) return;
-          tracks.screen = null;
+          stopScreen();
+          void publishMedia().catch(fail);
+        });
+        // The sound alone ended (the tab closed its audio): the picture goes on.
+        captured.audio?.addEventListener("ended", () => {
+          if (tracks.screenAudio !== captured.audio) return;
+          tracks.screenAudio = null;
           void publishMedia().catch(fail);
         });
         tracks.screen = track;
+        tracks.screenAudio = captured.audio;
+        try {
+          await publishMedia();
+        } catch (e) {
+          // Refused (three share already, or the call became audio only): it stops here too.
+          stopScreen();
+          await publishMedia().catch(() => {});
+          throw e;
+        }
+        return;
       }
       await publishMedia();
     }),
     toggleBlur: guarded(async () => {
-      set({ blur: !view.blur });
-      if (rawCamera) {
-        const next = await cameraTrack(rawCamera);
-        if (tracks.camera !== next) {
-          tracks.camera = next;
-        }
+      await applyEffect(view.effect.kind === "none" ? view.lastEffect : NO_EFFECT);
+    }),
+    setEffect: async (effect) => {
+      if (ended) return;
+      await applyEffect(effect).catch(fail);
+    },
+    setOwnBackground: async (file) => {
+      if (ended) return;
+      try {
+        await saveOwnBackground(file);
+        set({ ownBackground: true });
+        await applyEffect({ kind: "image", image: "own" }, true);
+      } catch (e) {
+        console.warn("Call: own background", (e as Error)?.message || e);
+        notice = { text: "effect:picture", at: Date.now() };
+        for (const listener of [...listeners]) listener();
       }
-      await publishMedia();
+    },
+    removeOwnBackground: async () => {
+      if (ended) return;
+      await removeOwnBackground();
+      set({ ownBackground: false });
+      // In use: a blur takes its place (the room stays out of sight).
+      if (view.effect.kind === "image" && view.effect.image === "own") await applyEffect(DEFAULT_BLUR).catch(fail);
+      else if (view.lastEffect.kind === "image" && view.lastEffect.image === "own") set({ lastEffect: DEFAULT_BLUR });
+    },
+    toggleNoise: guarded(async () => {
+      set({ noise: !view.noise });
+      savePrefs();
+      if (rawMic) {
+        tracks.audio = await micTrack(rawMic);
+        await publishMedia();
+      }
+    }),
+    // For the next share (a running one cannot get its sound afterwards; it can lose it).
+    toggleShareAudio: guarded(async () => {
+      set({ shareAudio: !view.shareAudio });
+      savePrefs();
+      if (!view.shareAudio && tracks.screenAudio) {
+        tracks.screenAudio.stop();
+        tracks.screenAudio = null;
+        await publishMedia();
+      }
     }),
     toggleHand: guarded(async () => {
       await post("hand", { up: !view.hand });
@@ -678,7 +897,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         const now = Date.now();
         if (ended || now - last < (mark ? 50 : 80)) return;
         last = now;
-        addPointer({ from: view.peer, name: self.name, x, y, at: now, mark });
+        addPointer({ from: view.peer, name: self.name, x, y, at: now, mark, screen: screenOf });
         void post("signal", { kind: "pointer", screen: screenOf, x, y, mark }).catch(() => {});
       };
     })(),
@@ -701,8 +920,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         // A running microphone or camera switches at once.
         if (kind === "audioinput" && tracks.audio) {
           const next = await acquire("microphone", () => microphone(choice.audioinput));
-          tracks.audio.stop();
-          tracks.audio = next;
+          stopMic();
+          rawMic = next;
+          tracks.audio = await micTrack(next);
           await publishMedia();
         } else if (kind === "videoinput" && rawCamera) {
           const raw = await acquire("camera", () => camera(view.mode, choice.videoinput));

@@ -251,10 +251,22 @@ test("joining: who may start, who listens, who is let speak, and the relay betwe
   assert.deepEqual([back.speaker, back.media.mic], [false, false]);
   await fails(() => store.relaySignal(gus, callId, gc, { kind: "answer", to: mara.id, sdp: offer("sendrecv") }), 403);
 
-  // One shared screen at a time; pointers only onto a shared screen.
+  // Up to three shared screens at a time (with their sound); pointers only onto a shared screen.
   await fails(() => store.relaySignal(ben, callId, bc, { kind: "pointer", screen: mara.id, x: 0.2, y: 0.3 }), 409);
-  await store.setMedia(mara, callId, mc, { mic: true, cam: true, screen: true, screenStream: "screen-1" });
-  await fails(() => store.setMedia(ben, callId, bc, { mic: true, cam: false, screen: true }), 409);
+  await store.setMedia(mara, callId, mc, { mic: true, cam: true, screen: true, screenAudio: true, screenStream: "screen-1" });
+  const sharing = (mTab.of("state").at(-1)!.call as { people: { id: string; media: { screenAudio?: boolean } }[] }).people.find((p) => p.id === mara.id)!;
+  assert.equal(sharing.media.screenAudio, true);
+  await store.setMedia(ben, callId, bc, { mic: true, cam: false, screen: true });
+  // A third share (Gus, as the database has it) and a fourth person: refused.
+  const vc = client();
+  await run("UPDATE call_members SET media=? WHERE call_id=? AND user_id=?", JSON.stringify({ mic: false, cam: false, screen: true }), callId, gus.id);
+  await run("INSERT INTO call_members(call_id,user_id,client_id,joined_at,seen_at,speaker,media) VALUES(?,?,?,?,?,1,NULL)", callId, vera.id, vc, Date.now(), Date.now());
+  await fails(() => store.setMedia(vera, callId, vc, { mic: false, cam: false, screen: true }), 409);
+  // Those sharing already change their media freely.
+  await store.setMedia(ben, callId, bc, { mic: false, cam: false, screen: true });
+  await run("DELETE FROM call_members WHERE call_id=? AND user_id=?", callId, vera.id);
+  await run("UPDATE call_members SET media=NULL WHERE call_id=? AND user_id=?", callId, gus.id);
+  await store.setMedia(ben, callId, bc, { mic: true, cam: false, screen: false });
   await store.relaySignal(ben, callId, bc, { kind: "pointer", screen: mara.id, x: 0.2, y: 0.3, mark: true });
   assert.deepEqual([mTab.of("signal").at(-1)!.x, mTab.of("signal").at(-1)!.name], [0.2, "Ben"]);
 

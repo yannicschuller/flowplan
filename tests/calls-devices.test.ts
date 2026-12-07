@@ -235,14 +235,20 @@ test("between devices: signals reach only the addressed device, the chat reaches
   assert.equal(bens.events.filter((e) => e.kind === "chat").length, 1);
   assert.equal(main.events.filter((e) => e.kind === "chat").length, 1);
   assert.equal(second.events.filter((e) => e.kind === "chat").length, 0);
-  // The added device shares its screen; nobody else can share meanwhile – nor her main device.
+  // The added device shares its screen; up to three screens at once count
+  // every device (lib/calls/limits.ts CALL_MAX_SCREENS): Ben's and her main
+  // device's too – each device's share is its own.
   await store.setMedia(mara, call.id, m2, { mic: false, cam: false, screen: true });
   let view = (await store.callViewOf(call.id))!;
   const mine = view.people.find((p) => p.id === mara.id)!;
   assert.equal(mine.media.screen, false);
   assert.equal(mine.devices?.[0].media.screen, true);
-  await fails(() => store.setMedia(ben, call.id, b1, { mic: true, cam: false, screen: true }), 409);
-  await fails(() => store.setMedia(mara, call.id, m1, { mic: true, cam: false, screen: true }), 409);
+  await store.setMedia(ben, call.id, b1, { mic: true, cam: false, screen: true });
+  await store.setMedia(mara, call.id, m1, { mic: true, cam: false, screen: true });
+  view = (await store.callViewOf(call.id))!;
+  assert.deepEqual(devicePeers(view.people, "nobody").filter((d) => d.media.screen).map((d) => d.id).sort(), [mara.id, ben.id, peer].sort());
+  await store.setMedia(ben, call.id, b1, { mic: true, cam: false, screen: false });
+  await store.setMedia(mara, call.id, m1, { mic: true, cam: false, screen: false });
   // Pointers on the added device's screen.
   await store.relaySignal(ben, call.id, b1, { kind: "pointer", screen: peer, x: 0.5, y: 0.5 });
   assert.equal(second.events.filter((e) => e.kind === "pointer").length, 1);

@@ -19,3 +19,21 @@ The server reads Apple Numbers files (`.numbers`, #790) with SheetJS CE (the npm
 - Project: SheetJS, <https://sheetjs.com>, <https://git.sheetjs.com/sheetjs/sheetjs>
 - Copyright (C) 2012-present SheetJS LLC
 - Licence: Apache License, Version 2.0 – the full text is in [`licenses/sheetjs-LICENSE.txt`](licenses/sheetjs-LICENSE.txt) and in the package (`node_modules/xlsx/LICENSE`).
+
+## MediaPipe selfie segmentation (calls)
+
+The camera effects of calls (a blurred or replaced background) cut out the person with Google's MediaPipe Image Segmenter in the browser, loaded only when someone switches an effect on. The model `public/call-effects/selfie-segmenter-landscape.tflite` (selfie_segmenter_landscape, float16, SHA-256 `490e9ea734313e0de10fa0cd9e3c6133e36ea4db2b7a49bde9ef019f72796b8e`) is shipped unchanged in this repository, downloaded from <https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter_landscape/float16/latest/selfie_segmenter_landscape.tflite>. Its runtime comes from the npm package `@mediapipe/tasks-vision` (Apache-2.0) and is served unchanged from Flowplan's own origin (`app/calls-media`).
+
+- Project: MediaPipe, <https://github.com/google-ai-edge/mediapipe>, model card: <https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter#selfie-model>
+- Copyright (c) Google LLC
+- Licence: Apache License, Version 2.0 – the full text is in [`licenses/mediapipe-LICENSE.txt`](licenses/mediapipe-LICENSE.txt).
+
+The background pictures in `public/call-effects/backgrounds/` were drawn for Flowplan and are part of it.
+
+## RNNoise (calls)
+
+The enhanced noise suppression of calls runs RNNoise as WebAssembly in an AudioWorklet, built by the npm package `@sapphi-red/web-noise-suppressor` (MIT, its licence in the package) and served unchanged from Flowplan's own origin (`app/calls-media`).
+
+- Project: RNNoise, <https://gitlab.xiph.org/xiph/rnnoise>
+- Copyright (c) 2007-2017, 2024 Jean-Marc Valin; 2023 Amazon; 2017 Mozilla; 2005-2017 Xiph.Org Foundation; 2003-2004 Mark Borgerding
+- Licence: BSD 3-Clause – the full text is in [`licenses/rnnoise-LICENSE.txt`](licenses/rnnoise-LICENSE.txt).

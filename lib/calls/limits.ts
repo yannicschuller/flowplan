@@ -39,6 +39,12 @@ export const SCREEN_QUALITY: Record<CallMode, VideoQuality | null> = {
   audio: null,
 };
 export const videoAllowed = (mode: CallMode) => mode !== "audio";
+// Screens shared at once in one room of a call (a main or an added device,
+// a guest): each sharer sends one more video – peer to peer to everyone –,
+// so a few, not all.
+export const CALL_MAX_SCREENS = 3;
+export const SCREENS_FULL = "Es teilen schon drei ihren Bildschirm – mehr gehen nicht gleichzeitig.";
+export const screensFull = (sharing: number) => sharing >= CALL_MAX_SCREENS;
 // Whether one more person may join a call of `people`.
 // `max`: callMaxPeople() of lib/calls/media-config.ts with a media server.
 export const callHasRoom = (people: number, max = CALL_MAX_PEOPLE) => people < max;

@@ -1,14 +1,14 @@
 // The local media of a call (#952): microphone, camera, screen and the
-// devices to choose from, and the background blur.
+// devices to choose from; the person's settings of this device (camera
+// effect, stronger noise suppression, the screen's sound) and their own
+// background picture, kept only here.
 //
-// Background blur: where the platform blurs itself (the camera's own
-// "backgroundBlur" – Windows Studio Effects, macOS, some Chromebooks) that
-// is used. Otherwise a small canvas pass in the page: the frame blurred
-// (CanvasRenderingContext2D.filter) with the middle – where a person sits in
-// front of a camera – kept sharp behind a soft oval. No model, no download,
-// nothing from another origin (the strict CSP allows it as it is); a real
-// person segmentation would need a model shipped with Flowplan (a follow-up).
+// Camera effects (blur, a picture behind the person): where the platform
+// blurs itself (the camera's own "backgroundBlur" – Windows Studio Effects,
+// macOS, some Chromebooks) that is used for a blur; everything else is drawn
+// in the page (components/calls/effects.ts, lib/calls/video-effects.ts).
 import { CAMERA_QUALITY, SCREEN_QUALITY, type CallMode } from "@/lib/calls/limits";
+import { NO_EFFECT, parseEffect, type VideoEffect } from "@/lib/calls/video-effects";
 
 export type DeviceChoice = { audioinput?: string; videoinput?: string; audiooutput?: string };
 export type Device = { id: string; kind: "audioinput" | "videoinput" | "audiooutput"; label: string };
@@ -56,13 +56,32 @@ export async function camera(mode: CallMode, deviceId?: string): Promise<MediaSt
   });
   return stream.getVideoTracks()[0];
 }
-export async function screen(mode: CallMode): Promise<MediaStreamTrack> {
+// The screen, with its sound where the browser shares it (a tab's sound in
+// Chromium, the whole system's on Windows and ChromeOS) and `audio` asks.
+// Browsers that cannot share sound give the picture alone; one that refuses
+// the question itself is asked again without it (never after "Cancel").
+export type ScreenCapture = { video: MediaStreamTrack; audio: MediaStreamTrack | null };
+export async function screen(mode: CallMode, audio = false): Promise<ScreenCapture> {
   const q = SCREEN_QUALITY[mode] ?? SCREEN_QUALITY.reduced!;
-  const stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.frameRate, max: q.frameRate } }, audio: false });
+  const video = { width: { ideal: q.width }, height: { ideal: q.height }, frameRate: { ideal: q.frameRate, max: q.frameRate } };
+  // The call's own sound stays out where the browser can (restrictOwnAudio,
+  // Chromium), else the others would hear themselves.
+  const sound = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false, restrictOwnAudio: true } as MediaTrackConstraints;
+  const withAudio = { video, audio: sound, systemAudio: "include" } as DisplayMediaStreamOptions;
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia(audio ? withAudio : { video, audio: false });
+  } catch (e) {
+    const name = (e as Error)?.name;
+    if (!audio || name === "NotAllowedError" || name === "AbortError" || name === "NotReadableError") throw e;
+    stream = await navigator.mediaDevices.getDisplayMedia({ video, audio: false });
+  }
   const track = stream.getVideoTracks()[0];
   // Text on a shared screen: sharpness over motion.
   if ("contentHint" in track) track.contentHint = "detail";
-  return track;
+  const audioTrack = stream.getAudioTracks()[0] ?? null;
+  if (audioTrack && "contentHint" in audioTrack) audioTrack.contentHint = "music";
+  return { video: track, audio: audioTrack };
 }
 // A camera already running follows the call's size.
 export async function fitCamera(track: MediaStreamTrack, mode: CallMode) {
@@ -85,67 +104,6 @@ export async function nativeBlur(track: MediaStreamTrack, on: boolean): Promise<
   }
 }
 
-// The canvas blur: a new track drawn from `source`; stop() ends it (not the source).
-export type Blurred = { track: MediaStreamTrack; stop: () => void };
-export function canvasBlur(source: MediaStreamTrack, frameRate = 15): Blurred | null {
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-  if (!ctx || typeof canvas.captureStream !== "function" || !("filter" in ctx)) return null;
-  const video = document.createElement("video");
-  video.muted = true;
-  video.playsInline = true;
-  video.srcObject = new MediaStream([source]);
-  void video.play().catch(() => {});
-  const sharp = document.createElement("canvas");
-  const sharpCtx = sharp.getContext("2d")!;
-  let stopped = false;
-  let timer = 0;
-  const draw = () => {
-    if (stopped) return;
-    const w = video.videoWidth,
-      h = video.videoHeight;
-    if (w && h) {
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = sharp.width = w;
-        canvas.height = sharp.height = h;
-      }
-      // The whole frame, blurred.
-      ctx.filter = `blur(${Math.max(6, Math.round(w / 60))}px)`;
-      ctx.drawImage(video, 0, 0, w, h);
-      ctx.filter = "none";
-      // The middle sharp, fading out at the edge of an oval.
-      sharpCtx.globalCompositeOperation = "source-over";
-      sharpCtx.clearRect(0, 0, w, h);
-      sharpCtx.drawImage(video, 0, 0, w, h);
-      sharpCtx.globalCompositeOperation = "destination-in";
-      const r = Math.min(w, h) * 0.55;
-      const gradient = sharpCtx.createRadialGradient(w / 2, h * 0.55, r * 0.55, w / 2, h * 0.55, r);
-      gradient.addColorStop(0, "rgba(0,0,0,1)");
-      gradient.addColorStop(1, "rgba(0,0,0,0)");
-      sharpCtx.fillStyle = gradient;
-      sharpCtx.save();
-      sharpCtx.translate(w / 2, h * 0.55);
-      sharpCtx.scale(0.8, 1.15);
-      sharpCtx.translate(-w / 2, -h * 0.55);
-      sharpCtx.fillRect(0, 0, w, h);
-      sharpCtx.restore();
-      ctx.drawImage(sharp, 0, 0);
-    }
-    timer = window.setTimeout(draw, 1000 / frameRate);
-  };
-  draw();
-  const track = canvas.captureStream(frameRate).getVideoTracks()[0];
-  return {
-    track,
-    stop: () => {
-      stopped = true;
-      window.clearTimeout(timer);
-      track.stop();
-      video.srcObject = null;
-    },
-  };
-}
-
 // Where remote audio plays (a chosen speaker, where the browser can).
 export async function playOn(element: HTMLMediaElement, deviceId: string | undefined) {
   const sink = element as HTMLMediaElement & { setSinkId?: (id: string) => Promise<void> };
@@ -155,3 +113,73 @@ export async function playOn(element: HTMLMediaElement, deviceId: string | undef
   } catch {}
 }
 export const outputSelectable = () => typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype;
+
+// This device's settings for calls: the camera's effect, the stronger noise
+// suppression (off by default) and whether a shared screen sends its sound
+// (on by default). Only a convenience: an empty or blocked storage gives the
+// defaults.
+export type CallPrefs = { effect: VideoEffect; noise: boolean; shareAudio: boolean };
+const PREFS_KEY = "flowplan-call-prefs";
+export function readCallPrefs(): CallPrefs {
+  try {
+    const value = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") as Record<string, unknown>;
+    return { effect: parseEffect(value.effect), noise: value.noise === true, shareAudio: value.shareAudio !== false };
+  } catch {
+    return { effect: NO_EFFECT, noise: false, shareAudio: true };
+  }
+}
+export function writeCallPrefs(prefs: CallPrefs) {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch {}
+}
+
+// The person's own background picture: on this device only (IndexedDB),
+// never uploaded – made smaller first (at most 1920 × 1080, JPEG).
+const DB = "flowplan-calls";
+const STORE = "backgrounds";
+function backgroundsDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+}
+async function backgroundStore<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest): Promise<T> {
+  const db = await backgroundsDb();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const request = act(db.transaction(STORE, mode).objectStore(STORE));
+      request.onsuccess = () => resolve(request.result as T);
+      request.onerror = () => reject(request.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+export async function readOwnBackground(): Promise<Blob | null> {
+  try {
+    const value = await backgroundStore<unknown>("readonly", (s) => s.get("own"));
+    return value instanceof Blob ? value : null;
+  } catch {
+    return null;
+  }
+}
+export async function saveOwnBackground(file: Blob): Promise<Blob> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1920 / bitmap.width, 1080 / bitmap.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob"))), "image/jpeg", 0.85));
+  await backgroundStore("readwrite", (s) => s.put(blob, "own"));
+  return blob;
+}
+export async function removeOwnBackground() {
+  try {
+    await backgroundStore("readwrite", (s) => s.delete("own"));
+  } catch {}
+}

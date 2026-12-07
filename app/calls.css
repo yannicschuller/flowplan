@@ -373,6 +373,94 @@
   gap: 4px;
   font-size: var(--text-sm);
 }
+/* Background, noise suppression and the screen's sound
+   (components/calls/call-media-settings.tsx). */
+.call-media-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.call-settings-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.call-effects {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+}
+.call-effect {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.call-effect:hover:not(:disabled) {
+  background: var(--hover);
+}
+.call-effect.on {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.call-effect:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.call-effect img,
+.call-effect-sample {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: calc(var(--radius) - 2px);
+  object-fit: cover;
+}
+/* The blur samples: a sharp middle in front of a soft background. */
+.call-effect-sample {
+  background: radial-gradient(circle at 50% 62%, var(--muted) 0 22%, transparent 23%), linear-gradient(135deg, var(--hover), var(--border));
+}
+.call-effect-sample.blur-light {
+  background: radial-gradient(circle at 50% 62%, var(--muted) 0 22%, transparent 23%), radial-gradient(circle at 25% 30%, var(--blue) 0, transparent 45%), linear-gradient(135deg, var(--hover), var(--border));
+}
+.call-effect-sample.blur-strong {
+  background: radial-gradient(circle at 50% 62%, var(--muted) 0 22%, transparent 23%), radial-gradient(circle at 25% 30%, var(--blue) 0, transparent 70%), linear-gradient(135deg, var(--border), var(--hover));
+}
+.call-effect-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+}
+.call-effect-own {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.call-effect-own label.button {
+  flex-direction: row;
+  margin: 0;
+  cursor: pointer;
+}
+.call-effect-own label.button:focus-within {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 1px;
+}
+.call-effect-own label.button.disabled {
+  cursor: default;
+  opacity: 0.5;
+}
 .call-device select {
   min-width: 0;
   max-width: 100%;
@@ -602,11 +690,17 @@
 .call-questions .call-tool-row input[type="text"] {
   flex: 1;
 }
+/* A checkbox before its text (not the form label's column of globals.css). */
 .call-check {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
+  margin: 0;
   font-size: var(--text-sm);
+}
+.call-check input {
+  width: auto;
 }
 .call-people {
   display: flex;

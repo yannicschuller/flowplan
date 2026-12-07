@@ -52,7 +52,7 @@ import { all, id as newId, one, run, transaction } from "../db";
 import { withReadMemo } from "../read-memo";
 import { callsChanged, ringPeople, ringStopped, type CallRing } from "../workspace-live";
 import type { Identity } from "../types";
-import { CALL_MAX_DEVICES, callHasRoom, callLoad, callMode, deviceSends, videoAllowed, type CallMode } from "./limits";
+import { CALL_MAX_DEVICES, callHasRoom, callLoad, callMode, deviceSends, SCREENS_FULL, screensFull, videoAllowed, type CallMode } from "./limits";
 import { callFeatures, callMaxPeople, mediaServerConfig, type CallFeatures } from "./media-config";
 import { bestEffort, deviceIdentity, identityMetadata, livekitToken, roomName } from "./livekit";
 import { ADMITTED, LISTENS, isModerator, joinNeedsConsent, orderQuestions, speakerLevel, type RecordingStatus } from "./media-rules";
@@ -70,7 +70,8 @@ export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
 export const STALE_MS = 70_000;
 
-export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; blur?: boolean; camStream?: string; screenStream?: string };
+// `screenAudio`: the shared screen sends its sound too.
+export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; camStream?: string; screenStream?: string };
 // A device a person added beside their main one: `peer` is the id the
 // others' browsers address it by (signalling, LiveKit "<account>:<peer>").
 export type DeviceView = { peer: string; media: CallMedia; hand: number | null; joinedAt: number };
@@ -124,6 +125,7 @@ export const mediaSchema = z.object({
   mic: z.boolean(),
   cam: z.boolean(),
   screen: z.boolean(),
+  screenAudio: z.boolean().optional(),
   blur: z.boolean().optional(),
   camStream: streamId.optional(),
   screenStream: streamId.optional(),
@@ -789,13 +791,16 @@ export async function setMedia(user: Identity, callId: string, clientId: string,
   const load = Number(count?.n) + guests.length + others.filter((d) => deviceSends(mediaOf(d.media))).length + (device && deviceSends(media) ? 1 : 0);
   if ((media.cam || media.screen) && !videoAllowed(callMode(load, callFeatures().mediaServer))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
   if (media.screen) {
-    // One shared screen at a time (per room) – whichever device shares it.
+    // A few shared screens at a time (per room, CALL_MAX_SCREENS) – whichever
+    // devices share them; this device's own share is not counted.
     const room = Number(member.room) || 0;
     const inRoom = await all<{ user_id: string; media: string | null }>("SELECT user_id,media FROM call_members WHERE call_id=? AND room=?", callId, room);
-    for (const other of inRoom) if ((device || other.user_id !== user.id) && mediaOf(other.media).screen) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
     const roomPeople = new Set(inRoom.map((m) => m.user_id));
-    if (others.some((d) => roomPeople.has(d.user_id) && mediaOf(d.media).screen)) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
-    if (guests.some((g) => g.media.screen)) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
+    const sharing =
+      inRoom.filter((other) => (device || other.user_id !== user.id) && mediaOf(other.media).screen).length +
+      others.filter((d) => roomPeople.has(d.user_id) && mediaOf(d.media).screen).length +
+      guests.filter((g) => g.media.screen).length;
+    if (screensFull(sharing)) throw new HttpError(409, SCREENS_FULL);
   }
   if (device) await run("UPDATE call_devices SET media=? WHERE call_id=? AND client_id=?", JSON.stringify(media), callId, clientId);
   else await run("UPDATE call_members SET media=? WHERE call_id=? AND user_id=?", JSON.stringify(media), callId, user.id);

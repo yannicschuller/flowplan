@@ -80,7 +80,7 @@ const exact: Record<string, string> = {
   "Hier lässt sich nicht aufzeichnen.": "Nothing can be recorded here.",
   "Diese Aufzeichnung ist beendet.": "This recording has ended.",
   "Aufzeichnen kann, wer diesen Anruf moderiert.": "Only the call's moderators can record.",
-  "Es teilt gerade schon jemand den Bildschirm.": "Someone is already sharing their screen.",
+  "Es teilen schon drei ihren Bildschirm – mehr gehen nicht gleichzeitig.": "Three people are already sharing their screen – no more at the same time.",
   "Sprechen lassen kann, wer hier kommentieren darf.": "Whoever may comment here can let others speak.",
   "Anklingeln kann, wer hier kommentieren darf.": "Whoever may comment here can ring others.",
   // Scheduled meetings and guest links (#953, lib/scheduling/).

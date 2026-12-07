@@ -1,4 +1,10 @@
 {
+  "features": [
+    {
+      "de": "Anrufe: Hintergrund weichzeichnen oder durch ein Bild ersetzen – mit echter Personenerkennung, auch auf iPhone und iPad –, verstärkte Rauschunterdrückung, den Bildschirm mit Ton teilen und bis zu drei geteilte Bildschirme gleichzeitig.",
+      "en": "Calls: blur the background or replace it with a picture – with real person detection, on iPhone and iPad too –, enhanced noise suppression, sharing a screen with its sound and up to three shared screens at once."
+    }
+  ],
   "fixes": [
     {
       "de": "Geschützte Seiten: Eine geschützte Datenbank zeigt gesperrt wieder das Passwortfeld statt „Etwas ist schiefgelaufen.“ und öffnet sich direkt von dort – auch in der geteilten Ansicht und bei Einträgen aus einer Verknüpfung.",
