@@ -23,7 +23,10 @@ export type CalendarSyncMapping = {
   failures: number;
   nextAt: number;
   events: number;
+  // Records of the view the last run left out, by reason (#965).
+  unsynced: Partial<Record<UnsyncedReason, number>>;
 };
+export type UnsyncedReason = "no-start" | "invalid-date";
 export type CalendarSyncStatus = {
   providers: { id: CalendarSyncProvider; configured: boolean }[];
   connections: { id: string; provider: CalendarSyncProvider; account: string; lastError: string | null; createdAt: number }[];
@@ -37,6 +40,9 @@ export const datedViews = (fields: Field[], views: View[]) =>
 // A calendar's id as listed and as stored: CalDAV addresses are kept with a
 // trailing slash (lib/calendar-sync.ts → davCalendar).
 export const sameCalendar = (a: string, b: string) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
+
+// How many records of the view the last run left out.
+export const unsyncedCount = (m: Pick<CalendarSyncMapping, "unsynced">) => Object.values(m.unsynced || {}).reduce((sum, n) => sum + (n || 0), 0);
 
 // "ok", "error" (the last run failed and the next waits) or "paused" (the
 // database is in the trash or the view is gone: no run until it is moved).

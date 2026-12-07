@@ -20,6 +20,13 @@
       "issues": [
         964
       ]
+    },
+    {
+      "de": "Kalender-Sync: Einträge, bei denen nur Beginn oder Ende eine Uhrzeit hat, gehen als ganztägiger Termin über ihre Tage in den Kalender; kommt er unverändert zurück, bleibt die Uhrzeit im Eintrag. Ein Ende vor dem Beginn wird ignoriert. Was trotzdem nicht passt, nennt der Sync-Status.",
+      "en": "Calendar sync: records where only the start or the end has a time go to the calendar as an all-day event over their days; when it comes back unchanged, the record keeps its time. An end before the start is ignored. Whatever still does not fit is named in the sync status.",
+      "issues": [
+        965
+      ]
     }
   ],
   "improvements": [

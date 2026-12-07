@@ -31,7 +31,7 @@ import { visibleRows } from "./row-access";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { assertFieldsWritable } from "./field-access";
 import { queryRows } from "./database";
-import { calendarRange, calendarSchema } from "./database-calendar";
+import { calendarSchema } from "./database-calendar";
 import { scheduleFields } from "./database-timeline";
 import { cellText } from "./cell-text";
 import { rowChanged, rowCreated } from "./automations";
@@ -47,7 +47,7 @@ import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, can
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { ct } from "./content-locale";
-import { validZone } from "./date-values";
+import { instantOf, isTimed, validDateValue, validZone } from "./date-values";
 import { documentText, htmlToText, normalizeText } from "./calendar-event-text";
 import { eventDecor, type EventDecor } from "./calendar-event-context";
 import type { Field, Identity, Page, Row, View } from "./types";
@@ -1196,6 +1196,14 @@ async function mappedViews(pageIds: string[]) {
     return { viewName: view?.name || "", viewMissing: !d || !view || !scheduleFields(d.fields, view).start };
   };
 }
+function unsyncedIn(raw: string | null): SyncResult["unsynced"] {
+  try {
+    const counts = (JSON.parse(raw || "{}") as Partial<StoredToken>).unsynced || {};
+    return Object.fromEntries(Object.entries(counts).filter(([k, v]) => (k === "no-start" || k === "invalid-date") && Number.isInteger(v) && v > 0));
+  } catch {
+    return {};
+  }
+}
 // What the settings and the mapping dialog show: all the person's mappings,
 // also those of a page in the trash or of a view that is gone, so they can
 // still be ended (#964).
@@ -1213,9 +1221,10 @@ export async function calendarSyncStatus(user: Identity, pageId?: string | null)
     last_error: string | null;
     failures: number;
     next_at: number;
+    sync_token: string | null;
     items: number;
   }>(
-    `SELECT m.id,m.connection_id,m.page_id,p.title,p.deleted_at,m.view_id,m.calendar_id,m.calendar_name,m.last_sync_at,m.last_error,m.failures,m.next_at,
+    `SELECT m.id,m.connection_id,m.page_id,p.title,p.deleted_at,m.view_id,m.calendar_id,m.calendar_name,m.last_sync_at,m.last_error,m.failures,m.next_at,m.sync_token,
        (SELECT COUNT(*) FROM calendar_sync_items i WHERE i.mapping_id=m.id) AS items
      FROM calendar_sync_mappings m JOIN pages p ON p.id=m.page_id
      WHERE m.user_id=? ${pageId ? "AND m.page_id=?" : ""} ORDER BY m.created_at`,
@@ -1244,6 +1253,8 @@ export async function calendarSyncStatus(user: Identity, pageId?: string | null)
       failures: m.failures,
       nextAt: m.next_at,
       events: m.items,
+      // Records of the view the last run left out, by reason (#965).
+      unsynced: unsyncedIn(m.sync_token),
     })),
   };
 }
@@ -1292,6 +1303,8 @@ export type SyncResult = {
   removed: number;
   conflicts: number;
   skipped: number;
+  // Records of the view left out, by reason (#965).
+  unsynced: Partial<Record<UnsyncedReason, number>>;
 };
 
 async function identityOf(userId: string): Promise<Identity | null> {
@@ -1343,16 +1356,53 @@ const editable = (ctx: Context, row: LiveRow) => ctx.canWrite && (row.role === "
 // What the calendar shows of a record. With the view's event text (#844)
 // title and description carry the chosen properties, so a changed property
 // changes the hash and the event goes out again.
+// Why a record of the view stays out of the calendar (#965): shown in the
+// sync status, never skipped silently. A record without any date is simply
+// not an event.
+export type UnsyncedReason = "no-start" | "invalid-date";
+// The dates a record goes to the calendar with (#965), more forgiving than
+// the calendar view's range: start and end of which only one has a time are
+// an all-day event over their days, an end before the start is left out (a
+// timed event then lasts an hour, an all-day one its first day), and an
+// end property the view cannot use is ignored.
+export function syncRange(
+  row: Pick<Row, "cells">,
+  fields: Field[],
+  view: View,
+  zone: string,
+): { timed: boolean; start: string; end: string } | { unsynced: UnsyncedReason } | null {
+  const { start, end, invalidEnd } = scheduleFields(fields, view);
+  if (!start) return null;
+  const a = row.cells[start.id],
+    b = invalidEnd || !end ? undefined : row.cells[end.id];
+  if (!a) return b ? { unsynced: "no-start" } : null;
+  if (!validDateValue(a) || (b && !validDateValue(b))) return { unsynced: "invalid-date" };
+  try {
+    const day = (value: unknown) => (isTimed(value) ? instantOf(value as string, zone).toZonedDateTimeISO(zone).toPlainDate().toString() : String(value).slice(0, 10));
+    if (isTimed(a) && (!b || isTimed(b))) {
+      const first = instantOf(a as string, zone);
+      const last = b ? instantOf(b as string, zone) : null;
+      const until = last && Temporal.Instant.compare(first, last) < 0 ? last : first.add({ hours: 1 });
+      return { timed: true, start: minute(first), end: minute(until) };
+    }
+    // Both without a time, or only one of them with one: all-day.
+    const from = day(a),
+      to = b ? day(b) : from;
+    return { timed: false, start: from, end: to < from ? from : to };
+  } catch {
+    return { unsynced: "invalid-date" };
+  }
+}
 export function localContent(row: Row, fields: Field[], view: View, zone: string, decor: EventDecor | null = null): EventContent | null {
-  const range = calendarRange(row, fields, view, zone);
-  if (!range) return null;
+  const range = syncRange(row, fields, view, zone);
+  if (!range || "unsynced" in range) return null;
   const title = cellText(row.cells[fields[0]?.id || ""]).slice(0, 500),
     text = documentText(row.content);
   return {
     title: decor ? decor.title(row, title) : title,
     allDay: !range.timed,
-    start: range.timed ? minute(Temporal.Instant.from(range.start)) : range.start,
-    end: range.timed ? minute(Temporal.Instant.from(range.end)) : range.end,
+    start: range.start,
+    end: range.end,
     description: decor ? decor.syncDescription(row, text) : text,
   };
 }
@@ -1365,12 +1415,29 @@ const textOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.dec
 function patchOf(ctx: Context, event: EventContent, row?: Row) {
   const { start, end } = scheduleFields(ctx.fields, ctx.view);
   const patch: Record<string, unknown> = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
-  patch[start!.id] = event.start;
+  // A record of which only start or end has a time went out all-day (#965):
+  // moved in the calendar, that one keeps its time of day on the new date.
+  const mixed = !!(row && end && event.allDay && row.cells[start!.id] && row.cells[end.id] && isTimed(row.cells[start!.id]) !== isTimed(row.cells[end.id]));
+  const onDay = (value: unknown, date: string) => {
+    if (!mixed || !isTimed(value)) return date;
+    try {
+      const day = Temporal.PlainDate.from(date);
+      return minute(instantOf(value as string, ctx.zone).toZonedDateTimeISO(ctx.zone).with({ year: day.year, month: day.month, day: day.day }).toInstant());
+    } catch {
+      return date;
+    }
+  };
+  patch[start!.id] = onDay(row?.cells[start!.id], event.start);
   // A one-day event: the end is the start (Start = Deadline, #881). Only a
   // record that had no end keeps it empty – the same one day.
-  if (end) patch[end.id] = event.allDay && event.end === event.start && row && !row.cells[end.id] ? "" : event.end;
+  if (end) patch[end.id] = event.allDay && event.end === event.start && row && !row.cells[end.id] ? "" : onDay(row?.cells[end.id], event.end);
   return patch;
 }
+// Why a record of the view is not in the calendar, if it has a date at all.
+const unsyncedOf = (ctx: Context, row: Row) => {
+  const range = syncRange(row, ctx.fields, ctx.view, ctx.zone);
+  return range && "unsynced" in range ? range.unsynced : null;
+};
 const stamp = (sqlTime: string) => Date.parse(`${sqlTime.replace(" ", "T")}${/Z|[+-]\d\d:\d\d$/.test(sqlTime) ? "" : "Z"}`) || 0;
 async function saveItem(ctx: Context, rowId: string, eventId: string, hashValue: string, attendees?: Attendee[], etag?: string) {
   await run(
@@ -1522,6 +1589,9 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
     }
     const local = contentOf(ctx, row);
     if (!local) {
+      // A date the calendar cannot take: counted for the status (#965).
+      const reason = inView.has(row.id) ? unsyncedOf(ctx, row) : null;
+      if (reason) result.unsynced[reason] = (result.unsynced[reason] || 0) + 1;
       // The date was removed: the event goes.
       if (item) {
         budget--;
@@ -1590,7 +1660,7 @@ async function meanwhile(result: SyncResult, write: () => Promise<void>) {
 
 // The stored token with the time of the last full listing, and the records
 // whose write the calendar refused in the last run.
-type StoredToken = { token: string; since: number; refused?: string[] };
+type StoredToken = { token: string; since: number; refused?: string[]; unsynced?: SyncResult["unsynced"] };
 function readToken(raw: string | null) {
   try {
     const parsed = JSON.parse(raw || "") as Partial<StoredToken>;
@@ -1608,7 +1678,7 @@ const REFUSED = "Der Kalenderserver lehnt Änderungen an Terminen wiederholt ab,
 export async function syncCalendarMapping(mappingId: string): Promise<SyncResult> {
   const mapping = await one<MappingRow>("SELECT * FROM calendar_sync_mappings WHERE id=?", mappingId);
   if (!mapping) throw new HttpError(404, "Kalenderzuordnung nicht gefunden.");
-  const result: SyncResult = { pulled: 0, created: 0, updated: 0, deleted: 0, pushed: 0, removed: 0, conflicts: 0, skipped: 0 };
+  const result: SyncResult = { pulled: 0, created: 0, updated: 0, deleted: 0, pushed: 0, removed: 0, conflicts: 0, skipped: 0, unsynced: {} };
   try {
     const ctx = await contextOf(mapping);
     const stored = readToken(mapping.sync_token);
@@ -1642,7 +1712,12 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     if (stuck) console.error(`Calendar sync: the calendar keeps refusing writes (mapping ${mapping.id})`);
     await run(
       "UPDATE calendar_sync_mappings SET sync_token=?,last_sync_at=?,last_error=?,failures=0,next_at=? WHERE id=?",
-      JSON.stringify({ token: changes.token, since, ...(refused.size ? { refused: [...refused].slice(0, 200) } : {}) }),
+      JSON.stringify({
+        token: changes.token,
+        since,
+        ...(refused.size ? { refused: [...refused].slice(0, 200) } : {}),
+        ...(Object.keys(result.unsynced).length ? { unsynced: result.unsynced } : {}),
+      }),
       Date.now(),
       stuck ? REFUSED : null,
       Date.now() + SYNC_INTERVAL_MS,

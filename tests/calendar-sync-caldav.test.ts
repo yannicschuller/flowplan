@@ -436,3 +436,87 @@ test("a calendar synced elsewhere: status names the view, the sync moves here, a
   await act({ action: "calendarSync.unmap", id: fresh });
   assert.equal((await sync.calendarSyncStatus(owner)).mappings.some((m) => m.id === fresh), false);
 });
+
+// #965: a start with a time and an end without (or the other way round) left
+// the record out of the calendar without a word.
+test("dates for the calendar: mixed times all-day, an end before the start left out, the rest named", () => {
+  const fields = [
+    { id: "title", name: "Title", type: "text" },
+    { id: "start", name: "Start", type: "date" },
+    { id: "end", name: "End", type: "date" },
+  ] as any;
+  const view = { id: "cal", name: "Kalender", type: "calendar", dateField: "start", endDateField: "end", filters: [], sorts: [] } as any;
+  const range = (start?: string, end?: string) => sync.syncRange({ cells: { start, end } }, fields, view, "Europe/Berlin");
+  // Start 8 Dec 09:00 (UTC+1), end 8 Dec: all-day on the 8th.
+  assert.deepEqual(range("2026-12-08T08:00Z", "2026-12-08"), { timed: false, start: "2026-12-08", end: "2026-12-08" });
+  // Start 9 Dec, end 9 Dec 09:00: all-day on the 9th; over several days the span.
+  assert.deepEqual(range("2026-12-09", "2026-12-09T08:00Z"), { timed: false, start: "2026-12-09", end: "2026-12-09" });
+  assert.deepEqual(range("2026-12-09T08:00Z", "2026-12-11"), { timed: false, start: "2026-12-09", end: "2026-12-11" });
+  // The day in the view's time zone: 23:30 UTC on the 8th is the 9th in Berlin.
+  assert.deepEqual(range("2026-12-08T23:30Z", "2026-12-10"), { timed: false, start: "2026-12-09", end: "2026-12-10" });
+  // An end before the start: the start only (all-day its day, timed an hour).
+  assert.deepEqual(range("2026-12-10T08:00Z", "2026-12-09"), { timed: false, start: "2026-12-10", end: "2026-12-10" });
+  assert.deepEqual(range("2026-12-10", "2026-12-08"), { timed: false, start: "2026-12-10", end: "2026-12-10" });
+  assert.deepEqual(range("2026-12-10T08:00Z", "2026-12-10T07:00Z"), { timed: true, start: "2026-12-10T08:00Z", end: "2026-12-10T09:00Z" });
+  assert.deepEqual(range("2026-12-10T08:00Z", "2026-12-10T08:00Z"), { timed: true, start: "2026-12-10T08:00Z", end: "2026-12-10T09:00Z" });
+  // Unchanged: both with times, both without, start only.
+  assert.deepEqual(range("2026-12-10T08:00Z", "2026-12-10T09:30Z"), { timed: true, start: "2026-12-10T08:00Z", end: "2026-12-10T09:30Z" });
+  assert.deepEqual(range("2026-12-10", "2026-12-12"), { timed: false, start: "2026-12-10", end: "2026-12-12" });
+  assert.deepEqual(range("2026-12-10"), { timed: false, start: "2026-12-10", end: "2026-12-10" });
+  // Not an event: no date at all. Left out with a reason: an end only, a broken date.
+  assert.equal(range(), null);
+  assert.deepEqual(range(undefined, "2026-12-10"), { unsynced: "no-start" });
+  assert.deepEqual(range("morgen", "2026-12-10"), { unsynced: "invalid-date" });
+});
+
+test("mixed times both ways: out all-day, back unchanged leaves the record, moved keeps the time; skipped records in the status", async () => {
+  const cid = await connection();
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const pageId = await calendarDatabase("Termine 965");
+  const day = soon(6),
+    next = soon(7),
+    later = soon(9);
+  const mixed = (await act({ action: "row.create", pageId, cells: { title: "Workshop", start: `${day}T08:00Z`, end: day } })).id;
+  const reverse = (await act({ action: "row.create", pageId, cells: { title: "Abgabe", start: next, end: `${next}T08:00Z` } })).id;
+  const endOnly = (await act({ action: "row.create", pageId, cells: { title: "Nur Ende", end: next } })).id;
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: mock.calendarUrl("work"), calendarName: "Arbeit" })).id;
+  let result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 2);
+  assert.deepEqual(result.unsynced, { "no-start": 1 });
+  const fileOfRow = async (rid: string) => fileOf((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE row_id=?", rid))!.event_id);
+  const workshop = mock.event("work", await fileOfRow(mixed))!.ics;
+  assert.match(workshop, new RegExp(`DTSTART;VALUE=DATE:${compact(day)}`));
+  assert.match(workshop, new RegExp(`DTEND;VALUE=DATE:${compact(next)}`));
+  assert.match(mock.event("work", await fileOfRow(reverse))!.ics, new RegExp(`DTSTART;VALUE=DATE:${compact(next)}`));
+  assert.equal(await one("SELECT 1 FROM calendar_sync_items WHERE row_id=?", endOnly), undefined);
+  // The status says so.
+  const status = await sync.calendarSyncStatus(owner, pageId);
+  assert.deepEqual(status.mappings[0].unsynced, { "no-start": 1 });
+
+  // Back from the calendar unchanged (a full listing): the record keeps its time.
+  await run("UPDATE calendar_sync_mappings SET sync_token=NULL WHERE id=?", mapping);
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed], [0, 0]);
+  assert.deepEqual([(await cells(mixed)).start, (await cells(mixed)).end], [`${day}T08:00Z`, day]);
+  assert.deepEqual([(await cells(reverse)).start, (await cells(reverse)).end], [next, `${next}T08:00Z`]);
+
+  // Moved in the calendar to another day: the date follows, the time of day stays.
+  const file = await fileOfRow(mixed);
+  mock.putEvent(
+    "work",
+    file,
+    workshop.replace(`DTSTART;VALUE=DATE:${compact(day)}`, `DTSTART;VALUE=DATE:${compact(later)}`).replace(`DTEND;VALUE=DATE:${compact(next)}`, `DTEND;VALUE=DATE:${compact(soon(10))}`),
+  );
+  result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.updated, 1);
+  assert.deepEqual([(await cells(mixed)).start, (await cells(mixed)).end], [`${later}T08:00Z`, later]);
+  // … and nothing goes back and forth afterwards.
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed], [0, 0]);
+
+  // The end-only record gets a start: in the calendar, and the status is clear again.
+  await act({ action: "row.update", pageId, rowId: endOnly, version: await version(endOnly), cells: { start: next } });
+  result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 1);
+  assert.deepEqual((await sync.calendarSyncStatus(owner, pageId)).mappings[0].unsynced, {});
+});

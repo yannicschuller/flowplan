@@ -29,6 +29,7 @@ const mapping = (over: Partial<CalendarSyncMapping> = {}): CalendarSyncMapping =
   failures: 0,
   nextAt: 0,
   events: 25,
+  unsynced: {},
   ...over,
 });
 const status = (...mappings: CalendarSyncMapping[]): CalendarSyncStatus => ({

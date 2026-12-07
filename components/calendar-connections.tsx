@@ -11,7 +11,7 @@ import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge } from "./se
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
-import { mappingState, type CalendarSyncMapping, type CalendarSyncStatus } from "@/lib/calendar-sync-view";
+import { mappingState, unsyncedCount, type CalendarSyncMapping, type CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
 export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
@@ -32,14 +32,30 @@ export function MappingStatus({ mapping: m }: { mapping: CalendarSyncMapping }) 
           : t("Pausiert: Die Ansicht gibt es nicht mehr oder sie hat kein Datum.", "Paused: the view is gone or has no date.")}
       </span>
     );
+  // Records left out are said, never skipped silently (#965).
+  const left = unsyncedCount(m);
+  const unsynced = left > 0 && (
+    <span className="muted calendar-sync-unsynced">
+      {left === 1 ? t("1 Eintrag übersprungen", "1 record skipped") : t(`${left} Einträge übersprungen`, `${left} records skipped`)}:{" "}
+      {[
+        m.unsynced["no-start"] && t("Ende ohne Beginn", "an end without a start"),
+        m.unsynced["invalid-date"] && t("ungültiges Datum", "an invalid date"),
+      ]
+        .filter(Boolean)
+        .join(", ")}
+    </span>
+  );
   if (state === "error")
     return (
-      <span className="error calendar-sync-error">
-        {serverMessage(m.lastError!)}
-        {m.nextAt > Date.now() && ` · ${t("nächster Versuch", "next try")} ${syncedAt(m.nextAt)}`}
-      </span>
+      <>
+        <span className="error calendar-sync-error">
+          {serverMessage(m.lastError!)}
+          {m.nextAt > Date.now() && ` · ${t("nächster Versuch", "next try")} ${syncedAt(m.nextAt)}`}
+        </span>
+        {unsynced}
+      </>
     );
-  return null;
+  return unsynced || null;
 }
 export function CalendarConnections({ onError }: { onError: (message: string) => void }) {
   const t = useT();

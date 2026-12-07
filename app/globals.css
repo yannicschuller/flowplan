@@ -30273,6 +30273,10 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   padding: 8px 10px;
   overflow-wrap: anywhere;
 }
+.calendar-sync-unsynced {
+  display: block;
+  font-size: 13px;
+}
 .calendar-sync-mapping-actions {
   display: flex;
   flex-wrap: wrap;
