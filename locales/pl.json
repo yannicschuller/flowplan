@@ -72,6 +72,8 @@
   " until {0}": "do {0}",
   " Without S3 this applies to the backups and exports in the data folder.": "Bez S3 dotyczy to kopii zapasowych i eksportów w folderze danych.",
   " Your account was suspended as well.": " Twoje konto również zostało zablokowane.",
+  "Nobody to write to yet": "Na razie nie ma do kogo pisać",
+  "Once other members are in the workspace, you write to them here – one person or a group.": "Gdy w obszarze roboczym pojawią się inni członkowie, napiszesz do nich tutaj – do jednej osoby lub grupy.",
   "– all –": "– wszystko –",
   "– also without signing in (admin)": "– także bez logowania (administrator)",
   "– do not use –": "– nie używać –",

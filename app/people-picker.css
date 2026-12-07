@@ -186,3 +186,11 @@
   color: var(--danger);
   white-space: normal;
 }
+/* The label sits close to its field (the global label style adds a large
+   gap and margin below it). */
+label.people-picker-label {
+  display: block;
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}

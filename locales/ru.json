@@ -72,6 +72,8 @@
   " until {0}": " до {0}",
   " Without S3 this applies to the backups and exports in the data folder.": " Без S3 это касается резервных копий и экспортов в папке данных.",
   " Your account was suspended as well.": " Ваша учётная запись также заблокирована.",
+  "Nobody to write to yet": "Пока некому написать",
+  "Once other members are in the workspace, you write to them here – one person or a group.": "Когда в рабочем пространстве появятся другие участники, вы сможете написать им здесь – одному человеку или группе.",
   "– all –": "– все –",
   "– also without signing in (admin)": "– также без входа (администратор)",
   "– do not use –": "– не использовать –",

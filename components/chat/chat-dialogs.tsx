@@ -4,6 +4,7 @@
 // erinnern" and one's own status. A conversation's settings:
 // components/chat/channel-settings.tsx.
 import { useEffect, useMemo, useState } from "react";
+import { UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal, api, reportError } from "../ui";
 import { PeoplePicker } from "../people-picker";
@@ -143,6 +144,17 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
   };
   return (
     <Modal open onClose={onClose} title={t("Neue Direktnachricht", "New direct message")} sheet className="chat-dialog">
+      {fullMembers(ctx).length === 0 ? (
+        // Nobody else in the workspace yet: an explanation instead of an
+        // empty search.
+        <div className="sd-empty chat-direct-empty">
+          <UsersThree size={28} aria-hidden="true" />
+          <p>
+            <strong>{t("Noch niemand zum Schreiben da", "Nobody to write to yet")}</strong>
+          </p>
+          <p className="muted">{t("Sobald weitere Mitglieder im Arbeitsbereich sind, schreibst du ihnen hier – einer Person oder einer Gruppe.", "Once other members are in the workspace, you write to them here – one person or a group.")}</p>
+        </div>
+      ) : (
       <PeoplePicker
         people={fullMembers(ctx)}
         chosen={people}
@@ -154,6 +166,7 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
         workspaceId={ctx.workspaceId}
         autoFocus
       />
+      )}
       <div className="modal-actions">
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}

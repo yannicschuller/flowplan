@@ -72,6 +72,8 @@
   " until {0}": " until {0}",
   " Without S3 this applies to the backups and exports in the data folder.": " Without S3 this applies to the backups and exports in the data folder.",
   " Your account was suspended as well.": " Your account was suspended as well.",
+  "Nobody to write to yet": "Nobody to write to yet",
+  "Once other members are in the workspace, you write to them here – one person or a group.": "Once other members are in the workspace, you write to them here – one person or a group.",
   "– all –": "– all –",
   "– also without signing in (admin)": "– also without signing in (admin)",
   "– do not use –": "– do not use –",

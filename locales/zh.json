@@ -72,6 +72,8 @@
   " until {0}": " 直到 {0}",
   " Without S3 this applies to the backups and exports in the data folder.": "没有 S3，这适用于数据文件夹中的备份和导出。",
   " Your account was suspended as well.": " 你的账户也已被停用。",
+  "Nobody to write to yet": "还没有可以发消息的人",
+  "Once other members are in the workspace, you write to them here – one person or a group.": "工作区有其他成员后，你可以在这里给他们发消息：一个人或一个群组。",
   "– all –": "——全部——",
   "– also without signing in (admin)": "– 也无需登录（管理员）",
   "– do not use –": "– 不要使用 –",

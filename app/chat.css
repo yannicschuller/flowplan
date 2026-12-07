@@ -55,6 +55,20 @@
   font-size: var(--text-sm);
   color: var(--muted);
 }
+/* "Jemandem direkt schreiben": a row like the conversations (icon, text,
+   the same hover surface), muted until hovered. */
+.chat-nav-row.chat-nav-add {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--muted);
+}
+.chat-nav-row.chat-nav-add:hover,
+.chat-nav-row.chat-nav-add:focus-visible {
+  color: var(--text);
+}
 .chat-nav-overview.selected {
   color: var(--blue);
 }
@@ -1134,4 +1148,11 @@
 }
 .cs-buttons a.button {
   color: var(--text);
+}
+.chat-direct-empty {
+  margin-bottom: 16px;
+}
+.chat-direct-empty > p.muted {
+  color: var(--secondary);
+  font-size: var(--text-sm);
 }

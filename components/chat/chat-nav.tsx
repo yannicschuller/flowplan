@@ -198,8 +198,9 @@ export default function ChatNav({
                 <div className="collection-nav-heading chat-nav-heading">{t("Direktnachrichten", "Direct messages")}</div>
                 {shownDirect.map(row)}
                 {!direct.length && (
-                  <button type="button" className="sidebar-empty chat-nav-empty" onClick={onNewDirect}>
-                    {t("Jemandem direkt schreiben", "Write to someone directly")}
+                  <button type="button" className="favorite-nav chat-nav-row chat-nav-add" onClick={onNewDirect}>
+                    <Plus size={16} aria-hidden="true" />
+                    <span>{t("Jemandem direkt schreiben", "Write to someone directly")}</span>
                   </button>
                 )}
                 {direct.length > shownDirect.length && (
