@@ -91,8 +91,10 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await o.page.goto(`${origin}/#chat`);
     await o.page.getByRole("button", { name: "Neue Direktnachricht" }).click();
     const dialog = o.page.getByRole("dialog", { name: "Neue Direktnachricht" });
-    await dialog.getByLabel("Ben Bauer").check();
-    await dialog.getByRole("button", { name: "Unterhaltung öffnen" }).click();
+    // The members are listed before anything is typed; Ben becomes a chip.
+    await dialog.getByRole("option", { name: /Ben Bauer/ }).click();
+    await expect(dialog.getByRole("button", { name: "Ben Bauer entfernen" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Unterhaltung starten" }).click();
     const dmField = o.page.getByRole("combobox", { name: "Nachricht an Ben Bauer" });
     await dmField.fill("Nur für dich");
     await dmField.press("Enter");
@@ -127,7 +129,12 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     // Olga sees it in the people picker of a new direct message.
     await o.page.goto(`${origin}/#chat`);
     await o.page.getByRole("button", { name: "Neue Direktnachricht" }).click();
-    await expect(o.page.getByRole("dialog", { name: "Neue Direktnachricht" }).locator(".chat-status-emoji")).toContainText("🌴", { timeout: 30_000 });
+    const again = o.page.getByRole("dialog", { name: "Neue Direktnachricht" });
+    await expect(again.getByRole("option", { name: /Ben Bauer/ }).locator(".chat-status-emoji")).toContainText("🌴", { timeout: 30_000 });
+    // With Ben chosen again, the conversation they already have is opened.
+    await again.getByRole("combobox", { name: "An" }).fill("ben");
+    await again.getByRole("combobox", { name: "An" }).press("Enter");
+    await expect(again.getByRole("button", { name: "Unterhaltung öffnen" })).toBeEnabled();
     expect(o.errors).toEqual([]);
     expect(b.errors).toEqual([]);
   } finally {
