@@ -1,8 +1,9 @@
 "use client";
-// More buttons in the board's style bar: group and ungroup, italic and
-// underline, bullet and numbered lists, a link (web address or an element
-// of this board), tags on notes, "Link zu diesem Element kopieren",
-// cropping pictures, exporting the selection and saving it as a template.
+// More buttons in the board's style bar: group, ungroup (one level or all
+// levels at once, #985), italic and underline, bullet and numbered lists,
+// a link (web address or an element of this board), tags on notes, "Link
+// zu diesem Element kopieren", cropping pictures, exporting the selection
+// and saving it as a template.
 // While a text is being edited, lists and links go into the text itself.
 import { useState } from "react";
 import {
@@ -12,6 +13,7 @@ import {
   ListBullets,
   ListNumbers,
   SelectionAll,
+  SelectionSlash,
   SquaresFour,
   Tag,
   TextItalic,
@@ -29,9 +31,11 @@ type Props = {
   items: WhiteboardItem[];
   canGroup: boolean;
   canUngroup: boolean;
+  canUngroupAll: boolean;
   editingText: boolean;
   onGroup: () => void;
   onUngroup: () => void;
+  onUngroupAll: () => void;
   set: (props: Partial<WhiteboardItem>) => void;
   onList: (kind: "ul" | "ol") => void;
   onTextLink: (href: string) => boolean;
@@ -112,6 +116,15 @@ export function ItemTools(props: Props) {
       {props.canUngroup && (
         <button aria-label={t("Gruppierung aufheben", "Ungroup")} title={t("Gruppierung aufheben (Umschalt+Strg/⌘+G)", "Ungroup (Shift+Ctrl/⌘+G)")} onClick={props.onUngroup}>
           <SelectionAll size={16} />
+        </button>
+      )}
+      {props.canUngroupAll && (
+        <button
+          aria-label={t("Alle Gruppen auflösen", "Ungroup all")}
+          title={t("Alle Gruppen auflösen – jedes Element einzeln, auch aus verschachtelten Gruppen", "Ungroup all – every element on its own, also from nested groups")}
+          onClick={props.onUngroupAll}
+        >
+          <SelectionSlash size={16} />
         </button>
       )}
       {textual && (

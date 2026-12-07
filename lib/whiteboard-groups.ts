@@ -102,6 +102,14 @@ export function ungroupSelection(selected: Grouped[], items: Grouped[]) {
 export function canUngroup(selected: Grouped[], items: Grouped[]) {
   return !!ungroupSelection(selected, items);
 }
+// "Alle Gruppen auflösen" (#985): every group level of the selected
+// elements goes, however deep they are nested; each becomes a single
+// element again. Groups of elements outside the selection stay.
+export function ungroupAllSelection(selected: Grouped[]) {
+  const paths = new Map<string, string[]>();
+  for (const item of selected) if (groupPath(item).length) paths.set(item.id, []);
+  return paths.size ? paths : null;
+}
 // Copies get groups of their own (the same structure, new ids).
 export function remapGroups<T extends Grouped>(list: T[], newId: () => string): T[] {
   const ids = new Map<string, string>();
@@ -117,7 +125,7 @@ export function remapGroups<T extends Grouped>(list: T[], newId: () => string): 
     };
   });
 }
-// The selection is exactly one group (shown with handles to resize as a unit).
+// The selection is exactly one group.
 export function selectedGroup(selected: Grouped[], items: Grouped[]) {
   if (selected.length < 2) return null;
   const common = commonPrefix(selected.map(groupPath));
@@ -128,8 +136,9 @@ export function selectedGroup(selected: Grouped[], items: Grouped[]) {
   return null;
 }
 
-// Resizing several elements as one: positions and sizes scale with the
-// box; texts grow and shrink with it.
+// Resizing several elements as one – a group or any selection of two or
+// more (#985): positions and sizes scale with the box; texts grow and
+// shrink with it.
 export type ScaleOrigin = {
   id: string;
   x: number;
@@ -140,6 +149,10 @@ export type ScaleOrigin = {
   strokeWidth?: number;
   from?: { x: number; y: number };
   to?: { x: number; y: number };
+  // Keeps its size and only moves (comment pins).
+  fixed?: boolean;
+  // A connector: only its free ends (from, to) change.
+  connector?: boolean;
 };
 export function scaleItems(origins: ScaleOrigin[], from: Box, to: Box) {
   const sx = to.w / Math.max(1, from.w),
@@ -148,6 +161,8 @@ export function scaleItems(origins: ScaleOrigin[], from: Box, to: Box) {
   const mapX = (x: number) => to.x + (x - from.x) * sx,
     mapY = (y: number) => to.y + (y - from.y) * sy;
   return origins.map((o) => {
+    if (o.fixed)
+      return { id: o.id, x: Math.round(mapX(o.x + o.w / 2) - o.w / 2), y: Math.round(mapY(o.y + o.h / 2) - o.h / 2), w: o.w, h: o.h };
     const props: Partial<WhiteboardItem> & { id: string } = {
       id: o.id,
       x: Math.round(mapX(o.x)),
@@ -160,6 +175,41 @@ export function scaleItems(origins: ScaleOrigin[], from: Box, to: Box) {
     if (o.to) props.to = { x: Math.round(mapX(o.to.x)), y: Math.round(mapY(o.to.y)) };
     return props;
   });
+}
+// Whether the selection gets the handles to resize it as a whole: two or
+// more elements, none locked, and no racks or devices (they change their
+// height only in whole units).
+export function canScaleSelection(selected: Pick<WhiteboardItem, "type" | "locked">[]) {
+  return selected.length > 1 && !selected.some((i) => i.locked || i.type === "rack" || i.type === "device");
+}
+// Where an element starts when the resize begins. Connectors scale their
+// free ends; ends tied to an element follow that element.
+export function scaleOrigin(i: WhiteboardItem): ScaleOrigin {
+  return {
+    id: i.id,
+    x: i.x,
+    y: i.y,
+    w: i.w,
+    h: i.h,
+    fontSize: i.fontSize,
+    ...(i.type === "comment" ? { fixed: true } : {}),
+    ...(i.type === "connector"
+      ? {
+          connector: true,
+          from: i.from && !i.from.id ? { x: i.from.x, y: i.from.y } : undefined,
+          to: i.to && !i.to.id ? { x: i.to.x, y: i.to.y } : undefined,
+        }
+      : {}),
+  };
+}
+// The changes to write per element for the box `from` scaled to `to`.
+export function scaleSelection(origins: ScaleOrigin[], from: Box, to: Box) {
+  return scaleItems(origins, from, to).map(({ id, ...rest }, n): { id: string; props: Partial<WhiteboardItem> } => ({
+    id,
+    props: origins[n].connector
+      ? { ...(rest.from ? { from: rest.from } : {}), ...(rest.to ? { to: rest.to } : {}) }
+      : { x: rest.x, y: rest.y, w: rest.w, h: rest.h, ...(rest.fontSize ? { fontSize: rest.fontSize } : {}) },
+  }));
 }
 // The box after dragging a corner handle (opposite corner fixed, aspect
 // kept: groups scale like pictures).

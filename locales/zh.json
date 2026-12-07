@@ -16598,6 +16598,8 @@
   "Ungroup (G)": "取消分组（G）",
   "Ungroup (Shift+Ctrl/⌘+G)": "取消组合（Shift+Ctrl/⌘+G）",
   "Ungroup {0}": "取消分组 {0}",
+  "Ungroup all": "全部取消组合",
+  "Ungroup all – every element on its own, also from nested groups": "全部取消组合——每个元素各自独立，嵌套组中的也一样",
   "Uniform": "统一",
   "Unique value proposition": "独特的价值主张",
   "unique(list)": "unique(列表)",

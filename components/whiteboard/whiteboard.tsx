@@ -3265,6 +3265,10 @@ export default function Whiteboard({
     view,
     setView,
     moveCamera,
+    holdUndo: (on) => {
+      undo.stopCapturing();
+      undo.captureTimeout = on ? Infinity : 400;
+    },
     fitToContent,
     toScreen,
     toWorld,

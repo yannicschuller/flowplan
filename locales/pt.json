@@ -16598,6 +16598,8 @@
   "Ungroup (G)": "Desagrupar (G)",
   "Ungroup (Shift+Ctrl/⌘+G)": "Desagrupar (Shift+Ctrl/⌘+G)",
   "Ungroup {0}": "Desagrupar {0}",
+  "Ungroup all": "Desagrupar tudo",
+  "Ungroup all – every element on its own, also from nested groups": "Desagrupar tudo – cada elemento por si, também em grupos aninhados",
   "Uniform": "Uniforme",
   "Unique value proposition": "Proposta de valor única",
   "unique(list)": "unique(lista)",
