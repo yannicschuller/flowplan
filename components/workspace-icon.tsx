@@ -160,7 +160,7 @@ export function WorkspaceIconPicker({
           </p>
         )}
       </div>
-      <Modal
+      <Modal sheet
         open={emoji}
         onClose={() => setEmoji(false)}
         title={t("Symbol für den Arbeitsbereich", "Icon for the workspace")}

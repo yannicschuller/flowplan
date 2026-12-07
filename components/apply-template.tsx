@@ -27,7 +27,7 @@ export function ApplyTemplateDialog({
   const [mode, setMode] = useState<ApplyMode>(hasContent ? "append" : "empty");
   const [busy, setBusy] = useState(false);
   return (
-    <Modal open onClose={onClose} title={t("Vorlage anwenden", "Apply template")}>
+    <Modal sheet open onClose={onClose} title={t("Vorlage anwenden", "Apply template")}>
       <form
         className="apply-template"
         onSubmit={async (e) => {

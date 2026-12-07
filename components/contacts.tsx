@@ -532,7 +532,7 @@ function LdapImportDialog({
     }
   };
   return (
-    <Modal open wide className="ldap-import" title={t("Kontakte aus LDAP importieren", "Import contacts from LDAP")} onClose={onClose}>
+    <Modal sheet open wide className="ldap-import" title={t("Kontakte aus LDAP importieren", "Import contacts from LDAP")} onClose={onClose}>
       <p className="muted small">
         {t(
           "Wähle eine Organisationseinheit (OU) und die Personen, die übernommen werden. Name, Firma, Adresse und Telefon bleiben mit dem Verzeichnis abgeglichen und sind hier schreibgeschützt; Notizen und eigene Eigenschaften bleiben frei.",
@@ -717,7 +717,7 @@ function CardDavDialog({ pageId, active, onClose, onChange }: { pageId: string; 
     </label>
   );
   return (
-    <Modal open title={t("Als Adressbuch abonnieren", "Subscribe as address book")} onClose={onClose}>
+    <Modal sheet open title={t("Als Adressbuch abonnieren", "Subscribe as address book")} onClose={onClose}>
       <section className="caldav-sync">
         <p className="muted small">
           {t(

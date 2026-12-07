@@ -61,7 +61,7 @@ export function VersionChanges({
   };
   const others = versions.filter((v) => v.id !== snapshotId);
   return (
-    <Modal open wide title={t(`Änderungen seit ${label}`, `Changes since ${label}`)} onClose={onClose}>
+    <Modal sheet open wide title={t(`Änderungen seit ${label}`, `Changes since ${label}`)} onClose={onClose}>
       {others.length > 0 && (
         <label className="version-compare">
           {t("Vergleichen mit", "Compare with")}

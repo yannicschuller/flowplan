@@ -277,7 +277,7 @@ export default function RowDocument({
       ) : (
         <RecordSkeleton properties={false} />
       )}
-      <Modal
+      <Modal sheet
         open={history}
         onClose={() => setHistory(false)}
         title={t("Datensatz-Versionen", "Record versions")}
@@ -351,7 +351,7 @@ export default function RowDocument({
           }}
         />
       )}
-      <Modal
+      <Modal sheet
         open={saveTemplate}
         onClose={() => setSaveTemplate(false)}
         title={t("Datensatzvorlage speichern", "Save record template")}

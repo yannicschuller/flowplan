@@ -213,7 +213,7 @@ export default function MediaPickerDialog({
   const t = useT();
   const [busy, setBusy] = useState(false);
   return (
-    <Modal
+    <Modal sheet
       open={open}
       onClose={() => !busy && onClose()}
       wide

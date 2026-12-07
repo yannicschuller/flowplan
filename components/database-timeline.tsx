@@ -1811,7 +1811,7 @@ export default function DatabaseTimeline({
         </p>
       )}
       {draft && (
-        <Modal
+        <Modal sheet
           open
           title={t("Zeitraum bearbeiten", "Edit period")}
           onClose={() => {

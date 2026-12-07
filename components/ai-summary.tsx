@@ -242,7 +242,7 @@ export function AiSummaryPanel({ target, onClose }: { target: AiSummaryTarget; o
 export function AiSummaryDialog({ target, onClose }: { target: AiSummaryTarget | null; onClose: () => void }) {
   const t = useT();
   return (
-    <Modal open={!!target} onClose={onClose} title={target ? t(`Zusammenfassung: ${target.title}`, `Summary: ${target.title}`) : ""} wide>
+    <Modal sheet open={!!target} onClose={onClose} title={target ? t(`Zusammenfassung: ${target.title}`, `Summary: ${target.title}`) : ""} wide>
       {target && <AiSummaryBody target={target} />}
     </Modal>
   );

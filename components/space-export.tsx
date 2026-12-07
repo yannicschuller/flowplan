@@ -56,7 +56,7 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
     }
   }
   return (
-    <Modal open title={t("Bereich exportieren", "Export space")} onClose={() => !busy && onClose()}>
+    <Modal sheet open title={t("Bereich exportieren", "Export space")} onClose={() => !busy && onClose()}>
       <form
         onSubmit={(event) => {
           event.preventDefault();

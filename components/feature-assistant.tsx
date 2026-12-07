@@ -876,7 +876,7 @@ export function FeatureAssistantDialog({ mode, mutate, ai, workspaceId, onClose,
     },
   });
   return (
-    <Modal
+    <Modal sheet
       open
       wide
       className="feature-assistant-dialog"

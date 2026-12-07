@@ -470,7 +470,7 @@ export default function SavedTemplates({
           </div>
         ))
       )}
-      <Modal
+      <Modal sheet
         open={!!editing}
         onClose={() => !busy && setEditing(null)}
         title={t("Vorlage bearbeiten", "Edit template")}
@@ -604,7 +604,7 @@ export default function SavedTemplates({
           </section>
         )}
       </Modal>
-      <Modal open={!!replacing} onClose={() => !busy && setReplacing(null)} title={t("Inhalt aus Seite ersetzen", "Replace content from page")}>
+      <Modal sheet open={!!replacing} onClose={() => !busy && setReplacing(null)} title={t("Inhalt aus Seite ersetzen", "Replace content from page")}>
         {replacing && (
           <form
             onSubmit={(e) => {
@@ -647,7 +647,7 @@ export default function SavedTemplates({
           </form>
         )}
       </Modal>
-      <Modal open={!!copying} onClose={() => !busy && setCopying(null)} title={t("Vorlage kopieren", "Copy template")}>
+      <Modal sheet open={!!copying} onClose={() => !busy && setCopying(null)} title={t("Vorlage kopieren", "Copy template")}>
         {copying && (
           <form
             onSubmit={(e) => {
@@ -713,7 +713,7 @@ export default function SavedTemplates({
           }}
         />
       )}
-      <Modal
+      <Modal sheet
         open={!!removing}
         onClose={() => !busy && setRemoving(null)}
         title={t("Vorlage löschen", "Delete template")}
@@ -729,7 +729,7 @@ export default function SavedTemplates({
           {t("In den Papierkorb", "Move to trash")}
         </button>
       </Modal>
-      <Modal
+      <Modal sheet
         open={!!purging}
         onClose={() => !busy && setPurging(null)}
         title={t("Vorlage endgültig löschen", "Delete template permanently")}
@@ -750,7 +750,7 @@ export default function SavedTemplates({
           </button>
         </div>
       </Modal>
-      <Modal
+      <Modal sheet
         open={emptying}
         onClose={() => !busy && setEmptying(false)}
         title={t("Vorlagen-Papierkorb leeren", "Empty template trash")}

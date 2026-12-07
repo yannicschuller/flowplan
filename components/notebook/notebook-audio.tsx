@@ -864,7 +864,7 @@ export function useNotebookAudio({
           </button>
         </p>
       )}
-      <Modal open={!!renaming} onClose={() => setRenaming(null)} title={t("Aufnahme umbenennen", "Rename recording")}>
+      <Modal sheet open={!!renaming} onClose={() => setRenaming(null)} title={t("Aufnahme umbenennen", "Rename recording")}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -882,7 +882,7 @@ export function useNotebookAudio({
           </div>
         </form>
       </Modal>
-      <Modal open={!!deleting} onClose={() => setDeleting(null)} title={t("Aufnahme löschen?", "Delete recording?")}>
+      <Modal sheet open={!!deleting} onClose={() => setDeleting(null)} title={t("Aufnahme löschen?", "Delete recording?")}>
         <p>
           {t(
             "Die Aufnahme kommt in den Papierkorb (Medien). Das Geschriebene bleibt; es erscheint beim Abspielen nur nicht mehr im Takt.",

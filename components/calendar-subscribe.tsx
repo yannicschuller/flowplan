@@ -55,7 +55,7 @@ function Subscribe({ pageId, viewId }: { pageId: string; viewId: string }) {
       <button className="button compact" onClick={() => setOpen(true)}>
         <CalendarPlus size={15} /> {t("Abonnieren", "Subscribe")}
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={t("Kalender abonnieren", "Subscribe to calendar")}>
+      <Modal sheet open={open} onClose={() => setOpen(false)} title={t("Kalender abonnieren", "Subscribe to calendar")}>
         <div className="calendar-subscribe">
           <p className="muted">
             {t("Dein persönlicher Link zeigt die Einträge dieser Ansicht in Apple Kalender, Google Kalender oder Outlook – nur, was du sehen darfst, mit Wiederholungen. Kalender-Apps holen Änderungen je nach Anbieter alle 30 Minuten bis einige Stunden.", "Your personal link shows the records of this view in Apple Calendar, Google Calendar or Outlook – only what you may see, with recurrences. Calendar apps fetch changes every 30 minutes to a few hours, depending on the provider.")}

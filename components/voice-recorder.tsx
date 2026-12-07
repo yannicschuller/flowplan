@@ -133,7 +133,7 @@ export function VoiceRecorder({
     }, 1000);
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Sprachnotiz", "Voice note")}>
+    <Modal sheet open={open} onClose={onClose} title={t("Sprachnotiz", "Voice note")}>
       <div className="voice-recorder">
         {state === "recording" ? (
           <>

@@ -101,7 +101,7 @@ export function PageComment({
         )}
         {children}
       </div>
-      <Modal open={deleting} onClose={() => setDeleting(false)} title={t("Kommentar löschen", "Delete comment")}>
+      <Modal sheet open={deleting} onClose={() => setDeleting(false)} title={t("Kommentar löschen", "Delete comment")}>
         <p>
           {t(
             "Der Kommentar wird mit seinen Reaktionen entfernt. Angehängte Dateien, die sonst nirgends verwendet werden, kommen in den Papierkorb.",

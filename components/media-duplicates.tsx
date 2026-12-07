@@ -201,7 +201,7 @@ export function MediaDuplicates({
         </section>
       )}
       {confirm && (
-        <Modal open onClose={() => !busy && setConfirm(null)} title={t("Dateien zusammenführen", "Merge files")}>
+        <Modal sheet open onClose={() => !busy && setConfirm(null)} title={t("Dateien zusammenführen", "Merge files")}>
           {(() => {
             const keeper = confirm.files.find((f) => f.id === kept(confirm))!;
             const others = confirm.files.length - 1;

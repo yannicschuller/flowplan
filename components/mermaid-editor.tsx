@@ -137,7 +137,7 @@ export function DiagramEditorDialog({
     onClose();
   }
   return (
-    <Modal
+    <Modal sheet
       open
       title={t("Mermaid-Diagramm", "Mermaid diagram")}
       onClose={onClose}

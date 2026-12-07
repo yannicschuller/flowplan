@@ -165,7 +165,7 @@ export function MentionPicker({
     };
   };
   return (
-    <Modal
+    <Modal sheet
       onCloseAutoFocus={onCloseAutoFocus}
       open={open}
       onEscapeKeyDown={() => onUnmatched?.()}

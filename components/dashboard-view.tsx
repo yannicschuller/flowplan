@@ -600,7 +600,7 @@ function TileEditor({
     ["max", t("Maximum", "Maximum")],
   ];
   return (
-    <Modal open onClose={onClose} title={isNew ? t("Kachel hinzufügen", "Add tile") : t("Kachel einstellen", "Configure tile")}>
+    <Modal sheet open onClose={onClose} title={isNew ? t("Kachel hinzufügen", "Add tile") : t("Kachel einstellen", "Configure tile")}>
       <form
         className="dashboard-editor"
         onSubmit={(e) => {

@@ -89,7 +89,7 @@ export default function GroupEdit({ group, onDeleted }: { group: { id: string; n
           </button>
         </div>
       </form>
-      <Modal open={!!usage} onClose={() => !busy && setUsage(null)} title={t(`Gruppe „${group.name}“ löschen?`, `Delete group “${group.name}”?`)}>
+      <Modal sheet open={!!usage} onClose={() => !busy && setUsage(null)} title={t(`Gruppe „${group.name}“ löschen?`, `Delete group “${group.name}”?`)}>
         <p>
           {t(
             "Was die Gruppe gewährt hat, fällt weg. Personen behalten den Zugriff, den sie auf anderem Weg haben – eigene Freigaben, andere Gruppen oder einen Bereich für das ganze Team.",

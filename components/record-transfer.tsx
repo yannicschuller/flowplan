@@ -116,7 +116,7 @@ export function TransferDialog({
   // All or nothing on the server, up to ROWS_BULK_MAX records (#675).
   const tooMany = n > ROWS_BULK_MAX;
   return (
-    <Modal open onClose={onClose} title={n > 1 ? (mode === "move" ? t(`${n} Einträge verschieben`, `Move ${n} records`) : t(`${n} Einträge kopieren`, `Copy ${n} records`)) : mode === "move" ? t("Eintrag verschieben", "Move record") : t("Eintrag kopieren", "Copy record")}>
+    <Modal sheet open onClose={onClose} title={n > 1 ? (mode === "move" ? t(`${n} Einträge verschieben`, `Move ${n} records`) : t(`${n} Einträge kopieren`, `Copy ${n} records`)) : mode === "move" ? t("Eintrag verschieben", "Move record") : t("Eintrag kopieren", "Copy record")}>
       <form
         className="transfer-dialog"
         onSubmit={async (e) => {

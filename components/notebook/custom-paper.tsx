@@ -210,7 +210,7 @@ function AddTemplateDialog({ open, pageId, onClose, onAdded, onError }: { open: 
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Papiervorlage hinzufügen", "Add paper template")} className="notebook-template-dialog">
+    <Modal sheet open={open} onClose={onClose} title={t("Papiervorlage hinzufügen", "Add paper template")} className="notebook-template-dialog">
       <div className="notebook-paper-form">
         <p>
           {t(

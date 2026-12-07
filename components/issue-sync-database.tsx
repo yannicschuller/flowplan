@@ -145,7 +145,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
   const state = status?.map?.state;
   const connection = status?.connections.find((c) => c.id === connectionId);
   return (
-    <Modal open={open} onClose={() => setOpen(false)} title={t(`Issues synchronisieren · ${page.title}`, `Sync issues · ${page.title}`)} wide>
+    <Modal sheet open={open} onClose={() => setOpen(false)} title={t(`Issues synchronisieren · ${page.title}`, `Sync issues · ${page.title}`)} wide>
       {!status ? (
         <p className="muted">{message || t("Wird geladen …", "Loading …")}</p>
       ) : (

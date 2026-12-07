@@ -37,7 +37,7 @@ export function TitleDialog({
     if (open) setValue(initial);
   }, [open, initial]);
   return (
-    <Modal open={open} onClose={onClose} title={title} className="notebook-title-dialog">
+    <Modal sheet open={open} onClose={onClose} title={title} className="notebook-title-dialog">
       <form
         className="notebook-paper-form"
         onSubmit={(e) => {
@@ -126,7 +126,7 @@ export function TransferDialog({
   }, [open, canMove]);
   const writable = useMemo(() => (peers || []).filter((p) => p.writable), [peers]);
   return (
-    <Modal open={open} onClose={onClose} title={t(count === 1 ? "Blatt in anderes Notizbuch" : `${count} Blätter in anderes Notizbuch`, count === 1 ? "Sheet to another notebook" : `${count} sheets to another notebook`)} className="notebook-transfer-dialog">
+    <Modal sheet open={open} onClose={onClose} title={t(count === 1 ? "Blatt in anderes Notizbuch" : `${count} Blätter in anderes Notizbuch`, count === 1 ? "Sheet to another notebook" : `${count} sheets to another notebook`)} className="notebook-transfer-dialog">
       <div className="notebook-paper-form">
         <fieldset>
           <legend>{t("Aktion", "Action")}</legend>
@@ -210,7 +210,7 @@ export function LinkDialog({
   }, [open, link, sheets, sheetId]);
   const target: NotebookLinkTarget | null = kind === "sheet" ? (sheet ? { sheet } : null) : page ? { page } : null;
   return (
-    <Modal open={open} onClose={onClose} title={link ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")} className="notebook-link-dialog">
+    <Modal sheet open={open} onClose={onClose} title={link ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")} className="notebook-link-dialog">
       <div className="notebook-paper-form">
         <fieldset>
           <legend>{t("Ziel", "Destination")}</legend>
@@ -302,7 +302,7 @@ export function TrashDialog({ open, pageId, onClose, onRestore }: { open: boolea
   }, [open, pageId]);
   const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
   return (
-    <Modal open={open} onClose={onClose} title={t("Gelöschte Blätter", "Deleted sheets")} className="notebook-trash-dialog">
+    <Modal sheet open={open} onClose={onClose} title={t("Gelöschte Blätter", "Deleted sheets")} className="notebook-trash-dialog">
       <div className="notebook-paper-form">
         <p className="notebook-insert-hint">{t("Gelöschte Blätter bleiben 30 Tage hier und kommen an ihre alte Stelle zurück.", "Deleted sheets stay here for 30 days and go back to their former place.")}</p>
         {error ? (

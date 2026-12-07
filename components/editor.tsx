@@ -4219,7 +4219,7 @@ export default function DocumentEditor({
         }}
       />
       {aiWorkspace && <AiActionsPanel workspaceId={aiWorkspace} request={transcriptActions} onClose={() => setTranscriptActions(null)} />}
-      <Modal
+      <Modal sheet
         open={!!syncedPicker}
         title={t("Synchronisierten Block einfügen", "Insert synced block")}
         onClose={() => setSyncedPicker(null)}
@@ -4265,7 +4265,7 @@ export default function DocumentEditor({
           }
         />
       )}
-      <Modal
+      <Modal sheet
         open={boardPicker}
         title={t("Whiteboard einbetten", "Embed whiteboard")}
         onClose={() => setBoardPicker(false)}
@@ -4322,7 +4322,7 @@ export default function DocumentEditor({
             ))}
         </div>
       </Modal>
-      <Modal
+      <Modal sheet
         open={linkedPicker}
         title={t("Datenbank verknüpfen", "Link database")}
         onClose={() => {
@@ -4428,7 +4428,7 @@ export default function DocumentEditor({
           {!linkedShown.length && <p className="muted">{t("Keine passende Datenbank.", "No matching database.")}</p>}
         </div>
       </Modal>
-      <Modal open={link} onClose={() => setLink(false)} title={linkEdit?.href ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")}>
+      <Modal sheet open={link} onClose={() => setLink(false)} title={linkEdit?.href ? t("Link bearbeiten", "Edit link") : t("Link einfügen", "Insert link")}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -4545,7 +4545,7 @@ export default function DocumentEditor({
           render: (option) => <BlockReferences hits={referenceBlocks} labelId={`${blocksLabelId}-blocks`} option={option} />,
         }}
       />
-      <Modal
+      <Modal sheet
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           editor?.commands.focus();
@@ -4627,7 +4627,7 @@ export default function DocumentEditor({
           <button className="button primary">{t("Einbetten", "Embed")}</button>
         </form>
       </Modal>
-      <Modal
+      <Modal sheet
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           editor?.commands.focus();

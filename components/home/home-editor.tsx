@@ -519,7 +519,7 @@ export default function HomeEditor({
       )}
       {appearance && <AppearanceDialog value={look} pages={pages} onChange={(next) => update((d) => ({ ...d, appearance: next }))} onClose={() => setAppearance(false)} />}
       {confirmReset && (
-        <Modal open title={t("Startseite zurücksetzen?", "Reset the home page?")} onClose={() => setConfirmReset(false)}>
+        <Modal sheet open title={t("Startseite zurücksetzen?", "Reset the home page?")} onClose={() => setConfirmReset(false)}>
           <p>
             {state.source === "workspace"
               ? state.fallbackSource === "personal"
@@ -554,7 +554,7 @@ function Gallery({ widgets, isAdmin, navigation, onAdd, onClose }: { widgets: Ho
   // Widgets of a switched-off feature are not offered (#378).
   const hiddenModules = useHiddenModules();
   return (
-    <Modal open wide title={t("Widget hinzufügen", "Add widget")} onClose={onClose} className="home-gallery">
+    <Modal sheet open wide title={t("Widget hinzufügen", "Add widget")} onClose={onClose} className="home-gallery">
       {full && <p className="muted">{t(`Höchstens ${MAX_HOME_WIDGETS} Widgets – entferne zuerst eines.`, `At most ${MAX_HOME_WIDGETS} widgets – remove one first.`)}</p>}
       {groups.map((group) => (
         <section key={group}>
@@ -905,7 +905,7 @@ function WidgetSettings({ widget, workspaceId, pages, spaces, onClose, onSave }:
       break;
   }
   return (
-    <Modal open title={t(`${defaultName} einstellen`, `${defaultName} settings`)} onClose={onClose} className="home-settings">
+    <Modal sheet open title={t(`${defaultName} einstellen`, `${defaultName} settings`)} onClose={onClose} className="home-settings">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -1114,7 +1114,7 @@ function AppearanceDialog({ value, pages, onChange, onClose }: { value: HomeAppe
     slate: t("Schiefer", "Slate"),
   };
   return (
-    <Modal open wide title={t("Darstellung der Startseite", "Home page appearance")} onClose={onClose} className="home-appearance">
+    <Modal sheet open wide title={t("Darstellung der Startseite", "Home page appearance")} onClose={onClose} className="home-appearance">
       <p className="muted">{t("Änderungen siehst du sofort; gespeichert wird mit „Fertig“.", "Changes show at once; “Done” saves them.")}</p>
       <Choice
         legend={t("Kopfbereich", "Header")}

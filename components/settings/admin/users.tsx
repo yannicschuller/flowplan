@@ -799,7 +799,7 @@ function MarkDialog({ users, onClose, onDone }: { users: User[]; onClose: () => 
   const date = plan ? new Date(plan.due).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "long", year: "numeric" }) : "";
   const title = users.length === 1 ? t(`${users[0].name} zur Löschung vormerken`, `Mark ${users[0].name} for deletion`) : t(`${users.length} Konten zur Löschung vormerken`, `Mark ${users.length} accounts for deletion`);
   return (
-    <Modal open onClose={() => !busy && onClose()} title={title}>
+    <Modal sheet open onClose={() => !busy && onClose()} title={title}>
       <div className="delete-account">
         {error && (
           <p role="alert" className="error">
@@ -1836,7 +1836,7 @@ function UserDrawer({
         </PanelRow>
       </section>
       {merging && <MergeDialog user={u} users={data.users} onClose={() => setMerging(false)} onMerged={onClose} />}
-      <Modal open={!!plan} onClose={() => !deleting && setPlan(null)} title={t(`${u.name} löschen?`, `Delete ${u.name}?`)}>
+      <Modal sheet open={!!plan} onClose={() => !deleting && setPlan(null)} title={t(`${u.name} löschen?`, `Delete ${u.name}?`)}>
         {plan && (
           <div className="delete-account">
             <p>{t("Das lässt sich nicht rückgängig machen.", "This cannot be undone.")}</p>
@@ -1960,7 +1960,7 @@ function MergeDialog({ user: u, users, onClose, onMerged }: { user: User; users:
       ].filter(Boolean)
     : [];
   return (
-    <Modal open onClose={() => !busy && onClose()} title={t(`${u.name} zusammenführen`, `Merge ${u.name}`)} className="merge-dialog" wide>
+    <Modal sheet open onClose={() => !busy && onClose()} title={t(`${u.name} zusammenführen`, `Merge ${u.name}`)} className="merge-dialog" wide>
       <div className="merge-accounts">
         {!other ? (
           <>

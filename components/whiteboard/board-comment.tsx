@@ -364,7 +364,7 @@ export function BoardCommentPopover({
           {error}
         </p>
       )}
-      <Modal open={!!deleting} onClose={() => setDeleting(null)} title={t("Kommentar löschen", "Delete comment")}>
+      <Modal sheet open={!!deleting} onClose={() => setDeleting(null)} title={t("Kommentar löschen", "Delete comment")}>
         <p>
           {t(
             "Der Kommentar wird entfernt. Angehängte Dateien, die sonst nirgends verwendet werden, kommen in den Papierkorb.",

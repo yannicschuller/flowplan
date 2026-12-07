@@ -78,7 +78,7 @@ export default function ImportMapping({
   const added = mappings.filter((m) => m.target.kind === "new").length;
   const records = data.rows.length;
   return (
-    <Modal open onClose={onClose} title={t("Spalten zuordnen", "Match the columns")}>
+    <Modal sheet open onClose={onClose} title={t("Spalten zuordnen", "Match the columns")}>
       <form
         className="import-mapping"
         onSubmit={(e) => {

@@ -147,7 +147,7 @@ export function SinceVisitBanner({
         <X size={14} />
       </button>
       {open && since.changes && (
-        <Modal open wide title={t("Seit deinem letzten Besuch", "Since your last visit")} onClose={() => setOpen(false)}>
+        <Modal sheet open wide title={t("Seit deinem letzten Besuch", "Since your last visit")} onClose={() => setOpen(false)}>
           <TextChanges changes={since.changes} />
         </Modal>
       )}

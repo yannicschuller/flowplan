@@ -7727,7 +7727,7 @@ export default function WorkspaceApp({
           onDone={refresh}
         />
       )}
-      <Modal
+      <Modal sheet
         open={bulkDialog === "move"}
         onClose={() => setBulkDialog(null)}
         title={t("Seiten verschieben", "Move pages")}
@@ -7795,7 +7795,7 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
-      <Modal
+      <Modal sheet
         open={bulkDialog === "delete"}
         onClose={() => setBulkDialog(null)}
         title={t("Seiten in den Papierkorb", "Move pages to trash")}
@@ -8301,7 +8301,7 @@ export default function WorkspaceApp({
       {spaceKeys && (
         <EncryptedSpaceMembers spaceId={spaceKeys} userId={boot.user.id} open onClose={() => setSpaceKeys(null)} onChanged={() => void refresh()} />
       )}
-      <Modal
+      <Modal sheet
         open={newWorkspace}
         onClose={() => setNewWorkspace(false)}
         title={t("Arbeitsbereich erstellen", "Create workspace")}
@@ -8338,7 +8338,7 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
-      <Modal
+      <Modal sheet
         open={newSpace}
         onClose={() => setNewSpace(false)}
         title={t("Bereich hinzufügen", "Add space")}
@@ -8445,7 +8445,7 @@ export default function WorkspaceApp({
           </div>
         </form>
       </Modal>
-      <Modal
+      <Modal sheet
         open={templates}
         onClose={() => {
           setTemplates(false);
@@ -8551,7 +8551,7 @@ export default function WorkspaceApp({
         />
         )}
       </Modal>
-      <Modal
+      <Modal sheet
         open={templateName}
         onClose={() => setTemplateName(false)}
         title={t("Vorlage speichern", "Save template")}

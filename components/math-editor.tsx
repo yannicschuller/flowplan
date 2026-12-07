@@ -495,7 +495,7 @@ export function MathEditorDialog({
       </MathPopover>
     );
   return (
-    <Modal
+    <Modal sheet
       open
       title={title}
       onClose={dismiss}

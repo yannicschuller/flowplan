@@ -237,7 +237,7 @@ export function EmergencyAccessSettings({ userId, onError }: { userId: string; o
           </ul>
         </SettingRow>
       )}
-      <Modal
+      <Modal sheet
         open={!!confirm}
         onClose={() => setConfirm(null)}
         title={t("Notfallzugriff anfragen?", "Request emergency access?")}
@@ -366,7 +366,7 @@ function EmergencyViewer({ link, onClose, onError }: { link: EmergencyHolderView
     return n;
   };
   return (
-    <Modal open onClose={onClose} wide title={t(`Notfallzugriff: Inhalte von ${link.holder.name}`, `Emergency access: content of ${link.holder.name}`)}>
+    <Modal sheet open onClose={onClose} wide title={t(`Notfallzugriff: Inhalte von ${link.holder.name}`, `Emergency access: content of ${link.holder.name}`)}>
       <p className="emergency-note">
         {t(
           "Nur lesen und exportieren. Alles, was du hier öffnest oder exportierst, wird protokolliert und der Kontoinhaberin bzw. dem Kontoinhaber angezeigt.",

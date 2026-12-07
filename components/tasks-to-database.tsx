@@ -113,7 +113,7 @@ export default function TasksToDatabase({
     ));
   const ready = !!plan?.tasks && !!target && !!current && !current.problem && !!mapping;
   return (
-    <Modal open onClose={onClose} title={t("Aufgaben in Datenbank verschieben", "Move tasks to a database")}>
+    <Modal sheet open onClose={onClose} title={t("Aufgaben in Datenbank verschieben", "Move tasks to a database")}>
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.tasks ? (

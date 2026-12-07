@@ -546,7 +546,7 @@ export function CoverPicker({
           onSave={(png) => upload(new File([png], COVER_DRAWING_NAME, { type: "image/png" }), { rethrow: true })}
         />
       )}
-      <Modal
+      <Modal sheet
         open={!!confirm}
         title={t("Bild entfernen", "Remove image")}
         onClose={() => {

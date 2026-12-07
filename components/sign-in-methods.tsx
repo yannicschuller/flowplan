@@ -270,7 +270,7 @@ export function StepUpDialog({ pending, methods, onClose, onDone }: { pending: P
     });
   const asks = (methods.password && !useCode) || (methods.code && useCode);
   return (
-    <Modal open onClose={() => !busy && onClose()} title={pending.title} className="step-up-dialog">
+    <Modal sheet open onClose={() => !busy && onClose()} title={pending.title} className="step-up-dialog">
       <form method="post" action="/api/auth/no-script" className="account-form step-up-form" onSubmit={submit}>
         <p className="muted">{pending.text}</p>
         {pending.newEmail && (

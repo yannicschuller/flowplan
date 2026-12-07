@@ -85,7 +85,7 @@ export function E2eeSetupDialog({ open, onClose, onDone }: { open: boolean; onCl
     win.print();
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Verschlüsselung einrichten", "Set up encryption")}>
+    <Modal sheet open={open} onClose={onClose} title={t("Verschlüsselung einrichten", "Set up encryption")}>
       {!prepared ? (
         <form
           method="post"
@@ -199,7 +199,7 @@ export function E2eeUnlockDialog({ open, onClose, onDone }: { open: boolean; onC
     }
   }, [open]);
   return (
-    <Modal open={open} onClose={onClose} title={t("Verschlüsselte Bereiche entsperren", "Unlock encrypted spaces")}>
+    <Modal sheet open={open} onClose={onClose} title={t("Verschlüsselte Bereiche entsperren", "Unlock encrypted spaces")}>
       <form
         method="post"
         action="/api/auth/no-script"
@@ -442,7 +442,7 @@ export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChange
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title={t("Mitglieder und Schlüssel", "Members and keys")}>
+    <Modal sheet open={open} onClose={onClose} title={t("Mitglieder und Schlüssel", "Members and keys")}>
       {!state.unlocked ? (
         <div className="e2ee-form">
           <p>{t("Zum Verwalten der Schlüssel zuerst entsperren.", "Unlock first to manage the keys.")}</p>
@@ -626,7 +626,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
       )}
       <E2eeSetupDialog open={dialog === "setup"} onClose={close} />
       <E2eeUnlockDialog open={dialog === "unlock"} onClose={close} />
-      <Modal open={dialog === "passphrase"} onClose={close} title={t("Passphrase ändern", "Change passphrase")}>
+      <Modal sheet open={dialog === "passphrase"} onClose={close} title={t("Passphrase ändern", "Change passphrase")}>
         <form
           method="post"
           action="/api/auth/no-script"
@@ -654,7 +654,7 @@ export function E2eeKeySettings({ userId, onError }: { userId: string; onError: 
           </button>
         </form>
       </Modal>
-      <Modal open={dialog === "recovery"} onClose={close} title={t("Neuer Wiederherstellungsschlüssel", "New recovery key")}>
+      <Modal sheet open={dialog === "recovery"} onClose={close} title={t("Neuer Wiederherstellungsschlüssel", "New recovery key")}>
         {recoveryKey ? (
           <div className="e2ee-form">
             <code className="e2ee-recovery">{recoveryKey}</code>
@@ -707,7 +707,7 @@ export function E2eeResetRow({ onError }: { onError: (message: string) => void }
       <button className="button danger" onClick={() => setOpen(true)}>
         {t("Schlüssel zurücksetzen …", "Reset keys …")}
       </button>
-      <Modal open={open} onClose={() => !busy && setOpen(false)} title={t("Schlüssel zurücksetzen", "Reset keys")}>
+      <Modal sheet open={open} onClose={() => !busy && setOpen(false)} title={t("Schlüssel zurücksetzen", "Reset keys")}>
         <div className="e2ee-form">
           <p className="e2ee-warning" role="alert">
             <Warning size={18} weight="fill" />

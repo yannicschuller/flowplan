@@ -208,7 +208,7 @@ export default function TrashView({
           <h3>{t("Dein Papierkorb ist leer.", "Your trash is empty.")}</h3>
         </div>
       )}
-      <Modal
+      <Modal sheet
         open={!!purging}
         onClose={() => !busy && setPurging(null)}
         title={t("Endgültig löschen", "Delete permanently")}
@@ -233,7 +233,7 @@ export default function TrashView({
           </button>
         </div>
       </Modal>
-      <Modal
+      <Modal sheet
         open={!!emptying}
         onClose={() => !busy && setEmptying(null)}
         title={t("Papierkorb leeren", "Empty trash")}
@@ -426,7 +426,7 @@ function FileTrash({
           </div>
         );
       })}
-      <Modal open={!!purging} onClose={() => !busy && setPurging(null)} title={t("Endgültig löschen", "Delete permanently")}>
+      <Modal sheet open={!!purging} onClose={() => !busy && setPurging(null)} title={t("Endgültig löschen", "Delete permanently")}>
         <p>
           {t(`„${purging?.name}“ endgültig löschen?`, `Delete “${purging?.name}” permanently?`)}{" "}
           {t(

@@ -312,7 +312,7 @@ export function AiFillDialog({
   const [busy, setBusy] = useState(false);
   const chosen = candidates.find((f) => f.id === fieldId) || candidates[0];
   return (
-    <Modal open={open} onClose={onClose} title={t("Mit KI ausfüllen", "Fill in with AI")}>
+    <Modal sheet open={open} onClose={onClose} title={t("Mit KI ausfüllen", "Fill in with AI")}>
       {candidates.length ? (
         <form
           onSubmit={async (e) => {

@@ -64,7 +64,7 @@ export function SheetPicker({
   const [chosen, setChosen] = useState(0);
   const [busy, setBusy] = useState(false);
   return (
-    <Modal open onClose={onClose} title={title}>
+    <Modal sheet open onClose={onClose} title={title}>
       {!sheets ? (
         <p className="muted" role="status">
           {t("Arbeitsmappe wird gelesen …", "Reading the workbook …")}

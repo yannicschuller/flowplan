@@ -389,7 +389,7 @@ export function RecordPropertyList({
         </p>
       )}
       {arrange && (
-        <Modal open={!!movingField} onClose={() => setMoving(null)} title={t("Eigenschaft verschieben", "Move property")}>
+        <Modal sheet open={!!movingField} onClose={() => setMoving(null)} title={t("Eigenschaft verschieben", "Move property")}>
           <p aria-live="polite">{movingField && positionText(arrangement, movingField.id, false)}</p>
           <p className="muted">
             {t(

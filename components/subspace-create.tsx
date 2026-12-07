@@ -20,7 +20,7 @@ export default function SubspaceCreate({
     [own, setOwn] = useState(false),
     [busy, setBusy] = useState(false);
   return (
-    <Modal open onClose={() => !busy && onClose()} title={t("Unterbereich hinzufügen", "Add sub-space")}>
+    <Modal sheet open onClose={() => !busy && onClose()} title={t("Unterbereich hinzufügen", "Add sub-space")}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();

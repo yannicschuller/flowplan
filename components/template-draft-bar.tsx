@@ -118,7 +118,7 @@ export function TemplateDraftBar({
           </div>
         </div>
       )}
-      <Modal open={discarding} onClose={() => !busy && setDiscarding(false)} title={t("Entwurf verwerfen", "Discard draft")}>
+      <Modal sheet open={discarding} onClose={() => !busy && setDiscarding(false)} title={t("Entwurf verwerfen", "Discard draft")}>
         <p>
           {t(
             `Den Entwurf verwerfen? Deine Änderungen gehen verloren; die Vorlage „${draft.name}“ bleibt, wie sie ist.`,

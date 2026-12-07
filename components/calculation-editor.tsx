@@ -43,7 +43,7 @@ export default function CalculationEditor({
     choice === "auto" ? undefined : choice,
   );
   return (
-    <Modal open title={t(`Berechnung: ${field.name}`, `Calculation: ${field.name}`)} onClose={onClose}>
+    <Modal sheet open title={t(`Berechnung: ${field.name}`, `Calculation: ${field.name}`)} onClose={onClose}>
       <form
         onSubmit={async (event) => {
           event.preventDefault();

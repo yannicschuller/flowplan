@@ -67,7 +67,7 @@ export function MarkdownRecordsImport({
     aliases: t("Aliasse", "Aliases"),
   };
   return (
-    <Modal open onClose={onClose} title={t("Markdown importieren", "Import Markdown")}>
+    <Modal sheet open onClose={onClose} title={t("Markdown importieren", "Import Markdown")}>
       {!plan ? (
         <p className="muted">{t("Dateien werden gelesen …", "Reading files …")}</p>
       ) : (

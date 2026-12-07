@@ -20,7 +20,7 @@ export { CalendarCheck as CalendarSyncIcon };
 export function CalendarSyncModal({ pageId, fields, views, open, onClose }: { pageId: string; fields: Field[]; views: View[]; open: boolean; onClose: () => void }) {
   const t = useT();
   return (
-    <Modal open={open} onClose={onClose} title={t("Kalender-Sync", "Calendar sync")}>
+    <Modal sheet open={open} onClose={onClose} title={t("Kalender-Sync", "Calendar sync")}>
       {open && <CalendarSyncDialog pageId={pageId} fields={fields} views={views} />}
     </Modal>
   );

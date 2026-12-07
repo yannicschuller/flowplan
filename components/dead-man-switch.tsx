@@ -293,7 +293,7 @@ export function DeadManSwitchSettings({ onError }: { onError: (message: string) 
           })}
         </ul>
       </SettingRow>
-      <Modal
+      <Modal sheet
         open={!!preview}
         onClose={() => setPreview(null)}
         title={t("Vorschau der E-Mail", "Preview of the e-mail")}

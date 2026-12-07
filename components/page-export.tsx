@@ -113,7 +113,7 @@ export function PageExportDialog({
     }
   }
   return (
-    <Modal
+    <Modal sheet
       open
       title={t("Seite exportieren", "Export page")}
       onClose={() => {

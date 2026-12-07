@@ -582,7 +582,7 @@ export function MediaLibrary({
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} label={menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />
       )}
-      <Modal
+      <Modal sheet
         open={confirmUnused}
         onClose={() => !busy && setConfirmUnused(false)}
         title={t("Alle unbenutzten löschen", "Delete all unused")}

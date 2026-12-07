@@ -87,7 +87,7 @@ export function WorkspaceLibrarySettings() {
         />
       ))}
       {asking && (
-        <Modal open title={label} onClose={() => setAsking(null)}>
+        <Modal sheet open title={label} onClose={() => setAsking(null)}>
           <form
             className="ws-library-confirm"
             onSubmit={(e) => {

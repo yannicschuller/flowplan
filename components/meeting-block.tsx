@@ -1187,7 +1187,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
           <EventPicker events={events} dateLabel={dateLabel} onPick={chooseEvent} />
         </AnchoredPopover>
       )}
-      <Modal
+      <Modal sheet
         open={corrected > 0}
         onClose={() => setCorrected(0)}
         title={t("Erneut transkribieren", "Transcribe again")}
@@ -1215,7 +1215,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
               )}
         </p>
       </Modal>
-      <Modal
+      <Modal sheet
         open={consentOpen}
         onClose={() => setConsentOpen(false)}
         title={t("Einwilligung", "Consent")}

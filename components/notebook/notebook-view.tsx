@@ -1387,7 +1387,7 @@ export default function NotebookView({
         onClose={() => setPaperFor(null)}
         onApply={(draft, scope) => void savePaper(draft, scope)}
       />
-      <Modal open={!!inserting} onClose={() => setInserting(null)} title={t("PDF einfügen", "Insert PDF")} className="notebook-insert-dialog">
+      <Modal sheet open={!!inserting} onClose={() => setInserting(null)} title={t("PDF einfügen", "Insert PDF")} className="notebook-insert-dialog">
         <div className="notebook-paper-form">
           <fieldset className="notebook-insert-mode">
             <legend className="sr-only">{t("Wie das PDF ins Notizbuch kommt", "How the PDF goes into the notebook")}</legend>

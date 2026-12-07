@@ -100,7 +100,7 @@ export function MediaTargetDialog({
     }
   }
   return (
-    <Modal
+    <Modal sheet
       open
       onClose={() => !busy && onClose()}
       onEscapeKeyDown={searchHoldsEscape}

@@ -923,7 +923,7 @@ export function InlineComments({
           }}
         />
       )}
-      <Modal
+      <Modal sheet
         open={!!reaction}
         onClose={() => setReaction(null)}
         title={t("Emoji-Reaktion", "Emoji reaction")}
@@ -942,7 +942,7 @@ export function InlineComments({
         />
         {error && <p role="alert">{error}</p>}
       </Modal>
-      <Modal
+      <Modal sheet
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title={t("Kommentar löschen", "Delete comment")}

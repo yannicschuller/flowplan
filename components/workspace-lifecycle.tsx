@@ -86,7 +86,7 @@ export function WorkspaceLifecycle({
         </SettingRow>
       )}
       {mode && (
-        <Modal
+        <Modal sheet
           open
           title={
             mode === "delete"

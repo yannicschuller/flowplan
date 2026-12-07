@@ -132,7 +132,7 @@ export function AiActionsPanel({
 
   const okCount = results.filter((r) => r.ok).length;
   return (
-    <Modal open={!!request} onClose={close} title={t("KI-Aktionen", "AI actions")} wide className="ai-actions">
+    <Modal sheet open={!!request} onClose={close} title={t("KI-Aktionen", "AI actions")} wide className="ai-actions">
       {phase === "proposing" && (
         <p className="ai-ask-thinking" aria-live="polite">
           <Sparkle size={14} /> {t("Die KI schlägt Aktionen vor …", "The AI is proposing actions …")}

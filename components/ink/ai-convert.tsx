@@ -123,7 +123,7 @@ export function AiConvertDialog({
   };
 
   return (
-    <Modal open onClose={onClose} title={t("Handschrift in Text umwandeln", "Convert handwriting to text")} className="ink-ai-convert">
+    <Modal sheet open onClose={onClose} title={t("Handschrift in Text umwandeln", "Convert handwriting to text")} className="ink-ai-convert">
       {png && <img className="ink-ai-convert-preview" src={png.url} alt={t("Die markierte Handschrift", "The selected handwriting")} />}
       {state.step === "done" ? (
         <>

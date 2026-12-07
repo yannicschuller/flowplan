@@ -110,7 +110,7 @@ export function ActivateDialog({
   const inline = inlineNodes(graph);
   const errors = (issues || []).filter((i) => i.level === "error");
   return (
-    <Modal open={open} onClose={onClose} title={t("Workflow aktivieren", "Activate the workflow")} wide>
+    <Modal sheet open={open} onClose={onClose} title={t("Workflow aktivieren", "Activate the workflow")} wide>
       <div className="wf-dialog">
         {issues === null && failed ? null : issues === null ? (
           <p className="muted" role="status">
@@ -307,7 +307,7 @@ export function TestDialog({
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title={mode === "test" ? t("Testlauf", "Test run") : t("Probelauf", "Dry run")}>
+    <Modal sheet open={open} onClose={onClose} title={mode === "test" ? t("Testlauf", "Test run") : t("Probelauf", "Dry run")}>
       <div className="wf-dialog">
         <p className={mode === "test" ? "wf-warning" : "muted"}>
           {mode === "test"
@@ -402,7 +402,7 @@ export function ConnectDialog({ graph, nodeId, onConnect, onRemove, onClose }: {
   const labels = new Map(graph.nodes.map((n) => [n.id, n.label]));
   const targets = graph.nodes.filter((n) => n.id !== nodeId && !isTrigger(n.type) && !outgoing(graph, nodeId || "", port).some((e) => e.to.node === n.id));
   return (
-    <Modal open={!!node} onClose={onClose} title={t(`„${node?.label || ""}“ verbinden`, `Connect “${node?.label || ""}”`)}>
+    <Modal sheet open={!!node} onClose={onClose} title={t(`„${node?.label || ""}“ verbinden`, `Connect “${node?.label || ""}”`)}>
       <div className="wf-dialog">
         {node && outgoing(graph, node.id).length > 0 && (
           <ul className="wf-summary">
@@ -450,7 +450,7 @@ export function ConnectDialog({ graph, nodeId, onConnect, onRemove, onClose }: {
 
 export function AppendDialog({ open, title, triggers, onPick, onClose }: { open: boolean; title: string; triggers: boolean; onPick: (type: string) => void; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} title={title}>
+    <Modal sheet open={open} onClose={onClose} title={title}>
       <Palette autoFocus triggers={triggers} onPick={onPick} />
     </Modal>
   );
@@ -607,7 +607,7 @@ export function PauseDialog({ open, pageId, onClose, onDone, onError }: { open: 
       .catch(() => setOpenRuns(0));
   }, [open, pageId]);
   return (
-    <Modal open={open} onClose={onClose} title={t("Workflow pausieren", "Pause the workflow")}>
+    <Modal sheet open={open} onClose={onClose} title={t("Workflow pausieren", "Pause the workflow")}>
       <div className="wf-dialog">
         <p>{t("Pausiert startet der Workflow keine neuen Läufe; Ereignisse in der Zwischenzeit werden nicht nachgeholt.", "While paused the workflow starts no new runs; events in the meantime are not made up for.")}</p>
         {openRuns !== null && openRuns > 0 && (

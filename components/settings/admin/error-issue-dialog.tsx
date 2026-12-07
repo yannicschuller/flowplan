@@ -76,7 +76,7 @@ export function MarkReportedDialog({ onClose, onSave }: { onClose: () => void; o
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState("");
   return (
-    <Modal open onClose={() => !busy && onClose()} title={t("Als gemeldet markieren", "Mark as reported")}>
+    <Modal sheet open onClose={() => !busy && onClose()} title={t("Als gemeldet markieren", "Mark as reported")}>
       <form
         className="ws-form"
         onSubmit={async (e) => {

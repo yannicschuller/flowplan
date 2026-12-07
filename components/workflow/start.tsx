@@ -197,7 +197,7 @@ function GapAssistant({
   const missing = optional ? [] : missingGaps(gaps, answers);
   const set = (id: string, v: unknown) => setAnswers((a) => ({ ...a, [id]: v }));
   return (
-    <Modal open onClose={onClose} title={title} wide>
+    <Modal sheet open onClose={onClose} title={title} wide>
       <div className="wf-dialog wf-assistant">
         <p className="muted">{intro}</p>
         <div className="wf-form">
@@ -393,7 +393,7 @@ export function AiBuilderDialog({ open, pageId, replaces, onClose, onApply, onEr
   const labels = new Map((result?.graph.nodes || []).map((n) => [n.id, n.label]));
   const gapNodes = new Set((result?.gaps || []).map((g) => g.nodeId));
   return (
-    <Modal open={open} onClose={onClose} title={t("Mit KI entwerfen", "Draft with AI")} wide>
+    <Modal sheet open={open} onClose={onClose} title={t("Mit KI entwerfen", "Draft with AI")} wide>
       <div className="wf-dialog wf-ai-builder">
         <Labeled id={id} label={t("Was soll der Workflow tun?", "What should the workflow do?")}>
           <textarea

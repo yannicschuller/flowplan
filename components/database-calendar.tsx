@@ -1261,7 +1261,7 @@ export default function DatabaseCalendar({
           )}
         </>
       )}
-      <Modal
+      <Modal sheet
         open={!!draft}
         onClose={() => !busy && setDraft(null)}
         title={t("Termin bearbeiten", "Edit date")}

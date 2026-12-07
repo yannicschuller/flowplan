@@ -413,7 +413,7 @@ export function KeyboardShortcuts({
     .filter((group) => group.items.length > 0);
   const nothing = searching && actions.length === 0 && groups.length === 0;
   return (
-    <Modal
+    <Modal sheet
       open={open}
       onClose={onClose}
       title={t("Tastenkürzel", "Keyboard shortcuts")}

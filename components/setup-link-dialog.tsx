@@ -81,7 +81,7 @@ export default function SetupLinkDialog({
   const modules = useFeatureModules();
   if (!decoded.ok)
     return (
-      <Modal open title={t("Einrichtungslink", "Setup link")} onClose={onClose} className="setup-link-dialog">
+      <Modal sheet open title={t("Einrichtungslink", "Setup link")} onClose={onClose} className="setup-link-dialog">
         <p role="alert" className="error setup-link-error">
           {setupErrorText(t, decoded.error)}
         </p>
@@ -136,7 +136,7 @@ function PersonNote({ config, mutate, onClose }: { config: SetupConfig; mutate: 
     }
   };
   return (
-    <Modal open title={t("Einrichtungslink", "Setup link")} onClose={onClose} className="setup-link-dialog">
+    <Modal sheet open title={t("Einrichtungslink", "Setup link")} onClose={onClose} className="setup-link-dialog">
       <div className="setup-link-person">
         <p>
           <strong>{t("Dieser Link richtet eine Instanz ein und ist für Admins gedacht.", "This link sets up an instance and is meant for administrators.")}</strong>

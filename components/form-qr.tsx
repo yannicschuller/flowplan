@@ -126,7 +126,7 @@ export function QrDialog({
   }, [modules]);
   const side = modules ? modules.length + 2 * QR_QUIET_ZONE : 0;
   return (
-    <Modal open={open} onClose={onClose} title={heading} className="form-qr-dialog">
+    <Modal sheet open={open} onClose={onClose} title={heading} className="form-qr-dialog">
       {modules ? (
         <>
           <div className="form-qr-sheet" ref={sheet}>

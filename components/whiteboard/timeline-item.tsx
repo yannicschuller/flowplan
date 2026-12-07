@@ -226,7 +226,7 @@ export function TimelineEditor({ id, onClose }: { id: string; onClose: () => voi
   }, [source?.pageId, board]);
   if (!board || !item || !data)
     return (
-      <Modal open onClose={onClose} title={t("Zeitleiste bearbeiten", "Edit timeline")}>
+      <Modal sheet open onClose={onClose} title={t("Zeitleiste bearbeiten", "Edit timeline")}>
         <p className="muted">{t("Die Zeitleiste ist nicht mehr da.", "The timeline is no longer there.")}</p>
       </Modal>
     );

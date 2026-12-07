@@ -5440,7 +5440,7 @@ function DatabaseViewBody({
         />
       )}
       {filterOpen && (
-        <Modal
+        <Modal sheet
           open
           onClose={() => setFilterOpen(false)}
           title={t("Filter bearbeiten", "Edit filters")}
@@ -5959,7 +5959,7 @@ function DatabaseViewBody({
           </fieldset>
         </SettingsDialog>
       )}
-      <Modal
+      <Modal sheet
         open={bulk !== null}
         onClose={() => {
           if (!bulkBusy) setBulk(null);
@@ -6037,7 +6037,7 @@ function DatabaseViewBody({
       <p role="status" className="sr-only">
         {orderStatus}
       </p>
-      <Modal
+      <Modal sheet
         open={!!moveDialog}
         onClose={() => setMoveDialog(null)}
         title={t("Eintrag verschieben", "Move record")}
@@ -6166,7 +6166,7 @@ function DatabaseViewBody({
           </button>
         </div>
       </Modal>
-      <Modal
+      <Modal sheet
         open={!!sortMove}
         onClose={() => setSortMove(null)}
         title={t("Sortierung aufheben?", "Remove sorting?")}
@@ -7175,7 +7175,7 @@ function DatabaseViewBody({
           </div>
         </form>
       </Modal>
-      <Modal
+      <Modal sheet
         open={manageTemplates}
         onClose={() => setManageTemplates(false)}
         title={t("Datensatzvorlagen", "Record templates")}
@@ -7766,7 +7766,7 @@ function DatabaseViewBody({
         );
       })()}
       {selected && rowIconPicker && (
-        <Modal
+        <Modal sheet
           open
           title={t("Symbol des Eintrags", "Record icon")}
           onClose={() => setRowIconPicker(false)}

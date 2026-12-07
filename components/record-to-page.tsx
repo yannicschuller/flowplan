@@ -54,7 +54,7 @@ export function RecordToPage({
   const chosen = plan?.targets.find((x) => keyOf(x) === target);
   const title = plan?.title || t("Ohne Titel", "Untitled");
   return (
-    <Modal open onClose={onClose} title={t("In Seite umwandeln", "Turn into page")}>
+    <Modal sheet open onClose={onClose} title={t("In Seite umwandeln", "Turn into page")}>
       {!plan ? (
         <p className="muted">{t("Wird geladen …", "Loading …")}</p>
       ) : !plan.targets.length ? (

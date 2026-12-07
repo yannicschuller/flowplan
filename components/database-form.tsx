@@ -175,7 +175,7 @@ export default function DatabaseForm({
     [form?.enabled, form?.token, suggestionsAllowed, config.suggestions],
   );
   const builderModal = (
-    <Modal open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal">
+    <Modal sheet open={builder} onClose={() => setBuilder(false)} title={t("Umfrage bauen", "Build survey")} wide className="survey-builder-modal">
       {builder && <SurveyBuilder pageTitle={page.title} fields={fields} version={version} form={form} rows={rows} editable={editable} act={act} members={members} />}
     </Modal>
   );
@@ -369,7 +369,7 @@ export default function DatabaseForm({
           )}
         </div>
       )}
-      <Modal
+      <Modal sheet
         open={design}
         onClose={() => setDesign(false)}
         title={t("Formular gestalten", "Design form")}

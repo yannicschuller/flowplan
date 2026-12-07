@@ -305,7 +305,7 @@ export function DatabaseSprints({
       <p role="status" className="sr-only">
         {status}
       </p>
-      <Modal open={!!editing} onClose={() => setEditing(null)} title={t("Sprint bearbeiten", "Edit sprint")}>
+      <Modal sheet open={!!editing} onClose={() => setEditing(null)} title={t("Sprint bearbeiten", "Edit sprint")}>
         {editing && (
           <SprintForm
             sprint={editing}
@@ -316,7 +316,7 @@ export function DatabaseSprints({
           />
         )}
       </Modal>
-      <Modal open={!!completing} onClose={() => setCompleting(null)} title={t("Sprint abschließen", "Complete sprint")}>
+      <Modal sheet open={!!completing} onClose={() => setCompleting(null)} title={t("Sprint abschließen", "Complete sprint")}>
         {completing && (
           <CompleteSprint
             sprint={completing}
