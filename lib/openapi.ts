@@ -145,7 +145,7 @@ export const commandActionNames = [
   "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.custom", "study.occlusion.create", "study.due", "study.stats",
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
   "time.start", "time.stop", "time.add", "time.delete", "ticket.reply",
-  "chat.channel.create", "chat.channel.update", "chat.channel.delete", "chat.channel.members", "chat.channel.leave", "chat.dm.open", "chat.send", "chat.edit", "chat.delete", "chat.react", "chat.read", "chat.notify", "chat.toTask", "chat.toPage", "chat.retention", "chat.pin", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts",
+  "chat.channel.create", "chat.channel.update", "chat.channel.delete", "chat.channel.members", "chat.channel.leave", "chat.dm.open", "chat.send", "chat.edit", "chat.delete", "chat.react", "chat.read", "chat.notify", "chat.toTask", "chat.toPage", "chat.retention", "chat.pin", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest",
   "sso.mapping.add", "sso.mapping.delete", "grant.set", "group.create", "group.member", "group.rename", "group.delete", "group.usage", "space.access",
   "template.save", "template.update", "template.delete", "template.restore", "template.purge", "template.apply", "template.copy", "template.dependencies", "template.properties", "template.draft", "template.draft.discard", "template.content",
@@ -186,6 +186,15 @@ const cells = z
   .describe(
     "Property values by property ID (the first property is the title). Text properties other than the title hold inline Markdown (#126): **bold**, _italic_ (or *italic*), ~~strike~~, `code`, [label](https://…) links (http, https and mailto only) and \\n for a line break – no headings, lists or other blocks. A backslash keeps * _ ~ ` [ ] \\ literal, so plain text is sent escaped. Records are read the same way; the title is plain text.",
   );
+// One's own chat status (lib/chat-presence.ts ownStatus).
+const chatOwnStatus = z.object({
+  emoji: z.string().nullable(),
+  text: z.string().nullable(),
+  expiresAt: z.number().int().nullable(),
+  dndUntil: z.number().int().nullable(),
+  quiet: z.object({ from: z.number().int(), to: z.number().int(), timeZone: z.string() }).nullable(),
+  silenced: z.boolean(),
+});
 // Actions with their own schema: the ones integrations use. Everything else
 // is accepted as `{ action, ... }` (CommandOther) and checked by the server.
 export const commandActions: ActionDoc[] = [
@@ -2178,7 +2187,7 @@ export const commandActions: ActionDoc[] = [
     action: "chat.send",
     summary: "Post a chat message",
     description:
-      "Markdown (the editor's subset, up to 8000 characters) to a channel or direct conversation; needs comment rights in the space (every reader of a space may comment) and membership of a private channel. References: `<@accountId>` mentions a person, `<!channel>` everyone in the conversation (each is notified unless they muted it), `<#page:pageId>` or `<#page:pageId/recordId>` a page or record – readers get its title only when they may open it. `threadId`: a reply in that message's thread (`alsoChannel`: also shown in the channel). `attachments`: files of the media library you may read (no copy; not of encrypted spaces, protected pages or journals with a PIN). In an end-to-end encrypted space send `cipher` (`{\"v\":keyVersion,\"d\":base64}`, encrypted with the space key) instead of `text`, plus `mentions`/`mentionsChannel` for the notifications. `messageId`: a client-chosen id – a repeat answers with the stored message.",
+      "Markdown (the editor's subset, up to 8000 characters) to a channel or direct conversation; needs comment rights in the space (every reader of a space may comment) and membership of a private channel. References: `<@accountId>` mentions a person, `<!channel>` everyone in the conversation (each is notified unless they muted it), `<#page:pageId>` or `<#page:pageId/recordId>` a page or record – readers get its title only when they may open it. `threadId`: a reply in that message's thread (`alsoChannel`: also shown in the channel). `attachments`: files of the media library you may read (no copy; not of encrypted spaces, protected pages or journals with a PIN), or files you uploaded into this conversation (POST /api/upload with `purpose=chat` and `channelId`; each shown by one message, deleted with it). `call`: the announcement of the conversation's running call you are in – it may be empty, and it rings everyone in a direct conversation, in a channel only the people it mentions. In an end-to-end encrypted space send `cipher` (`{\"v\":keyVersion,\"d\":base64}`, encrypted with the space key) instead of `text`, plus `mentions`/`mentionsChannel` for the notifications. `messageId`: a client-chosen id – a repeat answers with the stored message.",
     input: z.object({
       action: z.literal("chat.send"),
       channelId: uuid,
@@ -2190,6 +2199,7 @@ export const commandActions: ActionDoc[] = [
       threadId: uuid.optional(),
       alsoChannel: z.boolean().optional(),
       attachments: z.array(uuid).max(10).optional(),
+      call: z.boolean().optional(),
     }),
     result: z.object({ message: z.record(z.string(), z.unknown()) }),
   },
@@ -2287,6 +2297,27 @@ export const commandActions: ActionDoc[] = [
     description: "Off: you neither show the others how far you read nor see how far they did (conversation `receipts`). On by default.",
     input: z.object({ action: z.literal("chat.receipts"), on: z.boolean() }),
     result: z.object({ receipts: z.boolean() }),
+  },
+  {
+    action: "chat.status",
+    summary: "Set your chat status",
+    description: "An emoji and a short text (up to 100 characters) the full members of your workspaces see next to your name, with an optional end (`expiresAt`, epoch milliseconds, up to a year ahead). Both empty or null clears it.",
+    input: z.object({ action: z.literal("chat.status"), emoji: z.string().max(32).nullable().optional(), text: z.string().max(100).nullable().optional(), expiresAt: z.number().int().nullable().optional() }),
+    result: chatOwnStatus,
+  },
+  {
+    action: "chat.dnd",
+    summary: "Do not disturb",
+    description: "Until `until` (epoch milliseconds, up to a year ahead; null: off) no push notifications reach you and calls ring without a sound and without a push; the inbox still collects everything.",
+    input: z.object({ action: z.literal("chat.dnd"), until: z.number().int().nullable() }),
+    result: chatOwnStatus,
+  },
+  {
+    action: "chat.quiet",
+    summary: "Quiet hours",
+    description: "Every day from `from` to `to` (minutes after midnight in `timeZone`, an IANA zone; across midnight when `from` is later) do not disturb applies. null: none.",
+    input: z.object({ action: z.literal("chat.quiet"), quiet: z.object({ from: z.number().int().min(0).max(1439), to: z.number().int().min(0).max(1439), timeZone: z.string().max(64) }).nullable() }),
+    result: chatOwnStatus,
   },
 ];
 const otherActions = commandActionNames.filter((name) => !commandActions.some((a) => a.action === name));

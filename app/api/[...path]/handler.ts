@@ -1308,6 +1308,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           pageId: url.searchParams.get("page") ? z.uuid().parse(url.searchParams.get("page")) : undefined,
           offset: Number(url.searchParams.get("offset") || 0) || 0,
           usage: z.enum(["all", "unused"]).catch("all").parse(url.searchParams.get("usage") || "all"),
+          // The media library itself: also the files uploaded into chat
+          // conversations (#951, lib/chat-files.ts).
+          chat: url.searchParams.get("chat") === "1",
         }),
         { headers: { "Cache-Control": "no-store" } },
       );

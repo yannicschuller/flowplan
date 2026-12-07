@@ -37,6 +37,13 @@ import type { CallSession, PointerShown, SessionView } from "./call-session";
 import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
 import type { RemoteMedia } from "./transport";
 import "@/app/calls.css";
+import dynamic from "next/dynamic";
+import { moduleShownIn } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
+
+// A conversation's call writes its chat into the conversation (#951),
+// loaded only for such a call.
+const ConversationCallChat = dynamic(() => import("./call-conversation-chat").then((m) => ({ default: m.ConversationCallChat })), { ssr: false });
 
 type Self = { id: string; name: string; admin?: boolean };
 const noop = () => () => {};
@@ -169,7 +176,7 @@ function CallPanel({ session, view, self, pageId }: { session: CallSession | nul
             />
             {reactions && <ReactionPicker session={session} onDone={() => setReactions(false)} />}
             {settings && <Settings view={view} session={session} />}
-            {chatOpen && <Chat view={view} session={session} />}
+            {chatOpen && <CallChat view={view} session={session} />}
             <Floating view={view} />
           </>
         )}
@@ -486,10 +493,37 @@ function Settings({ view, session }: { view: SessionView; session: CallSession }
       {outputSelectable() && choose("audiooutput", t("Lautsprecher", "Speaker"), of("audiooutput"))}
       {!view.devices.length && <p className="call-hint">{t("Die Geräte zeigen sich, sobald du Mikrofon oder Kamera einmal erlaubt hast.", "The devices show once you have allowed the microphone or camera.")}</p>}
       <p className="call-hint subtle">
-        {t("Ton und Bild gehen direkt zwischen den Browsern, verschlüsselt. Flowplan speichert nichts davon – auch den Chat nicht.", "Sound and picture go directly between the browsers, encrypted. Flowplan stores none of it – not the chat either.")}
+        {view.context.kind === "page"
+          ? t("Ton und Bild gehen direkt zwischen den Browsern, verschlüsselt. Flowplan speichert nichts davon – auch den Chat nicht.", "Sound and picture go directly between the browsers, encrypted. Flowplan stores none of it – not the chat either.")
+          : t("Ton und Bild gehen direkt zwischen den Browsern, verschlüsselt. Flowplan speichert nichts davon – der Chat des Anrufs geht in die Unterhaltung.", "Sound and picture go directly between the browsers, encrypted. Flowplan stores none of it – the call's chat goes into the conversation.")}
       </p>
     </div>
   );
+}
+
+// The chat of the call: a channel's or direct conversation's call writes
+// into the conversation (when the chat is on and the space not encrypted),
+// a page's call keeps its own.
+function CallChat({ view, session }: { view: SessionView; session: CallSession }) {
+  const chatOn = moduleShownIn(useHiddenModules(), "chat");
+  const conversation = view.context.kind !== "page" && chatOn ? view.context.id : null;
+  const [takes, setTakes] = useState<boolean | null>(conversation ? null : false);
+  useEffect(() => {
+    if (!conversation) return setTakes(false);
+    let live = true;
+    void fetch(`/api/chat/channel?id=${encodeURIComponent(conversation)}`, { cache: "no-store" })
+      .then(async (answer) => {
+        const channel = answer.ok ? ((await answer.json()) as { encrypted?: boolean }) : null;
+        if (live) setTakes(!!channel && !channel.encrypted);
+      })
+      .catch(() => live && setTakes(false));
+    return () => {
+      live = false;
+    };
+  }, [conversation]);
+  if (takes === null) return null;
+  if (takes && conversation) return <ConversationCallChat channelId={conversation} self={view.self} mayWrite={view.speaker} />;
+  return <Chat view={view} session={session} />;
 }
 
 // The call's chat: kept in this tab only, gone when the call ends.

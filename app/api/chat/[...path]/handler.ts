@@ -9,6 +9,11 @@
 //   GET /api/chat/thread?message=            a message with its replies
 //   GET /api/chat/search?workspace=&q=       messages with these words
 //   GET /api/chat/scheduled?channel=         one's own messages sent later (lib/chat-extras.ts)
+//   GET /api/chat/presence?workspace=&active=1  online, away, in a call, status of
+//                                            the workspace's full members (lib/chat-presence.ts);
+//                                            active=1: this tab is in use
+//   GET /api/chat/status                     one's own status, do not disturb, quiet hours
+//   GET /api/chat/retention?workspace=       how long the workspace keeps messages
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -48,6 +53,12 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           return await threadMessages(user, uuid.parse(q("message")));
         case "scheduled":
           return await (await import("@/lib/chat-extras")).scheduledMessages(user, uuid.parse(q("channel")));
+        case "presence":
+          return await (await import("@/lib/chat-presence")).workspacePresence(user, q("workspace"), { active: q("active") === "1" });
+        case "status":
+          return await (await import("@/lib/chat-presence")).ownStatus(user.id);
+        case "retention":
+          return await (await import("@/lib/chat")).chatRetention(user, uuid.parse(q("workspace")));
         case "search":
           return await searchChat(user, uuid.parse(q("workspace")), z.string().max(500).parse(q("q") ?? ""));
         default:

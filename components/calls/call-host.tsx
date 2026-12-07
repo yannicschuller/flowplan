@@ -3,7 +3,11 @@
 // (components/workspace-app.tsx): the call screen – docked beside the page
 // or, when the column is needed for something else or the person goes on to
 // other pages, a small bar – loaded with the first call; and an incoming
-// ring (the live signal's "ring", lib/workspace-live.ts) with "Beitreten".
+// ring (the live signal's "ring", lib/workspace-live.ts) with "Ablehnen" and
+// "Annehmen", ringing with the person's notification sound (the bell when
+// it is off) – silent when they do not want to be disturbed now (`quiet`,
+// lib/chat-presence.ts). A conversation's call (#951) opens the
+// conversation beside it.
 import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
@@ -13,12 +17,14 @@ import type { CallContextKind } from "@/lib/calls/rights";
 import { useT } from "../i18n";
 import { loadView } from "../view-fallback";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
+import { notificationSound, playNotificationSound } from "@/lib/notification-sound-client";
 import "@/app/call-button.css";
 
 const CallScreen = dynamic(() => loadView(() => import("./call-panel").then((m) => ({ default: m.CallScreen }))), { ssr: false });
 
-type Ring = { call: string; context: string; by: string; at: number };
+type Ring = { call: string; context: string; by: string; at: number; quiet?: boolean };
 const RING_MS = 30_000;
+const RING_EVERY_MS = 3_000;
 
 export function CallHost({ self }: { self: { id: string; name: string; admin?: boolean } }) {
   const t = useT();
@@ -40,13 +46,26 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
   }, [ring]);
   const [kind, id] = ring?.context.split(":") ?? [];
   const ringing = shown && ring && kind && id && active?.key !== ring.context;
+  // The ring's sound, again every few seconds – never when quiet.
+  const audible = !!ringing && !ring?.quiet;
+  useEffect(() => {
+    if (!audible) return;
+    const chosen = notificationSound();
+    const sound = chosen === "off" ? "bell" : chosen;
+    playNotificationSound(sound);
+    const timer = window.setInterval(() => playNotificationSound(sound), RING_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [audible, ring?.call]);
   return (
     <>
       {active && <CallScreen key={active.key} self={self} />}
       {ringing && (
         <div className="call-ring" role="alert">
           <PhoneCall size={20} aria-hidden />
-          <span className="call-ring-text">{t(`${ring.by} ruft dich an.`, `${ring.by} is calling you.`)}</span>
+          <span className="call-ring-text">
+            {t(`${ring.by} ruft dich an.`, `${ring.by} is calling you.`)}
+            {ring.quiet && <small className="muted"> {t("(lautlos – bitte nicht stören)", "(silent – do not disturb)")}</small>}
+          </span>
           <button type="button" className="button compact" onClick={() => setRing(null)}>
             {t("Ablehnen", "Decline")}
           </button>
@@ -55,12 +74,14 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
             className="button compact primary"
             onClick={() => {
               setRing(null);
-              // A page's call: the page opens beside it.
+              // A page's call: the page opens beside it; a conversation's
+              // call: the conversation.
               if (kind === "page") window.location.hash = `page=${id}`;
+              else if (kind === "channel" || kind === "direct") window.location.hash = `chat/${id}`;
               void joinCall({ kind: kind as CallContextKind, id }, self);
             }}
           >
-            {t("Beitreten", "Join")}
+            {t("Annehmen", "Accept")}
           </button>
         </div>
       )}

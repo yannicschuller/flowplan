@@ -212,9 +212,18 @@ export async function readReceipts(userId: string, channel: Pick<ChatChannel, "i
 }
 
 // The worker's round (lib/page-reminders.ts pageReminderRound): messages
-// sent later and reminders that are due.
+// sent later and reminders that are due, and now and then the sweep of
+// chat files.
 export async function chatDueRound(now = Date.now()) {
   const sent = await sendScheduledMessages(now);
   const fired = await fireChatReminders(now);
+  // Files uploaded into conversations that are gone or were never sent
+  // (lib/chat-files.ts) – at most every SWEEP_MS.
+  if (now - lastSweep >= SWEEP_MS) {
+    lastSweep = now;
+    await (await import("./chat-files")).sweepChatFiles(now);
+  }
   return sent + fired;
 }
+const SWEEP_MS = 10 * 60_000;
+let lastSweep = 0;

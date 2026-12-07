@@ -73,6 +73,8 @@ export function notificationLine(
       return by(t("hat dich im Chat erwähnt", "mentioned you in the chat"), { detail: excerpt, place: p.channel || undefined });
     case "chat_message":
       return by(t("hat dir geschrieben", "wrote to you"), { detail: excerpt, place: p.channel || undefined });
+    case "call_ring":
+      return by(t("ruft dich an", "is calling you"));
     case "comment":
       return by(t("hat kommentiert", "commented"), { detail: excerpt });
     case "comment_text":

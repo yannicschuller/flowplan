@@ -12,6 +12,8 @@ import { useT } from "../i18n";
 import { PageIcon } from "../ui";
 import { applyChoice, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/lib/chat-client";
 import type { MediaPick } from "../media-picker";
+import type { PersonPresence } from "@/lib/chat-presence";
+import { PresenceDot } from "./presence";
 
 const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false });
 
@@ -36,6 +38,8 @@ export function ChatComposer({
   autoFocus,
   draftKey,
   schedule,
+  allowEmpty,
+  presence,
 }: {
   label: string;
   placeholder: string;
@@ -58,6 +62,10 @@ export function ChatComposer({
   draftKey?: string;
   // Sending later (#951): the composer offers a time.
   schedule?: (text: string, files: MediaPick[], at: number) => Promise<boolean>;
+  // Sending without text (a call's announcement, components/chat/chat-call.tsx).
+  allowEmpty?: boolean;
+  // Who is online, away or in a call – shown in the "@" picker.
+  presence?: Readonly<Record<string, PersonPresence>>;
 }) {
   const t = useT();
   const [text, setText] = useState(initial?.text ?? (draftKey ? (drafts.get(draftKey) ?? "") : ""));
@@ -84,7 +92,16 @@ export function ChatComposer({
   const options = useMemo<Option[]>(() => {
     if (!trigger) return [];
     if (trigger.kind === "@") {
-      const found: Option[] = matchPeople(people, trigger.query).map((p) => ({ key: p.id, label: `@${p.name}`, token: `<@${p.id}>`, icon: <At size={14} /> }));
+      const found: Option[] = matchPeople(people, trigger.query).map((p) => {
+        const status = presence?.[p.id]?.status;
+        return {
+          key: p.id,
+          label: `@${p.name}`,
+          token: `<@${p.id}>`,
+          icon: presence ? <PresenceDot presence={presence[p.id]} /> : <At size={14} />,
+          hint: status ? [status.emoji, status.text].filter(Boolean).join(" ") : undefined,
+        };
+      });
       if (channelMention && "channel".startsWith(trigger.query.toLowerCase()))
         found.push({ key: "channel", label: "@channel", token: "<!channel>", icon: <At size={14} />, hint: t("Alle in der Unterhaltung", "Everyone in the conversation") });
       return found;
@@ -94,7 +111,7 @@ export function ChatComposer({
       .filter((p) => (p.title || "").toLocaleLowerCase().includes(q))
       .slice(0, 8)
       .map((p) => ({ key: p.id, label: `#${p.title || t("Ohne Titel", "Untitled")}`, token: `<#page:${p.id}>`, icon: <PageIcon name={p.icon} /> }));
-  }, [trigger, people, pages, channelMention, t]);
+  }, [trigger, people, pages, channelMention, presence, t]);
   const open = !!trigger && options.length > 0;
 
   const look = (value: string, caret: number) => {
@@ -139,7 +156,7 @@ export function ChatComposer({
   };
   const send = async () => {
     const body = toTokens(text.trim(), refsIn(text, refs));
-    if ((!body && !files.length) || busy || disabled) return;
+    if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
     setBusy(true);
     try {
       const at = later ? new Date(later).getTime() : NaN;
@@ -321,7 +338,7 @@ export function ChatComposer({
               {t("Abbrechen", "Cancel")}
             </button>
           )}
-          <button type="button" className="button primary compact" disabled={disabled || busy || (!text.trim() && !files.length)} onClick={() => void send()} aria-label={submitLabel ?? t("Senden", "Send")}>
+          <button type="button" className="button primary compact" disabled={disabled || busy || (!text.trim() && !files.length && !allowEmpty)} onClick={() => void send()} aria-label={submitLabel ?? t("Senden", "Send")}>
             {submitLabel ?? <PaperPlaneRight size={16} />}
           </button>
         </span>

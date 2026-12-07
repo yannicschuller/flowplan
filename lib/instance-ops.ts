@@ -44,7 +44,14 @@ export async function workspaceBytes(workspaceId: string) {
     Number((await one<{ n: number | null }>("SELECT SUM(COALESCE(length(data),0)) n FROM notebook_stickers WHERE workspace_id=?", workspaceId))?.n || 0) +
     Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM notebook_templates WHERE workspace_id=?", workspaceId))?.n || 0) +
     // Faces uploaded for the workspace's look (lib/workspace-fonts.ts).
-    Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM workspace_fonts WHERE workspace_id=?", workspaceId))?.n || 0)
+    Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM workspace_fonts WHERE workspace_id=?", workspaceId))?.n || 0) +
+    // Files uploaded into chat conversations (#951, lib/chat-files.ts).
+    Number(
+      (await one<{ n: number | null }>(
+        "SELECT SUM(f.size) n FROM files f JOIN chat_channels c ON c.id=f.chat_channel_id WHERE f.page_id IS NULL AND c.workspace_id=?",
+        workspaceId,
+      ))?.n || 0,
+    )
   );
 }
 export async function workspaceQuotaMb(workspaceId: string) {

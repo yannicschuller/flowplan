@@ -12,10 +12,17 @@ import { readableThroughLink } from "./file-links";
 import type { Identity } from "./types";
 
 export type StoredFile = { id: string; page_id: string; name: string; mime: string };
+type FileRow = StoredFile & { deleted_at?: string | null; chat_channel_id?: string | null; created_by?: string | null };
 
 export async function readableFile(user: Identity, fileId: string): Promise<StoredFile> {
-  const file = await one<StoredFile & { deleted_at?: string | null }>("SELECT * FROM files WHERE id=?", fileId);
+  const file = await one<FileRow>("SELECT * FROM files WHERE id=?", fileId);
   if (!file) throw new HttpError(404, "Datei fehlt.");
+  // Uploaded into a chat conversation (#951, lib/chat-files.ts): no page,
+  // only the conversation's readers (before it is sent: its uploader).
+  if (!file.page_id && file.chat_channel_id) {
+    if (await (await import("./chat-files")).readableChatFile(user, file)) return file;
+    throw new HttpError(404, "Datei fehlt.");
+  }
   try {
     const owner = await requirePage(user, file.page_id);
     await requireUnlocked(user, owner);

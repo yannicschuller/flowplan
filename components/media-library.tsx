@@ -172,14 +172,29 @@ export function MediaLibrary({
       press.current = null;
     },
   });
+  // A file uploaded into a conversation (#951): its message.
+  const openChat = (item: MediaItem) => {
+    if (!item.chat) return;
+    window.location.hash = `chat/${item.chat.channelId}/${item.chat.messageId}`;
+  };
+  const chatPlace = (item: MediaItem) =>
+    item.chat?.kind === "direct"
+      ? t("Direktnachricht", "Direct message")
+      : item.chat?.general
+        ? t("#Allgemein", "#General")
+        : item.chat?.name
+          ? `#${item.chat.name}`
+          : t("Chat", "Chat");
   function menuItems(item: MediaItem, element: HTMLElement): ContextMenuItem[] {
     const items: ContextMenuItem[] = [
       { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".media-thumb")?.click() },
-      { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
+      item.chat
+        ? { icon: <FileText />, label: t("Im Chat öffnen", "Open in the chat"), run: () => openChat(item) }
+        : { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
     ];
     if (item.kind === "pdf") items.push({ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(item.url, item.name) });
     if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
-    if (spaces && pages)
+    if (spaces && pages && !item.chat)
       items.push(
         { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database…"), run: () => setTarget({ mode: "record", item }) },
         { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page…"), run: () => setTarget({ mode: "page", item }) },
@@ -197,6 +212,8 @@ export function MediaLibrary({
           workspace: workspaceId,
           kind,
           usage: usage === "duplicates" ? "all" : usage,
+          // Files uploaded into chat conversations (#951) as well.
+          chat: "1",
           q: query,
           offset: String(offset),
         })}`,
@@ -475,13 +492,19 @@ export function MediaLibrary({
                 ).toLocaleDateString(LOCALE_TAG)}
               </small>
               <span className="media-actions">
-                <button
-                  className="text-button media-page"
-                  onClick={() => onOpen(item.pageId)}
-                  title={t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)}
-                >
-                  {item.pageTitle}
-                </button>
+                {item.chat ? (
+                  <button className="text-button media-page" onClick={() => openChat(item)} title={t("Im Chat öffnen", "Open in the chat")}>
+                    {chatPlace(item)}
+                  </button>
+                ) : (
+                  <button
+                    className="text-button media-page"
+                    onClick={() => onOpen(item.pageId)}
+                    title={t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)}
+                  >
+                    {item.pageTitle}
+                  </button>
+                )}
                 {item.kind === "pdf" && (
                   <button
                     type="button"

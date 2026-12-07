@@ -2,8 +2,9 @@
 // single request (a multipart form streamed to disk, lib/multipart-stream.ts)
 // and the upload in parts (POST /api/uploads/{id}/complete,
 // lib/chunked-upload.ts, #862), so both answer alike. The fields are the
-// form's: pageId (or purpose "page" with spaceId and parentId), purpose
-// (cover, comment, e2ee, page, record), rowId, fileId; with purpose
+// form's: pageId (or purpose "page" with spaceId and parentId, or purpose
+// "chat" with channelId, #951), purpose (cover, comment, e2ee, page,
+// record, chat), rowId, fileId; with purpose
 // "record" (files dropped on a database view, #905) also fileField and
 // createFileField.
 import { readFileSync, statSync } from "node:fs";
@@ -86,7 +87,9 @@ export const uploadFilePlace = async (user: Identity, fields: UploadFields) =>
 // Fields sent before the file (the apps send pageId first): a page that
 // refuses the upload does so before the file is read.
 export async function checkUploadFields(user: Identity, fields: UploadFields) {
-  if (fields.get("purpose") === "page") {
+  if (fields.get("purpose") === "chat") {
+    if (fields.has("channelId")) await (await import("./chat-files")).chatUploadTarget(user, fields.get("channelId"));
+  } else if (fields.get("purpose") === "page") {
     if (fields.has("spaceId")) await uploadFilePlace(user, fields);
   } else if (fields.get("purpose") === "record") {
     if (fields.has("pageId")) await recordTarget(user, fields);
@@ -101,7 +104,11 @@ const COVER_TYPES = "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.";
 export async function checkUploadStart(user: Identity, fields: UploadFields, file: { size: number; type: string }) {
   const maxUpload = await maxUploadMbFor(user);
   if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
-  if (fields.get("purpose") === "page") {
+  if (fields.get("purpose") === "chat") {
+    // A file straight into a conversation (#951, lib/chat-files.ts).
+    const channel = await (await import("./chat-files")).chatUploadTarget(user, fields.get("channelId"));
+    await enforceQuota(channel.workspace_id, file.size);
+  } else if (fields.get("purpose") === "page") {
     const place = await uploadFilePlace(user, fields);
     await enforceQuota(place.workspaceId, file.size);
   } else if (fields.get("purpose") === "record") {
@@ -118,6 +125,14 @@ export async function checkUploadStart(user: Identity, fields: UploadFields, fil
 // The file into its place: the answer of POST /api/upload.
 export async function acceptUpload(user: Identity, fields: UploadFields, file: UploadedFile | null) {
   const maxUpload = await maxUploadMbFor(user);
+  if (fields.get("purpose") === "chat") {
+    // A file straight into a conversation (#951, lib/chat-files.ts): no
+    // page, readable for the conversation's readers once a message shows it.
+    const { chatUploadTarget, storeChatUpload } = await import("./chat-files");
+    const channel = await chatUploadTarget(user, fields.get("channelId"));
+    if (!file) throw new HttpError(400, "Datei fehlt.");
+    return await storeChatUpload(user, channel, file);
+  }
   if (fields.get("purpose") === "page") {
     const place = await uploadFilePlace(user, fields);
     if (!file) throw new HttpError(400, "Datei fehlt.");
