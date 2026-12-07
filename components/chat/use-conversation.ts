@@ -39,6 +39,8 @@ export function useConversation(channelId: string, around: number | null) {
   useEffect(() => {
     let alive = true;
     setState(EMPTY);
+    // -1: the place of a linked message is still being looked up.
+    if (around === -1) return;
     void fetchPage(channelId, around !== null ? { before: String(around + 25), limit: "50" } : { limit: "50" })
       .then((page) => {
         if (!alive) return;
