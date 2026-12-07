@@ -69,6 +69,13 @@
       "issues": [
         988
       ]
+    },
+    {
+      "de": "Browser-Erweiterung 0.5.2: „Ganze Seite“ speichert den Artikel samt nachgeladener Bilder – auch auf Wikipedia statt nur der Quellen. Tags werden Tags der Seite, Markierungen landen auf der schon gespeicherten Seite der Webseite, und „Wird gespeichert …“ erscheint sofort.",
+      "en": "Browser extension 0.5.2: “Whole page” saves the article with its lazy-loaded pictures – on Wikipedia too, not only the references. Tags become the page’s tags, highlights go into the page already saved for that web page, and “Saving …” shows at once.",
+      "issues": [
+        990
+      ]
     }
   ],
   "improvements": [

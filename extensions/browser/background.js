@@ -28,18 +28,18 @@ async function badge(text, color) {
   } catch {}
 }
 
+// The message first, as soon as the server has answered (#990); the badge
+// alongside.
 async function done(tab, mode, result) {
-  await badge(result && result.duplicate ? "=" : "✓", "#2f855a");
-  await toast(tab, savedText(mode, result), "ok", result && result.url);
+  await Promise.all([toast(tab, savedText(mode, result), "ok", result && result.url), badge(result && result.duplicate ? "=" : "✓", "#2f855a")]);
 }
 
 async function failed(tab, error) {
   console.warn("Flowplan:", error && error.message);
-  await badge("!", "#c53030");
   let text = (error && error.message) || msg("errorNetwork");
   // A token that is invalid, expired or revoked (401) or may only read (403).
   if (error && (error.status === 401 || error.status === 403)) text = `${text} ${msg("errorSignInAgain")}`;
-  await toast(tab, text, "error");
+  await Promise.all([toast(tab, text, "error"), badge("!", "#c53030")]);
 }
 
 // Without a connection or a target the popup is where to choose one: it
@@ -54,9 +54,13 @@ async function chosenTarget() {
   throw new Error(msg(stored.instance && stored.token ? "errorNoTargetMenu" : "errorNotConnectedMenu"));
 }
 
+// "Saving …" in the page right away, so every click shows something at
+// once (#990); the result replaces it once that message is there.
 async function highlight(tab, fallbackText) {
+  let busy = Promise.resolve();
   try {
     const { target, tags } = await chosenTarget();
+    busy = toast(tab, msg("saving"), "busy");
     let data;
     try {
       data = await collect(tab, "highlight");
@@ -65,18 +69,26 @@ async function highlight(tab, fallbackText) {
     }
     if (!data.html && !data.text && fallbackText) data.text = fallbackText;
     if (!data.html && !data.text) throw new Error(msg("errorNoSelection"));
-    await done(tab, "highlight", await save("highlight", data, target, { tags }));
+    const result = await save("highlight", data, target, { tags });
+    await busy;
+    await done(tab, "highlight", result);
   } catch (error) {
+    await busy;
     await failed(tab, error);
   }
 }
 
 async function savePage(tab) {
+  let busy = Promise.resolve();
   try {
     const { target, tags } = await chosenTarget();
+    busy = toast(tab, msg("saving"), "busy");
     const data = await collect(tab, "page");
-    await done(tab, "page", await save("page", data, target, { tags }));
+    const result = await save("page", data, target, { tags });
+    await busy;
+    await done(tab, "page", result);
   } catch (error) {
+    await busy;
     await failed(tab, error);
   }
 }

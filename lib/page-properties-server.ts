@@ -449,6 +449,35 @@ export async function setPageValues(page: Pick<Page, "id" | "workspace_id" | "sp
   }
 }
 
+// Tags by name added to a page from outside the editor (the browser
+// extension, #990), as tagging in the app does: a tag of the page's context
+// is added, a new name creates the tag where the person may create tags.
+// The caller has checked that the person may edit the page. Returns the
+// names that could not be set (no right to create them, a name of another
+// space, the limits), so the caller can keep them as text.
+export async function addPageTags(user: Identity, page: Pick<Page, "id" | "workspace_id" | "space_id">, names: string[]): Promise<string[]> {
+  if (!names.length || await isEncryptedPage(page)) return names;
+  const current = (await pageMeta(page.id)).tags;
+  const ids = [...current];
+  const left: string[] = [];
+  for (const name of names) {
+    try {
+      const tagId = ids.length < MAX_TAGS_PER_PAGE ? await resolveTag(user, scopeOf(page), name) : null;
+      if (tagId) {
+        if (!ids.includes(tagId)) ids.push(tagId);
+      } else left.push(name);
+    } catch (e) {
+      if (!(e instanceof HttpError) || ![400, 403, 409].includes(e.status)) throw e;
+      left.push(name);
+    }
+  }
+  if (ids.length > current.length) {
+    await setPageTags(user, page, ids);
+    await touch(page.id);
+  }
+  return left;
+}
+
 // The names of a page's tags, in its order.
 export async function pageTagNames(pageId: string): Promise<string[]> {
   return (await all<{ name: string }>(

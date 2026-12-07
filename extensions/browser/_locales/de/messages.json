@@ -18,7 +18,7 @@
   "savePage": { "message": "Ganze Seite" },
   "saveSelection": { "message": "Auswahl" },
   "saveBookmark": { "message": "Nur Lesezeichen" },
-  "highlightHint": { "message": "Markierungen: Text auswählen, dann Rechtsklick → „In Flowplan markieren“ (oder Alt+Umschalt+H). Sie landen als Zitat im Ziel, mit den Tags oben. Rechtsklick woanders auf der Seite → „Seite in Flowplan speichern“ speichert die ganze Seite dorthin." },
+  "highlightHint": { "message": "Markierungen: Text auswählen, dann Rechtsklick → „In Flowplan markieren“ (oder Alt+Umschalt+H). Sie landen als Zitat auf der Seite, die im Ziel schon für diese Webseite gespeichert ist (sonst auf einer neuen), mit den Tags oben. Rechtsklick woanders auf der Seite → „Seite in Flowplan speichern“ speichert die ganze Seite dorthin." },
   "newPageIn": { "message": "Neue Seite in $SPACE$", "placeholders": { "space": { "content": "$1" } } },
   "spacesGroup": { "message": "$WORKSPACE$ – Bereiche", "placeholders": { "workspace": { "content": "$1" } } },
   "pagesGroup": { "message": "$WORKSPACE$ – Seiten und Datenbanken", "placeholders": { "workspace": { "content": "$1" } } },

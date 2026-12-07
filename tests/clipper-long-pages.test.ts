@@ -18,6 +18,7 @@ const { bootstrap } = await import("../lib/api");
 const { createApiToken } = await import("../lib/api-tokens");
 const { saveClip, MAX_CLIP_HTML } = await import("../lib/clipper");
 const { GET, POST } = await import("../app/api/clipper/[action]/handler");
+const { pageTagNames } = await import("../lib/page-properties-server");
 
 const uid = id();
 await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Aurelie", "aurelie@example.test");
@@ -63,7 +64,7 @@ function browser(pageHtml: string, url: string, storage: Record<string, unknown>
   const bg = new Window({ url: `${ORIGIN}/background.html` });
   const host = bg as unknown as Record<string, unknown>;
   const listeners: Record<string, (...args: unknown[]) => unknown> = {};
-  const state = { menus: [] as { id: string; contexts: string[] }[], sent: [] as Record<string, unknown>[], popup: 0, badge: "" };
+  const state = { menus: [] as { id: string; contexts: string[] }[], sent: [] as Record<string, unknown>[], popup: 0, badge: "", busy: 0, later: 0 };
   host.chrome = {
     i18n: { getMessage: (key: string) => key, getUILanguage: () => "en" },
     storage: {
@@ -74,7 +75,10 @@ function browser(pageHtml: string, url: string, storage: Record<string, unknown>
       },
     },
     scripting: {
-      executeScript: async ({ files, func, args }: { files?: string[]; func?: (...a: unknown[]) => unknown; args?: unknown[] }) => {
+      executeScript: async ({ files, func, args, injectImmediately }: { files?: string[]; func?: (...a: unknown[]) => unknown; args?: unknown[]; injectImmediately?: boolean }) => {
+        // Every injection runs at once, not when the page is idle (#990).
+        if (!injectImmediately) state.later++;
+        if (args?.[1] === "busy") state.busy++;
         if (files) {
           for (const file of files) inTab(source(file));
           return [];
@@ -110,8 +114,9 @@ function browser(pageHtml: string, url: string, storage: Record<string, unknown>
   const toast = async () => {
     for (let i = 0; i < 300; i++) {
       const el = tabWindow.document.querySelector("flowplan-clipper-toast") as unknown as { shadowRoot: ShadowRoot } | null;
-      if (el?.shadowRoot) {
-        const box = el.shadowRoot.querySelector("[role]")!;
+      const box = el?.shadowRoot?.querySelector("[role]");
+      // "Saving …" shows first (#990); the result replaces it.
+      if (box && !box.classList.contains("busy")) {
         return { text: box.textContent || "", role: box.getAttribute("role"), link: box.querySelector("a")?.getAttribute("href") || "" };
       }
       await new Promise((resolve) => setTimeout(resolve, 20));
@@ -163,7 +168,7 @@ test("a long Wikipedia article as the extension 0.5.0 sent it is saved, not refu
   assert.equal(saved.status, 200, saved.data.error);
   assert.equal(saved.data.truncated, undefined, "this size is kept whole");
   const stored = await html(saved.data.pageId!);
-  assert.ok(stored.includes("<p>#bookmark</p>"), "the tag");
+  assert.deepEqual(await pageTagNames(saved.data.pageId!), ["bookmark"], "the tag, as the page's tag (#990)");
   assert.ok(stored.includes("Section 0") && stored.includes("Section 34"), "every section");
   assert.ok(stored.includes("news.example/2015/article-350.html"), "down to the last reference");
   assert.equal((await one<{ title: string }>("SELECT title FROM pages WHERE id=?", saved.data.pageId!))!.title, "Amazon Prime Video - Wikipedia");
@@ -215,10 +220,10 @@ test("a refused clip says which field and why (#913)", async () => {
     tags: ["#bookmark", " ", "t".repeat(200), ...Array.from({ length: 40 }, (_, i) => `tag${i}`)],
   });
   assert.equal(lenient.status, 200, lenient.data.error);
-  const stored = await html(lenient.data.pageId!);
-  assert.match(stored, /#bookmark /);
-  assert.match(stored, new RegExp(`#${"t".repeat(60)} `));
-  assert.doesNotMatch(stored, /#tag19\b/, "at most 20 tags");
+  const names = await pageTagNames(lenient.data.pageId!);
+  assert.ok(names.includes("bookmark") && names.includes("t".repeat(60)), names.join());
+  assert.equal(names.length, 20, "at most 20 tags");
+  assert.ok(!names.includes("tag19"));
 });
 
 test("the same passage of the same source is not highlighted twice (#913)", async () => {
@@ -232,15 +237,14 @@ test("the same passage of the same source is not highlighted twice (#913)", asyn
   assert.equal(again.pageId, first.pageId);
   let page = await html(first.pageId);
   assert.equal(count(page, "<blockquote"), 1);
-  assert.equal(count(page, "#bookmark"), 1);
-  assert.doesNotMatch(page, /#neu/, "nothing is added for a skipped highlight");
+  assert.deepEqual(await pageTagNames(first.pageId), ["bookmark"]);
+  assert.doesNotMatch(page, /#bookmark|#neu/, "tags are the page's tags (#990), nothing is added for a skipped highlight");
   // Another passage is appended, with only the tag the page lacks.
   const second = await saveClip(aurelie, { mode: "highlight", target: pageTarget, url, title: "Zitate", text: "Zweiter Satz.", tags: ["Bookmark", "neu"] });
   assert.equal(second.duplicate, undefined);
   page = await html(first.pageId);
   assert.equal(count(page, "<blockquote"), 2);
-  assert.equal(count(page.toLowerCase(), "#bookmark"), 1);
-  assert.equal(count(page, "#neu"), 1);
+  assert.deepEqual(await pageTagNames(first.pageId), ["bookmark", "neu"], "the tag the page lacks is added");
   // The same passage from another source is a new quote.
   await saveClip(aurelie, { mode: "highlight", target: pageTarget, url: "https://other.example/", title: "Andere", text: "Zweiter Satz." });
   assert.equal(count(await html(first.pageId), "<blockquote"), 3);
@@ -287,9 +291,13 @@ test("context menu: save the page, highlight with the stored tags, see it in the
     assert.match(saved.link, /^https:\/\/flowplan\.example\.test\/#page=/);
     assert.deepEqual(b.state.sent[0].tags, ["bookmark", "wiki"]);
     assert.equal(b.state.sent[0].mode, "page");
+    // "Saving …" at once, every script injected without waiting for the
+    // page to be idle (#990).
+    assert.equal(b.state.busy, 1);
+    assert.equal(b.state.later, 0);
     const pageId = saved.link.split("#page=")[1];
-    assert.match(await html(pageId), /#bookmark #wiki/);
-    // A highlight: a new page for the source, with the tags.
+    assert.deepEqual(await pageTagNames(pageId), ["bookmark", "wiki"]);
+    // A highlight goes into the page just saved for this web page (#990).
     b.clearToast();
     b.select("p");
     await b.listeners.command("highlight-selection", b.tab);
@@ -297,8 +305,9 @@ test("context menu: save the page, highlight with the stored tags, see it in the
     assert.match(highlighted.text, /highlighted/);
     assert.deepEqual(b.state.sent[1].tags, ["bookmark", "wiki"]);
     const highlightPage = highlighted.link.split("#page=")[1];
-    assert.notEqual(highlightPage, pageId);
-    assert.match(await html(highlightPage), /#bookmark #wiki/);
+    assert.equal(highlightPage, pageId);
+    assert.equal(count(await html(highlightPage), "<blockquote"), 1);
+    assert.deepEqual(await pageTagNames(pageId), ["bookmark", "wiki"]);
     // The same passage again: skipped, and said so.
     b.clearToast();
     await b.listeners.menu({ menuItemId: "flowplan-highlight", selectionText: "x" }, b.tab);

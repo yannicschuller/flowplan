@@ -13,6 +13,7 @@ const { createWorkspace, createPage } = await import("../lib/seed");
 const { bootstrap } = await import("../lib/api");
 const { createApiToken, identityFromApiToken } = await import("../lib/api-tokens");
 const { clipHtml, clipperCors, clipperUser, clipperTargets, saveClip, isExtensionOrigin } = await import("../lib/clipper");
+const { pageTagNames } = await import("../lib/page-properties-server");
 // The content script is a plain script (no module), as the browser runs it.
 runInThisContext(readFileSync("extensions/browser/extract.js", "utf8"), { filename: "extract.js" });
 type Extract = {
@@ -174,7 +175,9 @@ test("whole page and selection: new page in a space, sub-page, record with tags"
   assert.equal(saved.url, `https://flowplan.example.test/#page=${saved.pageId}`);
   const page = await html(saved.pageId);
   assert.match(page, new RegExp(`<a href="${literal(url)}"`));
-  assert.match(page, /#planung #teams/);
+  // The tags are the page's tags, not text (#990).
+  assert.deepEqual(await pageTagNames(saved.pageId), ["planung", "teams"]);
+  assert.doesNotMatch(page, /#planung|#teams/);
   assert.match(page, /href="https:\/\/news\.example\/x"/);
   assert.doesNotMatch(page, /<script/);
   const parent = await createPage(wid, space, anna.id, "Recherche", "document");
