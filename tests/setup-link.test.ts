@@ -275,6 +275,13 @@ test("the export: what the instance would have, and back through the link", () =
   assert.deepEqual(config, { level: "default-hidden", off: ["views", "calendar"], settings: { allowSignup: false, publicDailyLimit: 20 }, answers: { purpose: ["work"] }, source: "app" });
   assert.deepEqual(decoded(encodeSetupConfig(config)).config, config);
   assert.equal(exportedConfig({ off: [], target: "off", settings: [], checklist: [], confirmed: [], answers: {} }).level, "instance-off");
+  // The answers about chat, calls and guests go along for a team, not for
+  // "Allein" (their question is skipped then).
+  const team = exportedConfig({ off: [], target: "off", settings: [], checklist: [], confirmed: [], answers: { team: ["small"], talk: ["other"], video: ["often"], guests: ["no"] } });
+  assert.deepEqual(team.answers, { team: ["small"], talk: ["other"], video: ["often"], guests: ["no"] });
+  assert.deepEqual(decoded(encodeSetupConfig(team)).config.answers, team.answers);
+  const alone = exportedConfig({ off: [], target: "off", settings: [], checklist: [], confirmed: [], answers: { team: ["alone"], talk: ["other"], video: ["often"] } });
+  assert.deepEqual(alone.answers, { team: ["alone"] });
 });
 
 test("the settings file of a proposal: only its keys, the right list per level, no secrets", () => {

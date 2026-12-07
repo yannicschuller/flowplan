@@ -12,7 +12,8 @@ import { answerOf, normaliseAnswers, type QuestionId } from "./questions";
 // How a proposal is made:
 //   1. every rule whose answer was given turns its blocks on (`on`) or
 //      suggests them off (`off`); a block one answer turns on stays on even
-//      when another suggests it off – except `force` (a plain "no" to AI);
+//      when another suggests it off – except `force` (a plain "no" to AI,
+//      chat with another tool, never calls, no guests);
 //   2. what the blocks turned on need comes along (withRequirements), with
 //      "needed by" as the reason; a forced-off block takes the blocks that
 //      need it along (withDependents);
@@ -41,6 +42,16 @@ export const RULES: readonly Rule[] = [
   { question: "team", answer: "alone", off: ["comments", "meetings", "chat", "calls", "scheduling", "guestlinks"] },
   { question: "team", answer: "small", on: ["comments", "meetings", "scheduling"] },
   { question: "team", answer: "team", on: ["comments", "meetings", "views", "calendar", "chat", "calls", "scheduling", "guestlinks"] },
+  // How a team keeps in touch: an answer that rules a block out is forced,
+  // or "Mit einem Team" would keep it on whatever was said.
+  { question: "talk", answer: "flowplan", on: ["chat"] },
+  { question: "talk", answer: "other", off: ["chat"], force: true },
+  { question: "talk", answer: "none", off: ["chat"], force: true },
+  { question: "video", answer: "often", on: ["calls", "scheduling"] },
+  { question: "video", answer: "sometimes", on: ["calls"] },
+  { question: "video", answer: "never", off: ["calls"], force: true },
+  { question: "guests", answer: "yes", on: ["guestlinks"] },
+  { question: "guests", answer: "no", off: ["guestlinks"], force: true },
   { question: "writing", answer: "pen", on: ["notebooks", "pdf"] },
   { question: "writing", answer: "diagrams", on: ["whiteboards", "drawio"] },
   { question: "writing", answer: "pdfs", on: ["pdf"] },

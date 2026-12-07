@@ -1,10 +1,11 @@
 // The feature assistant's rules (#836, lib/feature-assistant/), pure:
-//   - the questions: six for everyone, two for admins, stable ids, both
+//   - the questions: nine for everyone (three of them – chat, calls,
+//     guests – skipped for "Allein"), two for admins, stable ids, both
 //     languages; answers read leniently (unknown ones dropped, one answer
-//     for a single-choice question);
+//     for a single-choice question, answers to skipped questions dropped);
 //   - the proposal per class of answer: what each answer turns on or
 //     suggests off, "on" winning over a soft "off", a plain "no" to AI
-//     forcing it off, dependencies applied (with "needed by" as reason),
+//     (and chat with another tool, never calls, no guests) forcing it off, dependencies applied (with "needed by" as reason),
 //     every switchable block exactly once in on or off, a reason for every
 //     block, no answer = everything on;
 //   - the admin answers' instance settings (open sign-up limits publishing);
@@ -16,7 +17,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { FEATURE_MODULES, type FeatureModule } from "../lib/feature-modules";
 import { ALWAYS_ON, FEATURE_BLOCKS, isBlockId } from "../lib/feature-blocks";
-import { QUESTIONS, RULES, SETTING_RULES, answerOf, normaliseAnswers, proposeFeatures, reasonText, type Proposal } from "../lib/feature-assistant";
+import { QUESTIONS, RULES, SETTING_RULES, answerOf, askedQuestions, normaliseAnswers, proposeFeatures, reasonText, type Proposal } from "../lib/feature-assistant";
 import { CATALOG_LOCALES, featureCatalog, featureCatalogJson } from "../lib/feature-assistant/catalog";
 
 const en = (_de: string, english: string) => english;
@@ -33,12 +34,12 @@ function wellFormed(p: Proposal) {
   for (const id of p.on) for (const need of FEATURE_BLOCKS.find((b) => b.id === id)!.requires) assert.ok(p.on.includes(need), `${id} needs ${need}`);
 }
 
-test("the questions: six for everyone, two for admins, stable ids, both languages", () => {
+test("the questions: nine for everyone, two for admins, stable ids, both languages", () => {
   assert.deepEqual(
     QUESTIONS.map((q) => q.id),
-    ["purpose", "team", "writing", "planning", "automation", "ai", "signup", "users"],
+    ["purpose", "team", "talk", "video", "guests", "writing", "planning", "automation", "ai", "signup", "users"],
   );
-  assert.equal(QUESTIONS.filter((q) => q.audience === "everyone").length, 6);
+  assert.equal(QUESTIONS.filter((q) => q.audience === "everyone").length, 9);
   assert.equal(QUESTIONS.filter((q) => q.audience === "admin").length, 2);
   for (const q of QUESTIONS) {
     assert.ok(q.label.de && q.label.en, q.id);
@@ -48,7 +49,13 @@ test("the questions: six for everyone, two for admins, stable ids, both language
   // Every rule names a real answer and real blocks.
   for (const r of [...RULES, ...SETTING_RULES]) assert.ok(answerOf(r.question, r.answer), `${r.question}.${r.answer}`);
   for (const r of RULES) for (const m of [...(r.on ?? []), ...(r.off ?? [])]) assert.ok((FEATURE_MODULES as readonly string[]).includes(m), m);
-  // Every answer of the six questions does something (else why ask).
+  // Only the questions about how a team keeps in touch can be skipped, and
+  // only by answers that exist.
+  for (const q of QUESTIONS.filter((q) => q.skipIf)) {
+    assert.ok(["talk", "video", "guests"].includes(q.id), q.id);
+    for (const a of q.skipIf!.answers) assert.ok(answerOf(q.skipIf!.question, a), `${q.id} skipIf ${a}`);
+  }
+  // Every answer of the questions for everyone does something (else why ask).
   for (const q of QUESTIONS.filter((q) => q.audience === "everyone"))
     for (const a of q.answers) if (!(q.id === "writing" && a.id === "typing") && !(q.id === "planning" && a.id === "little")) assert.ok(RULES.some((r) => r.question === q.id && r.answer === a.id), `${q.id}.${a.id}`);
 });
@@ -57,6 +64,43 @@ test("answers read leniently", () => {
   assert.deepEqual(normaliseAnswers(null), {});
   assert.deepEqual(normaliseAnswers({ purpose: ["study", "nonsense", "study"], team: ["alone", "team"], ai: "maybe", later: "x" }), { purpose: ["study"], team: ["alone"] });
   assert.deepEqual(normaliseAnswers({ writing: "pen" }), { writing: ["pen"] });
+  // The questions about chat, calls and guests don't count for "Allein".
+  assert.deepEqual(normaliseAnswers({ team: "alone", talk: "flowplan", video: "often", guests: "yes" }), { team: ["alone"] });
+  assert.deepEqual(normaliseAnswers({ team: "small", talk: "flowplan", video: "often", guests: "yes" }), { team: ["small"], talk: ["flowplan"], video: ["often"], guests: ["yes"] });
+  assert.deepEqual(normaliseAnswers({ talk: "other" }), { talk: ["other"] });
+});
+
+test("the questions asked: chat, calls and guests skipped for Allein", () => {
+  const ids = (answers: Record<string, string[]>) => askedQuestions(QUESTIONS, answers).map((q) => q.id);
+  assert.deepEqual(ids({}), QUESTIONS.map((q) => q.id));
+  assert.deepEqual(ids({ team: ["team"] }), QUESTIONS.map((q) => q.id));
+  assert.deepEqual(ids({ team: ["alone"] }), ["purpose", "team", "writing", "planning", "automation", "ai", "signup", "users"]);
+});
+
+test("how a team keeps in touch: chat, calls, scheduling, guest links", () => {
+  // Flowplan's chat, often on calls, guests: all four on, with reasons.
+  const all = proposeFeatures({ team: "small", talk: "flowplan", video: "often", guests: "yes" });
+  wellFormed(all);
+  for (const m of ["chat", "calls", "scheduling", "guestlinks"] as const) assert.ok(isOn(all, m), m);
+  assert.deepEqual(reasons(all, "chat"), ["Because you chose “In Flowplan's chat”: Chat on"]);
+  // Sometimes: calls, but scheduling only from "Mit wenigen Leuten".
+  const sometimes = proposeFeatures({ purpose: "personal", video: "sometimes" });
+  assert.ok(isOn(sometimes, "calls") && !isOn(sometimes, "scheduling") && !isOn(sometimes, "guestlinks"));
+  // A team that uses Slack, never calls and invites nobody: forced off,
+  // whatever "Mit einem Team" turns on – and guest links go with calls.
+  const slack = proposeFeatures({ team: "team", talk: "other", video: "never" });
+  wellFormed(slack);
+  assert.ok(!isOn(slack, "chat") && !isOn(slack, "calls") && !isOn(slack, "guestlinks"));
+  assert.ok(isOn(slack, "scheduling") && isOn(slack, "comments"));
+  assert.deepEqual(reasons(slack, "chat"), ["Because you chose “As a team”: Chat on", "Because you chose “With another tool such as Slack or Teams”: Chat off"]);
+  const noGuests = proposeFeatures({ team: "team", guests: "no" });
+  assert.ok(!isOn(noGuests, "guestlinks") && isOn(noGuests, "calls") && isOn(noGuests, "scheduling"));
+  assert.ok(!isOn(proposeFeatures({ team: "team", talk: "none" }), "chat"));
+  // Guests bring calls and scheduling along.
+  const guests = proposeFeatures({ purpose: "personal", guests: "yes" });
+  assert.ok(isOn(guests, "calls") && isOn(guests, "scheduling"));
+  // Alone: the three don't count – the same proposal as without them.
+  assert.deepEqual(proposeFeatures({ team: "alone", talk: "flowplan", video: "often", guests: "yes" }), proposeFeatures({ team: "alone" }));
 });
 
 test("no answer: everything stays on", () => {
@@ -111,6 +155,9 @@ test("everything chosen: every block on but the ones nobody asked for", () => {
   const p = proposeFeatures({
     purpose: ["personal", "work", "study", "club"],
     team: "team",
+    talk: "flowplan",
+    video: "often",
+    guests: "yes",
     writing: ["typing", "pen", "diagrams", "pdfs"],
     planning: ["tasks", "projects", "dates", "hours"],
     automation: "lots",

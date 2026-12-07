@@ -1682,6 +1682,168 @@
       ]
     },
     {
+      "id": "talk",
+      "audience": "everyone",
+      "multiple": false,
+      "label": {
+        "de": "Wie sprecht ihr euch im Team ab?",
+        "en": "How does your team keep in touch?",
+        "fr": "Comment votre équipe échange-t-elle ?",
+        "pl": "Jak wasz zespół się komunikuje?",
+        "pt": "Como é que a vossa equipa comunica?",
+        "zh": "你们团队如何沟通？",
+        "ru": "Как общается ваша команда?"
+      },
+      "answers": [
+        {
+          "id": "flowplan",
+          "label": {
+            "de": "Im Chat von Flowplan",
+            "en": "In Flowplan's chat",
+            "fr": "Dans le chat de Flowplan",
+            "pl": "Na czacie Flowplan",
+            "pt": "No chat do Flowplan",
+            "zh": "在 Flowplan 的聊天中",
+            "ru": "В чате Flowplan"
+          }
+        },
+        {
+          "id": "other",
+          "label": {
+            "de": "Mit einem anderen Tool wie Slack oder Teams",
+            "en": "With another tool such as Slack or Teams",
+            "fr": "Avec un autre outil comme Slack ou Teams",
+            "pl": "Innym narzędziem, np. Slack lub Teams",
+            "pt": "Com outra ferramenta, como Slack ou Teams",
+            "zh": "用 Slack 或 Teams 等其他工具",
+            "ru": "Через другой инструмент, например Slack или Teams"
+          }
+        },
+        {
+          "id": "none",
+          "label": {
+            "de": "Gar nicht – kein Chat nötig",
+            "en": "Not at all – no chat needed",
+            "fr": "Pas du tout – pas besoin de chat",
+            "pl": "Wcale – czat niepotrzebny",
+            "pt": "De todo – não é preciso chat",
+            "zh": "完全不用 – 不需要聊天",
+            "ru": "Никак – чат не нужен"
+          }
+        }
+      ],
+      "skipIf": {
+        "question": "team",
+        "answers": [
+          "alone"
+        ]
+      }
+    },
+    {
+      "id": "video",
+      "audience": "everyone",
+      "multiple": false,
+      "label": {
+        "de": "Telefoniert oder trefft ihr euch per Video?",
+        "en": "Do you talk on calls or meet by video?",
+        "fr": "Vous appelez-vous ou vous réunissez-vous en vidéo ?",
+        "pl": "Czy rozmawiacie przez telefon lub spotykacie się na wideo?",
+        "pt": "Fazem chamadas ou reuniões por vídeo?",
+        "zh": "你们会打电话或开视频会议吗？",
+        "ru": "Вы созваниваетесь или встречаетесь по видео?"
+      },
+      "answers": [
+        {
+          "id": "often",
+          "label": {
+            "de": "Oft",
+            "en": "Often",
+            "fr": "Souvent",
+            "pl": "Często",
+            "pt": "Muitas vezes",
+            "zh": "经常",
+            "ru": "Часто"
+          }
+        },
+        {
+          "id": "sometimes",
+          "label": {
+            "de": "Manchmal",
+            "en": "Sometimes",
+            "fr": "Parfois",
+            "pl": "Czasami",
+            "pt": "Às vezes",
+            "zh": "有时",
+            "ru": "Иногда"
+          }
+        },
+        {
+          "id": "never",
+          "label": {
+            "de": "Nie",
+            "en": "Never",
+            "fr": "Jamais",
+            "pl": "Nigdy",
+            "pt": "Nunca",
+            "zh": "从不",
+            "ru": "Никогда"
+          }
+        }
+      ],
+      "skipIf": {
+        "question": "team",
+        "answers": [
+          "alone"
+        ]
+      }
+    },
+    {
+      "id": "guests",
+      "audience": "everyone",
+      "multiple": false,
+      "label": {
+        "de": "Ladet ihr Externe zu Terminen ein?",
+        "en": "Do you invite people from outside to meetings?",
+        "fr": "Invitez-vous des personnes externes à vos réunions ?",
+        "pl": "Czy zapraszacie osoby z zewnątrz na spotkania?",
+        "pt": "Convidam pessoas externas para reuniões?",
+        "zh": "你们会邀请外部人员参加会议吗？",
+        "ru": "Приглашаете ли вы внешних участников на встречи?"
+      },
+      "answers": [
+        {
+          "id": "yes",
+          "label": {
+            "de": "Ja",
+            "en": "Yes",
+            "fr": "Oui",
+            "pl": "Tak",
+            "pt": "Sim",
+            "zh": "是",
+            "ru": "Да"
+          }
+        },
+        {
+          "id": "no",
+          "label": {
+            "de": "Nein",
+            "en": "No",
+            "fr": "Non",
+            "pl": "Nie",
+            "pt": "Não",
+            "zh": "否",
+            "ru": "Нет"
+          }
+        }
+      ],
+      "skipIf": {
+        "question": "team",
+        "answers": [
+          "alone"
+        ]
+      }
+    },
+    {
       "id": "writing",
       "audience": "everyone",
       "multiple": true,
@@ -2077,6 +2239,67 @@
         "scheduling",
         "guestlinks"
       ]
+    },
+    {
+      "question": "talk",
+      "answer": "flowplan",
+      "on": [
+        "chat"
+      ]
+    },
+    {
+      "question": "talk",
+      "answer": "other",
+      "off": [
+        "chat"
+      ],
+      "force": true
+    },
+    {
+      "question": "talk",
+      "answer": "none",
+      "off": [
+        "chat"
+      ],
+      "force": true
+    },
+    {
+      "question": "video",
+      "answer": "often",
+      "on": [
+        "calls",
+        "scheduling"
+      ]
+    },
+    {
+      "question": "video",
+      "answer": "sometimes",
+      "on": [
+        "calls"
+      ]
+    },
+    {
+      "question": "video",
+      "answer": "never",
+      "off": [
+        "calls"
+      ],
+      "force": true
+    },
+    {
+      "question": "guests",
+      "answer": "yes",
+      "on": [
+        "guestlinks"
+      ]
+    },
+    {
+      "question": "guests",
+      "answer": "no",
+      "off": [
+        "guestlinks"
+      ],
+      "force": true
     },
     {
       "question": "writing",

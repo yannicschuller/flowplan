@@ -129,8 +129,10 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     // The step: its heading first, then the questions.
     const heading = intro.getByRole("heading", { name: "Was brauchst du?", level: 2 });
     await expect(heading).toBeFocused();
-    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 6" })).toBeVisible();
-    await expect(intro.getByRole("list", { name: "Fortschritt" }).getByRole("listitem")).toHaveCount(7);
+    // Nine questions until "Allein" skips the three about chat, calls and
+    // guests.
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 9" })).toBeVisible();
+    await expect(intro.getByRole("list", { name: "Fortschritt" }).getByRole("listitem")).toHaveCount(10);
     // The goal answered the first question already.
     await expect(intro.getByRole("checkbox", { name: "Lernen" })).toBeChecked();
     await expect(intro.getByRole("checkbox", { name: "Arbeit & Projekte" })).not.toBeChecked();
@@ -153,6 +155,7 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     await page.keyboard.press("Space");
     await expect(intro.getByRole("radio", { name: "Allein" })).toBeChecked();
     await expect(intro.getByText("Eine Antwort – oder keine.")).toBeVisible();
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 2 von 6" })).toBeVisible();
     await intro.getByRole("button", { name: "Weiter", exact: true }).click();
     await answer(intro, ["Mit Stift"]);
     await answer(intro, ["Aufgaben"]);
@@ -350,9 +353,15 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     await expect(intro.getByRole("heading", { name: "Instanz einrichten" })).toBeVisible();
     await intro.getByRole("button", { name: "Weiter", exact: true }).click();
     await expect(intro.getByRole("heading", { name: "Was braucht deine Instanz?" })).toBeFocused();
-    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 8" })).toBeVisible();
+    await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 11" })).toBeVisible();
     await answer(intro, ["Verein & Gemeinschaft"]);
     await answer(intro, ["Mit einem Team"]);
+    // How the team keeps in touch: Slack, so no chat; calls and guests
+    // unanswered.
+    await expect(intro.getByRole("heading", { name: "Wie sprecht ihr euch im Team ab?" })).toBeVisible();
+    await answer(intro, ["Mit einem anderen Tool wie Slack oder Teams"]);
+    await answer(intro, []);
+    await answer(intro, []);
     await answer(intro, []);
     await answer(intro, ["Termine"]);
     await answer(intro, ["Nein"]);
@@ -362,11 +371,12 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     await answer(intro, ["Jeder"]);
     await answer(intro, ["Mehr als 100"], "Vorschlag ansehen");
 
-    const proposal = proposeFeatures({ purpose: ["club"], team: "team", planning: ["dates"], automation: "none", signup: "open", users: "many" });
+    const proposal = proposeFeatures({ purpose: ["club"], team: "team", talk: "other", planning: ["dates"], automation: "none", signup: "open", users: "many" });
     const off = proposalOff(proposal);
     await expect(intro.getByRole("radio", { name: /Nur für neue Konten ausblenden/ })).toBeChecked();
     await expect(intro.getByRole("status").filter({ hasText: "Funktionen für neue Konten" })).toHaveText(`${onCount({ hidden: off })} von ${TOTAL_BLOCKS} Funktionen für neue Konten`);
     await expect(intro.locator('[data-block="forms"]')).toContainText("Weil du „Verein & Gemeinschaft“ gewählt hast: Formulare & Umfragen an");
+    await expect(intro.locator('[data-block="chat"]')).toContainText("Weil du „Mit einem anderen Tool wie Slack oder Teams“ gewählt hast: Chat aus");
     const checklist = intro.getByRole("group", { name: "Schutz-Einstellungen" });
     await expect(checklist.getByRole("checkbox")).toHaveCount(3);
     for (const box of await checklist.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
@@ -530,14 +540,14 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
     await expect(assistant.getByRole("alert")).toContainText("Die KI hat keine verwertbare Antwort geliefert");
     await assistant.locator(".assistant-tile", { hasText: "Lernen" }).click();
     await assistant.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(assistant.locator(".assistant-count", { hasText: "Frage 2 von 6" })).toBeVisible();
+    await expect(assistant.locator(".assistant-count", { hasText: "Frage 2 von 9" })).toBeVisible();
     await assistant.getByRole("button", { name: "Abbrechen" }).click();
 
     // AI off for the instance: no field.
     await command(admin, { action: "admin.ai", settings: { enabled: false } });
     await page.reload();
     await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click({ timeout: LOAD });
-    await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 6" })).toBeVisible();
+    await expect(assistant.locator(".assistant-count", { hasText: "Frage 1 von 9" })).toBeVisible();
     await expect(assistant.getByRole("textbox")).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
