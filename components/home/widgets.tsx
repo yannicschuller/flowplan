@@ -22,13 +22,18 @@ import {
   CheckCircle,
   Stop,
   Play,
+  Clock,
+  CalendarBlank,
+  ClockCounterClockwise,
+  MagnifyingGlass,
+  X,
 } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { moduleShownIn, QUICK_ACTION_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { settingsHash } from "@/lib/settings-sections";
 import { WidgetSkeleton } from "../skeleton";
-import { PageIcon } from "../ui";
+import { api, PageIcon } from "../ui";
 import { Sparkline } from "../sparkline";
 import { BarChart, ChartTable } from "../charts";
 import { formatNumber } from "@/lib/field-format";
@@ -45,6 +50,7 @@ import type { Locale } from "@/lib/i18n";
 import type { ActivityPeriod, HomeWidget, WidgetConfig } from "@/lib/home-layout-schema";
 import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
 import { taskTicked } from "@/lib/task-done-sound-client";
+import type { TimeTarget } from "@/lib/time-targets";
 import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, hours, longDate, relativeTime } from "./format";
 
@@ -1086,12 +1092,29 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
   const [busy, setBusy] = useState(false);
   const phase = data.phase as "idle" | "focus" | "break";
   const countdown = useCountdown(phase === "focus" ? data.focusEndsAt : phase === "break" ? data.breakEndsAt : null);
-  const timer = data.timer as { start: number; title: string; database: string; url: string } | null;
+  const timer = data.timer as { start: number; title: string; database: string; url: string; pageId?: string; rowId?: string; fieldId?: string } | null;
   const elapsed = useElapsed(timer?.start ?? null);
+  const suggestions = (Array.isArray(data.suggestions) ? data.suggestions : []) as TimeTarget[];
+  const [picking, setPicking] = useState(false);
   const run = async (body: Record<string, unknown>) => {
     setBusy(true);
-    await env.action(body);
+    const ok = await env.action(body);
     setBusy(false);
+    return ok;
+  };
+  // A focus session books to the record whose timer runs (#966): its time
+  // is recorded there and the timer stops with the focus time.
+  const linked = timer?.title && timer.pageId && timer.rowId && timer.fieldId ? { pageId: timer.pageId, rowId: timer.rowId, fieldId: timer.fieldId } : null;
+  // One running timer per person: starting here stops the one before.
+  const track = async (target: TimeTarget) => {
+    const before = timer?.title && timer.rowId !== target.rowId ? timer.title : "";
+    if (!(await run({ action: "timer.start", pageId: target.pageId, rowId: target.rowId, fieldId: target.fieldId }))) return;
+    setPicking(false);
+    env.notify(
+      before
+        ? t(`Zeit läuft jetzt auf „${target.title}“ – „${before}“ gestoppt.`, `Now tracking “${target.title}” – “${before}” stopped.`)
+        : t(`Zeit läuft auf „${target.title}“.`, `Tracking “${target.title}”.`),
+    );
   };
   // The phase ended while shown: fetch the next state.
   const ended = phase !== "idle" && countdown.left === 0;
@@ -1106,7 +1129,7 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
         {phase === "idle" ? (
           <div className="home-focus-start">
             {[...new Set([config.minutes, 25, 50])].slice(0, 3).map((minutes) => (
-              <button key={minutes} type="button" className="button compact" disabled={busy} onClick={() => void run({ action: "focus.start", minutes, breakMinutes: 5 })}>
+              <button key={minutes} type="button" className="button compact" disabled={busy} onClick={() => void run({ action: "focus.start", minutes, breakMinutes: 5, ...(linked ?? {}) })}>
                 <Play size={14} aria-hidden />
                 {t(`${minutes} Min.`, `${minutes} min`)}
               </button>
@@ -1135,11 +1158,155 @@ function FocusWidget({ widget, config, data }: DataProps<"focus">) {
             </button>
           </div>
         )}
+        {phase === "idle" && linked && (
+          <p className="home-track-note muted small">{t(`Fokuszeit wird auf „${timer!.title}“ gebucht.`, `Focus time is booked to “${timer!.title}”.`)}</p>
+        )}
+        <TrackTime suggestions={suggestions} busy={busy} picking={picking} setPicking={setPicking} onTrack={(target) => void track(target)} />
         <p className="home-foot">
           {t("Heute", "Today")} {hours(data.today ?? 0)} · {t("Diese Woche", "This week")} {hours(data.week ?? 0)}
         </p>
       </div>
     </>
+  );
+}
+
+// "Worauf buchen?" (#966): up to three suggestions as chips – scheduled
+// now, next today, tracked recently – and a search over the records of
+// databases with time tracking the person may track on (lib/time-targets.ts).
+function TrackTime({
+  suggestions,
+  busy,
+  picking,
+  setPicking,
+  onTrack,
+}: {
+  suggestions: TimeTarget[];
+  busy: boolean;
+  picking: boolean;
+  setPicking: (open: boolean) => void;
+  onTrack: (target: TimeTarget) => void;
+}) {
+  const t = useT();
+  const reasonText = (s: TimeTarget) =>
+    s.reason === "now" ? t("Jetzt", "Now") : s.reason === "next" ? (s.startMs ? clockTime(new Date(s.startMs).toISOString()) : t("Heute", "Today")) : t("Zuletzt", "Recent");
+  const ReasonIcon = (s: TimeTarget) => (s.reason === "now" ? Clock : s.reason === "next" ? CalendarBlank : ClockCounterClockwise);
+  return (
+    <div className="home-track">
+      {suggestions.length > 0 && (
+        <ul className="home-track-chips" aria-label={t("Vorschläge zum Buchen", "Suggestions to track")}>
+          {suggestions.map((s) => {
+            const Icon = ReasonIcon(s);
+            return (
+              <li key={s.rowId}>
+                <button
+                  type="button"
+                  className="home-track-chip"
+                  disabled={busy}
+                  title={`${s.title} · ${s.database}`}
+                  aria-label={t(`Zeit erfassen auf „${s.title}“ (${s.database}, ${reasonText(s)})`, `Track time on “${s.title}” (${s.database}, ${reasonText(s)})`)}
+                  onClick={() => onTrack(s)}
+                >
+                  <Icon size={13} aria-hidden />
+                  <span className="home-track-reason">{reasonText(s)}</span>
+                  <span className="home-track-title">{s.title}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {picking ? (
+        <TrackSearch busy={busy} onTrack={onTrack} onClose={() => setPicking(false)} />
+      ) : (
+        <button type="button" className="text-button home-track-open" onClick={() => setPicking(true)}>
+          <MagnifyingGlass size={13} aria-hidden />
+          {t("Worauf buchen?", "Track time on…")}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TrackSearch({ busy, onTrack, onClose }: { busy: boolean; onTrack: (target: TimeTarget) => void; onClose: () => void }) {
+  const t = useT();
+  const env = useEnv();
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<TimeTarget[] | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const workspaceId = env.boot.workspace.id;
+  useEffect(() => input.current?.focus(), []);
+  useEffect(() => {
+    const q = query.trim();
+    if (!q) {
+      setResults(null);
+      return;
+    }
+    let current = true;
+    const timer = setTimeout(() => {
+      api<{ targets: TimeTarget[] }>(`/api/home/options?${new URLSearchParams({ workspace: workspaceId, kind: "time", q })}`)
+        .then((r) => current && setResults(r.targets))
+        .catch(() => current && setResults([]));
+    }, 250);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query, workspaceId]);
+  const buttons = () => [...(list.current?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+  return (
+    <div
+      className="home-track-search"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          const all = buttons();
+          if (!all.length) return;
+          e.preventDefault();
+          const at = all.indexOf(document.activeElement as HTMLButtonElement);
+          const next = e.key === "ArrowDown" ? Math.min(all.length - 1, at + 1) : at - 1;
+          if (next < 0) input.current?.focus();
+          else all[next].focus();
+        }
+      }}
+    >
+      <div className="home-track-field">
+        <MagnifyingGlass size={14} aria-hidden />
+        <input
+          ref={input}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("Eintrag suchen …", "Search records …")}
+          aria-label={t("Eintrag zum Buchen suchen", "Search a record to track time on")}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="button" className="icon-button" aria-label={t("Suche schließen", "Close the search")} onClick={onClose}>
+          <X size={14} />
+        </button>
+      </div>
+      {results !== null &&
+        (results.length ? (
+          <ul ref={list} className="home-track-results" aria-label={t("Gefundene Einträge", "Records found")}>
+            {results.map((r) => (
+              <li key={r.rowId}>
+                <button type="button" disabled={busy} onClick={() => onTrack(r)}>
+                  <span className="home-track-title">{r.title}</span>
+                  <small>{r.database}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted small" role="status">
+            {t("Nichts gefunden – nur Einträge aus Datenbanken mit Zeiterfassung, die du bearbeiten darfst.", "Nothing found – only records of databases with time tracking that you may edit.")}
+          </p>
+        ))}
+    </div>
   );
 }
 

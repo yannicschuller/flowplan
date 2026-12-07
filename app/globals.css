@@ -30316,6 +30316,34 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .calendar-sync-mapping {
   display: block;
 }
+/* A sync's error as a block of its own below its line, not a box laid
+   over the text (#968). */
+.error.calendar-sync-error {
+  display: block;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.calendar-sync-unsynced {
+  display: block;
+  font-size: 13px;
+}
+.calendar-sync-mapping-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* The syncs of a database in its "Kalender-Sync" dialog (#964). */
+.calendar-sync-current {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.calendar-sync-current p {
+  margin: 0;
+}
 .issue-sync-connection + .issue-sync-connection {
   border-top: 4px solid var(--hover);
 }
@@ -40929,6 +40957,126 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
+}
+/* "Worauf buchen?" of the focus widget (#966). */
+.home-track-note {
+  margin: 6px 0 0;
+}
+.home-track {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.home-track-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-track-chips li {
+  min-width: 0;
+  max-width: 100%;
+}
+.home-track-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.home-track-chip:hover:not(:disabled) {
+  background: var(--surface);
+}
+.home-track-reason {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-track-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-track-open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.home-track-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.home-track-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.home-track-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 0;
+  outline: none;
+}
+.home-track-field:focus-within {
+  border-color: var(--blue);
+}
+.home-track-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.home-track-results button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.home-track-results button:hover:not(:disabled),
+.home-track-results button:focus-visible {
+  background: var(--surface);
+}
+.home-track-results small {
+  margin-left: auto;
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
 }
 .home-progress {
   height: 6px;

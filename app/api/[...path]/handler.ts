@@ -359,7 +359,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     // Choices for the start page's widget settings (lib/home-widgets.ts).
     if (path.length === 2 && path[0] === "home" && path[1] === "options")
       return NextResponse.json(
-        await homeOptions(user, { workspaceId: url.searchParams.get("workspace"), kind: url.searchParams.get("kind"), pageId: url.searchParams.get("page") }),
+        await homeOptions(user, { workspaceId: url.searchParams.get("workspace"), kind: url.searchParams.get("kind"), pageId: url.searchParams.get("page"), q: url.searchParams.get("q") }),
         { headers: { "Cache-Control": "no-store" } },
       );
     // Block extensions of a workspace (settings) or of a page's workspace (editor).

@@ -2102,6 +2102,7 @@ export const commandActions: ActionDoc[] = [
       viewId: z.string().max(100),
       calendarId: z.string().min(1).max(1000).describe("Calendar ID from the provider's calendar list"),
       calendarName: z.string().max(300).optional(),
+      move: z.boolean().optional().describe("The calendar is already synced with another view of the caller: move that sync to this view (same database: links kept; another database: starts anew)"),
     }),
     result: idResult,
   },
@@ -2158,7 +2159,7 @@ export const commandActions: ActionDoc[] = [
     action: "shortcuts.save",
     summary: "Save your own keyboard shortcuts",
     description:
-      "Replaces the whole set. Keys are actions (" + SHORTCUT_ACTIONS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
+      "Replaces the whole set. Keys are actions (" + SHORTCUT_ACTIONS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
     input: z.object({
       action: z.literal("shortcuts.save"),
       bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),
@@ -3447,6 +3448,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/git/[token]/handler.ts": "Git integration callbacks with their own token",
   "app/api/mobile/[action]/handler.ts": "The mobile apps (session cookie or device token: registration with push relay token and encryption key, Live Activity and widget push relay tokens, notifications on or off per installation (app profiles); the administrators' widget summary only for instance administrators)",
   "app/api/mobile/notifications/handler.ts": "Buttons on the mobile apps' push notifications, only with the device token",
+  "app/api/mobile/share/[action]/handler.ts": "Sharing into the chat from the apps' share extensions (#955), only with the installation's share token: recent conversations and one message with files",
   "app/api/calendar-profile/handler.ts": "Apple configuration profile with CalDAV accounts: created from the browser's account settings, downloaded once by its link",
   "app/api/contacts/handler.ts": "Contacts databases of the browser app: LDAP directory import and sync, vCard import/export, CardDAV accesses and their Apple configuration profile (CardDAV itself is /api/carddav/…, basic auth with such an access)",
   "app/api/print/[token]/handler.ts": "Print views of the browser app",
