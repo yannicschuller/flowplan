@@ -3,9 +3,14 @@
 // LiveKit later – components/calls/transport.ts). The call screen reads the
 // snapshot and calls the actions; it never touches the transport itself.
 // Loaded with the first call (components/calls/call-store.ts).
+//
+// With the media server (#954) the join answers with a LiveKit token: the
+// LiveKit transport (components/calls/livekit-transport.ts) is loaded then,
+// and the larger features – recording with everyone's consent, breakout
+// rooms, a webinar's Q&A, moderation – are actions here like the rest.
 import { callMode, videoAllowed, type CallMode } from "@/lib/calls/limits";
 import type { CallContext, CallRight } from "@/lib/calls/rights";
-import type { CallMedia, CallView, Joined } from "@/lib/calls/store";
+import type { CallMedia, CallView, Joined, MediaAccess } from "@/lib/calls/store";
 import { api } from "../ui";
 import { canvasBlur, camera, fitCamera, listDevices, microphone, nativeBlur, readDeviceChoice, screen, writeDeviceChoice, type Blurred, type Device, type DeviceChoice } from "./media";
 import { meshTransport } from "./mesh-transport";
@@ -14,7 +19,10 @@ import type { CallTransport, MeshSignal, RemoteMedia } from "./transport";
 export type ChatLine = { id: string; from: string; name: string; text: string; at: number; mine: boolean };
 export type ReactionShown = { id: string; from: string; name: string; emoji: string; at: number };
 export type PointerShown = { from: string; name: string; x: number; y: number; at: number; mark: boolean };
-export type SessionStatus = "joining" | "joined" | "ended" | "replaced" | "error";
+// "consent": a recording runs – joining needs the person's agreement first.
+// "removed": a moderator took them out of the call.
+export type SessionStatus = "joining" | "consent" | "joined" | "ended" | "replaced" | "removed" | "error";
+export type Broadcast = { id: string; name: string; text: string; at: number };
 export type SessionView = {
   status: SessionStatus;
   error: string | null;
@@ -39,6 +47,14 @@ export type SessionView = {
   devices: Device[];
   choice: DeviceChoice;
   turn: boolean;
+  // #954: moderating, the breakout room this tab is in (0: main), who
+  // speaks now (the media server knows), messages to all rooms, the Q&A
+  // votes of this person.
+  moderator: boolean;
+  room: number;
+  speaking: string[];
+  broadcasts: Broadcast[];
+  votes: string[];
 };
 // What a failed action leaves for the call screen to show.
 export type Notice = { text: string; at: number };
@@ -66,6 +82,25 @@ export type CallSession = {
   readChat: () => void;
   // The last error of an action (null when none).
   notice: () => Notice | null;
+  // #954
+  joinAgreeing: () => void;
+  record: (kind: "av" | "audio", transcript: boolean) => Promise<void>;
+  consent: (agree: boolean) => Promise<void>;
+  stopRecording: () => Promise<void>;
+  muteAll: () => Promise<void>;
+  lowerHands: () => Promise<void>;
+  remove: (userId: string) => Promise<void>;
+  setWebinar: (on: boolean) => Promise<void>;
+  openBreakouts: (input: { rooms: number; mode: "auto" | "manual"; assign?: Record<string, number>; minutes?: number | null; message?: string }) => Promise<void>;
+  moveTo: (userId: string, room: number) => Promise<void>;
+  closeBreakouts: () => Promise<void>;
+  broadcast: (text: string) => Promise<void>;
+  ask: (text: string) => Promise<void>;
+  vote: (questionId: string, on: boolean) => Promise<void>;
+  answer: (questionId: string, on: boolean) => Promise<void>;
+  removeQuestion: (questionId: string) => Promise<void>;
+  setVisible: (userIds: string[], large: string | null) => void;
+  dismissBroadcast: (id: string) => void;
 };
 
 export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void): CallSession {
@@ -95,6 +130,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     devices: [],
     choice: readDeviceChoice(),
     turn: false,
+    moderator: false,
+    room: 0,
+    speaking: [],
+    broadcasts: [],
+    votes: [],
   };
   let notice: Notice | null = null;
   let transport: CallTransport | null = null;
@@ -201,17 +241,37 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     } catch {}
   }
 
+  // Into another room of the call (breakout rooms): a LiveKit token for
+  // it, or – peer to peer – only the others of the room as peers.
+  let moving: Promise<void> | null = null;
+  async function moveRoom(room: number) {
+    if (transport?.move && callId) {
+      const access = await post<MediaAccess>("token", {});
+      if (access.kind === "livekit") await transport.move(access);
+    }
+    // The server forgot this person's media state with the move.
+    if (callId && !ended) await post("media", { media: media() });
+    set({ room });
+  }
+
   async function applyState(call: CallView) {
     const me = call.people.find((p) => p.id === self.id);
     const speaker = !!me?.speaker;
-    const mode = callMode(call.people.length);
+    const room = me?.room ?? 0;
+    const mode = callMode(call.people.length, call.media === "livekit");
     const lost = view.speaker && !speaker;
     const modeChanged = mode !== view.mode;
-    set({ call, speaker, mode, hand: !!me?.hand });
+    const roomChanged = room !== view.room;
+    set({ call, speaker, mode, hand: !!me?.hand, moderator: !!me?.moderator });
+    // Peer to peer, a breakout room is a mesh of its own: only its people.
     transport?.setPeers(
-      call.people.map((p) => ({ id: p.id, speaker: p.speaker, camStream: p.media.camStream, screenStream: p.media.screenStream })),
+      call.people.filter((p) => (p.room ?? 0) === room).map((p) => ({ id: p.id, speaker: p.speaker, camStream: p.media.camStream, screenStream: p.media.screenStream })),
       speaker,
     );
+    if (roomChanged && !moving)
+      moving = moveRoom(room)
+        .catch(fail)
+        .finally(() => (moving = null));
     if (modeChanged) transport?.setMode(mode);
     // No longer allowed to speak, or the call grew to audio only.
     if (lost) {
@@ -257,15 +317,59 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       case "revoked":
         finish("ended");
         return;
+      case "removed":
+        finish("removed");
+        return;
+      // A moderator muted everyone: the microphone goes off here (it can be
+      // switched on again).
+      case "mute":
+        if (tracks.audio) {
+          tracks.audio.stop();
+          tracks.audio = null;
+          void publishMedia().catch(fail);
+        }
+        notice = { text: `mute:${String(data.by || "")}`, at: Date.now() };
+        for (const listener of [...listeners]) listener();
+        return;
+      case "broadcast": {
+        const b: Broadcast = { id: rid(), name: String(data.name || ""), text: String(data.text || ""), at: Number(data.at) || Date.now() };
+        set({ broadcasts: [...view.broadcasts, b].slice(-5) });
+        return;
+      }
+      // A recording request ended or a recording started: the state shows it;
+      // a "no" or a failure is noted (never who said no).
+      case "recording":
+        if (data.outcome === "declined" || data.outcome === "expired" || data.outcome === "failed") {
+          notice = { text: `recording:${String(data.outcome)}`, at: Date.now() };
+          for (const listener of [...listeners]) listener();
+        }
+        return;
     }
   }
 
-  async function join() {
+  async function join(consent = false) {
     try {
-      const joined = await api<Joined>("/api/calls/join", { kind: context.kind, id: context.id, client });
+      let joined: Joined;
+      try {
+        joined = await api<Joined>("/api/calls/join", { kind: context.kind, id: context.id, client, ...(consent ? { consent: true } : {}) });
+      } catch (e) {
+        // A recording runs: the person decides first (the call screen asks).
+        if ((e as { status?: number }).status === 428 && !consent) return set({ status: "consent", error: (e as Error).message });
+        throw e;
+      }
       if (ended) return;
       callId = joined.call.id;
-      transport = meshTransport({ selfId: self.id, iceServers: joined.ice.iceServers as RTCIceServer[], send });
+      if (joined.media.kind === "livekit") {
+        // Loaded only for a call through the media server.
+        const { livekitTransport } = await import("./livekit-transport");
+        transport = await livekitTransport({
+          selfId: self.id,
+          url: joined.media.url,
+          token: joined.media.token,
+          onServerVersion: (version) => void post("server-info", { version }).catch(() => {}),
+        });
+        if (ended) return transport.close();
+      } else transport = meshTransport({ selfId: self.id, iceServers: joined.ice.iceServers as RTCIceServer[], send });
       // A connection that fails is reported once per person: without TURN,
       // the administrators get a recommendation to set one up
       // (lib/calls/failures.ts). The person sees the hint in the call.
@@ -277,9 +381,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
             reported.add(r.userId);
             void post("failed", { peer: r.userId }).catch(() => {});
           }
-        set({ remote });
+        set({ remote, speaking: transport?.speaking?.() ?? [] });
       });
-      set({ status: "joined", right: joined.right, speaker: joined.me.speaker, turn: joined.ice.turn });
+      set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: joined.me.moderator, turn: joined.ice.turn });
       // The stream first, then the connections: an offer the others send
       // to this tab must find it listening (else it is lost and both sides
       // wait for each other).
@@ -320,6 +424,17 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       fail(e);
     }
   };
+  // The same with arguments.
+  const guarded2 =
+    <A extends unknown[]>(fn: (...args: A) => Promise<void>) =>
+    async (...args: A) => {
+      if (ended || !callId) return;
+      try {
+        await fn(...args);
+      } catch (e) {
+        fail(e);
+      }
+    };
 
   return {
     snapshot: () => view,
@@ -437,5 +552,33 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     },
     readChat: () => set({ unread: 0 }),
     notice: () => notice,
+    joinAgreeing: () => {
+      if (ended || view.status !== "consent") return;
+      set({ status: "joining", error: null });
+      void join(true);
+    },
+    record: guarded2(async (kind: "av" | "audio", transcript: boolean) => void (await post("record", { kind, transcript }))),
+    consent: guarded2(async (agree: boolean) => {
+      const r = view.call?.recording;
+      if (r) await post("consent", { recording: r.id, agree });
+    }),
+    stopRecording: guarded2(async () => void (await post("record-stop", {}))),
+    muteAll: guarded2(async () => void (await post("mute-all", {}))),
+    lowerHands: guarded2(async () => void (await post("lower-hands", {}))),
+    remove: guarded2(async (userId: string) => void (await post("remove", { user: userId }))),
+    setWebinar: guarded2(async (on: boolean) => void (await post("webinar", { on }))),
+    openBreakouts: guarded2(async (input: Record<string, unknown>) => void (await post("breakout", input))),
+    moveTo: guarded2(async (userId: string, room: number) => void (await post("breakout-move", { user: userId, room }))),
+    closeBreakouts: guarded2(async () => void (await post("breakout-close", {}))),
+    broadcast: guarded2(async (text: string) => void (await post("broadcast", { text }))),
+    ask: guarded2(async (text: string) => void (await post("question", { text }))),
+    vote: guarded2(async (questionId: string, on: boolean) => {
+      await post("question-vote", { question: questionId, on });
+      set({ votes: on ? [...new Set([...view.votes, questionId])] : view.votes.filter((v) => v !== questionId) });
+    }),
+    answer: guarded2(async (questionId: string, on: boolean) => void (await post("question-answer", { question: questionId, on }))),
+    removeQuestion: guarded2(async (questionId: string) => void (await post("question-remove", { question: questionId }))),
+    setVisible: (userIds, large) => transport?.setVisible?.(userIds, large),
+    dismissBroadcast: (id) => set({ broadcasts: view.broadcasts.filter((b) => b.id !== id) }),
   };
 }

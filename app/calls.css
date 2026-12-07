@@ -443,3 +443,212 @@
     flex: 1;
   }
 }
+
+/* The media server's features (#954, components/calls/call-extras.tsx). */
+.call-tiles.large {
+  grid-template-columns: 1fr;
+}
+.call-tiles.large .call-tile {
+  aspect-ratio: 16 / 9;
+}
+.call-tile.speaking {
+  border-color: var(--ok);
+  box-shadow: 0 0 0 2px var(--ok);
+}
+.call-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.call-consent,
+.call-recording {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.call-consent p,
+.call-recording p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+.call-recording.live {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+.call-consent-actions,
+.call-tool-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.call-rec-dot {
+  flex: none;
+  color: var(--danger);
+}
+.call-bar-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger);
+  font-size: var(--text-xs);
+}
+.call-breakout-bar {
+  align-items: center;
+}
+.call-broadcasts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.call-broadcasts li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.call-broadcasts li span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.call-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.call-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.call-tool:disabled {
+  opacity: 0.6;
+}
+.call-tool legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.call-tool input[type="text"],
+.call-tool input[type="number"],
+.call-questions input[type="text"],
+.call-people select {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.call-tool-row input[type="text"],
+.call-questions .call-tool-row input[type="text"] {
+  flex: 1;
+}
+.call-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.call-people {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 240px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.call-people li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.call-questions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.call-questions h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.call-questions ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.call-questions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--text-sm);
+}
+.call-questions li.answered {
+  color: var(--muted);
+}
+.call-question-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.call-question-text small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.call-vote {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.call-vote.on {
+  border-color: var(--ok);
+  color: var(--ok);
+}

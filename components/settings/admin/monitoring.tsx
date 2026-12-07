@@ -29,6 +29,7 @@ import {
   TrendDown,
   TrendUp,
   Users,
+  VideoCamera,
   WarningCircle,
   XCircle,
   type Icon,
@@ -288,6 +289,21 @@ function Health({ d }: { d: MonitoringOverview }) {
       href: settingsHash({ area: "admin", section: "push" }),
       icon: BellRinging,
     },
+    // The media server of calls (#954), once configured.
+    ...(h.mediaServer?.configured
+      ? [
+          {
+            key: "media",
+            title: t("Medienserver", "Media server"),
+            tone: (h.mediaServer.reachable ? "ok" : "error") as Tone,
+            detail: h.mediaServer.reachable
+              ? [h.mediaServer.host, h.mediaServer.version ? `v${h.mediaServer.version}` : null, t(`${num(h.mediaServer.rooms ?? 0)} Räume`, `${num(h.mediaServer.rooms ?? 0)} rooms`), h.mediaServer.recording ? t("Aufzeichnung an", "recording on") : null].filter(Boolean).join(" · ")
+              : `${h.mediaServer.host} · ${h.mediaServer.error || t("nicht erreichbar", "not reachable")}`,
+            href: settingsHash({ area: "admin", section: "general" }),
+            icon: VideoCamera,
+          },
+        ]
+      : []),
     {
       key: "workers",
       title: t("Hintergrunddienste", "Background workers"),

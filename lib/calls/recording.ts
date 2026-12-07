@@ -49,7 +49,6 @@ export const RECORDING_TEXTS = {
   notHere: "Hier lässt sich nicht aufzeichnen.",
   gone: "Diese Aufzeichnung ist beendet.",
   speak: "Aufzeichnen kann, wer im Anruf sprechen darf.",
-  failed: "Die Aufzeichnung ließ sich nicht starten.",
 } as const;
 
 type RecordingRow = {
