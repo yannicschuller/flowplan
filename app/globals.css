@@ -20884,7 +20884,7 @@ label.task-due {
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: var(--shadow-md, 0 4px 16px rgb(0 0 0 / 0.12));
+  box-shadow: var(--shadow);
 }
 .my-tasks-bulk-count {
   font-weight: 600;
