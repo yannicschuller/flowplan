@@ -180,7 +180,11 @@ test("a selection of several elements resizes as a whole; ungroup all (#985)", a
   await expect(wb.locator(".wb-item.selected")).toHaveCount(3);
   await expect(wb.getByRole("button", { name: "Gruppierung aufheben" })).toBeVisible();
   await wb.getByRole("button", { name: "Alle Gruppen auflösen" }).click();
-  await page.keyboard.press("Escape");
+  // The three stay selected (the focus is on the toolbar, so Escape would
+  // not clear it): another element first, then "Drei" alone.
+  await expect(wb.getByRole("button", { name: "Gruppieren" })).toBeVisible();
+  await one.click();
+  await expect(wb.locator(".wb-item.selected")).toHaveCount(1);
   await three.click();
   await expect(wb.locator(".wb-item.selected")).toHaveCount(1);
   await expect(wb.getByRole("button", { name: "Alle Gruppen auflösen" })).toHaveCount(0);

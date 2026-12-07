@@ -64,7 +64,7 @@ const notified = async (user: Identity, channelId: string) => (await all<{ link:
 const generalOf = async () => (await chat.listChannels(olga, wid)).channels.find((c) => c.general && c.spaceId === team)!;
 
 test("schema 185: a channel's settings, channel admins, snooze and leaving", async () => {
-  assert.equal(SCHEMA_VERSION, 185);
+  assert.ok(SCHEMA_VERSION >= 185);
   const channels = await tableColumns("chat_channels");
   for (const column of ["icon", "description", "linked_page_id", "post_rule", "mention_rule", "call_rule", "threads_only", "slow_mode", "retention_days"]) assert.ok(channels.includes(column), column);
   const reads = await tableColumns("chat_reads");

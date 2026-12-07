@@ -13,7 +13,6 @@
 // what search, plain-text copies and the Markdown export read.
 //
 // Client- and server-safe, no editor or DOM needed.
-import { Temporal } from "@js-temporal/polyfill";
 
 export type DateChipValue = { date: string; time: string; zone: string };
 
@@ -54,13 +53,62 @@ export function cleanDateChip(raw: { date?: unknown; time?: unknown; zone?: unkn
   return time && zone ? { date: raw.date, time, zone } : { date: raw.date, time: "", zone: "" };
 }
 
+// Zone arithmetic with Intl only: this module is part of every document
+// (the editor's schema and read-only pages), and the Temporal polyfill would
+// add about 80 KB to the shared JavaScript.
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+function wallIn(zone: string, ms: number) {
+  let f = zoneFormats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", { timeZone: zone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    zoneFormats.set(zone, f);
+  }
+  const p: Record<string, string> = {};
+  for (const part of f.formatToParts(new Date(ms))) p[part.type] = part.value;
+  return { y: +p.year, mo: +p.month, d: +p.day, h: +p.hour % 24, mi: +p.minute, s: +p.second };
+}
+// The zone's offset from UTC at a moment, in milliseconds.
+function offsetMs(zone: string, ms: number) {
+  const w = wallIn(zone, ms);
+  return Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s) - Math.floor(ms / 1000) * 1000;
+}
+// A wall time in a zone as a moment. A time the clock change repeats: the
+// earlier one; a time it skips: moved on by the gap (as Temporal's
+// "compatible" does).
+function wallToMs(date: string, time: string, zone: string) {
+  const [y, mo, d] = date.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  const wall = Date.UTC(y, mo - 1, d, h, mi);
+  if (!Number.isFinite(wall)) throw new RangeError("Invalid date");
+  const before = offsetMs(zone, wall - 86_400_000),
+    after = offsetMs(zone, wall + 86_400_000);
+  const fits = [wall - before, wall - after].filter((t) => t + offsetMs(zone, t) === wall);
+  return fits.length ? Math.min(...fits) : wall - before;
+}
+function offsetText(ms: number) {
+  const minutes = Math.round(ms / 60_000),
+    abs = Math.abs(minutes);
+  return `${minutes < 0 ? "-" : "+"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+}
+// A moment as the wall date and time ("HH:MM") in a zone.
+function msToWall(ms: number, zone: string) {
+  const w = wallIn(zone, ms);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return { date: `${String(w.y).padStart(4, "0")}-${two(w.mo)}-${two(w.d)}`, time: `${two(w.h)}:${two(w.mi)}` };
+}
+function parseInstant(iso: string) {
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) throw new RangeError("Invalid instant");
+  return ms;
+}
+
 // The moment of a timed value (epoch milliseconds), null for a day.
 export function chipInstant(value: DateChipValue): number | null {
   if (!value.time || !value.zone) return null;
   try {
     if (OFFSET.test(value.zone)) return Date.parse(`${value.date}T${value.time}:00${value.zone}`);
     // A wall time the clock change skips or repeats: the earlier reading.
-    return Temporal.PlainDateTime.from(`${value.date}T${value.time}`).toZonedDateTime(value.zone, { disambiguation: "compatible" }).epochMilliseconds;
+    return wallToMs(value.date, value.time, value.zone);
   } catch {
     return null;
   }
@@ -69,7 +117,7 @@ export function chipInstant(value: DateChipValue): number | null {
 function offsetOf(value: DateChipValue) {
   if (OFFSET.test(value.zone)) return value.zone;
   try {
-    return Temporal.PlainDateTime.from(`${value.date}T${value.time}`).toZonedDateTime(value.zone, { disambiguation: "compatible" }).offset;
+    return offsetText(offsetMs(value.zone, wallToMs(value.date, value.time, value.zone)));
   } catch {
     return "Z";
   }
@@ -92,8 +140,7 @@ export function chipFromIso(iso: unknown, zone?: unknown, fallbackZone = ""): Da
     if (!offset) return cleanDateChip({ date: m[1], time: m[2], zone });
     // The moment counts: shown as the wall time in the named zone.
     try {
-      const at = Temporal.Instant.from(`${m[1]}T${m[2]}:00${offset}`).toZonedDateTimeISO(String(zone));
-      return cleanDateChip({ date: at.toPlainDate().toString(), time: at.toPlainTime().toString({ smallestUnit: "minute" }), zone });
+      return cleanDateChip({ ...msToWall(parseInstant(`${m[1]}T${m[2]}:00${offset}`), String(zone)), zone });
     } catch {
       return null;
     }
@@ -155,7 +202,7 @@ export function formatDateChip(value: DateChipValue, format: ChipFormat) {
 // Whether the reader's zone shows the written time unchanged.
 function sameOffset(value: DateChipValue, at: number, zone: string) {
   try {
-    const reader = Temporal.Instant.fromEpochMilliseconds(at).toZonedDateTimeISO(zone).offset;
+    const reader = offsetText(offsetMs(zone, at));
     return reader === offsetOf(value);
   } catch {
     return null;
@@ -172,8 +219,7 @@ export function chipFromField(next: string, zone: string): DateChipValue | null 
   if (!next) return null;
   if (validDay(next)) return { date: next, time: "", zone: "" };
   try {
-    const at = Temporal.Instant.from(next).toZonedDateTimeISO(zone);
-    return cleanDateChip({ date: at.toPlainDate().toString(), time: at.toPlainTime().toString({ smallestUnit: "minute" }), zone });
+    return cleanDateChip({ ...msToWall(parseInstant(next), zone), zone });
   } catch {
     return null;
   }

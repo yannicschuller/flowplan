@@ -3383,9 +3383,13 @@ export default function DocumentEditor({
   const dateChipOpen = !!dateChip;
   useEffect(() => {
     if (!editor || !dateChipOpen) return;
-    const follow = ({ transaction }: { transaction: { mapping: { mapResult: (pos: number) => { pos: number; deleted: boolean } } } }) => {
-      const mapped = transaction.mapping.mapResult(dateChipPos.current);
-      const node = mapped.deleted ? null : editor.state.doc.nodeAt(mapped.pos);
+    // Mapped from its left side: changing the chip (setNodeMarkup) replaces
+    // the node, which counts as deleted from the right side and would close
+    // the dialog after every change. A chip that is really gone leaves
+    // something else at the position, so the node's type decides.
+    const follow = ({ transaction }: { transaction: { mapping: { mapResult: (pos: number, assoc?: number) => { pos: number; deleted: boolean } } } }) => {
+      const mapped = transaction.mapping.mapResult(dateChipPos.current, -1);
+      const node = editor.state.doc.nodeAt(mapped.pos);
       const value = node?.type.name === DATE_CHIP ? chipValue(node) : null;
       dateChipPos.current = value ? mapped.pos : -1;
       setDateChip(value ? { pos: mapped.pos, value } : null);
