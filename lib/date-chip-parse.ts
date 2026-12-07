@@ -47,6 +47,15 @@ function whole(text: string, context: DateChipContext): DateChipValue | null {
   return cleanDateChip({ date: value.date, time: value.time || "", zone: context.zone });
 }
 
+// Where the dates go in the mention dialog: first when the text is a date;
+// "@heute"/"@today" (also while typed) keep the link to today's journal day
+// first (#983, the maintainer's choice: "@heute" + Enter links the journal
+// as before), the date chip right below; a word being typed after the pages.
+export function dateChipPlace(found: { exact: boolean; journalToday: boolean }): "first" | "after-journal" | "after-pages" {
+  if (found.journalToday) return "after-journal";
+  return found.exact ? "first" : "after-pages";
+}
+
 // The dates to offer for `query`: the date it says (`exact`), else those of
 // the words it starts (without repeats), at most three.
 export function dateChipSuggestions(query: string, context: DateChipContext): { exact: boolean; dates: DateChipValue[] } {

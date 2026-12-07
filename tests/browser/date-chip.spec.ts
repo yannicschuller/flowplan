@@ -45,9 +45,17 @@ test("@morgen inserts a date chip that is changed in its dialog", async ({ page 
   const picker = page.getByRole("dialog", { name: "Seite, Eintrag oder Person erwähnen" });
   await page.keyboard.press("@");
   await expect(picker.getByRole("combobox")).toBeFocused();
-  await page.keyboard.type("morgen");
-  // The date first (highlighted), under its own heading.
   const selected = picker.getByRole("option", { selected: true });
+  // "@heute": the link to today's journal day stays first (Enter links the
+  // journal as before), today's date chip right below it.
+  await page.keyboard.type("heute");
+  await expect(picker.getByRole("group", { name: "Link zum Journal-Tag" }).getByRole("option", { selected: true })).toContainText("Heute");
+  await expect(picker.getByRole("group", { name: "Datum einfügen" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(picker.getByRole("group", { name: "Datum einfügen" }).getByRole("option", { selected: true })).toHaveCount(1);
+  // Any other date: the date first (highlighted), under its own heading.
+  await picker.getByRole("combobox").fill("");
+  await page.keyboard.type("morgen");
   await expect(selected).toContainText(tomorrow.label);
   await expect(picker.getByRole("group", { name: "Datum einfügen" })).toBeVisible();
   await page.keyboard.press("Enter");

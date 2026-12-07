@@ -7,7 +7,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-date-chip-"));
-const { dateChipSuggestions } = await import("../lib/date-chip-parse");
+const { dateChipPlace, dateChipSuggestions } = await import("../lib/date-chip-parse");
+const { journalDayQuery } = await import("../lib/journal-links");
 const { chipFromIso, chipInstant, chipIso, cleanDateChip, formatDateChip, chipFromField } = await import("../lib/date-chip");
 const { htmlState, stateHtml } = await import("../lib/document-server");
 const { htmlToMarkdown, markdownSource } = await import("../lib/markdown");
@@ -66,6 +67,26 @@ test("a word being typed offers its date after the other hits", () => {
   // The date first, then words it starts.
   const both = dateChipSuggestions("mor", de);
   assert.deepEqual(both.dates, [day("2026-12-08")]);
+});
+
+test("where the dates go in the mention dialog", () => {
+  // The order the dialog uses: "@heute"/"@today" (also while typed) keep
+  // the journal link first, every other date is first itself.
+  const place = (query: string) =>
+    dateChipPlace({ exact: dateChipSuggestions(query, de).exact, journalToday: journalDayQuery(query, "2026-12-07", "2026-12-06")?.label === "today" });
+  assert.equal(place("heute"), "after-journal");
+  assert.equal(place("heu"), "after-journal");
+  assert.equal(place("today"), "after-journal");
+  assert.equal(place("tod"), "after-journal");
+  assert.equal(place("morgen"), "first");
+  assert.equal(place("Freitag 14 Uhr"), "first");
+  assert.equal(place("in 3 Tagen"), "first");
+  assert.equal(place("2026-12-24"), "first");
+  // A journal day other than today does not move the date.
+  assert.equal(place("gestern"), "first");
+  assert.equal(place("übermo"), "after-pages");
+  // "heu": today's chip is offered (below the journal link).
+  assert.deepEqual(dateChipSuggestions("heu", de).dates, [day("2026-12-07")]);
 });
 
 test("the value: ISO text with the offset of its zone, and back", () => {

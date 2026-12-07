@@ -10,9 +10,11 @@
 //
 // Dates (#983, where the caller takes them – documents): a text that is a
 // date ("morgen", "next friday 2pm", lib/date-chip-parse.ts) offers it as
-// a date chip under "Datum einfügen", first in the list; the journal day of
-// "@heute" stays below it under "Link zum Journal-Tag". A word still being
-// typed ("übermo") offers its date after the pages.
+// a date chip under "Datum einfügen", first in the list. Only "@heute" /
+// "@today" (also while typed, "heu") keep their journal day first, under
+// "Link zum Journal-Tag", with today's date chip right below. A word still
+// being typed ("übermo") offers its date after the pages
+// (dateChipPlace()).
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
@@ -22,7 +24,7 @@ import { journalDayQuery, localDate as todayLocal } from "@/lib/journal-links";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { chipIso, type DateChipValue } from "@/lib/date-chip";
-import { dateChipSuggestions } from "@/lib/date-chip-parse";
+import { dateChipPlace, dateChipSuggestions } from "@/lib/date-chip-parse";
 import { readerZone, shownDateChip } from "@/lib/date-chip-show";
 
 // A page as the dialog needs it (the person's page list: only what they may read).
@@ -135,16 +137,17 @@ export function MentionPicker({
   // The text is a date: first; a word being typed: after the pages.
   const dateHits = dates && open ? dateChipSuggestions(query, { today: todayLocal(), locale, zone: readerZone() }) : { exact: false, dates: [] };
   const dateItems = dateHits.dates.map((value) => ({ key: `date:${chipIso(value)}`, pick: () => onPick({ kind: "date", value }) }));
-  const datesFirst = dateHits.exact;
+  const place = dateChipPlace({ exact: dateHits.exact, journalToday: !!day && dayOpen && day.label === "today" });
   const items: Item[] = [
-    ...(datesFirst ? dateItems : []),
+    ...(place === "first" ? dateItems : []),
     ...(day && dayOpen ? [{ key: "day", pick: () => onPick({ kind: "day", date: day.date }) }] : []),
+    ...(place === "after-journal" ? dateItems : []),
     ...found.map(({ page, alias }) => ({
       key: `page:${page.id}`,
       // Found by an alias: the alias is the link text.
       pick: () => onPick({ kind: "page", page, title: alias || page.title || untitled }),
     })),
-    ...(datesFirst ? [] : dateItems),
+    ...(place === "after-pages" ? dateItems : []),
     ...(extra?.items || []),
     ...records.map((record) => ({
       key: `record:${record.rowId}`,
@@ -239,7 +242,7 @@ export function MentionPicker({
           aria-label={t("Seiten, Einträge und Personen suchen", "Search pages, records and people")}
         />
         <div id={`${listId}-list`} role="listbox" aria-label={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}>
-          {datesFirst && dateGroup}
+          {place === "first" && dateGroup}
           {day && (
             <div role="group" aria-labelledby={`${listId}-day`}>
               <h3 id={`${listId}-day`} role="presentation">{dates ? t("Link zum Journal-Tag", "Link to journal day") : t("Journal", "Journal")}</h3>
@@ -257,6 +260,7 @@ export function MentionPicker({
               </button>
             </div>
           )}
+          {place === "after-journal" && dateGroup}
           {found.length > 0 && (
             <div role="group" aria-labelledby={`${listId}-pages`}>
               <h3 id={`${listId}-pages`} role="presentation">{t("Seiten", "Pages")}</h3>
@@ -269,7 +273,7 @@ export function MentionPicker({
               ))}
             </div>
           )}
-          {!datesFirst && dateGroup}
+          {place === "after-pages" && dateGroup}
           {extra?.render(option)}
           <RecordReferences hits={records} query={query} labelId={`${listId}-records`} option={option} />
           {people.length > 0 && (
