@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { DEFAULT_NOTIFICATION_SOUND, SOUND_TONES, notificationSoundOf, soundLength, type NotificationSound } from "./notification-sound";
+import { DEFAULT_NOTIFICATION_SOUND, SOUND_TONES, notificationSoundOf, tonesLength, type NotificationSound, type Tone } from "./notification-sound";
 
 // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts) in the
 // browser: the setting (from the bootstrap and the settings), the sounds
@@ -70,6 +70,12 @@ export const audioUnlocked = () => context?.state === "running";
 // which may start the context itself.
 export function playNotificationSound(sound: NotificationSound, gesture = false): boolean {
   if (sound === "off") return false;
+  return playTones(SOUND_TONES[sound], gesture);
+}
+// Plays a few tones (also the chime when a task is ticked off, #960,
+// lib/task-done-sound-client.ts). Same rules as above.
+export function playTones(tones: readonly Tone[], gesture = false): boolean {
+  if (!tones.length) return false;
   const ctx = gesture ? unlockAudio() : context;
   if (!ctx || (ctx.state !== "running" && !gesture)) return false;
   try {
@@ -78,7 +84,7 @@ export function playNotificationSound(sound: NotificationSound, gesture = false)
     const output = ctx.createGain();
     output.gain.setValueAtTime(1, at);
     output.connect(ctx.destination);
-    for (const tone of SOUND_TONES[sound]) {
+    for (const tone of tones) {
       const oscillator = ctx.createOscillator();
       const gain = ctx.createGain();
       oscillator.type = tone.wave;
@@ -98,7 +104,7 @@ export function playNotificationSound(sound: NotificationSound, gesture = false)
       try {
         output.disconnect();
       } catch {}
-    }, (soundLength(sound) + 0.2) * 1000);
+    }, (tonesLength(tones) + 0.2) * 1000);
     return true;
   } catch {
     return false;

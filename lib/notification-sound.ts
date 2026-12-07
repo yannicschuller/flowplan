@@ -43,7 +43,8 @@ export const SOUND_TONES: Record<Exclude<NotificationSound, "off">, Tone[]> = {
   ],
 };
 // How long a sound lasts, in seconds.
-export const soundLength = (sound: Exclude<NotificationSound, "off">) => Math.max(...SOUND_TONES[sound].map((t) => t.start + t.duration));
+export const tonesLength = (tones: readonly Tone[]) => Math.max(0, ...tones.map((t) => t.start + t.duration));
+export const soundLength = (sound: Exclude<NotificationSound, "off">) => tonesLength(SOUND_TONES[sound]);
 
 // What the decision looks at: the newest notifications as GET
 // /api/notifications gives them (lib/notification-feed.ts) – server time.

@@ -310,6 +310,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "notification-sound",
       },
       {
+        title: { de: "Ton beim Abhaken von Aufgaben", en: "Sound when ticking off tasks" },
+        keywords: { de: "ton klang sound erledigt abhaken häkchen aufgaben meine aufgaben stumm lautlos", en: "sound chime tone done tick off check off tasks my tasks mute silent" },
+        anchor: "task-done-sound",
+      },
+      {
         title: { de: "Chat-Apps", en: "Chat apps" },
         keywords: { de: "messenger telegram gotify ntfy matrix bot testnachricht", en: "messenger telegram gotify ntfy matrix bot test message" },
         anchor: "messengers",

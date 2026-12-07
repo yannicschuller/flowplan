@@ -28,6 +28,7 @@ import { PERSONAL_FONTS, personalFontSchema } from "./personal-font";
 import { textSizeSchema } from "./text-size-pref";
 import { SIDEBAR_TOOL_IDS, hiddenSidebarToolsSchema } from "./sidebar-tools-pref";
 import { notificationSoundSchema } from "./notification-sound";
+import { taskDoneSoundSchema } from "./task-done-sound";
 import { startScreenSchema } from "./start-screen";
 import { updateNotesLevelSchema } from "./update-notes-pref";
 import { settingsLevelSchema } from "./settings-level";
@@ -111,7 +112,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.pageMode", "profile.notificationSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -704,6 +705,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: the short sound the web app (and the desktop app's window) plays when a new notification reaches the inbox while Flowplan is open – \"soft\" (the default), \"clear\", \"bell\" or \"off\". Only one open tab plays it, never for the caller's own doing, and only after the page was clicked or typed in once (the browser's autoplay rule). Push on phones and the desktop app's system notifications keep their own sound.",
     input: z.object({ action: z.literal("profile.notificationSound"), notificationSound: notificationSoundSchema }),
     result: z.object({ notificationSound: notificationSoundSchema }),
+  },
+  {
+    action: "profile.taskDoneSound",
+    summary: "Play a short sound when ticking a task off",
+    description: "For the caller, on all devices: whether the web app plays a short, quiet chime when the caller ticks a task off in My tasks (list and board) or in the start page's task widget – true (the default) or false. Never when unticking, in documents or in databases, or while the tab is hidden. The short animation of the checkbox stays either way (it follows the motion setting). Delivered with the bootstrap as `taskDoneSound`.",
+    input: z.object({ action: z.literal("profile.taskDoneSound"), taskDoneSound: taskDoneSoundSchema }),
+    result: z.object({ taskDoneSound: taskDoneSoundSchema }),
   },
   {
     action: "profile.startScreen",

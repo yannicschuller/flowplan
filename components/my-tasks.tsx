@@ -107,6 +107,7 @@ import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardCo
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
 import { optimistic } from "@/lib/optimistic";
+import { taskTicked } from "@/lib/task-done-sound-client";
 import { api, Modal, PageIcon, SHEET_MEDIA } from "./ui";
 import { activeTaskFilters, type TaskFilterKey } from "@/lib/task-filter-count";
 import { RecordRow, RecordTools, RecordViews, type RecordsResult, type RecordView, type TaskRecord } from "./my-records";
@@ -701,6 +702,8 @@ export function MyTasks({
     // A state (#882) decides whether it is closed, as in the document.
     const applied = patch.status ? { ...patch, checked: isClosedStatus(patch.status) } : patch.checked !== undefined ? { ...patch, status: patch.checked ? "done" as const : "open" as const } : patch;
     const leaving = applied.checked === true && !done && !task.checked;
+    // A short chime when it becomes done (#960) – still inside the click.
+    if (applied.checked === true && !task.checked) taskTicked(true);
     if (leaving) settle(key, true);
     const same = (t: Task) => t.pageId === task.pageId && t.rowId === task.rowId && t.index === task.index;
     const put = (value: Partial<Task>) => {
@@ -748,6 +751,8 @@ export function MyTasks({
     const key = recordKey(record);
     setBusy(key);
     const leaving = checked && !done && !record.done;
+    // A short chime when it becomes done (#960) – still inside the click.
+    if (checked && !record.done) taskTicked(true);
     if (leaving) settle(key, true);
     const put = (value: Partial<TaskRecord>) =>
       setRecords((r) => r && { ...r, records: r.records.map((x) => (x.rowId === record.rowId ? { ...x, ...value } : x)) });

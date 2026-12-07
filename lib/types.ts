@@ -448,6 +448,8 @@ export type Bootstrap = {
   pageMode?: import("./page-mode").PageMode;
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
   notificationSound?: import("./notification-sound").NotificationSound;
+  // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
+  taskDoneSound?: boolean;
   // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
   startScreen?: import("./start-screen").StartScreen;
   // "Neuigkeiten nach Updates" (#223, lib/user-update-notes.ts).

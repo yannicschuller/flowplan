@@ -29,6 +29,13 @@
       "issues": [
         942
       ]
+    },
+    {
+      "de": "Ton beim Abhaken: Hakst du in Meine Aufgaben oder im Aufgaben-Widget der Startseite eine Aufgabe ab, erklingt ein kurzer, leiser Klang und das Kästchen hüpft kurz. Den Ton schaltest du unter Einstellungen → Benachrichtigungen ab; die Animation folgt deiner Einstellung „Animationen“.",
+      "en": "A sound when ticking off: tick a task off in My tasks or the start page's task widget and a short, quiet chime plays while the box gives a little bounce. Turn the sound off in Settings → Notifications; the animation follows your “Animations” setting.",
+      "issues": [
+        960
+      ]
     }
   ]
 }

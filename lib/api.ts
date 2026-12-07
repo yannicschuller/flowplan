@@ -26,6 +26,7 @@ import { setUserFont, userFont } from "./user-font";
 import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
+import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
 import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
@@ -540,6 +541,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     pageMode: await userPageMode(user.id),
     // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
     notificationSound: await userNotificationSound(user.id),
+    // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
+    taskDoneSound: await userTaskDoneSound(user.id),
     // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
     startScreen: await userStartScreen(user.id),
     // "Neuigkeiten nach Updates" (#223, lib/user-update-notes.ts): the level
@@ -1411,6 +1414,10 @@ async function runCommand(
       // The sound for new notifications in the open app, or none (#401, lib/notification-sound.ts).
       case "profile.notificationSound":
         result = await setUserNotificationSound(user, b.notificationSound);
+        break;
+      // A chime when ticking a task off in My tasks and the task widget, or none (#960, lib/task-done-sound.ts).
+      case "profile.taskDoneSound":
+        result = await setUserTaskDoneSound(user, b.taskDoneSound);
         break;
       // What a phone opens with (lib/start-screen.ts).
       case "profile.startScreen":
