@@ -401,7 +401,7 @@ test("MCP: list and plan meetings with the token owner's rights", async () => {
 
 test("schema 173 and the PostgreSQL schema know the tables", async () => {
   const { SCHEMA_VERSION } = await import("../lib/db");
-  assert.equal(SCHEMA_VERSION, 173);
+  assert.ok(SCHEMA_VERSION >= 173);
   const { readFileSync } = await import("node:fs");
   const schema = JSON.parse(readFileSync("lib/db-driver/postgres-schema.json", "utf8")) as { tables: { name: string }[] };
   for (const name of ["sched_meetings", "sched_attendees", "sched_occurrences", "sched_poll_slots", "sched_poll_votes", "sched_guests", "sched_actions", "sched_sent"])

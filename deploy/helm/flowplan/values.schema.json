@@ -146,6 +146,66 @@
     "env": { "type": "object", "additionalProperties": { "type": ["string", "number", "boolean"] } },
     "extraEnv": { "type": "array", "items": { "type": "object", "required": ["name"] } },
     "extraEnvFrom": { "type": "array", "items": { "type": "object" } },
+    "calls": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Calls with the optional media server LiveKit (#954).",
+      "properties": {
+        "maxParticipants": { "type": "integer", "minimum": 2, "maximum": 5000 },
+        "livekit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "url": { "type": "string", "pattern": "^(wss://.+)?$" },
+            "apiUrl": { "type": "string", "pattern": "^(https?://.+)?$" }
+          }
+        },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "existingClaim": { "type": "string" },
+            "path": { "type": "string", "pattern": "^/" }
+          }
+        },
+        "whisper": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "image": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "repository": { "type": "string", "minLength": 1 },
+                "tag": { "type": "string", "minLength": 1 },
+                "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+              }
+            },
+            "model": { "type": "string", "minLength": 1 },
+            "persistence": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "storageClass": { "type": "string" },
+                "size": { "$ref": "#/definitions/quantity" }
+              }
+            },
+            "resources": { "type": "object" }
+          }
+        },
+        "transcribe": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "url": { "type": "string", "pattern": "^(https://.+)?$" },
+            "model": { "type": "string" }
+          }
+        }
+      }
+    },
     "persistence": {
       "type": "object",
       "additionalProperties": false,

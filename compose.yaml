@@ -26,6 +26,9 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - flowplan-data:/app/data
+      # Recordings of calls handed over by LiveKit Egress (#954; empty and
+      # unused without the `recording` profile).
+      - call-recordings:/app/call-recordings
     # A host folder instead of the volume (e.g. ./data:/app/data) works with
     # any owner: set PUID and PGID under environment (or in .env), as with
     # the linuxserver.io images – Flowplan gives the folder to that user and
@@ -48,13 +51,9 @@ services:
       start_period: 20s
       retries: 3
 
-  # Optional: speech-to-text for voice notes. Uncomment and set
-  # WHISPER_URL=http://whisper:8000 in .env (see the docs on configuration).
-  # whisper:
-  #   image: ghcr.io/speaches-ai/speaches:latest-cpu
-  #   volumes:
-  #     - whisper-models:/home/ubuntu/.cache/huggingface/hub
-  #   restart: unless-stopped
+  # Optional: speech-to-text for voice notes – the `whisper` service of the
+  # `calls` profile below serves them too: set WHISPER_URL=http://whisper:8000
+  # in .env (see the docs on configuration).
 
   # Optional: local AI with Ollama – nothing leaves your server. Start with
   #   docker compose --profile ai up -d
@@ -113,7 +112,109 @@ services:
         --denied-peer-ip=fe80::-febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff
     restart: unless-stopped
 
+  # Optional: a media server for calls (#954) – LiveKit. Calls then go
+  # through it instead of peer to peer: up to CALLS_MAX_PARTICIPANTS people
+  # (default 100), webinars, breakout rooms with their own rooms, and –
+  # with the egress below – recordings. Same profile:
+  #   docker compose --profile calls up -d
+  # and set in .env (see .env.example; openssl rand -hex 32 for the secret):
+  #   LIVEKIT_URL=wss://livekit.example.org     the address browsers reach
+  #   LIVEKIT_API_KEY=flowplan                  (your reverse proxy forwards it
+  #   LIVEKIT_API_SECRET=<32+ characters>        to 127.0.0.1:7880, with WebSockets)
+  #   LIVEKIT_API_URL=http://livekit:7880
+  # Open 7881/TCP and 7882/UDP in the firewall (media: one UDP port for
+  # everyone, TCP as the fallback behind strict firewalls; coturn above
+  # covers networks that allow neither). LIVEKIT_NODE_IP: the server's
+  # public address when it cannot find it itself (behind NAT).
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    profiles: ["calls"]
+    # The configuration as YAML in LIVEKIT_CONFIG (LiveKit refuses to start
+    # with the placeholders: set the key and a secret of 32+ characters).
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        rtc:
+          tcp_port: 7881
+          udp_port: 7882
+          use_external_ip: ${LIVEKIT_USE_EXTERNAL_IP:-true}
+          node_ip: ${LIVEKIT_NODE_IP:-}
+        redis:
+          address: livekit-redis:6379
+        keys:
+          ${LIVEKIT_API_KEY:-unset}: ${LIVEKIT_API_SECRET:-unset}
+        room:
+          auto_create: true
+          empty_timeout: 300
+          max_participants: ${CALLS_MAX_PARTICIPANTS:-100}
+        webhook:
+          api_key: ${LIVEKIT_API_KEY:-unset}
+          urls:
+            - http://flowplan:3000/api/webhooks/livekit
+        logging:
+          level: info
+    ports:
+      - "127.0.0.1:7880:7880"
+      - "7881:7881/tcp"
+      - "7882:7882/udp"
+    depends_on:
+      - livekit-redis
+    restart: unless-stopped
+
+  # LiveKit and its egress talk through Redis (Valkey, BSD-licensed). Not
+  # published; keeps nothing worth a backup.
+  livekit-redis:
+    image: valkey/valkey:8.1.11-alpine
+    profiles: ["calls"]
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
+
+  # Optional on top: recordings of calls (LiveKit Egress, a headless Chrome
+  # composing the room into an MP4 or OGG). Start with both profiles:
+  #   docker compose --profile calls --profile recording up -d
+  # and set LIVEKIT_EGRESS=on and LIVEKIT_EGRESS_DIR=/app/call-recordings in
+  # .env. Egress writes into the shared volume `call-recordings`; Flowplan
+  # takes each finished file into its storage and removes it there. Each
+  # running recording needs 2–4 CPU cores.
+  egress:
+    image: livekit/egress:v1.15.0
+    profiles: ["recording"]
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY:-unset}
+        api_secret: ${LIVEKIT_API_SECRET:-unset}
+        ws_url: ws://livekit:7880
+        redis:
+          address: livekit-redis:6379
+        log_level: info
+    volumes:
+      - call-recordings:/out
+    depends_on:
+      - livekit
+    restart: unless-stopped
+
+  # Optional: local speech recognition for call transcripts (faster-whisper
+  # behind an OpenAI-compatible API, speaches). Nothing leaves the server.
+  # Set CALLS_WHISPER_URL=http://whisper:8000 in .env (and choose "Lokal"
+  # under Settings → Instance → Name & version → Calls). Model "small" by default
+  # (CALLS_WHISPER_MODEL); about 15–30 minutes per hour of audio on 4 cores.
+  # If the image does not fetch the model by itself, download it once:
+  #   docker compose exec whisper curl -X POST http://localhost:8000/v1/models/Systran/faster-whisper-small
+  whisper:
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    profiles: ["calls"]
+    environment:
+      PRELOAD_MODELS: '["${CALLS_WHISPER_MODEL:-Systran/faster-whisper-small}"]'
+    volumes:
+      - whisper-models:/home/ubuntu/.cache/huggingface/hub
+    restart: unless-stopped
+
 volumes:
   flowplan-data:
   ollama-models:
-  # whisper-models:
+  whisper-models:
+  # Finished recordings on their way from the egress into Flowplan's storage
+  # (mounted into the flowplan service at /app/call-recordings).
+  call-recordings:

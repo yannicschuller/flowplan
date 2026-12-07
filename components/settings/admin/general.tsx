@@ -20,6 +20,7 @@ import { AdminStatus, FixLink, InstanceSelect, InstanceSwitch, InstanceText } fr
 import { InstanceToolbarLayout } from "./toolbar-layout-default";
 import { StarterContent } from "./starter-content";
 import { InstanceModules, InstanceModulesOff } from "./modules-default";
+import { CallsMedia } from "./calls-media";
 import { SettingsFile } from "./settings-file";
 import { DiagnosticsCopy } from "../diagnostics-copy";
 import UpdateHintCard from "./update-hint";
@@ -177,6 +178,8 @@ export default function GeneralSection() {
           new accounts see (#378). */}
       <InstanceModulesOff key={`off-${modulesKey}`} onAssistantApplied={() => setModulesKey((k) => k + 1)} />
       <InstanceModules key={`default-${modulesKey}`} />
+      {/* Recordings and transcripts of calls (#954). */}
+      <CallsMedia />
       {/* The instance settings file (#447): instance, AI and limits in one file. */}
       <SettingsFile />
       <SettingGroup id="moved" title={t("Weitere Einstellungen der Instanz", "More instance settings")}>

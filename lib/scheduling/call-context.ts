@@ -15,7 +15,8 @@ export async function meetingCallAccess(user: Identity, id: string) {
   const access = m ? await meetingAccess(user, m) : null;
   if (!m || !access || (!access.moderator && access.attendee?.response === "declined")) throw new HttpError(403, "Keine Berechtigung für dieses Meeting.");
   await requireModuleIn("scheduling", m.workspace_id);
-  return { right: "speak" as const, workspaceId: m.workspace_id, title: m.title };
+  // Its moderators moderate the call too (#954: mute all, breakout rooms, webinar).
+  return { right: "speak" as const, workspaceId: m.workspace_id, title: m.title, moderate: access.moderator };
 }
 registerCallContext("meeting", meetingCallAccess);
 registerCallReaders("meeting", async (user, ids) => {

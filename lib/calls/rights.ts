@@ -23,7 +23,10 @@ export type CallContextKind = "page" | "channel" | "direct" | "meeting";
 export const CALL_CONTEXT_KINDS: readonly CallContextKind[] = ["page", "channel", "direct", "meeting"];
 export type CallContext = { kind: CallContextKind; id: string };
 // What a context says about one person: their right and where it lives.
-export type ContextAccess = { right: CallRight; workspaceId: string; title: string };
+// `moderate`: they moderate its calls (#954, lib/calls/media-rules.ts) – on
+// a page its owners and editors; a context of its own (a meeting, #953)
+// names its organisers. Who started a call moderates it anyway.
+export type ContextAccess = { right: CallRight; workspaceId: string; title: string; moderate?: boolean };
 
 // The rule for a page, pure (tests/calls.test.ts).
 export function pageCallRight(input: { role: Role | null; guest: boolean; commentsOn: boolean; readToken?: boolean }): CallRight | null {
@@ -55,7 +58,7 @@ async function pageAccess(user: Identity, id: string): Promise<ContextAccess> {
     readToken: user.apiScope === "read",
   });
   if (!right) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
-  return { right, workspaceId: page.workspace_id, title: page.title || "" };
+  return { right, workspaceId: page.workspace_id, title: page.title || "", moderate: !user.apiScope && (role === "owner" || role === "editor") };
 }
 resolvers.set("page", pageAccess);
 

@@ -106,6 +106,11 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "whiteboard_presence.user_id": "drop",
   // Who is in a call right now (#952): the source's tab leaves it.
   "call_members.user_id": "drop",
+  // The media server's features (#954): answers to recording requests and
+  // a webinar's questions and votes live as long as their call.
+  "call_consents.user_id": "drop",
+  "call_questions.user_id": "drop",
+  "call_question_votes.user_id": "drop",
   // The chat status (#951, lib/chat-presence.ts): the target keeps its own.
   "user_status.user_id": "drop",
   "calendar_oauth_flows.user_id": "drop",
@@ -131,6 +136,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "workspaces.modules_off_by": "move",
   // Who started a running call (#952).
   "calls.started_by": "move",
+  // Who asked for a call's recording (its storage counted for them).
+  "call_recordings.requested_by": "move",
   // Who created an invitation link (#320).
   "invite_links.created_by": "move",
   "group_members.user_id": "move",

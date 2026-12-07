@@ -8,6 +8,7 @@ import {
 import { upgradeInsecureRequests } from "./lib/instance-https";
 import { BUILD_HEADER } from "./lib/stale-copy";
 import { drawioServerConfig } from "./lib/drawio-bundle";
+import { mediaServerOrigins } from "./lib/calls/media-config";
 import { appHostRedirect, appOrigin, onPublicHost, PUBLIC_HOST_HEADER, publicHostCookies, publicHostRoute, publicPagesHost } from "./lib/public-pages";
 
 // Content Security Policy for every page. Scripts run only with the nonce
@@ -43,7 +44,8 @@ export function contentSecurityPolicy(nonce: string | null, dev: boolean, plugin
     "img-src 'self' data: blob: https:",
     "media-src 'self' blob: https:",
     "font-src 'self' data:",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    // The media server of calls, only when configured (LIVEKIT_URL, #954).
+    `connect-src 'self'${dev ? " ws: wss:" : ""}${mediaServerOrigins().map((o) => ` ${o}`).join("")}`,
     // Block extensions (lib/plugins.ts) load their frames from their own origins.
     `frame-src 'self' ${[...new Set([...players, ...pluginOrigins, ...editorFrames])].join(" ")}`,
     "worker-src 'self' blob:",

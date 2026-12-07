@@ -111,6 +111,7 @@ docker compose up -d
 
 - **Local AI (optional):** `docker compose --profile ai up -d` starts Ollama next to Flowplan; set `OLLAMA_URL=http://ollama:11434` and choose a model under **Settings → Instance → AI** ([AI](https://docs.flowplan.org/en/ai)).
 - **TURN for calls (optional):** `docker compose --profile calls up -d` starts coturn; set `TURN_SECRET` and `TURN_URLS` so calls also connect behind strict firewalls ([Calls](https://docs.flowplan.org/en/calls)).
+- **Media server for calls (optional):** the same profile starts LiveKit and a local Whisper; with `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` set, calls take up to 100 people (`CALLS_MAX_PARTICIPANTS`), webinars and breakout rooms, and – with `--profile recording` (LiveKit Egress) – recordings with transcript and AI summary ([Media server](https://docs.flowplan.org/en/media-server)).
 - **Kubernetes:** the Helm chart in [`deploy/helm/flowplan`](deploy/helm/flowplan/README.md) (one pod with a volume, as SQLite needs; several pods in [cluster mode](https://docs.flowplan.org/en/cluster#kubernetes-helm)).
 - **Single sign-on:** register a confidential web client at your OIDC provider with the redirect URI `https://<your-domain>/api/auth/callback` ([Sign-in](https://docs.flowplan.org/en/sign-in)).
 
@@ -444,6 +445,20 @@ Dashed lines are optional. Everything Flowplan stores lives in one data director
 | **Without Docker** | Node.js 24 or newer (the image uses Node 26) |
 
 With SQLite, run **exactly one** container per data directory – SQLite is not shared between replicas. Several instances need [cluster mode](https://docs.flowplan.org/en/cluster) with PostgreSQL, Redis and S3.
+
+#### Media server for calls
+
+Calls work peer to peer without anything else (up to 12 people, video up to 6). The optional media server [LiveKit](https://docs.flowplan.org/en/media-server) carries larger meetings and webinars; it needs its own CPU and above all bandwidth (rough values for one call at a time, video on; audio-only calls need a fraction):
+
+| Meeting | CPU | RAM | Bandwidth | | Webinar (few presenters) | CPU | Bandwidth |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 people | 2 cores | 2 GB | ~20 Mbit/s | | 100 viewers | 2–4 cores | 150–250 Mbit/s |
+| 25 people | 2–4 cores | 4 GB | 50–75 Mbit/s | | 500 viewers | 8 cores | 0.8–1.2 Gbit/s |
+| 50 people | 4 cores | 8 GB | 100–150 Mbit/s | | 1,000 viewers | 16 cores | 1.5–2.5 Gbit/s |
+| 100 people | 8 cores | 16 GB | 250–300 Mbit/s | | 3,000+ viewers | several LiveKit nodes | |
+| 150+ people | 16 cores | 16+ GB | 400+ Mbit/s | | | | |
+
+A recording (LiveKit Egress) needs 2–4 more cores while it runs; the local Whisper (model "small") transcribes an hour of audio in about 15–30 minutes on 4 cores.
 
 ### Security
 

@@ -37,4 +37,11 @@ export interface CallTransport {
   // Called whenever remote media or connection states change.
   onChange(listener: () => void): () => void;
   close(): void;
+  // The media server only (#954): which people's cameras the screen shows
+  // now – only those are received – and whose large (in full quality).
+  setVisible?(userIds: string[], large: string | null): void;
+  // Who is speaking now, loudest first.
+  speaking?(): string[];
+  // Into another room of the call (a breakout room and back), with a new token.
+  move?(access: { url: string; token: string }): Promise<void>;
 }

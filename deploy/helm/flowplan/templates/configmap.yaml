@@ -46,6 +46,31 @@ data:
   S3_PREFIX: {{ .prefix | quote }}
   {{- end }}
   {{- end }}
+  {{- with .Values.calls }}
+  {{- if .livekit.url }}
+  # The media server of calls (#954); its key and secret come from existingSecret.
+  LIVEKIT_URL: {{ .livekit.url | quote }}
+  {{- if .livekit.apiUrl }}
+  LIVEKIT_API_URL: {{ .livekit.apiUrl | quote }}
+  {{- end }}
+  CALLS_MAX_PARTICIPANTS: {{ .maxParticipants | toString | quote }}
+  {{- if .egress.enabled }}
+  LIVEKIT_EGRESS: "on"
+  LIVEKIT_EGRESS_DIR: /app/call-recordings
+  LIVEKIT_EGRESS_PATH: {{ .egress.path | quote }}
+  {{- end }}
+  {{- end }}
+  {{- if .whisper.enabled }}
+  CALLS_WHISPER_URL: {{ printf "http://%s-whisper:8000" (include "flowplan.fullname" $) | quote }}
+  CALLS_WHISPER_MODEL: {{ .whisper.model | quote }}
+  {{- end }}
+  {{- if .transcribe.url }}
+  CALLS_TRANSCRIBE_URL: {{ .transcribe.url | quote }}
+  {{- if .transcribe.model }}
+  CALLS_TRANSCRIBE_MODEL: {{ .transcribe.model | quote }}
+  {{- end }}
+  {{- end }}
+  {{- end }}
   {{- range $key, $value := .Values.env }}
   {{ $key }}: {{ $value | toString | quote }}
   {{- end }}

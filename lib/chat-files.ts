@@ -149,6 +149,8 @@ async function purge(ids: string[]) {
   });
   return ids.length;
 }
+// Chat files by id (a call's recording past its retention, #954).
+export const purgeChatFiles = (ids: string[]) => purge(ids);
 // The chat files these messages show (before the messages or their
 // attachments go).
 export async function purgeChatFilesOfMessages(messageIds: string[]) {

@@ -23,6 +23,7 @@ export const GUEST_CALL_TEXTS = {
   notStarted: "Das Meeting hat noch nicht begonnen. Bitte warte, bis jemand den Anruf startet.",
   waiting: "Du wartest noch darauf, hereingelassen zu werden.",
   only: "Gäste können im Anruf sprechen, die Kamera und den Bildschirm teilen.",
+  recording: "Dieser Anruf wird gerade aufgezeichnet – Gäste können erst danach beitreten.",
 };
 const fail = (status: number, message: string): never => {
   throw new HttpError(status, message);
@@ -58,12 +59,16 @@ export async function guestJoin(auth: Auth, clientId: string, now = Date.now()) 
   const call = (await callOf(running!.id))!;
   const { extraParticipants } = await import("../calls/extras");
   const guests = (await extraParticipants(call.id)).filter((g) => g.id !== guest.id);
-  if (!callHasRoom(call.members + guests.length)) fail(409, "Der Anruf ist voll.");
+  if (!callHasRoom(call.members + guests.length, (await import("../calls/media-config")).callMaxPeople())) fail(409, "Der Anruf ist voll.");
+  // A recording asked for or running (#954): a guest cannot agree to it yet.
+  if (await one("SELECT 1 x FROM call_recordings WHERE call_id=? AND status IN ('consent','recording')", call.id)) fail(409, GUEST_CALL_TEXTS.recording);
   const replaced = guest.state === "incall" && guest.call_id === call.id && guest.client_id && guest.client_id !== clientId ? guest.client_id : null;
   await run("UPDATE sched_guests SET state='incall',call_id=?,client_id=?,media=NULL,seen_at=? WHERE id=?", call.id, clientId, now, guest.id);
   if (replaced) deliver({ callId: call.id, to: guest.id, client: replaced, payload: { type: "replaced" } });
   await announceCall(call.id);
-  return { right: "speak" as const, call: (await callViewOf(call.id))!, me: { speaker: true }, ice: iceConfig() };
+  // With the media server (#954): a LiveKit token for the main room.
+  const { guestMediaAccess } = await import("../calls/store");
+  return { right: "speak" as const, call: (await callViewOf(call.id))!, me: { speaker: true }, ice: iceConfig(), media: await guestMediaAccess(call.id, guest.id, guest.name) };
 }
 
 // The stream's keepalive: false – the guest is out (its stream ends).

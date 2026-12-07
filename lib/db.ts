@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 173;
+export const SCHEMA_VERSION = 174;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1824,6 +1824,10 @@ function migrate(d: DatabaseSync) {
   // user_status (a custom status, do not disturb, quiet hours) and
   // chat_messages.call_id (the message that announces a call, #952).
   migrateChatStatus(d);
+  // Schema 174 – the media server of calls (#954, lib/calls/media.ts):
+  // recordings with everyone's consent, webinars and their Q&A, breakout
+  // rooms, people removed from a call.
+  migrateCallMedia(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2074,6 +2078,56 @@ export function migrateChatExtras(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS chat_reminders_user ON chat_reminders(user_id);
     CREATE INDEX IF NOT EXISTS chat_messages_pinned ON chat_messages(channel_id) WHERE pinned_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS files_chat_channel ON files(chat_channel_id) WHERE chat_channel_id IS NOT NULL;`);
+}
+// Schema 174 (#954, lib/calls/media.ts, lib/calls/recording.ts): what the
+// media server's features need. Nothing said or shown in a call is stored,
+// except a recording everyone agreed to (a file of the page or conversation
+// the call belongs to) and the questions of a webinar while it runs.
+// calls.webinar – a webinar (1): only who presents sends.
+// calls.breakout – the breakout rooms while open: JSON { rooms, endsAt,
+//   message, at } (NULL: everyone in the main room).
+// calls.removed – who a moderator removed (JSON array of account ids):
+//   they cannot join again while this call runs.
+// call_members.room – the breakout room they are in (0: the main room);
+//   call_members.moderator – they moderate (who started it, or the context
+//   says so: lib/calls/media-rules.ts isModerator).
+// call_recordings – one per recording requested: the call (no foreign key:
+//   it outlives the call), the context it belongs to, video+audio or audio
+//   only, whether a transcript follows, its status (consent, recording,
+//   stopping, processing, done, failed, declined, expired), who asked and
+//   when, LiveKit's egress ids and the files they finished (egress_done,
+//   JSON), the stored file, the page with transcript
+//   and summary, an error for administrators, and when it is deleted
+//   (the instance's retention, default 30 days).
+// call_consents – each person's answer to a recording request.
+// call_questions, call_question_votes – a webinar's Q&A list and its votes;
+//   gone with the call.
+// An older version would not know the tables, hence the number.
+export function migrateCallMedia(d: DatabaseSync) {
+  const callColumns = (d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).map((c) => c.name);
+  if (!callColumns.includes("webinar")) d.exec("ALTER TABLE calls ADD COLUMN webinar INTEGER NOT NULL DEFAULT 0");
+  if (!callColumns.includes("breakout")) d.exec("ALTER TABLE calls ADD COLUMN breakout TEXT");
+  if (!callColumns.includes("removed")) d.exec("ALTER TABLE calls ADD COLUMN removed TEXT");
+  if (!(d.prepare("PRAGMA table_info(call_members)").all() as { name: string }[]).some((c) => c.name === "room"))
+    d.exec("ALTER TABLE call_members ADD COLUMN room INTEGER NOT NULL DEFAULT 0");
+  if (!(d.prepare("PRAGMA table_info(call_members)").all() as { name: string }[]).some((c) => c.name === "moderator"))
+    d.exec("ALTER TABLE call_members ADD COLUMN moderator INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS call_recordings(id TEXT PRIMARY KEY,call_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,context_kind TEXT NOT NULL,context_id TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',kind TEXT NOT NULL CHECK(kind IN ('av','audio')),transcript INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL,requested_by TEXT REFERENCES users(id) ON DELETE SET NULL,requested_at INTEGER NOT NULL,started_at INTEGER,ended_at INTEGER,egress_id TEXT,audio_egress_id TEXT,egress_done TEXT,file_id TEXT REFERENCES files(id) ON DELETE SET NULL,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,error TEXT,delete_at INTEGER);
+    CREATE INDEX IF NOT EXISTS call_recordings_call ON call_recordings(call_id);
+    CREATE INDEX IF NOT EXISTS call_recordings_egress ON call_recordings(egress_id);
+    CREATE INDEX IF NOT EXISTS call_recordings_audio_egress ON call_recordings(audio_egress_id);
+    CREATE INDEX IF NOT EXISTS call_recordings_delete ON call_recordings(delete_at) WHERE delete_at IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS call_recordings_workspace ON call_recordings(workspace_id);
+    CREATE INDEX IF NOT EXISTS call_recordings_requested_by ON call_recordings(requested_by);
+    CREATE INDEX IF NOT EXISTS call_recordings_file ON call_recordings(file_id);
+    CREATE INDEX IF NOT EXISTS call_recordings_page ON call_recordings(page_id);
+    CREATE TABLE IF NOT EXISTS call_consents(recording_id TEXT NOT NULL REFERENCES call_recordings(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,agreed INTEGER NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(recording_id,user_id));
+    CREATE INDEX IF NOT EXISTS call_consents_user ON call_consents(user_id);
+    CREATE TABLE IF NOT EXISTS call_questions(id TEXT PRIMARY KEY,call_id TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,text TEXT NOT NULL,at INTEGER NOT NULL,answered INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS call_questions_call ON call_questions(call_id);
+    CREATE INDEX IF NOT EXISTS call_questions_user ON call_questions(user_id);
+    CREATE TABLE IF NOT EXISTS call_question_votes(question_id TEXT NOT NULL REFERENCES call_questions(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(question_id,user_id));
+    CREATE INDEX IF NOT EXISTS call_question_votes_user ON call_question_votes(user_id);`);
 }
 // Schema 172 (#951, lib/chat-presence.ts, lib/chat-calls.ts): presence and
 // status in the chat, calls in conversations.

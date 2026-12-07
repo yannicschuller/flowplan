@@ -17,8 +17,11 @@ export const CALL_AUDIO_ONLY_FROM = 7;
 export const CALL_MAX_PEOPLE = 12;
 
 export type CallMode = "full" | "reduced" | "audio";
-export const callMode = (people: number): CallMode =>
-  people >= CALL_AUDIO_ONLY_FROM ? "audio" : people >= CALL_REDUCED_FROM ? "reduced" : "full";
+// With the media server (#954, lib/calls/media-config.ts) every browser
+// sends once, in layers (simulcast), and receives only what it shows: the
+// call stays "full" whatever its size.
+export const callMode = (people: number, mediaServer = false): CallMode =>
+  mediaServer ? "full" : people >= CALL_AUDIO_ONLY_FROM ? "audio" : people >= CALL_REDUCED_FROM ? "reduced" : "full";
 
 // What a camera sends in a mode: the constraints for getUserMedia /
 // applyConstraints and the encoder's ceiling (RTCRtpSender.setParameters).
@@ -37,4 +40,5 @@ export const SCREEN_QUALITY: Record<CallMode, VideoQuality | null> = {
 };
 export const videoAllowed = (mode: CallMode) => mode !== "audio";
 // Whether one more person may join a call of `people`.
-export const callHasRoom = (people: number) => people < CALL_MAX_PEOPLE;
+// `max`: callMaxPeople() of lib/calls/media-config.ts with a media server.
+export const callHasRoom = (people: number, max = CALL_MAX_PEOPLE) => people < max;

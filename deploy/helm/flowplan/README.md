@@ -195,6 +195,30 @@ as redirect URI at the identity provider.
 | `networkPolicy.ingressFrom` | the namespace `ingress-nginx` | NetworkPolicyPeers (add Prometheus' namespace with the ServiceMonitor) |
 | `networkPolicy.restrictEgress`, `.egress` | `false`, `[]` | Outgoing traffic only to DNS and these rules (PostgreSQL, Redis, S3, SMTP, the OIDC provider …) |
 
+### Calls: media server, recordings, transcripts
+
+Calls are peer to peer without anything else (up to 12 people). The media
+server LiveKit carries larger calls, webinars, breakout rooms and recordings
+([Media server](https://docs.flowplan.org/en/media-server)). Run LiveKit with
+its own charts ([livekit-helm](https://github.com/livekit/livekit-helm):
+`livekit-server`, and `egress` for recordings) and point this chart at it;
+put `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` (32+ characters) into
+`existingSecret`, and LiveKit's webhook at `<appUrl>/api/webhooks/livekit`.
+
+| Value | Default | Meaning |
+| --- | --- | --- |
+| `calls.livekit.url` | `""` | The address browsers reach (`wss://…`); empty: no media server |
+| `calls.livekit.apiUrl` | `""` | Where Flowplan reaches LiveKit's API inside the cluster (default: `url` with `https://`) |
+| `calls.maxParticipants` | `100` | People in one call with the media server |
+| `calls.egress.enabled`, `.existingClaim`, `.path` | `false`, `""`, `/out` | Recordings: a ReadWriteMany claim the egress pods write into (at `path`), mounted into Flowplan at `/app/call-recordings` |
+| `calls.whisper.enabled` | `false` | Local speech recognition for transcripts (faster-whisper, speaches), run by this chart |
+| `calls.whisper.model`, `.image`, `.persistence`, `.resources` | `Systran/faster-whisper-small`, speaches `0.8.3-cpu`, 5 Gi, 2 CPU / 2–4 Gi | Its model, image, model cache and size |
+| `calls.transcribe.url`, `.model` | `""` | An external OpenAI-compatible transcription service instead (key in `existingSecret` as `CALLS_TRANSCRIBE_API_KEY`) |
+
+With `networkPolicy.restrictEgress`, allow Flowplan to reach LiveKit's API,
+the Whisper service and (with an external service) its host; with
+`networkPolicy.ingressFrom`, allow LiveKit's webhook in.
+
 The values are checked by [`values.schema.json`](values.schema.json): a
 misspelled key or a secret value (`oidc.clientSecret`, `smtp.password`,
 `s3.secretAccessKey`, `encryptionKey` of chart 0.2) is refused with the
