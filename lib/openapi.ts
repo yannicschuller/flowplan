@@ -3444,10 +3444,11 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/tickets/[token]/handler.ts": "Service desk links for customers",
   "app/api/transcribe/[...path]/handler.ts": "Voice notes of the browser app (chunked upload to the transcription service; tokens need “AI and transcription”); GET /api/transcribe/quota is described",
   "app/api/whiteboards/[id]/comments/handler.ts": "Comment pins on whiteboards (titles of mentioned pages, mention notifications, trash for attachments) of the browser app",
-  "app/api/calls/[...path]/handler.ts": "Calls without a media server (#952) of the browser app: browser sessions only, API tokens are refused",
+  "app/api/calls/[...path]/handler.ts": "Calls (#952, with the optional media server #954) of the browser app: browser sessions only, API tokens are refused",
   "app/api/meet/[...path]/handler.ts": "Scheduled meetings for people without an account (#953): answer links of invitations and guest links, each a signed token – no session, no API token",
   "app/api/whiteboards/[id]/facilitation/handler.ts": "Workshop facilitation on whiteboards (private mode, planning poker, gathering everyone) of the browser app",
   "app/api/whiteboards/[id]/links/handler.ts": "Link cards on whiteboards of the browser app (the preview with its pictures stored as files of the board)",
+  "app/api/webhooks/livekit/handler.ts": "LiveKit's webhooks for calls with the media server (#954), signed with LIVEKIT_API_SECRET",
   "app/api/webhooks/slack/[id]/handler.ts": "Slack Event Subscriptions of a Slack webhook, signed with its signing secret",
 };
 
