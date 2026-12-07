@@ -3,12 +3,13 @@
 // conversation's settings (name, topic, members of a private channel,
 // archive, delete, leave), making a task or page of a message where one
 // click is not enough, "Später erinnern" and one's own status.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar, Modal, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
-import { loadChatList } from "./chat-store";
+import { loadChatList, useChatList } from "./chat-store";
 import { NAME_PART, useChatWords } from "./chat-names";
 import { encryptChat } from "../e2ee-store";
 import type { ChatContext } from "./chat-view";
@@ -19,49 +20,181 @@ import type { OwnStatus } from "@/lib/chat-presence";
 import { PresenceDot, refreshPresence, usePresence } from "./presence";
 
 const DIRECT_OTHERS = 8;
+// How many people one request may invite to a new private channel or add
+// to one (the server's limits for chat.channel.create / chat.channel.members).
+const CHANNEL_INVITES = 200;
+const MEMBERS_ADDED = 50;
 
+type Person = { id: string; name: string; email?: string };
+
+// Choosing people (a direct message, a private channel's members): the
+// chosen ones as removable chips in one bordered field with the search,
+// below it the workspace's members – picture with presence, name, status
+// emoji, e-mail – filtered as one types. ↑/↓ move, Enter adds or removes,
+// Backspace in the empty field removes the last chip (a combobox with a
+// multi-select listbox, like the meeting's attendee picker).
 function PeoplePicker({
   people,
   chosen,
   onChange,
   max,
   label,
+  hint,
+  full,
   workspaceId,
+  autoFocus = false,
 }: {
-  people: readonly { id: string; name: string }[];
+  people: readonly Person[];
   chosen: string[];
   onChange: (ids: string[]) => void;
   max: number;
   label: string;
+  // Below the field; `full` replaces it once `max` people are chosen.
+  hint?: string;
+  full: string;
   // Shows who is online (components/chat/presence.tsx).
   workspaceId?: string;
+  autoFocus?: boolean;
 }) {
   const t = useT();
+  const id = useId();
   // Opened to choose someone: what holds now, not the sidebar's copy.
   const presence = usePresence(workspaceId ?? null, { fresh: true });
   const [query, setQuery] = useState("");
-  const shown = matchPeople(people, query, 50);
+  const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  // By name first, then by the start of the e-mail address.
+  const byName = matchPeople(people, query, 200);
+  const q = query.trim().toLocaleLowerCase();
+  const shown = q ? [...byName, ...people.filter((p) => !byName.includes(p) && p.email?.toLocaleLowerCase().startsWith(q))] : byName;
+  const current = Math.min(active, shown.length - 1);
+  const reached = chosen.length >= max;
+  const picked = chosen.map((c) => people.find((p) => p.id === c)).filter((p): p is Person => !!p);
+  useEffect(() => {
+    list.current?.querySelector(".active")?.scrollIntoView?.({ block: "nearest" });
+  }, [current]);
+  const toggle = (person: Person | undefined) => {
+    if (!person) return;
+    const on = chosen.includes(person.id);
+    if (!on && reached) return;
+    onChange(on ? chosen.filter((x) => x !== person.id) : [...chosen, person.id]);
+    if (query) {
+      setQuery("");
+      setActive(0);
+    }
+  };
+  const remove = (person: Person) => {
+    onChange(chosen.filter((x) => x !== person.id));
+    input.current?.focus();
+  };
   return (
-    <fieldset className="chat-people">
-      <legend>{label}</legend>
-      <input type="search" className="input" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Name suchen", "Search names")} aria-label={t("Name suchen", "Search names")} />
-      <ul className="chat-people-list">
-        {shown.map((p) => {
+    <div className="chat-picker">
+      <label className="chat-picker-label" htmlFor={`${id}-q`}>
+        {label}
+      </label>
+      {/* A click beside the chips puts the caret into the search. */}
+      <div className="chat-picker-field" onMouseDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          e.preventDefault();
+          input.current?.focus();
+        }}>
+        {picked.map((p) => (
+          <span key={p.id} className="chat-picker-chip">
+            <Avatar name={p.name} userId={p.id} small />
+            <span className="chat-picker-chip-name">{p.name}</span>
+            <button type="button" className="chat-picker-chip-remove" aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => remove(p)}>
+              <X size={12} weight="bold" aria-hidden />
+            </button>
+          </span>
+        ))}
+        <input
+          ref={input}
+          id={`${id}-q`}
+          type="text"
+          role="combobox"
+          aria-expanded
+          aria-controls={`${id}-list`}
+          aria-autocomplete="list"
+          aria-activedescendant={current >= 0 ? `${id}-${current}` : undefined}
+          aria-describedby={`${id}-hint`}
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="done"
+          autoFocus={autoFocus}
+          value={query}
+          placeholder={picked.length ? "" : t("Name suchen", "Search names")}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              if (shown.length) setActive((current + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
+            } else if (e.key === "Enter") {
+              // Never submits the surrounding form ("Kanal anlegen").
+              e.preventDefault();
+              toggle(shown[current]);
+            } else if (e.key === "Backspace" && !query && picked.length) {
+              e.preventDefault();
+              onChange(chosen.slice(0, -1));
+            }
+          }}
+        />
+      </div>
+      <p id={`${id}-hint`} className={`chat-picker-hint${reached ? " full" : ""}`} aria-live="polite">
+        {reached ? full : hint}
+      </p>
+      <ul ref={list} id={`${id}-list`} className="chat-picker-list" role="listbox" aria-multiselectable aria-label={label} hidden={!shown.length}>
+        {shown.map((p, index) => {
           const on = chosen.includes(p.id);
+          const blocked = !on && reached;
+          const status = presence[p.id]?.status?.emoji;
           return (
-            <li key={p.id}>
-              <label>
-                <input type="checkbox" checked={on} disabled={!on && chosen.length >= max} onChange={() => onChange(on ? chosen.filter((x) => x !== p.id) : [...chosen, p.id])} />
-                <Avatar name={p.name} userId={p.id} small />
-                <span>{p.name}</span>
-                {workspaceId && <PresenceDot presence={presence[p.id]} withStatus />}
-              </label>
+            <li
+              key={p.id}
+              id={`${id}-${index}`}
+              role="option"
+              aria-selected={on}
+              aria-disabled={blocked || undefined}
+              className={`chat-picker-option${index === current ? " active" : ""}`}
+              onMouseDown={(e) => e.preventDefault()}
+              onMouseMove={() => index !== current && setActive(index)}
+              onClick={() => {
+                setActive(index);
+                toggle(p);
+                input.current?.focus();
+              }}
+            >
+              <span className="chat-avatar-presence">
+                <Avatar name={p.name} userId={p.id} />
+                {workspaceId && <PresenceDot presence={presence[p.id]} />}
+              </span>
+              <span className="chat-picker-text">
+                <span className="chat-picker-name">
+                  <span>{p.name}</span>
+                  {status && (
+                    <span className="chat-status-emoji" aria-hidden="true">
+                      {status}
+                    </span>
+                  )}
+                </span>
+                {p.email && <span className="chat-picker-sub">{p.email}</span>}
+              </span>
+              <span className="chat-picker-check" aria-hidden="true">
+                {on && <Check size={16} weight="bold" />}
+              </span>
             </li>
           );
         })}
-        {!shown.length && <li className="muted">{t("Niemand gefunden.", "Nobody found.")}</li>}
       </ul>
-    </fieldset>
+      {!shown.length && (
+        <p className="chat-picker-empty">
+          {query.trim() ? t("Niemand gefunden.", "Nobody found.") : t("Hier ist noch niemand sonst, den du auswählen kannst.", "There's nobody else here to choose yet.")}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -133,7 +266,18 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
             <small className="muted">{t("Nur eingeladene Mitglieder sehen den Kanal.", "Only invited members see the channel.")}</small>
           </span>
         </label>
-        {priv && <PeoplePicker people={fullMembers(ctx)} chosen={members} onChange={setMembers} max={200} label={t("Mitglieder", "Members")} workspaceId={ctx.workspaceId} />}
+        {priv && (
+          <PeoplePicker
+            people={fullMembers(ctx)}
+            chosen={members}
+            onChange={setMembers}
+            max={CHANNEL_INVITES}
+            label={t("Mitglieder", "Members")}
+            hint={t("Du kannst auch später noch Leute hinzufügen.", "You can add people later too.")}
+            full={t(`Höchstens ${CHANNEL_INVITES} auf einmal – weitere fügst du danach in den Einstellungen hinzu.`, `At most ${CHANNEL_INVITES} at once – add more in the settings afterwards.`)}
+            workspaceId={ctx.workspaceId}
+          />
+        )}
         <div className="modal-actions">
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
@@ -151,7 +295,18 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
   const t = useT();
   const [people, setPeople] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const { list } = useChatList(ctx.workspaceId);
+  // A conversation with exactly these people already: opened, not started.
+  const existing = useMemo(() => {
+    if (!people.length) return undefined;
+    const wanted = new Set(people);
+    return list?.direct.find((c) => {
+      const others = (c.members ?? []).filter((m) => m.id !== ctx.me.id);
+      return others.length === wanted.size && others.every((m) => wanted.has(m.id));
+    });
+  }, [list, people, ctx.me.id]);
   const open = async () => {
+    if (!people.length) return;
     setBusy(true);
     try {
       const { id } = await api<{ id: string }>("/api/command", { action: "chat.dm.open", workspaceId: ctx.workspaceId, userIds: people });
@@ -166,14 +321,23 @@ export function NewDirectDialog({ ctx, onClose }: { ctx: ChatContext; onClose: (
   };
   return (
     <Modal open onClose={onClose} title={t("Neue Direktnachricht", "New direct message")} sheet className="chat-dialog">
-      <p className="muted">{t(`An bis zu ${DIRECT_OTHERS} Mitglieder des Arbeitsbereichs.`, `To up to ${DIRECT_OTHERS} members of the workspace.`)}</p>
-      <PeoplePicker people={fullMembers(ctx)} chosen={people} onChange={setPeople} max={DIRECT_OTHERS} label={t("An", "To")} workspaceId={ctx.workspaceId} />
+      <PeoplePicker
+        people={fullMembers(ctx)}
+        chosen={people}
+        onChange={setPeople}
+        max={DIRECT_OTHERS}
+        label={t("An", "To")}
+        hint={t(`Eine Person oder eine Gruppe von bis zu ${DIRECT_OTHERS}.`, `One person or a group of up to ${DIRECT_OTHERS}.`)}
+        full={t(`${DIRECT_OTHERS} Personen gewählt – mehr passen nicht in eine Direktnachricht. Für mehr leg einen privaten Kanal an.`, `${DIRECT_OTHERS} people chosen – a direct message holds no more. For more, create a private channel.`)}
+        workspaceId={ctx.workspaceId}
+        autoFocus
+      />
       <div className="modal-actions">
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
         <button type="button" className="button primary" disabled={busy || !people.length} onClick={() => void open()}>
-          {t("Unterhaltung öffnen", "Open conversation")}
+          {existing ? t("Unterhaltung öffnen", "Open conversation") : t("Unterhaltung starten", "Start conversation")}
         </button>
       </div>
     </Modal>
@@ -287,21 +451,31 @@ export function ChannelSettingsDialog({
           </ul>
           {channel.private && channel.mayPost && (
             <>
-              <PeoplePicker people={candidates} chosen={adding} onChange={setAdding} max={50} label={t("Hinzufügen", "Add")} workspaceId={ctx.workspaceId} />
-              <button
-                type="button"
-                className="button"
-                disabled={busy || !adding.length}
-                onClick={() =>
-                  void run({ action: "chat.channel.members", channelId: channel.id, add: adding }).then((r) => {
-                    if (!r) return;
-                    setMembers(r.members as typeof members);
-                    setAdding([]);
-                  })
-                }
-              >
-                {t("Hinzufügen", "Add")}
-              </button>
+              <PeoplePicker
+                people={candidates}
+                chosen={adding}
+                onChange={setAdding}
+                max={MEMBERS_ADDED}
+                label={t("Mitglieder hinzufügen", "Add members")}
+                full={t(`Höchstens ${MEMBERS_ADDED} auf einmal.`, `At most ${MEMBERS_ADDED} at once.`)}
+                workspaceId={ctx.workspaceId}
+              />
+              <div className="chat-picker-actions">
+                <button
+                  type="button"
+                  className="button"
+                  disabled={busy || !adding.length}
+                  onClick={() =>
+                    void run({ action: "chat.channel.members", channelId: channel.id, add: adding }).then((r) => {
+                      if (!r) return;
+                      setMembers(r.members as typeof members);
+                      setAdding([]);
+                    })
+                  }
+                >
+                  {t("Hinzufügen", "Add")}
+                </button>
+              </div>
             </>
           )}
         </section>
