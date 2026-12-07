@@ -389,6 +389,7 @@ import { pageOpen as pageOpenPref, setPageOpenLocal } from "@/lib/page-open-pref
 import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "@/lib/page-open-pref";
 import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
+import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
 import { fullWidthPagesOf, showsFullWidth } from "@/lib/page-width-pref";
 import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
@@ -915,6 +916,8 @@ export default function WorkspaceApp({
   useEffect(() => setSpacePageModes(boot.spaces), [boot.spaces]);
   // "Ton bei neuen Benachrichtigungen" (#401, lib/notification-sound.ts).
   useEffect(() => setNotificationSoundLocal(boot.notificationSound), [boot.notificationSound]);
+  // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
+  useEffect(() => setTaskDoneSoundLocal(boot.taskDoneSound), [boot.taskDoneSound]);
   // Inside the iPhone, iPad and Android app: the app's profiles from the
   // workspace menu and a long press on the own account row (lib/native-app.ts).
   const profileSwitcher = useProfileSwitcherWay();

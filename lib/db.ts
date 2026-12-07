@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 177;
+export const SCHEMA_VERSION = 178;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1839,6 +1839,9 @@ function migrate(d: DatabaseSync) {
   // one-time answer tickets, who was rung for which call, and the share
   // token of an app installation.
   migrateAppCalls(d);
+  // Schema 178 – "Ton beim Abhaken von Aufgaben" (#960,
+  // lib/task-done-sound.ts): users.task_done_sound. 
+  migrateTaskDoneSound(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2114,6 +2117,14 @@ export function migrateChatExtras(d: DatabaseSync) {
 // call_questions, call_question_votes – a webinar's Q&A list and its votes;
 //   gone with the call.
 // An older version would not know the tables, hence the number.
+// Schema 178 – users.task_done_sound (#960, lib/task-done-sound.ts): whether
+// ticking a task off in My tasks or the task widget plays a short chime
+// (NULL: never chosen, on; 0: off; 1: on). An older version would ignore
+// it, hence the number.
+export function migrateTaskDoneSound(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "task_done_sound"))
+    d.exec("ALTER TABLE users ADD COLUMN task_done_sound INTEGER");
+}
 // Schema 176 – a person in a call on more than one device (lib/calls/
 // store.ts "Devices"): call_members keeps one row per person – their main
 // device (client_id) – and call_devices the devices they added beside it

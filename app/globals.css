@@ -15121,6 +15121,30 @@ textarea {
   border-radius: 1px;
 }
 
+/* Ticking off a task in My tasks (list and board) or the start page's task
+   widget (#960): the box pops once and a soft ring fades out around it.
+   lib/motion.ts marks the box with data-ticked until the animation ends.
+   Only with full motion: not with "Animationen: Reduziert / Aus"
+   (data-motion) or the system's "reduce motion". */
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion]) :is(.my-tasks-group li, .my-task-card, .home-tasks li) input[type="checkbox"][data-ticked] {
+    animation: task-tick 260ms var(--ease-out);
+  }
+}
+@keyframes task-tick {
+  0% {
+    transform: scale(0.75);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: none;
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
 /* Timeline: arrows of new links draw in; the dashed conflict arrows fade. */
 .timeline-dependencies > path.is-new:not(.conflict) {
   stroke-dasharray: 1;

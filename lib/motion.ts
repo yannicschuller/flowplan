@@ -8,6 +8,7 @@
 import { unfoldElement } from "./heading-folds";
 import { effectiveMotion, motionPrefOf, type MotionPref } from "./motion-pref";
 import { DONE_TASKS_PLAIN_CLASS } from "./done-strike-pref";
+import { TASK_TICK_SURFACES, TASK_TICKED_ATTR } from "./task-done-sound";
 
 export const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 /** Durations in ms: UI changes stay short, camera moves may take longer. */
@@ -379,7 +380,8 @@ export function followCarets(root: HTMLElement, memory: Map<string, Point>) {
 // ---- ticking off a task ----
 /**
  * Feedback when a task is ticked off (in documents and in "Meine
- * Aufgaben"): the box pops and a line is drawn through the text before the
+ * Aufgaben"): the box pops (in My tasks and the task widget by the CSS
+ * animation "task-tick", #960) and a line is drawn through the text before the
  * real strike-through fades in (globals.css delays it). Both are overlays
  * or Web Animations, so the editor DOM is not touched. One listener for the
  * whole page; without motion nothing happens beyond the plain change.
@@ -392,21 +394,43 @@ export function installTaskFeedback() {
     "change",
     (e) => {
       const box = e.target as HTMLInputElement | null;
-      if (!box || box.type !== "checkbox" || !box.checked || prefersReducedMotion()) return;
+      if (!box || box.type !== "checkbox" || !box.checked) return;
+      // My tasks and the task widget (#960): the box is marked and the CSS
+      // animation "task-tick" (app/globals.css) pops it – which itself
+      // follows "Animationen" and the system's "reduce motion".
+      const surface = box.closest(TASK_TICK_SURFACES);
+      if (surface) markTicked(box);
+      if (prefersReducedMotion()) return;
       // "Erledigte Aufgaben durchstreichen" off (#458): no line to draw.
       const plain = document.documentElement.classList.contains(DONE_TASKS_PLAIN_CLASS);
-      const text =
-        box.closest(".document-editor li[data-checked]")?.querySelector(":scope > div > :not(ul, ol)") ||
-        box.closest(".my-tasks-group li")?.querySelector(".my-task-text");
+      const editorText = box.closest(".document-editor li[data-checked]")?.querySelector(":scope > div > :not(ul, ol)");
+      const text = editorText || box.closest(".my-tasks-group li")?.querySelector(".my-task-text");
       if (!text || typeof box.animate !== "function") return;
-      box.animate([{ transform: "scale(0.75)" }, { transform: "scale(1.12)", offset: 0.6 }, { transform: "none" }], {
-        duration: DURATION.slow,
-        easing: EASE_OUT,
-      });
+      if (editorText)
+        box.animate([{ transform: "scale(0.75)" }, { transform: "scale(1.12)", offset: 0.6 }, { transform: "none" }], {
+          duration: DURATION.slow,
+          easing: EASE_OUT,
+        });
       if (!plain) drawStrike(text);
     },
     true,
   );
+}
+
+/** Marks a ticked-off box for the CSS animation "task-tick" until it ends
+ *  (or at most half a second), so ticking it again later pops again. */
+function markTicked(box: HTMLInputElement) {
+  box.removeAttribute(TASK_TICKED_ATTR);
+  // Restart the animation when the same box is ticked again quickly.
+  void box.offsetWidth;
+  box.setAttribute(TASK_TICKED_ATTR, "");
+  const clear = () => {
+    box.removeEventListener("animationend", clear);
+    clearTimeout(timer);
+    box.removeAttribute(TASK_TICKED_ATTR);
+  };
+  const timer = setTimeout(clear, 500);
+  box.addEventListener("animationend", clear);
 }
 
 /** Draws a line through each line of `text`, left to right. */

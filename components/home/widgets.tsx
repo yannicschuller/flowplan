@@ -44,6 +44,7 @@ import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
 import type { ActivityPeriod, HomeWidget, WidgetConfig } from "@/lib/home-layout-schema";
 import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
+import { taskTicked } from "@/lib/task-done-sound-client";
 import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, hours, longDate, relativeTime } from "./format";
 
@@ -723,6 +724,8 @@ function TasksWidget({ widget, config, data }: DataProps<"tasks">) {
   const items = (data.items || []) as Task[];
   const check = async (task: Task) => {
     const key = keyOf(task);
+    // A short chime (#960, lib/task-done-sound-client.ts) – still inside the click.
+    taskTicked(true);
     setDone((s) => new Set(s).add(key));
     const ok = await env.action({ action: "task.complete", source: task.source, pageId: task.pageId, rowId: task.rowId, ...(task.index !== undefined ? { index: task.index } : {}), ...(task.key ? { key: task.key } : {}), done: true });
     if (!ok)
