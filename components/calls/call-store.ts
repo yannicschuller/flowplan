@@ -4,9 +4,11 @@
 // first call (components/calls/call-session.ts, call-panel.tsx).
 import type { CallContext } from "@/lib/calls/rights";
 import { nativeApp } from "@/lib/native-app";
-import type { CallEndpoint, CallSession } from "./call-session";
+import type { CallEndpoint, CallSession, JoinStart } from "./call-session";
 
-type Active = { context: CallContext; key: string; session: CallSession | null; docked: boolean; endpoint?: CallEndpoint };
+// `prepare`: the device check before joining shows (components/calls/
+// pre-join.tsx); the session starts once the person joins from it.
+type Active = { context: CallContext; key: string; session: CallSession | null; docked: boolean; endpoint?: CallEndpoint; prepare?: { self: { id: string; name: string } } };
 let active: Active | null = null;
 const listeners = new Set<() => void>();
 const emit = () => {
@@ -44,7 +46,10 @@ async function appCallToken(context: CallContext): Promise<{ token: string; expi
 // this tab is in elsewhere is left first.
 // `endpoint`: a meeting's guest link (#953) instead of the members' API.
 // `device` "transfer": take the call over from the person's other device.
-export async function joinCall(context: CallContext, self: { id: string; name: string }, endpoint?: CallEndpoint, device?: "transfer") {
+// `options.check`: the device check first (camera, microphone, speaker and
+// how to join); `options.start`: what a check elsewhere (the guest page)
+// chose.
+export async function joinCall(context: CallContext, self: { id: string; name: string }, endpoint?: CallEndpoint, device?: "transfer", options: { check?: boolean; start?: JoinStart } = {}) {
   const key = callKey(context);
   // The iPhone/Android app runs members' calls natively (#955): CallKit,
   // the microphone in the background, picture in picture. A guest link's
@@ -68,6 +73,14 @@ export async function joinCall(context: CallContext, self: { id: string; name: s
     return;
   }
   if (active?.session) await active.session.leave();
+  if (options.check && !device) {
+    active = { context, key, session: null, docked: true, endpoint, prepare: { self } };
+    emit();
+    return;
+  }
+  await startSession(context, key, self, endpoint, device, options.start);
+}
+async function startSession(context: CallContext, key: string, self: { id: string; name: string }, endpoint?: CallEndpoint, device?: "transfer", start?: JoinStart) {
   const placeholder: Active = { context, key, session: null, docked: true, endpoint };
   active = placeholder;
   emit();
@@ -82,8 +95,21 @@ export async function joinCall(context: CallContext, self: { id: string; name: s
     },
     endpoint,
     device,
+    start,
   );
   active = { ...placeholder, session };
+  emit();
+}
+// The device check answered: join with its choice (null: "Direkt
+// beitreten" – muted, camera off), or not at all (cancelJoin).
+export async function confirmJoin(start: JoinStart | null) {
+  const current = active;
+  if (!current?.prepare) return;
+  await startSession(current.context, current.key, current.prepare.self, current.endpoint, undefined, start ?? undefined);
+}
+export function cancelJoin() {
+  if (!active?.prepare) return;
+  active = null;
   emit();
 }
 // "Hierher zurückholen": the call moved to another device takes it back here.

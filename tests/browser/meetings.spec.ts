@@ -1,14 +1,18 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
 import { switchOn } from "./workspace-modules";
 
 // Scheduled meetings (#953): the organiser plans a meeting on the meetings
-// screen, creates its guest link and starts its call; a guest without an
-// account opens the link, waits in the waiting room, is let in and joins
-// the call (Chromium's fake microphone and camera). The guest's browser has
-// no cookie at all.
+// screen, creates its guest link and joins its call through the device
+// check (with the microphone on); a guest without an account opens the
+// link, checks camera and microphone on the guest page, waits in the
+// waiting room – the organiser sees the coloured banner in the meeting and
+// in the call, and a notice – is let in from the banner and joins the call
+// with the camera on (Chromium's fake microphone and camera). The guest's
+// browser has no cookie at all. And the rebuilt meeting view on desktop
+// and phone: nothing wider than the screen, the guest link in one line.
 test.use({
   launchOptions: {
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
@@ -27,13 +31,11 @@ test.afterEach(async () => {
   restore = null;
 });
 
-test("plan a meeting, create its guest link, admit a guest from the waiting room into the call", async ({ page, browser }, info) => {
-  test.skip(info.project.name !== "desktop", "The same screens on phones.");
+// The demo's workspace, owned by an account of its own (the demo itself
+// may not create guest links), signed in in a context of its own.
+async function organiser(page: Page, browser: Browser) {
   const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
   if (!dataDir.startsWith("/tmp/")) throw new Error("The meetings spec writes an account into the server's database: it needs a throwaway data directory under /tmp.");
-  const errors: string[] = [];
-  // The demo's workspace, owned by an account of its own (the demo itself
-  // may not create guest links).
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
@@ -53,6 +55,13 @@ test("plan a meeting, create its guest link, admit a guest from the waiting room
   const org: Page = await orgContext.newPage();
   // Meetings, calls and guest links are off until the owners switch them on.
   restore = await switchOn(page.request, boot.workspace.id, ["scheduling", "calls", "guestlinks"], org.request);
+  return { org, orgContext, boot };
+}
+
+test("plan a meeting, check the devices, admit a waiting guest from the banner into the call", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "The same screens on phones.");
+  const errors: string[] = [];
+  const { org, orgContext } = await organiser(page, browser);
   const guestContext = await browser.newContext({ viewport: page.viewportSize(), permissions: ["microphone", "camera"] });
   const guest = await guestContext.newPage();
   for (const p of [org, guest]) p.on("pageerror", (e) => errors.push(e.message));
@@ -62,9 +71,6 @@ test("plan a meeting, create its guest link, admit a guest from the waiting room
     await org.goto(`${origin}/`);
     // "Meetings" in the sidebar, while the feature is on.
     await org.getByRole("complementary").getByRole("button", { name: "Meetings", exact: true }).click({ timeout: 30_000 });
-    // The page's header (d69cb74c): "Meetings"; "Meeting planen" there once
-    // meetings exist, in the empty state before – the list (a navigation)
-    // only with meetings.
     await expect(org.getByRole("heading", { level: 1, name: "Meetings" })).toBeVisible({ timeout: 30_000 });
     await org.getByRole("button", { name: "Meeting planen", exact: true }).click();
     const dialog = org.getByRole("dialog", { name: "Meeting planen" });
@@ -72,34 +78,90 @@ test("plan a meeting, create its guest link, admit a guest from the waiting room
     await dialog.getByRole("button", { name: "Einladen" }).click();
     await expect(org.getByRole("heading", { level: 1, name: title })).toBeVisible({ timeout: 15_000 });
 
-    // The guest link, then the call.
+    // The guest link: one read-only field with "Kopieren"; more in ⋯.
     await org.getByRole("button", { name: "Gastlink erstellen" }).click();
-    const link = org.locator(".meeting-link");
-    await expect(link).toContainText("/meet/", { timeout: 15_000 });
-    const url = (await link.textContent())!.trim();
-    await org.getByRole("button", { name: "Beitreten" }).click();
-    const panel = org.locator(".side-panel-call");
-    await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+    const field = org.locator(".mv-link-field");
+    await expect(field).toHaveValue(/\/meet\//, { timeout: 15_000 });
+    const url = await field.inputValue();
+    await org.getByRole("button", { name: "Mehr zum Gastlink" }).click();
+    await expect(org.getByRole("menu", { name: "Gastlink" }).getByRole("menuitem", { name: "Link aufheben" })).toBeVisible();
+    await org.keyboard.press("Escape");
 
-    // The guest: no account, no cookie – the waiting room first.
+    // Joining: the device check first – with the microphone on.
+    await org.locator(".mv-top").getByRole("button", { name: "Beitreten" }).click();
+    const panel = org.locator(".side-panel-call");
+    await expect(panel.getByRole("region", { name: "Gerätetest" })).toBeVisible({ timeout: 15_000 });
+    await expect(panel.getByRole("meter", { name: "Pegel des Mikrofons" })).toBeVisible();
+    await panel.getByRole("button", { name: "Stumm" }).click();
+    await expect(panel.getByRole("button", { name: "Mit Mikrofon" })).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "Beitreten", exact: true }).click();
+    await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+    await expect(panel.getByRole("button", { name: "Stummschalten" })).toBeVisible({ timeout: 15_000 });
+
+    // The guest: no account, no cookie – the start page with the device
+    // check, then the waiting room.
     await guest.goto(url.replace(/^https?:\/\/[^/]+/, origin));
     await expect(guest.getByRole("heading", { level: 1, name: title })).toBeVisible({ timeout: 30_000 });
+    await expect(guest.getByText("Organisiert von Meeting Orga")).toBeVisible();
     await guest.getByLabel("Dein Name").fill("Gina Gast");
+    await guest.getByRole("button", { name: "Ohne Kamera" }).click();
+    await expect(guest.locator(".dc-video")).toBeVisible({ timeout: 15_000 });
     await guest.getByRole("button", { name: "In den Warteraum" }).click();
     await expect(guest.getByText("Du bist im Warteraum.")).toBeVisible({ timeout: 15_000 });
+    await expect(guest.getByText("Du bist als Nächstes dran.")).toBeVisible({ timeout: 15_000 });
     expect((await guestContext.cookies()).filter((c) => c.name !== "flowplan-lang")).toEqual([]);
 
-    // The organiser lets her in; she joins the running call.
-    const waiting = org.locator(".meeting-people li", { hasText: "Gina Gast" });
-    await expect(waiting).toBeVisible({ timeout: 20_000 });
-    await waiting.getByRole("button", { name: "Hereinlassen" }).click();
+    // The organiser: the banner in the meeting and in the call, a notice.
+    const meetingBanner = org.locator(".mv .waiting-banner");
+    const callBanner = panel.locator(".waiting-banner");
+    await expect(meetingBanner).toContainText("1 wartet im Warteraum", { timeout: 20_000 });
+    await expect(callBanner).toContainText("Gina Gast", { timeout: 20_000 });
+    await expect(org.getByText("Gina Gast wartet im Warteraum.")).toBeVisible({ timeout: 20_000 });
+    await callBanner.getByRole("button", { name: "Hereinlassen" }).click();
+    await expect(callBanner).toHaveCount(0, { timeout: 15_000 });
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 30_000 });
     await expect(panel.locator(".call-tile", { hasText: "Gina Gast" })).toBeVisible();
+    // She joined with her camera on, as chosen on her page.
+    await expect(panel.locator(".call-tile.has-video", { hasText: "Gina Gast" })).toBeVisible({ timeout: 30_000 });
     const guestPanel = guest.locator(".side-panel-call");
     await expect(guestPanel.locator(".call-tile")).toHaveCount(2, { timeout: 30_000 });
     expect(errors).toEqual([]);
   } finally {
     await orgContext.close();
     await guestContext.close();
+  }
+});
+
+test("the meeting view fits the screen on desktop and phone", async ({ page, browser }) => {
+  const errors: string[] = [];
+  const { org, orgContext, boot } = await organiser(page, browser);
+  org.on("pageerror", (e) => errors.push(e.message));
+  try {
+    const zone = "Europe/Berlin";
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + 86_400_000));
+    const r = await org.request.post("/api/command", {
+      data: { action: "scheduling.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Ein recht langer Titel für ein Meeting mit vielen Menschen", start: `${day}T10:00`, duration: 45, timeZone: zone, agenda: "Erstens\nZweitens", guestLink: true },
+      headers: { origin },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+    const { id } = await r.json();
+    await org.goto(`${origin}/#meeting/${id}`);
+    await expect(org.locator(".mv-top h1")).toBeVisible({ timeout: 30_000 });
+    await expect(org.locator(".mv-link-field")).toHaveValue(/\/meet\//, { timeout: 15_000 });
+    await expect(org.locator(".mv-footer").getByRole("button", { name: "Bearbeiten" })).toBeVisible();
+    await expect(org.locator(".mv-footer").getByRole("button", { name: "Absagen" })).toBeVisible();
+    await expect(org.getByRole("group", { name: "Teilnehmende" })).toContainText("Meeting Orga");
+    // Nothing sticks out on the right: the page does not scroll sideways,
+    // every button lies inside the screen.
+    const width = org.viewportSize()!.width;
+    expect(await org.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    for (const box of await org.locator(".mv button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().right)))
+      expect(box).toBeLessThanOrEqual(width + 1);
+    // The guest link stays one line, however long.
+    const field = await org.locator(".mv-link-field").boundingBox();
+    expect(field!.height).toBeLessThan(60);
+    expect(errors).toEqual([]);
+  } finally {
+    await orgContext.close();
   }
 });

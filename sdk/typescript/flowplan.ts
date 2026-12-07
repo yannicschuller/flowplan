@@ -5752,6 +5752,11 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/scheduling/meeting`, { query }, options);
   }
 
+  /** A meeting's waiting room — For moderators: the guests who came through the guest link and wait, were let in or are in the call (`id`, `name`, `since`, `state` waiting/admitted/incall). Let them in or refuse them with `scheduling.guest`. 403 for others. Answered with `Cache-Control: no-store`. (GET /api/scheduling/waiting) */
+  async schedulingWaiting(query: { id: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/scheduling/waiting`, { query }, options);
+  }
+
   /** When members are busy — Busy blocks (start and end, epoch ms) of up to 30 members over at most 62 days – from their meetings, their connected calendars and calendar records that name them – never titles or sources. Someone who switched it off shows `shared: false` without blocks. With `duration` (minutes) and `zone`: free `slots` for everyone on weekdays, 8–18 h. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/freebusy) */
   async schedulingFreeBusy(query: { workspace: string; users: string; from: number; to: number; duration?: number; zone?: string; except?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/scheduling/freebusy`, { query }, options);

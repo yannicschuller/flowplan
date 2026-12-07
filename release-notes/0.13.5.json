@@ -235,6 +235,14 @@
       "issues": [
         991
       ]
+    },
+    {
+      "de": "Anrufe und Meetings: Vor dem Beitreten prüfst du Kamera, Mikrofon und Lautsprecher und wählst, ob du mit Mikrofon oder Kamera beitrittst. Wartende Gäste zeigt ein farbiges Banner mit „Hereinlassen“, dazu ein leiser Hinweiston. Die Meeting-Ansicht und die Gastseite sind neu und aufgeräumt.",
+      "en": "Calls and meetings: before joining you check camera, microphone and speaker and choose whether to join with microphone or camera. Waiting guests show in a coloured banner with “Admit”, with a soft notice sound. The meeting view and the guest page are new and tidier.",
+      "issues": [
+        952,
+        953
+      ]
     }
   ]
 }

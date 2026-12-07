@@ -183,74 +183,226 @@
     padding: 32px 4px;
   }
 }
-.meeting-detail h2 {
-  font-size: 1.1rem;
-  margin: 0 0 8px;
-}
+/* One meeting (components/scheduling/meeting-view.tsx): the groups of the
+   settings dialogs (app/settings-dialog.css) under a top card with the
+   time, the status and the two main actions; "Bearbeiten" and "Absagen"
+   in a footer that stays at the bottom edge while the page scrolls. */
 .meeting-detail {
   display: flex;
   flex-direction: column;
   gap: 16px;
   min-width: 0;
 }
-.meeting-head {
+.mv {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 760px;
+}
+.mv-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.mv-top-text {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.mv-top h1 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.mv-status {
+  justify-self: start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.mv-status[data-status="running"] {
+  background: color-mix(in srgb, var(--ok) 16%, var(--bg));
+  color: var(--ok);
+}
+.mv-status[data-status="poll"] {
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg));
+  color: var(--warn);
+}
+.mv-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-base);
+}
+.mv-when svg {
+  flex: none;
+  color: var(--muted);
+}
+.mv-when small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.mv-top-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: center;
-  justify-content: space-between;
 }
-.meeting-head h1 {
-  font-size: 1.5rem;
+.mv-agenda {
   margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.55;
 }
-.meeting-when {
-  color: var(--muted);
+.mv-people {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px 16px 12px;
+  list-style: none;
 }
-.meeting-actions,
+.sd-block .mv-people {
+  padding: 0;
+}
+.mv-people li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 36px;
+  min-width: 0;
+}
+.mv-person-name {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mv-badge {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.mv-badge[data-role="organizer"] {
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.mv-badge[data-response="accepted"],
+.mv-badge[data-state="incall"] {
+  background: var(--chip-green-bg);
+  color: var(--chip-green-fg);
+}
+.mv-badge[data-response="declined"] {
+  background: var(--chip-red-bg);
+  color: var(--chip-red-fg);
+}
+.mv-badge[data-response="tentative"] {
+  background: var(--chip-yellow-bg);
+  color: var(--chip-yellow-fg);
+}
+/* The guest link: one line, cut at the end, with Copy and ⋯. */
+.mv-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.mv-link-field.input {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.mv-link .button,
+.mv-link-more {
+  flex: none;
+}
+.mv-share,
+.mv-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.mv-share .input,
+.mv-actions-row .input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.mv-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px 0 calc(12px + var(--safe-bottom, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.mv-footer-gap {
+  flex: 1 1 0;
+}
+@media (max-width: 600px) {
+  .mv-top {
+    padding: 16px;
+  }
+  .mv-top h1 {
+    font-size: 21px;
+  }
+  .mv-top-actions {
+    flex: 1 1 100%;
+  }
+  .mv-top-actions .button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .mv-footer-gap {
+    display: none;
+  }
+  .mv-footer .button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  /* 16 px: iOS zooms into smaller fields on focus. */
+  .mv input,
+  .mv select {
+    font-size: 16px;
+  }
+  .mv-link-field.input {
+    font-size: 14px;
+  }
+}
+/* The invitation page (components/scheduling/invitation-answer.tsx). */
 .meeting-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-}
-.meeting-section {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-.meeting-section h3 {
-  font-size: 0.95rem;
-  margin: 0 0 8px;
-}
-.meeting-people {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.meeting-people li {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.meeting-badge {
-  font-size: 0.75rem;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--hover);
-}
-.meeting-badge[data-response="accepted"],
-.meeting-badge[data-state="incall"] {
-  background: rgba(46, 160, 67, 0.15);
-}
-.meeting-badge[data-response="declined"] {
-  background: rgba(218, 54, 51, 0.15);
-}
-.meeting-badge[data-response="tentative"],
-.meeting-badge[data-state="waiting"] {
-  background: rgba(210, 153, 34, 0.18);
 }
 .meeting-agenda {
   white-space: pre-wrap;
@@ -265,29 +417,6 @@
   text-align: left;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border);
-}
-.meeting-link {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  word-break: break-all;
-}
-.meeting-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.meeting-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.meeting-form .meeting-row label {
-  flex: 1 1 160px;
-}
-.meeting-form .check {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
 }
 
 /* Planning a meeting (components/scheduling/meeting-dialog.tsx): one
@@ -537,38 +666,219 @@
   border-color: var(--focus-border);
 }
 
-/* The pages without an account: the invitation and the guest link. */
+/* The pages without an account: the invitation and the guest link
+   (components/scheduling/guest-meeting.tsx). A card on the app's surface,
+   centred; on phones the card is the page. */
 .meet-public {
-  min-height: 100vh;
-  background: var(--bg);
-  color: var(--text);
   display: flex;
   justify-content: center;
-  padding: 32px 16px;
+  align-items: flex-start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 48px 16px;
+  background: var(--surface);
+  color: var(--text);
 }
 .meet-card {
-  width: min(560px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
+  width: min(560px, 100%);
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
 }
 .meet-card h1 {
-  font-size: 1.5rem;
   margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.meet-loading {
+  margin: 0;
+  color: var(--muted);
+}
+.meet-head {
+  display: grid;
+  gap: 8px;
+}
+.meet-eyebrow {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.meet-live {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 16%, var(--bg));
+  color: var(--ok);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.meet-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--secondary);
+}
+.meet-facts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.meet-facts svg {
+  flex: none;
+  color: var(--muted);
+}
+.meet-facts small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.meet-join {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.meet-name {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-weight: 600;
+}
+.meet-name .input {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 400;
+}
+.meet-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.meet-error {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-md);
+}
+.button.meet-primary {
+  justify-content: center;
+  min-height: 44px;
+  font-size: var(--text-base);
+}
+/* Waiting, let in, refused, over: an icon, a line, a calm sentence. */
+.meet-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 12px 8px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.meet-state h1,
+.meet-state h2 {
+  margin: 0;
+  font-size: 19px;
+}
+.meet-state p {
+  max-width: 42ch;
+  margin: 0;
+  color: var(--secondary);
+  line-height: 1.5;
+}
+.meet-state > svg {
+  color: var(--muted);
+}
+.meet-state[data-tone="ok"] > svg {
+  color: var(--ok);
+}
+.meet-state[data-tone="stop"] > svg {
+  color: var(--danger);
+}
+.meet-card-narrow .meet-state {
+  border-top: 0;
+  padding-top: 8px;
+}
+.meet-position {
+  margin-top: 4px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+/* Three dots breathing one after the other. */
+.meet-pulse {
+  display: inline-flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.meet-pulse span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--blue);
+  opacity: 0.25;
+  animation: meet-breathe 1.6s ease-in-out infinite;
+}
+.meet-pulse span:nth-child(2) {
+  animation-delay: 0.25s;
+}
+.meet-pulse span:nth-child(3) {
+  animation-delay: 0.5s;
+}
+@keyframes meet-breathe {
+  50% {
+    opacity: 1;
+    scale: 1.15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meet-pulse span {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 .meet-guest {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
   gap: 16px;
   width: 100%;
   max-width: 1400px;
 }
+/* In the call: the card as wide as the call needs. */
+.meet-guest[data-call="true"] .meet-card {
+  width: min(960px, 100%);
+}
 .meet-guest[data-share="true"] {
   grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  align-items: start;
+}
+.meet-guest[data-share="true"] .meet-card {
+  width: 100%;
 }
 @media (max-width: 900px) {
   .meet-guest[data-share="true"] {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .meet-share-frame {
@@ -580,6 +890,8 @@
 }
 .meet-dock {
   position: relative;
+}
+.meet-guest[data-call="true"] .meet-dock {
   min-height: 60vh;
 }
 .meet-dock .side-panel {
@@ -587,4 +899,22 @@
   inset: auto;
   width: 100%;
   height: 100%;
+}
+@media (max-width: 600px) {
+  .meet-public {
+    padding: 0;
+    background: var(--bg);
+  }
+  .meet-card {
+    gap: 16px;
+    width: 100%;
+    min-height: 100dvh;
+    padding: calc(20px + var(--safe-top, 0px)) 16px calc(24px + var(--safe-bottom, 0px));
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .meet-card h1 {
+    font-size: 22px;
+  }
 }

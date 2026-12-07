@@ -3563,6 +3563,10 @@ SchedulingMeetingQuery = TypedDict("SchedulingMeetingQuery", {
     "id": Required[str],  # Meeting ID
 }, total=False)
 
+SchedulingWaitingQuery = TypedDict("SchedulingWaitingQuery", {
+    "id": Required[str],  # Meeting ID
+}, total=False)
+
 SchedulingFreeBusyQuery = TypedDict("SchedulingFreeBusyQuery", {
     "workspace": Required[str],  # Workspace ID
     "users": Required[str],  # Member ids, comma-separated
@@ -4424,6 +4428,10 @@ class FlowplanClient:
     def scheduling_meeting(self, query: "SchedulingMeetingQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """One scheduled meeting — Time, zone, series rule, agenda, who is invited with their answers (addresses only for moderators), your answer and rights, the minutes page, the next occurrence and whether it runs; for moderators the guest link and the waiting room. 404 when you may not see it. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meeting)"""
         return self._json("GET", "/api/scheduling/meeting", query=dict(query) if query else None, headers=headers)
+
+    def scheduling_waiting(self, query: "SchedulingWaitingQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """A meeting's waiting room — For moderators: the guests who came through the guest link and wait, were let in or are in the call (`id`, `name`, `since`, `state` waiting/admitted/incall). Let them in or refuse them with `scheduling.guest`. 403 for others. Answered with `Cache-Control: no-store`. (GET /api/scheduling/waiting)"""
+        return self._json("GET", "/api/scheduling/waiting", query=dict(query) if query else None, headers=headers)
 
     def scheduling_free_busy(self, query: "SchedulingFreeBusyQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """When members are busy — Busy blocks (start and end, epoch ms) of up to 30 members over at most 62 days – from their meetings, their connected calendars and calendar records that name them – never titles or sources. Someone who switched it off shows `shared: false` without blocks. With `duration` (minutes) and `zone`: free `slots` for everyone on weekdays, 8–18 h. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/freebusy)"""

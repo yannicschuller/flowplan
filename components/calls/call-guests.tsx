@@ -15,6 +15,7 @@ import { useT } from "../i18n";
 import { api } from "../ui";
 import { showToast } from "../toast";
 import type { SessionView } from "./call-session";
+import { WaitingBanner, useMeetingWaiting, useWaitingNotice, type WaitingGuest } from "./waiting-room";
 
 const POLL_LINK_MS = 4000;
 const POLL_IDLE_MS = 20_000;
@@ -105,8 +106,9 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
   const [share, setShare] = useState("");
   if (!offered || !callId || !link?.available) return null;
   const url = link.url;
-  // Guests in the call: a moderator sends them out here.
-  const inCall = link.guests.filter((g) => g.state === "incall");
+  // Guests let in or in the call: a moderator sends them out here (who
+  // waits shows in the banner at the top of the call).
+  const inCall = link.guests.filter((g) => g.state === "incall" || g.state === "admitted");
   const copy = () => void navigator.clipboard?.writeText(url ?? "").then(() => showToast({ text: t("Link kopiert.", "Link copied.") }));
   return (
     <fieldset className="call-tool call-guest-link">
@@ -180,36 +182,37 @@ export function CallGuestLinkTool({ view }: { view: SessionView }) {
   );
 }
 
-// The waiting room beside the people of the call: who waits (Admit /
-// Refuse) and who was let in but has not joined yet.
-export function CallWaitingGuests({ view }: { view: SessionView }) {
-  const t = useT();
-  const offered = useOffered(view);
-  const callId = view.call?.id ?? null;
-  const { link } = useGuestLink(callId, offered);
-  const pending = (link?.guests ?? []).filter((g) => g.state === "waiting" || g.state === "admitted");
-  if (!offered || !callId || !pending.length) return null;
-  return (
-    <section className="call-waiting" aria-label={t("Warteraum", "Waiting room")}>
-      <h3 className="call-waiting-title">
-        <UserCirclePlus size={14} aria-hidden /> {t("Warteraum", "Waiting room")}
-      </h3>
-      <ul className="call-hands">
-        {pending.map((g) => (
-          <li key={g.id}>
-            <span className="call-hands-name">{g.name}</span>
-            <span className="call-badge subtle">{g.state === "waiting" ? t("wartet", "waiting") : t("hereingelassen", "let in")}</span>
-            {g.state === "waiting" && (
-              <button type="button" className="button compact primary" onClick={() => void act(callId, "guest-admit", { guest: g.id, allow: true })}>
-                {t("Hereinlassen", "Admit")}
-              </button>
-            )}
-            <button type="button" className="button compact" onClick={() => void act(callId, "guest-admit", { guest: g.id, allow: false })}>
-              {g.state === "waiting" ? t("Ablehnen", "Refuse") : t("Entfernen", "Remove")}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+// The waiting room of the call this tab moderates – a meeting's (its guest
+// link, ./waiting-room.tsx) or the call's own guest link – for the banner
+// at the top of the call and the notice (also with the call as the small
+// bar). `on`: this tab moderates and guest links are shown.
+export function useCallWaitingRoom(view: SessionView | null) {
+  const hidden = useHiddenModules();
+  const shown = !!view && view.status === "joined" && view.moderator && moduleShownIn(hidden, "guestlinks") && !!view.call;
+  const meetingId = shown && view.context.kind === "meeting" ? view.context.id : null;
+  const callId = shown && view.context.kind !== "meeting" ? (view.call?.id ?? null) : null;
+  const meeting = useMeetingWaiting(meetingId);
+  const { link } = useGuestLink(callId, !!callId);
+  const guests: readonly WaitingGuest[] = meetingId ? meeting.guests : (link?.guests ?? NO_GUESTS);
+  const decide = useCallback(
+    (guestId: string, allow: boolean) => (meetingId ? meeting.decide(guestId, allow) : callId ? act(callId, "guest-admit", { guest: guestId, allow }) : false),
+    [meetingId, callId, meeting],
   );
+  const all = useCallback(async () => {
+    for (const g of guests.filter((x) => x.state === "waiting")) await decide(g.id, true);
+  }, [guests, decide]);
+  return { on: shown, guests, decide, all };
+}
+const NO_GUESTS: WaitingGuest[] = [];
+
+// The banner at the top of the call.
+export function CallWaitingGuests({ room }: { room: ReturnType<typeof useCallWaitingRoom> }) {
+  if (!room.on) return null;
+  return <WaitingBanner guests={room.guests} onDecide={room.decide} onAll={room.all} className="call-waiting-banner" />;
+}
+// The notice when someone starts waiting (mounted with the call screen,
+// docked or as the small bar).
+export function CallWaitingNotice({ room }: { room: ReturnType<typeof useCallWaitingRoom> }) {
+  useWaitingNotice(room.guests, room.on, (id) => room.decide(id, true), room.all);
+  return null;
 }

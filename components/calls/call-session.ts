@@ -232,7 +232,11 @@ const MEMBERS: CallEndpoint = { base: "/api/calls", extra: {} };
 
 // `device`: "transfer" takes the call over from the person's other device
 // at once ("Hierher zurückholen"); otherwise the members' join asks.
-export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void, endpoint: CallEndpoint = MEMBERS, device?: "transfer"): CallSession {
+// `start`: what the device check before joining chose (components/calls/
+// device-check.tsx) – microphone and camera switched on once joined, and the
+// devices to use; without it the call starts muted with the camera off.
+export type JoinStart = { mic: boolean; cam: boolean; choice?: DeviceChoice };
+export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void, endpoint: CallEndpoint = MEMBERS, device?: "transfer", start?: JoinStart): CallSession {
   const base = endpoint.base;
   // Only the members' API knows devices (a guest link's guest is one).
   let how: JoinDevice | undefined = base === MEMBERS.base ? (device ?? "ask") : undefined;
@@ -274,7 +278,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     reactions: [],
     pointers: [],
     devices: [],
-    choice: readDeviceChoice(),
+    choice: start?.choice ?? readDeviceChoice(),
     turn: false,
     googleStun: false,
     moderator: false,
@@ -742,10 +746,20 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       window.addEventListener("pagehide", onPageHide);
       void listDevices().then((devices) => set({ devices }));
       void readOwnBackground().then((own) => !ended && set({ ownBackground: !!own }));
+      // The device check's choice: once, after the first join (an added
+      // device stays muted, a listener has no microphone).
+      const wanted = start;
+      start = undefined;
+      if (wanted && !added && session) {
+        if (wanted.mic && view.speaker) await session.toggleMic();
+        if (wanted.cam && view.speaker && videoAllowed(view.mode)) await session.toggleCam();
+      }
     } catch (e) {
       finish("error", (e as Error).message);
     }
   }
+  // Set before the join answers (it is asynchronous).
+  let session: CallSession | null = null;
   void join();
 
   const guarded = (fn: () => Promise<void>) => async () => {
@@ -768,7 +782,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       }
     };
 
-  return {
+  session = {
     snapshot: () => view,
     subscribe(listener) {
       listeners.add(listener);
@@ -974,4 +988,5 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     toggleSound: () => set({ sound: !view.sound, promoted: false }),
     answerPromoted: (soundOn) => set({ promoted: false, ...(soundOn ? { sound: true } : {}) }),
   };
+  return session;
 }

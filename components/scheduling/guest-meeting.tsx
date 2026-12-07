@@ -10,18 +10,30 @@
 // lives in this tab's memory only.
 // The guest link of a running call (#974) opens here as well: no time, the
 // call runs already, and the link ends with it.
+//
+// The page (in the app's style, light and dark, phone and desktop): a card
+// with the title, the time and who organises it; before knocking a name
+// field, the device check (components/calls/device-check.tsx – camera,
+// microphone level, speaker, with or without microphone and camera; kept
+// in memory only) and one button; then a calm waiting state with the
+// place in the line; a clear message when refused or over.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
+import { CalendarBlank, Clock, PhoneCall, UserCircle, XCircle } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { JOIN_DEFAULT } from "@/lib/calls/prejoin";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
+import type { JoinStart } from "../calls/call-session";
 import { SIDE_DOCK_ROOT } from "../side-panel";
 import { formatWhen } from "./meeting-format";
 import "@/app/scheduling.css";
 
 const CallScreen = dynamic(() => import("../calls/call-panel").then((m) => ({ default: m.CallScreen })), { ssr: false });
+// The device check opens camera and microphone: only in the browser.
+const DeviceCheck = dynamic(() => import("../calls/device-check").then((m) => ({ default: m.DeviceCheck })), { ssr: false });
 
-type Landing = { kind?: "meeting" | "call"; title: string; start: number | null; duration: number; timeZone: string; running: boolean; call: boolean; share: string | null };
+type Landing = { kind?: "meeting" | "call"; title: string; start: number | null; duration: number; timeZone: string; running: boolean; call: boolean; share: string | null; organizer?: string | null };
 type Me = { guest: string; key: string; name: string };
 // "ended": the link no longer counts – the call ended, the link was withdrawn.
 type State = "waiting" | "admitted" | "refused" | "incall" | "ended";
@@ -40,8 +52,11 @@ export function GuestMeeting({ token }: { token: string }) {
   const [name, setName] = useState("");
   const [me, setMe] = useState<Me | null>(null);
   const [state, setState] = useState<State | null>(null);
+  const [position, setPosition] = useState<number | null>(null);
   const [callRuns, setCallRuns] = useState(false);
   const [busy, setBusy] = useState(false);
+  // How the guest joins (the device check): in this tab's memory only.
+  const [media, setMedia] = useState<JoinStart>({ ...JOIN_DEFAULT, choice: {} });
   // False after the guest left the call (or did not agree to its
   // recording): no joining again until they ask.
   const [wantCall, setWantCall] = useState(true);
@@ -61,8 +76,9 @@ export function GuestMeeting({ token }: { token: string }) {
     if (!me) return;
     try {
       const q = new URLSearchParams({ t: token, guest: me.guest, key: me.key });
-      const s = await ask<{ state: State; call: boolean }>(`/api/meet/guest/wait?${q}`);
+      const s = await ask<{ state: State; call: boolean; position?: number }>(`/api/meet/guest/wait?${q}`);
       setState(s.state);
+      setPosition(s.position ?? null);
       setCallRuns(s.call);
     } catch (e) {
       setState((e as { status?: number }).status === 404 ? "ended" : "refused");
@@ -75,12 +91,13 @@ export function GuestMeeting({ token }: { token: string }) {
     const timer = window.setInterval(() => void poll(), 3000);
     return () => window.clearInterval(timer);
   }, [me, poll]);
-  // Let in and the call runs: join it (once per admission).
+  // Let in and the call runs: join it (once per admission), with the
+  // device check's choice.
   useEffect(() => {
     if (!me || !wantCall || joined.current || (state !== "admitted" && state !== "incall") || !callRuns) return;
     joined.current = true;
-    void joinCall({ kind: "meeting", id: me.guest }, { id: me.guest, name: me.name }, { base: "/api/meet/guest/call", extra: { t: token, guest: me.guest, key: me.key } });
-  }, [me, state, callRuns, token, wantCall]);
+    void joinCall({ kind: "meeting", id: me.guest }, { id: me.guest, name: me.name }, { base: "/api/meet/guest/call", extra: { t: token, guest: me.guest, key: me.key } }, undefined, { start: media });
+  }, [me, state, callRuns, token, wantCall, media]);
   useEffect(() => {
     if (!active && joined.current) {
       joined.current = false;
@@ -112,51 +129,122 @@ export function GuestMeeting({ token }: { token: string }) {
   if (!landing)
     return (
       <main className="meet-public">
-        <div className="meet-card">
-          <h1>{t("Meeting", "Meeting")}</h1>
-          <p role={error ? "alert" : "status"}>{error ?? t("Lädt …", "Loading …")}</p>
+        <div className="meet-card meet-card-narrow">
+          {error ? (
+            <div className="meet-state" data-tone="stop" role="alert">
+              <XCircle size={36} aria-hidden />
+              <h1>{t("Dieser Link gilt nicht mehr", "This link no longer works")}</h1>
+              <p>{error}</p>
+            </div>
+          ) : (
+            <p className="meet-loading" role="status">
+              {t("Lädt …", "Loading …")}
+            </p>
+          )}
         </div>
       </main>
     );
+  const sharing = !!landing.share && !!state && state !== "waiting" && state !== "refused" && state !== "ended";
+  const inCall = !!active;
+  const title = landing.title || (landing.kind === "call" ? t("Anruf", "Call") : t("Meeting", "Meeting"));
   return (
     <main className="meet-public">
-      <div className="meet-guest" data-share={landing.share && state && state !== "waiting" && state !== "refused" && state !== "ended" ? "true" : "false"}>
+      <div className="meet-guest" data-share={sharing ? "true" : "false"} data-call={inCall ? "true" : "false"}>
         <section className="meet-card" aria-labelledby="meet-title">
-          <h1 id="meet-title">{landing.title || (landing.kind === "call" ? t("Anruf", "Call") : t("Meeting", "Meeting"))}</h1>
-          {landing.start !== null && <p className="muted">{formatWhen(landing.start, landing.duration, landing.timeZone, LOCALE_TAG)} · {landing.timeZone}</p>}
+          <header className="meet-head">
+            <span className="meet-eyebrow">
+              <PhoneCall size={14} aria-hidden /> {landing.kind === "call" ? t("Einladung zum Anruf", "Invitation to a call") : t("Einladung zum Meeting", "Invitation to a meeting")}
+              {(landing.running || callRuns) && <span className="meet-live">{t("läuft", "live")}</span>}
+            </span>
+            <h1 id="meet-title">{title}</h1>
+            <ul className="meet-facts">
+              {landing.start !== null && (
+                <li>
+                  <CalendarBlank size={16} aria-hidden />
+                  <span>{formatWhen(landing.start, landing.duration, landing.timeZone, LOCALE_TAG)}</span>
+                  <small>{landing.timeZone}</small>
+                </li>
+              )}
+              {landing.organizer && (
+                <li>
+                  <UserCircle size={16} aria-hidden />
+                  <span>{landing.kind === "call" ? t(`Eingeladen von ${landing.organizer}`, `Invited by ${landing.organizer}`) : t(`Organisiert von ${landing.organizer}`, `Organised by ${landing.organizer}`)}</span>
+                </li>
+              )}
+            </ul>
+          </header>
           {!me && (
             <form
-              className="meeting-form"
+              className="meet-join"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (name.trim()) void knock();
               }}
             >
-              <p>{t("Du nimmst als Gast teil: nur mit Ton, Kamera und Bildschirm. Wie sollen dich die anderen nennen?", "You join as a guest: with sound, camera and screen only. What should the others call you?")}</p>
-              <label>
+              <label className="meet-name">
                 <span>{t("Dein Name", "Your name")}</span>
-                <input className="input" value={name} maxLength={60} required autoComplete="name" onChange={(e) => setName(e.target.value)} />
+                <input className="input" value={name} maxLength={60} required autoComplete="name" placeholder={t("So sehen dich die anderen", "How the others see you")} onChange={(e) => setName(e.target.value)} />
               </label>
-              <button type="submit" className="button primary" disabled={busy || !name.trim()}>
+              <DeviceCheck value={media} onChange={setMedia} remember={false} name={name.trim() || "?"} />
+              <p className="meet-hint">{t("Du nimmst als Gast teil: nur mit Ton, Kamera und Bildschirm. Jemand aus dem Meeting lässt dich herein.", "You join as a guest: with sound, camera and screen only. Someone from the meeting lets you in.")}</p>
+              {error && (
+                <p className="meet-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button type="submit" className="button primary meet-primary" disabled={busy || !name.trim()}>
                 {t("In den Warteraum", "Enter the waiting room")}
               </button>
             </form>
           )}
-          {me && state === "waiting" && <p role="status">{t("Du bist im Warteraum. Gleich lässt dich jemand herein.", "You are in the waiting room. Someone will let you in shortly.")}</p>}
-          {me && (state === "admitted" || state === "incall") && !callRuns && <p role="status">{t("Du bist dabei. Der Anruf beginnt, sobald jemand aus dem Meeting ihn startet.", "You are in. The call begins as soon as someone from the meeting starts it.")}</p>}
-          {me && (state === "admitted" || state === "incall") && callRuns && !wantCall && !active && (
-            <button type="button" className="button primary" onClick={() => setWantCall(true)}>
-              {t("Dem Anruf beitreten", "Join the call")}
-            </button>
+          {me && state === "waiting" && (
+            <div className="meet-state" data-tone="wait" role="status">
+              <span className="meet-pulse" aria-hidden>
+                <span />
+                <span />
+                <span />
+              </span>
+              <h2>{t("Du bist im Warteraum.", "You are in the waiting room.")}</h2>
+              <p>{t("Gleich lässt dich jemand herein. Lass diese Seite offen.", "Someone will let you in shortly. Keep this page open.")}</p>
+              {position !== null && (
+                <p className="meet-position">{position <= 1 ? t("Du bist als Nächstes dran.", "You are next.") : t(`Vor dir warten ${position - 1}.`, `${position - 1} waiting before you.`)}</p>
+              )}
+            </div>
           )}
-          {me && state === "refused" && <p role="alert">{t("Du wurdest nicht hereingelassen.", "You were not let in.")}</p>}
-          {error && state !== "refused" && <p role="alert">{error}</p>}
+          {me && (state === "admitted" || state === "incall") && !callRuns && (
+            <div className="meet-state" data-tone="ok" role="status">
+              <Clock size={32} aria-hidden />
+              <h2>{t("Du bist dabei.", "You are in.")}</h2>
+              <p>{t("Der Anruf beginnt, sobald jemand aus dem Meeting ihn startet.", "The call begins as soon as someone from the meeting starts it.")}</p>
+            </div>
+          )}
+          {me && (state === "admitted" || state === "incall") && callRuns && !wantCall && !active && (
+            <div className="meet-state" data-tone="ok">
+              <p>{t("Du hast den Anruf verlassen.", "You left the call.")}</p>
+              <button type="button" className="button primary meet-primary" onClick={() => setWantCall(true)}>
+                {t("Dem Anruf beitreten", "Join the call")}
+              </button>
+            </div>
+          )}
+          {me && state === "refused" && (
+            <div className="meet-state" data-tone="stop" role="alert">
+              <XCircle size={36} aria-hidden />
+              <h2>{t("Du wurdest nicht hereingelassen.", "You were not let in.")}</h2>
+              <p>{t("Wenn das ein Versehen war, frag die Person, die dich eingeladen hat.", "If that was a mistake, ask the person who invited you.")}</p>
+            </div>
+          )}
+          {me && state === "ended" && (
+            <div className="meet-state" data-tone="stop" role="alert">
+              <XCircle size={36} aria-hidden />
+              <h2>{t("Das Meeting ist vorbei.", "The meeting is over.")}</h2>
+              <p>{t("Der Anruf wurde beendet oder der Link gilt nicht mehr.", "The call ended or the link no longer works.")}</p>
+            </div>
+          )}
+          {me && error && state !== "refused" && state !== "ended" && <p className="meet-error" role="alert">{error}</p>}
           <div id={SIDE_DOCK_ROOT} className="meet-dock" />
           {active && <CallScreen self={{ id: me?.guest ?? "", name: me?.name ?? "" }} />}
         </section>
-        {landing.share && me && state && state !== "waiting" && state !== "refused" && state !== "ended" && (
-          <iframe className="meet-share-frame" src={`/share/${encodeURIComponent(landing.share)}`} title={t("Geteilte Seite", "Shared page")} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />
-        )}
+        {sharing && <iframe className="meet-share-frame" src={`/share/${encodeURIComponent(landing.share!)}`} title={t("Geteilte Seite", "Shared page")} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />}
       </div>
     </main>
   );
