@@ -24,6 +24,7 @@ import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type
 import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal";
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
+import { extraParticipants } from "./extras";
 
 export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
@@ -40,6 +41,8 @@ export type Participant = {
   hand: number | null;
   media: CallMedia;
   joinedAt: number;
+  // A guest without an account (#953, lib/calls/extras.ts).
+  guest?: boolean;
 };
 export type CallView = { id: string; context: string; startedAt: number; startedBy: string | null; mode: CallMode; people: Participant[] };
 export type CallState = { right: CallRight; call: CallView | null };
@@ -82,7 +85,7 @@ const members = async (callId: string) =>
   );
 
 async function view(row: CallRow): Promise<CallView> {
-  const people = (await members(row.id)).map((m) => ({
+  const people: Participant[] = (await members(row.id)).map((m) => ({
     id: m.user_id,
     name: m.name.slice(0, 200),
     speaker: m.speaker > 0,
@@ -91,6 +94,9 @@ async function view(row: CallRow): Promise<CallView> {
     media: mediaOf(m.media),
     joinedAt: m.joined_at,
   }));
+  // Guests of a meeting's guest link (#953): they speak, never moderate.
+  for (const g of await extraParticipants(row.id))
+    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: true, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, guest: true });
   const starter = row.started_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.started_by) : undefined;
   return { id: row.id, context: contextKey(contextOf(row)), startedAt: row.started_at, startedBy: starter?.name ?? null, mode: callMode(people.length), people };
 }
@@ -114,6 +120,30 @@ async function announce(row: CallRow, ended = false) {
   if (ended) deliver({ callId: row.id, payload: { type: "ended" } });
   else deliver({ callId: row.id, payload: { type: "state", call: await view(row) } });
   callsChanged([contextKey(contextOf(row))]);
+}
+
+// For participants kept elsewhere (#953 guests, lib/calls/extras.ts): tells
+// the call that someone came, changed their media or left.
+export async function announceCall(callId: string) {
+  const row = await callRow(callId);
+  if (row) await announce(row);
+}
+// A call's row and the size it has with its guests (#953).
+export async function callOf(callId: string) {
+  const row = await callRow(callId);
+  if (!row) return null;
+  const n = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", callId);
+  return { id: row.id, context: contextOf(row), members: Number(n?.n), mediaOf: (value: string | null) => mediaOf(value) };
+}
+export async function callViewOf(callId: string) {
+  const row = await callRow(callId);
+  return row ? await view(row) : null;
+}
+export async function runningCall(context: CallContext) {
+  const row = await one<CallRow>("SELECT * FROM calls WHERE context_kind=? AND context_id=?", context.kind, context.id);
+  if (!row) return null;
+  const n = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=? AND seen_at>=?", row.id, Date.now() - STALE_MS);
+  return Number(n?.n) ? { id: row.id } : null;
 }
 
 // Whether a call runs in a context, as this person may see it.
@@ -154,7 +184,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     const existing = await one<{ client_id: string; speaker: number }>("SELECT client_id,speaker FROM call_members WHERE call_id=? AND user_id=?", row.id, user.id);
     if (!existing) {
       const others = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", row.id);
-      if (!callHasRoom(Number(others?.n))) throw new HttpError(409, "Der Anruf ist voll.");
+      if (!callHasRoom(Number(others?.n) + (await extraParticipants(row.id)).length)) throw new HttpError(409, "Der Anruf ist voll.");
     }
     const speaker = access.right === "speak" ? BY_RIGHT : existing?.speaker === ADMITTED ? ADMITTED : 0;
     await run(
@@ -251,7 +281,9 @@ export async function relaySignal(user: Identity, callId: string, clientId: stri
   const message = delivered(signal, { id: user.id, name: user.name }, now);
   if (isDirect(signal)) {
     if (signal.to === user.id) throw new HttpError(400, "Ungültige Eingabe.");
-    const target = await one("SELECT 1 FROM call_members WHERE call_id=? AND user_id=?", callId, signal.to);
+    const target =
+      (await one("SELECT 1 FROM call_members WHERE call_id=? AND user_id=?", callId, signal.to)) ||
+      (await extraParticipants(callId)).some((g) => g.id === signal.to);
     if (!target) throw new HttpError(409, "Diese Person ist nicht mehr im Anruf.");
     deliver({ callId: row.id, to: signal.to, payload: message });
   } else deliver({ callId: row.id, except: user.id, payload: message });
@@ -264,11 +296,13 @@ export async function setMedia(user: Identity, callId: string, clientId: string,
   const { row, member } = await participant(user, callId, clientId);
   if ((media.mic || media.cam || media.screen) && !member.speaker) throw new HttpError(403, "Du hörst in diesem Anruf zu. Hebe die Hand, um mitzumachen.");
   const count = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", callId);
-  if ((media.cam || media.screen) && !videoAllowed(callMode(Number(count?.n)))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
+  const guests = await extraParticipants(callId);
+  if ((media.cam || media.screen) && !videoAllowed(callMode(Number(count?.n) + guests.length))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
   if (media.screen) {
     // One shared screen at a time.
     for (const other of await all<{ user_id: string; media: string | null }>("SELECT user_id,media FROM call_members WHERE call_id=? AND user_id<>?", callId, user.id))
       if (mediaOf(other.media).screen) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
+    if (guests.some((g) => g.media.screen)) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
   }
   await run("UPDATE call_members SET media=? WHERE call_id=? AND user_id=?", JSON.stringify(media), callId, user.id);
   await announce(row);

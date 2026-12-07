@@ -118,6 +118,9 @@ const PERSONAL = [
   "chat_reactions",
   "chat_reads",
   "chat_members",
+  // Scheduled meetings (#953): the invitations and answers; meetings the
+  // person organised stay for the others, without an organiser.
+  "sched_attendees",
   // Directory links: SCIM provisioning and LDAP sign-in.
   "scim_users",
   "scim_group_members",

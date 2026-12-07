@@ -68,7 +68,18 @@ export type CallSession = {
   notice: () => Notice | null;
 };
 
-export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void): CallSession {
+// Where the session talks to: the members' /api/calls, or a meeting's guest
+// link (#953, /api/meet/guest/call) with the guest's credentials in every
+// request (`extra`: in the bodies and the stream's address).
+export type CallEndpoint = { base: string; extra: Record<string, string> };
+const MEMBERS: CallEndpoint = { base: "/api/calls", extra: {} };
+
+export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void, endpoint: CallEndpoint = MEMBERS): CallSession {
+  const base = endpoint.base;
+  const extra = endpoint.extra;
+  const extraQuery = Object.entries(extra)
+    .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join("");
   const client = crypto.randomUUID();
   const listeners = new Set<() => void>();
   let view: SessionView = {
@@ -132,7 +143,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // Outgoing messages one after another: an offer before its candidates.
   let queue: Promise<unknown> = Promise.resolve();
   const post = <T>(path: string, body: Record<string, unknown>) => {
-    const next = queue.then(() => api<T>(`/api/calls/${path}`, { call: callId, client, ...body }));
+    const next = queue.then(() => api<T>(`${base}/${path}`, { call: callId, client, ...extra, ...body }));
     queue = next.catch(() => {});
     return next;
   };
@@ -197,7 +208,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   function onPageHide() {
     if (!callId || ended) return;
     try {
-      navigator.sendBeacon(`/api/calls/leave`, new Blob([JSON.stringify({ call: callId, client })], { type: "application/json" }));
+      navigator.sendBeacon(`${base}/leave`, new Blob([JSON.stringify({ call: callId, client, ...extra })], { type: "application/json" }));
     } catch {}
   }
 
@@ -262,7 +273,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
 
   async function join() {
     try {
-      const joined = await api<Joined>("/api/calls/join", { kind: context.kind, id: context.id, client });
+      const joined = await api<Joined>(`${base}/join`, { kind: context.kind, id: context.id, client, ...extra });
       if (ended) return;
       callId = joined.call.id;
       transport = meshTransport({ selfId: self.id, iceServers: joined.ice.iceServers as RTCIceServer[], send });
@@ -283,7 +294,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       // The stream first, then the connections: an offer the others send
       // to this tab must find it listening (else it is lost and both sides
       // wait for each other).
-      const s = new EventSource(`/api/calls/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}`);
+      const s = new EventSource(`${base}/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}${extraQuery}`);
       source = s;
       let ready: () => void = () => {};
       const listening = new Promise<void>((resolve) => (ready = resolve));
@@ -330,7 +341,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     async leave() {
       const id = callId;
       finish("ended");
-      if (id) await api("/api/calls/leave", { call: id, client }).catch(() => {});
+      if (id) await api(`${base}/leave`, { call: id, client, ...extra }).catch(() => {});
     },
     toggleMic: guarded(async () => {
       if (tracks.audio) {

@@ -58,6 +58,8 @@ export const WORKSPACE_OFF_TEXT: Record<FeatureModule, string> = {
   marketplace: "Marketplace und Block-Erweiterungen sind in diesem Arbeitsbereich ausgeschaltet.",
   chat: "Der Chat ist in diesem Arbeitsbereich ausgeschaltet.",
   calls: "Anrufe sind in diesem Arbeitsbereich ausgeschaltet.",
+  scheduling: "Meetings sind in diesem Arbeitsbereich ausgeschaltet.",
+  guestlinks: "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.",
 };
 export const workspaceModuleOffError = (module: FeatureModule) => new HttpError(403, WORKSPACE_OFF_TEXT[module]);
 

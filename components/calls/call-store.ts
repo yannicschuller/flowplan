@@ -3,7 +3,7 @@
 // bundle; the session, the transport and the call screen load with the
 // first call (components/calls/call-session.ts, call-panel.tsx).
 import type { CallContext } from "@/lib/calls/rights";
-import type { CallSession } from "./call-session";
+import type { CallEndpoint, CallSession } from "./call-session";
 
 type Active = { context: CallContext; key: string; session: CallSession | null; docked: boolean };
 let active: Active | null = null;
@@ -22,7 +22,8 @@ export const callKey = (context: CallContext) => `${context.kind}:${context.id}`
 
 // Joins the call of `context` (starting it when there is none); a call
 // this tab is in elsewhere is left first.
-export async function joinCall(context: CallContext, self: { id: string; name: string }) {
+// `endpoint`: a meeting's guest link (#953) instead of the members' API.
+export async function joinCall(context: CallContext, self: { id: string; name: string }, endpoint?: CallEndpoint) {
   const key = callKey(context);
   if (active?.key === key) {
     showCall(true);
@@ -34,10 +35,15 @@ export async function joinCall(context: CallContext, self: { id: string; name: s
   emit();
   const { startCallSession } = await import("./call-session");
   if (active !== placeholder) return;
-  const session = startCallSession(context, self, () => {
-    // Ended (left, replaced, removed): the screen shows why until closed.
-    emit();
-  });
+  const session = startCallSession(
+    context,
+    self,
+    () => {
+      // Ended (left, replaced, removed): the screen shows why until closed.
+      emit();
+    },
+    endpoint,
+  );
   active = { ...placeholder, session };
   emit();
 }

@@ -71,6 +71,7 @@ import * as issueSync from "../issue-sync/handler";
 import * as maintenance from "../maintenance/handler";
 import * as markdownExport from "../markdown-export/handler";
 import * as mcp from "../mcp/handler";
+import * as meetPath from "../meet/[...path]/handler";
 import * as meetingsPath from "../meetings/[[...path]]/handler";
 import * as messengers from "../messengers/handler";
 import * as metrics from "../metrics/handler";
@@ -88,6 +89,7 @@ import * as print from "../print/handler";
 import * as publicTemplatesIdFilesFileId from "../public-templates/[id]/files/[fileId]/handler";
 import * as related from "../related/handler";
 import * as report from "../report/handler";
+import * as schedulingPath from "../scheduling/[...path]/handler";
 import * as scimV2Path from "../scim/v2/[...path]/handler";
 import * as setupRestore from "../setup/restore/handler";
 import * as shareTokenBoard from "../share/[token]/board/handler";
@@ -169,6 +171,7 @@ const routes = apiRoutes([
   ["maintenance", maintenance],
   ["markdown-export", markdownExport],
   ["mcp", mcp],
+  ["meet/[...path]", meetPath],
   ["meetings/[[...path]]", meetingsPath],
   ["messengers", messengers],
   ["metrics", metrics],
@@ -186,6 +189,7 @@ const routes = apiRoutes([
   ["public-templates/[id]/files/[fileId]", publicTemplatesIdFilesFileId],
   ["related", related],
   ["report", report],
+  ["scheduling/[...path]", schedulingPath],
   ["scim/v2/[...path]", scimV2Path],
   ["setup/restore", setupRestore],
   ["share/[token]/board", shareTokenBoard],

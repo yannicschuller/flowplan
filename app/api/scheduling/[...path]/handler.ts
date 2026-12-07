@@ -1,0 +1,82 @@
+// Reading scheduled meetings (#953, lib/scheduling/) – changes go through
+// /api/command (scheduling.* actions). As the signed-in person (or API
+// token); only full members of the workspace, and only meetings they
+// organise, are invited to or moderate.
+//
+//   GET /api/scheduling/meetings?workspace=&from=&to=   the occurrences in
+//                                    [from, to) (ms) and running polls
+//   GET /api/scheduling/meeting?id=                      one meeting
+//   GET /api/scheduling/freebusy?workspace=&users=a,b&from=&to=[&duration=&zone=&except=]
+//                                    busy blocks per person (never titles)
+//                                    and free times for everyone
+//   GET /api/scheduling/status?user=                     whether that member
+//                                    is in a running meeting now (presence)
+//   GET /api/scheduling/settings                         one's own switch
+//                                    "in finding a time"
+import { serverError } from "@/lib/request-context";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { HttpError, requireUser } from "@/lib/auth";
+import { withRequestLocale } from "@/lib/content-locale";
+import { withReadMemo } from "@/lib/read-memo";
+import { one } from "@/lib/db";
+import { fullMember, listMeetings, meetingStatusFor, meetingView, requireMeeting } from "@/lib/scheduling/meetings";
+import { freeBusy } from "@/lib/scheduling/freebusy";
+import "@/lib/scheduling/call-context";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const noStore = { headers: { "Cache-Control": "no-store" } };
+const uuid = z.uuid();
+const ms = z.coerce.number().int();
+type Context = { params: Promise<{ path: string[] }> };
+
+export const GET = withRequestLocale(async (req: Request, { params }: Context) => {
+  try {
+    const user = await requireUser();
+    const { path } = await params;
+    const url = new URL(req.url);
+    const q = (name: string) => url.searchParams.get(name);
+    const answer = await withReadMemo(async () => {
+      switch (path.join("/")) {
+        case "meetings":
+          return await listMeetings(user, { workspaceId: q("workspace"), from: ms.parse(q("from")), to: ms.parse(q("to")) });
+        case "meeting": {
+          const { m } = await requireMeeting(user, q("id"));
+          return await meetingView(user, m);
+        }
+        case "freebusy":
+          return await freeBusy(user, {
+            workspaceId: q("workspace"),
+            users: (q("users") ?? "").split(",").filter(Boolean),
+            from: ms.parse(q("from")),
+            to: ms.parse(q("to")),
+            ...(q("duration") ? { duration: ms.parse(q("duration")) } : {}),
+            ...(q("zone") ? { timeZone: q("zone") } : {}),
+            ...(q("except") ? { except: q("except") } : {}),
+          });
+        case "status": {
+          // Only about someone sharing a workspace with the asker.
+          const target = uuid.parse(q("user"));
+          const shared = await one<{ workspace_id: string }>("SELECT a.workspace_id FROM members a JOIN members b ON b.workspace_id=a.workspace_id WHERE a.user_id=? AND b.user_id=? LIMIT 1", user.id, target);
+          if (!shared || !(await fullMember(user, shared.workspace_id))) throw new HttpError(404, "Nicht gefunden.");
+          const status = await meetingStatusFor(target);
+          return { status: status ? "meeting" : null, until: status?.until ?? null };
+        }
+        case "settings":
+          return { freebusyOff: !!(await one<{ freebusy_off: number }>("SELECT freebusy_off FROM users WHERE id=?", user.id))?.freebusy_off };
+        default:
+          throw new HttpError(404, "Nicht gefunden.");
+      }
+    });
+    return NextResponse.json(answer, noStore);
+  } catch (e) {
+    if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
+    if (!(e instanceof HttpError)) console.error(e);
+    return NextResponse.json(
+      { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
+      { status: e instanceof HttpError ? e.status : serverError(e) },
+    );
+  }
+});

@@ -78,6 +78,7 @@ import { timeCommand } from "./time-tracking";
 import { sprintCommand } from "./sprints";
 import { saveStudySettings, studyCommand, studyOptimize } from "./study";
 import { chatCommand, isChatAction, UNAUDITED_CHAT_ACTIONS } from "./chat";
+import { MAILING_ACTIONS, isSchedulingAction, schedulingCommand } from "./scheduling/commands";
 import { clearHtmlScripts, htmlScriptsHash, setHtmlScripts } from "./html-scripts-trust";
 import { gitSetup } from "./git-integration";
 import { gitAccessCommand } from "./git-backlinks";
@@ -5105,6 +5106,23 @@ async function runCommand(
       case "chat.receipts":
         if (!isChatAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
         result = await chatCommand(user, action, b);
+        break;
+      // Scheduled meetings (#953, lib/scheduling/): invitations go out by
+      // e-mail once the command committed.
+      case "scheduling.create":
+      case "scheduling.update":
+      case "scheduling.cancel":
+      case "scheduling.respond":
+      case "scheduling.vote":
+      case "scheduling.decide":
+      case "scheduling.minutes":
+      case "scheduling.actions":
+      case "scheduling.guestLink":
+      case "scheduling.guest":
+      case "scheduling.freebusy":
+        if (!isSchedulingAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
+        result = await schedulingCommand(user, action, b);
+        if (MAILING_ACTIONS.includes(action)) afterCommit.push(() => void dispatchMail());
         break;
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
