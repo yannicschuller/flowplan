@@ -111,7 +111,9 @@ test("List: a task dragged or moved with “Verschieben nach …” gets the gro
     await expect(group(page, "Nächste 7 Tage")).toHaveCount(0);
     await expect.poll(dueOnServer).toBe(shift(today, 8));
 
-    // From the keyboard: "Verschieben nach …" → Heute.
+    // From the keyboard: "Verschieben nach …" → Heute. The button is
+    // disabled until the row's last change is saved: focus() would miss it.
+    await expect(row(page, "Später", moved).getByRole("button", { name: /verschieben nach/ })).toBeEnabled();
     await row(page, "Später", moved).getByRole("button", { name: /verschieben nach/ }).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menu", { name: "Verschieben nach" })).toBeVisible();
@@ -185,7 +187,9 @@ test("List: a record moves with its due date property; overdue and completed tak
     await drag(page, record("Nächste 7 Tage"), () => group(page, "Heute"));
     await expect(record("Heute")).toBeVisible();
     await expect.poll(dueOnServer).toBe(today);
-    // The keyboard: "Ohne Datum".
+    // The keyboard: "Ohne Datum" (once the drag's change is saved – the
+    // button is disabled until then and would not take the focus).
+    await expect(record("Heute").getByRole("button", { name: /verschieben nach/ })).toBeEnabled();
     await record("Heute").getByRole("button", { name: /verschieben nach/ }).focus();
     await page.keyboard.press("Enter");
   } else {
