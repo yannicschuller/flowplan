@@ -132,6 +132,7 @@ import { captureFields, captureRecords, captureUndo, capturePreview, desktopCapt
 import { MAX_CAPTURE_FILES } from "@/lib/mobile-capture";
 import { listInboundAddresses } from "@/lib/inbound-mail";
 import { endMySessions, mySessions } from "@/lib/my-sessions";
+import { appUsage } from "@/lib/app-usage";
 import { SIGNED_OUT_HEADERS } from "@/lib/sign-out";
 import { sessionSettings } from "@/lib/session-policy";
 import { mySecurity } from "@/lib/my-security";
@@ -717,6 +718,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       await requireRow(user, page.id, rowId);
       return NextResponse.json({ mentions: await unlinkedMentions(user, page, rowId) }, { headers: { "Cache-Control": "no-store" } });
     }
+    // Whether the person uses the iPhone/Android app or the desktop app –
+    // the hint for "In der App öffnen" in the browser (#972, lib/app-usage.ts).
+    if (path.length === 1 && path[0] === "app-usage")
+      return NextResponse.json(await appUsage(user), { headers: { "Cache-Control": "no-store" } });
     // The person's own sessions (devices).
     if (path.length === 1 && path[0] === "sessions")
       return NextResponse.json(

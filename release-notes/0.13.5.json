@@ -43,6 +43,13 @@
       "issues": [
         963
       ]
+    },
+    {
+      "de": "In der App öffnen: Öffnest du eine Seite im Browser – etwa aus deinem Kalender – und nutzt die Handy- oder Desktop-App, bietet ein Hinweis an, sie dort zu öffnen, auf Wunsch immer. Auf app.flowplan.org öffnen Links auf Seiten direkt in der App fürs iPhone und Android.",
+      "en": "Open in the app: when you open a page in the browser – from your calendar, say – and use the phone or desktop app, a notice offers to open it there, always if you like. On app.flowplan.org, links to pages open straight in the iPhone and Android app.",
+      "issues": [
+        972
+      ]
     }
   ]
 }

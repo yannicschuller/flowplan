@@ -52,6 +52,7 @@ import type { MaintenanceNotice } from "@/lib/admin-ops";
 import { LimitsNotice } from "./limits-notice";
 import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
+import { OpenInApp } from "./open-in-app";
 import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
 import { PageEdgeDrop, useSplitRatio } from "./split-edge";
 import { TabBar, TabEdgeDrop, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
@@ -6165,6 +6166,8 @@ export default function WorkspaceApp({
         )}
         <MaintenanceBanner initial={maintenance} />
         <InstanceBanners initial={boot.instance?.banners || []} />
+        {/* "In der App öffnen" where the person uses the app (#972). */}
+        <OpenInApp paused={onboarding} />
         {/* Storage or the AI quota at 80 % / 100 % (Speicher & KI). */}
         <LimitsNotice boot={boot} />
         {/* Marked for deletion, address unconfirmed (#436). */}
