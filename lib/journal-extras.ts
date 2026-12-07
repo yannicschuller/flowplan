@@ -835,7 +835,12 @@ export async function shieldsCover(ownerId: string, shownOnId: string) {
   const there = await pageShields(shownOnId);
   return [...own].every((shield) => there.has(shield));
 }
-export const SHIELDED_FILE = "Diese Datei liegt auf einer geschützten Seite oder in einem Journal mit PIN und lässt sich nur dort verwenden.";
+// Whether a page lies behind a protection password or a journal PIN at all:
+// its files are not shown outside such a lock (chat attachments, #951).
+export async function pageShielded(pageId: string) {
+  return (await pageShields(pageId)).size > 0;
+}
+export const SHIELDED_FILE ="Diese Datei liegt auf einer geschützten Seite oder in einem Journal mit PIN und lässt sich nur dort verwenden.";
 // A notification about a page behind a PIN its recipient has not entered
 // shows only this instead of its text (inbox, desktop feed, push, e-mail,
 // chat apps): its text may quote a record or a task from there. Security

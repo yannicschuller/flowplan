@@ -33,6 +33,11 @@ export const notificationKinds = {
   // A visitor reported content on a public page (lib/content-reports.ts):
   // only for administrators, on every channel by default.
   content_report: "Meldungen zu öffentlichen Inhalten",
+  // Chat (#951, lib/chat.ts): direct messages, replies in one's threads and
+  // channels set to "Alle Nachrichten". Mentions in the chat are
+  // mentions. Push only by default – a chat message is no news for the
+  // inbox (see inboxFreeKinds).
+  chat: "Chatnachrichten",
 } as const;
 export type NotificationKind = keyof typeof notificationKinds;
 // Kinds only administrators get and see in the settings.
@@ -41,7 +46,7 @@ export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quot
 // pushed without being kept in the inbox (notifications.push_only,
 // lib/study-reminders.ts). For every other kind push, e-mail and chat apps
 // carry what the inbox holds.
-export const inboxFreeKinds: readonly NotificationKind[] = ["study"];
+export const inboxFreeKinds: readonly NotificationKind[] = ["study", "chat"];
 export const kindsFor = (admin: boolean) =>
   (Object.keys(notificationKinds) as NotificationKind[]).filter((kind) => admin || !adminOnlyKinds.includes(kind));
 // What applies until a person changes it: what concerns them directly
@@ -70,6 +75,7 @@ export const notificationDefaults: Record<NotificationKind, NotificationChannels
   ai_quota: { inbox: true, push: true, email: true, messenger: false },
   error_digest: { inbox: true, push: false, email: false, messenger: false },
   content_report: { inbox: true, push: true, email: true, messenger: false },
+  chat: { inbox: false, push: true, email: false, messenger: false },
 };// SQL for "this channel is on for this person and kind": their own setting,
 // else the default (table notification_defaults, filled from the map above).
 // The chat-app column of a person's row may be NULL (rows saved before it
@@ -117,6 +123,8 @@ export const notificationSubtypes = [
   "change", // a followed page changed
   "content_report", // a visitor reported public content (administrators)
   "content_restricted", // your public page was restricted after a report
+  "chat_mention", // mentioned in a chat message (#951)
+  "chat_message", // a direct message, a reply in your thread, a channel you follow
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = (value: unknown): value is NotificationSubtype =>
@@ -131,6 +139,8 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
   switch (kind) {
     case "mention":
       return "mention";
+    case "chat":
+      return "comment";
     case "comment":
     case "guest":
       return "comment";

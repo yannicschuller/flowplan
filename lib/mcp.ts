@@ -53,6 +53,7 @@ import { featureTools } from "./feature-assistant/mcp-tools";
 import { fileTools } from "./mcp-files";
 import { directiveMarkdown, mcpMarkdownHtml } from "./mcp-blocks";
 import { boardSource, boardSourceFields, fillBoard, whiteboardTools } from "./mcp-whiteboard";
+import { chatTools } from "./mcp-chat";
 import { offThread } from "./worker-pool";
 import { rewriteFormulaReferences } from "./formula";
 import {
@@ -1539,6 +1540,8 @@ const tools: Tool[] = [
   ...fileTools,
   // Whiteboards (#923, lib/mcp-whiteboard.ts).
   ...whiteboardTools,
+  // Chat (#951, lib/mcp-chat.ts): read conversations, threads, search; post.
+  ...chatTools,
 ];
 
 async function createMeetingNote(
