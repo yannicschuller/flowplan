@@ -6042,11 +6042,10 @@ function DatabaseViewBody({
         title={t("Eintrag verschieben", "Move record")}
       >
         <p>
-          „
-          {moveRow
-            ? cellText(moveRow.cells[fields[0].id]) || t("Ohne Titel", "Untitled")
-            : t("Eintrag", "Record")}
-          {t("“ in Ansicht „", "” in view “")}{view.name}“ anordnen.
+          {(() => {
+            const title = moveRow ? cellText(moveRow.cells[fields[0].id]) || t("Ohne Titel", "Untitled") : t("Eintrag", "Record");
+            return t(`„${title}“ in Ansicht „${view.name}“ anordnen.`, `Arrange “${title}” in the view “${view.name}”.`);
+          })()}
         </p>
         <p className="muted">
           {t("Die Reihenfolge gilt für diese Ansicht. Ausgeblendete Einträge behalten ihre relative Reihenfolge.", "The order applies to this view. Hidden records keep their relative order.")}
@@ -8031,7 +8030,7 @@ function MoreRows({
   }, [auto, remaining]);
   const button = (
     <button ref={ref} type="button" className="text-button more-rows" onClick={() => onMore()}>
-      {t("Weitere", "More")}{" "}{Math.min(remaining, ROW_STEP)} {t("von", "of")}{" "}{remaining} anzeigen
+      {t(`Weitere ${Math.min(remaining, ROW_STEP)} von ${remaining} anzeigen`, `Show ${Math.min(remaining, ROW_STEP)} more of ${remaining}`)}
     </button>
   );
   return table ? (
