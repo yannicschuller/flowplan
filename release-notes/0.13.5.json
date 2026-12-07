@@ -36,6 +36,20 @@
       "issues": [
         960
       ]
+    },
+    {
+      "de": "Worauf buchen? Im Widget „Fokus & Zeit“ der Startseite startest du die Zeiterfassung mit einem Klick auf einen Vorschlag – jetzt geplant, als Nächstes heute, zuletzt gebucht – oder suchst den Eintrag. Eine Fokuszeit bucht auf den Eintrag, dessen Zeiterfassung läuft.",
+      "en": "Track time on…: in the start page’s “Focus & time” widget, start time tracking with one click on a suggestion – scheduled now, next today, tracked recently – or search for the record. A focus session books to the record whose timer runs.",
+      "issues": [
+        966
+      ]
+    },
+    {
+      "de": "Tastenfolgen: G, dann T öffnet Meine Aufgaben, G, dann H die Startseite und G, dann I den Posteingang – außerhalb von Textfeldern, auf dem Mac wie unter Windows und Linux. Unter Tastenkürzel änderst du sie wie jedes andere Kürzel, auch eigene Folgen aus zwei Tasten.",
+      "en": "Key sequences: G, then T opens My tasks, G, then H the start page and G, then I the inbox – outside text fields, on the Mac as on Windows and Linux. Change them under Keyboard shortcuts like any other shortcut, including sequences of two keys of your own.",
+      "issues": [
+        967
+      ]
     }
   ]
 }
