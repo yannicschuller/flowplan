@@ -37,8 +37,8 @@ import { journalLocked } from "./journal-extras";
 import { instantOf, validZone } from "./date-values";
 import { quickReminder } from "./task-reminder-parse";
 import { findMember, parseCapture, type CaptureMember } from "./capture-parse";
-import { findRepeatPhrase, withoutPhrase } from "./task-repeat-parse";
-import { firstTaskDue, formatTaskRepeat, type TaskRepeat } from "./task-repeat";
+import { repeatInText } from "./task-repeat-parse";
+import { firstTaskDue, formatTaskRepeat } from "./task-repeat";
 import { syncDocTasks } from "./doc-tasks";
 import { TASK_TEXT_MAX } from "./task-text-max";
 import { recordPageEdit } from "./page-activity";
@@ -134,13 +134,7 @@ export const personalTaskInput = z.object({
 
 type TaskInput = z.infer<typeof personalTaskInput>;
 // The repeat the text names (#810), and the text without it.
-function repeatIn(text: string): { text: string; rule: TaskRepeat | null } {
-  const phrase = findRepeatPhrase(text);
-  if (!phrase) return { text, rule: null };
-  const rest = withoutPhrase(text, phrase);
-  // Only a repeat: it stays the task's text.
-  return rest ? { text: rest, rule: phrase.rule } : { text, rule: null };
-}
+const repeatIn = repeatInText;
 const asIdentity = (person: CaptureMember) => ({ id: person.id, name: person.name, groups: [], isAdmin: false }) as unknown as Identity;
 
 // The command `task.add`: into the chosen task database (#457), else – also

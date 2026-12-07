@@ -111,6 +111,16 @@ export function findRepeatPhrase(text: string): RepeatPhrase | null {
 export function withoutPhrase(text: string, phrase: RepeatPhrase) {
   return `${text.slice(0, phrase.start)} ${text.slice(phrase.end)}`.replace(/\s{2,}/g, " ").trim();
 }
+// The repeat a new task's text names, and the text without it – what
+// "Aufgabe hinzufügen …" saves (lib/personal-tasks.ts) and what its 🔁 chip
+// shows before (#978, components/my-tasks.tsx). A text that is only a
+// repeat ("täglich") stays the task's text, without a rule.
+export function repeatInText(text: string): { text: string; rule: TaskRepeat | null } {
+  const phrase = findRepeatPhrase(text);
+  if (!phrase) return { text, rule: null };
+  const rest = withoutPhrase(text, phrase);
+  return rest ? { text: rest, rule: phrase.rule } : { text, rule: null };
+}
 
 const EN_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;

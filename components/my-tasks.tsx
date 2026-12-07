@@ -122,6 +122,13 @@
 // (components/task-bell.tsx). "!" on its own in "Aufgabe hinzufügen …"
 // reminds at the due time, "!30m", "!1h", "!1d" that long before
 // (lib/task-reminder-parse.ts); a chip below the field shows when.
+//
+// #978: "Wiederholen …" in a row's menu sets, changes or removes the repeat
+// rule of a task (task.update `repeat`, #810) or a record (row.repeat on its
+// due date property) – components/my-task-repeat-dialog.tsx. A record that
+// repeats shows 🔁 as a task does. A repeat in "Aufgabe hinzufügen …"
+// ("jeden Montag", "every 2 weeks", lib/task-repeat-parse.ts) shows as a
+// 🔁 chip below the field before saving.
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -158,7 +165,10 @@ import { docTaskShown, MY_TASKS_DEFAULTS, recordsFilter, wantsRecords, type MyTa
 import { isClosedStatus, statusName, type TaskStatus } from "@/lib/task-status";
 import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
-import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
+import { formatTaskRepeat, parseTaskRepeat, taskRepeatText, type TaskRepeat } from "@/lib/task-repeat";
+import { repeatInText } from "@/lib/task-repeat-parse";
+import { recordRuleOf, repeatEditable } from "@/lib/my-task-repeat";
+import { MyTaskRepeatDialog } from "./my-task-repeat-dialog";
 import { MyReminders } from "./my-reminders";
 import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
 import { PAGE_REMINDERS_CHANGED } from "./page-reminder-open";
@@ -444,6 +454,8 @@ export function MyTasks({
   const [editing, setEditing] = useState<string | null>(null);
   // #969: "In Seite verschieben …" open for this task or record.
   const [moving, setMoving] = useState<{ source: TaskMoveSource; title: string; where: string; workspaceId: string; open: () => void } | null>(null);
+  // #978: "Wiederholen …" open for this task or record.
+  const [repeating, setRepeating] = useState<{ key: string; kind: "task" | "record"; title: string; rule: TaskRepeat | null; due: string | null; save: (rule: TaskRepeat | null) => Promise<boolean> } | null>(null);
   // #973: the person's reminders (the rows' bells).
   const [reminders, setReminders] = useState<PageReminder[]>([]);
   const loadReminders = useCallback(
@@ -712,6 +724,14 @@ export function MyTasks({
     const time = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
     return found.wall.slice(0, 10) === today() ? time : `${at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })} ${time}`;
   }, [draft, locale]);
+  // #978: the repeat the text names ("jeden Montag"), shown as a chip
+  // before saving – a database's record counts from its date, without
+  // "nach Erledigung".
+  const draftRepeat = useMemo(() => {
+    const { rule } = repeatInText(draft);
+    if (!rule) return "";
+    return taskRepeatText(personal.target?.kind === "database" ? { ...rule, done: undefined } : rule, t);
+  }, [draft, personal.target?.kind, t]);
   const add = async () => {
     const text = draft.trim();
     if (!text || adding) return;
@@ -953,6 +973,60 @@ export function MyTasks({
       workspaceId: record.workspaceId || workspaceId,
       open: () => onOpen(record.pageId, record.rowId),
     });
+  // "Wiederholen …" (#978): a task's rule in its line (task.update; a task
+  // without a date gets its first one), a record's through row.repeat on
+  // the date property its rule moves (else its due date property), with
+  // its version – the same checks as in the editor and the record view.
+  const setTaskRepeat = async (task: Task, rule: TaskRepeat | null) => {
+    const key = taskKey(task);
+    setBusy(key);
+    try {
+      await api("/api/command", {
+        action: "task.update",
+        pageId: task.pageId,
+        rowId: task.rowId,
+        index: task.index,
+        text: task.text,
+        repeat: rule ? formatTaskRepeat(rule) : null,
+        today: today(),
+      });
+      await reloadTasks();
+      onChanged();
+      return true;
+    } catch (e) {
+      onError((e as Error).message);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  };
+  const setRecordRepeat = async (record: TaskRecord, rule: TaskRepeat | null) => {
+    const field = record.repeatField || record.dueField;
+    if (!field || record.version === undefined) return false;
+    const key = recordKey(record);
+    setBusy(key);
+    try {
+      await api("/api/command", {
+        action: "row.repeat",
+        pageId: record.pageId,
+        rowId: record.rowId,
+        version: record.version,
+        repeat: recordRuleOf(rule, field, Intl.DateTimeFormat().resolvedOptions().timeZone),
+      });
+      await reloadRecords();
+      onChanged();
+      return true;
+    } catch (e) {
+      onError((e as Error).message);
+      return false;
+    } finally {
+      setBusy("");
+    }
+  };
+  const repeatTask = (task: Task) =>
+    setRepeating({ key: taskKey(task), kind: "task", title: task.text || t("Ohne Text", "No text"), rule: parseTaskRepeat(task.repeat), due: task.due, save: (rule) => setTaskRepeat(task, rule) });
+  const repeatRecord = (record: TaskRecord) =>
+    setRepeating({ key: recordKey(record), kind: "record", title: record.title || t("Ohne Titel", "Untitled"), rule: parseTaskRepeat(record.repeat), due: record.due, save: (rule) => setRecordRepeat(record, rule) });
   // A record is ticked off the way the home and phone widgets do it
   // (lib/mobile-widget-actions.ts, task.complete): its checkbox, or the
   // first "done" option of its status – and back to the first open one.
@@ -1358,6 +1432,7 @@ export function MyTasks({
       relocate: task.editable !== false ? () => moveTask(task) : undefined,
       select: m ? () => startSelecting(key) : undefined,
       remind: remindOf(bellOfTask(task)),
+      repeat: repeatEditable({ kind: "task", editable: task.editable }) && !task.checked ? () => repeatTask(task) : undefined,
       remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
     };
   };
@@ -1390,6 +1465,7 @@ export function MyTasks({
       relocate: record.editable === true ? () => moveRecordTo(record) : undefined,
       select: () => startSelecting(m.key),
       remind: remindOf(bellOfRecord(record)),
+      repeat: repeatEditable({ kind: "record", ...record }) && !record.done ? () => repeatRecord(record) : undefined,
       remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
     };
   };
@@ -2111,9 +2187,20 @@ export function MyTasks({
             }}
           />
           {targetChip()}
-          {draftReminder && (
-            <span className="my-tasks-reminder-chip" title={t("Erinnerung", "Reminder")}>
-              <span aria-hidden="true">🔔</span> {draftReminder}
+          {/* What the text sets besides the task: its repeat (#978) and its
+              reminder (#973), on a line of their own below the field. */}
+          {(draftRepeat || draftReminder) && (
+            <span className="my-tasks-add-chips">
+              {draftRepeat && (
+                <span className="my-tasks-repeat-chip" title={t("Wiederholung", "Repeat")}>
+                  <span aria-hidden="true">🔁</span> {draftRepeat}
+                </span>
+              )}
+              {draftReminder && (
+                <span className="my-tasks-reminder-chip" title={t("Erinnerung", "Reminder")}>
+                  <span aria-hidden="true">🔔</span> {draftReminder}
+                </span>
+              )}
             </span>
           )}
           <small id="my-tasks-add-hint" className="my-tasks-add-hint">
@@ -2128,6 +2215,7 @@ export function MyTasks({
                     `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
                 : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}{" "}
+            {t("„jeden Montag“ oder „alle 2 Wochen“ wiederholen sie.", "“every Monday” or “every 2 weeks” repeat it.")}{" "}
             {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
           </small>
           {similar.length > 0 && (
@@ -2455,6 +2543,21 @@ export function MyTasks({
           onOpenSource={() => {
             setMoving(null);
             moving.open();
+          }}
+        />
+      )}
+      {repeating && (
+        <MyTaskRepeatDialog
+          kind={repeating.kind}
+          title={repeating.title}
+          rule={repeating.rule}
+          due={repeating.due}
+          onSave={repeating.save}
+          onClose={() => {
+            const key = repeating.key;
+            setRepeating(null);
+            // Back to the row (its box), as after the menu.
+            requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-key="${CSS.escape(key)}"] input[type="checkbox"]`)?.focus({ preventScroll: true }));
           }}
         />
       )}

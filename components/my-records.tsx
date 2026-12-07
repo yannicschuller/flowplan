@@ -16,6 +16,7 @@ import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/lib/my-task-
 import type { RecordStatuses } from "@/lib/cross-records";
 import type { TaskMenuRow } from "./my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
+import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
 
 export type TaskRecord = {
   pageId: string;
@@ -48,6 +49,12 @@ export type TaskRecord = {
   // "Titel bearbeiten"); older servers send neither.
   titleField?: string | null;
   titleEditable?: boolean;
+  // Its repeat rule in the form of a task's, the date property it moves
+  // and whether the person may set it (#978, "Wiederholen …"); older
+  // servers send none.
+  repeat?: string;
+  repeatField?: string;
+  repeatEditable?: boolean;
 };
 export type RecordView = { id: string; name: string; filter: CrossFilter };
 export type RecordsResult = {
@@ -141,6 +148,9 @@ export function RecordRow({
       onOpen();
     }, DOUBLE_CLICK_MS);
   };
+  // A repeating record (#978), as a recurring task shows it.
+  const rule = parseTaskRepeat(r.repeat);
+  const repeats = rule ? taskRepeatText(rule, t) : "";
   const heading = (name: ReactNode) => (
     <span className="my-record-title my-task-text">
       {r.rowIcon && <PageIcon name={r.rowIcon} size={15} className="my-record-icon" />}
@@ -150,6 +160,11 @@ export function RecordRow({
         </>
       )}
       {name}
+      {repeats && (
+        <span className="my-task-repeat" role="img" aria-label={repeats} title={repeats}>
+          🔁
+        </span>
+      )}
     </span>
   );
   // #969: the database's label opens "In Seite verschieben …" (click or right click).

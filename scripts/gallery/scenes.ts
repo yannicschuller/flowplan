@@ -603,6 +603,25 @@ const pages: Scene[] = [
       await page.getByRole("group", { name: "Filters set" }).waitFor();
     },
   },
+  // "Repeat …" in a task's menu (#978): the rule of a recurring task – a
+  // bottom sheet on phones. Opened with Shift+F10 on the row (a right click
+  // on desktops, a long press on phones).
+  {
+    id: "tasks-repeat",
+    group: "Pages",
+    title: "My tasks – repeat a task",
+    covers: ["components/my-task-repeat-dialog.tsx"],
+    path: "#tasks",
+    steps: async (page) => {
+      await page.getByRole("checkbox", { name: /^Book a room for the workshop/ }).focus();
+      await page.keyboard.press("Shift+F10");
+      await page.getByRole("menuitem", { name: "Repeat …" }).click();
+      const dialog = page.getByRole("dialog", { name: /^Repeat/ });
+      await dialog.waitFor();
+      await dialog.getByRole("combobox", { name: "Repeat" }).selectOption("weekly");
+      await dialog.getByRole("button", { name: "Th", exact: true }).click();
+    },
+  },
   // Where "Add a task" writes (#457): the own page or a task database.
   {
     id: "tasks-target",
