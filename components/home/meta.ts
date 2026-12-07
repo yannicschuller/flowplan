@@ -107,7 +107,7 @@ export const widgetMeta: Record<HomeWidgetKind, { icon: Icon; name: Text; descri
   focus: {
     icon: Timer,
     name: { de: "Fokus & Zeit", en: "Focus & time" },
-    description: { de: "Fokuszeit starten, laufende Zeiterfassung und Stunden dieser Woche.", en: "Start a focus session, the running timer and this week's hours." },
+    description: { de: "Fokuszeit starten, Zeit auf einen Eintrag buchen, laufende Zeiterfassung und Stunden dieser Woche.", en: "Start a focus session, track time on a record, the running timer and this week's hours." },
     group: "tools",
   },
   habits: {

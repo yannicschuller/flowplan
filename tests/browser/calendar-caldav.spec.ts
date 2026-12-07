@@ -87,6 +87,37 @@ test("connecting a CalDAV calendar in the settings and syncing a view with it", 
     expect(events[0].ics).toContain(`DTSTART;VALUE=DATE:${day.replace(/-/g, "")}`);
     expect(mock.requests.find((r) => r.method === "PUT")?.ifNoneMatch).toBe("*");
     await expect(dialog).toContainText("1 Termine");
+
+    // #964: with a second view, the sync's controls stay in sight whichever
+    // view is picked, and the calendar is named as taken instead of a dead end.
+    await page.keyboard.press("Escape");
+    const current = await (await api.get(`${origin}/api/pages/${created.id}`)).json();
+    await command({
+      action: "database.update",
+      pageId: created.id,
+      version: current.database.version,
+      fields: current.database.fields,
+      views: [{ ...current.database.views[0], id: "cal2", name: "Planung" }, ...current.database.views],
+    });
+    await page.reload();
+    await page.locator(".calendar-nav").waitFor();
+    await page.getByRole("button", { name: "Weitere Werkzeuge" }).first().click();
+    await page.getByRole("menuitem", { name: "Kalender-Sync" }).click();
+    // It starts on the synced view …
+    await expect(dialog.getByLabel("Ansicht")).toHaveValue("cal");
+    await expect(dialog.getByRole("button", { name: "Jetzt synchronisieren" })).toBeVisible();
+    // … and picking the other one keeps the controls and offers the move.
+    await dialog.getByLabel("Ansicht").selectOption("cal2");
+    await expect(dialog.getByRole("button", { name: "Jetzt synchronisieren" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Synchronisierung beenden" })).toBeVisible();
+    await expect(dialog.getByRole("note")).toContainText("Dieser Kalender wird schon mit der Ansicht „Kalender“ synchronisiert.");
+    await dialog.getByRole("button", { name: "Hierher verschieben: „Planung“" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Verbunden und synchronisiert.");
+    await expect(dialog.getByRole("note")).toHaveCount(0);
+    await expect(dialog.locator(".calendar-sync-current")).toContainText("Planung");
+    await dialog.getByRole("button", { name: "Synchronisierung beenden" }).click();
+    await expect(dialog.getByRole("status")).toHaveText("Synchronisierung beendet.");
+    await expect(dialog.getByRole("button", { name: "Verbinden", exact: true })).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     await context.close();

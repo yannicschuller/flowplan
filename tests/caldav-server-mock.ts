@@ -37,6 +37,10 @@ export type MockOptions = {
   getEtag?: (etag: string) => string;
   // Refuse every If-Match (412), as a server whose etags never match would.
   refuseIfMatch?: boolean;
+  // Weak etags only (W/"…") everywhere, compared as spelled (#968).
+  weakEtags?: boolean;
+  // Refuse every write to an event (412), with or without If-Match (#968).
+  refuseWrites?: boolean;
 };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -87,7 +91,7 @@ export class CalDavMock {
   // Changes "in the calendar app": the server's own writes.
   putEvent(id: string, file: string, ics: string) {
     const cal = this.calendar(id);
-    const etag = etagOf(ics + this.token);
+    const etag = `${this.options.weakEtags ? "W/" : ""}${etagOf(ics + this.token)}`;
     cal.events.set(file, { ics, etag });
     cal.log.push({ token: ++this.token, file });
     return etag;
@@ -218,13 +222,14 @@ export class CalDavMock {
     if (!cal.writable) return send(403);
     if (req.method === "PUT") {
       if (req.headers["if-none-match"] === "*" && existing) return send(412);
+      if (this.options.refuseWrites) return send(412);
       if (ifMatch && (!existing || ifMatch !== existing.etag || this.options.refuseIfMatch)) return send(412);
       const etag = this.putEvent(id, file, this.options.rewriteOnPut ? this.options.rewriteOnPut(body) : body);
       return send(existing ? 204 : 201, "", this.options.omitEtagOnPut ? {} : { etag });
     }
     if (req.method === "DELETE") {
       if (!existing) return send(404);
-      if (ifMatch && ifMatch !== existing.etag) return send(412);
+      if (this.options.refuseWrites || (ifMatch && (ifMatch !== existing.etag || this.options.refuseIfMatch))) return send(412);
       this.deleteEvent(id, file);
       return send(204);
     }

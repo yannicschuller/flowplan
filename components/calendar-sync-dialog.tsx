@@ -2,11 +2,11 @@
 // "Kalender-Sync" of a database: which of the person's Google, Microsoft
 // 365 or CalDAV calendars a view with a date property is synced with
 // (lib/calendar-sync.ts). Personal: everyone maps their own calendar.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CalendarCheck } from "@phosphor-icons/react";
-import { serverMessage } from "@/lib/server-message";
+import { initialSyncView, mappingState, sameCalendar, syncDialogState, type CalendarSyncMapping } from "@/lib/calendar-sync-view";
 import type { Field, View } from "@/lib/types";
-import { providerName, syncedAt, type CalendarSyncStatus } from "./calendar-connections";
+import { MappingStatus, providerName, syncedAt, type CalendarSyncStatus } from "./calendar-connections";
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
 import { Select } from "./select";
@@ -28,24 +28,34 @@ export function CalendarSyncModal({ pageId, fields, views, open, onClose }: { pa
 
 function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields: Field[]; views: View[] }) {
   const t = useT();
-  // Views that have a date: their own date property or the first one.
-  const dated = views.filter((v) => (v.dateField ? fields.some((f) => f.id === v.dateField && f.type === "date") : fields.some((f) => f.type === "date")));
   const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
-  const [viewId, setViewId] = useState(dated.find((v) => v.type === "calendar")?.id || dated[0]?.id || "");
+  const [viewId, setViewId] = useState("");
   const [connectionId, setConnectionId] = useState("");
   const [calendars, setCalendars] = useState<ExternalCalendar[] | null>(null);
   const [calendarId, setCalendarId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // The calendar a synced view uses, picked once its account's calendars are in.
+  const wanted = useRef("");
+  const started = useRef(false);
+  // All the person's syncs, not only this database's: the chosen calendar may
+  // be synced with a view elsewhere (#964).
   const load = useCallback(
     () =>
-      api<CalendarSyncStatus>(`/api/calendar-sync/status?page=${pageId}`)
+      api<CalendarSyncStatus>("/api/calendar-sync/status")
         .then((s) => {
           setStatus(s);
-          setConnectionId((current) => current || s.connections[0]?.id || "");
+          // The first time: start with a synced view and its calendar.
+          if (started.current) return;
+          started.current = true;
+          const first = initialSyncView(s, pageId, fields, views);
+          const synced = s.mappings.find((m) => m.pageId === pageId && m.viewId === first);
+          if (synced) wanted.current = synced.calendarId;
+          setViewId(first);
+          setConnectionId(synced?.connectionId || s.connections[0]?.id || "");
         })
         .catch((e) => setMessage((e as Error).message)),
-    [pageId],
+    [pageId, fields, views],
   );
   useEffect(() => {
     void load();
@@ -56,7 +66,9 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
     api<{ calendars: ExternalCalendar[] }>(`/api/calendar-sync/calendars?connection=${connectionId}`)
       .then((r) => {
         setCalendars(r.calendars);
-        setCalendarId((current) => (r.calendars.some((c) => c.id === current) ? current : r.calendars.find((c) => c.primary)?.id || r.calendars[0]?.id || ""));
+        const pick = r.calendars.find((c) => wanted.current && sameCalendar(c.id, wanted.current));
+        wanted.current = "";
+        setCalendarId((current) => pick?.id || (r.calendars.some((c) => c.id === current) ? current : r.calendars.find((c) => c.primary)?.id || r.calendars[0]?.id || ""));
       })
       .catch((e) => {
         setCalendars([]);
@@ -69,29 +81,74 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
     try {
       await fn();
       setMessage(done);
-      await load();
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
+      // Also after a failed run: its error is part of the status now.
+      await load();
       setBusy(false);
     }
   };
   if (!status) return <p className="muted">{message || t("Lädt …", "Loading …")}</p>;
-  const mapping = status.mappings.find((m) => m.viewId === viewId);
+  const { dated, here, mapping, taken } = syncDialogState({ status, pageId, fields, views, viewId, connectionId, calendarId });
   const viewName = (id: string) => views.find((v) => v.id === id)?.name || id;
-  if (!status.connections.length)
-    return (
-      <div className="calendar-subscribe">
-        <p className="muted">
-          {t(
-            "Verbinde zuerst dein Google-, Microsoft- oder CalDAV-Konto (Nextcloud, iCloud, Fastmail …) unter Einstellungen → Kalender & Issues.",
-            "First connect your Google, Microsoft or CalDAV account (Nextcloud, iCloud, Fastmail …) under Settings → Calendars & issues.",
-          )}
-        </p>
-        <a className="button" href="/#settings/connections">
-          {t("Zu den Einstellungen", "Go to settings")}
-        </a>
-      </div>
+  // Picking a view shows the calendar it is synced with.
+  const chooseView = (id: string) => {
+    setViewId(id);
+    const synced = here.find((m) => m.viewId === id && !m.viewMissing);
+    if (!synced) return;
+    if (synced.connectionId === connectionId) {
+      const pick = calendars?.find((c) => sameCalendar(c.id, synced.calendarId));
+      if (pick) setCalendarId(pick.id);
+    } else {
+      wanted.current = synced.calendarId;
+      setConnectionId(synced.connectionId);
+    }
+  };
+  const connect = (move: boolean) =>
+    run(
+      async () => {
+        const saved = await api<{ id: string }>("/api/command", {
+          action: "calendarSync.map",
+          connectionId,
+          pageId,
+          viewId,
+          calendarId,
+          calendarName: calendars?.find((c) => c.id === calendarId)?.name || "",
+          ...(move ? { move: true } : {}),
+        });
+        await api("/api/calendar-sync/run", { id: saved.id });
+      },
+      t("Verbunden und synchronisiert.", "Connected and synced."),
+    );
+  const syncNow = (m: CalendarSyncMapping) => run(() => api("/api/calendar-sync/run", { id: m.id }), t("Synchronisiert.", "Synced."));
+  const stop = (m: CalendarSyncMapping) => run(() => api("/api/command", { action: "calendarSync.unmap", id: m.id }), t("Synchronisierung beendet.", "Sync ended."));
+  const quoted = (name: string) => t(`„${name}“`, `“${name}”`);
+  // Where a calendar is synced: a view here, a view that is gone, or a view of another database.
+  const where = (m: CalendarSyncMapping) => {
+    const named = m.viewMissing
+      ? t("einer gelöschten Ansicht", "a deleted view")
+      : t(`der Ansicht ${quoted(m.viewName || viewName(m.viewId))}`, `the view ${quoted(m.viewName || viewName(m.viewId))}`);
+    if (m.pageId === pageId) return named;
+    const database = t(`${named} der Datenbank ${quoted(m.pageTitle)}`, `${named} of the database ${quoted(m.pageTitle)}`);
+    return m.pageDeleted ? `${database} (${t("im Papierkorb", "in the trash")})` : database;
+  };
+  // A sync whose view is gone continues with the view picked below, with its calendar.
+  const connectExisting = (m: CalendarSyncMapping) =>
+    run(
+      async () => {
+        const saved = await api<{ id: string }>("/api/command", {
+          action: "calendarSync.map",
+          connectionId: m.connectionId,
+          pageId,
+          viewId,
+          calendarId: m.calendarId,
+          calendarName: m.calendarName,
+          move: true,
+        });
+        await api("/api/calendar-sync/run", { id: saved.id });
+      },
+      t("Verbunden und synchronisiert.", "Connected and synced."),
     );
   return (
     <div className="calendar-subscribe">
@@ -101,73 +158,102 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
           "Records of this view appear in your calendar, and what you add, move, rename or delete there lands here – every ten minutes. The event description is the record's document (as text). When both sides change the same event, the later change wins. Only records you may edit are synced.",
         )}
       </p>
-      {status.mappings.map((m) => (
-        <p key={m.id} className="small">
-          <strong>{viewName(m.viewId)}</strong> → {m.calendarName || m.calendarId} · {m.events} {t("Termine", "events")} · {t("zuletzt", "last")} {syncedAt(m.lastSyncAt)}
-          {m.lastError && <span className="error"> · {serverMessage(m.lastError)}</span>}
-        </p>
-      ))}
-      <label>
-        {t("Ansicht", "View")}
-        <Select value={viewId} onChange={(e) => setViewId(e.target.value)} aria-label={t("Ansicht", "View")}>
-          {dated.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label>
-        {t("Konto", "Account")}
-        <Select value={connectionId} onChange={(e) => setConnectionId(e.target.value)} aria-label={t("Konto", "Account")}>
-          {status.connections.map((c) => (
-            <option key={c.id} value={c.id}>
-              {`${providerName(c.provider)}${c.account ? ` · ${c.account}` : ""}`}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label>
-        {t("Kalender", "Calendar")}
-        <Select value={calendarId} disabled={!calendars?.length} onChange={(e) => setCalendarId(e.target.value)} aria-label={t("Kalender", "Calendar")}>
-          {(calendars || []).map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <div className="calendar-subscribe-actions">
-        <button
-          className="button primary"
-          disabled={busy || !viewId || !calendarId}
-          onClick={() =>
-            void run(async () => {
-              const saved = await api<{ id: string }>("/api/command", {
-                action: "calendarSync.map",
-                connectionId,
-                pageId,
-                viewId,
-                calendarId,
-                calendarName: calendars?.find((c) => c.id === calendarId)?.name || "",
-              });
-              await api("/api/calendar-sync/run", { id: saved.id });
-            }, t("Verbunden und synchronisiert.", "Connected and synced."))
-          }
-        >
-          {mapping ? t("Speichern und synchronisieren", "Save and sync") : t("Verbinden", "Connect")}
-        </button>
-        {mapping && (
-          <>
-            <button className="button" disabled={busy} onClick={() => void run(() => api("/api/calendar-sync/run", { id: mapping.id }), t("Synchronisiert.", "Synced."))}>
-              {t("Jetzt synchronisieren", "Sync now")}
-            </button>
-            <button className="button" disabled={busy} onClick={() => void run(() => api("/api/command", { action: "calendarSync.unmap", id: mapping.id }), t("Synchronisierung beendet.", "Sync ended."))}>
+      {/* Every sync of this database with its controls, whichever view is picked below (#964). */}
+      {here.map((m) => (
+        <div key={m.id} className="calendar-sync-current" data-mapping={m.id}>
+          <p className="small">
+            <strong>{m.viewMissing ? t("Gelöschte Ansicht", "Deleted view") : m.viewName || viewName(m.viewId)}</strong> → {m.calendarName || m.calendarId} · {m.events}{" "}
+            {t("Termine", "events")} · {t("zuletzt", "last")} {syncedAt(m.lastSyncAt)}
+          </p>
+          <MappingStatus mapping={m} />
+          <div className="calendar-subscribe-actions">
+            {m.viewMissing && viewId && (
+              <button className="button" disabled={busy} onClick={() => void connectExisting(m)}>
+                {t(`Weiter mit der Ansicht ${quoted(viewName(viewId))}`, `Continue with the view ${quoted(viewName(viewId))}`)}
+              </button>
+            )}
+            {mappingState(m) !== "paused" && (
+              <button className="button" disabled={busy} onClick={() => void syncNow(m)}>
+                {t("Jetzt synchronisieren", "Sync now")}
+              </button>
+            )}
+            <button className="button" disabled={busy} onClick={() => void stop(m)}>
               {t("Synchronisierung beenden", "Stop syncing")}
             </button>
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      ))}
+      {!status.connections.length ? (
+        <>
+          <p className="muted">
+            {t(
+              "Verbinde zuerst dein Google-, Microsoft- oder CalDAV-Konto (Nextcloud, iCloud, Fastmail …) unter Einstellungen → Kalender & Issues.",
+              "First connect your Google, Microsoft or CalDAV account (Nextcloud, iCloud, Fastmail …) under Settings → Calendars & issues.",
+            )}
+          </p>
+          <a className="button" href="/#settings/connections">
+            {t("Zu den Einstellungen", "Go to settings")}
+          </a>
+        </>
+      ) : (
+        <>
+          <label>
+            {t("Ansicht", "View")}
+            <Select value={viewId} onChange={(e) => chooseView(e.target.value)} aria-label={t("Ansicht", "View")}>
+              {dated.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label>
+            {t("Konto", "Account")}
+            <Select value={connectionId} onChange={(e) => setConnectionId(e.target.value)} aria-label={t("Konto", "Account")}>
+              {status.connections.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {`${providerName(c.provider)}${c.account ? ` · ${c.account}` : ""}`}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label>
+            {t("Kalender", "Calendar")}
+            <Select value={calendarId} disabled={!calendars?.length} onChange={(e) => setCalendarId(e.target.value)} aria-label={t("Kalender", "Calendar")}>
+              {(calendars || []).map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {taken ? (
+            // Not a dead end (#964): say where the calendar is synced and offer to move it here.
+            <div className="calendar-sync-current" role="note">
+              <p className="small">
+                {t(`Dieser Kalender wird schon mit ${where(taken)} synchronisiert.`, `This calendar is already synced with ${where(taken)}.`)}
+              </p>
+              <MappingStatus mapping={taken} />
+              <div className="calendar-subscribe-actions">
+                <button className="button primary" disabled={busy || !viewId} onClick={() => void connect(true)}>
+                  {t(`Hierher verschieben: ${quoted(viewName(viewId))}`, `Move here: ${quoted(viewName(viewId))}`)}
+                </button>
+                {taken.pageId !== pageId && (
+                  <button className="button" disabled={busy} onClick={() => void stop(taken)}>
+                    {t("Dort beenden", "Stop it there")}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="calendar-subscribe-actions">
+              <button className="button primary" disabled={busy || !viewId || !calendarId} onClick={() => void connect(false)}>
+                {mapping ? t("Speichern und synchronisieren", "Save and sync") : t("Verbinden", "Connect")}
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {message && <p role="status">{message}</p>}
     </div>
   );

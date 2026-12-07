@@ -2,8 +2,9 @@
 // signed-in person and one workspace:
 //
 //   POST /api/home/data      { workspaceId, today, zone, widgets: [{ id, kind, config }] }
-//   POST /api/home/action    task.complete, habit.check, focus.*, timer.stop, journal.note
-//   GET  /api/home/options   calendars, habit databases, a database's views and properties
+//   POST /api/home/action    task.complete, habit.check, focus.*, timer.start, timer.stop, journal.note
+//   GET  /api/home/options   calendars, habit databases, a database's views and properties,
+//                            records to track time on (kind=time&q=…, #966)
 //
 // The data comes from the builders of the mobile widgets (lib/mobile-widgets.ts)
 // – the same permissions, nothing of pages behind a journal PIN that was not
@@ -45,6 +46,7 @@ import {
   type WidgetTask,
 } from "./mobile-widgets";
 import { widgetAction } from "./mobile-widget-actions";
+import { searchTimeTargets, timeSuggestions } from "./time-targets";
 import { MAX_HOME_WIDGETS, serverWidgetKinds, widgetConfigs, type ServerWidgetKind, type WidgetConfig } from "./home-layout-schema";
 import type { Field, Identity, Page } from "./types";
 import { filterAsync, findAsync, mapAsync } from "./each-async";
@@ -200,10 +202,14 @@ const pinned: Builder<"pinned"> = async (ctx, scope, config) => {
   };
 };
 
-const focus: Builder<"focus"> = async (ctx) => {
+const focus: Builder<"focus"> = async (ctx, scope) => {
   const state = await widgetData(ctx, "focus", {}, HOME_WIDGET_BYTES);
   const time = await widgetData(ctx, "time", {}, HOME_WIDGET_BYTES);
-  return { ...state, timer: time.timer, today: time.today, week: time.week, recent: time.recent };
+  const timer = time.timer as { rowId: string } | null;
+  // "Worauf buchen?" (#966): what is scheduled now, next today, tracked
+  // recently – records of this workspace the person may track on.
+  const suggestions = await timeSuggestions(scope.user, scope.workspaceId, { today: ctx.today, zone: ctx.zone, now: ctx.now, running: timer });
+  return { ...state, timer, today: time.today, week: time.week, recent: time.recent, suggestions };
 };
 
 const habits: Builder<"habits"> = async (ctx, scope, config) => {
@@ -399,7 +405,7 @@ export async function homeData(user: Identity, input: unknown, now = Date.now())
 
 // ---- Actions ----
 
-const homeActions = ["task.complete", "habit.check", "focus.start", "focus.stop", "timer.stop", "journal.note"] as const;
+const homeActions = ["task.complete", "habit.check", "focus.start", "focus.stop", "timer.start", "timer.stop", "journal.note"] as const;
 const journalNote = z.object({ action: z.literal("journal.note"), journalId: uuid, today: day, text: z.string().trim().min(1).max(4000) });
 
 // A few lines at the end of today's journal entry, as if typed there.
@@ -445,7 +451,7 @@ export async function homeAction(user: Identity, input: unknown) {
 
 // ---- Options for the widget settings ----
 
-export async function homeOptions(user: Identity, query: { workspaceId: string | null; kind: string | null; pageId?: string | null }) {
+export async function homeOptions(user: Identity, query: { workspaceId: string | null; kind: string | null; pageId?: string | null; q?: string | null }) {
   const workspaceId = uuid.parse(query.workspaceId);
   await requireMember(user, workspaceId);
   limit(user, "options");
@@ -459,6 +465,10 @@ export async function homeOptions(user: Identity, query: { workspaceId: string |
       const { readableDecks } = await import("./study-stats");
       return { decks: (await readableDecks(user, workspaceId)).map((d) => ({ id: d.page.id, name: d.page.title })) };
     }
+    case "time":
+      // "Worauf buchen?" of the focus widget (#966): records of this
+      // workspace the person may track time on.
+      return { targets: await searchTimeTargets(user, workspaceId, z.string().max(200).catch("").parse(query.q ?? "")) };
     case "database": {
       // Views and properties of one database.
       const pageId = await scope.need(uuid.parse(query.pageId));
