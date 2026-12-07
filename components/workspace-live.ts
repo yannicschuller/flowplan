@@ -27,7 +27,10 @@ export type LivePart = "tree" | "notifications" | "profile" | "pages" | "chat" |
 export type LiveRing = { type: "ring"; call: string; context: string; by: string; at: number };
 // "ring-stop": the person joined that call on one of their devices.
 export type LiveRingStop = { type: "ring-stop"; call: string };
-export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] } | LiveRing | LiveRingStop;
+// "typing" (#951, lib/chat-typing.ts): someone writes in a conversation (or
+// its thread), or stopped.
+export type LiveTyping = { type: "typing"; chat: string; thread: string | null; user: string; stop?: boolean };
+export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] } | LiveRing | LiveRingStop | LiveTyping;
 export type LiveHandlers = { message: (event: LiveEvent) => void; state: (live: boolean) => void };
 const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "chat", "maintenance", "calls"] satisfies LivePart[];
 
@@ -103,7 +106,7 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
     const s = env.source(`/api/live?workspace=${encodeURIComponent(workspaceId)}`);
     source = s;
     s.onmessage = (e) => {
-      let event: { type?: string; parts?: unknown; pages?: unknown; chats?: unknown; calls?: unknown; call?: unknown; context?: unknown; by?: unknown; at?: unknown };
+      let event: { type?: string; parts?: unknown; pages?: unknown; chats?: unknown; calls?: unknown; call?: unknown; context?: unknown; by?: unknown; at?: unknown; chat?: unknown; thread?: unknown; user?: unknown; stop?: unknown };
       try {
         event = JSON.parse(e.data);
       } catch {
@@ -127,6 +130,8 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
       if (event.type === "ring" && typeof event.call === "string" && typeof event.context === "string" && typeof event.by === "string")
         handlers.message({ type: "ring", call: event.call, context: event.context, by: event.by, at: Number(event.at) || Date.now() });
       if (event.type === "ring-stop" && typeof event.call === "string") handlers.message({ type: "ring-stop", call: event.call });
+      if (event.type === "typing" && typeof event.chat === "string" && typeof event.user === "string")
+        handlers.message({ type: "typing", chat: event.chat, thread: typeof event.thread === "string" ? event.thread : null, user: event.user, ...(event.stop === true ? { stop: true } : {}) });
     };
     // Reconnecting (the browser does that itself) or given up (CLOSED: an
     // error answer such as 401) – either way no signals for now.

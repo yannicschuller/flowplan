@@ -67,7 +67,8 @@ export function ChatMessageItem({
   const locale = useLocale();
   const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
   const [reacting, setReacting] = useState(false);
-  const name = m.author?.name ?? t("Gelöschtes Konto", "Deleted account");
+  // Imported from Slack by someone without an account here (lib/chat-slack-import.ts).
+  const name = m.author?.name ?? (m.importedAuthor ? t(`${m.importedAuthor} (Slack)`, `${m.importedAuthor} (Slack)`) : t("Gelöschtes Konto", "Deleted account"));
   const when = new Date(m.createdAt);
   const full = when.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const live = !m.deleted && !m.pending;

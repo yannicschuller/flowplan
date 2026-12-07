@@ -28,7 +28,7 @@ export type ChatContext = {
   workspaceId: string;
   me: { id: string; name: string };
   // The workspace's members (guests marked: they have no chat).
-  members: readonly { id: string; name: string; guest?: number | boolean }[];
+  members: readonly { id: string; name: string; email?: string; guest?: number | boolean }[];
   spaces: readonly { id: string; name: string; deleted_at?: string | null; encrypted?: number | boolean | null }[];
   // Spaces this person may create channels in (null: by the workspace role).
   writableSpaces: ReadonlySet<string> | null;

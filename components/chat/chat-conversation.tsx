@@ -19,7 +19,8 @@ import { ChatMessageItem, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { useConversation, useThread } from "./use-conversation";
 import { useChatWords } from "./chat-names";
-import { conversationOf, loadChatList, patchConversation } from "./chat-store";
+import { conversationOf, loadChatList, patchConversation, useChatList } from "./chat-store";
+import { TypingLine, useTypers, useTypingSender } from "./typing";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -355,6 +356,15 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       : t(`Nachricht an #${title}`, `Message #${title}`)
     : "";
   const composerPages = ctx.pages;
+  // "… schreibt" (components/chat/typing.tsx): one's own only while one may
+  // post and shows it ("Anzeigen, wenn ich schreibe"); the others' here and
+  // in the open thread.
+  const showTyping = useChatList(ctx.workspaceId).list?.showTyping !== false;
+  const typingOn = mayPost && showTyping && (!encrypted || keyOpen);
+  const sayTyping = useTypingSender(channelId, null, typingOn);
+  const sayThreadTyping = useTypingSender(channelId, thread, typingOn && !!thread);
+  const typers = useTypers(channelId, null, me);
+  const threadTypers = useTypers(channelId, thread, me);
   const levelLabel: Record<NotifyLevel, string> = {
     all: t("Alle Nachrichten", "All messages"),
     mentions: t("Nur Erwähnungen", "Mentions only"),
@@ -554,6 +564,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </ul>
           </details>
         )}
+        <TypingLine ids={typers} people={people} />
         {channel && !channel.mayPost ? (
           <p className="chat-readonly muted">{channel.archived ? t("Diese Unterhaltung ist archiviert.", "This conversation is archived.") : t("Du kannst hier nur lesen.", "You can only read here.")}</p>
         ) : (
@@ -572,6 +583,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             disabled={!channel || (encrypted && !keyOpen)}
             onSend={(text, files) => send(text, files)}
             schedule={(text, files, at) => send(text, files, null, false, undefined, at)}
+            onTyping={sayTyping}
           />
         )}
       </section>
@@ -586,6 +598,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           <div className="chat-messages chat-thread-messages" role="log" aria-label={t("Antworten", "Replies")}>
             {threadState.parent ? renderList([threadState.parent, ...threadState.replies], true) : <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>}
           </div>
+          <TypingLine ids={threadTypers} people={people} />
           {mayPost && (
             <ThreadComposer
               key={thread}
@@ -598,6 +611,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               presence={presence}
               upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded.")) : undefined}
               onSend={(text, files, also) => send(text, files, thread, also)}
+              onTyping={sayThreadTyping}
             />
           )}
         </aside>
@@ -635,6 +649,7 @@ function ThreadComposer({
   presence,
   upload,
   onSend,
+  onTyping,
 }: {
   ctx: ChatContext;
   threadId: string;
@@ -645,6 +660,7 @@ function ThreadComposer({
   presence: Readonly<Record<string, PersonPresence>>;
   upload?: (file: File) => Promise<MediaPick>;
   onSend: (text: string, files: MediaPick[], alsoChannel: boolean) => Promise<boolean>;
+  onTyping: (active: boolean) => void;
 }) {
   const t = useT();
   const [also, setAlso] = useState(false);
@@ -662,6 +678,7 @@ function ThreadComposer({
       presence={presence}
       disabled={disabled}
       autoFocus
+      onTyping={onTyping}
       onSend={async (text, files) => {
         const ok = await onSend(text, files, also);
         if (ok) setAlso(false);

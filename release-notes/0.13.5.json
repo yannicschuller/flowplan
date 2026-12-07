@@ -13,6 +13,27 @@
       "issues": [
         958
       ]
+    },
+    {
+      "de": "Kalender-Sync: Der Dialog zeigt jede Synchronisierung der Datenbank mit Stand und „Jetzt synchronisieren“ und „Beenden“, egal welche Ansicht gewählt ist. Ist der Kalender schon mit einer anderen Ansicht verbunden, nennt er sie und bietet „Hierher verschieben“ an. Fehler überdecken nichts mehr.",
+      "en": "Calendar sync: the dialog shows every sync of the database with its state, “Sync now” and “Stop syncing”, whichever view is picked. When the calendar is already connected to another view, it names that view and offers “Move here”. Errors no longer cover the line.",
+      "issues": [
+        964
+      ]
+    },
+    {
+      "de": "Kalender-Sync: Einträge, bei denen nur Beginn oder Ende eine Uhrzeit hat, gehen als ganztägiger Termin über ihre Tage in den Kalender; kommt er unverändert zurück, bleibt die Uhrzeit im Eintrag. Ein Ende vor dem Beginn wird ignoriert. Was trotzdem nicht passt, nennt der Sync-Status.",
+      "en": "Calendar sync: records where only the start or the end has a time go to the calendar as an all-day event over their days; when it comes back unchanged, the record keeps its time. An end before the start is ignored. Whatever still does not fit is named in the sync status.",
+      "issues": [
+        965
+      ]
+    },
+    {
+      "de": "CalDAV-Sync (z. B. Strato): Die Meldung „Der Kalenderserver lehnt Änderungen an Terminen wiederholt ab“ erschien, obwohl die Änderungen ankamen. Server mit schwachen oder ständig neuen ETags nehmen Änderungen jetzt an; die Meldung kommt nur noch, wenn eine Änderung wirklich nicht ankommt.",
+      "en": "CalDAV sync (e.g. Strato): the message “The calendar server keeps refusing changes to events” appeared although the changes got through. Servers with weak or ever-changing ETags now take changes; the message only shows when a change really does not reach the calendar.",
+      "issues": [
+        968
+      ]
     }
   ],
   "improvements": [
@@ -42,6 +63,20 @@
       "en": "Time tracking in the view: “Show time tracking button” in “Configure view” puts ▶️ on every record of a table, list, board or gallery – one click starts your timer and the button turns into ⏹️ with the running time. Only those who may track time there see it.",
       "issues": [
         963
+      ]
+    },
+    {
+      "de": "Worauf buchen? Im Widget „Fokus & Zeit“ der Startseite startest du die Zeiterfassung mit einem Klick auf einen Vorschlag – jetzt geplant, als Nächstes heute, zuletzt gebucht – oder suchst den Eintrag. Eine Fokuszeit bucht auf den Eintrag, dessen Zeiterfassung läuft.",
+      "en": "Track time on…: in the start page’s “Focus & time” widget, start time tracking with one click on a suggestion – scheduled now, next today, tracked recently – or search for the record. A focus session books to the record whose timer runs.",
+      "issues": [
+        966
+      ]
+    },
+    {
+      "de": "Tastenfolgen: G, dann T öffnet Meine Aufgaben, G, dann H die Startseite und G, dann I den Posteingang – außerhalb von Textfeldern, auf dem Mac wie unter Windows und Linux. Unter Tastenkürzel änderst du sie wie jedes andere Kürzel, auch eigene Folgen aus zwei Tasten.",
+      "en": "Key sequences: G, then T opens My tasks, G, then H the start page and G, then I the inbox – outside text fields, on the Mac as on Windows and Linux. Change them under Keyboard shortcuts like any other shortcut, including sequences of two keys of your own.",
+      "issues": [
+        967
       ]
     },
     {

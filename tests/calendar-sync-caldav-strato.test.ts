@@ -187,6 +187,62 @@ test("a change made in the calendar is not overwritten, whatever etag a GET name
   assert.match(mock.event(cal, file)!.ics, /SUMMARY:Dort/);
 });
 
+// #968: "keeps refusing changes" although the sync worked – servers whose
+// If-Match never matches. Writes go through when the event is as last
+// synced; the error only for writes that really do not reach the calendar.
+async function writesThrough(title: string, options: Partial<typeof mock.options>) {
+  mock.options = { syncCollection: true, omitEtagOnPut: false, expiredBefore: 0, rewriteOnPut: strato, ...options };
+  const pageId = await projectDatabase(title);
+  const cal = `cal${randomBytes(3).toString("hex")}`;
+  mock.addCalendar(cal, { name: title });
+  const rid = (await act({ action: "row.create", pageId, cells: { title: "Kunde", start: soon(14), deadline: soon(14) } })).id as string;
+  const gone = (await act({ action: "row.create", pageId, cells: { title: "Weg", start: soon(15), deadline: soon(15) } })).id as string;
+  const mapping = (await act({ action: "calendarSync.map", connectionId, pageId, viewId: "cal", calendarId: mock.calendarUrl(cal), calendarName: title })).id as string;
+  let result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 2);
+  const fileOfRow = async (r: string) => fileOf((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE row_id=?", r))!.event_id);
+  const file = await fileOfRow(rid),
+    goneFile = await fileOfRow(gone);
+  const lastError = async () => (await sync.calendarSyncStatus(owner, pageId)).mappings[0].lastError;
+  // Three changes in a row, each its own run: every one reaches the calendar, no conflict, no error.
+  for (const [i, day] of [10, 11, 12].entries()) {
+    await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: { title: `Kunde ${i}`, start: soon(day), deadline: soon(day) } });
+    result = await sync.syncCalendarMapping(mapping);
+    assert.deepEqual([result.pushed, result.conflicts], [1, 0]);
+    assert.match(unfold(mock.event(cal, file)!.ics), new RegExp(`DTSTART;VALUE=DATE:${compact(soon(day))}`));
+    assert.match(unfold(mock.event(cal, file)!.ics), new RegExp(`SUMMARY:Kunde ${i}`));
+    assert.equal(await lastError(), null);
+  }
+  // A deleted record's event goes too.
+  await act({ action: "row.delete", pageId, rowId: gone });
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.removed, result.conflicts], [1, 0]);
+  assert.equal(mock.event(cal, goneFile), undefined);
+  // A poll afterwards: quiet.
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed, result.conflicts], [0, 0, 0]);
+  assert.equal(await lastError(), null);
+  // A real change in the calendar is still not overwritten.
+  await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: { title: "Hier" } });
+  mock.options.afterGet = (c, f) => {
+    mock.options.afterGet = undefined;
+    mock.putEvent(c, f, mock.event(c, f)!.ics.replace(/SUMMARY:[^\r]*/, "SUMMARY:Dort"));
+  };
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.pushed, result.conflicts], [0, 1]);
+  assert.match(mock.event(cal, file)!.ics, /SUMMARY:Dort/);
+}
+test("weak etags only (W/\"…\"), compared as the server spells them: writes go through", async () => {
+  await writesThrough("Strato weak", { weakEtags: true });
+});
+test("weak etags only and no etag on PUT: writes go through", async () => {
+  await writesThrough("Strato weak no etag", { weakEtags: true, omitEtagOnPut: true, getEtag: (etag) => etag.replace(/^W\//, "") });
+});
+test("If-Match never matches (etags new on every read): writes go through without a false error", async () => {
+  let n = 0;
+  await writesThrough("Strato churn", { refuseIfMatch: true, getEtag: (etag) => `"${etag.replace(/^W\/|"/g, "")}-${++n}"` });
+});
+
 test("a calendar that refuses every write: shown in the sync status, gone once writes go through", async () => {
   mock.options = { syncCollection: true, omitEtagOnPut: false, expiredBefore: 0, rewriteOnPut: strato };
   const pageId = await projectDatabase("Strato 412");
@@ -196,7 +252,7 @@ test("a calendar that refuses every write: shown in the sync status, gone once w
   const mapping = (await act({ action: "calendarSync.map", connectionId, pageId, viewId: "cal", calendarId: mock.calendarUrl(cal), calendarName: "412" })).id as string;
   await sync.syncCalendarMapping(mapping);
   await act({ action: "row.update", pageId, rowId: rid, version: await version(rid), cells: { start: soon(10), deadline: soon(10) } });
-  mock.options.refuseIfMatch = true;
+  mock.options.refuseWrites = true;
   const lastError = async () => (await sync.calendarSyncStatus(owner, pageId)).mappings[0].lastError;
   // Once: may be a change in the calendar that the next run reads – counted only.
   let result = await sync.syncCalendarMapping(mapping);
@@ -206,7 +262,7 @@ test("a calendar that refuses every write: shown in the sync status, gone once w
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.pushed, result.conflicts], [0, 1]);
   assert.match((await lastError())!, /lehnt Änderungen an Terminen wiederholt ab/);
-  mock.options.refuseIfMatch = false;
+  mock.options.refuseWrites = false;
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.pushed, result.conflicts], [1, 0]);
   assert.equal(await lastError(), null);

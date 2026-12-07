@@ -23,10 +23,13 @@ export type Wanted = { boot: boolean; page: boolean };
 // The chat's signal in the tab: detail is the ids of the conversations that
 // changed, or null for "maybe all" (after a reconnect).
 export const CHAT_CHANGED_EVENT = "flowplan:chat-changed";
+// Someone writes in a conversation (#951): detail is the live event
+// (components/workspace-live.ts LiveTyping).
+export const CHAT_TYPING_EVENT = "flowplan:chat-typing";
 // What a message asks this tab to fetch (null: nothing). Exported for tests.
 export function wantedFor(event: LiveEvent, openPageId: string | null): Wanted | null {
   if (event.type === "ready") return { boot: true, page: true };
-  if (event.type === "ring" || event.type === "ring-stop") return null;
+  if (event.type === "ring" || event.type === "ring-stop" || event.type === "typing") return null;
   // "profile" (#945): the person's own settings changed in another tab or
   // app – the bootstrap carries them.
   const boot = event.parts.includes("tree") || event.parts.includes("notifications") || event.parts.includes("profile");
@@ -115,6 +118,11 @@ export function useWorkspaceSignals(
         // Calls (#952): the page's "Anruf läuft" asks again; a ring shows.
         if (event.type === "ring") {
           window.dispatchEvent(new CustomEvent("flowplan:call-ring", { detail: event }));
+          return;
+        }
+        // "… schreibt" in the chat (components/chat/typing.tsx).
+        if (event.type === "typing") {
+          window.dispatchEvent(new CustomEvent(CHAT_TYPING_EVENT, { detail: event }));
           return;
         }
         // Answered on another device: the ring stops here.

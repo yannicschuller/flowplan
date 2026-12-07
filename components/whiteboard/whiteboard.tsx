@@ -3002,8 +3002,11 @@ export default function Whiteboard({
       k: "laser",
     };
     const next = keys[shortcutLetter(e)];
-    if (next && (next !== "comment" || commentsShown) && (editable || next === "select" || next === "hand" || next === "laser"))
+    if (next && (next !== "comment" || commentsShown) && (editable || next === "select" || next === "hand" || next === "laser")) {
+      // Handled: the key starts no global key sequence (G, then T, #967).
+      e.preventDefault();
       chooseTool(next);
+    }
   }
   async function upload(original: File): Promise<{ url: string; placeholder?: PlaceholderInfo }> {
     // Guests do not upload (#280): images from https addresses only.

@@ -31,7 +31,7 @@ import { visibleRows } from "./row-access";
 import { journalLocked, requireUnlocked } from "./journal-extras";
 import { assertFieldsWritable } from "./field-access";
 import { queryRows } from "./database";
-import { calendarRange, calendarSchema } from "./database-calendar";
+import { calendarSchema } from "./database-calendar";
 import { scheduleFields } from "./database-timeline";
 import { cellText } from "./cell-text";
 import { rowChanged, rowCreated } from "./automations";
@@ -47,7 +47,7 @@ import { CalDavClient, DavAuthError, DavChanged, DavFailed, DavTokenInvalid, can
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { ct } from "./content-locale";
-import { validZone } from "./date-values";
+import { instantOf, isTimed, validDateValue, validZone } from "./date-values";
 import { documentText, htmlToText, normalizeText } from "./calendar-event-text";
 import { eventDecor, type EventDecor } from "./calendar-event-context";
 import type { Field, Identity, Page, Row, View } from "./types";
@@ -440,7 +440,7 @@ type Adapter = {
   // `synced`: the content hash of the event as last synced (CalDAV: an event
   // whose etag differs but whose content does not was not changed there).
   update(conn: ConnectionRow, calendarId: string, eventId: string, event: EventContent, zone: string, rowId: string, link: string, etag: string | null, synced?: string): Promise<RemoteEvent | null>;
-  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string): Promise<void>;
+  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string, synced?: string): Promise<void>;
 };
 // The event changed in the calendar while it was being written (CalDAV 412):
 // left as it is; the next run reads the change and applies the conflict rule.
@@ -993,16 +993,39 @@ const caldav: Adapter = {
       }
       // If-Match: the etag of the GET; refused (412), the one last seen in the
       // WebDAV properties – if the server still has that version, nothing
-      // changed there meanwhile.
-      const versions = [...new Set([current.etag, etag || ""].map(opaque).filter(Boolean))];
+      // changed there meanwhile. Each also as the server spelled it: a
+      // server with weak etags only (W/"…") matches only those (#968).
+      const versions = [...new Set([current.etag, etag || ""].flatMap((e) => (e ? [opaque(e), e.trim()] : [])).filter(Boolean))];
       let saved: Awaited<ReturnType<CalDavClient["put"]>> = null;
-      for (let i = 0; ; i++) {
-        try {
-          saved = await client.put(url, ics, { etag: versions[i] });
-          break;
-        } catch (error) {
-          if (!(error instanceof DavChanged) || i + 1 >= versions.length) throw error;
+      try {
+        for (let i = 0; ; i++) {
+          try {
+            saved = await client.put(url, ics, { etag: versions[i] });
+            break;
+          } catch (error) {
+            if (!(error instanceof DavChanged) || i + 1 >= versions.length) throw error;
+          }
         }
+      } catch (error) {
+        if (!(error instanceof DavChanged)) throw error;
+        // Refused for every version (#968): servers whose If-Match never
+        // matches (etags new on every read, compared their own way). What
+        // the event shows decides: already as wanted, nothing to write; as
+        // last synced, nobody changed it there and it is written without
+        // If-Match; anything else is a change in the calendar.
+        const again = await client.get(url);
+        if (!again) return null;
+        const seen = davEvents(url, again.ics, again.etag, zone)?.find((e) => e.id === eventId);
+        if (!seen || seen.deleted) throw error;
+        if (contentHash(seen) === contentHash(event)) return { ...event, id: eventId, deleted: false, updated: new Date().toISOString(), attendees: [], etag: again.etag };
+        if (!synced || contentHash(seen) !== synced) throw error;
+        try {
+          saved = await client.put(url, patchIcsEvent(again.ics, { ...event, description: describe(event.description, link) }, rid, zone), {});
+        } catch (retry) {
+          throw retry instanceof DavChanged ? retry : error;
+        }
+        if (!saved) return null;
+        wrote(url, again.etag, saved.etag);
       }
       if (!saved) return null;
       wrote(url, current.etag, saved.etag);
@@ -1011,12 +1034,28 @@ const caldav: Adapter = {
     });
   },
   // A single event is deleted; an occurrence of a series gets an EXDATE.
-  async remove(conn, calendarId, eventId, etag, zone) {
+  async remove(conn, calendarId, eventId, etag, zone, synced) {
     await withDav(conn, async (client, secret) => {
       const url = canonicalUrl(resourceOf(eventId), davCalendar(secret, calendarId));
       if (!url) return;
       const rid = ridIn(eventId);
-      if (!rid) return void (await client.remove(url, opaque(etag || "") || undefined));
+      if (!rid) {
+        const versions = [...new Set([opaque(etag || ""), (etag || "").trim()].filter(Boolean))];
+        for (const version of versions)
+          try {
+            return void (await client.remove(url, version));
+          } catch (error) {
+            if (!(error instanceof DavChanged)) throw error;
+          }
+        if (!versions.length) return void (await client.remove(url));
+        // Refused for every version (#968): unchanged since the last sync, it
+        // goes without If-Match; changed there, it stays (the next run reads it).
+        const current = await client.get(url);
+        if (!current) return;
+        const seen = davEvents(url, current.ics, current.etag, zone)?.find((e) => e.id === eventId);
+        if (!synced || !seen || seen.deleted || contentHash(seen) !== synced) throw new DavChanged();
+        return void (await client.remove(url));
+      }
       const current = await client.get(url);
       if (!current) return;
       if (etag && current.etag && !sameVersion(url, etag, current.etag)) throw new DavChanged();
@@ -1105,6 +1144,9 @@ const mappingInput = z.object({
   viewId: z.string().min(1).max(100),
   calendarId: z.string().min(1).max(1000),
   calendarName: z.string().max(300).optional(),
+  // The calendar is already synced with another view of the caller (#964):
+  // move that sync here instead of refusing.
+  move: z.boolean().optional(),
 });
 // One external calendar per view and person; a calendar belongs to one view.
 export async function saveCalendarMapping(user: Identity, input: unknown) {
@@ -1124,14 +1166,31 @@ export async function saveCalendarMapping(user: Identity, input: unknown) {
     conn.id,
     b.calendarId,
   );
-  if (taken && (taken.page_id !== page.id || taken.view_id !== view.id))
-    throw new HttpError(409, "Dieser Kalender ist schon mit einer anderen Ansicht verbunden.");
+  const elsewhere = taken && (taken.page_id !== page.id || taken.view_id !== view.id) ? taken : null;
+  if (elsewhere && !b.move) throw new HttpError(409, "Dieser Kalender ist schon mit einer anderen Ansicht verbunden.");
   const current = await one<{ id: string; connection_id: string; calendar_id: string }>(
     "SELECT id,connection_id,calendar_id FROM calendar_sync_mappings WHERE user_id=? AND page_id=? AND view_id=?",
     user.id,
     page.id,
     view.id,
   );
+  if (elsewhere) {
+    // The connection is the caller's, so the sync it is taken by is theirs too.
+    if (current) await run("DELETE FROM calendar_sync_mappings WHERE id=?", current.id);
+    if (elsewhere.page_id === page.id) {
+      // Another view of the same database (a deleted or duplicated one): the
+      // records are the same, so the links and the sync state stay.
+      await run(
+        "UPDATE calendar_sync_mappings SET view_id=?,calendar_name=?,last_error=NULL,failures=0,next_at=0 WHERE id=?",
+        view.id,
+        b.calendarName || "",
+        elsewhere.id,
+      );
+      return { id: elsewhere.id };
+    }
+    // Another database: its records are not these, so the sync starts anew.
+    await run("DELETE FROM calendar_sync_mappings WHERE id=?", elsewhere.id);
+  }
   if (current && current.connection_id === conn.id && current.calendar_id === b.calendarId) {
     await run("UPDATE calendar_sync_mappings SET calendar_name=? WHERE id=?", b.calendarName || "", current.id);
     return { id: current.id };
@@ -1162,42 +1221,79 @@ export async function disconnectCalendar(user: Identity, input: unknown) {
     throw new HttpError(404, "Kalenderverbindung nicht gefunden.");
   await audit(user.id, "calendar.disconnect", cid);
 }
-// What the settings and the mapping dialog show.
+// The view a mapping syncs, as the dialog and the settings name it: gone
+// when the view was deleted or has no date any more (#964).
+async function mappedViews(pageIds: string[]) {
+  const databases = new Map<string, { fields: Field[]; views: View[] }>();
+  for (const pid of new Set(pageIds)) {
+    const d = await one<{ fields: string; views: string }>("SELECT fields,views FROM databases WHERE page_id=?", pid);
+    if (d) databases.set(pid, { fields: JSON.parse(d.fields) as Field[], views: JSON.parse(d.views) as View[] });
+  }
+  return (pageId: string, viewId: string) => {
+    const d = databases.get(pageId);
+    const view = d?.views.find((v) => v.id === viewId);
+    return { viewName: view?.name || "", viewMissing: !d || !view || !scheduleFields(d.fields, view).start };
+  };
+}
+function unsyncedIn(raw: string | null): SyncResult["unsynced"] {
+  try {
+    const counts = (JSON.parse(raw || "{}") as Partial<StoredToken>).unsynced || {};
+    return Object.fromEntries(Object.entries(counts).filter(([k, v]) => (k === "no-start" || k === "invalid-date") && Number.isInteger(v) && v > 0));
+  } catch {
+    return {};
+  }
+}
+// What the settings and the mapping dialog show: all the person's mappings,
+// also those of a page in the trash or of a view that is gone, so they can
+// still be ended (#964).
 export async function calendarSyncStatus(user: Identity, pageId?: string | null) {
+  const rows = await all<{
+    id: string;
+    connection_id: string;
+    page_id: string;
+    title: string;
+    deleted_at: string | null;
+    view_id: string;
+    calendar_id: string;
+    calendar_name: string;
+    last_sync_at: number | null;
+    last_error: string | null;
+    failures: number;
+    next_at: number;
+    sync_token: string | null;
+    items: number;
+  }>(
+    `SELECT m.id,m.connection_id,m.page_id,p.title,p.deleted_at,m.view_id,m.calendar_id,m.calendar_name,m.last_sync_at,m.last_error,m.failures,m.next_at,m.sync_token,
+       (SELECT COUNT(*) FROM calendar_sync_items i WHERE i.mapping_id=m.id) AS items
+     FROM calendar_sync_mappings m JOIN pages p ON p.id=m.page_id
+     WHERE m.user_id=? ${pageId ? "AND m.page_id=?" : ""} ORDER BY m.created_at`,
+    ...(pageId ? [user.id, pageId] : [user.id]),
+  );
+  const viewOf = await mappedViews(rows.map((m) => m.page_id));
   return {
     providers: calendarProviders.map((p) => ({ id: p, configured: providerConfigured(p) })),
     connections: (await all<{ id: string; provider: CalendarProvider; account: string; last_error: string | null; created_at: number }>(
       "SELECT id,provider,account,last_error,created_at FROM calendar_connections WHERE user_id=? ORDER BY created_at",
       user.id,
     )).map((c) => ({ id: c.id, provider: c.provider, account: c.account, lastError: c.last_error, createdAt: c.created_at })),
-    mappings: (await all<{
-      id: string;
-      connection_id: string;
-      page_id: string;
-      title: string;
-      view_id: string;
-      calendar_id: string;
-      calendar_name: string;
-      last_sync_at: number | null;
-      last_error: string | null;
-      items: number;
-    }>(
-      `SELECT m.id,m.connection_id,m.page_id,p.title,m.view_id,m.calendar_id,m.calendar_name,m.last_sync_at,m.last_error,
-         (SELECT COUNT(*) FROM calendar_sync_items i WHERE i.mapping_id=m.id) AS items
-       FROM calendar_sync_mappings m JOIN pages p ON p.id=m.page_id
-       WHERE m.user_id=? AND p.deleted_at IS NULL ${pageId ? "AND m.page_id=?" : ""} ORDER BY m.created_at`,
-      ...(pageId ? [user.id, pageId] : [user.id]),
-    )).map((m) => ({
+    mappings: rows.map((m) => ({
       id: m.id,
       connectionId: m.connection_id,
       pageId: m.page_id,
       pageTitle: m.title,
+      pageDeleted: !!m.deleted_at,
       viewId: m.view_id,
+      ...viewOf(m.page_id, m.view_id),
       calendarId: m.calendar_id,
       calendarName: m.calendar_name,
       lastSyncAt: m.last_sync_at,
       lastError: m.last_error,
+      // Failed runs back off (20 minutes, 40 … a day): when the next one is.
+      failures: m.failures,
+      nextAt: m.next_at,
       events: m.items,
+      // Records of the view the last run left out, by reason (#965).
+      unsynced: unsyncedIn(m.sync_token),
     })),
   };
 }
@@ -1246,6 +1342,8 @@ export type SyncResult = {
   removed: number;
   conflicts: number;
   skipped: number;
+  // Records of the view left out, by reason (#965).
+  unsynced: Partial<Record<UnsyncedReason, number>>;
 };
 
 async function identityOf(userId: string): Promise<Identity | null> {
@@ -1297,16 +1395,53 @@ const editable = (ctx: Context, row: LiveRow) => ctx.canWrite && (row.role === "
 // What the calendar shows of a record. With the view's event text (#844)
 // title and description carry the chosen properties, so a changed property
 // changes the hash and the event goes out again.
+// Why a record of the view stays out of the calendar (#965): shown in the
+// sync status, never skipped silently. A record without any date is simply
+// not an event.
+export type UnsyncedReason = "no-start" | "invalid-date";
+// The dates a record goes to the calendar with (#965), more forgiving than
+// the calendar view's range: start and end of which only one has a time are
+// an all-day event over their days, an end before the start is left out (a
+// timed event then lasts an hour, an all-day one its first day), and an
+// end property the view cannot use is ignored.
+export function syncRange(
+  row: Pick<Row, "cells">,
+  fields: Field[],
+  view: View,
+  zone: string,
+): { timed: boolean; start: string; end: string } | { unsynced: UnsyncedReason } | null {
+  const { start, end, invalidEnd } = scheduleFields(fields, view);
+  if (!start) return null;
+  const a = row.cells[start.id],
+    b = invalidEnd || !end ? undefined : row.cells[end.id];
+  if (!a) return b ? { unsynced: "no-start" } : null;
+  if (!validDateValue(a) || (b && !validDateValue(b))) return { unsynced: "invalid-date" };
+  try {
+    const day = (value: unknown) => (isTimed(value) ? instantOf(value as string, zone).toZonedDateTimeISO(zone).toPlainDate().toString() : String(value).slice(0, 10));
+    if (isTimed(a) && (!b || isTimed(b))) {
+      const first = instantOf(a as string, zone);
+      const last = b ? instantOf(b as string, zone) : null;
+      const until = last && Temporal.Instant.compare(first, last) < 0 ? last : first.add({ hours: 1 });
+      return { timed: true, start: minute(first), end: minute(until) };
+    }
+    // Both without a time, or only one of them with one: all-day.
+    const from = day(a),
+      to = b ? day(b) : from;
+    return { timed: false, start: from, end: to < from ? from : to };
+  } catch {
+    return { unsynced: "invalid-date" };
+  }
+}
 export function localContent(row: Row, fields: Field[], view: View, zone: string, decor: EventDecor | null = null): EventContent | null {
-  const range = calendarRange(row, fields, view, zone);
-  if (!range) return null;
+  const range = syncRange(row, fields, view, zone);
+  if (!range || "unsynced" in range) return null;
   const title = cellText(row.cells[fields[0]?.id || ""]).slice(0, 500),
     text = documentText(row.content);
   return {
     title: decor ? decor.title(row, title) : title,
     allDay: !range.timed,
-    start: range.timed ? minute(Temporal.Instant.from(range.start)) : range.start,
-    end: range.timed ? minute(Temporal.Instant.from(range.end)) : range.end,
+    start: range.start,
+    end: range.end,
     description: decor ? decor.syncDescription(row, text) : text,
   };
 }
@@ -1319,12 +1454,29 @@ const textOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.dec
 function patchOf(ctx: Context, event: EventContent, row?: Row) {
   const { start, end } = scheduleFields(ctx.fields, ctx.view);
   const patch: Record<string, unknown> = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
-  patch[start!.id] = event.start;
+  // A record of which only start or end has a time went out all-day (#965):
+  // moved in the calendar, that one keeps its time of day on the new date.
+  const mixed = !!(row && end && event.allDay && row.cells[start!.id] && row.cells[end.id] && isTimed(row.cells[start!.id]) !== isTimed(row.cells[end.id]));
+  const onDay = (value: unknown, date: string) => {
+    if (!mixed || !isTimed(value)) return date;
+    try {
+      const day = Temporal.PlainDate.from(date);
+      return minute(instantOf(value as string, ctx.zone).toZonedDateTimeISO(ctx.zone).with({ year: day.year, month: day.month, day: day.day }).toInstant());
+    } catch {
+      return date;
+    }
+  };
+  patch[start!.id] = onDay(row?.cells[start!.id], event.start);
   // A one-day event: the end is the start (Start = Deadline, #881). Only a
   // record that had no end keeps it empty – the same one day.
-  if (end) patch[end.id] = event.allDay && event.end === event.start && row && !row.cells[end.id] ? "" : event.end;
+  if (end) patch[end.id] = event.allDay && event.end === event.start && row && !row.cells[end.id] ? "" : onDay(row?.cells[end.id], event.end);
   return patch;
 }
+// Why a record of the view is not in the calendar, if it has a date at all.
+const unsyncedOf = (ctx: Context, row: Row) => {
+  const range = syncRange(row, ctx.fields, ctx.view, ctx.zone);
+  return range && "unsynced" in range ? range.unsynced : null;
+};
 const stamp = (sqlTime: string) => Date.parse(`${sqlTime.replace(" ", "T")}${/Z|[+-]\d\d:\d\d$/.test(sqlTime) ? "" : "Z"}`) || 0;
 async function saveItem(ctx: Context, rowId: string, eventId: string, hashValue: string, attendees?: Attendee[], etag?: string) {
   await run(
@@ -1476,10 +1628,13 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
     }
     const local = contentOf(ctx, row);
     if (!local) {
+      // A date the calendar cannot take: counted for the status (#965).
+      const reason = inView.has(row.id) ? unsyncedOf(ctx, row) : null;
+      if (reason) result.unsynced[reason] = (result.unsynced[reason] || 0) + 1;
       // The date was removed: the event goes.
       if (item) {
         budget--;
-        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) {
+        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, item.hash)))) {
           refused.add(row.id);
           continue;
         }
@@ -1520,7 +1675,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       continue;
     }
     budget--;
-    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) {
+    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, item.hash)))) {
       refused.add(item.row_id);
       continue;
     }
@@ -1544,7 +1699,7 @@ async function meanwhile(result: SyncResult, write: () => Promise<void>) {
 
 // The stored token with the time of the last full listing, and the records
 // whose write the calendar refused in the last run.
-type StoredToken = { token: string; since: number; refused?: string[] };
+type StoredToken = { token: string; since: number; refused?: string[]; unsynced?: SyncResult["unsynced"] };
 function readToken(raw: string | null) {
   try {
     const parsed = JSON.parse(raw || "") as Partial<StoredToken>;
@@ -1562,7 +1717,7 @@ const REFUSED = "Der Kalenderserver lehnt Änderungen an Terminen wiederholt ab,
 export async function syncCalendarMapping(mappingId: string): Promise<SyncResult> {
   const mapping = await one<MappingRow>("SELECT * FROM calendar_sync_mappings WHERE id=?", mappingId);
   if (!mapping) throw new HttpError(404, "Kalenderzuordnung nicht gefunden.");
-  const result: SyncResult = { pulled: 0, created: 0, updated: 0, deleted: 0, pushed: 0, removed: 0, conflicts: 0, skipped: 0 };
+  const result: SyncResult = { pulled: 0, created: 0, updated: 0, deleted: 0, pushed: 0, removed: 0, conflicts: 0, skipped: 0, unsynced: {} };
   try {
     const ctx = await contextOf(mapping);
     const stored = readToken(mapping.sync_token);
@@ -1596,7 +1751,12 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
     if (stuck) console.error(`Calendar sync: the calendar keeps refusing writes (mapping ${mapping.id})`);
     await run(
       "UPDATE calendar_sync_mappings SET sync_token=?,last_sync_at=?,last_error=?,failures=0,next_at=? WHERE id=?",
-      JSON.stringify({ token: changes.token, since, ...(refused.size ? { refused: [...refused].slice(0, 200) } : {}) }),
+      JSON.stringify({
+        token: changes.token,
+        since,
+        ...(refused.size ? { refused: [...refused].slice(0, 200) } : {}),
+        ...(Object.keys(result.unsynced).length ? { unsynced: result.unsynced } : {}),
+      }),
       Date.now(),
       stuck ? REFUSED : null,
       Date.now() + SYNC_INTERVAL_MS,

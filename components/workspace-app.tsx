@@ -64,7 +64,7 @@ import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN, readOverlayWidth, writeOverlayWidth } from "@/lib/edge-swipe";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { activeKeymap, matchAction, shortcutLetter, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
+import { activeKeymap, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
 import { openPageReview } from "./page-review";
 import { TagView } from "./tag-view";
 import { CollectionView } from "./collection-view";
@@ -132,7 +132,7 @@ import SavedTemplates from "./saved-templates";
 import { TemplateDraftBar, type TemplateDraftInfo } from "./template-draft-bar";
 import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
 import { useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Toaster, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
+import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
 import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
 import { useSidebarFolds } from "./sidebar-folds-state";
@@ -601,6 +601,10 @@ const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
   (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+// Menus and lists take letters for themselves (type to find an entry):
+// bare keys there are no shortcut either (the "G" of "G, then T", #967).
+const inKeyWidget = (el: EventTarget | null) =>
+  el instanceof Element && !!el.closest('[role="menu"],[role="menubar"],[role="listbox"],[role="combobox"],[role="grid"]');
 type Screen =
   | "home"
   | "page"
@@ -652,6 +656,8 @@ export default function WorkspaceApp({
   const toggleReadingRef = useRef(() => {});
   // What a global shortcut does (set each render, see runShortcut).
   const shortcutRef = useRef((_action: ShortcutAction) => {});
+  // The hint toast of a pending key sequence ("G …", #967).
+  const sequenceHint = useRef<number | null>(null);
   const printOpenPageRef = useRef(() => {});
   const printOpenPage = () => printOpenPageRef.current();
   const t = useT();
@@ -2544,7 +2550,20 @@ export default function WorkspaceApp({
         if (!document.querySelector(".print-dialog")) printOpenPageRef.current();
         return;
       }
-      const action = matchAction(e, isTyping(e.target));
+      const { action, waiting } = matchKey(e, isTyping(e.target) || inKeyWidget(e.target));
+      // The first key of a sequence ("G", then T, #967): a small hint while
+      // the second is awaited – unless an undo offer is showing.
+      if (waiting) {
+        if (currentToast()?.tone !== "undo") {
+          const shown = showToast({ text: `${waiting} …`, duration: SEQUENCE_TIMEOUT_MS });
+          sequenceHint.current = shown;
+        }
+        return;
+      }
+      if (sequenceHint.current !== null) {
+        dismissToast(sequenceHint.current);
+        sequenceHint.current = null;
+      }
       if (!action) return;
       // A whiteboard has its own search for ⌘F (it marks the event handled).
       if (action === "find" && e.defaultPrevented) return;
@@ -2849,6 +2868,16 @@ export default function WorkspaceApp({
         break;
       case "study":
         if (featureShown("flashcards") && placeShown("study")) go("study");
+        break;
+      // G, then T / H / I (#967).
+      case "goTasks":
+        if (placeShown("tasks")) go("tasks");
+        break;
+      case "goHome":
+        go("home");
+        break;
+      case "goInbox":
+        go("inbox");
         break;
     }
   };

@@ -555,6 +555,19 @@
   font-size: var(--text-xs);
   color: var(--muted);
 }
+/* "Olga schreibt …" (components/chat/typing.tsx): a line that keeps its
+   place, so the composer does not jump when it comes and goes. */
+.chat-typing {
+  margin: 0;
+  padding: 0 20px;
+  min-height: 1.4em;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .chat-readonly {
   padding: 12px 20px;
   border-top: 1px solid var(--border);
@@ -589,27 +602,166 @@
 .chat-check small {
   display: block;
 }
-.chat-people {
-  border: 0;
-  padding: 0;
-  margin: 8px 0;
+/* The people picker (chat-dialogs.tsx PeoplePicker): chips and search in
+   one bordered field with the usual focus ring, a hint, then the members
+   as a scrollable list. */
+.chat-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
-.chat-people legend {
+.chat-picker-label {
   font-weight: 600;
-  margin-bottom: 6px;
 }
-.chat-people-list {
-  list-style: none;
+.chat-picker-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: text;
+}
+.chat-picker-field:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.chat-picker-field input {
+  flex: 1 1 8em;
+  min-width: 8em;
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.chat-picker-field input:focus {
+  box-shadow: none;
+}
+.chat-picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 2px 0 3px;
+  border-radius: 14px;
+  background: var(--hover);
+  font-size: var(--text-sm);
+}
+.chat-picker-chip .avatar.small {
+  width: 22px;
+  height: 22px;
+}
+.chat-picker-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-picker-chip-remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
   padding: 0;
-  margin: 6px 0 0;
-  max-height: 240px;
-  overflow: auto;
+  border-radius: 50%;
+  color: var(--secondary);
 }
-.chat-people-list label {
+@media (hover: hover) {
+  .chat-picker-chip-remove:hover {
+    background: var(--border);
+    color: var(--text);
+  }
+}
+.chat-picker-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.chat-picker-hint:empty {
+  display: none;
+}
+.chat-picker-hint.full {
+  color: var(--text);
+}
+.chat-picker-list {
+  display: grid;
+  gap: 1px;
+  max-height: min(320px, 42dvh);
+  margin: 0 -6px;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.chat-picker-list[hidden] {
+  display: none;
+}
+.chat-picker-option {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 2px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.chat-picker-option.active {
+  background: var(--hover);
+}
+.chat-picker-option[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.chat-picker-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.chat-picker-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.chat-picker-name > span:first-child,
+.chat-picker-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-picker-sub {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.chat-picker-check {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  color: var(--blue);
+}
+.chat-picker-empty {
+  margin: 0;
+  padding: 14px 0 6px;
+  color: var(--muted);
+  text-align: center;
+}
+.chat-picker-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+/* Waiting for input: a quiet button, not a pale, see-through primary. */
+.chat-dialog .button.primary:disabled {
+  opacity: 1;
+  background: var(--hover);
+  border-color: var(--border);
+  color: var(--muted);
 }
 .chat-settings-members ul {
   list-style: none;
@@ -742,7 +894,6 @@
   font-size: var(--text-xs);
   line-height: 1;
 }
-.chat-people-list .chat-presence,
 .chat-overview-row .chat-presence {
   margin-inline-start: auto;
 }
