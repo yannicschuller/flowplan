@@ -4,7 +4,7 @@
 // components/whiteboard/whiteboard.tsx calls useFacilitation() and places
 // what it returns: entries for the meeting tools, a layer in the drawing,
 // banners and panels, buttons for the selection and the timer.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import * as Y from "yjs";
 import { Cards, EyeSlash, Eye, MagnetStraight, SpeakerHigh, SpeakerSlash, X, ArrowUUpLeft, Crosshair } from "@phosphor-icons/react";
 import { api } from "../ui";
@@ -57,6 +57,10 @@ export type FacilitationAction = {
   run: () => void;
   active?: boolean;
 };
+// The setup panels of the moderation tools (top right on large screens,
+// above the bar on phones): one at a time – whiteboard.tsx holds which one
+// is open, so a tool chosen in the moderation menu replaces the panel shown.
+export type ToolPanel = "vote" | "timer" | "private" | "estimate";
 export type FacilitationOptions = {
   pageId: string;
   doc: Y.Doc;
@@ -83,6 +87,9 @@ export type FacilitationOptions = {
   // Planning poker steps aside while another right-docked panel is open
   // (#722, lib/whiteboard-dock.ts); the estimation goes on.
   pokerHidden?: boolean;
+  // The open setup panel (see ToolPanel).
+  panel: ToolPanel | null;
+  setPanel: Dispatch<SetStateAction<ToolPanel | null>>;
 };
 
 export function useFacilitation(o: FacilitationOptions) {
@@ -90,7 +97,7 @@ export function useFacilitation(o: FacilitationOptions) {
   const { pageId, doc, itemsMap, editable } = o;
   const url = `/api/whiteboards/${pageId}/facilitation`;
   const [state, setState] = useState<FacilitationState | null>(null);
-  const [panel, setPanel] = useState<"private" | "estimate" | null>(null);
+  const { panel, setPanel } = o;
   const [said, setSaid] = useState("");
   const [notice, setNotice] = useState<{ id: string; text: string; back?: Rect } | null>(null);
   const opts = useRef(o);
@@ -303,7 +310,7 @@ export function useFacilitation(o: FacilitationOptions) {
   const reveal = () => {
     if (!session) return;
     void post<{ count: number }>({ action: "private.reveal", session: session.id }).then((r) => {
-      if (r) setPanel(null);
+      if (r) setPanel((p) => (p === "private" ? null : p));
     });
   };
 
@@ -330,7 +337,7 @@ export function useFacilitation(o: FacilitationOptions) {
   const startEstimation = () => {
     const deck = deckOf(deckKind, customDeck);
     if (deck.values.length < 2) return o.onError(t("Der Kartensatz braucht mindestens zwei Werte.", "The deck needs at least two values."));
-    void post({ action: "estimate.start", items: targets.map((i) => i.id), deck }).then((r) => r && setPanel(null));
+    void post({ action: "estimate.start", items: targets.map((i) => i.id), deck }).then((r) => r && setPanel((p) => (p === "estimate" ? null : p)));
   };
   const vote = (value: string) =>
     estimation && void post({ action: "estimate.vote", round: estimation.round, value: estimation.mine === value ? null : value });
@@ -443,53 +450,58 @@ export function useFacilitation(o: FacilitationOptions) {
     ["tshirt", t("T-Shirt-Größen (XS–XL)", "T-shirt sizes (XS–XL)")],
     ["custom", t("Eigene Werte", "Custom values")],
   ];
-  const overlay = (
+  const spoken = (
+    <div className="sr-only" aria-live="polite" aria-atomic="true">
+      {said}
+    </div>
+  );
+  // Running tools' banners: whiteboard.tsx stacks them with the timer and
+  // "Folge mir" in one column at the top (.wb-running).
+  const banners = (
     <>
-      <div className="sr-only" aria-live="polite" aria-atomic="true">
-        {said}
-      </div>
-      {(session || notice) && (
-        <div className="wb-fac-stack" onPointerDown={(e) => e.stopPropagation()}>
-          {session && (
-            <div className="wb-private-banner" role="status">
-              <EyeSlash size={16} weight="bold" aria-hidden="true" />
-              <span>
-                <strong>{t("Privater Modus", "Private mode")}</strong>
-                {frameItem ? ` · ${t("im Rahmen", "in frame")} „${frameItem.text || t("Rahmen", "Frame")}“` : ""}
-              </span>
-              <span className="wb-private-count">
-                {session.others > 0
-                  ? t(`${session.others} verdeckte Beiträge von anderen`, `${session.others} hidden contributions from others`)
-                  : t("Neue Zettel siehst nur du", "Only you see your new notes")}
-              </span>
-              {editable && (
-                <button type="button" onClick={reveal}>
-                  <Eye size={14} aria-hidden="true" /> {t("Aufdecken", "Reveal")}
-                </button>
-              )}
-            </div>
-          )}
-          {notice && (
-            <div className="wb-fac-notice" role="status">
-              <span>{notice.text}</span>
-              {notice.back && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    jumpTo(notice.back!);
-                    setNotice(null);
-                  }}
-                >
-                  <ArrowUUpLeft size={14} aria-hidden="true" /> {t("Zurück", "Back")}
-                </button>
-              )}
-              <button type="button" aria-label={t("Hinweis schließen", "Close notice")} onClick={() => setNotice(null)}>
-                <X size={12} />
-              </button>
-            </div>
+      {session && (
+        <div className="wb-private-banner" role="status">
+          <EyeSlash size={16} weight="bold" aria-hidden="true" />
+          <span>
+            <strong>{t("Privater Modus", "Private mode")}</strong>
+            {frameItem ? ` · ${t("im Rahmen", "in frame")} „${frameItem.text || t("Rahmen", "Frame")}“` : ""}
+          </span>
+          <span className="wb-private-count">
+            {session.others > 0
+              ? t(`${session.others} verdeckte Beiträge von anderen`, `${session.others} hidden contributions from others`)
+              : t("Neue Zettel siehst nur du", "Only you see your new notes")}
+          </span>
+          {editable && (
+            <button type="button" onClick={reveal}>
+              <Eye size={14} aria-hidden="true" /> {t("Aufdecken", "Reveal")}
+            </button>
           )}
         </div>
       )}
+      {notice && (
+        <div className="wb-fac-notice" role="status">
+          <span>{notice.text}</span>
+          {notice.back && (
+            <button
+              type="button"
+              onClick={() => {
+                jumpTo(notice.back!);
+                setNotice(null);
+              }}
+            >
+              <ArrowUUpLeft size={14} aria-hidden="true" /> {t("Zurück", "Back")}
+            </button>
+          )}
+          <button type="button" aria-label={t("Hinweis schließen", "Close notice")} onClick={() => setNotice(null)}>
+            <X size={12} />
+          </button>
+        </div>
+      )}
+    </>
+  );
+  const panels = (
+    <>
+      {spoken}
       {panel === "private" && editable && (
         <div className="wb-panel" role="dialog" aria-label={t("Privater Modus", "Private mode")} onPointerDown={(e) => e.stopPropagation()}>
           <strong>{t("Privater Modus", "Private mode")}</strong>
@@ -507,7 +519,7 @@ export function useFacilitation(o: FacilitationOptions) {
               onSubmit={(e) => {
                 e.preventDefault();
                 const frame = (e.currentTarget.elements.namedItem("area") as HTMLSelectElement).value;
-                void post({ action: "private.start", frame: frame || null }).then((r) => r && setPanel(null));
+                void post({ action: "private.start", frame: frame || null }).then((r) => r && setPanel((p) => (p === "private" ? null : p)));
               }}
             >
               <p>{t("Alle sehen nur ihre eigenen neuen Zettel. Die der anderen bleiben verdeckt, bis jemand aufdeckt.", "Everyone sees only their own new notes. Those of the others stay hidden until someone reveals them.")}</p>
@@ -715,7 +727,7 @@ export function useFacilitation(o: FacilitationOptions) {
           title: t("Privater Modus: alle sammeln verdeckt, dann gemeinsam aufdecken", "Private mode: everyone collects hidden, then reveal together"),
           icon: <EyeSlash size={18} />,
           active: !!session || panel === "private",
-          run: () => setPanel((p) => (p === "private" ? null : "private")),
+          run: () => setPanel("private"),
         },
         {
           key: "estimate",
@@ -723,7 +735,7 @@ export function useFacilitation(o: FacilitationOptions) {
           title: t("Schätzen (Planning Poker) für ausgewählte Zettel, Karten oder einen Rahmen", "Estimate (planning poker) for selected notes, cards or a frame"),
           icon: <Cards size={18} />,
           active: !!estimation || panel === "estimate",
-          run: () => setPanel((p) => (p === "estimate" ? null : "estimate")),
+          run: () => setPanel("estimate"),
         },
         {
           key: "gather",
@@ -800,5 +812,5 @@ export function useFacilitation(o: FacilitationOptions) {
       )}
     </span>
   ) : null;
-  return { actions, world, overlay, selectionTools, timerSettings, timerControls, estimating: !!estimation };
+  return { actions, world, overlay: panels, banners, selectionTools, timerSettings, timerControls, estimating: !!estimation };
 }

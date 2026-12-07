@@ -179,3 +179,48 @@ test("phone: the private mode banner and the estimation panel fit the screen", a
   if (shots) await page.screenshot({ path: `${shots}/phone.png` });
   await post({ action: "page.delete", pageId: board.id });
 });
+
+test("moderation: one setup panel at a time, panels fit, running tools in one column", async ({ page }) => {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const post = (data: Record<string, unknown>) => page.request.post("/api/command", { headers: { origin }, data }).then((r) => r.json());
+  await post({ action: "profile.onboarded" });
+  const board = await post({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Panels ${Date.now()}`, kind: "whiteboard" });
+  await page.goto(`/#page=${board.id}`);
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  const panels = wb.locator(".wb-panel");
+  // The vote panel fits: no sideways scrolling, the long checkbox label wraps.
+  await boardModeration(wb, "Abstimmung");
+  const vote = wb.getByRole("dialog", { name: "Abstimmung" });
+  await expect(vote.getByRole("button", { name: "Abstimmung starten" })).toBeVisible();
+  expect(await vote.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  const inside = await vote.evaluate((el) => {
+    const outer = el.getBoundingClientRect();
+    return [...el.querySelectorAll("label, .fp-select, button")].every((c) => c.getBoundingClientRect().right <= outer.right + 0.5);
+  });
+  expect(inside).toBe(true);
+  // Another tool replaces the panel instead of opening a second one on top.
+  await boardModeration(wb, "Privater Modus");
+  await expect(panels).toHaveCount(1);
+  await expect(wb.getByRole("dialog", { name: "Privater Modus" })).toBeVisible();
+  // The moderation menu closes the open panel.
+  await wb.getByRole("button", { name: "Moderation", exact: true }).click();
+  await expect(wb.getByRole("dialog", { name: "Moderation" })).toBeVisible();
+  await expect(panels).toHaveCount(0);
+  await wb.getByRole("dialog", { name: "Moderation" }).getByRole("button", { name: "Privater Modus", exact: true }).click();
+  await wb.getByRole("dialog", { name: "Privater Modus" }).getByRole("button", { name: "Privaten Modus starten" }).click();
+  await expect(wb.locator(".wb-private-banner")).toBeVisible();
+  // Timer, "Folge mir" and private mode run together: one below the other.
+  await boardModeration(wb, "Timer");
+  await wb.getByRole("dialog", { name: "Timer einstellen" }).getByRole("button", { name: "5 Min" }).click();
+  await boardModeration(wb, "Folge mir");
+  const running = [wb.locator(".wb-presenting"), wb.locator(".wb-timer"), wb.locator(".wb-private-banner")];
+  for (const el of running) await expect(el).toBeVisible();
+  const boxes = await Promise.all(running.map(async (el) => (await el.boundingBox())!));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 0.5);
+  const width = page.viewportSize()!.width;
+  for (const box of boxes) expect(box.x + box.width).toBeLessThanOrEqual(width + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  if (shots) await page.screenshot({ path: `${shots}/moderation-running.png` });
+  await post({ action: "page.delete", pageId: board.id });
+});
