@@ -36,7 +36,7 @@ Check the job log for "Successfully submitted the app for review!". Precheck pro
 Version, what's new (the release notes in German), run results, and what Yannic does by hand:
 - Android: nothing – the APK on flowplan.org/download follows the GitHub release automatically.
 - App Store Connect: nothing, unless Apple asks questions in review.
-- Issues waiting for this app version (`status: needs reporter info`): tell the reporters which version/track has the fix, in English, with the footer.
+- Issues waiting for this app version (`status: awaiting release` or `status: needs reporter info`): tell the reporters which version/track has the fix, in English, with the footer; `awaiting release` ones → `status: done` and close (completed) unless a device test by the reporter is still needed (then `status: needs reporter info`).
 
 ## Rules
 

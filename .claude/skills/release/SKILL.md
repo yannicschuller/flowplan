@@ -28,6 +28,7 @@ Watch it with **Monitor** until it finishes. Red → read the job log, root-caus
 2. `git pull --ff-only origin main` locally (the release commit), then force-push the session branch to it.
 3. **Docs version markers:** the docs site turns "New in X.Y.Z · in the :beta image" into "Since X.Y.Z" by itself once the release exists (it reads the latest release tag at build time) – redeploy the docs (`deploy.yml` in flowplan-docs, or push any docs commit) so the badges update right away, and check one marked page.
 4. Issues that are `status: done` and whose last comment said "will be in the next release": optional one-line note "Released in vX.Y.Z" only if Yannic asks for it – don't spam.
+5. Issues labelled `status: awaiting release` in `flowplan` that this release brings: a one-line English note "Released in vX.Y.Z." (with the footer), labels → `status: done`, close (completed).
 
 ## 4. Report (German, short)
 
