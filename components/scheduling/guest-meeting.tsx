@@ -8,6 +8,8 @@
 // agreeing – or not at all, then joins again later with the button.
 // Nothing is kept in the browser: no cookie, no storage; the guest's key
 // lives in this tab's memory only.
+// The guest link of a running call (#974) opens here as well: no time, the
+// call runs already, and the link ends with it.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { useT } from "../i18n";
@@ -19,14 +21,15 @@ import "@/app/scheduling.css";
 
 const CallScreen = dynamic(() => import("../calls/call-panel").then((m) => ({ default: m.CallScreen })), { ssr: false });
 
-type Landing = { title: string; start: number | null; duration: number; timeZone: string; running: boolean; call: boolean; share: string | null };
+type Landing = { kind?: "meeting" | "call"; title: string; start: number | null; duration: number; timeZone: string; running: boolean; call: boolean; share: string | null };
 type Me = { guest: string; key: string; name: string };
-type State = "waiting" | "admitted" | "refused" | "incall";
+// "ended": the link no longer counts – the call ended, the link was withdrawn.
+type State = "waiting" | "admitted" | "refused" | "incall" | "ended";
 
 async function ask<T>(url: string, body?: unknown): Promise<T> {
   const r = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
   const data = (await r.json().catch(() => ({}))) as T & { error?: string };
-  if (!r.ok) throw new Error(data.error || `HTTP ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(data.error || `HTTP ${r.status}`), { status: r.status });
   return data;
 }
 
@@ -62,7 +65,7 @@ export function GuestMeeting({ token }: { token: string }) {
       setState(s.state);
       setCallRuns(s.call);
     } catch (e) {
-      setState("refused");
+      setState((e as { status?: number }).status === 404 ? "ended" : "refused");
       setError((e as Error).message);
     }
   }, [me, token]);
@@ -117,9 +120,9 @@ export function GuestMeeting({ token }: { token: string }) {
     );
   return (
     <main className="meet-public">
-      <div className="meet-guest" data-share={landing.share && state && state !== "waiting" && state !== "refused" ? "true" : "false"}>
+      <div className="meet-guest" data-share={landing.share && state && state !== "waiting" && state !== "refused" && state !== "ended" ? "true" : "false"}>
         <section className="meet-card" aria-labelledby="meet-title">
-          <h1 id="meet-title">{landing.title}</h1>
+          <h1 id="meet-title">{landing.title || (landing.kind === "call" ? t("Anruf", "Call") : t("Meeting", "Meeting"))}</h1>
           {landing.start !== null && <p className="muted">{formatWhen(landing.start, landing.duration, landing.timeZone, LOCALE_TAG)} · {landing.timeZone}</p>}
           {!me && (
             <form
@@ -151,7 +154,7 @@ export function GuestMeeting({ token }: { token: string }) {
           <div id={SIDE_DOCK_ROOT} className="meet-dock" />
           {active && <CallScreen self={{ id: me?.guest ?? "", name: me?.name ?? "" }} />}
         </section>
-        {landing.share && me && state && state !== "waiting" && state !== "refused" && (
+        {landing.share && me && state && state !== "waiting" && state !== "refused" && state !== "ended" && (
           <iframe className="meet-share-frame" src={`/share/${encodeURIComponent(landing.share)}`} title={t("Geteilte Seite", "Shared page")} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />
         )}
       </div>

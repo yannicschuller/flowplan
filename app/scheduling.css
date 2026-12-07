@@ -1,57 +1,191 @@
 /* Scheduled meetings (#953): the meetings screen, the dialog to plan one,
    the invitation page and the guest page. No inline styles (strict CSP). */
+
+/* The meetings page: a header like the inbox's (title, a line below,
+   the primary action on the right edge); without meetings one empty state;
+   the list by day – and, with a meeting open, the list and the meeting side
+   by side (on a phone the meeting on its own, with a way back). */
 .meetings-screen {
-  display: grid;
-  grid-template-columns: minmax(220px, 320px) 1fr;
-  gap: 24px;
-  padding: 24px;
-  max-width: 1200px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 48px 80px;
 }
-@media (max-width: 760px) {
-  .meetings-screen {
-    grid-template-columns: 1fr;
-    padding: 16px;
-  }
+.meetings-screen[data-selected="false"] {
+  max-width: 860px;
+}
+.meetings-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+.meetings-header h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.2;
+}
+.meetings-header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.meetings-empty {
+  max-width: 520px;
+  margin: 24px auto 0;
+  padding: 48px 20px;
+}
+.meetings-empty h3 {
+  font-size: 18px;
+}
+.meetings-empty p {
+  line-height: 1.5;
+}
+.meetings-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.meetings-empty .meetings-empty-hint {
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.meetings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.meetings-body[data-split="true"] {
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
 }
 .meetings-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 20px;
+  min-width: 0;
 }
-.meetings-list h2,
-.meeting-detail h2 {
-  font-size: 1.1rem;
-  margin: 0 0 8px;
+.meetings-day h2 {
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--text-md);
+  font-weight: 600;
 }
-.meetings-day {
-  font-size: 0.8rem;
-  color: var(--muted);
-  margin: 12px 0 2px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.meetings-day ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .meetings-item {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
-  padding: 8px 10px;
+  align-items: center;
+  gap: 8px;
   border-radius: 8px;
-  border: 1px solid transparent;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
 }
 .meetings-item:hover,
-.meetings-item.selected {
+.meetings-item[data-selected="true"] {
   background: var(--hover);
 }
-.meetings-item.selected {
-  border-color: var(--focus-border);
+.meetings-item[data-selected="true"] {
+  box-shadow: inset 3px 0 0 var(--blue);
 }
-.meetings-item small {
+.meetings-item-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.meetings-item-time {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 72px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.meetings-item-time small,
+.meetings-item-text small {
   color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.meetings-item-time svg {
+  color: var(--muted);
+}
+.meetings-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.meetings-item-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meetings-item[data-live="true"] .meetings-item-time span {
+  color: var(--ok);
+}
+.meetings-item-join {
+  flex: none;
+  margin-right: 8px;
+}
+/* In the split the list is narrow: the join button stays in the meeting. */
+.meetings-body[data-split="true"] .meetings-item-join {
+  display: none;
+}
+.meetings-back {
+  display: none;
+  align-self: flex-start;
+  color: var(--text);
+  text-decoration: none;
+}
+@media (max-width: 760px) {
+  .meetings-screen {
+    padding: 20px 16px 64px;
+  }
+  .meetings-header h1 {
+    font-size: 24px;
+  }
+  /* A meeting open: on its own, the header and list hidden. */
+  .meetings-screen[data-selected="true"] .meetings-header,
+  .meetings-body[data-split="true"] .meetings-list {
+    display: none;
+  }
+  .meetings-body[data-split="true"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .meetings-back {
+    display: inline-flex;
+  }
+  .meetings-empty {
+    padding: 32px 4px;
+  }
+}
+.meeting-detail h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
 }
 .meeting-detail {
   display: flex;

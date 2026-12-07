@@ -45,6 +45,7 @@ import { devicePeers, type CallSession, type Notice, type PointerShown, type Ses
 import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
 import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionList, RecordingNotice } from "./call-extras";
 import type { RemoteMedia } from "./transport";
+import { CallGuestLinkTool, CallWaitingGuests } from "./call-guests";
 import "@/app/calls.css";
 import dynamic from "next/dynamic";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -182,6 +183,7 @@ function CallPanel({ session, view, self, pageId }: { session: CallSession | nul
             <Stage view={view} session={session} />
             <Tiles view={view} self={self} session={session} />
             <Hands view={view} session={session} />
+            <CallWaitingGuests view={view} />
             <QuestionList view={view} session={session} />
             <div className="call-controls-area">
               <CallNotice notice={notice ?? null} />
@@ -202,6 +204,7 @@ function CallPanel({ session, view, self, pageId }: { session: CallSession | nul
               />
             </div>
             {reactions && <ReactionPicker session={session} onDone={() => setReactions(false)} />}
+            {tools && <CallGuestLinkTool view={view} />}
             {tools && <CallTools view={view} session={session} admin={!!self.admin} />}
             {settings && <Settings view={view} session={session} />}
             {chatOpen && <CallChat view={view} session={session} />}

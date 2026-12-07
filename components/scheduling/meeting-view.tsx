@@ -8,7 +8,7 @@
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { CalendarCheck, Copy, FileText, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { CalendarCheck, CaretLeft, Copy, FileText, Hourglass, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { api, reportError } from "../ui";
 import { showToast } from "../toast";
@@ -32,15 +32,29 @@ export type MeetingScreenProps = {
 };
 
 const WEEKS = 4;
+const DAY_MS = 86_400_000;
 
+// "Heute", "Morgen" or the weekday and date of a start.
+function dayLabel(t: ReturnType<typeof useT>, ms: number, now: number) {
+  const startOf = (x: number) => new Date(x).setHours(0, 0, 0, 0);
+  const days = Math.round((startOf(ms) - startOf(now)) / DAY_MS);
+  if (days === 0) return t("Heute", "Today");
+  if (days === 1) return t("Morgen", "Tomorrow");
+  return formatDay(ms, LOCALE_TAG);
+}
+
+// The page: a header with the title and "Meeting planen"; without any
+// meeting one explaining empty state; otherwise the list grouped by day –
+// and beside it (on a phone: instead of it) the meeting opened.
 export default function MeetingScreen({ ctx, selected, databases, navigate, openPage }: MeetingScreenProps) {
   const t = useT();
+  const hidden = useHiddenModules();
   const [items, setItems] = useState<MeetingListItem[] | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<"time" | "poll" | null>(null);
   const load = useCallback(async () => {
     try {
-      const from = Date.now() - 86_400_000;
-      const q = new URLSearchParams({ workspace: ctx.workspaceId, from: String(from), to: String(from + WEEKS * 7 * 86_400_000) });
+      const from = Date.now() - DAY_MS;
+      const q = new URLSearchParams({ workspace: ctx.workspaceId, from: String(from), to: String(from + WEEKS * 7 * DAY_MS) });
       setItems((await api<{ meetings: MeetingListItem[] }>(`/api/scheduling/meetings?${q}`)).meetings);
     } catch (e) {
       reportError(e);
@@ -50,62 +64,136 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   useEffect(() => {
     void load();
   }, [load]);
+  const now = Date.now();
   const polls = (items ?? []).filter((i) => i.status === "poll");
-  const upcoming = (items ?? []).filter((i) => i.status === "scheduled" && i.end > Date.now());
-  let lastDay = "";
-  return (
-    <div className="meetings-screen">
-      <nav className="meetings-list" aria-label={t("Meetings", "Meetings")}>
-        <div className="meeting-head">
-          <h2>{t("Meetings", "Meetings")}</h2>
-          <button type="button" className="button compact primary" onClick={() => setCreating(true)}>
-            <Plus size={14} /> {t("Planen", "Plan")}
+  const upcoming = (items ?? []).filter((i) => i.status === "scheduled" && i.end > now);
+  const any = polls.length + upcoming.length > 0;
+  const callsShown = moduleShownIn(hidden, "calls");
+  const days: { label: string; items: MeetingListItem[] }[] = [];
+  for (const i of upcoming) {
+    const label = dayLabel(t, i.start, now);
+    if (days[days.length - 1]?.label === label) days[days.length - 1].items.push(i);
+    else days.push({ label, items: [i] });
+  }
+  const item = (i: MeetingListItem) => {
+    const live = i.status === "scheduled" && (i.call || (i.start <= now && now < i.end));
+    const meta = [
+      i.people === 1 ? t("1 Person", "1 person") : t(`${i.people} Personen`, `${i.people} people`),
+      ...(i.series ? [t("Serie", "Series")] : []),
+      ...(i.response === "needs" ? [t("Antwort offen", "Not answered")] : []),
+    ];
+    return (
+      <li key={`${i.id}-${i.start}`} className="meetings-item" data-selected={selected === i.id ? "true" : "false"} data-live={live ? "true" : "false"}>
+        <button type="button" className="meetings-item-open" aria-current={selected === i.id ? "true" : undefined} onClick={() => navigate(meetingHash(i.id))}>
+          <span className="meetings-item-time">
+            {i.status === "poll" ? (
+              <Hourglass size={16} aria-label={t("Abstimmung läuft", "Poll running")} />
+            ) : (
+              <>
+                <span>{formatTime(i.start, LOCALE_TAG)}</span>
+                <small>{formatTime(i.end, LOCALE_TAG)}</small>
+              </>
+            )}
+          </span>
+          <span className="meetings-item-text">
+            <span className="meetings-item-title">{i.title}</span>
+            <small>{i.status === "poll" ? t("Abstimmung läuft", "Poll running") : meta.join(" · ")}</small>
+          </span>
+        </button>
+        {live && callsShown && (
+          <button type="button" className="button compact primary meetings-item-join" onClick={() => void joinCall({ kind: "meeting", id: i.id }, ctx.me)}>
+            <PhoneCall size={14} aria-hidden /> {t("Beitreten", "Join")}
           </button>
-        </div>
-        {items === null && <p className="muted">{t("Lädt …", "Loading …")}</p>}
-        {items && !upcoming.length && !polls.length && <p className="muted">{t(`Keine Meetings in den nächsten ${WEEKS} Wochen.`, `No meetings in the next ${WEEKS} weeks.`)}</p>}
-        {polls.length > 0 && <p className="meetings-day">{t("Terminabstimmungen", "Polls")}</p>}
-        {polls.map((i) => (
-          <button type="button" key={`poll-${i.id}`} className={`meetings-item${selected === i.id ? " selected" : ""}`} onClick={() => navigate(meetingHash(i.id))}>
-            <span>{i.title}</span>
-            <small>{t("Abstimmung läuft", "Poll running")}</small>
-          </button>
-        ))}
-        {upcoming.map((i) => {
-          const day = formatDay(i.start, LOCALE_TAG);
-          const head = day !== lastDay;
-          lastDay = day;
-          return (
-            <div key={`${i.id}-${i.start}`}>
-              {head && <p className="meetings-day">{day}</p>}
-              <button type="button" className={`meetings-item${selected === i.id ? " selected" : ""}`} onClick={() => navigate(meetingHash(i.id))}>
-                <span>{i.title}</span>
-                <small>
-                  {formatTime(i.start, LOCALE_TAG)} – {formatTime(i.end, LOCALE_TAG)}
-                  {i.series ? ` · ${t("Serie", "Series")}` : ""}
-                  {i.response === "needs" ? ` · ${t("Antwort offen", "Not answered")}` : ""}
-                </small>
-              </button>
-            </div>
-          );
-        })}
-      </nav>
-      <main className="meeting-detail">
-        {selected ? (
-          <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={() => void load()} navigate={navigate} openPage={openPage} />
-        ) : (
-          <div className="loading-content">
-            <CalendarCheck size={32} aria-hidden />
-            <p>{t("Wähle ein Meeting oder plane ein neues.", "Choose a meeting or plan a new one.")}</p>
-          </div>
         )}
-      </main>
+      </li>
+    );
+  };
+  const subtitle =
+    items === null
+      ? t("Lädt …", "Loading …")
+      : upcoming.length
+        ? upcoming.length === 1
+          ? t(`1 Termin in den nächsten ${WEEKS} Wochen`, `1 meeting in the next ${WEEKS} weeks`)
+          : t(`${upcoming.length} Termine in den nächsten ${WEEKS} Wochen`, `${upcoming.length} meetings in the next ${WEEKS} weeks`)
+        : t(`Keine Meetings in den nächsten ${WEEKS} Wochen.`, `No meetings in the next ${WEEKS} weeks.`);
+  return (
+    <div className="meetings-screen" data-selected={selected ? "true" : "false"}>
+      <header className="meetings-header">
+        <div>
+          <h1>{t("Meetings", "Meetings")}</h1>
+          {(any || items === null) && <p>{subtitle}</p>}
+        </div>
+        {(any || selected) && (
+          <button type="button" className="button primary" onClick={() => setCreating("time")}>
+            <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
+          </button>
+        )}
+      </header>
+      {items !== null && !any && !selected ? (
+        <div className="empty-state meetings-empty">
+          <CalendarCheck size={38} aria-hidden />
+          <h3>{t("Noch keine Meetings geplant", "No meetings planned yet")}</h3>
+          <p>
+            {t(
+              "Ein Meeting bringt Einladung, Agenda und Protokollseite zusammen – mit einem Anruf zum Beitreten, auf Wunsch als Serie. Steht die Zeit noch nicht fest, stimmen alle ab.",
+              "A meeting brings invitation, agenda and minutes page together – with a call to join, as a series if you like. When the time is not settled yet, everyone votes.",
+            )}
+          </p>
+          <div className="meetings-empty-actions">
+            <button type="button" className="button primary" onClick={() => setCreating("time")}>
+              <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
+            </button>
+            <button type="button" className="button" onClick={() => setCreating("poll")}>
+              <Hourglass size={16} aria-hidden /> {t("Zeit abstimmen lassen", "Let everyone vote on a time")}
+            </button>
+          </div>
+          <p className="meetings-empty-hint">
+            {t("Auch aus dem Kalender: In der Kalenderansicht einer Datenbank legt „Meeting planen“ den Termin zugleich als Eintrag an.", "From a calendar too: in a database's calendar view, “Plan a meeting” also adds the meeting as a record.")}
+          </p>
+        </div>
+      ) : (
+        <div className="meetings-body" data-split={selected && any ? "true" : "false"}>
+          {any && (
+            <nav className="meetings-list" aria-label={t("Meetings", "Meetings")}>
+              {polls.length > 0 && (
+                <section className="meetings-day">
+                  <h2>{t("Terminabstimmungen", "Polls")}</h2>
+                  <ul>{polls.map(item)}</ul>
+                </section>
+              )}
+              {days.map((d) => (
+                <section key={d.label} className="meetings-day">
+                  <h2>{d.label}</h2>
+                  <ul>{d.items.map(item)}</ul>
+                </section>
+              ))}
+            </nav>
+          )}
+          {selected && (
+            <main className="meeting-detail">
+              <a
+                className="button compact meetings-back"
+                href={meetingHash()}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigate(meetingHash());
+                }}
+              >
+                <CaretLeft size={14} aria-hidden /> {t("Alle Meetings", "All meetings")}
+              </a>
+              <MeetingDetailView key={selected} id={selected} ctx={ctx} databases={databases} onChanged={() => void load()} navigate={navigate} openPage={openPage} />
+            </main>
+          )}
+        </div>
+      )}
+      {items === null && <p className="loading-content">{t("Lädt …", "Loading …")}</p>}
       {creating && (
         <MeetingDialog
           ctx={ctx}
-          onClose={() => setCreating(false)}
+          initialPoll={creating === "poll"}
+          onClose={() => setCreating(null)}
           onSaved={(id) => {
-            setCreating(false);
+            setCreating(null);
             void load();
             navigate(meetingHash(id));
           }}

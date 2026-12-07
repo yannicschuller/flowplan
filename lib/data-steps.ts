@@ -41,6 +41,7 @@ export const DISABLED_REASON_STEP = "disabled-reason-144";
 export const FORM_FINGERPRINT_STEP = "form-fingerprints-848";
 export const OPTION_COLORS_STEP = "option-colors-163";
 export const TAG_COLORS_STEP = "tag-colors-166";
+export const CALL_GUEST_LINKS_STEP = "call-guest-links-184";
 
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import lib/db.ts, which may still be loading.
@@ -66,6 +67,7 @@ export const dataSteps = (): DataStep[] => [
   { name: FORM_FINGERPRINT_STEP, run: clearPlainFormFingerprints },
   { name: OPTION_COLORS_STEP, run: storeOptionColors },
   { name: TAG_COLORS_STEP, run: tagColorsFromNames },
+  { name: CALL_GUEST_LINKS_STEP, run: guestsWithoutMeeting },
 ];
 
 // Schema 163 (#868): options of selects and multi-selects get their colour
@@ -406,6 +408,15 @@ async function issueProvidersCheck() {
   );
   for (const c of checks) await run(`ALTER TABLE issue_connections DROP CONSTRAINT "${c.name.replace(/"/g, '""')}"`);
   await run("ALTER TABLE issue_connections ADD CONSTRAINT issue_connections_provider_check CHECK(provider IN ('github','gitlab','forgejo'))");
+}
+
+// Schema 184 – a guest link for a running call (#974): a guest of such a
+// link has no meeting. SQLite copies sched_guests in migrate()
+// (migrateCallGuestLinks); an existing PostgreSQL table drops the NOT NULL
+// here (a new one is created without it).
+async function guestsWithoutMeeting() {
+  if (database().backend !== "postgres") return;
+  await run("ALTER TABLE sched_guests ALTER COLUMN meeting_id DROP NOT NULL");
 }
 
 // Schema 105 – suspended new cards (#341): card_states allows state 0.

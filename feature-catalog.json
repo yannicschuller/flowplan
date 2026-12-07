@@ -1226,13 +1226,13 @@
         "ru": "Гостевые ссылки"
       },
       "description": {
-        "de": "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings.",
-        "en": "People without an account join a meeting's call through a link and a waiting room.",
-        "fr": "Des personnes sans compte rejoignent l’appel d’une réunion via un lien et une salle d’attente.",
-        "pl": "Osoby bez konta dołączają do połączenia spotkania przez link i poczekalnię.",
-        "pt": "Pessoas sem conta entram na chamada de uma reunião através de uma ligação e de uma sala de espera.",
-        "zh": "没有帐户的人可以通过链接和等候室加入会议通话。",
-        "ru": "Люди без учётной записи присоединяются к звонку встречи по ссылке через зал ожидания."
+        "de": "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings oder in einen laufenden Anruf.",
+        "en": "People without an account join a meeting's call or a running call through a link and a waiting room.",
+        "fr": "Des personnes sans compte rejoignent l’appel d’une réunion ou un appel en cours via un lien et une salle d’attente.",
+        "pl": "Osoby bez konta dołączają do połączenia spotkania lub trwającego połączenia przez link i poczekalnię.",
+        "pt": "Pessoas sem conta entram na chamada de uma reunião ou numa chamada em curso através de uma ligação e de uma sala de espera.",
+        "zh": "没有账户的人可通过链接和等候室加入会议通话或正在进行的通话。",
+        "ru": "Люди без учётной записи присоединяются к звонку встречи или к идущему звонку по ссылке через зал ожидания."
       },
       "optIn": true,
       "media": {

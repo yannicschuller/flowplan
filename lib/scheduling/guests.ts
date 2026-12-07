@@ -15,6 +15,11 @@
 // kept in memory only – ipKey) and per meeting; stored per guest are only
 // the name they typed, the waiting room's state and when they were last
 // seen – gone with the meeting, and an hour after they were last seen.
+//
+// A running call has a guest link of its own (#974, ./call-guest-link.ts):
+// the same waiting room, keys, limits and call for its guests – the "host"
+// of a guest (GuestHost) is then the call's link instead of a meeting, and
+// the link ends with the call.
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { all, audit, id as newId, one, run } from "../db";
@@ -25,6 +30,13 @@ import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } fr
 import type { Identity } from "../types";
 import { guestKey, readToken, signToken, validGuestKey } from "./tokens";
 import { meetingHash, meetingRow, requireMeeting, type MeetingRow } from "./meetings";
+
+// Where a guest came in: a meeting's guest link, or the link of a running
+// call (#974) – sched_guests.meeting_id or .link_id.
+export type CallGuestLinkRow = { id: string; call_id: string; workspace_id: string; nonce: string; title: string; share: string | null; created_by: string | null; created_at: number };
+export type GuestHost = { kind: "meeting"; id: string; meeting?: MeetingRow } | { kind: "call"; id: string; link?: CallGuestLinkRow };
+export const hostColumn = (host: Pick<GuestHost, "kind">) => (host.kind === "meeting" ? "meeting_id" : "link_id");
+export const meetingHost = (m: MeetingRow): GuestHost => ({ kind: "meeting", id: m.id, meeting: m });
 
 const DAY = 86_400_000;
 export const GUEST_LIMITS = {
@@ -109,16 +121,60 @@ export async function meetingOfGuestLink(token: unknown) {
   if (!t || !m || !m.guest_nonce || m.guest_nonce !== t.nonce || !(await guestsOn(m))) return fail(404, GUEST_TEXTS.invalid);
   return m!;
 }
+// The host of a guest link: a meeting's, or a running call's (#974) – the
+// call still running, the link not revoked, guest links and calls on.
+export async function hostOfGuestLink(token: unknown): Promise<GuestHost> {
+  if (readToken(token, "guest")) return meetingHost(await meetingOfGuestLink(token));
+  const t = readToken(token, "call");
+  const { callLinkOf } = await import("./call-guest-link");
+  const link = t ? await callLinkOf(t.meeting) : null;
+  if (!t || !link || link.nonce !== t.nonce) return fail(404, GUEST_TEXTS.invalid);
+  return { kind: "call", id: link!.id, link: link! };
+}
+// The call a host's guests join: the meeting's call once it runs, or the
+// link's call while it runs (null: none).
+export async function hostCall(host: GuestHost) {
+  const { runningCall } = await import("../calls/store");
+  if (host.kind === "meeting") return await runningCall({ kind: "meeting", id: host.id });
+  const callId = host.link?.call_id;
+  const call = callId ? await one<{ context_kind: "page"; context_id: string }>("SELECT context_kind,context_id FROM calls WHERE id=?", callId) : undefined;
+  const running = call ? await runningCall({ kind: call.context_kind, id: call.context_id }) : null;
+  return running && running.id === callId ? running : null;
+}
+// Something about the host's guests changed: a meeting's moderators see it
+// at once; a call's moderators ask every few seconds (the call screen).
+async function hostChanged(host: GuestHost) {
+  if (host.kind !== "meeting") return;
+  const { meetingsChanged } = await import("./live");
+  meetingsChanged({ id: host.id });
+}
 
 // What the guest page shows before knocking: the meeting's title and time,
 // whether its call runs, and the shared page's link – nothing else.
 export async function guestLanding(token: unknown, now = Date.now()) {
-  const m = await meetingOfGuestLink(token);
+  const host = await hostOfGuestLink(token);
+  // A call's link (#974): its title (empty for a direct conversation) and
+  // the page shared through a share link, if a moderator chose one.
+  if (host.kind === "call") {
+    const link = host.link!;
+    return {
+      kind: "call" as const,
+      title: link.title,
+      start: null,
+      duration: 0,
+      timeZone: "",
+      running: true,
+      call: !!(await hostCall(host)),
+      share: link.share && (await one("SELECT 1 FROM share_links WHERE token=?", link.share)) ? link.share : null,
+    };
+  }
+  const m = host.meeting!;
   const { runningCall } = await import("../calls/store");
   const { nextOccurrence, runningAt } = await import("./time");
   const { timeOf } = await import("./meetings");
   const next = m.status === "scheduled" ? nextOccurrence(timeOf(m), now) : null;
   return {
+    kind: "meeting" as const,
     title: m.title,
     start: next,
     duration: m.duration_min,
@@ -131,7 +187,7 @@ export async function guestLanding(token: unknown, now = Date.now()) {
 
 // ---- The waiting room ----
 
-export type GuestRow = { id: string; meeting_id: string; name: string; state: "waiting" | "admitted" | "refused" | "incall"; client_id: string | null; call_id: string | null; media: string | null; created_at: number; seen_at: number };
+export type GuestRow = { id: string; meeting_id: string | null; link_id?: string | null; name: string; state: "waiting" | "admitted" | "refused" | "incall"; client_id: string | null; call_id: string | null; media: string | null; created_at: number; seen_at: number };
 const cleanName = (value: unknown) =>
   z
     .string()
@@ -143,15 +199,19 @@ const cleanName = (value: unknown) =>
 // `address`: ipKey() of the request ("" when unknown – then only the
 // meeting's limit counts).
 export async function knock(token: unknown, name: unknown, address: string, now = Date.now()) {
-  const m = await meetingOfGuestLink(token);
+  const host = await hostOfGuestLink(token);
   const shown = cleanName(name);
   if (address && !allow(`meet-knock:${address}`, GUEST_LIMITS.perAddress, GUEST_WINDOW_MS, now)) fail(429, GUEST_TEXTS.many);
-  if (!allow(`meet-knock-meeting:${m.id}`, GUEST_LIMITS.perMeeting, GUEST_WINDOW_MS, now)) fail(429, GUEST_TEXTS.many);
-  await dropStale(m.id, now);
-  const waiting = await one<{ n: number }>("SELECT COUNT(*) n FROM sched_guests WHERE meeting_id=? AND state='waiting'", m.id);
+  if (!allow(`meet-knock-meeting:${host.id}`, GUEST_LIMITS.perMeeting, GUEST_WINDOW_MS, now)) fail(429, GUEST_TEXTS.many);
+  await dropStale(host, now);
+  const column = hostColumn(host);
+  const waiting = await one<{ n: number }>(`SELECT COUNT(*) n FROM sched_guests WHERE ${column}=? AND state='waiting'`, host.id);
   if (Number(waiting?.n) >= GUEST_LIMITS.waiting) fail(429, GUEST_TEXTS.full);
   const id = newId();
-  await run("INSERT INTO sched_guests(id,meeting_id,name,state,created_at,seen_at) VALUES(?,?,?,'waiting',?,?)", id, m.id, shown, now, now);
+  await run(`INSERT INTO sched_guests(id,${column},name,state,created_at,seen_at) VALUES(?,?,?,'waiting',?,?)`, id, host.id, shown, now, now);
+  // A call's moderators see the waiting room in the call itself (#974).
+  if (host.kind === "call") return { guest: id, key: guestKey(id), name: shown };
+  const m = host.meeting!;
   // The organiser hears of it (at most once a minute per meeting).
   if (m.organizer_id && allow(`meet-knock-notice:${m.id}`, 1, 60_000, now))
     await run(
@@ -169,35 +229,36 @@ export async function knock(token: unknown, name: unknown, address: string, now 
 
 // The guest of a request: link and key checked, the row still there.
 export async function requireGuest(token: unknown, guestId: unknown, key: unknown) {
-  const m = await meetingOfGuestLink(token);
+  const host = await hostOfGuestLink(token);
   const id = z.uuid().safeParse(guestId);
   if (!id.success || !validGuestKey(id.data, key)) return fail(403, GUEST_TEXTS.gone);
-  const guest = await one<GuestRow>("SELECT * FROM sched_guests WHERE id=? AND meeting_id=?", id.data, m.id);
+  const guest = await one<GuestRow>(`SELECT * FROM sched_guests WHERE id=? AND ${hostColumn(host)}=?`, id.data, host.id);
   if (!guest || guest.state === "refused") return fail(403, GUEST_TEXTS.gone);
-  return { m, guest: guest! };
+  return { host, guest: guest! };
 }
 // The waiting room asks: the guest's state (seen now).
 export async function guestState(token: unknown, guestId: unknown, key: unknown, now = Date.now()) {
-  const { m, guest } = await requireGuest(token, guestId, key);
+  const { host, guest } = await requireGuest(token, guestId, key);
   if (now - Number(guest.seen_at) > 15_000) await run("UPDATE sched_guests SET seen_at=? WHERE id=?", now, guest.id);
-  const { runningCall } = await import("../calls/store");
-  return { state: guest.state, call: !!(await runningCall({ kind: "meeting", id: m.id })) };
+  return { state: guest.state, call: !!(await hostCall(host)) };
 }
 export async function guestLeaves(token: unknown, guestId: unknown, key: unknown) {
-  const { m, guest } = await requireGuest(token, guestId, key);
+  const { host, guest } = await requireGuest(token, guestId, key);
   await run("DELETE FROM sched_guests WHERE id=?", guest.id);
   if (guest.call_id) {
     const { announceCall } = await import("../calls/store");
     await announceCall(guest.call_id);
   }
-  const { meetingsChanged } = await import("./live");
-  meetingsChanged(m);
+  await hostChanged(host);
   return { ok: true };
 }
 
 // For moderators: who waits, was let in or is in the call.
 export async function waitingGuests(meetingId: string, now = Date.now()) {
-  return (await all<GuestRow>("SELECT * FROM sched_guests WHERE meeting_id=? AND state IN ('waiting','admitted','incall') AND seen_at>=? ORDER BY created_at", meetingId, now - GUEST_STALE_MS)).map((g) => ({
+  return await hostGuests({ kind: "meeting", id: meetingId }, now);
+}
+export async function hostGuests(host: GuestHost, now = Date.now()) {
+  return (await all<GuestRow>(`SELECT * FROM sched_guests WHERE ${hostColumn(host)}=? AND state IN ('waiting','admitted','incall') AND seen_at>=? ORDER BY created_at`, host.id, now - GUEST_STALE_MS)).map((g) => ({
     id: g.id,
     name: g.name,
     since: Number(g.created_at),
@@ -210,30 +271,40 @@ export const admitInput = z.object({ meetingId: z.uuid(), guestId: z.uuid(), all
 export async function admitGuest(user: Identity, input: unknown) {
   const b = admitInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
-  const guest = await one<GuestRow>("SELECT * FROM sched_guests WHERE id=? AND meeting_id=?", b.guestId, m.id);
+  if (b.allow && !(await guestsOn(m))) fail(403, GUEST_TEXTS.off);
+  const name = await decideGuest(meetingHost(m), b.guestId, b.allow);
+  await audit(user.id, b.allow ? "scheduling.guestAdmit" : "scheduling.guestRefuse", m.id, name.slice(0, 60));
+  return { guests: await waitingGuests(m.id) };
+}
+// A moderator lets a guest of the host in, or sends them away – out of the
+// call as well. Answers the guest's name (for the audit log).
+export async function decideGuest(host: GuestHost, guestId: string, allowed: boolean) {
+  const guest = await one<GuestRow>(`SELECT * FROM sched_guests WHERE id=? AND ${hostColumn(host)}=?`, guestId, host.id);
   if (!guest) return fail(404, GUEST_TEXTS.gone);
-  if (b.allow) {
-    if (!(await guestsOn(m))) fail(403, GUEST_TEXTS.off);
-    if (guest.state === "waiting") await run("UPDATE sched_guests SET state='admitted' WHERE id=?", guest.id);
+  if (allowed) {
+    if (guest!.state === "waiting") await run("UPDATE sched_guests SET state='admitted' WHERE id=?", guest!.id);
   } else {
-    await run("UPDATE sched_guests SET state='refused',call_id=NULL,media=NULL WHERE id=?", guest.id);
-    if (guest.call_id) {
+    await run("UPDATE sched_guests SET state='refused',call_id=NULL,media=NULL WHERE id=?", guest!.id);
+    if (guest!.call_id) {
       const { deliver } = await import("../calls/hub");
       const { announceCall } = await import("../calls/store");
-      deliver({ callId: guest.call_id, to: guest.id, payload: { type: "revoked" } });
-      await announceCall(guest.call_id);
+      deliver({ callId: guest!.call_id, to: guest!.id, payload: { type: "revoked" } });
+      await announceCall(guest!.call_id);
     }
   }
-  await audit(user.id, b.allow ? "scheduling.guestAdmit" : "scheduling.guestRefuse", m.id, guest.name.slice(0, 60));
-  const { meetingsChanged } = await import("./live");
-  meetingsChanged(m);
-  return { guests: await waitingGuests(m.id) };
+  await hostChanged(host);
+  return guest!.name;
 }
 
 // Every guest of a meeting goes (link off or new, meeting cancelled).
 export async function dropGuests(meetingId: string) {
-  const inCall = await all<GuestRow>("SELECT * FROM sched_guests WHERE meeting_id=? AND call_id IS NOT NULL", meetingId);
-  await run("DELETE FROM sched_guests WHERE meeting_id=?", meetingId);
+  await dropHostGuests({ kind: "meeting", id: meetingId });
+}
+// Every guest of a host goes; those in the call hear "revoked".
+export async function dropHostGuests(host: GuestHost) {
+  const column = hostColumn(host);
+  const inCall = await all<GuestRow>(`SELECT * FROM sched_guests WHERE ${column}=? AND call_id IS NOT NULL`, host.id);
+  await run(`DELETE FROM sched_guests WHERE ${column}=?`, host.id);
   if (!inCall.length) return;
   const { deliver } = await import("../calls/hub");
   const { announceCall } = await import("../calls/store");
@@ -243,7 +314,7 @@ export async function dropGuests(meetingId: string) {
   }
 }
 // Guests not seen for a while, and refused ones after an hour.
-export async function dropStale(meetingId: string | null, now = Date.now()) {
-  if (meetingId) await run("DELETE FROM sched_guests WHERE meeting_id=? AND state<>'incall' AND seen_at<?", meetingId, now - 10 * 60_000);
+export async function dropStale(host: GuestHost | null, now = Date.now()) {
+  if (host) await run(`DELETE FROM sched_guests WHERE ${hostColumn(host)}=? AND state<>'incall' AND seen_at<?`, host.id, now - 10 * 60_000);
   else await run("DELETE FROM sched_guests WHERE seen_at<?", now - 60 * 60_000);
 }

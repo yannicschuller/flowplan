@@ -158,7 +158,7 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
   },
   guestlinks: {
     icon: "UserCirclePlus",
-    description: { de: "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings.", en: "People without an account join a meeting's call through a link and a waiting room." },
+    description: { de: "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings oder in einen laufenden Anruf.", en: "People without an account join a meeting's call or a running call through a link and a waiting room." },
   },
   // ---- Learning
   flashcards: {

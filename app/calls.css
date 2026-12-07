@@ -682,3 +682,28 @@
   border-color: var(--ok);
   color: var(--ok);
 }
+
+/* "Gastlink für diesen Anruf" (#974, components/calls/call-guests.tsx). */
+.call-guest-url {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--hover);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.call-waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.call-waiting-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

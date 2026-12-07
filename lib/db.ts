@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 183;
+export const SCHEMA_VERSION = 184;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1851,6 +1851,10 @@ function migrate(d: DatabaseSync) {
   // an account (import_author) and users.chat_typing. (179–182 are taken by
   // parallel branches.)
   migrateChatImport(d);
+  // Schema 184 – a guest link for a running call (#974,
+  // lib/scheduling/call-guest-link.ts): call_guest_links, and
+  // sched_guests.link_id with meeting_id no longer required.
+  migrateCallGuestLinks(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2146,6 +2150,44 @@ export function migrateChatImport(d: DatabaseSync) {
   if (!cols("users").includes("chat_typing")) d.exec("ALTER TABLE users ADD COLUMN chat_typing INTEGER");
   d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_import ON chat_channels(workspace_id,import_key) WHERE import_key IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS chat_messages_import ON chat_messages(channel_id,import_key) WHERE import_key IS NOT NULL;`);
+}
+// Schema 184 (#974, lib/scheduling/call-guest-link.ts): a guest link for a
+// running call on a page, a whiteboard or in the chat.
+// call_guest_links – at most one per call (call_id): its nonce (a new link
+//   makes every earlier one worthless), the title guests see (the page's or
+//   channel's, empty for a direct conversation), the share link of a page
+//   guests may see (share), who made it. Gone with the call (ON DELETE
+//   CASCADE) – the link ends when the call ends – or when revoked.
+// sched_guests.link_id – a guest who came through such a link (meeting_id
+//   NULL then); gone with the link. SQLite drops NOT NULL only by copying
+//   the table: the recording answers of guests (call_guest_consents) are
+//   kept aside meanwhile, since dropping the old table would delete them.
+//   PostgreSQL drops it in a data step (lib/data-steps.ts).
+// An older version would not know the table, hence the number.
+export function migrateCallGuestLinks(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS call_guest_links(id TEXT PRIMARY KEY,call_id TEXT NOT NULL UNIQUE REFERENCES calls(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,nonce TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',share TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS call_guest_links_workspace ON call_guest_links(workspace_id);`);
+  const table = d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='sched_guests'").get() as { sql?: string } | undefined;
+  if (!table?.sql || table.sql.includes("link_id")) return;
+  const columns = "id,meeting_id,name,state,client_id,call_id,media,created_at,seen_at";
+  const consents = "recording_id,guest_id,agreed,at";
+  d.exec("SAVEPOINT call_guest_links");
+  try {
+    d.exec(`CREATE TABLE sched_guests_184(id TEXT PRIMARY KEY,meeting_id TEXT REFERENCES sched_meetings(id) ON DELETE CASCADE,link_id TEXT REFERENCES call_guest_links(id) ON DELETE CASCADE,name TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'waiting',client_id TEXT,call_id TEXT,media TEXT,created_at INTEGER NOT NULL,seen_at INTEGER NOT NULL);
+      INSERT INTO sched_guests_184(${columns}) SELECT ${columns} FROM sched_guests;
+      CREATE TEMP TABLE call_guest_consents_184 AS SELECT ${consents} FROM call_guest_consents;
+      DROP TABLE sched_guests;
+      ALTER TABLE sched_guests_184 RENAME TO sched_guests;
+      CREATE INDEX IF NOT EXISTS sched_guests_meeting ON sched_guests(meeting_id,state);
+      CREATE INDEX IF NOT EXISTS sched_guests_call ON sched_guests(call_id);
+      CREATE INDEX IF NOT EXISTS sched_guests_link ON sched_guests(link_id,state);
+      INSERT OR IGNORE INTO call_guest_consents(${consents}) SELECT ${consents} FROM temp.call_guest_consents_184;
+      DROP TABLE temp.call_guest_consents_184;`);
+  } catch (error) {
+    d.exec("ROLLBACK TO call_guest_links; RELEASE call_guest_links");
+    throw error;
+  }
+  d.exec("RELEASE call_guest_links");
 }
 export function migrateTaskDoneSound(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "task_done_sound"))
