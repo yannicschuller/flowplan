@@ -6,7 +6,7 @@
 // that "Im Browser bleiben" stops. The link is the apps' own
 // flowplan://open?url=…, set from script (window.location) – no inline
 // script, no cookie; what is remembered stays in this browser.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AppWindow, X } from "@phosphor-icons/react";
 import { currentOS } from "@/lib/device-os";
 import { flowplanAppHost } from "@/lib/native-app";
@@ -62,14 +62,12 @@ export function OpenInApp({ paused }: { paused: boolean }) {
   const t = useT();
   const [state, setState] = useState<State>(null);
   const [cancelled, setCancelled] = useState(false);
-  const decided = useRef(false);
 
   useEffect(() => {
-    if (paused || decided.current) return;
+    if (paused) return;
     const kind = appKindFor(currentOS());
     const pref = readPref();
     if (!kind || !pref || flowplanAppHost()) return;
-    decided.current = true;
     const input = { inApp: false, kind, href: window.location.href, pref, tabDone: tabDone(), now: Date.now() };
     const first = openInAppOffer({ ...input, usage: null });
     if (first !== "none") return setState({ offer: first, kind, pref });
