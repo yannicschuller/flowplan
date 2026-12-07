@@ -18,7 +18,7 @@
 // where there is no double click; the field then keeps the focus.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
-import { ArrowSquareOut, ArrowsLeftRight, CaretRight, Check, PencilSimple, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, ArrowsLeftRight, CaretRight, Check, FolderSimpleDashed, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusHint, TaskStatusItems } from "./task-status-menu";
@@ -41,6 +41,8 @@ export type TaskMenuTarget = {
   onOpen: () => void;
   // "Titel bearbeiten" (#962): only where the person may change it.
   rename?: () => void;
+  // "In Seite verschieben …" (#969): to another document or database.
+  relocate?: () => void;
   remove?: { kind: "task" | "record"; run: () => void };
 };
 type Anchor = { left: number; top: number; width: number; height: number };
@@ -235,6 +237,12 @@ export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; m
               >
                 <PencilSimple aria-hidden="true" />
                 {t("Titel bearbeiten", "Edit title")}
+              </Dropdown.Item>
+            )}
+            {target.relocate && (
+              <Dropdown.Item className="dropdown-item" onSelect={target.relocate}>
+                <FolderSimpleDashed aria-hidden="true" />
+                {t("In Seite verschieben …", "Move to page …")}
               </Dropdown.Item>
             )}
             <Dropdown.Item className="dropdown-item" onSelect={target.onOpen}>

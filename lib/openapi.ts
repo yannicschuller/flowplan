@@ -120,7 +120,7 @@ export const commandActionNames = [
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
-  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
+  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
   "linked.command", "document.sync", "document.rescue", "document.markdown", "document.markdown.apply",
   "snapshot.restoreBlock", "snapshot.restore",
@@ -1641,6 +1641,44 @@ export const commandActions: ActionDoc[] = [
       removed: z.object({ path: z.array(z.number().int().min(0)).min(1).max(64), node: z.record(z.string(), z.unknown()), placeholder: z.boolean().optional() }),
     }),
     result: okResult,
+  },
+  {
+    action: "task.move",
+    summary: "Move a task to another document or database",
+    description:
+      "My tasks' “Move to page …” (#969). `source` is a task in a document (`kind: \"task\"`, found and checked like `task.update`) or a record (`kind: \"record\"`); `targetId` a document or a task database (one with a status or done checkbox) of the same workspace. Document → document: the task item with its state, due date, person, repeat rule, notes and subtasks leaves its document and joins the task list at the end of the target. Document → database: a new record – the line without the person's mention as title, the due date in the due date property, the person in the first person property, a closed task done; notes and subtasks become the record's document – and the task leaves its document. Record → document: a task item with the record's title, due date, person and done state at the end of the document, and the record goes to the trash. Needs edit rights on both sides; locked pages, journals behind a PIN not entered and encrypted spaces are refused. The answer's `undo` goes to `task.move.undo` unchanged.",
+    input: z.object({
+      action: z.literal("task.move"),
+      source: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("task"), pageId: uuid, rowId: uuid.nullable().optional(), index: z.number().int().min(0).max(5000), text: z.string().max(500) }),
+        z.object({ kind: z.literal("record"), pageId: uuid, rowId: uuid }),
+      ]),
+      targetId: uuid,
+    }),
+    result: z.object({
+      target: z.object({ id: uuid, kind: z.enum(["document", "database"]), title: z.string() }),
+      undo: z.object({ from: z.record(z.string(), z.unknown()), to: z.record(z.string(), z.unknown()) }),
+    }),
+  },
+  {
+    action: "task.move.undo",
+    summary: "Undo moving a task to another document or database",
+    description:
+      "Undoes `task.move` with its answer's `undo`: the task item (found by its block id) or the record it made leaves the destination, and the original goes back – the task item to its place in its document, the record out of the trash. 409 when a document changed so that it no longer fits. Needs edit rights on both sides.",
+    input: z.object({ action: z.literal("task.move.undo"), from: z.record(z.string(), z.unknown()), to: z.record(z.string(), z.unknown()) }),
+    result: okResult,
+  },
+  {
+    action: "task.moveTargets",
+    summary: "Where a task can be moved",
+    description:
+      "The destinations of `task.move` in a workspace as a tree – spaces, pages and databases in sidebar order, without encrypted spaces. Entries with `disabled` are shown for orientation only: only documents and task databases you may write to, unlocked, can be chosen. `exclude` (a page id) marks that page as not choosable.",
+    input: z.object({ action: z.literal("task.moveTargets"), workspaceId: uuid, exclude: uuid.optional() }),
+    result: z.object({
+      targets: z.array(
+        z.object({ value: z.string(), label: z.string(), path: z.array(z.string()), level: z.number().int(), kind: z.enum(["space", "page", "database", "record"]), disabled: z.boolean().optional() }),
+      ),
+    }),
   },
   {
     action: "pageReminder.set",

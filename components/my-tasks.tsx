@@ -117,6 +117,7 @@ import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
 import { menuSections, recordStatusChoices, titleEditable } from "@/lib/my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
+import { MyTaskMoveDialog, type TaskMoveResult, type TaskMoveSource } from "./my-task-move-dialog";
 import { foldGroup, useFoldedGroups } from "@/lib/my-tasks-folded-client";
 import { FOLDABLE_GROUPS, isFoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
@@ -418,6 +419,8 @@ export function MyTasks({
   const [busy, setBusy] = useState("");
   // #962: the row whose title is a field now (its key).
   const [editing, setEditing] = useState<string | null>(null);
+  // #969: "In Seite verschieben …" open for this task or record.
+  const [moving, setMoving] = useState<{ source: TaskMoveSource; title: string; where: string; workspaceId: string; open: () => void } | null>(null);
   // #961: the due groups folded (the person's, from the server).
   const folded = useFoldedGroups();
   // Tasks just ticked off stay in their group, struck through, until they
@@ -820,6 +823,42 @@ export function MyTasks({
       setBusy("");
     }
   };
+  // "In Seite verschieben …" (#969): the task or record went elsewhere;
+  // "Rückgängig" puts it back exactly (task.move.undo).
+  const moved = (title: string, result: TaskMoveResult) => {
+    setMoving(null);
+    const name = result.target.title || t("Ohne Titel", "Untitled");
+    const reload = async () => {
+      await reloadTasks();
+      if (!everywhere) await loadRecords();
+      onChanged();
+    };
+    showUndo(t(`„${title}“ nach „${name}“ verschoben`, `“${title}” moved to “${name}”`), async () => {
+      try {
+        await api("/api/command", { action: "task.move.undo", ...result.undo });
+      } catch (e) {
+        onError((e as Error).message);
+      }
+      await reload();
+    });
+    void reload();
+  };
+  const moveTask = (task: Task) =>
+    setMoving({
+      source: { kind: "task", pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.text },
+      title: task.text || t("Ohne Text", "No text"),
+      where: task.title || t("Ohne Titel", "Untitled"),
+      workspaceId: task.workspaceId || workspaceId,
+      open: () => onOpen(task.pageId, task.rowId),
+    });
+  const moveRecordTo = (record: TaskRecord) =>
+    setMoving({
+      source: { kind: "record", pageId: record.pageId, rowId: record.rowId },
+      title: record.title || t("Ohne Titel", "Untitled"),
+      where: record.database || t("Ohne Titel", "Untitled"),
+      workspaceId: record.workspaceId || workspaceId,
+      open: () => onOpen(record.pageId, record.rowId),
+    });
   // A record is ticked off the way the home and phone widgets do it
   // (lib/mobile-widget-actions.ts, task.complete): its checkbox, or the
   // first "done" option of its status – and back to the first open one.
@@ -1134,6 +1173,7 @@ export function MyTasks({
       onOpen: () => onOpen(task.pageId, task.rowId),
       // In the list only: the board's cards have no field for it.
       rename: layout === "list" && titleEditable({ kind: "task", editable: task.editable }) ? () => setEditing(key) : undefined,
+      relocate: task.editable !== false ? () => moveTask(task) : undefined,
       remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
     };
   };
@@ -1163,6 +1203,7 @@ export function MyTasks({
       move: parts.move ? m : undefined,
       onOpen: () => onOpen(record.pageId, record.rowId),
       rename: layout === "list" && record.version !== undefined && titleEditable({ kind: "record", ...record }) ? () => setEditing(m.key) : undefined,
+      relocate: record.editable === true ? () => moveRecordTo(record) : undefined,
       remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
     };
   };
@@ -1280,7 +1321,24 @@ export function MyTasks({
             {statusName(t, task.status)}
           </span>
         )}
-        <button type="button" className="my-task-page" onClick={() => onOpen(task.pageId, task.rowId)}>
+        <button
+          type="button"
+          className={`my-task-page${task.editable !== false ? " my-task-source" : ""}`}
+          // #969: the source label moves the task to another page (click or
+          // right click); read-only tasks keep opening their page.
+          title={task.editable !== false ? t("In Seite verschieben …", "Move to page …") : undefined}
+          aria-haspopup={task.editable !== false ? "dialog" : undefined}
+          onClick={() => (task.editable !== false ? moveTask(task) : onOpen(task.pageId, task.rowId))}
+          onContextMenu={
+            task.editable !== false
+              ? (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  moveTask(task);
+                }
+              : undefined
+          }
+        >
           <PageIcon name={task.icon} size={14} />
           <span className="my-task-page-name">{task.title || t("Ohne Titel", "Untitled")}</span>
         </button>
@@ -1346,6 +1404,7 @@ export function MyTasks({
         row={rowDrag(mover(entry))}
         menu={menuOf(entry)}
         menuOpen={taskMenu.openKey === entry.key}
+        onSource={entry.record.editable === true ? () => moveRecordTo(entry.record) : undefined}
         editTitle={
           entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
             ? {
@@ -2116,6 +2175,20 @@ export function MyTasks({
       )}
       {move.menu}
       {taskMenu.menu}
+      {moving && (
+        <MyTaskMoveDialog
+          source={moving.source}
+          title={moving.title}
+          where={moving.where}
+          workspaceId={moving.workspaceId}
+          onClose={() => setMoving(null)}
+          onDone={(result) => moved(moving.title, result)}
+          onOpenSource={() => {
+            setMoving(null);
+            moving.open();
+          }}
+        />
+      )}
       {wantRecords && records?.limited && (
         <p className="muted">{t("Die ersten 500 Einträge – grenze die Suche ein.", "The first 500 records – narrow the search.")}</p>
       )}

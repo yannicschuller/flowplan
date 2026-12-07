@@ -50,6 +50,13 @@
       "issues": [
         962
       ]
+    },
+    {
+      "de": "Aufgaben in eine andere Seite verschieben: In Meine Aufgaben öffnet ein Klick auf die Seite einer Aufgabe – oder „In Seite verschieben …“ im Menü – eine Suche nach Dokumenten und Aufgaben-Datenbanken. Die Aufgabe zieht samt Status, Datum und Person um; „Rückgängig“ holt sie zurück.",
+      "en": "Move tasks to another page: in My tasks, click a task's page – or use “Move to page …” in its menu – to search documents and task databases. The task moves with its state, date and person; “Undo” brings it back.",
+      "issues": [
+        969
+      ]
     }
   ]
 }

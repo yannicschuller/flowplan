@@ -20864,6 +20864,18 @@ label.task-due {
 .my-record-editing {
   width: 100%;
 }
+/* The source label moves the task to another page (#969, "In Seite
+   verschieben …"): it reads as a button. */
+.my-record-db.my-task-source {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.my-record-db.my-task-source:hover,
+.my-task-page.my-task-source:hover {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .my-record-editing .my-record-title {
   display: flex;
   align-items: baseline;

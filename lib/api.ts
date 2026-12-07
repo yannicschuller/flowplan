@@ -112,6 +112,7 @@ import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRow
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
+import { moveMyTask, taskMoveTargets, undoMoveMyTask } from "./my-task-move";
 import { setTaskProperties } from "./my-task-properties";
 import { syncedUsage } from "./synced-blocks";
 import { linkMention } from "./page-graph";
@@ -2445,6 +2446,16 @@ async function runCommand(
         if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
         break;
       }
+      // "In Seite verschieben …" in My tasks (#969, lib/my-task-move.ts).
+      case "task.move":
+        result = await moveMyTask(user, b, afterCommit);
+        break;
+      case "task.move.undo":
+        result = await undoMoveMyTask(user, b, afterCommit);
+        break;
+      case "task.moveTargets":
+        result = { targets: await taskMoveTargets(user, uuid.parse(b.workspaceId), typeof b.exclude === "string" ? b.exclude : null) };
+        break;
       // "Aufgabe hinzufügen" in My tasks (#208, lib/personal-tasks.ts).
       case "task.add":
         result = await addPersonalTask(user, b, afterCommit);

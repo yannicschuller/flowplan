@@ -91,6 +91,7 @@ export function RecordRow({
   menu,
   menuOpen,
   editTitle,
+  onSource,
   children,
 }: {
   record: TaskRecord;
@@ -113,6 +114,8 @@ export function RecordRow({
   menuOpen?: boolean;
   // "Titel bearbeiten" (#962): only when the person may change the title.
   editTitle?: TitleEditing;
+  // "In Seite verschieben …" (#969): only when the person may move it.
+  onSource?: () => void;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -146,8 +149,22 @@ export function RecordRow({
       {name}
     </span>
   );
+  // #969: the database's label opens "In Seite verschieben …" (click or right click).
+  const pickTarget = onSource
+    ? (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        waitNoMore();
+        onSource();
+      }
+    : undefined;
   const database = (
-    <span className="my-record-db">
+    <span
+      className={`my-record-db${onSource ? " my-task-source" : ""}`}
+      title={onSource ? t("In Seite verschieben …", "Move to page …") : undefined}
+      onClick={pickTarget}
+      onContextMenu={pickTarget}
+    >
       <PageIcon name={r.icon} size={13} />
       <span>{r.database || t("Ohne Titel", "Untitled")}</span>
     </span>
