@@ -33,7 +33,7 @@ export function CallsMedia() {
             )}
           </span>
           <span className="admin-update-links">
-            <a href={docs("calls", "fuer-admins-stun-und-turn", "for-admins-stun-and-turn")} target="_blank" rel="noreferrer">
+            <a href={docs("media-server", "fuer-admins-stun-und-turn", "for-admins-stun-and-turn")} target="_blank" rel="noreferrer">
               {t("STUN und TURN einrichten", "Set up STUN and TURN")}
             </a>
           </span>

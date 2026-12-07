@@ -176,7 +176,7 @@ test("who may post starts a conversation's call; outsiders do not even see it", 
 
 test("a ring's push names the call, its context and the caller for the app (#955)", async () => {
   const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id, vera.id] })) as { id: string };
-  assert.equal(await chatCalls.ringPushData(`#chat/${general.id.replace(/.$/, "0")}`, "Ed"), null, "no call: nothing to ring for");
+  assert.equal(await chatCalls.ringPushData(`#chat/${crypto.randomUUID()}`, "Ed"), null, "no call: nothing to ring for");
   const joined = await store.joinCall(ed, { kind: "direct", id: dm.id }, client());
   assert.deepEqual(await chatCalls.ringPushData(`#chat/${dm.id}`, "Ed"), { type: "call", call: joined.call.id, context: `direct:${dm.id}`, by: "Ed" });
   assert.equal(await chatCalls.ringPushData(`#chat/${dm.id}/${dm.id}`, "Ed"), null, "a message's link is no ring");
