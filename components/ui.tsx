@@ -583,6 +583,8 @@ export class ApiError extends Error {
     // No answer from Flowplan itself (e.g. the proxy's error page while the
     // server restarts): worth trying again shortly.
     readonly transient = false,
+    // The error's JSON beyond the message (a call's device choice, #956).
+    readonly data: Record<string, unknown> | null = null,
   ) {
     super(message);
   }
@@ -726,6 +728,7 @@ async function readAnswer<T>(r: Response, url: string, body: unknown): Promise<T
           : serverMessage(data?.error || "Anfrage fehlgeschlagen"),
       r.status,
       transient,
+      data && typeof data === "object" ? (data as Record<string, unknown>) : null,
     );
     // onError props receive only the message; its status stays findable.
     rememberError(error.message, error.status, error.transient);

@@ -9,7 +9,9 @@ import { onBus, publish } from "../cluster/bus";
 
 type Listener = { userId: string; clientId: string; send: (event: string) => void };
 // to: one person (all their streams in this call); except: everyone but them.
-type Delivery = { callId: string; payload: unknown; to?: string; except?: string; client?: string };
+// client: only that tab of `to`; exceptClient: everyone but that one tab (a
+// person's other devices in the call still hear it).
+type Delivery = { callId: string; payload: unknown; to?: string; except?: string; client?: string; exceptClient?: string };
 
 const runtime = globalThis as { flowplanCallHub?: Map<string, Set<Listener>>; flowplanCallBus?: boolean };
 const calls = (runtime.flowplanCallHub ??= new Map());
@@ -22,6 +24,7 @@ function here(d: Delivery) {
     if (d.to && listener.userId !== d.to) continue;
     if (d.client && listener.clientId !== d.client) continue;
     if (d.except && listener.userId === d.except) continue;
+    if (d.exceptClient && listener.clientId === d.exceptClient) continue;
     try {
       listener.send(event);
     } catch {

@@ -1247,10 +1247,25 @@ label.hit-check {
      as before. */
   .my-tasks-group li {
     --my-task-move: 44px;
+    --my-task-clear: 40px;
   }
   .my-task-move {
     width: 44px;
     height: 44px;
+    margin-block: -10px;
+  }
+  /* The page, the date and its "×" (#958): 40 px high to hit, the row as
+     high as before. */
+  .my-tasks-group li:not(.my-record) > .my-task-page {
+    min-height: 40px;
+    margin-block: -10px;
+  }
+  .my-tasks-group label.task-due input {
+    inset: -10px -4px;
+  }
+  .my-task-clear {
+    width: 40px;
+    height: 40px;
     margin-block: -10px;
   }
   /* "Suchen …" (#865): 44 px to hit – the field, its "×" and the phone's button. */

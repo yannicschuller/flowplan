@@ -5,8 +5,16 @@
 //   GET  /api/calls/stream?call=&client=     the call's events for one tab
 //                                            (server-sent events; keepalive
 //                                            and rights check every 15 s)
-//   POST /api/calls/join    { kind, id, client }      start or join – with the
-//                                            ICE servers (STUN, TURN credentials)
+//   POST /api/calls/join    { kind, id, client, device? }  start or join – with
+//                                            the ICE servers (STUN, TURN credentials).
+//                                            Already in the call on another
+//                                            device: device "ask" answers 409
+//                                            { code: "already_in_call", options:
+//                                            ["add", "transfer"], devices }; "add"
+//                                            joins beside it (at most 3 devices,
+//                                            else 409 "too_many_devices"),
+//                                            "transfer" (and no device: older
+//                                            clients) moves the call here
 //   POST /api/calls/leave   { call, client }
 //   POST /api/calls/signal  { call, client, kind, … } signalling, chat,
 //                                            reactions, pointer (lib/calls/signal.ts)
@@ -84,6 +92,7 @@ import { SDP_MAX } from "@/lib/calls/signal";
 import { noteCallFailure } from "@/lib/calls/failures";
 import {
   KEEPALIVE_MS,
+  CallJoinChoice,
   allowSpeaking,
   callState,
   joinCall,
@@ -134,8 +143,10 @@ function error(e: unknown) {
     return NextResponse.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400 });
   if (e instanceof SyntaxError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
   if (!(e instanceof HttpError)) console.error(e);
+  // Already in the call on another device: the choice (code, options, devices).
+  const extra = e instanceof CallJoinChoice ? e.extra : {};
   return NextResponse.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden." },
+    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.", ...extra },
     { status: e instanceof HttpError ? e.status : serverError(e) },
   );
 }
@@ -267,8 +278,10 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
         return NextResponse.json(await refreshCallToken(app.token), noStore);
       }
       case "join": {
-        const b = z.object({ kind: z.string(), id: z.string(), client: uuid, consent: z.boolean().optional(), webinar: z.boolean().optional() }).parse(body);
-        const joined = await joinCall(user, parseContext({ kind: b.kind, id: b.id }), b.client, Date.now(), { consent: b.consent, webinar: b.webinar, deviceId: app?.token.device_id ?? null });
+        const b = z
+          .object({ kind: z.string(), id: z.string(), client: uuid, consent: z.boolean().optional(), webinar: z.boolean().optional(), device: z.enum(["ask", "add", "transfer"]).optional() })
+          .parse(body);
+        const joined = await joinCall(user, parseContext({ kind: b.kind, id: b.id }), b.client, Date.now(), { consent: b.consent, webinar: b.webinar, device: b.device, deviceId: app?.token.device_id ?? null });
         // The token now belongs to this call and this client only.
         if (app) await bindCallToken(app.token, joined.call.id, b.client);
         return NextResponse.json(joined, noStore);

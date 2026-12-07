@@ -30,7 +30,7 @@ import { deliver } from "./hub";
 import { bestEffort, roomName } from "./livekit";
 import { callFeatures } from "./media-config";
 import { BREAKOUT_MAX_ROOMS, BREAKOUT_MESSAGE_MAX, QUESTION_MAX, QUESTIONS_MAX, assignBreakouts, breakoutEndsAt, mayRemoveQuestion, type SpeakerLevel } from "./media-rules";
-import { announce, breakoutOf, participant, registerCallTick, removedFrom, type Breakout, type CallRow } from "./store";
+import { announce, breakoutOf, participant, personIdentities, registerCallTick, removedFrom, type Breakout, type CallRow } from "./store";
 
 export const MEDIA_TEXTS = {
   moderators: "Das kann, wer diesen Anruf moderiert.",
@@ -64,10 +64,11 @@ export async function muteAll(user: Identity, callId: string, clientId: string) 
 export async function lowerHands(user: Identity, callId: string, clientId: string) {
   const { row } = await moderator(user, callId, clientId);
   await run("UPDATE call_members SET hand_at=NULL WHERE call_id=? AND hand_at IS NOT NULL", callId);
+  await run("UPDATE call_devices SET hand_at=NULL WHERE call_id=? AND hand_at IS NOT NULL", callId);
   await announce(row);
   return { ok: true };
 }
-// Out of the call, and kept out while it runs.
+// Out of the call, and kept out while it runs – on all their devices.
 export async function removeParticipant(user: Identity, callId: string, clientId: string, targetId: string) {
   const { row } = await moderator(user, callId, clientId);
   const target = z.uuid().parse(targetId);
@@ -77,9 +78,10 @@ export async function removeParticipant(user: Identity, callId: string, clientId
   const removed = removedFrom(row);
   if (!removed.includes(target)) removed.push(target);
   await run("UPDATE calls SET removed=? WHERE id=?", JSON.stringify(removed.slice(-500)), callId);
+  const identities = await personIdentities(callId, target);
   await run("DELETE FROM call_members WHERE call_id=? AND user_id=?", callId, target);
   deliver({ callId, to: target, payload: { type: "removed" } });
-  await bestEffort("remove", (api) => api.remove(roomName(callId, Number(member.room) || 0), target));
+  for (const identity of identities) await bestEffort("remove", (api) => api.remove(roomName(callId, Number(member.room) || 0), identity));
   await announce(row);
   return { ok: true };
 }
@@ -107,7 +109,10 @@ export async function setWebinar(user: Identity, callId: string, clientId: strin
     const level: SpeakerLevel = speakerLevel({ webinar: on, right, starter: row.started_by === m.user_id, admitted: m.speaker === 2 });
     if (level === m.speaker) continue;
     await run(`UPDATE call_members SET speaker=?${level ? "" : ",media=NULL"} WHERE call_id=? AND user_id=?`, level, callId, m.user_id);
-    if ((level > 0) !== (m.speaker > 0)) await bestEffort("permission", (api) => api.setPublish(roomName(callId, Number(m.room) || 0), m.user_id, level > 0));
+    if (!level) await run("UPDATE call_devices SET media=NULL WHERE call_id=? AND user_id=?", callId, m.user_id);
+    if ((level > 0) !== (m.speaker > 0))
+      for (const identity of await personIdentities(callId, m.user_id))
+        await bestEffort("permission", (api) => api.setPublish(roomName(callId, Number(m.room) || 0), identity, level > 0));
   }
   await announce((await one<CallRow>("SELECT * FROM calls WHERE id=?", callId))!);
   return { ok: true };
@@ -187,7 +192,11 @@ export async function openBreakouts(user: Identity, callId: string, clientId: st
     const room = assignment.get(p.user_id) ?? 0;
     // Moving between rooms: the media state starts over (the browser sends
     // it again once it is connected in its new room).
-    if (room !== (Number(p.room) || 0)) await run("UPDATE call_members SET room=?,media=NULL WHERE call_id=? AND user_id=?", room, callId, p.user_id);
+    if (room !== (Number(p.room) || 0)) {
+      await run("UPDATE call_members SET room=?,media=NULL WHERE call_id=? AND user_id=?", room, callId, p.user_id);
+      // Their added devices go along (they follow the person's room).
+      await run("UPDATE call_devices SET media=NULL WHERE call_id=? AND user_id=?", callId, p.user_id);
+    }
   }
   if (breakout.message) deliver({ callId, payload: { type: "broadcast", text: breakout.message, name: user.name.slice(0, 200), at: now } });
   await announce((await one<CallRow>("SELECT * FROM calls WHERE id=?", callId))!);
@@ -202,6 +211,7 @@ export async function moveToRoom(user: Identity, callId: string, clientId: strin
   const to = z.number().int().min(0).max(b.rooms).parse(room);
   const gone = await run("UPDATE call_members SET room=?,media=NULL WHERE call_id=? AND user_id=? AND room<>?", to, callId, target, to);
   if (!gone.changes && !(await one("SELECT 1 x FROM call_members WHERE call_id=? AND user_id=?", callId, target))) throw new HttpError(409, MEDIA_TEXTS.notInCall);
+  if (gone.changes) await run("UPDATE call_devices SET media=NULL WHERE call_id=? AND user_id=?", callId, target);
   await announce(row);
   return { ok: true };
 }
@@ -216,6 +226,7 @@ export async function broadcast(user: Identity, callId: string, clientId: string
 export async function closeBreakouts(user: Identity | null, callId: string, clientId: string | null) {
   if (user && clientId) await moderator(user, callId, clientId);
   await run("UPDATE calls SET breakout=NULL WHERE id=?", callId);
+  await run("UPDATE call_devices SET media=NULL WHERE call_id=? AND user_id IN (SELECT user_id FROM call_members WHERE call_id=? AND room<>0)", callId, callId);
   await run("UPDATE call_members SET room=0,media=NULL WHERE call_id=? AND room<>0", callId);
   const row = await one<CallRow>("SELECT * FROM calls WHERE id=?", callId);
   if (row) await announce(row);

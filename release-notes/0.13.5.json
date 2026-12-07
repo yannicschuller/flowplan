@@ -6,6 +6,13 @@
       "issues": [
         950
       ]
+    },
+    {
+      "de": "Meine Aufgaben auf dem Handy: In der Liste steht die Aufgabe in der ersten Zeile über die ganze Breite, darunter rechtsbündig Seite, Datum und Knöpfe – die Seite hängt nicht mehr mittig in einer eigenen Zeile, und lange Seitennamen werden gekürzt.",
+      "en": "My tasks on phones: in the list, the task takes the whole first line, with its page, date and buttons flush right below – the page no longer hangs centred on a line of its own, and long page names are shortened.",
+      "issues": [
+        958
+      ]
     }
   ],
   "improvements": [

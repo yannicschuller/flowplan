@@ -110,6 +110,7 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "call_app_tokens.user_id": "drop",
   "call_answer_tickets.user_id": "drop",
   "call_rings.user_id": "drop",
+  "call_devices.user_id": "drop",
   // The media server's features (#954): answers to recording requests and
   // a webinar's questions and votes live as long as their call.
   "call_consents.user_id": "drop",

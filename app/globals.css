@@ -20788,9 +20788,11 @@ label.task-due {
   /* The last column: "Verschieben nach …" (#864; 44 px on phones,
      app/mobile-ux.css). */
   --my-task-move: 24px;
+  /* The column of "×" (40 px on phones, app/mobile-ux.css). */
+  --my-task-clear: 24px;
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto auto 24px var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto var(--my-task-clear) var(--my-task-move);
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -20954,6 +20956,16 @@ label.task-due {
 .my-task-page:hover {
   color: var(--blue);
 }
+/* The page's name is cut with an ellipsis (the icon stays whole). */
+.my-task-page > * {
+  flex-shrink: 0;
+}
+.my-task-page > .my-task-page-name {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .my-tasks-group label.task-due {
   position: relative;
   margin: 0;
@@ -20967,19 +20979,56 @@ label.task-due {
 }
 /* A task with its state (#201): one more column, after the text. */
 .my-tasks-group li:has(> .my-task-status) {
-  grid-template-columns: auto 1fr auto auto auto 24px var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto auto var(--my-task-clear) var(--my-task-move);
 }
+/* Narrow (#958): the text on the first line, next to the box, with the
+   whole width to wrap in; below it, flush right as on wide screens, the
+   page, the state, the date, "×" and "Verschieben nach …". The columns are
+   counted from the right, so a row without a state or a date keeps its
+   date and buttons under those of the others. */
 @container main (max-width: 700px) {
   .my-tasks-group li {
-    grid-template-columns: auto 1fr auto 24px var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-move);
+    gap: 8px 6px;
   }
   .my-tasks-group li:has(> .my-task-status) {
-    grid-template-columns: auto 1fr auto auto 24px var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-clear) var(--my-task-move);
   }
-  .my-task-page {
+  /* On the text's first line (the box keeps its 3 px margin at the top),
+     as far from the text as on wide screens. */
+  .my-tasks-group li:not(.my-record) > input[type="checkbox"] {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: start;
+    margin-right: 7px;
+  }
+  .my-tasks-group li:not(.my-record) > .my-task-text {
+    grid-row: 1;
     grid-column: 2 / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .my-tasks-group li:not(.my-record) > .my-task-page {
     grid-row: 2;
-    max-width: none;
+    grid-column: 1 / 3;
+    justify-self: end;
+    max-width: 100%;
+  }
+  .my-tasks-group li:not(.my-record) > .my-task-status {
+    grid-row: 2;
+    grid-column: -5;
+  }
+  .my-tasks-group li:not(.my-record) > .task-due {
+    grid-row: 2;
+    grid-column: -4;
+    margin-left: 0;
+  }
+  .my-tasks-group li:not(.my-record) > .my-task-clear {
+    grid-row: 2;
+    grid-column: -3;
+  }
+  .my-tasks-group li:not(.my-record) > .my-task-move {
+    grid-row: 2;
   }
 }
 
@@ -27962,9 +28011,10 @@ h3 .block-reactions {
     grid-template-columns: auto minmax(0, 1fr) var(--my-task-move);
     padding: 11px 4px;
   }
+  /* Flush right, as a task's date (#958). */
   .my-record-meta {
     grid-column: 2;
-    justify-content: flex-start;
+    justify-content: flex-end;
     flex-wrap: wrap;
   }
 }

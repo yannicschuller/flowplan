@@ -128,6 +128,8 @@ const PERSONAL = [
   "call_app_tokens",
   "call_answer_tickets",
   "call_rings",
+  // Devices added beside the main one (schema 175): gone with call_members.
+  "call_devices",
   // Scheduled meetings (#953): the invitations and answers; meetings the
   // person organised stay for the others, without an organiser.
   "sched_attendees",

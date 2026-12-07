@@ -250,6 +250,21 @@ test("ring end: answering on one device stops the person's other devices, with t
   assert.equal(await one("SELECT 1 x FROM call_rings WHERE call_id=?", joined.call.id), undefined);
 });
 
+test("ring end: answering in a browser (the live ring-stop's join) stops every phone", async () => {
+  sent.length = 0;
+  const edClient = id();
+  const joined = await store.joinCall(ed, direct, edClient);
+  await store.ringCall(ed, joined.call.id, edClient, [vera.id]);
+  // Vera joins in a browser tab: no installation answered, so both phones stop.
+  await store.joinCall(vera, direct, id());
+  await ringEnd.settleRingEnds();
+  assert.equal(sent.length, 2);
+  assert.ok(sent.every((m) => m.type === "call_end"));
+  assert.deepEqual(await ringEnd.openRings(joined.call.id), []);
+  await run("DELETE FROM call_members WHERE call_id=?", joined.call.id);
+  await store.callState(ed, direct);
+});
+
 test("ring end: the caller hangs up, the call ends, a decline – everyone else's phones stop", async () => {
   sent.length = 0;
   const edClient = id();

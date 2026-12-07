@@ -41,9 +41,12 @@ const seen = (runtime.flowplanCallFailures ??= new Set());
 // False when it was counted already (the same pair in the same call).
 export async function noteCallFailure(user: Identity, callId: string, clientId: string, peer: unknown, now = Date.now()) {
   const peerId = z.uuid().parse(peer);
+  // From a person's main device or one they added (lib/calls/store.ts "Devices").
   const member = await one<{ client_id: string }>("SELECT client_id FROM call_members WHERE call_id=? AND user_id=?", callId, user.id);
-  if (!member || member.client_id !== clientId) throw new HttpError(409, "Du bist nicht (mehr) in diesem Anruf.");
-  if (!(await one("SELECT 1 x FROM call_members WHERE call_id=? AND user_id=?", callId, peerId))) return false;
+  const added = member && member.client_id !== clientId ? await one("SELECT 1 x FROM call_devices WHERE call_id=? AND client_id=? AND user_id=?", callId, clientId, user.id) : null;
+  if (!member || (member.client_id !== clientId && !added)) throw new HttpError(409, "Du bist nicht (mehr) in diesem Anruf.");
+  // The peer: a person's main device (their account id) or an added one.
+  if (!(await one("SELECT 1 x FROM call_members WHERE call_id=? AND user_id=?", callId, peerId)) && !(await one("SELECT 1 x FROM call_devices WHERE call_id=? AND peer_id=?", callId, peerId))) return false;
   const key = `${callId}:${[user.id, peerId].sort().join(":")}`;
   if (seen.has(key)) return false;
   if (seen.size > 10_000) seen.clear();

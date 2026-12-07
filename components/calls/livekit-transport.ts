@@ -6,11 +6,15 @@
 // it shows: every speaker's audio, the shared screen, and the cameras of
 // the tiles on screen (setVisible) – the large one in full quality, the
 // others small. What may be sent is the token's business (lib/calls/
-// livekit.ts): a listener's token cannot publish at all.
+// livekit.ts): a listener's token cannot publish at all. Identities are per
+// device (lib/calls/identity.ts): the call screen knows each by its peer id
+// (the account's id for a person's main device).
 import { Room, RoomEvent, Track, VideoQuality, type RemoteParticipant, type RemoteTrackPublication } from "livekit-client";
+import { peerOfIdentity } from "@/lib/calls/identity";
 import type { CallTransport, LocalTracks, RemoteMedia, TransportPeer } from "./transport";
 
 export type LiveKitOptions = {
+  // This device's peer id (the account's id on the main device).
   selfId: string;
   url: string;
   token: string;
@@ -50,9 +54,10 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       publication.setSubscribed(true);
       return publication.setVideoQuality(VideoQuality.HIGH);
     }
-    const shown = visible ? visible.has(participant.identity) : room.remoteParticipants.size <= 9;
+    const peer = peerOfIdentity(participant.identity);
+    const shown = visible ? visible.has(peer) : room.remoteParticipants.size <= 9;
     publication.setSubscribed(shown);
-    if (shown) publication.setVideoQuality(large === participant.identity ? VideoQuality.HIGH : VideoQuality.LOW);
+    if (shown) publication.setVideoQuality(large === peer ? VideoQuality.HIGH : VideoQuality.LOW);
   };
   const decideAll = () => {
     for (const p of room.remoteParticipants.values()) for (const pub of p.trackPublications.values()) decide(p, pub);
@@ -128,7 +133,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
           return pub && pub.isSubscribed && !pub.isMuted ? (pub.track?.mediaStreamTrack ?? null) : null;
         };
         return {
-          userId: p.identity,
+          userId: peerOfIdentity(p.identity),
           audio: streamOf(track(Track.Source.Microphone)),
           camera: streamOf(track(Track.Source.Camera)),
           screen: streamOf(track(Track.Source.ScreenShare)),
@@ -151,7 +156,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       large = largeId;
       decideAll();
     },
-    speaking: () => room.activeSpeakers.map((p) => p.identity).filter((id) => id !== options.selfId),
+    speaking: () => room.activeSpeakers.map((p) => peerOfIdentity(p.identity)).filter((id) => id !== options.selfId),
     async move(access) {
       for (const slot of Object.keys(SLOTS) as Slot[]) published[slot] = null;
       await room.disconnect();

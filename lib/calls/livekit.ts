@@ -7,8 +7,13 @@
 // go through Flowplan (lib/calls/store.ts), never peer to peer.
 //
 //   room       the call's id; a breakout room "<call id>.<n>"
-//   identity   the Flowplan account's id (no e-mail, no metadata)
+//   identity   per device: the Flowplan account's id for the person's main
+//              device, "<account id>:<device id>" for a device they added
+//              beside it (lib/calls/store.ts "Devices"; the device id is a
+//              random id, never the tab's) – deviceIdentity / identityOwner
 //   name       the account's display name, as the others see it anyway
+//   metadata   { person, device } – which person a device belongs to (no
+//              e-mail, nothing else)
 //   TTL        TOKEN_TTL_SECONDS (5 minutes): only needed to connect –
 //              LiveKit renews a connected participant's token itself. A
 //              browser that reconnects later asks Flowplan again
@@ -49,12 +54,20 @@ export function livekitGrant(input: { room: string; speaker: boolean }): VideoGr
   };
 }
 
+// Identities per device (lib/calls/identity.ts).
+export { deviceIdentity, identityMetadata, identityOwner } from "./identity";
+
 export async function livekitToken(
-  input: { room: string; speaker: boolean; identity: string; name: string },
+  input: { room: string; speaker: boolean; identity: string; name: string; metadata?: string },
   config: MediaServerConfig | null = mediaServerConfig(),
 ): Promise<string> {
   if (!config) throw new Error("No media server configured");
-  const token = new AccessToken(config.apiKey, config.apiSecret, { identity: input.identity, name: input.name.slice(0, 200), ttl: TOKEN_TTL_SECONDS });
+  const token = new AccessToken(config.apiKey, config.apiSecret, {
+    identity: input.identity,
+    name: input.name.slice(0, 200),
+    ttl: TOKEN_TTL_SECONDS,
+    ...(input.metadata ? { metadata: input.metadata } : {}),
+  });
   token.addGrant(livekitGrant(input));
   return await token.toJwt();
 }

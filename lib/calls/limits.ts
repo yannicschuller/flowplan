@@ -42,3 +42,19 @@ export const videoAllowed = (mode: CallMode) => mode !== "audio";
 // Whether one more person may join a call of `people`.
 // `max`: callMaxPeople() of lib/calls/media-config.ts with a media server.
 export const callHasRoom = (people: number, max = CALL_MAX_PEOPLE) => people < max;
+
+// A person in a call on more than one device (lib/calls/store.ts
+// "Devices"): at most CALL_MAX_DEVICES devices per person – their main one
+// and up to two added beside it.
+//   The call's size (callHasRoom, "Der Anruf ist voll") counts every
+//   device: each is a connection the others (peer to peer) or the media
+//   server carry.
+//   The mode (callMode: full, reduced, audio only) counts people, and an
+//   added device only while it sends something (microphone, camera or
+//   screen): a second device that only shows the call, or shares the
+//   whiteboard by looking at it, does not make the others' video smaller.
+export const CALL_MAX_DEVICES = 3;
+type Sends = { mic: boolean; cam: boolean; screen: boolean };
+export const deviceSends = (media: Sends) => media.mic || media.cam || media.screen;
+export const callLoad = (people: readonly { devices?: readonly { media: Sends }[] }[]) =>
+  people.length + people.reduce((n, p) => n + (p.devices ?? []).filter((d) => deviceSends(d.media)).length, 0);

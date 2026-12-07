@@ -56,6 +56,9 @@ const exact: Record<string, string> = {
   "Zu viele Nachrichten in kurzer Zeit.": "Too many messages in a short time.",
   "Diese Person ist nicht mehr im Anruf.": "This person is no longer in the call.",
   "Ab 7 Personen ist der Anruf nur Audio.": "From 7 people on, the call is audio only.",
+  // More than one device in a call (lib/calls/store.ts "Devices").
+  "Du bist schon auf einem anderen Gerät in diesem Anruf.": "You are already in this call on another device.",
+  "Du bist schon mit 3 Geräten in diesem Anruf.": "You are already in this call with 3 devices.",
   // The media server of calls (#954, lib/calls/media.ts, lib/calls/recording.ts).
   "Dieser Anruf wird aufgezeichnet. Beitreten kannst du, wenn du der Aufzeichnung zustimmst.": "This call is being recorded. You can join if you agree to the recording.",
   "Du wurdest aus diesem Anruf entfernt.": "You were removed from this call.",
