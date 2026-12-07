@@ -1,0 +1,45 @@
+/* Presence and status (#951, components/chat/presence.tsx): a dot – online,
+   away, offline, busy (in a call or a meeting) –, ringed when the person
+   does not want to be disturbed; the status's emoji beside the name.
+   Loaded with presence.tsx: the chat and the people picker
+   (components/people-picker.tsx) of other dialogs use it. */
+.chat-presence {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  vertical-align: middle;
+}
+.chat-presence.online {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.chat-presence.away {
+  border-color: var(--warn);
+  background: transparent;
+}
+.chat-presence.busy {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+.chat-presence.dnd {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--danger);
+}
+.chat-avatar-presence {
+  position: relative;
+  display: inline-flex;
+}
+.chat-avatar-presence > .chat-presence {
+  position: absolute;
+  inset-inline-end: -2px;
+  inset-block-end: -2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.chat-status-emoji {
+  flex: none;
+  font-size: var(--text-xs);
+  line-height: 1;
+}
