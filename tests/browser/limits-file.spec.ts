@@ -93,8 +93,9 @@ test("limits file: check, apply, the member sees the plan's limits", async ({ br
     expect(db.prepare("SELECT 1 FROM group_limits WHERE target=?").get(`dir:${plus}`)).toBeUndefined();
     await admin.page.screenshot({ path: `test-results/admin-verification/${info.project.name}-limits-file-check.png`, fullPage: true });
 
-    admin.page.once("dialog", (d) => void d.accept());
+    // Asked in the app's own dialog (components/confirm-dialog.tsx).
     await section.getByRole("button", { name: "Übernehmen" }).click();
+    await admin.page.getByRole("alertdialog", { name: /Änderungen jetzt übernehmen\?/ }).getByRole("button", { name: "Übernehmen" }).click();
     await expect(section).toContainText("Änderungen übernommen.");
     await expect
       .poll(() => (db.prepare("SELECT limits FROM group_limits WHERE target=?").get(`dir:${plus}`) as { limits: string } | undefined)?.limits)

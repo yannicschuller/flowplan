@@ -3,6 +3,7 @@
 // AI settings of the paid plans as one JSON file (lib/limits-file.ts) –
 // export, paste or upload, "Prüfen" lists every change, "Übernehmen"
 // applies them all at once.
+import { confirmAsk } from "../../confirm-dialog";
 import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
@@ -176,10 +177,10 @@ export function LimitsFile() {
       const result = (await mutate({ action: "admin.limitsImport", file: text, dryRun: true })) as LimitsImportResult;
       setChecked({ text, result });
     });
-  const apply = () => {
+  const apply = async () => {
     if (!checked || checked.text !== text || !checked.result.ok) return;
     const n = checked.result.changes.length;
-    if (!window.confirm(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`))) return;
+    if (!(await confirmAsk(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`), t("Übernehmen", "Apply")))) return;
     void busyRun(async () => {
       const result = (await mutate({ action: "admin.limitsImport", file: text, dryRun: false })) as LimitsImportResult;
       setApplied(result);

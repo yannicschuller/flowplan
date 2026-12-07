@@ -7,7 +7,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import { ArrowsDownUp, DownloadSimple, HardDrives, MagnifyingGlass, Plugs, Printer, Trash, UploadSimple, X, Warning, Plus, CloudArrowDown, FloppyDisk } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { confirmDanger } from "../confirm-dialog";
+import { confirmDanger, promptText } from "../confirm-dialog";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
 import { showToast } from "../toast";
@@ -927,8 +927,8 @@ function DeviceForm({ board, item, t }: { board: BoardApi; item: WhiteboardItem;
           className="button"
           disabled={saving}
           onClick={async () => {
-            const name = prompt(t("Name des eigenen Geräts in der Bibliothek:", "Name of the own device in the library:"), item.text || kindName(device.kind, t));
-            if (!name?.trim()) return;
+            const name = await promptText(t("Name des eigenen Geräts in der Bibliothek:", "Name of the own device in the library:"), { value: item.text || kindName(device.kind, t), confirm: t("Speichern", "Save") });
+            if (!name) return;
             setSaving(true);
             try {
               await api(`/api/whiteboards/${board.pageId}/rack-templates`, { action: "save", name: name.trim(), device, ...(item.fill && /^#[0-9a-f]{6}$/i.test(item.fill) ? { fill: item.fill } : {}) });

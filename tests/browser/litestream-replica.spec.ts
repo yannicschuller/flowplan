@@ -91,12 +91,12 @@ test("a stuck replica: warning, rebuild on the next start, restart now", async (
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
   await page.emulateMedia({ colorScheme: "light" });
 
-  // Restart: confirmed, then the note says it restarts.
-  page.once("dialog", (dialog) => {
-    question = dialog.message();
-    void dialog.accept();
-  });
+  // Restart: confirmed in the themed question too, then the note says it
+  // restarts.
   await restart.click();
+  await expect(ask).toContainText("Neustart-Richtlinie");
+  question = (await ask.textContent()) ?? "";
+  await ask.getByRole("button", { name: "Neu starten" }).click();
   await expect(page.getByText("Flowplan startet neu und repariert dabei die Litestream-Replik.")).toBeVisible();
   expect(question).toContain("Neustart-Richtlinie");
   expect(posted).toEqual(["litestream.rebuild", "litestream.restart"]);

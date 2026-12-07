@@ -9,7 +9,7 @@ import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { AdminBanner, Banner } from "@/lib/instance-banners";
 import { useT } from "../../i18n";
-import { confirmDanger } from "../../confirm-dialog";
+import { confirmAsk, confirmDanger } from "../../confirm-dialog";
 import { api } from "../../ui";
 import { Select } from "../../select";
 import { EmptyState, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../../settings-ui";
@@ -288,8 +288,8 @@ export function BannersSection() {
                     type="button"
                     className="text-button"
                     title={t("Auch wer ihn schon geschlossen hat, sieht ihn wieder.", "Also those who closed it see it again.")}
-                    onClick={() => {
-                      if (confirm(t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open Flowplan.`)))
+                    onClick={async () => {
+                      if (await confirmAsk(t(`Allen wieder anzeigen? ${b.closed} Personen haben ihn geschlossen; sie sehen ihn beim nächsten Öffnen wieder.`, `Show to everyone again? ${b.closed} people closed it; they see it again the next time they open Flowplan.`), t("Wieder anzeigen", "Show again")))
                         void act({ action: "banners.reset", id: b.id });
                     }}
                   >

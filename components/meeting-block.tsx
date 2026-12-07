@@ -52,7 +52,7 @@ import {
   BellRinging,
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
-import { confirmDanger } from "./confirm-dialog";
+import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { serverMessage } from "@/lib/server-message";
 import { useEditorEditable } from "./editor-editable";
 import { Meeting, MeetingCite, MeetingTranscript } from "@/lib/meeting-schema";
@@ -554,7 +554,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
       } catch (error) {
         return handle(error);
       }
-      if (!window.confirm(t("Erneut transkribieren? Transkript und Zusammenfassung werden neu erstellt.", "Transcribe again? The transcript and the summary are created anew."))) return;
+      if (!(await confirmAsk(t("Erneut transkribieren? Transkript und Zusammenfassung werden neu erstellt.", "Transcribe again? The transcript and the summary are created anew."), t("Erneut transkribieren", "Transcribe again")))) return;
     }
     setCorrected(0);
     try {

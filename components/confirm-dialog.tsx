@@ -1,9 +1,12 @@
 "use client";
 // The themed question before a destructive action (#696): deleting,
-// removing, discarding or ending something. Everything else asks the
-// browser (window.confirm) as before.
+// removing, discarding or ending something – and, in the same look, any
+// other question (confirmAsk: the confirming button is the primary one)
+// and a name or text asked for (promptText, in place of window.prompt).
 //
 //   if (!(await confirmDanger(t("Webhook löschen? …", "Delete the webhook? …"), t("Löschen", "Delete")))) return;
+//   if (!(await confirmAsk(t("3 Änderungen übernehmen?", "Apply 3 changes?"), t("Übernehmen", "Apply")))) return;
+//   const name = await promptText(t("Name des Geräts:", "Name of the device:"), { value: "Switch", confirm: t("Speichern", "Save") });
 //
 // An alert dialog in the app's look, rendered once by <ConfirmHost/> in the
 // root layout: the focus starts on "Abbrechen" (the safe choice) and stays
@@ -12,10 +15,13 @@
 // to where it was. Without a host (it is not mounted yet) the browser's
 // confirm answers instead, so a question is never skipped.
 import * as Dialog from "@radix-ui/react-dialog";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useT } from "./i18n";
 
-type Question = { id: number; text: string; confirm: string; resolve: (ok: boolean) => void; returnTo: HTMLElement | null };
+// "danger": the confirming button red; "ask": the primary one; "prompt": a
+// text field above the buttons, its value the answer (null: cancelled).
+type Kind = "danger" | "ask" | "prompt";
+type Question = { id: number; kind: Kind; text: string; confirm: string; value: string; maxLength?: number; resolve: (answer: string | null) => void; returnTo: HTMLElement | null };
 
 let current: Question | null = null;
 // Where the focus goes once the dialog has closed (Radix returns it only to
@@ -55,24 +61,22 @@ function escape(event: KeyboardEvent) {
   settle(false);
 }
 
-function settle(ok: boolean) {
+// `answer`: the text (a prompt) or "" (confirmed); null: cancelled.
+function settle(ok: boolean, answer = "") {
   const question = current;
   if (!question) return;
   current = null;
   window.removeEventListener("keydown", escape, true);
   returnTo = question.returnTo;
   emit();
-  question.resolve(ok);
+  question.resolve(ok ? answer : null);
 }
 
-// Resolves true when the action is confirmed. `confirm` names the action
-// on its button ("Löschen", "Entfernen", "Beenden" …).
-export function confirmDanger(text: string, confirm: string): Promise<boolean> {
-  if (!hosts) return Promise.resolve(typeof window !== "undefined" && window.confirm(text));
+function ask(kind: Kind, text: string, confirm: string, value = "", maxLength?: number): Promise<string | null> {
   // A newer question replaces an open one, which counts as cancelled.
   settle(false);
-  return new Promise<boolean>((resolve) => {
-    current = { id: ++serial, text, confirm, resolve, returnTo: focusOrigin() };
+  return new Promise<string | null>((resolve) => {
+    current = { id: ++serial, kind, text, confirm, value, maxLength, resolve, returnTo: focusOrigin() };
     // Added while the Escape that asked is still on its way: listeners added
     // to the window then do not hear that one, only the next.
     window.addEventListener("keydown", escape, true);
@@ -80,10 +84,38 @@ export function confirmDanger(text: string, confirm: string): Promise<boolean> {
   });
 }
 
+// Resolves true when the action is confirmed. `confirm` names the action
+// on its button ("Löschen", "Entfernen", "Beenden" …).
+export function confirmDanger(text: string, confirm: string): Promise<boolean> {
+  if (!hosts) return Promise.resolve(typeof window !== "undefined" && window.confirm(text));
+  return ask("danger", text, confirm).then((answer) => answer !== null);
+}
+
+// The same question for an action that destroys nothing ("Übernehmen",
+// "Neu erzeugen" …): its button is the primary one.
+export function confirmAsk(text: string, confirm: string): Promise<boolean> {
+  if (!hosts) return Promise.resolve(typeof window !== "undefined" && window.confirm(text));
+  return ask("ask", text, confirm).then((answer) => answer !== null);
+}
+
+// A short text asked for (a name): resolves the trimmed text, or null when
+// cancelled or left empty. The field starts with `value`, selected.
+export function promptText(text: string, options: { value?: string; confirm: string; maxLength?: number }): Promise<string | null> {
+  if (!hosts) {
+    const answer = typeof window !== "undefined" ? window.prompt(text, options.value ?? "") : null;
+    return Promise.resolve(answer?.trim() || null);
+  }
+  return ask("prompt", text, options.confirm, options.value ?? "", options.maxLength).then((answer) => answer?.trim() || null);
+}
+
 export function ConfirmHost() {
   const t = useT();
   const question = useSyncExternalStore(subscribe, () => current, () => null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // The prompt's text, started anew for every question.
+  const [draft, setDraft] = useState({ id: 0, value: "" });
+  const value = question && draft.id === question.id ? draft.value : (question?.value ?? "");
   useEffect(() => {
     hosts++;
     return () => {
@@ -91,6 +123,7 @@ export function ConfirmHost() {
       if (!hosts) settle(false);
     };
   }, []);
+  const prompt = question?.kind === "prompt";
   return (
     // A click beside it (Escape is taken by escape() above): cancelled once
     // the event is over – closed at once, a dialog below would take the
@@ -101,14 +134,20 @@ export function ConfirmHost() {
       }}>
       <Dialog.Portal>
         <Dialog.Overlay className="modal-overlay confirm-overlay" />
+        {/* A question: role="alertdialog"; a prompt: role="dialog". */}
         <Dialog.Content
-          role="alertdialog"
-          className="modal confirm-dialog"
+          role={prompt ? "dialog" : "alertdialog"}
+          className={`modal confirm-dialog${prompt ? " confirm-prompt" : ""}`}
           aria-describedby={undefined}
           data-confirm-dialog
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            cancel.current?.focus({ preventScroll: true });
+            // A prompt: the field, its text selected; a question: the safe
+            // choice.
+            if (prompt) {
+              field.current?.focus({ preventScroll: true });
+              field.current?.select();
+            } else cancel.current?.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -117,17 +156,44 @@ export function ConfirmHost() {
             if (target?.isConnected) target.focus({ preventScroll: true });
           }}
         >
-          <Dialog.Title asChild>
-            <p className="confirm-dialog-text">{question?.text}</p>
-          </Dialog.Title>
-          <div className="modal-actions">
-            <button ref={cancel} type="button" className="button" onClick={() => settle(false)}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button type="button" className="button danger-solid" onClick={() => settle(true)}>
-              {question?.confirm}
-            </button>
-          </div>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (prompt && !value.trim()) return;
+              settle(true, prompt ? value : "");
+            }}
+          >
+            {prompt ? (
+              <>
+                <Dialog.Title asChild>
+                  <label className="confirm-dialog-text" htmlFor="confirm-prompt-field">
+                    {question?.text}
+                  </label>
+                </Dialog.Title>
+                <input
+                  ref={field}
+                  id="confirm-prompt-field"
+                  className="confirm-prompt-field"
+                  value={value}
+                  maxLength={question?.maxLength}
+                  autoComplete="off"
+                  onChange={(e) => question && setDraft({ id: question.id, value: e.target.value })}
+                />
+              </>
+            ) : (
+              <Dialog.Title asChild>
+                <p className="confirm-dialog-text">{question?.text}</p>
+              </Dialog.Title>
+            )}
+            <div className="modal-actions">
+              <button ref={cancel} type="button" className="button" onClick={() => settle(false)}>
+                {t("Abbrechen", "Cancel")}
+              </button>
+              <button type="submit" className={`button ${question?.kind === "danger" ? "danger-solid" : "primary"}`} disabled={prompt && !value.trim()}>
+                {question?.confirm}
+              </button>
+            </div>
+          </form>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

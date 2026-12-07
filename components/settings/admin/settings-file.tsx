@@ -5,6 +5,7 @@
 // "Prüfen" lists every change and every error, "Übernehmen" applies them
 // all at once. Built like the limits file (./limits-file.tsx) and shares
 // its wording of the limits' changes and errors.
+import { confirmAsk } from "../../confirm-dialog";
 import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
@@ -115,10 +116,10 @@ export function SettingsFile() {
       const result = (await mutate({ action: "admin.settingsImport", file: text, dryRun: true })) as SettingsImportResult;
       setChecked({ text, result });
     });
-  const apply = () => {
+  const apply = async () => {
     if (!checked || checked.text !== text || !checked.result.ok) return;
     const n = checked.result.changes.length;
-    if (!window.confirm(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`))) return;
+    if (!(await confirmAsk(t(`${n} Änderungen jetzt übernehmen? Alle oder keine werden gespeichert.`, `Apply ${n} changes now? All or none are saved.`), t("Übernehmen", "Apply")))) return;
     void busyRun(async () => {
       const result = (await mutate({ action: "admin.settingsImport", file: text, dryRun: false })) as SettingsImportResult;
       setApplied(result);

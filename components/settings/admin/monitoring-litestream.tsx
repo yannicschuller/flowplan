@@ -55,13 +55,14 @@ export function LitestreamWarning({ s, reload }: { s: SystemOverview; reload: ()
     )
       void act("litestream.rebuild");
   };
-  const restart = () => {
+  const restart = async () => {
     if (
-      confirm(
+      await confirmDanger(
         t(
           "Flowplan jetzt neu starten? Alle sind für einen Moment getrennt. Der Container startet nur von selbst wieder, wenn er eine Neustart-Richtlinie hat (etwa restart: unless-stopped; in Coolify der Standard).",
           "Restart Flowplan now? Everyone is disconnected for a moment. The container only starts again by itself if it has a restart policy (such as restart: unless-stopped; the default in Coolify).",
         ),
+        t("Neu starten", "Restart"),
       )
     )
       void act("litestream.restart");

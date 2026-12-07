@@ -19,3 +19,14 @@
   margin-top: 20px;
   flex-wrap: wrap;
 }
+/* A name or text asked for (promptText): the question as the field's
+   label, the field across the dialog. */
+label.confirm-dialog-text {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--text);
+  font-weight: 500;
+}
+.confirm-prompt-field {
+  width: 100%;
+}

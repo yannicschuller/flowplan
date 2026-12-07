@@ -6,6 +6,7 @@ import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CONTROL, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import type { AlertEvent, OpsOverview } from "@/lib/admin-ops";
+import { confirmAsk } from "./confirm-dialog";
 
 const when = (ms: number | null) =>
   ms ? new Date(ms).toLocaleString(LOCALE_TAG, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
@@ -92,8 +93,8 @@ export function AlertsForm({
                 type="button"
                 className="button"
                 disabled={busy}
-                onClick={() => {
-                  if (confirm(t("Neuen Signaturschlüssel erzeugen? Der Empfänger braucht ihn dann ebenfalls.", "Create a new signing secret? The receiver then needs it as well.")))
+                onClick={async () => {
+                  if (await confirmAsk(t("Neuen Signaturschlüssel erzeugen? Der Empfänger braucht ihn dann ebenfalls.", "Create a new signing secret? The receiver then needs it as well."), t("Neu erzeugen", "Create")))
                     void send({ action: "alerts.save", url, events, newSecret: true });
                 }}
               >
