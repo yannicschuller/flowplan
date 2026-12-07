@@ -4565,6 +4565,8 @@ export type CommandCalendarSyncMap = {
   /** Calendar ID from the provider's calendar list */
   calendarId: string;
   calendarName?: string;
+  /** The calendar is already synced with another view of the caller: move that sync to this view (same database: links kept; another database: starts anew) */
+  move?: boolean;
 };
 
 export type CommandCalendarSyncMapResult = {

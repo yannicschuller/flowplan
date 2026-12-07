@@ -2881,6 +2881,7 @@ CommandCalendarSyncMap = TypedDict("CommandCalendarSyncMap", {
     "viewId": Required[str],
     "calendarId": Required[str],  # Calendar ID from the provider's calendar list
     "calendarName": str,
+    "move": bool,  # The calendar is already synced with another view of the caller: move that sync to this view (same database: links kept; another database: starts anew)
 }, total=False)
 
 CommandCalendarSyncMapResult = TypedDict("CommandCalendarSyncMapResult", {
