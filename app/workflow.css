@@ -887,16 +887,9 @@
   margin-top: 2px;
   color: var(--wf-warn);
 }
-.wf-setting {
-  align-items: flex-start;
-  font-weight: 550;
-}
-.wf-setting input {
-  margin-top: 3px;
-}
 .wf-setting-help {
-  margin: -4px 0 0 24px;
-  font-size: 13px;
+  font-size: var(--text-sm-plus);
+  line-height: 1.5;
 }
 .wf-setting-help p {
   margin: 0 0 6px;
@@ -1708,8 +1701,4 @@ p.wf-warning.small {
   .wf-route {
     grid-template-columns: 1fr;
   }
-}
-.wf-setting-zone {
-  margin-top: 4px;
-  font-size: 13px;
 }

@@ -7,6 +7,7 @@ import { Lightning, Warning, WarningCircle } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
 import { Modal, api } from "../ui";
 import { Select } from "../select";
+import { SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow, SettingsToggle } from "../settings-dialog";
 import { isTrigger, nodeSpec } from "@/lib/workflows/catalog";
 import { nodePorts, outgoing, type WorkflowGraph } from "@/lib/workflows/graph";
 import { displayContext, nodeSummary, portLabel, typeName, type Issue, type Person, type Workspace, useStableT } from "./model";
@@ -523,45 +524,64 @@ export function SettingsDialog({ open, graph, editable, onChange, onClose }: { o
   // The browser's zone and UTC first, the workflow's own always listed.
   const zones = useMemo(() => [...new Set([browser, "UTC", zone, ...Intl.supportedValuesOf("timeZone")])], [browser, zone]);
   return (
-    <Modal open={open} onClose={onClose} title={t("Einstellungen des Workflows", "Workflow settings")}>
-      <div className="wf-dialog">
-        <div className="wf-field">
-          <label className="wf-field-label" htmlFor={`${id}-zone`}>
-            {t("Zeitzone", "Time zone")}
-          </label>
-          <Select id={`${id}-zone`} value={zone} disabled={!editable} aria-describedby={`${id}-zone-help`} onChange={(e) => { const value = e.target.value; onChange((g) => ({ ...g, settings: { ...g.settings, timeZone: value } })); }}>
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z}
-              </option>
-            ))}
-          </Select>
-          <div id={`${id}-zone-help`} className="muted wf-setting-zone">
-            {t(
-              "Gilt für Zeitpläne ohne eigene Zeitzone, für „Heute“ und „Gestern“ (etwa bei Journaltagen) und für Datumswerte. „Heute“ ist der Tag, an dem ein Lauf beginnt. Wirkt nach dem Aktivieren.",
-              "Applies to schedules without a time zone of their own, to “Today” and “Yesterday” (journal days, say) and to date values. “Today” is the day a run starts. Takes effect once activated.",
+    <Modal open={open} onClose={onClose} title={t("Einstellungen des Workflows", "Workflow settings")} sheet>
+      <div className="wf-dialog wf-settings-dialog">
+        <SettingsGroup>
+          <SettingsRow
+            label={t("Zeitzone", "Time zone")}
+            htmlFor={`${id}-zone`}
+            hintId={`${id}-zone-help`}
+            hint={
+              <>
+                {t(
+                  "Gilt für Zeitpläne ohne eigene Zeitzone, für „Heute“ und „Gestern“ (etwa bei Journaltagen) und für Datumswerte. „Heute“ ist der Tag, an dem ein Lauf beginnt. Wirkt nach dem Aktivieren.",
+                  "Applies to schedules without a time zone of their own, to “Today” and “Yesterday” (journal days, say) and to date values. “Today” is the day a run starts. Takes effect once activated.",
+                )}
+                {zone !== browser && <> {t(`Deine Zeitzone ist ${browser}.`, `Your time zone is ${browser}.`)}</>}
+              </>
+            }
+            wide
+          >
+            <Select id={`${id}-zone`} value={zone} disabled={!editable} aria-describedby={`${id}-zone-help`} onChange={(e) => { const value = e.target.value; onChange((g) => ({ ...g, settings: { ...g.settings, timeZone: value } })); }}>
+              {zones.map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup title={t("Empfänger und Ziele", "Recipients and targets")}>
+          <SettingsToggle
+            label={t("KI und Auslöser-Daten dürfen Empfänger und Ziele bestimmen", "AI and trigger data may choose recipients and targets")}
+            hint={t(
+              "Aus (Standard) schützt davor, dass Daten von außen bestimmen, an wen der Workflow schreibt oder was er ändert.",
+              "Off (default) keeps data from outside from deciding whom the workflow writes to or what it changes.",
             )}
-            {zone !== browser && <> {t(`Deine Zeitzone ist ${browser}.`, `Your time zone is ${browser}.`)}</>}
-          </div>
-        </div>
-        <label className="wf-check wf-setting">
-          <input type="checkbox" checked={allowed} disabled={!editable} aria-describedby={`${id}-help`} onChange={(e) => set(e.target.checked)} />
-          <span>{t("KI und Auslöser-Daten dürfen Empfänger und Ziele bestimmen", "AI and trigger data may choose recipients and targets")}</span>
-        </label>
-        <div id={`${id}-help`} className="wf-setting-help muted">
-          <p>
-            {t(
-              "Aus (Standard): Wen der Workflow benachrichtigt, wem er E-Mails schickt, wer freigibt und welche Seite oder welchen Eintrag er ändert, darf nicht aus einer KI-Antwort, einer HTTP-Antwort oder aus Daten kommen, die der Auslöser von außen bringt – Formularantworten, Webhook-Inhalte, eingehende E-Mails, Kommentartexte. Wer solche Daten schickt, kann darin Anweisungen verstecken und so bestimmen, an wen der Workflow schreibt oder was er ändert.",
-              "Off (default): whom the workflow notifies or e-mails, who approves and which page or record it changes must not come from an AI answer, an HTTP answer or data the trigger brings from outside – form answers, webhook bodies, inbound e-mails, comment texts. Whoever sends such data can hide instructions in it and so decide whom the workflow writes to or what it changes.",
-            )}
-          </p>
-          <p>
-            {t(
-              "Schalte es nur ein, wenn genau das gewollt ist – etwa eine Bestätigung an die Adresse aus dem Formular. Die Prüfung zeigt dann jede solche Stelle als Hinweis; auch eingeschaltet bleiben Ziele im Arbeitsbereich des Workflows.",
-              "Turn it on only when that is exactly what you want – a confirmation to the address from the form, say. The check then shows each such place as a note; even with it on, targets stay in the workflow’s workspace.",
-            )}
-          </p>
-        </div>
+            checked={allowed}
+            disabled={!editable}
+            describedBy={`${id}-help`}
+            onChange={set}
+          />
+          <SettingsBlock>
+            <SettingsDisclosure label={t("Mehr dazu", "More about this")}>
+              <div id={`${id}-help`} className="wf-setting-help muted">
+                <p>
+                  {t(
+                    "Aus (Standard): Wen der Workflow benachrichtigt, wem er E-Mails schickt, wer freigibt und welche Seite oder welchen Eintrag er ändert, darf nicht aus einer KI-Antwort, einer HTTP-Antwort oder aus Daten kommen, die der Auslöser von außen bringt – Formularantworten, Webhook-Inhalte, eingehende E-Mails, Kommentartexte. Wer solche Daten schickt, kann darin Anweisungen verstecken und so bestimmen, an wen der Workflow schreibt oder was er ändert.",
+                    "Off (default): whom the workflow notifies or e-mails, who approves and which page or record it changes must not come from an AI answer, an HTTP answer or data the trigger brings from outside – form answers, webhook bodies, inbound e-mails, comment texts. Whoever sends such data can hide instructions in it and so decide whom the workflow writes to or what it changes.",
+                  )}
+                </p>
+                <p>
+                  {t(
+                    "Schalte es nur ein, wenn genau das gewollt ist – etwa eine Bestätigung an die Adresse aus dem Formular. Die Prüfung zeigt dann jede solche Stelle als Hinweis; auch eingeschaltet bleiben Ziele im Arbeitsbereich des Workflows.",
+                    "Turn it on only when that is exactly what you want – a confirmation to the address from the form, say. The check then shows each such place as a note; even with it on, targets stay in the workflow’s workspace.",
+                  )}
+                </p>
+              </div>
+            </SettingsDisclosure>
+          </SettingsBlock>
+        </SettingsGroup>
         <div className="modal-actions">
           <button type="button" className="button primary" onClick={onClose}>
             {t("Fertig", "Done")}

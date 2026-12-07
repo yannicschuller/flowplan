@@ -44,6 +44,7 @@ import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
 import { Avatar, Modal, showNotice } from "../../ui";
 import { Select } from "../../select";
+import { SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
 import { EmptyState, NumberField, SaveState, StatusBadge, useSaveState, type Tone } from "../../settings-ui";
 import { AiUserSwitch } from "../../ai-settings";
 import { AiRulePanel } from "./ai-rule";
@@ -611,19 +612,20 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
             </Select>
             <small>{t("Admins verwalten die ganze Instanz.", "Admins manage the whole instance.")}</small>
           </div>
-          <label className="ws-check">
-            <input type="checkbox" checked={withWorkspace} onChange={(e) => setWithWorkspace(e.target.checked)} disabled={busy} />
-            <span>
-              {t("Auch einen Arbeitsbereich für die Person anlegen", "Also create a workspace for this person")}
-              <small>{t("Mit den Startinhalten neuer Konten. Ohne ihn bekommt die Person bei der ersten Anmeldung einen eigenen, wenn sie in keinem Mitglied ist.", "With the starter content of new accounts. Without it, the person gets one of their own at the first sign-in unless they are a member of one.")}</small>
-            </span>
-          </label>
-          {withWorkspace && (
-            <div className="ws-field">
-              <label htmlFor="create-account-workspace">{t("Name des Arbeitsbereichs", "Workspace name")}</label>
-              <input id="create-account-workspace" required maxLength={100} autoComplete="off" value={workspaceName} onChange={(e) => setWorkspace(e.target.value)} disabled={busy} />
-            </div>
-          )}
+          <SettingsGroup className="ws-create-workspace">
+            <SettingsToggle
+              label={t("Auch einen Arbeitsbereich für die Person anlegen", "Also create a workspace for this person")}
+              hint={t("Mit den Startinhalten neuer Konten. Ohne ihn bekommt die Person bei der ersten Anmeldung einen eigenen, wenn sie in keinem Mitglied ist.", "With the starter content of new accounts. Without it, the person gets one of their own at the first sign-in unless they are a member of one.")}
+              checked={withWorkspace}
+              disabled={busy}
+              onChange={setWithWorkspace}
+            />
+            {withWorkspace && (
+              <SettingsRow label={t("Name des Arbeitsbereichs", "Workspace name")} htmlFor="create-account-workspace" wide>
+                <input id="create-account-workspace" required maxLength={100} autoComplete="off" value={workspaceName} onChange={(e) => setWorkspace(e.target.value)} disabled={busy} />
+              </SettingsRow>
+            )}
+          </SettingsGroup>
           <p className="ws-note">
             {mail
               ? t(

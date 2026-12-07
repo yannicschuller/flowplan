@@ -37903,22 +37903,8 @@ html.split-resizing.split-resizing-stacked * {
 .push-status-note {
   padding: 10px 16px 12px;
 }
-.push-rotate p {
-  margin: 0 0 12px;
-  line-height: 1.5;
-}
-.push-rotate-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 16px;
-  color: var(--secondary);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-.push-rotate-option input {
-  flex: none;
-  margin-top: 3px;
+.push-rotate .sd-choices {
+  margin-bottom: 20px;
 }
 @container main (max-width: 720px) {
   .push-status-value,
