@@ -20,6 +20,9 @@ export const POLL_REFRESH_MS = 10_000;
 export const PRESENCE_REFRESH_MS = 30_000;
 
 export type Wanted = { boot: boolean; page: boolean };
+// The chat's signal in the tab: detail is the ids of the conversations that
+// changed, or null for "maybe all" (after a reconnect).
+export const CHAT_CHANGED_EVENT = "flowplan:chat-changed";
 // What a message asks this tab to fetch (null: nothing). Exported for tests.
 export function wantedFor(event: LiveEvent, openPageId: string | null): Wanted | null {
   if (event.type === "ready") return { boot: true, page: true };
@@ -115,6 +118,10 @@ export function useWorkspaceSignals(
         // updated" blocks, #807, components/page-blocks-view.tsx).
         if (event.type === "ready" || event.parts.includes("tree") || event.parts.includes("pages"))
           window.dispatchEvent(new CustomEvent("flowplan:workspace-changed", { detail: event.type === "changed" ? (event.pages ?? []) : [] }));
+        // The chat (#951, components/chat/): the conversations named, or
+        // all of them after (re)connecting.
+        if (event.type === "ready" || event.parts.includes("chat"))
+          window.dispatchEvent(new CustomEvent(CHAT_CHANGED_EVENT, { detail: event.type === "changed" ? (event.chats ?? []) : null }));
         const wanted = wantedFor(event, openPage.current);
         if (wanted) want(wanted);
       },

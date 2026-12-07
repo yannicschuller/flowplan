@@ -1,0 +1,260 @@
+"use client";
+// One chat message (#951): name and time (left out while one person's
+// messages run on), the text, files, reactions, its thread's replies and
+// what was made of it; tools on hover and keyboard focus – react, reply in
+// the thread, and the menu: edit, delete, as a task or page, remind me
+// later, pin, copy link.
+import { useState } from "react";
+import * as Dropdown from "@radix-ui/react-dropdown-menu";
+import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PushPin, Smiley, Trash } from "@phosphor-icons/react";
+import { useLocale, useT } from "../i18n";
+import { Avatar } from "../ui";
+import { Reactions, quickReactions } from "../reactions";
+import { fileSizeText, attachmentKind } from "../comment-body";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { pageLocationHash } from "@/lib/page-location";
+import { ChatText, type ChatRefs } from "./chat-text";
+import { ChatComposer, type ComposerPage } from "./chat-composer";
+import { toComposer, type ChatMessage, type ComposerRef } from "@/lib/chat-client";
+
+export type MessageActions = {
+  react: (m: ChatMessage, emoji: string, on: boolean) => void;
+  thread?: (m: ChatMessage) => void;
+  edit: (m: ChatMessage, text: string) => Promise<boolean>;
+  remove: (m: ChatMessage) => void;
+  toTask?: (m: ChatMessage) => void;
+  toPage?: (m: ChatMessage) => void;
+  remind?: (m: ChatMessage) => void;
+  pin?: (m: ChatMessage, on: boolean) => void;
+  copyLink: (m: ChatMessage) => void;
+  retry: (m: ChatMessage) => void;
+  openPage: (pageId: string, rowId: string | null) => void;
+};
+
+export const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" });
+
+export function ChatMessageItem({
+  m,
+  text,
+  refs,
+  me,
+  people,
+  pages,
+  composerPages,
+  runOn,
+  highlight,
+  mayPost,
+  encrypted,
+  pinned,
+  actions,
+}: {
+  m: ChatMessage;
+  // The readable text (decrypted in encrypted spaces; null: not readable).
+  text: string | null;
+  refs: ChatRefs;
+  me: string;
+  people: ReadonlyMap<string, string>;
+  pages: ReadonlyMap<string, { title: string }>;
+  composerPages: readonly ComposerPage[];
+  runOn: boolean;
+  highlight: boolean;
+  mayPost: boolean;
+  encrypted: boolean;
+  pinned: boolean;
+  actions: MessageActions;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const [editing, setEditing] = useState<{ text: string; refs: ComposerRef[] } | null>(null);
+  const [reacting, setReacting] = useState(false);
+  const name = m.author?.name ?? t("Gelöschtes Konto", "Deleted account");
+  const when = new Date(m.createdAt);
+  const full = when.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const live = !m.deleted && !m.pending;
+  const readable = text !== null;
+  return (
+    <article
+      className={`chat-message${runOn ? " run-on" : ""}${highlight ? " flash" : ""}${m.pending ? " pending" : ""}${m.failed ? " failed" : ""}${m.deleted ? " deleted" : ""}${pinned ? " pinned" : ""}`}
+      data-chat-message={m.id}
+      aria-label={t(`${name}, ${full}`, `${name}, ${full}`)}
+      tabIndex={-1}
+    >
+      <div className="chat-message-gutter">{runOn ? <time dateTime={when.toISOString()}>{timeOf(m.createdAt)}</time> : <Avatar name={name} userId={m.author?.id} />}</div>
+      <div className="chat-message-main">
+        {!runOn && (
+          <header className="chat-message-head">
+            <strong>{name}</strong>
+            <time dateTime={when.toISOString()} title={full}>
+              {timeOf(m.createdAt)}
+            </time>
+            {pinned && (
+              <span className="chat-message-pin" title={t("Angeheftet", "Pinned")}>
+                <PushPin size={12} weight="fill" aria-label={t("Angeheftet", "Pinned")} />
+              </span>
+            )}
+          </header>
+        )}
+        {m.threadId && m.alsoChannel && <div className="chat-message-thread-note">{t("Antwort in einem Thread", "Replied in a thread")}</div>}
+        {editing ? (
+          <ChatComposer
+            label={t("Nachricht bearbeiten", "Edit message")}
+            placeholder=""
+            initial={editing}
+            people={[...people.entries()].map(([id, n]) => ({ id, name: n }))}
+            channelMention={false}
+            pages={composerPages}
+            workspaceId=""
+            attach={false}
+            autoFocus
+            submitLabel={t("Speichern", "Save")}
+            onCancel={() => setEditing(null)}
+            onSend={async (value) => {
+              const ok = await actions.edit(m, value);
+              if (ok) setEditing(null);
+              return ok;
+            }}
+          />
+        ) : m.deleted ? (
+          <p className="chat-message-text muted">{t("Diese Nachricht wurde gelöscht.", "This message was deleted.")}</p>
+        ) : readable ? (
+          <div className="chat-message-text">
+            {text && <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />}
+            {m.editedAt && (
+              <span className="chat-edited" title={new Date(m.editedAt).toLocaleString(LOCALE_TAG)}>
+                {t("(bearbeitet)", "(edited)")}
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className="chat-message-text muted">
+            <Lock size={12} aria-hidden="true" /> {encrypted ? t("Verschlüsselte Nachricht – entsperre den Bereich, um sie zu lesen.", "Encrypted message – unlock the space to read it.") : ""}
+          </p>
+        )}
+        {m.attachments.length > 0 && (
+          <ul className="chat-files">
+            {m.attachments.map((f) =>
+              attachmentKind(f) === "image" ? (
+                <li key={f.id}>
+                  <a href={f.url} target="_blank" rel="noopener noreferrer" className="chat-file-image">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={f.url} alt={f.name} loading="lazy" />
+                  </a>
+                </li>
+              ) : (
+                <li key={f.id}>
+                  <a href={f.url} target="_blank" rel="noopener noreferrer" className="chip chat-file">
+                    <FileIcon size={14} aria-hidden="true" />
+                    <span>{f.name}</span>
+                    <small>{fileSizeText(f.size)}</small>
+                  </a>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+        {m.links.length > 0 && (
+          <div className="chat-made">
+            {m.links.map((l) => (
+              <a key={`${l.pageId}:${l.rowId}`} className="chip chat-made-link" href={pageLocationHash({ pageId: l.pageId, rowId: l.rowId ?? undefined })}>
+                {l.rowId ? <CheckSquare size={12} aria-hidden="true" /> : <FileIcon size={12} aria-hidden="true" />}
+                {pages.get(l.pageId)?.title || (l.rowId ? t("Aufgabe", "Task") : t("Seite", "Page"))}
+              </a>
+            ))}
+          </div>
+        )}
+        {m.reactions.length > 0 && live && (
+          <Reactions reactions={m.reactions.map((r) => ({ ...r, names: [] }))} disabled={!mayPost} onToggle={(emoji, on) => actions.react(m, emoji, on)} />
+        )}
+        {m.replyCount > 0 && !m.threadId && actions.thread && (
+          <button type="button" className="chat-thread-link" onClick={() => actions.thread!(m)}>
+            {m.replyCount === 1 ? t("1 Antwort", "1 reply") : t(`${m.replyCount} Antworten`, `${m.replyCount} replies`)}
+            {m.lastReplyAt && <small> · {new Date(m.lastReplyAt).toLocaleString(locale === "de" ? "de-DE" : LOCALE_TAG, { dateStyle: "short", timeStyle: "short" })}</small>}
+          </button>
+        )}
+        {m.failed && (
+          <p className="chat-message-failed" role="alert">
+            {t("Nicht gesendet.", "Not sent.")}{" "}
+            <button type="button" className="link-button" onClick={() => actions.retry(m)}>
+              {t("Erneut senden", "Send again")}
+            </button>
+          </p>
+        )}
+      </div>
+      {live && !editing && (
+        <div className="chat-message-tools" role="toolbar" aria-label={t("Aktionen der Nachricht", "Message actions")}>
+          {mayPost && (
+            <span className="chat-react">
+              <button type="button" className="icon-button" aria-label={t("Reagieren", "React")} title={t("Reagieren", "React")} aria-expanded={reacting} onClick={() => setReacting(!reacting)}>
+                <Smiley size={16} />
+              </button>
+              {reacting && (
+                <span className="reaction-picker chat-reaction-picker" role="group" aria-label={t("Emoji wählen", "Choose emoji")} onKeyDown={(e) => e.key === "Escape" && setReacting(false)}>
+                  {quickReactions.map((emoji) => (
+                    <button
+                      type="button"
+                      key={emoji}
+                      aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
+                      onClick={() => {
+                        setReacting(false);
+                        actions.react(m, emoji, !m.reactions.find((r) => r.emoji === emoji)?.mine);
+                      }}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                </span>
+              )}
+            </span>
+          )}
+          {actions.thread && !m.threadId && mayPost && (
+            <button type="button" className="icon-button" aria-label={t("Im Thread antworten", "Reply in thread")} title={t("Im Thread antworten", "Reply in thread")} onClick={() => actions.thread!(m)}>
+              <ArrowBendUpLeft size={16} />
+            </button>
+          )}
+          <Dropdown.Root>
+            <Dropdown.Trigger className="icon-button" aria-label={t("Weitere Aktionen", "More actions")} title={t("Weitere Aktionen", "More actions")}>
+              <DotsThree size={16} />
+            </Dropdown.Trigger>
+            <Dropdown.Portal>
+              <Dropdown.Content className="dropdown" align="end">
+                {m.mayEdit && readable && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => setEditing(toComposer(text ?? "", refs, { untitled: t("Ohne Titel", "Untitled") }))}>
+                    <PencilSimple /> {t("Bearbeiten", "Edit")}
+                  </Dropdown.Item>
+                )}
+                {actions.toTask && readable && !encrypted && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => actions.toTask!(m)}>
+                    <CheckSquare /> {t("Als Aufgabe", "As a task")}
+                  </Dropdown.Item>
+                )}
+                {actions.toPage && readable && !encrypted && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => actions.toPage!(m)}>
+                    <FileIcon /> {t("Als Seite", "As a page")}
+                  </Dropdown.Item>
+                )}
+                {actions.remind && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => actions.remind!(m)}>
+                    <BellRinging /> {t("Später erinnern", "Remind me later")}
+                  </Dropdown.Item>
+                )}
+                {actions.pin && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => actions.pin!(m, !pinned)}>
+                    <PushPin /> {pinned ? t("Lösen", "Unpin") : t("Anheften", "Pin")}
+                  </Dropdown.Item>
+                )}
+                <Dropdown.Item className="dropdown-item" onSelect={() => actions.copyLink(m)}>
+                  <LinkSimple /> {t("Link kopieren", "Copy link")}
+                </Dropdown.Item>
+                {m.mayDelete && (
+                  <Dropdown.Item className="dropdown-item danger" onSelect={() => actions.remove(m)}>
+                    <Trash /> {t("Löschen", "Delete")}
+                  </Dropdown.Item>
+                )}
+              </Dropdown.Content>
+            </Dropdown.Portal>
+          </Dropdown.Root>
+        </div>
+      )}
+    </article>
+  );
+}

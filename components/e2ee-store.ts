@@ -315,6 +315,37 @@ export async function encryptTitle(spaceId: string, pageId: string, title: strin
   return cipher;
 }
 
+// ---- Chat messages (#951) ----
+
+// Decrypted in this tab, by message id and cipher text.
+const chats = new Map<string, string>();
+export function decryptedChat(messageId: string, cipher: string) {
+  return chats.get(`${messageId}:${cipher}`);
+}
+// The messages of an encrypted space's conversation, once its key is open;
+// one that does not open (another key, damaged) stays without text.
+export async function decryptChats(spaceId: string, channelId: string, messages: readonly { id: string; cipher: string | null }[]) {
+  const open = spaces.get(spaceId);
+  if (!open) return;
+  let any = false;
+  for (const m of messages) {
+    if (!m.cipher || chats.has(`${m.id}:${m.cipher}`)) continue;
+    try {
+      chats.set(`${m.id}:${m.cipher}`, await e2ee.decryptChat((v) => open.keys.get(v), channelId, m.id, m.cipher));
+      any = true;
+    } catch {}
+  }
+  if (any) changed();
+}
+export async function encryptChat(spaceId: string, channelId: string, messageId: string, text: string) {
+  const open = spaces.get(spaceId) ?? (await openSpace(spaceId));
+  const key = open?.keys.get(open.info.keyVersion);
+  if (!key) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
+  const cipher = await e2ee.encryptChat(key, channelId, messageId, text);
+  chats.set(`${messageId}:${cipher}`, text);
+  return cipher;
+}
+
 // ---- Emergency access (#281, lib/emergency-access.ts) ----
 
 // As holder: seals the key versions of my encrypted spaces that a trusted

@@ -20,10 +20,12 @@
 // - the activity ping (components/activity-ping.tsx, joinActivity): the tab
 //   holding the stream sends it for the browser, the others tell it over the
 //   channel when they were last used.
-export type LivePart = "tree" | "notifications" | "profile" | "pages" | "maintenance";
-export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[] };
+// "chat" (#951): conversations with new or changed messages (`chats`, only
+// those this person may read) – the chat asks for what is new.
+export type LivePart = "tree" | "notifications" | "profile" | "pages" | "chat" | "maintenance";
+export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[] };
 export type LiveHandlers = { message: (event: LiveEvent) => void; state: (live: boolean) => void };
-const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "maintenance"] satisfies LivePart[];
+const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "chat", "maintenance"] satisfies LivePart[];
 
 // One tab's last use, as the leading tab hears it (`tab`: a random id per tab).
 export type UseReport = { tab: string; at: number; visible: boolean };
@@ -97,7 +99,7 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
     const s = env.source(`/api/live?workspace=${encodeURIComponent(workspaceId)}`);
     source = s;
     s.onmessage = (e) => {
-      let event: { type?: string; parts?: unknown; pages?: unknown };
+      let event: { type?: string; parts?: unknown; pages?: unknown; chats?: unknown };
       try {
         event = JSON.parse(e.data);
       } catch {
@@ -115,6 +117,7 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
           type: "changed",
           parts: event.parts.filter((p): p is LivePart => typeof p === "string" && PARTS.includes(p)),
           ...(Array.isArray(event.pages) ? { pages: event.pages.filter((p): p is string => typeof p === "string") } : {}),
+          ...(Array.isArray(event.chats) ? { chats: event.chats.filter((p): p is string => typeof p === "string") } : {}),
         });
     };
     // Reconnecting (the browser does that itself) or given up (CLOSED: an

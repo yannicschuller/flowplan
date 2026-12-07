@@ -10,6 +10,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNo
 import {
   BookmarkSimple,
   CalendarX,
+  ChatCircleText,
   MagnifyingGlass,
   Plus,
   SidebarSimple,
@@ -69,7 +70,21 @@ export type PaletteHandle = {
 type PaletteItem =
   | { kind: "result"; id: string; result: SearchResult }
   | { kind: "recent"; id: string; result: RecentVisit }
-  | { kind: "command"; id: string; action: CommandAction };
+  | { kind: "command"; id: string; action: CommandAction }
+  // A chat message (#951, GET /api/chat/search): its own group below the hits.
+  | { kind: "chat"; id: string; hit: ChatHit };
+export type ChatHit = {
+  messageId: string;
+  channelId: string;
+  threadId: string | null;
+  kind: "channel" | "direct";
+  spaceId: string | null;
+  channelName: string | null;
+  general: boolean;
+  author: string | null;
+  createdAt: number;
+  snippet: string;
+};
 
 export type CommandPaletteProps = {
   handle: Ref<PaletteHandle>;
@@ -99,6 +114,10 @@ export type CommandPaletteProps = {
   onSaveCollection: (query: string, name: string) => void;
   // Each time it opens ("Erste Schritte" ticks the search).
   onOpened?: () => void;
+  // The chat is on (#951): its messages are searched too; a hit opens its
+  // message (#chat/<conversation>/<message>).
+  chatSearch?: boolean;
+  onOpenChat?: (hash: string, mode: OpenMode) => void;
 };
 
 const normalizeCommand = (value: string) =>
@@ -273,6 +292,8 @@ function PaletteBody({
   onOpen,
   onAsk,
   onSaveCollection,
+  chatSearch,
+  onOpenChat,
   query,
   setQuery,
   split,
@@ -310,6 +331,24 @@ function PaletteBody({
   const t = useT();
   const locale = useLocale();
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [chatHits, setChatHits] = useState<ChatHit[]>([]);
+  useEffect(() => {
+    if (!chatSearch || !query.trim() || query.startsWith(">") || kind !== "all") {
+      setChatHits([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      fetch(`/api/chat/search?${new URLSearchParams({ workspace: workspaceId, q: query })}`, { signal: controller.signal, cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { results: [] }))
+        .then((data: { results: ChatHit[] }) => setChatHits((data.results ?? []).slice(0, 8)))
+        .catch(() => {});
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [chatSearch, query, workspaceId, kind]);
   const commentsHidden = useHiddenModules().includes("comments");
   // A search is on its way: placeholders instead of "Nothing found".
   const [searching, setSearching] = useState(false);
@@ -395,6 +434,7 @@ function PaletteBody({
           .slice(0, 20);
   const recentGroups = groupByDay(recentPages);
   const paletteResults = commandsOnly || !query.trim() ? [] : searchResults;
+  const shownChat = commandsOnly || !query.trim() ? [] : chatHits;
   const resultPath = (hit: { id: string; rowId?: string; space_id: string }) => hitPath(hit, pages, spaces, recordParents, phone ? 3 : 4);
   const edited = (value?: string) => {
     if (!value) return "";
@@ -404,6 +444,7 @@ function PaletteBody({
   const items: PaletteItem[] = [
     ...recentGroups.flatMap((group) => group.items).map((result): PaletteItem => ({ kind: "recent", id: `recent-${result.id}-${result.rowId || ""}`, result })),
     ...paletteResults.map((result): PaletteItem => ({ kind: "result", id: `result-${result.kind}-${result.id}-${result.rowId || ""}`, result })),
+    ...shownChat.map((hit): PaletteItem => ({ kind: "chat", id: `chat-${hit.messageId}`, hit })),
     ...shownActions.map((action, i): PaletteItem => ({ kind: "command", id: `command-${i}`, action })),
   ];
   const activeIndex = Math.min(active, Math.max(0, items.length - 1)),
@@ -436,15 +477,16 @@ function PaletteBody({
     const target = { split, tab };
     close();
     if (item.kind === "command") onCommand(item.action, target.tab);
+    else if (item.kind === "chat") onOpenChat?.(`chat/${item.hit.channelId}/${item.hit.messageId}`, mode);
     else onOpen(item, mode, target);
   };
   // Hovering or highlighting a hit loads its page ahead (components/prefetch.ts).
   const prefetchOf = (item: PaletteItem) =>
-    item.kind === "command"
+    item.kind === "command" || item.kind === "chat"
       ? {}
       : { "data-prefetch-page": item.result.id, ...(item.result.rowId ? { "data-prefetch-row": item.result.rowId } : {}) };
   useEffect(() => {
-    if (!activeItem || activeItem.kind === "command") return;
+    if (!activeItem || activeItem.kind === "command" || activeItem.kind === "chat") return;
     const timer = setTimeout(() => {
       const target = { id: activeItem.result.id, row: activeItem.result.rowId };
       if (target.row) prefetchRecord(target.id, target.row);
@@ -730,6 +772,29 @@ function PaletteBody({
             })}
           </div>
         )}
+        {shownChat.length > 0 && (
+          <div className="search-results palette-group chat-hits" role="group" aria-labelledby="palette-chat-title">
+            <small className="palette-group-title" id="palette-chat-title">
+              {t("Chat", "Chat")}
+            </small>
+            {shownChat.map((hit, i) =>
+              option(
+                items[recentPages.length + paletteResults.length + i],
+                recentPages.length + paletteResults.length + i,
+                <>
+                  <ChatCircleText size={18} aria-hidden="true" />
+                  <span>
+                    {hit.kind === "direct" ? t("Direktnachricht", "Direct message") : `#${hit.general ? t("Allgemein", "General") : hit.channelName}`}
+                    <small className="palette-path">
+                      {[hit.author, new Date(hit.createdAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(" · ")}
+                    </small>
+                    {hit.snippet && <small className="search-snippet">{hit.snippet}</small>}
+                  </span>
+                </>,
+              ),
+            )}
+          </div>
+        )}
         {shownActions.length > 0 && (
           <div className="command-actions palette-group" role="group" aria-labelledby="palette-actions-title">
             <small className="palette-group-title" id="palette-actions-title">
@@ -737,8 +802,8 @@ function PaletteBody({
             </small>
             {shownActions.map((action, i) =>
               option(
-                items[recentPages.length + paletteResults.length + i],
-                recentPages.length + paletteResults.length + i,
+                items[recentPages.length + paletteResults.length + shownChat.length + i],
+                recentPages.length + paletteResults.length + shownChat.length + i,
                 <>
                   <action.icon size={17} />
                   <span>{action.label}</span>
