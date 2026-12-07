@@ -38,6 +38,7 @@ import { ldapConfigured } from "./ldap";
 import { proxyAuthConfig } from "./proxy-auth-config";
 import { mapAsync, someAsync } from "./each-async";
 import { demoSignInAllowed } from "./e2e-build";
+import { displayNameSchema, parseDisplayName } from "./member-name";
 
 const scrypt = promisify(scryptCb) as (password: string, salt: Buffer, length: number, options: object) => Promise<Buffer>;
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -180,7 +181,7 @@ export async function isLocalAccount(userId: string) {
 }
 
 const registerSchema = z.object({
-  name: z.string().trim().min(1).max(80),
+  name: displayNameSchema,
   email: z.string().trim().toLowerCase().email().max(200),
   password: z.string(),
   // The invitation link the person came with (?invite=…).
@@ -551,9 +552,9 @@ export async function setNewPassword(userId: string, next: unknown, locale: Loca
 export async function updateLocalProfile(userId: string, input: unknown, locale: Locale) {
   const t = tr(locale);
   if (!(await accountOf(userId))) throw new HttpError(400, t("Dein Name kommt von deinem Anmeldeanbieter.", "Your name comes from your sign-in provider."));
-  const parsed = z.object({ name: z.string().trim().min(1).max(80) }).safeParse(input);
-  if (!parsed.success) throw new HttpError(400, t("Bitte einen Namen angeben.", "Please enter a name."));
-  await run("UPDATE users SET name=? WHERE id=?", parsed.data.name, userId);
+  // The same rules as when an administrator or owner changes it (#975).
+  const name = parseDisplayName(input && typeof input === "object" ? (input as { name?: unknown }).name : undefined, locale);
+  await run("UPDATE users SET name=? WHERE id=?", name, userId);
 }
 
 // ---- Links by e-mail: confirm the address, reset the password ----

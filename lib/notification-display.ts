@@ -107,6 +107,13 @@ export function notificationLine(
       return by(t("hat deine Zugangsanfrage abgelehnt", "declined your access request"), { detail: p.email || undefined });
     case "workspace_added":
       return by(t("hat dich zu einem Arbeitsbereich hinzugefügt", "added you to a workspace"), { place: p.workspace || undefined });
+    // An administrator or a workspace owner changed one's name (#975):
+    // both names, and the way back.
+    case "name_changed":
+      return by(t(`hat deinen Namen von „${p.old}“ zu „${p.name}“ geändert`, `changed your name from “${p.old}” to “${p.name}”`), {
+        place: undefined,
+        detail: t("Du kannst ihn jederzeit in deinen Einstellungen unter Konto & Sicherheit ändern.", "You can change it at any time in your settings under Account & security."),
+      });
     case "change":
       return by(t("hat eine Seite geändert", "changed a page"));
     case "task_due":
@@ -175,6 +182,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
       return t("Zum Eintrag", "Open record");
     case "page_reminder":
       return t("Öffnen", "Open");
+    case "name_changed":
+      return t("Zum Profil", "Open profile");
     case "meeting_invite":
     case "meeting_update":
     case "meeting_reminder":

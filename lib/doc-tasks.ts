@@ -768,20 +768,7 @@ export async function startTaskWorker(onFired: () => void) {
   await tick();
 }
 
-// Badge in the sidebar: open tasks given to the person or in their journal,
-// due today or earlier.
-export async function dueTaskCount(user: Identity, workspaceId: string, today = localToday()) {
-  return (await taskBadges(user, workspaceId, today)).due;
-}
-// Both numbers of the sidebar entry at once: due (today or earlier) and new
-// (given to the person by others since they last opened My tasks, #208).
-export async function taskBadges(user: Identity, workspaceId: string, today = localToday()) {
-  const tasks = await myTasks(user, workspaceId);
-  return {
-    due: tasks.filter((task) => (task.assigned || task.journal || task.own) && task.due && task.due <= today).length,
-    fresh: tasks.filter((task) => task.fresh).length,
-  };
-}
+// The sidebar's badges: lib/task-badges.ts (#976).
 // Opening My tasks: what was new is seen now (the badge and "Neu" go).
 export async function markTasksSeen(user: Identity, at = Date.now()) {
   await run("UPDATE users SET tasks_seen_at=? WHERE id=?", at, user.id);

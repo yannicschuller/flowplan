@@ -153,7 +153,8 @@ import { ChipPopover } from "./chip-popover";
 import { ListSkeleton } from "./skeleton";
 import { dueLabel, dueState, localToday } from "@/lib/task-due";
 import { dueGroupName, groupByDue } from "@/lib/due-groups";
-import { DUE_RANGES, inDueRange, type DueRange } from "@/lib/due-range";
+import { DUE_RANGES, type DueRange } from "@/lib/due-range";
+import { docTaskShown, MY_TASKS_DEFAULTS, recordsFilter, wantsRecords, type MyTasksFilters, type TaskPerson, type TaskSource } from "@/lib/my-tasks-filter";
 import { isClosedStatus, statusName, type TaskStatus } from "@/lib/task-status";
 import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
@@ -208,14 +209,12 @@ type Entry =
 // What moving an entry needs – a card of the board and a row of the list (#864).
 type Mover = Pick<BoardCard, "key" | "due" | "checked" | "busy" | "movable" | "onMove">;
 
-type Source = "all" | "documents" | "databases";
-// "mine": what the server gives me as mine – for documents every task it
-// sends (given to me with @, my own to-dos and page, my journals), for
-// records those with me in a person property. "all" widens the records to
-// every one I can read; "own" is my page "Aufgaben" only.
-type Person = "mine" | "all" | "own";
-type Filters = { source: Source; person: Person; range: DueRange; done: boolean };
-const DEFAULTS: Filters = { source: "all", person: "mine", range: "any", done: false };
+// The filters and what they let through: lib/my-tasks-filter.ts, shared
+// with the sidebar's badge (#976).
+type Source = TaskSource;
+type Person = TaskPerson;
+type Filters = MyTasksFilters;
+const DEFAULTS: Filters = MY_TASKS_DEFAULTS;
 const FILTERS_KEY = "flowplan.myTasks.filters";
 // Before #314 only "Alle / Aus Dokumenten & Datenbanken / Eigene" was kept;
 // "Eigene" carries over.
@@ -439,7 +438,7 @@ export function MyTasks({
   };
   const { source, person, range, done } = filters;
   // Records take part unless only documents or only my own page are asked for.
-  const wantRecords = source !== "documents" && person !== "own";
+  const wantRecords = wantsRecords(filters);
   const [busy, setBusy] = useState("");
   // #962: the row whose title is a field now (its key).
   const [editing, setEditing] = useState<string | null>(null);
@@ -566,17 +565,12 @@ export function MyTasks({
     }
   }, [ready, workspaceId, done, onError, onSeen]);
   // The records' filter: the shared choices plus the record-only ones;
-  // `tasks` leaves out databases without a status or checkbox (#314).
-  const recordFilter = useMemo(
-    () => ({
-      mine: person === "mine",
-      open: !done,
-      due: range,
-      databases: database ? [database] : [],
-      query,
-    }),
-    [person, done, range, database, query],
-  );
+  // `tasks` leaves out databases without a status or checkbox (#314). The
+  // day is added when asking (a saved view keeps neither).
+  const recordFilter = useMemo(() => {
+    const { today: _today, ...filter } = recordsFilter({ person, range, done }, "", { databases: database ? [database] : [], query });
+    return filter;
+  }, [person, range, done, database, query]);
   // Only the answer to the latest filter is shown (typing in the search
   // sends several).
   const recordsTurn = useRef(0);
@@ -584,7 +578,7 @@ export function MyTasks({
     if (!ready || !wantRecords) return;
     const turn = ++recordsTurn.current;
     try {
-      const filter = { ...recordFilter, tasks: true, today: today() };
+      const filter = { ...recordFilter, today: today() };
       const result = await api<RecordsResult>(`/api/records?workspace=${workspaceId}&filter=${encodeURIComponent(JSON.stringify(filter))}`);
       if (turn === recordsTurn.current && !everywhereNow.current) setRecords(result);
     } catch (e) {
@@ -602,7 +596,8 @@ export function MyTasks({
     if (!ready) return;
     const turn = ++allTurn.current;
     try {
-      const filter = { mine: person === "mine", open: !done, due: range, tasks: true, today: today() };
+      // Without the database and the search (they belong to one workspace).
+      const { databases: _databases, query: _query, ...filter } = recordsFilter({ person, range, done }, today());
       const result = await api<AllResult>(
         `/api/tasks/all?workspace=${workspaceId}${done ? "&done=1" : ""}&records=${wantRecords ? 1 : 0}` +
           `&workspaces=${chosenKey}&filter=${encodeURIComponent(JSON.stringify(filter))}`,
@@ -813,8 +808,7 @@ export function MyTasks({
     ) : null;
   // The tasks from documents are filtered here, records by the server.
   const day = today();
-  const shown = (task: Task) =>
-    source !== "databases" && (person !== "own" || !!task.own) && inDueRange(task.due, task.checked, range, day);
+  const shown = (task: Task) => docTaskShown(task, filters, day);
   const settle = (key: string, on: boolean) =>
     setSettling((s) => {
       const n = new Set(s);
