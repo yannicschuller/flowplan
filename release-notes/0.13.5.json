@@ -34,6 +34,13 @@
       "issues": [
         968
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Die Zahl in der Seitenleiste zählt jetzt dasselbe wie Meine Aufgaben mit „Fällig: Heute“ – heute fällige und überfällige offene Aufgaben aus Dokumenten und auch Einträge aus Datenbanken, in denen du als Person eingetragen bist. Bisher fehlten die Einträge.",
+      "en": "My tasks: the number in the sidebar now counts the same as My tasks with “Due: Today” – open tasks due today or overdue from documents, and records from databases you are assigned to as well. The records used to be missing.",
+      "issues": [
+        976
+      ]
     }
   ],
   "improvements": [

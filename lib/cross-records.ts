@@ -59,13 +59,24 @@ export const assignedTo = (people: Field[], cells: Record<string, unknown>, user
 // tasks): each record with the values of the properties shown for its
 // database (lib/my-task-properties.ts), and per database what can be
 // chosen there (`properties` of the answer).
-export async function crossRecords(user: Identity, workspaceId: string, input: unknown, max = MAX, options: { properties?: boolean } = {}) {
+export async function crossRecords(user: Identity, workspaceId: string, input: unknown, max = MAX, options: { properties?: boolean; listDatabases?: boolean } = {}) {
   await requireMember(user, workspaceId);
   const filter = crossFilterSchema.parse(input ?? {});
   const today = filter.today ?? new Date().toISOString().slice(0, 10);
-  const pages = (await all<Page>("SELECT * FROM pages WHERE workspace_id=? AND kind='database' AND deleted_at IS NULL", workspaceId)).filter(
-    (p) => !filter.databases.length || filter.databases.includes(p.id),
-  );
+  // "Mine" (My tasks, the sidebar's badge, #976): cells hold user ids, so
+  // only records whose cells name the person can match – the LIKE only
+  // narrows (on rows_page), assignedTo() below decides. Without
+  // `listDatabases` (the badge, which needs no database picker) databases
+  // without such a record are not even looked at.
+  const like = filter.mine ? `%${user.id}%` : null;
+  const narrow = like && options.listDatabases === false;
+  const pages = (await all<Page>(
+    `SELECT * FROM pages p WHERE p.workspace_id=? AND p.kind='database' AND p.deleted_at IS NULL${
+      narrow ? " AND EXISTS (SELECT 1 FROM rows r WHERE r.page_id=p.id AND r.cells LIKE ?)" : ""
+    }`,
+    workspaceId,
+    ...(narrow ? [like] : []),
+  )).filter((p) => !filter.databases.length || filter.databases.includes(p.id));
   const out: {
     pageId: string;
     database: string;
@@ -179,7 +190,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     const rows = (await visibleRows(
       user,
       page,
-      await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=? ORDER BY position", page.id),
+      await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=?${like ? " AND cells LIKE ?" : ""} ORDER BY position`, page.id, ...(like ? [like] : [])),
     )).map((r) => ({ ...r, cells: JSON.parse(r.cells as unknown as string) as Record<string, unknown> }));
     for (const r of rows) {
       if (filter.mine && !assignedTo(people, r.cells, user.id)) continue;
