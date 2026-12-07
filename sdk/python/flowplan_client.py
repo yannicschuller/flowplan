@@ -417,6 +417,7 @@ View = TypedDict("View", {
     "recordOpen": Literal["center", "side", "full"],
     "sidePanel": Literal["beside", "over"],
     "wrapCells": bool,
+    "timerField": str,
     "eventText": dict[str, Any],
 }, total=False)
 
@@ -4543,6 +4544,10 @@ class FlowplanClient:
     def document_authors(self, query: "DocumentAuthorsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Who wrote what in a document (GET /api/document-authors)"""
         return self._json("GET", "/api/document-authors", query=dict(query) if query else None, headers=headers)
+
+    def running_timer(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """My running timer (record, time property and start), or null (GET /api/time-entries/running)"""
+        return self._json("GET", "/api/time-entries/running", headers=headers)
 
     def time_entries(self, query: "TimeEntriesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Time worked on a record (GET /api/time-entries)"""

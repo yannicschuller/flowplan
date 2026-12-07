@@ -767,6 +767,7 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  timerField?: string;
   eventText?: {
     title?: string[];
     style?: "brackets" | "hash" | "suffix";
@@ -4012,6 +4013,7 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    timerField?: string;
     eventText?: {
       title?: string[];
       style?: "brackets" | "hash" | "suffix";
@@ -6392,6 +6394,11 @@ export class FlowplanClient {
   /** Who wrote what in a document (GET /api/document-authors) */
   async documentAuthors(query: { page: string; row?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/document-authors`, { query }, options);
+  }
+
+  /** My running timer (record, time property and start), or null (GET /api/time-entries/running) */
+  async runningTimer(options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/time-entries/running`, {}, options);
   }
 
   /** Time worked on a record (GET /api/time-entries) */
