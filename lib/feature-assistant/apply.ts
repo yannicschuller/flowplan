@@ -1,7 +1,7 @@
 import { FEATURE_BLOCKS, withDependents, withRequirements } from "../feature-blocks";
 import { FEATURE_MODULES, type FeatureModule } from "../feature-modules";
 import { resolveLevels } from "../feature-levels";
-import type { QuestionId } from "./questions";
+import { normaliseAnswers, type QuestionId } from "./questions";
 import { proposeFeatures, type Proposal, type Reason } from "./rules";
 // Types only: ./setup-link.ts itself (it brings zod) loads on demand.
 import type { SetupConfig, SetupSettingKey } from "./setup-link";
@@ -186,7 +186,7 @@ export function linkStart(config: Pick<SetupConfig, "level" | "off" | "settings"
 // kopieren", "Als Einstellungsdatei herunterladen"): the blocks as the
 // cards show them; of the protective settings what the instance would have
 // – the ticked lines and those already in effect here (they have no line);
-// the answers given.
+// the answers given (those to skipped questions left out).
 export function exportedConfig(input: {
   off: readonly FeatureModule[];
   target: InstanceTarget;
@@ -203,7 +203,7 @@ export function exportedConfig(input: {
     level: input.target === "off" ? "instance-off" : "default-hidden",
     off: withDependents(input.off),
     settings,
-    answers: Object.fromEntries(Object.entries(input.answers).filter(([, v]) => v?.length)) as Partial<Record<QuestionId, string[]>>,
+    answers: normaliseAnswers(input.answers),
     source: "app",
   };
 }
