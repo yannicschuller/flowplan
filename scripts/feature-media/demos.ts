@@ -576,6 +576,33 @@ export const DEMOS: Demo[] = [
       await clickOn(page, button(page, ctx.tx("Kommentar senden", "Send comment")), { pause: 700 });
     },
   },
+  // Chat (#951): its pictures are still pending (lib/feature-media.ts
+  // MEDIA_PENDING) – this demo makes them with
+  // `npm run feature-media -- --only chat`, then "chat" leaves that list.
+  {
+    id: "chat",
+    shows: "A message with a mention goes to the space's General channel and gets a reaction.",
+    prepare: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      await ctx.command({ action: "chat.send", channelId: general.id, text: ctx.tx("Die Roadmap für Oktober steht – Feedback bis Freitag?", "The roadmap for October is ready – feedback by Friday?") });
+      await ctx.open(`#chat/${general.id}`);
+      await page.locator("[data-chat-message]").first().waitFor();
+    },
+    play: async (page, ctx) => {
+      const field = page.getByRole("combobox", { name: rx(ctx.tx("Nachricht an #", "Message #")) });
+      await clickOn(page, field, { pause: 300 });
+      await typeText(page, ctx.tx("Sieht gut aus, ich schaue heute drauf! ", "Looks good, I'll have a look today! "), 30);
+      await ctx.still();
+      await page.keyboard.press("Enter");
+      await pause(page, 600);
+      const first = page.locator("[data-chat-message]").first();
+      await first.hover();
+      await clickOn(page, button(first, ctx.tx("Reagieren", "React")), { pause: 300 });
+      await clickOn(page, button(first, ctx.tx("Mit 👍 reagieren", "React with 👍")), { pause: 800 });
+    },
+  },
   {
     id: "calendar",
     shows: "A calendar view of a database and its iCal subscription.",
