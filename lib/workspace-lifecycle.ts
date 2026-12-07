@@ -14,6 +14,7 @@ import { dropLiveProjectionsOfRoot } from "./shared-live";
 import { emptyIntoParent, storedAncestors, storedDescendants } from "./subspaces";
 import { pinnedIds } from "./subspace-tree";
 import { fileHeirs } from "./file-usage";
+import { inWorkspaceOrder } from "./user-workspace-order";
 const uuid = z.string().uuid();
 // Workspace owners, and editors who own the space – or, for a sub-space
 // (#818), a space it sits in.
@@ -277,12 +278,13 @@ export async function manageWorkspace(
     "SELECT name FROM workspaces WHERE id=?",
     wid,
   ))!;
+  // The first of the others in the person's own order (#991).
   const next =
-    (await one<{ id: string }>(
+    (await inWorkspaceOrder(user.id, await all<{ id: string }>(
       "SELECT w.id FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? AND w.id!=? ORDER BY w.created_at,w.id",
       user.id,
       wid,
-    ))?.id || null;
+    )))[0]?.id || null;
   if (input.action === "workspace.delete") {
     await requireMember(user, wid, "owner");
     if (!next)

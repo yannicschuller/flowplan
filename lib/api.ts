@@ -20,6 +20,7 @@ import { setUserCommentMargin, userCommentMargin } from "./user-comment-margin";
 import { setUserStrikeDoneTasks, userStrikeDoneTasks } from "./user-done-strike";
 import { setUserWhiteboardCanvas, userWhiteboardCanvas } from "./user-whiteboard-canvas";
 import { setUserPageOpen, userPageOpen } from "./user-page-open";
+import { inWorkspaceOrder, setWorkspaceOrder } from "./user-workspace-order";
 import { setUserPageMode, userPageMode } from "./user-page-mode";
 import { spacePageModeColumn, spacePageModeOf, spacePageModeSchema } from "./page-mode";
 import { setUserFont, userFont } from "./user-font";
@@ -455,7 +456,9 @@ async function bytesPerWorkspace(userId: string, memberOf: { id: string; name: s
 }
 export async function bootstrap(user: Identity, wid?: string, agent?: string | null) {
   if (!user.demo && !user.apiScope) await acceptPendingInvites(user.id);
-  const workspaces = (await all<{
+  // In the person's own order (#991, lib/user-workspace-order.ts): the
+  // workspace menu, its shortcuts and the apps list them so.
+  const workspaces = await inWorkspaceOrder(user.id, (await all<{
     id: string;
     name: string;
     icon: string;
@@ -466,11 +469,11 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     print_presets?: string | null;
     navigation?: string | null;
   }>(
-    "SELECT w.*,m.role,EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=w.id AND g.user_id=m.user_id) guest FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at",
+    "SELECT w.*,m.role,EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=w.id AND g.user_id=m.user_id) guest FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at,w.id",
     user.id,
     // The look and the link rules come once, parsed, for the open
     // workspace (`look` and `linkRules` below).
-  )).map(({ theme: _theme, link_rules: _rules, print_presets: _print, navigation: _navigation, ...w }) => w);
+  )).map(({ theme: _theme, link_rules: _rules, print_presets: _print, navigation: _navigation, ...w }) => w));
   const workspace = workspaces.find((w) => w.id === wid) || workspaces[0];
   if (!workspace) throw new HttpError(404, "Kein Arbeitsbereich.");
   // Workflow pages are not for guests (#168).
@@ -1419,6 +1422,10 @@ async function runCommand(
       // How clicks in overviews, database views and the search open pages (#859, lib/page-open-pref.ts).
       case "profile.pageOpen":
         result = await setUserPageOpen(user, b.pageOpen);
+        break;
+      // The own order of the workspaces (#991, lib/user-workspace-order.ts).
+      case "profile.workspaceOrder":
+        result = await setWorkspaceOrder(user, b);
         break;
       // Whether documents and records open for editing or reading (#938, lib/page-mode.ts).
       case "profile.pageMode":

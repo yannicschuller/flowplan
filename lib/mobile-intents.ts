@@ -16,6 +16,7 @@
 // journals behind a PIN only by name, as in the sidebar.
 import { z } from "zod";
 import { all, sql } from "./db";
+import { inWorkspaceOrder } from "./user-workspace-order";
 import { ct } from "./content-locale";
 import { lockedPageIds } from "./journal-extras";
 import { pageLocationHash } from "./page-location";
@@ -130,11 +131,13 @@ export type IntentResult = {
   url: string;
 };
 
+// By name, unless the person arranged their workspaces (#991): then in
+// their own order, as in the workspace menu.
 const workspacesOf = async (user: Identity) =>
-  await all<{ id: string; name: string }>(
+  await inWorkspaceOrder(user.id, await all<{ id: string; name: string }>(
     "SELECT w.id,w.name FROM members m JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=? ORDER BY lower(w.name)",
     user.id,
-  );
+  ));
 
 // The full-text search of the web app in every workspace of the person, the
 // best hits of each in turn; snippets as plain text.

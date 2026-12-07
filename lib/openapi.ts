@@ -25,6 +25,7 @@ import { feedViewFoldsSchema } from "./feed-folds";
 import { MY_TASK_PROPERTIES_MAX, taskPropertiesSchema } from "./my-task-properties";
 import { whiteboardCanvasSchema } from "./whiteboard-canvas-pref";
 import { pageOpenSchema } from "./page-open-pref";
+import { workspaceOrderInput } from "./workspace-order";
 import { pageModeSchema, spacePageModeSchema } from "./page-mode";
 import { PERSONAL_FONTS, personalFontSchema } from "./personal-font";
 import { textSizeSchema } from "./text-size-pref";
@@ -114,7 +115,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -693,6 +694,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: how a click in an overview (a sub-space's wiki, cards or list), a database view or the search results opens a page or record in the web app – \"full\" (the default: the page itself; records as their view says), \"center\" (a large window over the current page, with buttons to open it full or beside) or \"side\" (pages in the split view's other frame, records in the side panel). The page tree in the sidebar always opens pages full. Delivered with the bootstrap as `pageOpen`.",
     input: z.object({ action: z.literal("profile.pageOpen"), pageOpen: pageOpenSchema }),
     result: z.object({ pageOpen: pageOpenSchema }),
+  },
+  {
+    action: "profile.workspaceOrder",
+    summary: "Arrange the caller's own workspaces",
+    description: "For the caller, on all devices: the order of their workspaces in the workspace menu, its shortcuts (Ctrl/⌘ + Shift + 1 … 9 open the 1st … 9th) and the bootstrap's `workspaces`. `workspaceIds` come first in the given order (ids of workspaces the caller does not belong to are ignored); the caller's other workspaces keep their places after them, and workspaces joined or created later go to the end. Returns the whole order now in effect. Only the caller's view: nobody else's order changes.",
+    input: z.object({ action: z.literal("profile.workspaceOrder"), ...workspaceOrderInput.shape }),
+    result: z.object({ workspaceIds: z.array(z.string()) }),
   },
   {
     action: "profile.pageMode",
@@ -3303,7 +3311,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/openapi.json", method: "get", op: { id: "openapi", tag: "Instance", summary: "This document", description: "Signed-in people and API tokens; public (`info.version` with the major version only for visitors) when the instance sets `FLOWPLAN_PUBLIC_API_DOCS=true`.", ok: { schema: { type: "object", additionalProperties: true }, description: "The OpenAPI document" }, errors: [401] } },
   { path: "/api/metrics", method: "get", op: { id: "metrics", tag: "Instance", summary: "Prometheus metrics", description: "Only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token. 404 when metrics are off.", security: "metrics", ok: { content: "text/plain", description: "Prometheus text format" }, errors: [401, 404] } },
   // Workspace
-  { path: "/api/bootstrap", method: "get", op: { id: "bootstrap", tag: "Workspace", summary: "Workspaces, spaces, pages and members", description: "Without `workspace` the first workspace. Start here to find IDs.", params: [q("workspace", "Workspace ID (default: the first)", { type: "string", format: "uuid" })], ok: { schema: ref("Bootstrap"), description: "The workspace" }, errors: [401, 404] } },
+  { path: "/api/bootstrap", method: "get", op: { id: "bootstrap", tag: "Workspace", summary: "Workspaces, spaces, pages and members", description: "`workspaces` in the caller's own order (`profile.workspaceOrder`); without `workspace` the first of them. Start here to find IDs.", params: [q("workspace", "Workspace ID (default: the first)", { type: "string", format: "uuid" })], ok: { schema: ref("Bootstrap"), description: "The workspace" }, errors: [401, 404] } },
   // Chat (#951, lib/chat.ts): reading; writing is chat.* through /api/command.
   { path: "/api/chat/channels", method: "get", op: { id: "chatChannels", tag: "Workspace", summary: "Chat conversations of a workspace", description: `The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with \`unread\` and \`mentions\` counts, your notification level and what you may do. \`enabled\`: whether chat is switched on for the workspace (off until its owners switch it on). Full members only (403 for guests). ${noStore}`, params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Conversations" }, errors: [400, 401, 403] } },
   { path: "/api/chat/channel", method: "get", op: { id: "chatChannel", tag: "Workspace", summary: "One chat conversation", description: `Its name, members (private channels and direct conversations), unread counts and rights. ${noStore}`, params: [q("id", "Conversation ID", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "The conversation" }, errors: [400, 401, 404] } },

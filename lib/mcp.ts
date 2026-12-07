@@ -5,6 +5,7 @@
 // (versions, notifications, webhooks). Read tokens only get read tools.
 import { workspaceNavigation } from "./workspace-navigation-server";
 import { isMultiPerson } from "./person-values";
+import { inWorkspaceOrder } from "./user-workspace-order";
 import { moduleOff, moduleOffError, modulesOff, toolModule } from "./instance-modules";
 import { workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
 import { randomBytes } from "node:crypto";
@@ -130,11 +131,12 @@ const pageLink = (id: string) => `${appUrl().replace(/\/$/, "")}/#page=${id}`;
 // ---- Reading ----
 
 async function workspaces(user: Identity) {
-  return await mapAsync(await all<{ id: string; name: string; role: string; guest: number }>(
+  // In the person's own order (#991).
+  return await mapAsync(await inWorkspaceOrder(user.id, await all<{ id: string; name: string; role: string; guest: number }>(
     `SELECT w.id,w.name,m.role,EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=w.id AND g.user_id=m.user_id) guest
-     FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at`,
+     FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at,w.id`,
     user.id,
-  ), async (w) => {
+  )), async (w) => {
     const visible = new Set((await readablePages(user, w.id)).map((p) => p.space_id));
     const nav = await workspaceNavigation(w.id);
     return {
@@ -1075,7 +1077,7 @@ const tools: Tool[] = [
     name: "list_workspaces",
     title: "List workspaces and spaces",
     description:
-      "Lists the Flowplan workspaces you are a member of, with your role and the spaces you can see. Start here to find workspace and space IDs.",
+      "Lists the Flowplan workspaces you are a member of, in your own order (as in the workspace menu), with your role and the spaces you can see. Start here to find workspace and space IDs.",
     input: z.object({}),
     write: false,
     run: async (user) => ({ workspaces: await workspaces(user) }),
