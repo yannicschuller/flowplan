@@ -60,7 +60,8 @@ test("a bar dragged into the title column is unscheduled; Rückgängig restores 
   const timeline = page.getByRole("region", { name: "Timeline", exact: true });
   const line = (id: string) => timeline.locator(`[data-row-id="${id}"]`);
   const bar = line(f.rows.a.id).locator(".timeline-range");
-  await expect(bar).toBeVisible();
+  // The view loads on demand (slow the first time under `next dev`).
+  await expect(bar).toBeVisible({ timeout: 20_000 });
   await expect(line(f.rows.a.id).locator(".timeline-range-body")).toHaveAttribute("aria-disabled", "false");
   const box = (await bar.boundingBox())!,
     column = (await timeline.locator(".timeline-heading > strong").boundingBox())!;
@@ -163,6 +164,7 @@ test("calendar: an entry dropped on the list without a date is unscheduled", asy
   const calendar = page.getByRole("region", { name: "Kalender", exact: true });
   // The month of "Abnahme" (a single day).
   const day = key(f.first + 5);
+  await expect(calendar.locator(".calendar-day").first()).toBeVisible({ timeout: 20_000 });
   for (let i = 0; i < 2 && !(await calendar.locator(`.calendar-day[data-day="${day}"]`).count()); i++)
     await calendar.getByRole("button", { name: "Nächster Zeitraum" }).click();
   const chip = calendar.locator(`.calendar-day[data-day="${day}"] .calendar-event`).filter({ hasText: "Abnahme" });
