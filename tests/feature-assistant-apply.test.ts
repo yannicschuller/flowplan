@@ -52,7 +52,7 @@ test("the cards start from the proposal, with what needs a switched-off block", 
   // A list from elsewhere (a link, an older client): dependents added.
   assert.deepEqual(proposalOff({ off: ["views"] }), ["views", "calendar"]);
   assert.equal(TOTAL_BLOCKS, FEATURE_BLOCKS.length);
-  assert.equal(TOTAL_BLOCKS, 20);
+  assert.equal(TOTAL_BLOCKS, 21);
 });
 
 test("a person: only their own list, dependencies applied, what is newly hidden and what comes back", () => {
@@ -116,9 +116,9 @@ test("the AI's blocks over the questionnaire: named ones win, unnamed keep their
 });
 
 test("the summary counts every block and every level", () => {
-  assert.equal(onCount({}), 20);
-  assert.equal(onCount({ hidden: ["views"] }), 18, "views and calendar sync");
-  assert.equal(onCount({ instanceOff: ["ai"], workspaceOff: ["journal"], hidden: ["ai", "flashcards"] }), 17);
+  assert.equal(onCount({}), 21);
+  assert.equal(onCount({ hidden: ["views"] }), 19, "views and calendar sync");
+  assert.equal(onCount({ instanceOff: ["ai"], workspaceOff: ["journal"], hidden: ["ai", "flashcards"] }), 18);
   assert.equal(onCount({ hidden: all }), 3, "documents, databases and tasks stay");
 });
 

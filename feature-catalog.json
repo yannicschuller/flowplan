@@ -1030,6 +1030,72 @@
       }
     },
     {
+      "id": "chat",
+      "group": "planning",
+      "fixed": false,
+      "icon": "ChatsCircle",
+      "requires": [],
+      "label": {
+        "de": "Chat",
+        "en": "Chat",
+        "fr": "Chat",
+        "pl": "Czat",
+        "pt": "Chat",
+        "zh": "聊天",
+        "ru": "Чат"
+      },
+      "description": {
+        "de": "Kanäle in Bereichen, Direktnachrichten und Threads – mit den Rechten des Bereichs.",
+        "en": "Channels in spaces, direct messages and threads – with the space's permissions.",
+        "fr": "Des canaux dans les espaces, des messages directs et des fils – avec les droits de l’espace.",
+        "pl": "Kanały w miejscach, wiadomości bezpośrednie i wątki – z uprawnieniami miejsca.",
+        "pt": "Canais nos espaços, mensagens diretas e conversas – com as permissões do espaço.",
+        "zh": "空间中的频道、私信和话题——沿用空间的权限。",
+        "ru": "Каналы в разделах, личные сообщения и ветки – с правами раздела."
+      },
+      "content": {
+        "one": {
+          "de": "Chatnachricht",
+          "en": "chat message",
+          "fr": "message de chat",
+          "pl": "wiadomość czatu",
+          "pt": "mensagem de chat",
+          "zh": "条聊天消息",
+          "ru": "сообщение чата"
+        },
+        "other": {
+          "de": "Chatnachrichten",
+          "en": "chat messages",
+          "fr": "messages de chat",
+          "pl": "wiadomości czatu",
+          "pt": "mensagens de chat",
+          "zh": "条聊天消息",
+          "ru": "сообщений чата"
+        }
+      },
+      "optIn": true,
+      "media": {
+        "still": "/features/en/chat.webp",
+        "video": "/features/en/chat.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/chat.webp",
+            "video": "/features/de/chat.webm",
+            "stillDark": "/features/de/chat-dark.webp",
+            "videoDark": "/features/de/chat-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/chat.webp",
+            "video": "/features/en/chat.webm",
+            "stillDark": "/features/en/chat-dark.webp",
+            "videoDark": "/features/en/chat-dark.webm"
+          }
+        }
+      }
+    },
+    {
       "id": "flashcards",
       "group": "learning",
       "fixed": false,
@@ -1821,7 +1887,8 @@
       "answer": "alone",
       "off": [
         "comments",
-        "meetings"
+        "meetings",
+        "chat"
       ]
     },
     {
@@ -1839,7 +1906,8 @@
         "comments",
         "meetings",
         "views",
-        "calendar"
+        "calendar",
+        "chat"
       ]
     },
     {

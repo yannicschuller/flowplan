@@ -17,6 +17,10 @@
 // copy there, without the copy. Writing `/api/files/<id>` into a page by
 // hand makes no link and opens nothing. Links stay within a workspace.
 //
+// A chat message (#951, lib/chat.ts chat_attachments) shows files the same
+// way: to whoever may read its conversation, while the message is there,
+// and never a file of an encrypted space, a protected page or a PIN journal.
+//
 // A link that its page no longer uses opens nothing (and is harmless); it
 // goes with the page or the file (foreign keys). Moving the file to the
 // trash hides it everywhere, as before.
@@ -55,7 +59,9 @@ export async function readableThroughLink(user: Identity, file: Pick<LinkedFile,
     if ((await hiddenRowFileIds(user, page)).has(file.id)) continue;
     if (await pageUsesFile(page.workspace_id, page.id, file.id)) return true;
   }
-  return false;
+  // A chat message the person may read shows it (#951, lib/chat.ts).
+  // Loaded when needed: lib/chat.ts reaches lib/file-access.ts.
+  return await (await import("./chat")).readableThroughChat(user, file.id, owner);
 }
 
 // The page a file is to be used on: the person may edit it, it is not

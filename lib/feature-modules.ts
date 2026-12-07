@@ -38,8 +38,17 @@ export const FEATURE_MODULES = [
   "timetracking",
   "publishing",
   "marketplace",
+  // Communication (epic #956): chat in spaces and direct messages (#951).
+  "chat",
 ] as const;
 export type FeatureModule = (typeof FEATURE_MODULES)[number];
+
+// Features that are off until someone switches them on (#951): unlike the
+// others ("a feature a later version adds … shows"), a workspace has them
+// only once its owners switched them on (workspaces.modules_on, Settings →
+// Arbeitsbereich → Funktionen; lib/workspace-modules.ts). Chat changes how
+// a team works together, so nobody finds it in their sidebar unasked.
+export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat"];
 
 const known = new Set<string>(FEATURE_MODULES);
 export const isFeatureModule = (value: unknown): value is FeatureModule => typeof value === "string" && known.has(value);

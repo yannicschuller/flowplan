@@ -61,6 +61,10 @@ const kindHints: Record<NotificationKind, [string, string]> = {
     "Nur für Administratoren: wenn jemand über „Inhalt melden“ eine veröffentlichte oder geteilte Seite oder ein öffentliches Formular meldet. Ein Tipp öffnet die Meldung unter Einstellungen → Instanz → Meldungen.",
     "Administrators only: when someone reports a published or shared page or a public form through “Report content”. A tap opens the report under Settings → Instance → Reports.",
   ],
+  chat: [
+    "Direktnachrichten, Antworten in deinen Threads und Kanäle, die du auf „Alle Nachrichten“ gestellt hast. Erwähnungen im Chat zählen zu den Erwähnungen.",
+    "Direct messages, replies in your threads and channels you set to “All messages”. Mentions in the chat count as mentions.",
+  ],
 };
 
 // The severities the rules use (lib/security-kinds.ts): "from warning on"

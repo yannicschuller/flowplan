@@ -112,6 +112,12 @@ const PERSONAL = [
   "collection_order",
   "group_members",
   "comment_reactions",
+  // Chat (#951): reactions, read state and notification levels, and the
+  // memberships of private channels and direct conversations. The messages
+  // stay in their conversations under "Gelöschtes Konto".
+  "chat_reactions",
+  "chat_reads",
+  "chat_members",
   // Directory links: SCIM provisioning and LDAP sign-in.
   "scim_users",
   "scim_group_members",

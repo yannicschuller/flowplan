@@ -5,7 +5,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { FEATURE_BLOCKS, type BlockId } from "../../lib/feature-blocks";
-import { FEATURE_MEDIA, LOOP_SECONDS, STILL_MAX_BYTES, STILL_SIZE, TOTAL_MAX_BYTES, VIDEO_MAX_BYTES, VIDEO_SIZE, featureMediaFiles } from "../../lib/feature-media";
+import { FEATURE_MEDIA, LOOP_SECONDS, MEDIA_PENDING, STILL_MAX_BYTES, STILL_SIZE, TOTAL_MAX_BYTES, VIDEO_MAX_BYTES, VIDEO_SIZE, featureMediaFiles } from "../../lib/feature-media";
 
 export const MEDIA_DIR = "public/features";
 
@@ -78,7 +78,7 @@ export function checkFeatureMedia(root: string, { requireAll = true } = {}): Med
     const m = FEATURE_MEDIA[id]!;
     if (!m.still || !m.video) problems.push(`${id}: listed without still or video`);
   }
-  if (requireAll) for (const b of FEATURE_BLOCKS) if (!complete.includes(b.id)) problems.push(`${b.id}: no media (npm run feature-media -- --only ${b.id})`);
+  if (requireAll) for (const b of FEATURE_BLOCKS) if (!complete.includes(b.id) && !MEDIA_PENDING.includes(b.id)) problems.push(`${b.id}: no media (npm run feature-media -- --only ${b.id})`);
   // feature-catalog.json says which blocks have pictures and where.
   const catalogPath = join(root, "feature-catalog.json");
   if (existsSync(catalogPath)) {

@@ -52,6 +52,8 @@ const status = async (fn: () => Promise<unknown>) => {
 const anna = await account("anna"),
   ben = await account("ben");
 const wid = await createWorkspace(anna.id, "Einstellungen");
+// Chat is off until a workspace switches it on (#951): on here.
+await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat"]), wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "owner");
 const boot = () => bootstrap(anna, wid);
 

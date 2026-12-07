@@ -141,6 +141,11 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
     description: { de: "Mit Stoppuhr oder von Hand erfassen, wie lange an Einträgen gearbeitet wurde.", en: "Track with a stopwatch or by hand how long was spent on records." },
     content: { one: { de: "Zeiteintrag", en: "time entry" }, other: { de: "Zeiteinträge", en: "time entries" } },
   },
+  chat: {
+    icon: "ChatsCircle",
+    description: { de: "Kanäle in Bereichen, Direktnachrichten und Threads – mit den Rechten des Bereichs.", en: "Channels in spaces, direct messages and threads – with the space's permissions." },
+    content: { one: { de: "Chatnachricht", en: "chat message" }, other: { de: "Chatnachrichten", en: "chat messages" } },
+  },
   // ---- Learning
   flashcards: {
     icon: "Cards",

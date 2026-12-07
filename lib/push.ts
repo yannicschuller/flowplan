@@ -375,6 +375,12 @@ export async function flushPushQueue(
         await run("DELETE FROM push_deliveries WHERE id=?", job.id);
         return;
       }
+      // A chat message (#951): only while it is there and the recipient may
+      // still read its conversation.
+      if (!job.page_id && job.link?.startsWith("#chat/") && !(await (await import("./chat")).chatLinkReadable(job.user_id, job.link))) {
+        await run("DELETE FROM push_deliveries WHERE id=?", job.id);
+        return;
+      }
       // A Focus filter of the app holds other workspaces back (lib/mobile-focus.ts).
       if (isMobile(job.endpoint) && await focusSilences(job.subscription_id, page?.workspace_id, now)) {
         await run("DELETE FROM push_deliveries WHERE id=?", job.id);

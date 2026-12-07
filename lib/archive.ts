@@ -5,6 +5,7 @@ import { exportNavigation, importNavigation } from "./workspace-navigation-serve
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
 import { exportLook, FONT_LIMITS, importLook, storedTheme } from "./workspace-fonts";
 import { importLinkRules, workspaceLinkRules } from "./auto-link-rules";
+import { chatArchive } from "./chat";
 import { importPrintPresets, workspacePrintPresets } from "./print-settings";
 import { importWorkflow, workflowArchive, workflowArchiveSchema } from "./workflows/archive";
 import { reconcileTagFields } from "./tag-fields";
@@ -280,6 +281,8 @@ export const archiveSchema = z.object({
   // lib/workspace-navigation-server.ts): taken over by an owner into a
   // workspace that has none yet.
   navigation: z.unknown().optional(),
+  // The chat (#951, lib/chat.ts chatArchive): exported, not imported.
+  chat: z.unknown().optional(),
   templates: z
     .array(
       z.object({
@@ -569,6 +572,13 @@ async function snapshotFor(user: Identity, wid: string) {
         })()),
     // The workspace as a library (#564), for members.
     ...((await isGuest(user, wid)) ? {} : await exportNavigation(wid)),
+    // The chat channels the exporter may read, with their messages (#951,
+    // lib/chat.ts): members only, no direct conversations, nothing of
+    // encrypted spaces. Kept for reading; an import leaves it out.
+    ...(await (async () => {
+      const chat = await chatArchive(user, wid);
+      return chat ? { chat } : {};
+    })()),
     favorites: (await all<{ page_id: string }>(
       "SELECT page_id FROM favorites WHERE user_id=?",
       user.id,
