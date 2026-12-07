@@ -64,6 +64,13 @@
       "issues": [
         971
       ]
+    },
+    {
+      "de": "Erinnerungen in Meine Aufgaben: Die Glocke am Ende einer Zeile erinnert zur Fälligkeit, 10 Min., 1 Std. oder 1 Tag vorher oder zu einer eigenen Zeit. Beim Hinzufügen setzt ein „!“ die Erinnerung gleich mit: „Meeting morgen 09:00 !“ – oder „!30m“, „!1h“, „!1d“ vorher.",
+      "en": "Reminders in My tasks: the bell at the end of a row reminds you at the due time, 10 min, 1 hour or 1 day before, or at a time of your own. When adding a task, a “!” sets the reminder right away: “Meeting tomorrow 9am !” – or “!30m”, “!1h”, “!1d” before.",
+      "issues": [
+        973
+      ]
     }
   ]
 }

@@ -18,7 +18,7 @@
 // where there is no double click; the field then keeps the focus.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
-import { ArrowSquareOut, ArrowsLeftRight, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusHint, TaskStatusItems } from "./task-status-menu";
@@ -45,6 +45,8 @@ export type TaskMenuTarget = {
   relocate?: () => void;
   // "Auswählen" (#971): starts a selection with this task.
   select?: () => void;
+  // "Erinnerung" (#973): the bell's choices, as a submenu.
+  remind?: { on: boolean; choices: { key: string; label: string; checked?: boolean; run: () => void }[] };
   remove?: { kind: "task" | "record"; run: () => void };
 };
 type Anchor = { left: number; top: number; width: number; height: number };
@@ -240,6 +242,25 @@ export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; m
                 <PencilSimple aria-hidden="true" />
                 {t("Titel bearbeiten", "Edit title")}
               </Dropdown.Item>
+            )}
+            {target.remind && (
+              <Dropdown.Sub>
+                <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                  {target.remind.on ? <BellRinging weight="fill" aria-hidden="true" /> : <Bell aria-hidden="true" />}
+                  {t("Erinnerung", "Reminder")}
+                  <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                </Dropdown.SubTrigger>
+                <Dropdown.Portal>
+                  <Dropdown.SubContent className="dropdown page-menu-sub my-task-menu-sub" aria-label={t("Erinnerung", "Reminder")} sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                    {target.remind.choices.map((choice) => (
+                      <Dropdown.Item key={choice.key} className={`dropdown-item${choice.key === "off" ? " danger" : ""}`} onSelect={choice.run}>
+                        {choice.checked ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}
+                        {choice.label}
+                      </Dropdown.Item>
+                    ))}
+                  </Dropdown.SubContent>
+                </Dropdown.Portal>
+              </Dropdown.Sub>
             )}
             {target.select && (
               <Dropdown.Item className="dropdown-item" onSelect={target.select}>

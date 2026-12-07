@@ -92,6 +92,7 @@ export function RecordRow({
   menuOpen,
   editTitle,
   onSource,
+  bell,
   children,
 }: {
   record: TaskRecord;
@@ -116,6 +117,8 @@ export function RecordRow({
   editTitle?: TitleEditing;
   // "In Seite verschieben …" (#969): only when the person may move it.
   onSource?: () => void;
+  // Its reminder's bell (#973, components/task-bell.tsx).
+  bell?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
@@ -230,6 +233,7 @@ export function RecordRow({
             {r.people.length > 3 && <span className="my-record-more">+{r.people.length - 3}</span>}
           </span>
         )}
+        {bell}
       </span>
       {properties}
       {children}

@@ -115,6 +115,13 @@
 // One command for the batch (tasks.batch, lib/my-tasks-batch.ts) with each
 // task's own checks: what the person may not change is skipped and
 // counted; one "Rückgängig" puts the whole batch back.
+//
+// #973: a bell at the end of each row (in the row's menu on touch screens)
+// turns a reminder of the task on or off and chooses when – at the due
+// time, 10 minutes, 1 hour or 1 day before, or "Eigene …"
+// (components/task-bell.tsx). "!" on its own in "Aufgabe hinzufügen …"
+// reminds at the due time, "!30m", "!1h", "!1d" that long before
+// (lib/task-reminder-parse.ts); a chip below the field shows when.
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -152,6 +159,10 @@ import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
 import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
 import { MyReminders } from "./my-reminders";
+import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
+import { PAGE_REMINDERS_CHANGED } from "./page-reminder-open";
+import { quickReminder, isTaskReminder, reminderLocalDate } from "@/lib/task-reminder-parse";
+import type { PageReminder } from "@/lib/page-reminders";
 
 type Task = {
   pageId: string;
@@ -187,6 +198,8 @@ type AddResult = {
   unassigned?: string | null;
   unassignedReason?: "access" | "property" | null;
   fallback?: TaskTargetProblem | null;
+  // #973: when the reminder "!" asked for goes off (null: its time had passed).
+  reminder?: string | null;
 };
 // One line of the list: a task in a document or a record of a database.
 type Entry =
@@ -432,6 +445,38 @@ export function MyTasks({
   const [editing, setEditing] = useState<string | null>(null);
   // #969: "In Seite verschieben …" open for this task or record.
   const [moving, setMoving] = useState<{ source: TaskMoveSource; title: string; where: string; workspaceId: string; open: () => void } | null>(null);
+  // #973: the person's reminders (the rows' bells).
+  const [reminders, setReminders] = useState<PageReminder[]>([]);
+  const loadReminders = useCallback(
+    () =>
+      void api<{ reminders: PageReminder[] }>("/api/command", { action: "pageReminder.list", ...(scope === "all" ? {} : { workspaceId }) })
+        .then((r) => setReminders(r.reminders))
+        .catch(() => {}),
+    [scope, workspaceId],
+  );
+  useEffect(() => {
+    loadReminders();
+    window.addEventListener(PAGE_REMINDERS_CHANGED, loadReminders);
+    return () => window.removeEventListener(PAGE_REMINDERS_CHANGED, loadReminders);
+  }, [loadReminders]);
+  const bellChoices = useBellChoices(onError);
+  const bellOfTask = (task: Task): BellTarget => ({
+    pageId: task.pageId,
+    rowId: task.rowId,
+    note: task.text,
+    title: task.text || t("Ohne Text", "No text"),
+    due: task.due,
+    reminder: reminders.find((r) => r.pageId === task.pageId && (r.rowId || null) === (task.rowId || null) && isTaskReminder(r, task.text)),
+  });
+  const bellOfRecord = (record: TaskRecord): BellTarget => ({
+    pageId: record.pageId,
+    rowId: record.rowId,
+    note: record.title,
+    title: record.title || t("Ohne Titel", "Untitled"),
+    due: record.due,
+    reminder: reminders.find((r) => r.pageId === record.pageId && r.rowId === record.rowId),
+  });
+  const remindOf = (bell: BellTarget) => ({ on: !!bell.reminder, choices: bellChoices(bell) });
   // #971: the selection (entry keys), the touch screens' selection mode,
   // the row a Shift+click counts from, the bar's state.
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -663,6 +708,15 @@ export function MyTasks({
       setTargetBusy(false);
     }
   };
+  // #973: the reminder the text asks for, shown as a chip before saving.
+  const draftReminder = useMemo(() => {
+    const found = quickReminder(draft, { today: today(), locale });
+    if (!found) return "";
+    const at = reminderLocalDate(found.wall, 0);
+    if (!at) return "";
+    const time = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    return found.wall.slice(0, 10) === today() ? time : `${at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })} ${time}`;
+  }, [draft, locale]);
   const add = async () => {
     const text = draft.trim();
     if (!text || adding) return;
@@ -684,6 +738,9 @@ export function MyTasks({
       if (result.fallback) lines.push(fallbackText(result.fallback, currentTarget()));
       // "@name" who cannot open the page or database: not given to them.
       if (result.unassigned) lines.push(unassignedText(result));
+      // #973: the reminder "!" asked for – or why there is none.
+      if (result.reminder) window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
+      else if (result.reminder === null) lines.push(t("Der Zeitpunkt der Erinnerung ist schon vorbei – sie wurde nicht gestellt.", "The reminder's time has already passed – it was not set."));
       setNotice(lines.join(" "));
       if (result.target === "database") {
         // A record: shown with the records, so the filters must let it through.
@@ -1306,6 +1363,7 @@ export function MyTasks({
       rename: layout === "list" && titleEditable({ kind: "task", editable: task.editable }) ? () => setEditing(key) : undefined,
       relocate: task.editable !== false ? () => moveTask(task) : undefined,
       select: m ? () => startSelecting(key) : undefined,
+      remind: remindOf(bellOfTask(task)),
       remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
     };
   };
@@ -1337,6 +1395,7 @@ export function MyTasks({
       rename: layout === "list" && record.version !== undefined && titleEditable({ kind: "record", ...record }) ? () => setEditing(m.key) : undefined,
       relocate: record.editable === true ? () => moveRecordTo(record) : undefined,
       select: () => startSelecting(m.key),
+      remind: remindOf(bellOfRecord(record)),
       remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
     };
   };
@@ -1515,6 +1574,7 @@ export function MyTasks({
             <X size={13} />
           </button>
         )}
+        {m && <TaskBell target={bellOfTask(task)} onError={onError} />}
         {m && rowTools(m, task.text || t("Ohne Text", "No text"))}
       </li>
     );
@@ -1538,6 +1598,7 @@ export function MyTasks({
         menu={menuOf(entry)}
         menuOpen={taskMenu.openKey === entry.key}
         onSource={entry.record.editable === true ? () => moveRecordTo(entry.record) : undefined}
+        bell={<TaskBell target={bellOfRecord(entry.record)} onError={onError} />}
         editTitle={
           entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
             ? {
@@ -2056,6 +2117,11 @@ export function MyTasks({
             }}
           />
           {targetChip()}
+          {draftReminder && (
+            <span className="my-tasks-reminder-chip" title={t("Erinnerung", "Reminder")}>
+              <span aria-hidden="true">🔔</span> {draftReminder}
+            </span>
+          )}
           <small id="my-tasks-add-hint" className="my-tasks-add-hint">
             {intoJournal
               ? t(
@@ -2067,7 +2133,8 @@ export function MyTasks({
                     `Enter legt sie als Eintrag in „${targetName(target)}“ an – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
                     `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
-                : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}
+                : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}{" "}
+            {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
           </small>
           {similar.length > 0 && (
             <div className="my-tasks-similar">

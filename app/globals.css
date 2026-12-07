@@ -20943,9 +20943,11 @@ label.task-due {
   --my-task-move: 24px;
   /* The column of "×" (40 px on phones, app/mobile-ux.css). */
   --my-task-clear: 24px;
+  /* The reminder's bell (#973; 40 px on phones). */
+  --my-task-bell: 24px;
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto auto var(--my-task-clear) var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -21132,7 +21134,51 @@ label.task-due {
 }
 /* A task with its state (#201): one more column, after the text. */
 .my-tasks-group li:has(> .my-task-status) {
-  grid-template-columns: auto 1fr auto auto auto var(--my-task-clear) var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
+}
+/* The last three columns stay in place whether a row has its "×" or not. */
+.my-tasks-group li:not(.my-record) > .my-task-clear {
+  grid-column: -4;
+}
+.my-tasks-group li:not(.my-record) > .my-task-bell {
+  grid-column: -3;
+}
+.my-tasks-group li:not(.my-record) > .my-task-move {
+  grid-column: -2;
+}
+/* The bell (#973, components/task-bell.tsx): quiet until hovered or set. */
+.my-task-bell {
+  color: var(--muted);
+}
+.my-task-bell.on {
+  color: var(--blue);
+}
+@media (hover: hover) {
+  .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]) {
+    opacity: 0;
+  }
+}
+.my-record-meta .my-task-bell {
+  width: 24px;
+  height: 24px;
+}
+.my-task-bell-menu .dropdown-hint {
+  max-width: 240px;
+  margin: 4px 10px 6px;
+  font-size: var(--text-sm);
+}
+/* The reminder "!" asks for in "Aufgabe hinzufügen …" (#973). */
+.my-tasks-reminder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--blue-light);
+  color: var(--accent-strong);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 /* Narrow (#958): the text on the first line, next to the box, with the
    whole width to wrap in; below it, flush right as on wide screens, the
@@ -21141,11 +21187,11 @@ label.task-due {
    date and buttons under those of the others. */
 @container main (max-width: 700px) {
   .my-tasks-group li {
-    grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
     gap: 8px 6px;
   }
   .my-tasks-group li:has(> .my-task-status) {
-    grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-clear) var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
   }
   /* On the text's first line (the box keeps its 3 px margin at the top),
      as far from the text as on wide screens. */
@@ -21169,19 +21215,24 @@ label.task-due {
   }
   .my-tasks-group li:not(.my-record) > .my-task-status {
     grid-row: 2;
-    grid-column: -5;
+    grid-column: -6;
   }
   .my-tasks-group li:not(.my-record) > .task-due {
     grid-row: 2;
-    grid-column: -4;
+    grid-column: -5;
     margin-left: 0;
   }
   .my-tasks-group li:not(.my-record) > .my-task-clear {
+    grid-row: 2;
+    grid-column: -4;
+  }
+  .my-tasks-group li:not(.my-record) > .my-task-bell {
     grid-row: 2;
     grid-column: -3;
   }
   .my-tasks-group li:not(.my-record) > .my-task-move {
     grid-row: 2;
+    grid-column: -2;
   }
 }
 

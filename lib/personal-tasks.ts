@@ -34,7 +34,8 @@ import { ct } from "./content-locale";
 import { rewriteDocument, rewriteSchema } from "./document-rewrite";
 import { isEncryptedPage } from "./e2ee-server";
 import { journalLocked } from "./journal-extras";
-import { validZone } from "./date-values";
+import { instantOf, validZone } from "./date-values";
+import { quickReminder } from "./task-reminder-parse";
 import { findMember, parseCapture, type CaptureMember } from "./capture-parse";
 import { findRepeatPhrase, withoutPhrase } from "./task-repeat-parse";
 import { firstTaskDue, formatTaskRepeat, type TaskRepeat } from "./task-repeat";
@@ -146,12 +147,50 @@ const asIdentity = (person: CaptureMember) => ({ id: person.id, name: person.nam
 // when that database can no longer take it (`fallback` says why) – into the
 // own page.
 export async function addPersonalTask(user: Identity, raw: unknown, afterCommit: (() => unknown)[]) {
-  const input = personalTaskInput.parse(raw);
-  await requireMember(user, input.workspaceId, "editor");
+  const parsed = personalTaskInput.parse(raw);
+  await requireMember(user, parsed.workspaceId, "editor");
+  // #973: "!", "!30m", "!1h", "!1d" – a reminder, the token leaves the text.
+  const wanted = quickReminder(parsed.text, { today: parsed.today, locale: parsed.locale, due: parsed.due });
+  const input = wanted ? { ...parsed, text: wanted.text } : parsed;
   const target = await myTaskTarget(user, input.workspaceId);
-  if (target.kind === "database" && !target.problem) return await addToDatabase(user, target.id, input);
-  if (target.kind === "journal" && !target.problem) return await addToJournal(user, target.id, input, afterCommit);
-  return { ...(await addToPage(user, input, afterCommit)), fallback: target.kind === "page" ? null : target.problem };
+  const added =
+    target.kind === "database" && !target.problem
+      ? await addToDatabase(user, target.id, input)
+      : target.kind === "journal" && !target.problem
+        ? await addToJournal(user, target.id, input, afterCommit)
+        : { ...(await addToPage(user, input, afterCommit)), fallback: target.kind === "page" ? null : target.problem };
+  if (!wanted) return added;
+  return { ...added, reminder: await remindOfNewTask(user, added, wanted.wall, input.zone) };
+}
+
+// The reminder of a task just added (#973): an ordinary reminder of its
+// page or record (lib/page-reminders.ts) with the task's text as it shows in
+// My tasks as its note. None when the moment has passed (the answer's
+// `reminder` is null then).
+async function remindOfNewTask(user: Identity, added: { pageId: string; rowId: string | null; target?: string }, wall: string, zone: string | undefined) {
+  const timeZone = zone && validZone(zone) ? zone : "UTC";
+  let at: number;
+  try {
+    at = instantOf(wall, timeZone).epochMilliseconds;
+  } catch {
+    return null;
+  }
+  if (at < Date.now()) return null;
+  let note = "";
+  if (added.target === "database" && added.rowId) {
+    // A record: its title.
+    const { cellText } = await import("./cell-text");
+    const row = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=?", added.rowId);
+    const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", added.pageId))?.fields || "[]") as Field[];
+    note = fields[0] && row ? cellText(JSON.parse(row.cells)[fields[0].id]) : "";
+  } else {
+    // The task appended last.
+    const task = await one<{ text: string }>("SELECT text FROM doc_tasks WHERE page_id=? AND row_id=? ORDER BY idx DESC LIMIT 1", added.pageId, added.rowId || "");
+    note = task?.text || "";
+  }
+  const { setPageReminder, PAGE_REMINDER_NOTE_MAX } = await import("./page-reminders");
+  const { reminder } = await setPageReminder(user, { pageId: added.pageId, rowId: added.rowId, at, timeZone, note: note.slice(0, PAGE_REMINDER_NOTE_MAX) });
+  return reminder.at;
 }
 
 // Today's day of the journal (#803), in the person's time zone: made the way
