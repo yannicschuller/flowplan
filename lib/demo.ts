@@ -38,6 +38,7 @@ const BLOCKED = new Set([
   "inviteLink.revoke",
   "member.role",
   "member.guest",
+  "member.changeName",
   "group.member",
   "calendar.feed",
   "token.create",

@@ -127,6 +127,13 @@
       "issues": [
         973
       ]
+    },
+    {
+      "de": "Namen anderer ändern: Admins ändern den Anzeigenamen eines Kontos unter Instanz → Benutzer, Eigentümer unter Mitglieder – nur für Personen ohne fremde Arbeitsbereiche. Die Person wird benachrichtigt und kann ihn jederzeit zurückändern. Namen aus SSO, LDAP oder SCIM bleiben gesperrt.",
+      "en": "Change other people's names: admins change an account's display name in Instance → Users, owners under Members – only for people in no one else's workspace. The person is notified and can change it back at any time. Names from SSO, LDAP or SCIM stay locked.",
+      "issues": [
+        975
+      ]
     }
   ]
 }

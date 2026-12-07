@@ -38505,6 +38505,12 @@ html.split-resizing.split-resizing-stacked * {
 .ws-item-controls .ws-role {
   width: 150px;
 }
+/* "Namen ändern" of a member whose name this owner may not change (#975):
+   looks disabled, stays focusable and says why when pressed. */
+.ws-item-controls .button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .ws-item .icon-button,
 .setting-group-actions .icon-button {
   width: 36px;
