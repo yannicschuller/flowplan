@@ -41,9 +41,20 @@ export type MeshOptions = {
   stream?: () => MediaStream;
 };
 
+// How long an offer waits for its answer before it is made again.
+export const OFFER_RETRY_MS = 8000;
+
 export function meshTransport(options: MeshOptions): CallTransport {
   const connection = options.connection ?? ((config: RTCConfiguration) => new RTCPeerConnection(config));
   const newStream = options.stream ?? (() => new MediaStream());
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const setTimer = (fn: () => void, ms: number) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      fn();
+    }, ms);
+    timers.add(timer);
+  };
   const peers = new Map<string, Peer>();
   const listeners = new Set<() => void>();
   const camStream = newStream(),
@@ -121,6 +132,17 @@ export function meshTransport(options: MeshOptions): CallTransport {
         await pc.setLocalDescription();
         const description = pc.localDescription;
         if (description) options.send({ kind: description.type === "answer" ? "answer" : "offer", to: id, sdp: description.sdp });
+        // An offer that got lost (the other tab was reconnecting): offer again.
+        if (description?.type === "offer") {
+          const sent = description.sdp;
+          setTimer(() => {
+            if (closed || peers.get(id) !== peer || pc.signalingState !== "have-local-offer" || pc.localDescription?.sdp !== sent) return;
+            void pc
+              .setLocalDescription({ type: "rollback" })
+              .then(() => pc.restartIce?.())
+              .catch(() => {});
+          }, OFFER_RETRY_MS);
+        }
       } catch {
         // A newer negotiation took over; it sends its own.
       } finally {
@@ -245,6 +267,8 @@ export function meshTransport(options: MeshOptions): CallTransport {
     },
     close() {
       closed = true;
+      for (const timer of timers) clearTimeout(timer);
+      timers.clear();
       for (const id of [...peers.keys()]) {
         options.send({ kind: "bye", to: id });
         drop(id);

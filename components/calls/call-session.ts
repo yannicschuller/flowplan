@@ -280,14 +280,26 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         set({ remote });
       });
       set({ status: "joined", right: joined.right, speaker: joined.me.speaker, turn: joined.ice.turn });
-      await applyState(joined.call);
+      // The stream first, then the connections: an offer the others send
+      // to this tab must find it listening (else it is lost and both sides
+      // wait for each other).
       const s = new EventSource(`/api/calls/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}`);
       source = s;
+      let ready: () => void = () => {};
+      const listening = new Promise<void>((resolve) => (ready = resolve));
+      let fresher = false;
       s.onmessage = (e) => {
         try {
-          onEvent(JSON.parse(e.data));
+          const data = JSON.parse(e.data) as Record<string, unknown>;
+          if (data.type === "ready") return ready();
+          if (data.type === "state") fresher = true;
+          onEvent(data);
         } catch {}
       };
+      await Promise.race([listening, new Promise((resolve) => window.setTimeout(resolve, 10_000))]);
+      if (ended) return;
+      // A state that came over the stream meanwhile is newer than the join's.
+      if (!fresher) await applyState(joined.call);
       // Closed for good (not in the call any more): the call is over here.
       s.onerror = () => {
         if (s.readyState === EventSource.CLOSED && !ended) finish("ended");
