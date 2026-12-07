@@ -30,7 +30,7 @@ test("protect a page and unlock it with the space's password", async ({ page }, 
   db.prepare("UPDATE documents SET html=?,state=NULL WHERE page_id=?").run("<p>Geheimer Inhalt der Seite</p>", id);
   db.close();
   // The space's protection password (also in "Bereich verwalten").
-  await command({ action: "protection.set", spaceId, password: "geheim-und-lang" });
+  await command({ action: "protection.set", spaceId, password: "geheim-und-lang", current: "geheim-und-lang" });
 
   await page.goto(`/#page=${id}`);
   await dismissWelcome(page);
@@ -86,7 +86,7 @@ test("an open tab shows the lock screen when another tab or the API locks", asyn
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.prepare("UPDATE documents SET html=?,state=NULL WHERE page_id=?").run("<p>Vertraulicher Inhalt</p>", id);
   db.close();
-  await command({ action: "protection.set", spaceId, password: "geheim-und-lang" });
+  await command({ action: "protection.set", spaceId, password: "geheim-und-lang", current: "geheim-und-lang" });
   await command({ action: "protection.page", pageId: id, protected: true });
   await command({ action: "protection.unlock", spaceId, password: "geheim-und-lang" });
   const heading = (tab: Page) => tab.getByRole("heading", { name: "Diese Seite ist geschützt" });

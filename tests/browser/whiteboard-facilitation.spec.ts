@@ -212,7 +212,7 @@ test("moderation: one setup panel at a time, panels fit, running tools in one co
   await expect(wb.locator(".wb-private-banner")).toBeVisible();
   // Timer, "Folge mir" and private mode run together: one below the other.
   await boardModeration(wb, "Timer");
-  await wb.getByRole("dialog", { name: "Timer einstellen" }).getByRole("button", { name: "5 Min" }).click();
+  await wb.getByRole("dialog", { name: "Timer einstellen" }).getByRole("button", { name: "5 Min", exact: true }).click();
   await boardModeration(wb, "Folge mir");
   const running = [wb.locator(".wb-presenting"), wb.locator(".wb-timer"), wb.locator(".wb-private-banner")];
   for (const el of running) await expect(el).toBeVisible();
