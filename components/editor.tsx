@@ -167,6 +167,10 @@ import { Extension } from "@tiptap/core";
 import type { Editor as TiptapEditor, JSONContent } from "@tiptap/core";
 import { SlashMenu, type SlashItem } from "./slash-menu";
 import { EmojiSuggest, useEmojiSuggest } from "./emoji-suggest";
+import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
+import { TagMentionView, useMentionTags } from "./tag-mention-view";
+import { tagsForPage } from "@/lib/tag-mention";
+import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
@@ -887,6 +891,29 @@ export default function DocumentEditor({
   const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
   // Emoji suggestions after ":" (#388).
   const emojiSuggest = useEmojiSuggest();
+  // Tag suggestions after "#" (#984): the tags the open page may use.
+  const tagSuggest = useTagSuggest();
+  // Those of this editor's own page's space (the split view may show a
+  // page of another space than the main view's); creating one may be
+  // allowed at all (createTags), the server checks the space.
+  const createTags = useTagOptions().createTags;
+  const allMentionTags = useMentionTags();
+  const mentionSpace = pages.find((p) => p.id === pageId)?.space_id;
+  const mentionTagChoices = useMemo(() => tagsForPage(allMentionTags, mentionSpace), [allMentionTags, mentionSpace]);
+  const createMentionTag = async (name: string) => {
+    const host = pages.find((p) => p.id === pageId);
+    if (!host) return null;
+    try {
+      // A new tag of the page's space, as one added in its properties bar;
+      // the server checks the rights (tag.save).
+      const made = await api<{ id: string }>("/api/command", { action: "tag.save", workspaceId: host.workspace_id, name, spaceId: host.space_id ?? null });
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
+      return { id: made.id, name };
+    } catch (error) {
+      onError((error as Error).message);
+      return null;
+    }
+  };
   const slashState = useRef(slash);
   slashState.current = slash;
   const slashActiveRef = useRef(slashActive);
@@ -984,6 +1011,7 @@ export default function DocumentEditor({
         // Enter in an empty line opens the formula dialog (#446).
         MathDollars.configure({ openBlock: () => setMath({ type: "mathBlock", expression: "" }) }),
         emojiSuggest.extension,
+        tagSuggest.extension,
         Suggestion,
         SuggestChanges.configure({
           enabled: () => suggestingRef.current,
@@ -1078,6 +1106,8 @@ export default function DocumentEditor({
         Mention,
         // Page links as chips (#466): one piece of the text.
         PageLink,
+        // Tags in the text (#984): chips in the tag's look that open its pages.
+        TagMentionView,
         // The linked page's or record's own icon in front of the link (#96).
         PageLinkIcons,
         // Android keyboards next to mentions and badges (#916).
@@ -1262,6 +1292,11 @@ export default function DocumentEditor({
           lastKey.current = event.key;
           // The emoji row after ":" (#388) takes its keys first.
           if (emojiSuggest.controller.keyDown(_view, event)) {
+            event.preventDefault();
+            return true;
+          }
+          // So does the tag list after "#" (#984).
+          if (tagSuggest.controller.keyDown(_view, event)) {
             event.preventDefault();
             return true;
           }
@@ -4171,6 +4206,7 @@ export default function DocumentEditor({
         />
       )}
       <EmojiSuggest suggest={emojiSuggest} />
+      {editable && <TagSuggest suggest={tagSuggest} tags={mentionTagChoices} createTags={createTags} create={createMentionTag} />}
       {!embedded && (
         <TextMenu
           editor={editor}

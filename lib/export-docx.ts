@@ -28,6 +28,7 @@ import type { Identity } from "./types";
 import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
 import { exportImageSource } from "./image-view";
+import { TAG_MENTION, tagMentionText } from "./tag-mention";
 
 export type DocxSection = {
   title: string;
@@ -261,6 +262,8 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
       return `<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="${id}"/></w:r>`;
     }
     if (node.type.name === "mention") return run({ text: `@${String(node.attrs.label || "")}`, props: base });
+    // A tag in the text (#984): "#Name".
+    if (node.type.name === TAG_MENTION) return run({ text: tagMentionText(String(node.attrs.name || "")), props: base });
     // A status badge (#807): its text bold in its colour.
     if (node.type.name === "statusBadge") return run({ text: statusText(node.attrs.text), props: { ...base, b: true, color: STATUS_HEX[statusColor(node.attrs.color)] } });
     // A meeting summary's citation chip (#199): its segment's time.
