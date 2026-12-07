@@ -71,7 +71,8 @@ export function useMoveMenu(): { open: (item: MoveItem, button: HTMLElement) => 
           if (active && active !== document.body && active !== button) return;
           const target = button.isConnected
             ? (button as HTMLButtonElement)
-            : document.querySelector<HTMLButtonElement>(`[data-task-key="${CSS.escape(item.key)}"] button[aria-haspopup="menu"]`);
+            : // Its own button: a row has other menu buttons too (the reminder's bell, #973).
+              document.querySelector<HTMLButtonElement>(`[data-task-key="${CSS.escape(item.key)}"] button[data-move-to]`);
           if (target && !target.disabled) target.focus();
           else if (Date.now() - started < 5000) setTimeout(refocus, 50);
         };
@@ -101,6 +102,7 @@ export function MoveToButton({
       type="button"
       className={`icon-button ${className}`}
       aria-haspopup="menu"
+      data-move-to=""
       aria-expanded={expanded || undefined}
       aria-label={t(`${title} verschieben nach …`, `Move ${title} to …`)}
       title={t("Verschieben nach …", "Move to …")}
