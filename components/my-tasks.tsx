@@ -1175,7 +1175,7 @@ export function MyTasks({
         )}
         <button type="button" className="my-task-page" onClick={() => onOpen(task.pageId, task.rowId)}>
           <PageIcon name={task.icon} size={14} />
-          {task.title || t("Ohne Titel", "Untitled")}
+          <span className="my-task-page-name">{task.title || t("Ohne Titel", "Untitled")}</span>
         </button>
         <label className={`task-due ${task.due ? `task-due-${dueState(task.due, task.checked)}` : "task-due-add"}`}>
           {task.due ? (
