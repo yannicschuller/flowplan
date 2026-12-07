@@ -20802,6 +20802,79 @@ label.task-due {
 .my-tasks-group.overdue h2 {
   color: var(--danger);
 }
+/* Folding a due group (#961, components/my-tasks.tsx): the header is a
+   button – the chevron points down while the group is open, right while it
+   is folded; the count stays. */
+.my-tasks-group-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.my-tasks-group-toggle:hover {
+  background: var(--hover);
+}
+.my-tasks-group-caret {
+  flex-shrink: 0;
+  align-self: center;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+.my-tasks-group-toggle[aria-expanded="false"] .my-tasks-group-caret {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .my-tasks-group-caret {
+    transition: none;
+  }
+}
+/* A title edited in place (#962, components/task-title-edit.tsx): as wide
+   as the text's column, growing with the text. */
+.my-task-title-edit {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: -3px 0;
+  padding: 2px 6px;
+  border: 1px solid var(--blue);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  text-decoration: none;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+.my-task-title-edit:focus {
+  outline: 2px solid var(--blue-light);
+  outline-offset: 0;
+}
+.my-record-editing {
+  width: 100%;
+}
+.my-record-editing .my-record-title {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  width: 100%;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+.my-record-editing .my-record-title .my-task-title-edit {
+  flex: 1 1 auto;
+}
 .my-tasks-group ul {
   list-style: none;
   margin: 0;

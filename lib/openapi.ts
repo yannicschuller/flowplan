@@ -20,6 +20,7 @@ import { fullWidthPagesSchema } from "./page-width-pref";
 import { commentMarginSchema } from "./comment-margin-pref";
 import { strikeDoneTasksSchema } from "./done-strike-pref";
 import { unassignedTasksSchema } from "./unassigned-tasks-pref";
+import { foldedGroupsSchema } from "./my-tasks-folded";
 import { MY_TASK_PROPERTIES_MAX, taskPropertiesSchema } from "./my-task-properties";
 import { whiteboardCanvasSchema } from "./whiteboard-canvas-pref";
 import { pageOpenSchema } from "./page-open-pref";
@@ -119,7 +120,7 @@ export const commandActionNames = [
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
-  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.add", "task.target", "tasks.unassigned", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
+  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
   "linked.command", "document.sync", "document.rescue", "document.markdown", "document.markdown.apply",
   "snapshot.restoreBlock", "snapshot.restore",
@@ -1581,7 +1582,7 @@ export const commandActions: ActionDoc[] = [
     action: "task.update",
     summary: "Change a task in a document: its state, due date, person or repeat",
     description:
-      "The task is found by its position `index` among the task items of the page (or of the record's document with `rowId`) and checked by its `text` or `key` (the hash the widgets send): a document changed meanwhile gives 409, never the wrong task. `checked` or `status` sets its state (ticking a task off ticks off its subtasks), `due` its due date, `assignee` the one @mention in its line (null removes every mention). `repeat` makes it a recurring task (#810): a rule as text (`daily/1`, `weekly/1/d=1,3`, `monthly/1/m=31`, `yearly/1`, optionally `/done`) or as `{ freq, interval, weekdays, day, done }` – `weekdays` ISO (1 = Monday) for weekly rules, `day` the day of the month for monthly and yearly ones (31: the last day), `done` counts the next date from the day it is ticked off instead of from its due date; null makes it a one-off. Ticking a recurring task off (to done) puts the next occurrence right after it – the same text and subtasks, open, due on the rule's next day – and the rule moves on to it. `today` (YYYY-MM-DD) is your today for rules with `done`; without it the server's. Needs edit rights.",
+      "The task is found by its position `index` among the task items of the page (or of the record's document with `rowId`) and checked by its `text` or `key` (the hash the widgets send): a document changed meanwhile gives 409, never the wrong task. `checked` or `status` sets its state (ticking a task off ticks off its subtasks), `due` its due date, `assignee` the one @mention in its line (null removes every mention). `repeat` makes it a recurring task (#810): a rule as text (`daily/1`, `weekly/1/d=1,3`, `monthly/1/m=31`, `yearly/1`, optionally `/done`) or as `{ freq, interval, weekdays, day, done }` – `weekdays` ISO (1 = Monday) for weekly rules, `day` the day of the month for monthly and yearly ones (31: the last day), `done` counts the next date from the day it is ticked off instead of from its due date; null makes it a one-off. Ticking a recurring task off (to done) puts the next occurrence right after it – the same text and subtasks, open, due on the rule's next day – and the rule moves on to it. `today` (YYYY-MM-DD) is your today for rules with `done`; without it the server's. `newText` (#962) changes the text of the task's line, given as the line reads (mentions as `@Name`): only the part that differs is replaced – mentions, formatting, subtasks and the rest of the document stay; a line longer than 500 characters gives 409. Needs edit rights (not on locked pages or locked journals).",
     input: z.object({
       action: z.literal("task.update"),
       pageId: uuid,
@@ -1607,6 +1608,7 @@ export const commandActions: ActionDoc[] = [
         .nullable()
         .optional(),
       today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+      newText: z.string().min(1).max(500).optional(),
     }),
     result: okResult,
   },
@@ -1689,6 +1691,14 @@ export const commandActions: ActionDoc[] = [
       "For you, in every workspace: true also lists the open tasks without a person and without a date in pages you created (`fromMyPages` in GET /api/tasks) – in My tasks, your other workspaces, the start page's and the app's task widgets, the weekly digest and MCP's `tasks`; false (the default) lists unassigned tasks from your pages only when they have a due date. Tasks of your journals and your own task page are listed either way. GET /api/tasks returns the choice as `unassigned`.",
     input: z.object({ action: z.literal("tasks.unassigned"), unassigned: unassignedTasksSchema }),
     result: z.object({ unassigned: unassignedTasksSchema }),
+  },
+  {
+    action: "tasks.folded",
+    summary: "Fold due groups in My tasks",
+    description:
+      "For you, in every workspace and on all devices (#961): `folded` lists the due groups of My tasks' list whose tasks are folded away – any of `Überfällig` (overdue), `Heute` (today), `Nächste 7 Tage` (next 7 days), `Später` (later), `Ohne Datum` (no date) and `Erledigt` (completed); their headers and counts stay. The whole list is replaced; an empty list unfolds them all. Display only: the tasks, the board and the widgets are not affected. Delivered with the bootstrap as `myTasksFolded`.",
+    input: z.object({ action: z.literal("tasks.folded"), folded: foldedGroupsSchema }),
+    result: z.object({ folded: foldedGroupsSchema }),
   },
   {
     action: "tasks.properties",

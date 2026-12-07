@@ -36,6 +36,20 @@
       "issues": [
         960
       ]
+    },
+    {
+      "de": "Gruppen in Meine Aufgaben zuklappen: Ein Klick auf eine Überschrift wie „Überfällig“, „Heute“ oder „Ohne Datum“ klappt die Gruppe zu und wieder auf – die Anzahl bleibt sichtbar. Welche Gruppen zu sind, merkt sich Flowplan für dich auf allen Geräten.",
+      "en": "Fold groups in My tasks: click a heading like “Overdue”, “Today” or “No date” to fold the group and click again to unfold it – the count stays visible. Flowplan remembers which groups are folded for you on all your devices.",
+      "issues": [
+        961
+      ]
+    },
+    {
+      "de": "Titel direkt in Meine Aufgaben bearbeiten: Ein Doppelklick macht den Text einer Aufgabe bearbeitbar – Enter speichert, Escape bricht ab; auf dem Handy über „Titel bearbeiten“ im Menü. Aufgaben ändern ihre Zeile im Dokument, Einträge ihren Titel.",
+      "en": "Edit titles right in My tasks: double-click a task to edit its text – Enter saves, Escape cancels. On phones, use “Edit title” in the task's menu. Tasks from documents change their line in the document, records from databases their title.",
+      "issues": [
+        962
+      ]
     }
   ]
 }

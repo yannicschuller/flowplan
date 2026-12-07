@@ -88,6 +88,22 @@
 // (task.delete, "Rückgängig" puts it back with task.restore) or "In den
 // Papierkorb" (row.delete, "Rückgängig" restores it). Only what the person
 // may do shows: the server marks tasks and records `editable`.
+//
+// #961: a click on a due group's header (a button with its chevron and
+// count, Enter or Space from the keyboard) folds the group's rows away and
+// unfolds them again. Which groups are folded is kept per person on the
+// server (lib/my-tasks-folded.ts, command `tasks.folded`, delivered with the
+// bootstrap), so every device shows the same; the board's columns do not
+// fold.
+//
+// #962: a double click on a title (mouse and pen) makes it a field in its
+// place (components/task-title-edit.tsx) – Enter or leaving it saves,
+// Escape cancels; on phones "Titel bearbeiten" in the row's menu does the
+// same. A task's new text is written into its line in the document
+// (task.update with `newText`, lib/task-line-edit.ts: mentions, formatting
+// and subtasks stay), a record's into its title property (row.update).
+// Only where the person may change it; a single click keeps doing what it
+// did.
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -95,11 +111,14 @@ import { loadView } from "./view-fallback";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CheckSquare, DotsSixVertical, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
 import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
-import { menuSections, recordStatusChoices } from "@/lib/my-task-menu";
+import { menuSections, recordStatusChoices, titleEditable } from "@/lib/my-task-menu";
+import { TaskTitleEdit } from "./task-title-edit";
+import { foldGroup, useFoldedGroups } from "@/lib/my-tasks-folded-client";
+import { FOLDABLE_GROUPS, isFoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { showUndo } from "./toast";
@@ -397,6 +416,10 @@ export function MyTasks({
   // Records take part unless only documents or only my own page are asked for.
   const wantRecords = source !== "documents" && person !== "own";
   const [busy, setBusy] = useState("");
+  // #962: the row whose title is a field now (its key).
+  const [editing, setEditing] = useState<string | null>(null);
+  // #961: the due groups folded (the person's, from the server).
+  const folded = useFoldedGroups();
   // Tasks just ticked off stay in their group, struck through, until they
   // have folded away (height and opacity) – then the reload drops them.
   const [settling, setSettling] = useState<Set<string>>(new Set());
@@ -743,6 +766,60 @@ export function MyTasks({
       if (leaving) settle(key, false);
     }
   };
+  // "Titel bearbeiten" (#962): the task's new text in its line in the
+  // document, shown at once; a refusal (no edit rights, a locked page, the
+  // document changed meanwhile) puts the old text back and the toast says why.
+  const renameTask = async (task: Task, newText: string) => {
+    const key = taskKey(task);
+    setEditing(null);
+    setBusy(key);
+    const same = (x: Task) => x.pageId === task.pageId && x.rowId === task.rowId && x.index === task.index;
+    const put = (value: Partial<Task>) => {
+      setTasks((list) => list?.map((x) => (same(x) ? { ...x, ...value } : x)) || null);
+      setOthers((list) => list.map((w) => ({ ...w, tasks: w.tasks.map((x) => (same(x) ? { ...x, ...value } : x)) })));
+    };
+    const sent = await optimistic({
+      key: `task:${key}`,
+      apply: () => put({ text: newText }),
+      commit: () => api("/api/command", { action: "task.update", pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.text, newText }),
+      rollback: () => put({ text: task.text }),
+      onError: (e) => onError((e as Error).message),
+    });
+    try {
+      if (sent) {
+        await reloadTasks();
+        onChanged();
+      }
+    } finally {
+      setBusy("");
+    }
+  };
+  // A record's new title: its title property through row.update with its
+  // version, like editing the cell in its database (field rights, workflow).
+  const renameRecord = async (record: TaskRecord, title: string) => {
+    if (!record.titleField) return;
+    const key = recordKey(record);
+    setEditing(null);
+    setBusy(key);
+    const put = (value: Partial<TaskRecord>) =>
+      setRecords((r) => r && { ...r, records: r.records.map((x) => (x.pageId === record.pageId && x.rowId === record.rowId ? { ...x, ...value } : x)) });
+    const sent = await optimistic({
+      key: `task:${key}`,
+      apply: () => put({ title }),
+      commit: () =>
+        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: { [record.titleField!]: title } }),
+      rollback: () => put({ title: record.title }),
+      onError: (e) => onError((e as Error).message),
+    });
+    try {
+      if (sent) {
+        await reloadRecords();
+        onChanged();
+      }
+    } finally {
+      setBusy("");
+    }
+  };
   // A record is ticked off the way the home and phone widgets do it
   // (lib/mobile-widget-actions.ts, task.complete): its checkbox, or the
   // first "done" option of its status – and back to the first open one.
@@ -1055,6 +1132,8 @@ export function MyTasks({
       status: parts.status ? { kind: "task", current, onChoose: (status) => void change(task, { status }) } : undefined,
       move: parts.move && m ? m : undefined,
       onOpen: () => onOpen(task.pageId, task.rowId),
+      // In the list only: the board's cards have no field for it.
+      rename: layout === "list" && titleEditable({ kind: "task", editable: task.editable }) ? () => setEditing(key) : undefined,
       remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
     };
   };
@@ -1083,6 +1162,7 @@ export function MyTasks({
           : undefined,
       move: parts.move ? m : undefined,
       onOpen: () => onOpen(record.pageId, record.rowId),
+      rename: layout === "list" && record.version !== undefined && titleEditable({ kind: "record", ...record }) ? () => setEditing(m.key) : undefined,
       remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
     };
   };
@@ -1096,7 +1176,8 @@ export function MyTasks({
   // A row of the list (#864): dragged with a mouse or a pen – not on phones,
   // where it would fight the scrolling (as on the board).
   const rowDrag = (m: Mover) => {
-    const draggable = !phone && canDrag(m);
+    // Not while its title is a field: dragging there selects text.
+    const draggable = !phone && canDrag(m) && editing !== m.key;
     return {
       draggable: draggable || undefined,
       className: [dragging === m.key && "dragging", flash === m.key && "flash"].filter(Boolean).join(" ") || undefined,
@@ -1158,8 +1239,29 @@ export function MyTasks({
           disabled={busy === key}
           onChange={(e) => void change(task, { checked: e.target.checked })}
         />
-        <span className="my-task-text">
-          {task.text || t("Ohne Text", "No text")}
+        <span
+          className="my-task-text"
+          // #962: a double click edits it in place (mouse and pen).
+          onDoubleClick={
+            editing !== key && titleEditable({ kind: "task", editable: task.editable })
+              ? (e) => {
+                  e.preventDefault();
+                  window.getSelection()?.removeAllRanges();
+                  setEditing(key);
+                }
+              : undefined
+          }
+        >
+          {editing === key ? (
+            <TaskTitleEdit
+              value={task.text}
+              label={t(`Text von „${task.text || "Ohne Text"}“`, `Text of “${task.text || "No text"}”`)}
+              onSave={(text) => void renameTask(task, text)}
+              onCancel={() => setEditing(null)}
+            />
+          ) : (
+            task.text || t("Ohne Text", "No text")
+          )}
           {fresh.has(key) && !checked && (
             <span className="my-task-new" title={t("Dir gegeben seit deinem letzten Besuch hier", "Given to you since your last visit here")}>
               {t("Neu", "New||task")}
@@ -1244,6 +1346,16 @@ export function MyTasks({
         row={rowDrag(mover(entry))}
         menu={menuOf(entry)}
         menuOpen={taskMenu.openKey === entry.key}
+        editTitle={
+          entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
+            ? {
+                editing: editing === entry.key,
+                start: () => setEditing(entry.key),
+                save: (title) => void renameRecord(entry.record, title),
+                cancel: () => setEditing(null),
+              }
+            : undefined
+        }
       >
         {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"))}
       </RecordRow>
@@ -1946,11 +2058,15 @@ export function MyTasks({
       ) : (
         listGroups().map(([name, group]) => {
           const target = DROP_TARGETS.includes(name as BoardColumn);
+          // #961: folded – unless a row in it is shown on request or edited.
+          const foldable = isFoldableGroup(name) && group.length > 0;
+          const isFolded = foldable && folded.includes(name) && !group.some((entry) => entry.key === flash || entry.key === editing);
+          const listId = `my-tasks-group-${FOLDABLE_GROUPS.indexOf(name as (typeof FOLDABLE_GROUPS)[number])}`;
           return (
             <section
               key={name}
               data-group={name}
-              className={`my-tasks-group${name === "Überfällig" ? " overdue" : ""}${over === name ? " over" : ""}${dragging && !target ? " closed" : ""}${group.length ? "" : " drop-only"}`}
+              className={`my-tasks-group${name === "Überfällig" ? " overdue" : ""}${over === name ? " over" : ""}${dragging && !target ? " closed" : ""}${group.length ? "" : " drop-only"}${isFolded ? " folded" : ""}`}
               onDragOver={
                 target && !phone
                   ? (e) => {
@@ -1969,9 +2085,31 @@ export function MyTasks({
               onDrop={target && !phone ? dropOn(name) : undefined}
             >
               <h2>
-                {dueGroupName(name, t)} {group.length > 0 && <small>{group.length}</small>}
+                {foldable ? (
+                  <button
+                    type="button"
+                    className="my-tasks-group-toggle"
+                    aria-expanded={!isFolded}
+                    aria-controls={listId}
+                    title={isFolded ? t("Aufklappen", "Expand") : t("Zuklappen", "Collapse")}
+                    onClick={() => void foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError((e as Error).message))}
+                  >
+                    <CaretRight className="my-tasks-group-caret" size={12} weight="bold" aria-hidden="true" />
+                    {dueGroupName(name, t)} <small>{group.length}</small>
+                  </button>
+                ) : (
+                  <>
+                    {dueGroupName(name, t)} {group.length > 0 && <small>{group.length}</small>}
+                  </>
+                )}
               </h2>
-              {group.length ? <ul>{group.map(item)}</ul> : <p className="my-tasks-drop-here">{t("Hierher ziehen", "Drop here")}</p>}
+              {group.length ? (
+                <ul id={foldable ? listId : undefined} hidden={isFolded || undefined}>
+                  {group.map(item)}
+                </ul>
+              ) : (
+                <p className="my-tasks-drop-here">{t("Hierher ziehen", "Drop here")}</p>
+              )}
             </section>
           );
         })

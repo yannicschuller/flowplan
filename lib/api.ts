@@ -27,6 +27,7 @@ import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
+import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
@@ -543,6 +544,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     notificationSound: await userNotificationSound(user.id),
     // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
     taskDoneSound: await userTaskDoneSound(user.id),
+    // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
+    myTasksFolded: await userFoldedGroups(user.id),
     // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
     startScreen: await userStartScreen(user.id),
     // "Neuigkeiten nach Updates" (#223, lib/user-update-notes.ts): the level
@@ -2453,6 +2456,10 @@ async function runCommand(
       // "Auch Aufgaben ohne Person aus meinen Seiten" in My tasks (#511).
       case "tasks.unassigned":
         result = await setUserUnassignedTasks(user, b.unassigned);
+        break;
+      // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
+      case "tasks.folded":
+        result = await setUserFoldedGroups(user, b.folded);
         break;
       // The properties My tasks shows per task database (#820).
       case "tasks.properties":

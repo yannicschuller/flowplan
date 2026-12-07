@@ -30,6 +30,7 @@ import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } fr
 import { taskRepeatValue } from "./task-repeat";
 import { nextRepeatTask } from "./task-repeat-node";
 import { removeTaskAt, restoreTask, type RemovedTask } from "./doc-task-remove";
+import { cleanTaskText, editTaskLine } from "./task-line-edit";
 
 // The state as doc_tasks keeps it: NULL for open and done (`checked` says which).
 const storedStatus = (status: TaskStatus) => (isStoredStatus(status) ? status : null);
@@ -90,6 +91,9 @@ function sameTask(line: string, change: { text?: string; key?: string }) {
   if (text === stored) return true;
   return text.length > 1 && text.endsWith("…") && stored.length >= text.length && stored.startsWith(text.slice(0, -1));
 }
+// Is this task item still the task with the line `text` (as My tasks shows
+// it)? For moving a task (#969, lib/my-task-move.ts).
+export const sameTaskLine = (item: PMNode, text: string) => sameTask(lineOf(item.toJSON() as JsonNode).text, { text });
 export function extractTasks(json: JsonNode): DocTask[] {
   const tasks: DocTask[] = [];
   const walk = (node: JsonNode) => {
@@ -409,6 +413,15 @@ export const taskChangeSchema = z
     // The person's today (YYYY-MM-DD) for the next occurrence of a task
     // repeating "nach Erledigung"; without it the server's.
     today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    // "Titel bearbeiten" in My tasks (#962, lib/task-line-edit.ts): the new
+    // text of the task's own line; only what changed is replaced – its
+    // mentions, marks, subtasks and the rest of the document stay.
+    newText: z
+      .string()
+      .max(TASK_TEXT_MAX)
+      .transform(cleanTaskText)
+      .refine((text) => text.length > 0, { message: "empty" })
+      .optional(),
   })
   .refine((change) => change.text !== undefined || change.key !== undefined, { message: "text or key" });
 // The task's first paragraph with its mentions (its assignees) replaced by
@@ -445,7 +458,7 @@ function withAssignee(paragraph: PMNode, mention: PMNode | null) {
 }
 // The page (and record) whose document a task of My tasks changes: edit
 // rights, not locked, a journal's PIN entered.
-async function writableTaskDocument(user: Identity, pageId: string, rowId: string | null) {
+export async function writableTaskDocument(user: Identity, pageId: string, rowId: string | null) {
   const page = await requirePage(user, pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   if (await journalLocked(user, page)) throw new HttpError(423, "Dieses Journal ist gesperrt.");
@@ -474,6 +487,8 @@ export async function changeDocTask(user: Identity, input: unknown) {
   // one to put right after it.
   let ticked: PMNode | null = null,
     following: PMNode | null = null;
+  // The task's line as it was found (for a new text, #962).
+  let targetLine = "";
   const result = (await rewriteDocument(page.id, rowId, user.id, (doc) => {
     let index = -1;
     // Ticking a task off ticks off its subtasks too.
@@ -487,8 +502,13 @@ export async function changeDocTask(user: Identity, input: unknown) {
         if (tickAll && !node.attrs.checked) attrs = { ...node.attrs, ...taskStatusAttrs(node.attrs, tickAll === "cancelled" ? "cancelled" : "done") };
         if (index === change.index) {
           const json = node.toJSON() as JsonNode;
-          if (!sameTask(lineOf(json).text, change))
+          const line = lineOf(json).text;
+          if (!sameTask(line, change))
             throw new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
+          // A line longer than My tasks shows is edited in its document.
+          if (change.newText !== undefined && line.length > TASK_TEXT_MAX)
+            throw new HttpError(409, "Diese Aufgabe ist zu lang, um sie hier zu bearbeiten – öffne ihr Dokument.");
+          targetLine = line;
           found = true;
           target = true;
           // Ticked off from My tasks or a widget: done (also a task in
@@ -510,6 +530,16 @@ export async function changeDocTask(user: Identity, input: unknown) {
         children.push(edited);
         if (edited === ticked && following) children.push(following);
       });
+      // Its new text (#962): only in its own line (its first paragraph).
+      if (target && change.newText !== undefined) {
+        const first = children.findIndex((child) => child.type.name === "paragraph");
+        if (first < 0) children.unshift(node.type.schema.nodes.paragraph.create(null, node.type.schema.text(change.newText)));
+        else {
+          const edited = editTaskLine(children[first], targetLine, change.newText);
+          if (!edited) throw new HttpError(409, "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.");
+          children[first] = edited;
+        }
+      }
       // The assignee is the mention in the task's own line (its first paragraph).
       if (target && change.assignee !== undefined) {
         const first = children.findIndex((child) => child.type.name === "paragraph");

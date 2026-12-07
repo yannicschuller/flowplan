@@ -1249,6 +1249,11 @@ label.hit-check {
     --my-task-move: 44px;
     --my-task-clear: 40px;
   }
+  /* A due group's header folds it (#961): 40 px high to hit. */
+  .my-tasks-group-toggle {
+    min-height: 40px;
+    align-items: center;
+  }
   .my-task-move {
     width: 44px;
     height: 44px;

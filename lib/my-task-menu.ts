@@ -38,6 +38,15 @@ export function menuSections(entry: {
   };
 }
 
+// "Titel bearbeiten" (#962: a double click on the title, the menu's item):
+// a document task when the person may change its page (undefined from
+// older servers counts as yes, the server still checks), a record only
+// when the server named its title property and the person may write it.
+export function titleEditable(entry: { kind: "task" | "record"; editable?: boolean; titleField?: string | null; titleEditable?: boolean }): boolean {
+  if (entry.editable === false) return false;
+  return entry.kind === "task" || (!!entry.titleField && entry.titleEditable === true);
+}
+
 // The keys that open the menu of the focused row: the context-menu key
 // (and the "Apps" key some keyboards send as it) or Shift+F10.
 export const isMenuKey = (e: { key: string; shiftKey: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }) =>

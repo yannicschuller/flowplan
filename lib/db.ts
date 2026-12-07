@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 178;
+export const SCHEMA_VERSION = 179;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1842,6 +1842,9 @@ function migrate(d: DatabaseSync) {
   // Schema 178 – "Ton beim Abhaken von Aufgaben" (#960,
   // lib/task-done-sound.ts): users.task_done_sound. 
   migrateTaskDoneSound(d);
+  // Schema 179 – folded due groups in My tasks (#961,
+  // lib/my-tasks-folded.ts): users.my_tasks_folded.
+  migrateMyTasksFolded(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2124,6 +2127,13 @@ export function migrateChatExtras(d: DatabaseSync) {
 export function migrateTaskDoneSound(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "task_done_sound"))
     d.exec("ALTER TABLE users ADD COLUMN task_done_sound INTEGER");
+}
+// Schema 179 – users.my_tasks_folded (#961, lib/my-tasks-folded.ts): the
+// due groups of My tasks the person folded, as a JSON list of their keys
+// (NULL: none). An older version would ignore it, hence the number.
+export function migrateMyTasksFolded(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "my_tasks_folded"))
+    d.exec("ALTER TABLE users ADD COLUMN my_tasks_folded TEXT");
 }
 // Schema 176 – a person in a call on more than one device (lib/calls/
 // store.ts "Devices"): call_members keeps one row per person – their main
