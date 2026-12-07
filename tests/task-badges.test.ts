@@ -9,6 +9,7 @@
 // status or checkbox.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { sqliteOnly } from "./helpers/backend";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -155,7 +156,7 @@ test("only the day range differs from My tasks' defaults", () => {
   assert.deepEqual([at("2026-12-06"), at("2026-12-07"), at("2026-12-08"), at(null)], [true, true, false, false]);
 });
 
-test("the records' query reads only the rows that name the person", async () => {
+test("the records' query reads only the rows that name the person", { skip: sqliteOnly }, async () => {
   const plan = (await all<{ detail: string }>(
     "EXPLAIN QUERY PLAN SELECT * FROM pages p WHERE p.workspace_id=? AND p.kind='database' AND p.deleted_at IS NULL AND EXISTS (SELECT 1 FROM rows r WHERE r.page_id=p.id AND r.cells LIKE ?)",
     wid,
