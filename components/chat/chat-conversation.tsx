@@ -18,6 +18,7 @@ import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "..
 import { ChatMessageItem, type MessageActions } from "./chat-message";
 import { ChatComposer } from "./chat-composer";
 import { useConversation, useThread } from "./use-conversation";
+import { useChatWords } from "./chat-names";
 import { conversationOf, loadChatList, patchConversation } from "./chat-store";
 import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/lib/chat-client";
@@ -61,6 +62,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
   }, [messageId]);
   const conv = useConversation(channelId, targetReady ? target.seq : -1);
   const channel = conv.channel ?? conversationOf(ctx.workspaceId, channelId) ?? null;
+  const words = useChatWords(useMemo(() => (channel ? [channel] : []), [channel]));
   const [thread, setThread] = useState<string | null>(null);
   useEffect(() => setThread(null), [channelId]);
   const [settings, setSettings] = useState(false);
@@ -194,6 +196,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     if (sendAt) {
       try {
         await api("/api/command", { action: "chat.schedule", channelId, ...(await contentOf(id, text)), ...(threadId ? { threadId, alsoChannel } : {}), attachments: files.map((f) => f.id), sendAt });
+        loadScheduled();
         showToast({ text: t(`Wird am ${new Date(sendAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })} gesendet.`, `Will be sent on ${new Date(sendAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`) });
         return true;
       } catch (e) {
@@ -313,6 +316,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     openPage: (pageId, rowId) => ctx.onOpenPage(pageId, rowId),
   };
   const threadState = useThread(channelId, thread);
+  // One's own messages waiting to be sent later.
+  const [scheduled, setScheduled] = useState<{ id: string; text: string | null; sendAt: number }[]>([]);
+  const loadScheduled = useCallback(() => {
+    void api<{ scheduled: { id: string; text: string | null; sendAt: number }[] }>(`/api/chat/scheduled?channel=${channelId}`)
+      .then((r) => setScheduled(r.scheduled))
+      .catch(() => {});
+  }, [channelId]);
+  useEffect(loadScheduled, [loadScheduled, conv.channel?.lastSeq]);
 
   const setLevel = (level: NotifyLevel | null) => {
     void api<{ notify: NotifyLevel; own: boolean }>("/api/command", { action: "chat.notify", channelId, level })
@@ -323,7 +334,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       .catch(reportError);
   };
 
-  const title = channel ? conversationTitle(channel, me, { general: t("Allgemein", "General"), self: t("Nur du", "Just you") }) : "";
+  const title = channel ? conversationTitle(channel, me, words) : "";
   const placeholder = channel
     ? channel.kind === "direct"
       ? t(`Nachricht an ${title}`, `Message ${title}`)
@@ -386,6 +397,12 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       </div>
     );
   const pinnedMessages = conv.messages.filter((m) => conv.pinned.includes(m.id));
+  // Read receipts of a direct conversation: who read one's own last message.
+  const lastStored = [...conv.messages].reverse().find((m) => !m.pending && !m.deleted);
+  const seenBy =
+    channel?.kind === "direct" && lastStored?.author?.id === me && channel.receipts
+      ? channel.receipts.filter((r) => r.seq >= lastStored.seq).map((r) => people.get(r.userId) ?? "")
+      : [];
   return (
     <div className={`chat-conversation${thread ? " with-thread" : ""}${pane ? " in-pane" : ""}`} data-chat-channel={channelId}>
       <section className="chat-main" aria-label={title}>
@@ -483,7 +500,32 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             )}
           </div>
           {!conv.loaded ? <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p> : renderList(conv.messages, false)}
+          {seenBy.length > 0 && (
+            <p className="chat-seen muted" data-chat-seen="">
+              {(channel?.members?.length ?? 0) <= 2 ? t("Gesehen", "Seen") : t(`Gesehen von ${seenBy.join(", ")}`, `Seen by ${seenBy.join(", ")}`)}
+            </p>
+          )}
         </div>
+        {scheduled.length > 0 && (
+          <details className="chat-scheduled">
+            <summary>{scheduled.length === 1 ? t("1 Nachricht geplant", "1 message scheduled") : t(`${scheduled.length} Nachrichten geplant`, `${scheduled.length} messages scheduled`)}</summary>
+            <ul>
+              {scheduled.map((s) => (
+                <li key={s.id}>
+                  <time>{new Date(s.sendAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}</time>
+                  <span>{s.text ?? t("Verschlüsselte Nachricht", "Encrypted message")}</span>
+                  <button
+                    type="button"
+                    className="button compact"
+                    onClick={() => void api("/api/command", { action: "chat.schedule.cancel", id: s.id }).then(loadScheduled, reportError)}
+                  >
+                    {t("Nicht senden", "Don't send")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         {channel && !channel.mayPost ? (
           <p className="chat-readonly muted">{channel.archived ? t("Diese Unterhaltung ist archiviert.", "This conversation is archived.") : t("Du kannst hier nur lesen.", "You can only read here.")}</p>
         ) : (

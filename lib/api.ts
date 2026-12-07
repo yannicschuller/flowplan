@@ -5082,6 +5082,11 @@ async function runCommand(
       case "chat.toTask":
       case "chat.toPage":
       case "chat.retention":
+      case "chat.pin":
+      case "chat.schedule":
+      case "chat.schedule.cancel":
+      case "chat.remind":
+      case "chat.receipts":
         if (!isChatAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
         result = await chatCommand(user, action, b);
         break;

@@ -136,6 +136,8 @@ const ALLOWED = new Set([
   "notification.mark",
   "notification.delete",
   "notification.bulk",
+  // Chat (#951): the name only as ciphertext (lib/chat.ts createChannel).
+  "chat.channel.create",
 ]);
 const PAGE_KEYS = ["pageId", "targetId", "parentId", "resourceId", "journalId", "sourcePageId", "targetPageId", "databaseId", "rootId"];
 const SPACE_KEYS = ["spaceId", "resourceId", "targetSpaceId"];

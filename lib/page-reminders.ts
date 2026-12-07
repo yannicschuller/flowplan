@@ -209,6 +209,8 @@ export async function pageReminderRound(onFired: () => void = () => {}, now = Da
   try {
     if (await workersPaused()) return true;
     if (await processPageReminders(now)) onFired();
+    // The chat's messages sent later and its reminders (#951, lib/chat-extras.ts).
+    if (await (await import("./chat-extras")).chatDueRound(now)) onFired();
   } catch (error) {
     console.error("Page reminders failed", error);
   } finally {

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 169;
+export const SCHEMA_VERSION = 171;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1805,6 +1805,13 @@ function migrate(d: DatabaseSync) {
   // what was made of a message; workspaces.modules_on (features that are
   // off until switched on) and workspaces.chat_retention_days.
   migrateChat(d);
+  // Schema 170 – calls (#952): on its own branch; its migration is
+  // idempotent and joins here when the branches meet.
+  // Schema 171 – the chat's extras (#951, lib/chat-extras.ts): encrypted
+  // channel names, pinned messages, scheduled messages, reminders of
+  // messages, read receipts in direct conversations, files uploaded into a
+  // conversation.
+  migrateChatExtras(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2028,6 +2035,34 @@ export function migrateFileReuse(d: DatabaseSync) {
 //   workspaces.chat_retention_days – chat messages older than this are
 //   deleted (NULL: kept, the default).
 // An older version would not know the tables, hence the number.
+// Schema 171 (#951, lib/chat-extras.ts): the chat's extras.
+// chat_channels.name_cipher – a channel's name in an end-to-end encrypted
+//   space, encrypted in the browser like a page title (name stays NULL).
+// chat_messages.pinned_at/pinned_by – pinned to the conversation.
+// chat_scheduled – a message to send at send_at as its writer (content as
+//   chat.send takes it; mentions and attachments as JSON).
+// chat_reminders – "Später erinnern": a notification about a message at `at`.
+// users.chat_receipts – 0: this person neither shows nor sees read receipts
+//   in direct conversations (NULL: on).
+// files.chat_channel_id – a file uploaded into a conversation (page_id NULL):
+//   readable for who may read the conversation, deleted with its message.
+export function migrateChatExtras(d: DatabaseSync) {
+  const cols = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
+  if (!cols("chat_channels").includes("name_cipher")) d.exec("ALTER TABLE chat_channels ADD COLUMN name_cipher TEXT");
+  const messages = cols("chat_messages");
+  if (!messages.includes("pinned_at")) d.exec("ALTER TABLE chat_messages ADD COLUMN pinned_at INTEGER");
+  if (!messages.includes("pinned_by")) d.exec("ALTER TABLE chat_messages ADD COLUMN pinned_by TEXT");
+  if (!cols("users").includes("chat_receipts")) d.exec("ALTER TABLE users ADD COLUMN chat_receipts INTEGER");
+  if (!cols("files").includes("chat_channel_id")) d.exec("ALTER TABLE files ADD COLUMN chat_channel_id TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS chat_scheduled(id TEXT PRIMARY KEY,channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,thread_id TEXT,also_channel INTEGER NOT NULL DEFAULT 0,text TEXT,cipher TEXT,mentions TEXT,attachments TEXT,send_at INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS chat_scheduled_due ON chat_scheduled(send_at);
+    CREATE INDEX IF NOT EXISTS chat_scheduled_user ON chat_scheduled(user_id);
+    CREATE TABLE IF NOT EXISTS chat_reminders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,at INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS chat_reminders_due ON chat_reminders(at);
+    CREATE INDEX IF NOT EXISTS chat_reminders_user ON chat_reminders(user_id);
+    CREATE INDEX IF NOT EXISTS chat_messages_pinned ON chat_messages(channel_id) WHERE pinned_at IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_chat_channel ON files(chat_channel_id) WHERE chat_channel_id IS NOT NULL;`);
+}
 export function migrateChat(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("modules_on")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_on TEXT");

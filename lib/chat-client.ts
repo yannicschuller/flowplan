@@ -98,16 +98,20 @@ export function readMark(messages: readonly { seq: number; pending?: boolean }[]
 
 // A conversation's name: "Allgemein" for a space's general channel, a
 // channel's name, the other people of a direct conversation.
+// An encrypted channel's name (schema 171) comes through `decrypt` once the
+// space's key is open, `locked` until then.
 export function conversationTitle(
-  c: Pick<ChannelSummary, "kind" | "general" | "name" | "members">,
+  c: Pick<ChannelSummary, "kind" | "general" | "name" | "members"> & { nameCipher?: string | null },
   me: string,
-  words: { general: string; self: string },
+  words: { general: string; self: string; locked?: string; decrypt?: (cipher: string) => string | undefined },
 ): string {
   if (c.kind === "direct") {
     const others = (c.members ?? []).filter((m) => m.id !== me).map((m) => m.name);
     return others.length ? others.join(", ") : words.self;
   }
-  return c.general ? words.general : c.name || "";
+  if (c.general) return words.general;
+  if (c.nameCipher) return words.decrypt?.(c.nameCipher) ?? words.locked ?? "";
+  return c.name || "";
 }
 
 // What a conversation's row in the sidebar shows: a number (mentions; for

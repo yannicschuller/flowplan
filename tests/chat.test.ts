@@ -79,7 +79,7 @@ const send = async (as: Identity, channelId: string, text: string, extra: Record
   ((await act(as, { action: "chat.send", channelId, text, ...extra })) as unknown as { message: { id: string; seq: number } }).message;
 
 test("schema 169: the chat tables, workspaces.modules_on and chat_retention_days", async () => {
-  assert.equal(SCHEMA_VERSION, 169);
+  assert.ok(SCHEMA_VERSION >= 169);
   for (const table of ["chat_channels", "chat_members", "chat_messages", "chat_reactions", "chat_reads", "chat_attachments", "chat_links"])
     assert.ok(await one(`SELECT 1 FROM ${table} WHERE 1=0 UNION SELECT 1`), table);
   const columns = (await all<{ name: string }>("PRAGMA table_info(workspaces)")).map((c) => c.name);

@@ -11,6 +11,8 @@ import { At, Hash, Lock, Plus, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar } from "../ui";
 import { useChatList } from "./chat-store";
+import { useChatWords } from "./chat-names";
+const NO_CHANNELS: ChannelSummary[] = [];
 import { ChatConversation } from "./chat-conversation";
 import { badgeOf, chatHash, conversationTitle, type ChatPlace } from "@/lib/chat-client";
 import type { ComposerPage } from "./chat-composer";
@@ -25,7 +27,7 @@ export type ChatContext = {
   me: { id: string; name: string };
   // The workspace's members (guests marked: they have no chat).
   members: readonly { id: string; name: string; guest?: number | boolean }[];
-  spaces: readonly { id: string; name: string; deleted_at?: string | null }[];
+  spaces: readonly { id: string; name: string; deleted_at?: string | null; encrypted?: number | boolean | null }[];
   // Spaces this person may create channels in (null: by the workspace role).
   writableSpaces: ReadonlySet<string> | null;
   // The pages this person may read, under the titles they know.
@@ -53,7 +55,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
   const t = useT();
   const { list, error } = useChatList(ctx.workspaceId);
   const [dialog, setDialog] = useState<"channel" | "direct" | null>(null);
-  const words = { general: t("Allgemein", "General"), self: t("Nur du", "Just you") };
+  const words = useChatWords(list?.channels ?? NO_CHANNELS);
   const mayCreate = ctx.writableSpaces === null || ctx.writableSpaces.size > 0;
   const row = (c: ChannelSummary) => {
     const badge = badgeOf(c);

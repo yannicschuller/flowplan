@@ -13,6 +13,7 @@ import { useT } from "../i18n";
 import { Collapse } from "../motion";
 import { Avatar } from "../ui";
 import { useChatList } from "./chat-store";
+import { useChatWords } from "./chat-names";
 import { badgeOf, chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
 import type { ChannelSummary } from "@/lib/chat";
 
@@ -58,7 +59,7 @@ export default function ChatNav({
   const groups = [...bySpace.entries()].sort(
     (a, b) => (spaces.findIndex((s) => s.id === a[0]) + 1 || 1e6) - (spaces.findIndex((s) => s.id === b[0]) + 1 || 1e6),
   );
-  const words = { general: t("Allgemein", "General"), self: t("Nur du", "Just you") };
+  const words = useChatWords(channels);
   const row = (c: ChannelSummary) => {
     const title = conversationTitle(c, userId, words);
     const badge = badgeOf(c);

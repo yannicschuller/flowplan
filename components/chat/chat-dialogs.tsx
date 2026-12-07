@@ -9,6 +9,8 @@ import { Avatar, Modal, api, reportError } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { loadChatList } from "./chat-store";
+import { NAME_PART, useChatWords } from "./chat-names";
+import { encryptChat } from "../e2ee-store";
 import type { ChatContext } from "./chat-view";
 import { chatHash, conversationTitle, matchPeople, type ChatMessage } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -70,7 +72,16 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
     if (!name.trim() || !spaceId) return;
     setBusy(true);
     try {
-      const { id } = await api<{ id: string }>("/api/command", { action: "chat.channel.create", spaceId, name: name.trim(), topic: topic.trim() || undefined, private: priv, ...(priv ? { members } : {}) });
+      const encrypted = !!ctx.spaces.find((s) => s.id === spaceId)?.encrypted;
+      const channelId = crypto.randomUUID();
+      const { id } = await api<{ id: string }>("/api/command", {
+        action: "chat.channel.create",
+        id: channelId,
+        spaceId,
+        ...(encrypted ? { nameCipher: await encryptChat(spaceId, channelId, NAME_PART, name.trim()) } : { name: name.trim(), topic: topic.trim() || undefined }),
+        private: priv,
+        ...(priv ? { members } : {}),
+      });
       await loadChatList(ctx.workspaceId);
       onClose();
       ctx.navigate(chatHash(id));
@@ -175,7 +186,7 @@ export function ChannelSettingsDialog({
   onLeft: () => void;
 }) {
   const t = useT();
-  const [name, setName] = useState(channel.name ?? "");
+  const [name, setName] = useState(channel.nameCipher ? "" : (channel.name ?? ""));
   const [topic, setTopic] = useState(channel.topic ?? "");
   const [members, setMembers] = useState(channel.members ?? []);
   const [adding, setAdding] = useState<string[]>([]);
@@ -193,7 +204,8 @@ export function ChannelSettingsDialog({
       setBusy(false);
     }
   };
-  const title = conversationTitle(channel, ctx.me.id, { general: t("Allgemein", "General"), self: t("Nur du", "Just you") });
+  const words = useChatWords([channel]);
+  const title = conversationTitle(channel, ctx.me.id, words);
   const manage = channel.mayManage && channel.kind === "channel";
   const candidates = useMemo(() => ctx.members.filter((m) => !m.guest && !members.some((x) => x.id === m.id)), [ctx.members, members]);
   return (
@@ -203,7 +215,12 @@ export function ChannelSettingsDialog({
           className="chat-form"
           onSubmit={(e) => {
             e.preventDefault();
-            void run({ action: "chat.channel.update", channelId: channel.id, name: name.trim(), topic: topic.trim() || null });
+            void (async () =>
+              run(
+                channel.encrypted && channel.spaceId
+                  ? { action: "chat.channel.update", channelId: channel.id, nameCipher: await encryptChat(channel.spaceId, channel.id, NAME_PART, name.trim()) }
+                  : { action: "chat.channel.update", channelId: channel.id, name: name.trim(), topic: topic.trim() || null },
+              ).catch(reportError))();
           }}
         >
           <label>
@@ -280,6 +297,22 @@ export function ChannelSettingsDialog({
             </>
           )}
         </section>
+      )}
+      {channel.kind === "direct" && (
+        <label className="chat-check">
+          <input
+            type="checkbox"
+            checked={channel.receipts !== undefined}
+            disabled={busy}
+            onChange={(e) => void run({ action: "chat.receipts", on: e.target.checked }).then((r) => r && onClose())}
+          />
+          <span>
+            {t("Lesebestätigungen", "Read receipts")}
+            <small className="muted">
+              {t("Gilt für alle deine Direktnachrichten: Aus, siehst du auch nicht, was die anderen gelesen haben.", "Applies to all your direct messages: off, you also don't see what the others have read.")}
+            </small>
+          </span>
+        </label>
       )}
       <div className="modal-actions chat-settings-danger">
         {manage && !channel.general && (
