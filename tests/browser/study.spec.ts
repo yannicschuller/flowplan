@@ -63,6 +63,7 @@ test("a database is set up as a deck and studied with keys or swipes, with limit
   await expect(setup.getByRole("combobox", { name: "Vorderseite", exact: true })).toHaveValue("field:title");
   await expect(setup.getByRole("combobox", { name: "Rückseite", exact: true })).toHaveValue("field:answer");
   await expect(setup).toContainText("3 Einträge → 3 Karten");
+  await setup.getByRole("tab", { name: "Tageslimits", exact: true }).click();
   await setup.getByLabel("Neue Karten pro Tag").fill("2");
   await setup.getByRole("button", { name: "Speichern" }).click();
   await expect(setup).toBeHidden();

@@ -15,14 +15,15 @@
 // (components/study/deck-options.tsx). "Benutzerdefiniert lernen" (#814):
 // forgotten cards, reviewing ahead, previewing, cramming
 // (components/study/custom-study.tsx).
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { Brain, ChartBar, Cards, CaretDown, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
+import { Brain, CalendarCheck, ChartBar, ChatCircleText, Cards, CaretDown, Rows, DownloadSimple, GearSix, Lightning, ListBullets, Play, SlidersHorizontal, Sparkle, UploadSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { Modal, api, needsConnection } from "./ui";
 import { Select } from "./select";
+import { SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import { useAiAvailability } from "./ai-context";
 import { safeCollisionPadding } from "./safe-area";
 import { StudyFocus, studyZoneNow, type StudyOverview } from "./study/focus";
@@ -450,21 +451,10 @@ type SideChoice = string;
 const sideValue = (side: StudySettings["front"] | StudySettings["back"]) => ("field" in side ? `field:${side.field}` : `document:${side.document}`);
 const sideOf = (value: SideChoice) => (value.startsWith("field:") ? { field: value.slice(6) } : { document: value.slice(9) });
 
+type SetupSection = "fields" | "type" | "answers" | "limits" | "options";
 // "Karten einrichten" (§2.2): front and back from properties or the record's
 // document, hint and extra, the reverse card and the deck's defaults.
-export function StudySetup({
-  open,
-  onClose,
-  database,
-  rows,
-  onSave,
-}: {
-  open: boolean;
-  onClose: () => void;
-  database: Database;
-  rows: Row[];
-  onSave: (settings: StudySettings) => Promise<void>;
-}) {
+export function StudySetup({ open, onClose, database, rows, onSave }: { open: boolean; onClose: () => void; database: Database; rows: Row[]; onSave: (settings: StudySettings) => Promise<void> }) {
   const t = useT();
   // The cloze shortcut only where it can be pressed, written for this system.
   const keyHints = useKeyboardHints();
@@ -473,9 +463,15 @@ export function StudySetup({
   const [draft, setDraft] = useState<StudySettings>(initial);
   const [busy, setBusy] = useState(false);
   const [optionsValid, setOptionsValid] = useState(true);
+  const [section, setSection] = useState<SetupSection>("fields");
+  const formId = useId();
   useEffect(() => {
     if (open) setDraft(database.settings?.study || suggestStudySettings(database.fields));
   }, [open, database.settings?.study, database.fields]);
+  // Every opening starts with the fields.
+  useEffect(() => {
+    if (open) setSection("fields");
+  }, [open]);
   const same = sideValue(draft.front) === sideValue(draft.back);
   // The preview counts cards of properties; document sides are counted by
   // the server (the documents are not loaded here).
@@ -494,216 +490,243 @@ export function StudySetup({
     const n = Math.round(Number(value));
     return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
   };
+
+  // A property for a side of the card, or none.
+  const optionalField = (key: "hint" | "extra" | "choices" | "tags" | "subdeck", label: string, none: string, types?: string[]) => (
+    <Select
+      aria-label={label}
+      value={draft[key]?.field || ""}
+      onChange={(e) => {
+        const next = { ...draft };
+        if (e.target.value) next[key] = { field: e.target.value };
+        else delete next[key];
+        setDraft(next);
+      }}
+    >
+      <option value="">{none}</option>
+      {fields
+        .filter((f) => !types || types.includes(f.type))
+        .map((f) => (
+          <option key={f.id} value={f.id}>
+            {f.name}
+          </option>
+        ))}
+    </Select>
+  );
+  const sections: SettingsSectionItem<SetupSection>[] = [
+    { id: "fields", label: t("Felder", "Fields"), icon: Rows },
+    { id: "type", label: t("Kartentyp", "Card type"), icon: Cards },
+    { id: "answers", label: t("Antworten", "Answers"), icon: ChatCircleText },
+    { id: "limits", label: t("Tageslimits", "Daily limits"), icon: CalendarCheck },
+    { id: "options", label: t("Lernschritte", "Learning steps"), icon: SlidersHorizontal },
+  ];
+  const hintLabel = t("Hinweis (vor dem Aufdecken)", "Hint (before revealing)"),
+    extraLabel = t("Zusatz (nach dem Aufdecken)", "Extra (after revealing)"),
+    choicesLabel = t("Antwortoptionen (Multiple Choice)", "Answer options (multiple choice)");
+  if (!open) return null;
   return (
-    <Modal open={open} onClose={onClose} title={t("Karten einrichten", "Set up cards")} wide sheet className="study-setup">
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          if (same || !optionsValid) return;
-          setBusy(true);
-          try {
-            await onSave(studySettingsSchema.parse(draft));
-          } finally {
-            setBusy(false);
+    <SettingsDialog
+      title={t("Karten einrichten", "Set up cards")}
+      onClose={onClose}
+      className="study-setup"
+      sections={sections}
+      section={section}
+      onSection={setSection}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (same || !optionsValid) return;
+        setBusy(true);
+        try {
+          await onSave(studySettingsSchema.parse(draft));
+        } finally {
+          setBusy(false);
+        }
+      }}
+      footer={
+        <SettingsFooter
+          text={
+            <>
+              {preview !== null
+                ? t(`Vorschau: ${rows.length} Einträge → ${preview} Karten`, `Preview: ${rows.length} records → ${preview} cards`)
+                : t("Karten aus Dokumenten zählt Flowplan nach dem Speichern.", "Flowplan counts cards from documents after saving.")}
+              {" · "}
+              {t("Dein Lernstand und der aller anderen bleibt erhalten.", "Your learning state and everyone else's is kept.")}
+            </>
           }
-        }}
-      >
-        <p className="muted">
-          {t(
-            "Jeder Eintrag wird zur Karte. Eine Linie im Dokument teilt es in Frage oben und Antwort unten – für die Linie tippst du",
-            "Every record becomes a card. A line in the document splits it into the question above and the answer below – for the line, type",
-          )}{" "}
-          <code className="study-code">---</code>
-        </p>
-        <div className="form-row">
-          <label>
-            {t("Vorderseite", "Front")}
-            <Select aria-label={t("Vorderseite", "Front")} value={sideValue(draft.front)} onChange={(e) => setDraft({ ...draft, front: sideOf(e.target.value) as StudySettings["front"] })}>
-              {fields.map((f) => (
-                <option key={f.id} value={`field:${f.id}`}>
-                  {f.name}
-                </option>
-              ))}
-              <option value="document:above">{t("Dokument oberhalb der Linie (---)", "Document above the line (---)")}</option>
-            </Select>
-          </label>
-          <label>
-            {t("Rückseite", "Back")}
-            <Select aria-label={t("Rückseite", "Back")} value={sideValue(draft.back)} onChange={(e) => setDraft({ ...draft, back: sideOf(e.target.value) as StudySettings["back"] })}>
-              {fields.map((f) => (
-                <option key={f.id} value={`field:${f.id}`}>
-                  {f.name}
-                </option>
-              ))}
-              <option value="document:all">{t("Dokument des Eintrags", "The record's document")}</option>
-              <option value="document:below">{t("Dokument unterhalb der Linie (---)", "Document below the line (---)")}</option>
-            </Select>
-          </label>
-        </div>
-        {same && <p className="study-error" role="alert">{t("Vorder- und Rückseite brauchen verschiedene Inhalte.", "Front and back need different content.")}</p>}
-        <div className="form-row">
-          {(["hint", "extra"] as const).map((key) => (
-            <label key={key}>
-              {key === "hint" ? t("Hinweis (vor dem Aufdecken)", "Hint (before revealing)") : t("Zusatz (nach dem Aufdecken)", "Extra (after revealing)")}
-              <Select
-                aria-label={key === "hint" ? t("Hinweis (vor dem Aufdecken)", "Hint (before revealing)") : t("Zusatz (nach dem Aufdecken)", "Extra (after revealing)")}
-                value={draft[key]?.field || ""}
-                onChange={(e) => {
-                  const next = { ...draft };
-                  if (e.target.value) next[key] = { field: e.target.value };
-                  else delete next[key];
-                  setDraft(next);
-                }}
-              >
-                <option value="">{t("— keiner —", "— none —")}</option>
-                {fields.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          ))}
-        </div>
-        <CardTypeSetting draft={draft} setDraft={setDraft} database={database} />
-        <div className="form-row">
-          <label>
-            {t("Antwortoptionen (Multiple Choice)", "Answer options (multiple choice)")}
-            <Select
-              aria-label={t("Antwortoptionen (Multiple Choice)", "Answer options (multiple choice)")}
-              value={draft.choices?.field || ""}
-              onChange={(e) => {
-                const next = { ...draft };
-                if (e.target.value) next.choices = { field: e.target.value };
-                else delete next.choices;
-                setDraft(next);
-              }}
-            >
-              <option value="">{t("— keine: aus anderen Karten —", "— none: from other cards —")}</option>
-              {fields
-                .filter((f) => f.type === "text" || f.type === "multiselect")
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-            </Select>
-          </label>
-          <label>
-            Tags
-            <Select
-              aria-label="Tags"
-              value={draft.tags?.field || ""}
-              onChange={(e) => {
-                const next = { ...draft };
-                if (e.target.value) next.tags = { field: e.target.value };
-                else delete next.tags;
-                setDraft(next);
-              }}
-            >
-              <option value="">{t("— keine —", "— none —")}</option>
-              {fields
-                .filter((f) => f.type === "multiselect" || f.type === "select")
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-            </Select>
-          </label>
-          {/* Sub-decks (#344): each value may get FSRS parameters of its own. */}
-          <label>
-            {t("Unterstapel", "Sub-decks")}
-            <Select
-              aria-label={t("Unterstapel", "Sub-decks")}
-              value={draft.subdeck?.field || ""}
-              onChange={(e) => {
-                const next = { ...draft };
-                if (e.target.value) next.subdeck = { field: e.target.value };
-                else delete next.subdeck;
-                setDraft(next);
-              }}
-            >
-              <option value="">{t("— keine —", "— none —")}</option>
-              {fields
-                .filter((f) => f.type === "select")
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-            </Select>
-          </label>
-        </div>
-        <fieldset className="study-typed-settings">
-          <legend>{t("Antwort eintippen: beim Vergleich ignorieren", "Typed answers: ignore when comparing")}</legend>
-          {(
-            [
-              ["ignoreCase", t("Groß- und Kleinschreibung", "Upper and lower case")],
-              ["ignoreAccents", t("Akzente (é = e)", "Accents (é = e)")],
-              ["ignorePunctuation", t("Satzzeichen", "Punctuation")],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="checkbox-label">
-              <input
-                type="checkbox"
-                checked={draft.typedCompare?.[key] ?? key !== "ignoreAccents"}
-                onChange={(e) => setDraft({ ...draft, typedCompare: { ...studySettingsSchema.shape.typedCompare.parse(draft.typedCompare), [key]: e.target.checked } })}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        <label className="checkbox-label">
-          <input type="checkbox" checked={draft.reverse} onChange={(e) => setDraft({ ...draft, reverse: e.target.checked })} />
-          {t("Auch umgekehrt lernen (Rückseite → Vorderseite)", "Also study in reverse (back → front)")}
-        </label>
-        <p className="muted">
-          {t(
-            `Lücken: {{c1::Antwort}} in einem Textfeld oder Text im Dokument markieren → „Als Lücke“${keyHints.suffix("Mod+Alt+G")}. Jede Nummer wird eine eigene Karte.`,
-            `Clozes: {{c1::answer}} in a text property, or select text in the document → “As cloze”${keyHints.suffix("Mod+Alt+G")}. Every number becomes a card of its own.`,
-          )}
-        </p>
-        <div className="form-row study-limits">
-          <label>
-            {t("Neue Karten pro Tag", "New cards per day")}
-            <input type="number" min={0} max={9999} value={draft.newPerDay} onChange={(e) => setDraft({ ...draft, newPerDay: number(e.target.value, 0, 9999, 20) })} />
-          </label>
-          <label>
-            {t("Wiederholungen pro Tag", "Reviews per day")}
-            <input type="number" min={0} max={99999} value={draft.reviewsPerDay} onChange={(e) => setDraft({ ...draft, reviewsPerDay: number(e.target.value, 0, 99999, 200) })} />
-          </label>
-          <label>
-            {t("Behaltensrate (%)", "Retention (%)")}
-            <input type="number" min={70} max={99} value={Math.round(draft.retention * 100)} onChange={(e) => setDraft({ ...draft, retention: number(e.target.value, 70, 99, 90) / 100 })} />
-          </label>
-        </div>
-        {open && (
-          <DeckOptionsFields
-            value={deckOptions(draft)}
-            onChange={(value, valid) => {
-              setDraft((d) => ({ ...d, ...value }));
-              setOptionsValid(valid);
-            }}
-          />
-        )}
-        <p className="muted">
-          {preview !== null
-            ? t(`Vorschau: ${rows.length} Einträge → ${preview} Karten`, `Preview: ${rows.length} records → ${preview} cards`)
-            : t("Karten aus Dokumenten zählt Flowplan nach dem Speichern.", "Flowplan counts cards from documents after saving.")}
-          {" · "}
-          {t("Dein Lernstand und der aller anderen bleibt erhalten.", "Your learning state and everyone else's is kept.")}
-        </p>
-        <div className="modal-actions">
+        >
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
           <button className="button primary" disabled={busy || same || !fields.length || !optionsValid}>
             {t("Speichern", "Save")}
           </button>
-        </div>
-      </form>
-    </Modal>
+        </SettingsFooter>
+      }
+    >
+      {section === "fields" && (
+        <SettingsSection
+          title={t("Felder", "Fields")}
+          hint={
+            <>
+              {t(
+                "Jeder Eintrag wird zur Karte. Eine Linie im Dokument teilt es in Frage oben und Antwort unten – für die Linie tippst du",
+                "Every record becomes a card. A line in the document splits it into the question above and the answer below – for the line, type",
+              )}{" "}
+              <code className="study-code">---</code>
+            </>
+          }
+        >
+          {same && (
+            <p className="study-error" role="alert">
+              {t("Vorder- und Rückseite brauchen verschiedene Inhalte.", "Front and back need different content.")}
+            </p>
+          )}
+          <SettingsGroup title={t("Karte", "Card")}>
+            <SettingsRow label={t("Vorderseite", "Front")}>
+              <Select aria-label={t("Vorderseite", "Front")} value={sideValue(draft.front)} onChange={(e) => setDraft({ ...draft, front: sideOf(e.target.value) as StudySettings["front"] })}>
+                {fields.map((f) => (
+                  <option key={f.id} value={`field:${f.id}`}>
+                    {f.name}
+                  </option>
+                ))}
+                <option value="document:above">{t("Dokument oberhalb der Linie (---)", "Document above the line (---)")}</option>
+              </Select>
+            </SettingsRow>
+            <SettingsRow label={t("Rückseite", "Back")}>
+              <Select aria-label={t("Rückseite", "Back")} value={sideValue(draft.back)} onChange={(e) => setDraft({ ...draft, back: sideOf(e.target.value) as StudySettings["back"] })}>
+                {fields.map((f) => (
+                  <option key={f.id} value={`field:${f.id}`}>
+                    {f.name}
+                  </option>
+                ))}
+                <option value="document:all">{t("Dokument des Eintrags", "The record's document")}</option>
+                <option value="document:below">{t("Dokument unterhalb der Linie (---)", "Document below the line (---)")}</option>
+              </Select>
+            </SettingsRow>
+            <SettingsRow label={hintLabel}>{optionalField("hint", hintLabel, t("— keiner —", "— none —"))}</SettingsRow>
+            <SettingsRow label={extraLabel}>{optionalField("extra", extraLabel, t("— keiner —", "— none —"))}</SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup title={t("Tags und Unterstapel", "Tags and sub-decks")}>
+            <SettingsRow label="Tags">{optionalField("tags", "Tags", t("— keine —", "— none —"), ["multiselect", "select"])}</SettingsRow>
+            {/* Sub-decks (#344): each value may get FSRS parameters of its own. */}
+            <SettingsRow label={t("Unterstapel", "Sub-decks")}>{optionalField("subdeck", t("Unterstapel", "Sub-decks"), t("— keine —", "— none —"), ["select"])}</SettingsRow>
+          </SettingsGroup>
+        </SettingsSection>
+      )}
+      {section === "type" && (
+        <SettingsSection
+          title={t("Kartentyp", "Card type")}
+          hint={t("Wie eine Karte abgefragt wird – für alle Einträge gleich oder aus einer Spalte.", "How a card is asked – the same for all records or from a property.")}
+        >
+          <SettingsGroup>
+            <CardTypeSetting draft={draft} setDraft={setDraft} database={database} />
+            <SettingsToggle
+              label={t("Auch umgekehrt lernen (Rückseite → Vorderseite)", "Also study in reverse (back → front)")}
+              checked={draft.reverse}
+              onChange={(reverse) => setDraft({ ...draft, reverse })}
+            />
+            <SettingsBlock>
+              <p className="muted">
+                {t(
+                  `Lücken: {{c1::Antwort}} in einem Textfeld oder Text im Dokument markieren → „Als Lücke“${keyHints.suffix("Mod+Alt+G")}. Jede Nummer wird eine eigene Karte.`,
+                  `Clozes: {{c1::answer}} in a text property, or select text in the document → “As cloze”${keyHints.suffix("Mod+Alt+G")}. Every number becomes a card of its own.`,
+                )}
+              </p>
+            </SettingsBlock>
+          </SettingsGroup>
+        </SettingsSection>
+      )}
+      {section === "answers" && (
+        <SettingsSection
+          title={t("Antworten", "Answers")}
+          hint={t("Woher Multiple-Choice-Optionen kommen und wie getippte Antworten verglichen werden.", "Where multiple choice options come from and how typed answers are compared.")}
+        >
+          <SettingsGroup title={t("Multiple Choice", "Multiple choice")}>
+            <SettingsRow label={choicesLabel}>{optionalField("choices", choicesLabel, t("— keine: aus anderen Karten —", "— none: from other cards —"), ["text", "multiselect"])}</SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup labelled title={t("Antwort eintippen: beim Vergleich ignorieren", "Typed answers: ignore when comparing")}>
+            {(
+              [
+                ["ignoreCase", t("Groß- und Kleinschreibung", "Upper and lower case")],
+                ["ignoreAccents", t("Akzente (é = e)", "Accents (é = e)")],
+                ["ignorePunctuation", t("Satzzeichen", "Punctuation")],
+              ] as const
+            ).map(([key, label]) => (
+              <SettingsToggle
+                key={key}
+                label={label}
+                checked={draft.typedCompare?.[key] ?? key !== "ignoreAccents"}
+                onChange={(checked) => setDraft({ ...draft, typedCompare: { ...studySettingsSchema.shape.typedCompare.parse(draft.typedCompare), [key]: checked } })}
+              />
+            ))}
+          </SettingsGroup>
+        </SettingsSection>
+      )}
+      {section === "limits" && (
+        <SettingsSection
+          title={t("Tageslimits", "Daily limits")}
+          hint={t("Wie viel an einem Tag drankommt und wie sicher du dich erinnern willst.", "How much comes up in a day and how surely you want to remember.")}
+        >
+          <SettingsGroup>
+            <SettingsRow label={t("Neue Karten pro Tag", "New cards per day")} htmlFor={`${formId}-new`} inline>
+              <input
+                id={`${formId}-new`}
+                className="study-number"
+                type="number"
+                min={0}
+                max={9999}
+                value={draft.newPerDay}
+                onChange={(e) => setDraft({ ...draft, newPerDay: number(e.target.value, 0, 9999, 20) })}
+              />
+            </SettingsRow>
+            <SettingsRow label={t("Wiederholungen pro Tag", "Reviews per day")} htmlFor={`${formId}-reviews`} inline>
+              <input
+                id={`${formId}-reviews`}
+                className="study-number"
+                type="number"
+                min={0}
+                max={99999}
+                value={draft.reviewsPerDay}
+                onChange={(e) => setDraft({ ...draft, reviewsPerDay: number(e.target.value, 0, 99999, 200) })}
+              />
+            </SettingsRow>
+            <SettingsRow label={t("Behaltensrate (%)", "Retention (%)")} htmlFor={`${formId}-retention`} inline>
+              <input
+                id={`${formId}-retention`}
+                className="study-number"
+                type="number"
+                min={70}
+                max={99}
+                value={Math.round(draft.retention * 100)}
+                onChange={(e) => setDraft({ ...draft, retention: number(e.target.value, 70, 99, 90) / 100 })}
+              />
+            </SettingsRow>
+          </SettingsGroup>
+        </SettingsSection>
+      )}
+      {/* Kept while other sections show: it holds the steps as typed. */}
+      <div hidden={section !== "options"}>
+        <SettingsSection
+          title={t("Lernschritte", "Learning steps")}
+          hint={t(
+            "Lernschritte, Lernbremsen, leichte Tage und Vorlesen – für alle, die mit diesem Stapel lernen.",
+            "Learning steps, leeches, easy days and reading aloud – for everyone who studies this deck.",
+          )}
+        >
+          <SettingsGroup className="sd-embed">
+            <SettingsBlock>
+              <DeckOptionsFields
+                value={deckOptions(draft)}
+                onChange={(value, valid) => {
+                  setDraft((d) => ({ ...d, ...value }));
+                  setOptionsValid(valid);
+                }}
+              />
+            </SettingsBlock>
+          </SettingsGroup>
+        </SettingsSection>
+      </div>
+    </SettingsDialog>
   );
 }
 
@@ -724,68 +747,71 @@ function CardTypeSetting({ draft, setDraft, database }: { draft: StudySettings; 
   const shown = cardTypes;
   const occlusion = (draft.type && "fixed" in draft.type && draft.type.fixed === "occlusion") || (!!field && (field.options || []).some((o) => typeOfOption(o, fromField?.map) === "occlusion"));
   return (
-    <div className="study-type-setting">
-      <div className="form-row">
-        <label>
-          {t("Kartentyp", "Card type")}
-          <Select
-            aria-label={t("Kartentyp", "Card type")}
-            value={fromField ? `field:${fromField.field}` : draft.type && "fixed" in draft.type ? draft.type.fixed : "basic"}
-            onChange={(e) => {
-              const value = e.target.value;
-              setDraft({ ...draft, type: value.startsWith("field:") ? { field: value.slice(6) } : { fixed: value as CardType } });
-            }}
-          >
-            {shown.map((c) => (
-              <option key={c} value={c}>
-                {t(`Für alle: ${names[c]}`, `For all: ${names[c]}`)}
-              </option>
-            ))}
-            {selects.map((f) => (
-              <option key={f.id} value={`field:${f.id}`}>
-                {t(`Aus der Spalte „${f.name}“`, `From the property “${f.name}”`)}
-              </option>
-            ))}
-          </Select>
-        </label>
-      </div>
-      {fromField && field && (field.options || []).length > 0 && (
-        <div className="study-type-map" role="group" aria-label={t("Optionen zuordnen", "Map the options")}>
-          {(field.options || []).map((option) => (
-            <label key={option}>
-              <span>{option}</span>
-              <Select
-                aria-label={t(`Kartentyp für „${option}“`, `Card type for “${option}”`)}
-                value={typeOfOption(option, fromField.map)}
-                onChange={(e) => setDraft({ ...draft, type: { field: fromField.field, map: { ...(fromField.map || {}), [option]: e.target.value as CardType } } })}
-              >
-                {shown.map((c) => (
-                  <option key={c} value={c}>
-                    {names[c]}
-                  </option>
-                ))}
-              </Select>
-            </label>
+    <>
+      <SettingsRow label={t("Kartentyp", "Card type")}>
+        <Select
+          aria-label={t("Kartentyp", "Card type")}
+          value={fromField ? `field:${fromField.field}` : draft.type && "fixed" in draft.type ? draft.type.fixed : "basic"}
+          onChange={(e) => {
+            const value = e.target.value;
+            setDraft({ ...draft, type: value.startsWith("field:") ? { field: value.slice(6) } : { fixed: value as CardType } });
+          }}
+        >
+          {shown.map((c) => (
+            <option key={c} value={c}>
+              {t(`Für alle: ${names[c]}`, `For all: ${names[c]}`)}
+            </option>
           ))}
-        </div>
+          {selects.map((f) => (
+            <option key={f.id} value={`field:${f.id}`}>
+              {t(`Aus der Spalte „${f.name}“`, `From the property “${f.name}”`)}
+            </option>
+          ))}
+        </Select>
+      </SettingsRow>
+      {fromField && field && (field.options || []).length > 0 && (
+        <SettingsBlock>
+          <div className="study-type-map" role="group" aria-label={t("Optionen zuordnen", "Map the options")}>
+            {(field.options || []).map((option) => (
+              <label key={option}>
+                <span>{option}</span>
+                <Select
+                  aria-label={t(`Kartentyp für „${option}“`, `Card type for “${option}”`)}
+                  value={typeOfOption(option, fromField.map)}
+                  onChange={(e) => setDraft({ ...draft, type: { field: fromField.field, map: { ...(fromField.map || {}), [option]: e.target.value as CardType } } })}
+                >
+                  {shown.map((c) => (
+                    <option key={c} value={c}>
+                      {names[c]}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+            ))}
+          </div>
+        </SettingsBlock>
       )}
       {((draft.type && "fixed" in draft.type && draft.type.fixed === "choice") || fromField) && (
-        <p className="muted">
-          {t(
-            "Multiple Choice ist leichter als freies Erinnern – gut für den Einstieg, für das Behalten besser Vorder-/Rückseite oder Eintippen.",
-            "Multiple choice is easier than free recall – good to start with; for remembering, front/back or typing works better.",
-          )}
-        </p>
+        <SettingsBlock>
+          <p className="muted">
+            {t(
+              "Multiple Choice ist leichter als freies Erinnern – gut für den Einstieg, für das Behalten besser Vorder-/Rückseite oder Eintippen.",
+              "Multiple choice is easier than free recall – good to start with; for remembering, front/back or typing works better.",
+            )}
+          </p>
+        </SettingsBlock>
       )}
       {occlusion && (
-        <p className="muted study-occlusion-hint">
-          {t(
-            "Bildverdeckung: Füge im Dokument des Eintrags ein Bild ein und wähle bei den Bildwerkzeugen unter „…“ „Bildverdeckung bearbeiten“. Jede Maske oder Gruppe wird eine eigene Karte; die Vorderseite steht über dem Bild, die Rückseite kommt beim Aufdecken. Gib dem Bild einen Alternativtext, damit Screenreader es beschreiben.",
-            "Image occlusion: add a picture to the record's document and choose “Edit image occlusion” under “…” in the image tools. Every mask or group becomes a card of its own; the front shows above the picture, the back when revealing. Give the picture an alternative text so screen readers can describe it.",
-          )}
-        </p>
+        <SettingsBlock>
+          <p className="muted study-occlusion-hint">
+            {t(
+              "Bildverdeckung: Füge im Dokument des Eintrags ein Bild ein und wähle bei den Bildwerkzeugen unter „…“ „Bildverdeckung bearbeiten“. Jede Maske oder Gruppe wird eine eigene Karte; die Vorderseite steht über dem Bild, die Rückseite kommt beim Aufdecken. Gib dem Bild einen Alternativtext, damit Screenreader es beschreiben.",
+              "Image occlusion: add a picture to the record's document and choose “Edit image occlusion” under “…” in the image tools. Every mask or group becomes a card of its own; the front shows above the picture, the back when revealing. Give the picture an alternative text so screen readers can describe it.",
+            )}
+          </p>
+        </SettingsBlock>
       )}
-    </div>
+    </>
   );
 }
 

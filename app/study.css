@@ -2546,3 +2546,17 @@ body:has(.modal.study-over) .modal-overlay {
   margin: 8px auto 0;
   text-align: center;
 }
+
+/* "Karten einrichten" in the settings dialog's layout: the limits as small
+   number fields, the deck options under the section's own heading. */
+.study-setup .study-number {
+  width: 110px;
+}
+.study-setup .study-deck-options > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
