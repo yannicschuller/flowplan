@@ -7011,7 +7011,17 @@ export default function WorkspaceApp({
                   {/* A part that fails (offline, not in the copy) shows a
                       message instead of taking the app down (#47). */}
                   <ViewBoundary key={`view-${data.page.id}`}>
-                  {data.page.kind === "database" ? (
+                  {/* The lock screens first: a locked page of any kind –
+                      a database too – comes without its content (#950). */}
+                  {data.locked?.protected ? (
+                    <ProtectedLockScreen info={data.locked.protected} onUnlocked={refresh} />
+                  ) : data.locked ? (
+                    <JournalLockScreen
+                      journalId={data.locked.journalId}
+                      canReset={!!data.locked.canReset}
+                      onUnlocked={refresh}
+                    />
+                  ) : data.page.kind === "database" ? (
                     <>
                       {!recordFull && (
                         <OfflinePending
@@ -7048,14 +7058,6 @@ export default function WorkspaceApp({
                         onSortInbox={boot.captureInbox?.pageId === data.page.id ? () => setInboxSort(data.page.id) : undefined}
                       />
                     </>
-                  ) : data.locked?.protected ? (
-                    <ProtectedLockScreen info={data.locked.protected} onUnlocked={refresh} />
-                  ) : data.locked ? (
-                    <JournalLockScreen
-                      journalId={data.locked.journalId}
-                      canReset={!!data.locked.canReset}
-                      onUnlocked={refresh}
-                    />
                   ) : data.page.kind === "journal" && data.journal ? (
                     <JournalView
                       pageId={data.page.id}
