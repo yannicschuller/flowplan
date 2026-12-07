@@ -27,6 +27,13 @@
       "issues": [
         965
       ]
+    },
+    {
+      "de": "CalDAV-Sync (z. B. Strato): Die Meldung „Der Kalenderserver lehnt Änderungen an Terminen wiederholt ab“ erschien, obwohl die Änderungen ankamen. Server mit schwachen oder ständig neuen ETags nehmen Änderungen jetzt an; die Meldung kommt nur noch, wenn eine Änderung wirklich nicht ankommt.",
+      "en": "CalDAV sync (e.g. Strato): the message “The calendar server keeps refusing changes to events” appeared although the changes got through. Servers with weak or ever-changing ETags now take changes; the message only shows when a change really does not reach the calendar.",
+      "issues": [
+        968
+      ]
     }
   ],
   "improvements": [

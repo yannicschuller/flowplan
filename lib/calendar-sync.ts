@@ -440,7 +440,7 @@ type Adapter = {
   // `synced`: the content hash of the event as last synced (CalDAV: an event
   // whose etag differs but whose content does not was not changed there).
   update(conn: ConnectionRow, calendarId: string, eventId: string, event: EventContent, zone: string, rowId: string, link: string, etag: string | null, synced?: string): Promise<RemoteEvent | null>;
-  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string): Promise<void>;
+  remove(conn: ConnectionRow, calendarId: string, eventId: string, etag: string | null, zone: string, synced?: string): Promise<void>;
 };
 // The event changed in the calendar while it was being written (CalDAV 412):
 // left as it is; the next run reads the change and applies the conflict rule.
@@ -993,16 +993,39 @@ const caldav: Adapter = {
       }
       // If-Match: the etag of the GET; refused (412), the one last seen in the
       // WebDAV properties – if the server still has that version, nothing
-      // changed there meanwhile.
-      const versions = [...new Set([current.etag, etag || ""].map(opaque).filter(Boolean))];
+      // changed there meanwhile. Each also as the server spelled it: a
+      // server with weak etags only (W/"…") matches only those (#968).
+      const versions = [...new Set([current.etag, etag || ""].flatMap((e) => (e ? [opaque(e), e.trim()] : [])).filter(Boolean))];
       let saved: Awaited<ReturnType<CalDavClient["put"]>> = null;
-      for (let i = 0; ; i++) {
-        try {
-          saved = await client.put(url, ics, { etag: versions[i] });
-          break;
-        } catch (error) {
-          if (!(error instanceof DavChanged) || i + 1 >= versions.length) throw error;
+      try {
+        for (let i = 0; ; i++) {
+          try {
+            saved = await client.put(url, ics, { etag: versions[i] });
+            break;
+          } catch (error) {
+            if (!(error instanceof DavChanged) || i + 1 >= versions.length) throw error;
+          }
         }
+      } catch (error) {
+        if (!(error instanceof DavChanged)) throw error;
+        // Refused for every version (#968): servers whose If-Match never
+        // matches (etags new on every read, compared their own way). What
+        // the event shows decides: already as wanted, nothing to write; as
+        // last synced, nobody changed it there and it is written without
+        // If-Match; anything else is a change in the calendar.
+        const again = await client.get(url);
+        if (!again) return null;
+        const seen = davEvents(url, again.ics, again.etag, zone)?.find((e) => e.id === eventId);
+        if (!seen || seen.deleted) throw error;
+        if (contentHash(seen) === contentHash(event)) return { ...event, id: eventId, deleted: false, updated: new Date().toISOString(), attendees: [], etag: again.etag };
+        if (!synced || contentHash(seen) !== synced) throw error;
+        try {
+          saved = await client.put(url, patchIcsEvent(again.ics, { ...event, description: describe(event.description, link) }, rid, zone), {});
+        } catch (retry) {
+          throw retry instanceof DavChanged ? retry : error;
+        }
+        if (!saved) return null;
+        wrote(url, again.etag, saved.etag);
       }
       if (!saved) return null;
       wrote(url, current.etag, saved.etag);
@@ -1011,12 +1034,28 @@ const caldav: Adapter = {
     });
   },
   // A single event is deleted; an occurrence of a series gets an EXDATE.
-  async remove(conn, calendarId, eventId, etag, zone) {
+  async remove(conn, calendarId, eventId, etag, zone, synced) {
     await withDav(conn, async (client, secret) => {
       const url = canonicalUrl(resourceOf(eventId), davCalendar(secret, calendarId));
       if (!url) return;
       const rid = ridIn(eventId);
-      if (!rid) return void (await client.remove(url, opaque(etag || "") || undefined));
+      if (!rid) {
+        const versions = [...new Set([opaque(etag || ""), (etag || "").trim()].filter(Boolean))];
+        for (const version of versions)
+          try {
+            return void (await client.remove(url, version));
+          } catch (error) {
+            if (!(error instanceof DavChanged)) throw error;
+          }
+        if (!versions.length) return void (await client.remove(url));
+        // Refused for every version (#968): unchanged since the last sync, it
+        // goes without If-Match; changed there, it stays (the next run reads it).
+        const current = await client.get(url);
+        if (!current) return;
+        const seen = davEvents(url, current.ics, current.etag, zone)?.find((e) => e.id === eventId);
+        if (!synced || !seen || seen.deleted || contentHash(seen) !== synced) throw new DavChanged();
+        return void (await client.remove(url));
+      }
       const current = await client.get(url);
       if (!current) return;
       if (etag && current.etag && !sameVersion(url, etag, current.etag)) throw new DavChanged();
@@ -1595,7 +1634,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       // The date was removed: the event goes.
       if (item) {
         budget--;
-        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) {
+        if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, item.hash)))) {
           refused.add(row.id);
           continue;
         }
@@ -1636,7 +1675,7 @@ async function pushLocal(ctx: Context, items: Map<string, Item>, result: SyncRes
       continue;
     }
     budget--;
-    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone)))) {
+    if (!(await meanwhile(result, () => ctx.adapter.remove(ctx.conn, ctx.mapping.calendar_id, item.event_id, item.etag, ctx.zone, item.hash)))) {
       refused.add(item.row_id);
       continue;
     }
