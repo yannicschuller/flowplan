@@ -325,6 +325,17 @@
   gap: 8px;
   min-width: 0;
 }
+/* What a line is for, beside its icon (the fields below it). */
+.mp-line-label {
+  margin-bottom: -2px;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+  font-weight: 500;
+  line-height: 20px;
+}
+.mp-line:has(.mp-line-label) > .mp-line-icon {
+  padding-top: 1px;
+}
 .mp-times {
   display: flex;
   flex-wrap: wrap;

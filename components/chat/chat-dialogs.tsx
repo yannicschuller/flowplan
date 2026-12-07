@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useT } from "../i18n";
 import { Modal, api, reportError } from "../ui";
 import { PeoplePicker } from "../people-picker";
+import { Select } from "../select";
+import { SettingsGroup, SettingsToggle } from "../settings-dialog";
 import { showToast } from "../toast";
 import { loadChatList, useChatList } from "./chat-store";
 import { NAME_PART } from "./chat-names";
@@ -67,13 +69,13 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
       >
         <label>
           <span>{t("Bereich", "Space")}</span>
-          <select className="input" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
+          <Select value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
             {spaces.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           <span>{t("Name", "Name")}</span>
@@ -83,13 +85,9 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
           <span>{t("Thema (optional)", "Topic (optional)")}</span>
           <input className="input" value={topic} maxLength={250} onChange={(e) => setTopic(e.target.value)} />
         </label>
-        <label className="chat-check">
-          <input type="checkbox" checked={priv} onChange={(e) => setPriv(e.target.checked)} />
-          <span>
-            {t("Privat", "Private")}
-            <small className="muted">{t("Nur eingeladene Mitglieder sehen den Kanal.", "Only invited members see the channel.")}</small>
-          </span>
-        </label>
+        <SettingsGroup>
+          <SettingsToggle label={t("Privat", "Private")} hint={t("Nur eingeladene Mitglieder sehen den Kanal.", "Only invited members see the channel.")} checked={priv} onChange={setPriv} />
+        </SettingsGroup>
         {priv && (
           <PeoplePicker
             people={fullMembers(ctx)}
@@ -199,13 +197,13 @@ export function MessageToDialog({ ctx, message, kind, spaceId, onClose }: { ctx:
     <Modal open onClose={onClose} title={kind === "task" ? t("Als Aufgabe anlegen", "Create as a task") : t("Als Seite anlegen", "Create as a page")} sheet className="chat-dialog">
       <label className="chat-form">
         <span>{kind === "task" ? t("Datenbank", "Database") : t("Bereich", "Space")}</span>
-        <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
+        <Select value={target} onChange={(e) => setTarget(e.target.value)}>
           {options.map((o) => (
             <option key={o.id} value={o.id}>
               {o.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {!options.length && <p className="muted">{kind === "task" ? t("Du kannst in keiner Datenbank Einträge anlegen.", "You can't add records to any database.") : t("Du kannst in keinem Bereich Seiten anlegen.", "You can't create pages in any space.")}</p>}
       <div className="modal-actions">
@@ -403,14 +401,14 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
         </div>
         <label className="chat-status-field">
           <span>{t("Löschen", "Clear after")}</span>
-          <select className="input" value={ends} onChange={(e) => setEnds(e.target.value)}>
+          <Select value={ends} onChange={(e) => setEnds(e.target.value)}>
             {own?.expiresAt && <option value="keep">{t(`Am ${when(own.expiresAt)}`, `On ${when(own.expiresAt)}`)}</option>}
             {endChoices.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <fieldset className="chat-status-dnd">
           <legend>{t("Bitte nicht stören", "Do not disturb")}</legend>
@@ -422,14 +420,14 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
           </p>
           <label className="chat-status-field">
             <span>{t("Pausieren", "Pause")}</span>
-            <select className="input" value={dnd} onChange={(e) => setDnd(e.target.value)}>
+            <Select value={dnd} onChange={(e) => setDnd(e.target.value)}>
               {own?.dndUntil && <option value="keep">{t(`Bis ${when(own.dndUntil)}`, `Until ${when(own.dndUntil)}`)}</option>}
               {dndChoices.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="chat-status-check">
             <input type="checkbox" checked={quietOn} onChange={(e) => setQuietOn(e.target.checked)} />

@@ -12,6 +12,7 @@ import { ArrowsClockwise, CalendarBlank, CaretRight, Clock, Globe, LinkSimple, M
 import { useT } from "../i18n";
 import { Modal, api, reportError } from "../ui";
 import { showToast } from "../toast";
+import { Select } from "../select";
 import { PeoplePicker, type ExternalInvitee } from "../people-picker";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { Recurrence } from "@/lib/recurrence";
@@ -48,13 +49,22 @@ const clock = (minutes: number) => `${two(Math.floor(minutes / 60) % 24)}:${two(
 
 // One line of the form: its symbol (which names it, together with the
 // field's accessible label) and the fields.
-function Line({ icon, children, className = "" }: { icon: ReactNode; children: ReactNode; className?: string }) {
+// One line of the plan: an icon, a small label (what the fields are for;
+// the fields carry their own names) and the fields.
+function Line({ icon, label, children, className = "" }: { icon: ReactNode; label?: string; children: ReactNode; className?: string }) {
   return (
     <div className={`mp-line ${className}`}>
       <span className="mp-line-icon" aria-hidden="true">
         {icon}
       </span>
-      <div className="mp-line-body">{children}</div>
+      <div className="mp-line-body">
+        {label && (
+          <span className="mp-line-label" aria-hidden="true">
+            {label}
+          </span>
+        )}
+        {children}
+      </div>
     </div>
   );
 }
@@ -192,7 +202,7 @@ export function MeetingDialog({
         />
 
         {pollMode ? (
-          <Line icon={<Clock size={18} />}>
+          <Line icon={<Clock size={18} />} label={t("Wann", "When")}>
             <div className="mp-times">
               <label className="mp-inline">
                 <span>{t("Dauer", "Duration")}</span>
@@ -208,18 +218,18 @@ export function MeetingDialog({
                 />
                 <span>{t("Min.", "min")}</span>
               </label>
-              <select className="input mp-zone" value={zone} aria-label={t("Zeitzone", "Time zone")} onChange={(e) => setZone(e.target.value)}>
+              <Select className="mp-zone" value={zone} aria-label={t("Zeitzone", "Time zone")} onChange={(e) => setZone(e.target.value)}>
                 {zones.map((z) => (
                   <option key={z} value={z}>
                     {z}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <p className="mp-note">{t("Die Zeiten zur Abstimmung schlägst du unter „Terminabstimmung“ vor.", "Propose the times to vote on under “Poll”.")}</p>
           </Line>
         ) : (
-          <Line icon={<CalendarBlank size={18} />}>
+          <Line icon={<CalendarBlank size={18} />} label={t("Wann", "When")}>
             <div className="mp-times">
               <input
                 className="input mp-date"
@@ -245,28 +255,28 @@ export function MeetingDialog({
               </span>
               <span className="mp-zone-wrap">
                 <Globe size={16} aria-hidden="true" />
-                <select className="input mp-zone" value={zone} aria-label={t("Zeitzone", "Time zone")} onChange={(e) => setZone(e.target.value)}>
+                <Select className="mp-zone" value={zone} aria-label={t("Zeitzone", "Time zone")} onChange={(e) => setZone(e.target.value)}>
                   {zones.map((z) => (
                     <option key={z} value={z}>
                       {z}
                     </option>
                   ))}
-                </select>
+                </Select>
               </span>
             </div>
           </Line>
         )}
 
         {!pollMode && (
-          <Line icon={<ArrowsClockwise size={18} />}>
+          <Line icon={<ArrowsClockwise size={18} />} label={t("Wiederholen", "Repeat")}>
             <div className="mp-times">
-              <select className="input mp-repeat" value={freq} aria-label={t("Wiederholen", "Repeat")} onChange={(e) => setFreq(e.target.value as Recurrence["freq"] | "")}>
+              <Select className="mp-repeat" value={freq} aria-label={t("Wiederholen", "Repeat")} onChange={(e) => setFreq(e.target.value as Recurrence["freq"] | "")}>
                 <option value="">{t("Wiederholt sich nicht", "Does not repeat")}</option>
                 <option value="daily">{t("Täglich", "Daily")}</option>
                 <option value="weekly">{t("Wöchentlich", "Weekly")}</option>
                 <option value="monthly">{t("Monatlich", "Monthly")}</option>
                 <option value="yearly">{t("Jährlich", "Yearly")}</option>
-              </select>
+              </Select>
               {freq && (
                 <>
                   <label className="mp-inline">
@@ -305,7 +315,7 @@ export function MeetingDialog({
           </Line>
         )}
 
-        <Line icon={<UsersThree size={18} />}>
+        <Line icon={<UsersThree size={18} />} label={t("Eingeladen", "Invited")}>
           <PeoplePicker
             people={people}
             chosen={members}
@@ -377,26 +387,26 @@ export function MeetingDialog({
             {!meeting && (
               <label className="mp-field">
                 <span>{t("Agenda- und Protokollseite in", "Agenda and minutes page in")}</span>
-                <select className="input" value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
+                <Select value={spaceId} onChange={(e) => setSpaceId(e.target.value)}>
                   <option value="">{t("Keine Seite anlegen", "Don't create a page")}</option>
                   {ctx.spaces.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             )}
             <label className="mp-field">
               <span>{t("Erinnerung", "Reminder")}</span>
-              <select className="input" value={remind} onChange={(e) => setRemind(Number(e.target.value))}>
+              <Select value={remind} onChange={(e) => setRemind(Number(e.target.value))}>
                 <option value={0}>{t("Keine", "None")}</option>
                 {[5, 10, 15, 30, 60].map((n) => (
                   <option key={n} value={n}>
                     {t(`${n} Minuten vorher`, `${n} minutes before`)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label className="mp-field">
               <span>{t("Agenda (ein Punkt pro Zeile)", "Agenda (one item per line)")}</span>
