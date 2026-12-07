@@ -83,6 +83,13 @@ const exact: Record<string, string> = {
   "Das Meeting hat noch nicht begonnen. Bitte warte, bis jemand den Anruf startet.": "The meeting has not started yet. Please wait until someone starts the call.",
   "Du wartest noch darauf, hereingelassen zu werden.": "You are still waiting to be let in.",
   "Gäste können im Anruf sprechen, die Kamera und den Bildschirm teilen.": "Guests can speak, share their camera and their screen in the call.",
+  // Chat × calls, files, presence and status (#951, lib/chat-files.ts,
+  // lib/chat-calls.ts, lib/chat-presence.ts).
+  "In Kanälen klingelt es nur bei den Personen, die die Ankündigung des Anrufs erwähnt.": "In channels only the people the call's announcement mentions are rung.",
+  "Du bist in keinem laufenden Anruf dieser Unterhaltung.": "You are not in a running call of this conversation.",
+  "In verschlüsselten Bereichen lassen sich keine Dateien in den Chat hochladen.": "In encrypted spaces files cannot be uploaded into the chat.",
+  "Wähle ein Ende zwischen jetzt und einem Jahr.": "Choose an end between now and one year from now.",
+  "Beginn und Ende der Ruhezeit sind gleich.": "The quiet hours start and end at the same time.",
   // Protected pages (#950, lib/protected-pages.ts).
   "Diese Seite ist geschützt. Entsperre sie mit dem Schutzpasswort des Bereichs.": "This page is protected. Unlock it with the space's protection password.",
   "Diese Seite ist geschützt. API-Tokens und MCP können geschützte Seiten nicht lesen.": "This page is protected. API tokens and MCP cannot read protected pages.",
@@ -2283,6 +2290,8 @@ const patterns: [RegExp, string][] = [
   [/^(.+) hat dir eine Nachricht geschrieben$/, "$1 sent you a message"],
   [/^(.+) hat in einem Thread geantwortet$/, "$1 replied in a thread"],
   [/^(.+) hat in „(.+)“ geschrieben$/, "$1 wrote in “$2”"],
+  [/^(.+) hat einen Anruf gestartet$/, "$1 started a call"],
+  [/^(.+) ruft dich an$/, "$1 is calling you"],
   [/^(.+) hat „(.+)“ mit dir geteilt$/, "$1 shared “$2” with you"],
   // Requests for someone (#528, lib/share-requests.ts).
   [/^(.+) bittet um Zugang zu „(.+)“ für (.+)$/, "$1 asks for access to “$2” for $3"],

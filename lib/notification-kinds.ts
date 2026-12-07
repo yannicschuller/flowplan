@@ -135,6 +135,7 @@ export const notificationSubtypes = [
   "meeting_cancel", // … or was cancelled
   "meeting_reminder", // a meeting starts soon
   "meeting_guest", // a guest waits in a meeting's waiting room
+  "call_ring", // a call in a conversation rings (#951, #952; push only)
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = (value: unknown): value is NotificationSubtype =>

@@ -221,6 +221,10 @@ test("a series: each occurrence gets its own minutes page; one occurrence cancel
   await act(ben, { action: "scheduling.respond", meetingId: s.id, response: "accepted" });
   assert.equal((await meetings.meetingStatusFor(ben.id, first + 60_000))?.until, first + 15 * 60_000);
   assert.equal(await meetings.meetingStatusFor(ben.id, first + 20 * 60_000), null);
+  // The chat's presence reads the same through its status source.
+  const { inMeetingNow } = await import("../lib/scheduling/presence");
+  assert.deepEqual([...(await inMeetingNow(wid, [anna.id, ben.id, cleo.id], first + 60_000))].sort(), [anna.id, ben.id].sort());
+  assert.equal((await inMeetingNow(otherWid, [anna.id], first + 60_000)).size, 0, "only meetings of that workspace");
   await act(anna, { action: "scheduling.cancel", meetingId: s.id });
 });
 

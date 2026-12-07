@@ -1,6 +1,6 @@
 // Who may do what in a call (#952). A call belongs to a context – a page
-// (or whiteboard) now; channels and direct messages of the chat (#951)
-// register their own resolver later (registerCallContext) – and the rights
+// (or whiteboard), or a channel or direct conversation of the chat (#951,
+// lib/chat-calls.ts registers those with registerCallContext) – and the rights
 // come from it, checked on every join, every signal and every keepalive:
 //
 //   "speak"   start a call, speak, show the camera or the screen, write in
@@ -66,6 +66,8 @@ const lazy: Partial<Record<CallContextKind, () => Promise<unknown>>> = {
 };
 export async function contextAccess(user: Identity, context: CallContext): Promise<ContextAccess> {
   if (!resolvers.has(context.kind)) await lazy[context.kind]?.();
+  // The chat's conversations register themselves when first needed (#951).
+  if ((context.kind === "channel" || context.kind === "direct") && !resolvers.has(context.kind)) await import("../chat-calls");
   const resolver = resolvers.get(context.kind);
   if (!resolver) throw new HttpError(400, "Anrufe sind hier noch nicht möglich.");
   const access = await resolver(user, context.id);

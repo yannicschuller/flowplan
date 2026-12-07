@@ -24,7 +24,11 @@ import type { ChatContext } from "./chat-view";
 import { PENDING_SEQ, chatHash, conversationTitle, dayKey, firstUnread, mentionsOf, readMark, runsOn, type ChatMessage } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { NotifyLevel } from "@/lib/chat";
+import type { PersonPresence } from "@/lib/chat-presence";
 import type { MediaPick } from "../media-picker";
+import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useConversationCall } from "./chat-call";
+import { PresenceDot, usePresence, usePresenceWords } from "./presence";
+import { uploadToChat } from "./chat-upload";
 
 const ChannelSettingsDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.ChannelSettingsDialog })), { ssr: false });
 const MessageToDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.MessageToDialog })), { ssr: false });
@@ -99,6 +103,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
     () => (channel?.kind === "direct" || channel?.private ? (channel.members ?? []) : ctx.members.filter((p) => !p.guest)).filter((p) => p.id !== me),
     [channel, ctx.members, me],
   );
+  // Who is online, away or in a call (#951, components/chat/presence.tsx).
+  const presence = usePresence(ctx.workspaceId);
+  const presenceWords = usePresenceWords();
+  const partner = channel?.kind === "direct" ? (channel.members ?? []).filter((p) => p.id !== me) : [];
+  // The conversation's call (#952, components/chat/chat-call.tsx).
+  const call = useConversationCall(channel ? channel.kind : null, channelId);
+  const [announce, setAnnounce] = useState(false);
+  useEffect(() => setAnnounce(false), [channelId]);
 
   // The "Neu" line: fixed when the conversation opens.
   const [newSince, setNewSince] = useState<string | null | undefined>(undefined);
@@ -416,8 +428,12 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             {channel?.kind === "direct" ? <UsersThree size={18} /> : channel?.private ? <Lock size={18} /> : <Hash size={18} />}
           </span>
           <div className="chat-header-title">
-            <h1>{title || "…"}</h1>
+            <h1>
+              {partner.length === 1 && <PresenceDot presence={presence[partner[0].id]} />}
+              {title || "…"}
+            </h1>
             {channel?.topic && <p className="chat-topic">{channel.topic}</p>}
+            {partner.length === 1 && presence[partner[0].id] && <p className="chat-topic">{presenceWords(presence[partner[0].id])}</p>}
           </div>
           {channel?.archived && <span className="chip">{t("Archiviert", "Archived")}</span>}
           {conv.pinned.length > 0 && (
@@ -425,6 +441,12 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               <PushPin size={17} />
               <span>{conv.pinned.length}</span>
             </button>
+          )}
+          {channel && !channel.archived && (
+            <CallStartButton
+              call={call}
+              onStart={() => (channel.kind === "direct" ? void startConversationCall(ctx, "direct", channelId, "") : setAnnounce(true))}
+            />
           )}
           {channel && (
             <Dropdown.Root>
@@ -459,6 +481,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </button>
           )}
         </header>
+        {channel && <CallBanner ctx={ctx} kind={channel.kind} channelId={channelId} call={call} />}
+        {announce && channel?.kind === "channel" && <CallAnnounce ctx={ctx} channelId={channelId} people={mentionable} onClose={() => setAnnounce(false)} />}
         {showPins && pinnedMessages.length > 0 && (
           <div className="chat-pins" aria-label={t("Angeheftete Nachrichten", "Pinned messages")}>
             {pinnedMessages.map((m) => (
@@ -539,7 +563,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             pages={composerPages}
             workspaceId={ctx.workspaceId}
             attach={!encrypted}
-            upload={!encrypted && ctx.upload ? (file) => ctx.upload!(channelId, file) : undefined}
+            upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded."))) : undefined}
+            presence={presence}
             disabled={!channel || (encrypted && !keyOpen)}
             onSend={(text, files) => send(text, files)}
             schedule={(text, files, at) => send(text, files, null, false, undefined, at)}
@@ -566,6 +591,8 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               channelMention={channel?.kind === "channel"}
               disabled={encrypted && !keyOpen}
               attach={!encrypted}
+              presence={presence}
+              upload={!encrypted ? (file) => uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded.")) : undefined}
               onSend={(text, files, also) => send(text, files, thread, also)}
             />
           )}
@@ -601,6 +628,8 @@ function ThreadComposer({
   channelMention,
   disabled,
   attach,
+  presence,
+  upload,
   onSend,
 }: {
   ctx: ChatContext;
@@ -609,6 +638,8 @@ function ThreadComposer({
   channelMention: boolean;
   disabled: boolean;
   attach: boolean;
+  presence: Readonly<Record<string, PersonPresence>>;
+  upload?: (file: File) => Promise<MediaPick>;
   onSend: (text: string, files: MediaPick[], alsoChannel: boolean) => Promise<boolean>;
 }) {
   const t = useT();
@@ -623,6 +654,8 @@ function ThreadComposer({
       pages={ctx.pages}
       workspaceId={ctx.workspaceId}
       attach={attach}
+      upload={upload}
+      presence={presence}
       disabled={disabled}
       autoFocus
       onSend={async (text, files) => {

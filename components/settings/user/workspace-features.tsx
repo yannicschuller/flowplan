@@ -5,11 +5,12 @@
 // by the server, also through the API and MCP); what exists stays readable
 // and editable. Members see the same cards, read-only. Blocks the
 // administration switched off for the instance show greyed.
-import { useRef, useState } from "react";
-import type { FeatureModule } from "@/lib/feature-modules";
+import { useEffect, useRef, useState } from "react";
+import { moduleShownIn, type FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
 import { listDelta } from "@/lib/list-delta";
-import { setWorkspaceModulesOff, useFeatureModules } from "@/lib/feature-modules-client";
+import { setWorkspaceModulesOff, useFeatureModules, useHiddenModules } from "@/lib/feature-modules-client";
+import { api } from "../../ui";
 import { useT } from "../../i18n";
 import { FeatureCards, useFeatureCounts } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
@@ -62,6 +63,75 @@ export default function WorkspaceFeaturesSection() {
         <SaveState status={status} />
       </SettingRow>
       <FeatureCards level="workspace" off={off} resolved={resolved} onChange={change} counts={owner ? counts : null} disabled={!owner} />
+      <ChatRetention workspaceId={workspaceId} />
     </SettingGroup>
+  );
+}
+
+// The chat's retention (#951, lib/chat.ts chat.retention): the workspace's
+// owners choose how long messages (and the files uploaded into them) are
+// kept; older ones are deleted automatically. Unlimited by default. Shown
+// while the chat is on; the others see the choice read-only.
+const RETENTION_CHOICES = [30, 90, 180, 365, 730, 1825] as const;
+function ChatRetention({ workspaceId }: { workspaceId: string }) {
+  const t = useT();
+  const { mutate } = useUserSettings();
+  const chatOn = moduleShownIn(useHiddenModules(), "chat");
+  const [state, setState] = useState<{ retentionDays: number | null; mayChange: boolean } | null>(null);
+  const [status, run] = useSaveState();
+  useEffect(() => {
+    if (!chatOn) return setState(null);
+    let live = true;
+    void api<{ retentionDays: number | null; mayChange: boolean }>(`/api/chat/retention?workspace=${encodeURIComponent(workspaceId)}`)
+      .then((r) => live && setState(r))
+      .catch(() => live && setState(null));
+    return () => {
+      live = false;
+    };
+  }, [chatOn, workspaceId]);
+  if (!chatOn || !state) return null;
+  const label = (days: number) =>
+    days % 365 === 0 ? (days === 365 ? t("1 Jahr", "1 year") : t(`${days / 365} Jahre`, `${days / 365} years`)) : t(`${days} Tage`, `${days} days`);
+  const choices: number[] = [...RETENTION_CHOICES];
+  if (state.retentionDays !== null && !choices.includes(state.retentionDays)) choices.push(state.retentionDays);
+  const change = (value: string) => {
+    const days = value === "" ? null : Number(value);
+    const before = state;
+    setState({ ...state, retentionDays: days });
+    void run(async () => {
+      try {
+        await mutate({ action: "chat.retention", workspaceId, days });
+      } catch (e) {
+        setState(before);
+        throw e;
+      }
+    });
+  };
+  return (
+    <SettingRow
+      label={t("Chatnachrichten aufbewahren", "Keep chat messages")}
+      description={t(
+        "Ältere Nachrichten – mit den Dateien, die in sie hochgeladen wurden – löscht Flowplan automatisch. Nur Eigentümer des Arbeitsbereichs können das ändern.",
+        "Flowplan deletes older messages automatically – with the files uploaded into them. Only the workspace's owners can change this.",
+      )}
+    >
+      <select
+        className="input"
+        aria-label={t("Chatnachrichten aufbewahren", "Keep chat messages")}
+        value={state.retentionDays === null ? "" : String(state.retentionDays)}
+        disabled={!state.mayChange}
+        onChange={(e) => change(e.target.value)}
+      >
+        <option value="">{t("Unbegrenzt", "Unlimited")}</option>
+        {choices
+          .sort((a, b) => a - b)
+          .map((days) => (
+            <option key={days} value={String(days)}>
+              {label(days)}
+            </option>
+          ))}
+      </select>
+      <SaveState status={status} />
+    </SettingRow>
   );
 }

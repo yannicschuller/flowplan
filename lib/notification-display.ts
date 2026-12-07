@@ -85,6 +85,8 @@ export function notificationLine(
       return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
     case "meeting_guest":
       return { category, subtype, title: t(`Gast wartet: ${p.guest || "Gast"}`, `Guest waiting: ${p.guest || "Guest"}`), detail: p.meeting || undefined, plain: false };
+    case "call_ring":
+      return by(t("ruft dich an", "is calling you"));
     case "comment":
       return by(t("hat kommentiert", "commented"), { detail: excerpt });
     case "comment_text":

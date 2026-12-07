@@ -7,8 +7,10 @@
 // the account (lib/sidebar-folds.ts, g:chat). Only shown while chat is on
 // for the workspace and the person is a full member; loaded with it.
 import "@/app/chat.css";
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { At, CaretRight, ChatsCircle, Hash, Lock, Plus, UsersThree } from "@phosphor-icons/react";
+import { At, CaretRight, ChatsCircle, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Collapse } from "../motion";
 import { Avatar } from "../ui";
@@ -16,6 +18,9 @@ import { useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
 import { badgeOf, chatBadgeTotal, chatHash, conversationTitle } from "@/lib/chat-client";
 import type { ChannelSummary } from "@/lib/chat";
+import { PresenceDot, usePresence } from "./presence";
+
+const StatusDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.StatusDialog })), { ssr: false });
 
 // Direct conversations shown without unread messages.
 const DIRECT_SHOWN = 8;
@@ -45,6 +50,9 @@ export default function ChatNav({
 }) {
   const t = useT();
   const { list } = useChatList(workspaceId);
+  // Who of the direct conversations is online (#951, components/chat/presence.tsx).
+  const presence = usePresence(workspaceId);
+  const [status, setStatus] = useState(false);
   const channels = (list?.channels ?? []).filter((c) => !c.archived);
   const direct = list?.direct ?? [];
   const shownDirect = direct.filter((c, i) => i < DIRECT_SHOWN || c.unread > 0 || c.id === current);
@@ -94,7 +102,10 @@ export default function ChatNav({
         <span className="chat-nav-icon" aria-hidden="true">
           {c.kind === "direct" ? (
             others.length === 1 ? (
-              <Avatar name={others[0].name} userId={others[0].id} small />
+              <span className="chat-avatar-presence">
+                <Avatar name={others[0].name} userId={others[0].id} small />
+                <PresenceDot presence={presence[others[0].id]} />
+              </span>
             ) : (
               <UsersThree size={16} />
             )
@@ -105,6 +116,11 @@ export default function ChatNav({
           )}
         </span>
         <span className="chat-nav-title">{title}</span>
+        {c.kind === "direct" && others.length === 1 && presence[others[0].id]?.status?.emoji && (
+          <span className="chat-status-emoji" aria-hidden="true">
+            {presence[others[0].id].status!.emoji}
+          </span>
+        )}
         {badge.count > 0 ? (
           <span className={`notification-count chat-nav-count${badge.strong ? "" : " quiet"}`} aria-hidden="true">
             {badge.count > 99 ? "99+" : badge.count}
@@ -141,6 +157,9 @@ export default function ChatNav({
           >
             <ChatsCircle size={14} />
           </a>
+          <button type="button" className="icon-button" aria-label={t("Dein Status", "Your status")} title={t("Dein Status", "Your status")} onClick={() => setStatus(true)}>
+            <Smiley size={14} />
+          </button>
           <Dropdown.Root>
             <Dropdown.Trigger className="icon-button" aria-label={t("Neue Unterhaltung", "New conversation")} title={t("Neue Unterhaltung", "New conversation")}>
               <Plus size={14} />
@@ -196,6 +215,7 @@ export default function ChatNav({
           </div>
         ) : null}
       </Collapse>
+      {status && <StatusDialog workspaceId={workspaceId} onClose={() => setStatus(false)} />}
     </section>
   );
 }

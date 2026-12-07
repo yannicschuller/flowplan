@@ -1,4 +1,5 @@
 import { notificationUrl } from "./page-location";
+import { silencedNow } from "./chat-presence";
 import webpush from "web-push";
 import { createECDH } from "node:crypto";
 import { request as httpsRequest } from "node:https";
@@ -181,7 +182,7 @@ export type ExpoMessage = {
   body: string;
   // notificationId: for the buttons (lib/notification-actions.ts);
   // approvalId: on a workflow approval's notification.
-  data: { url: string; notificationId?: string; approvalId?: string };
+  data: { url: string; notificationId?: string; approvalId?: string; type?: "call" };
   // The buttons the notification shows (lib/notification-targets.ts).
   categoryId?: NotificationCategory;
   sound: "default";
@@ -309,12 +310,13 @@ export async function flushPushQueue(
     body: string | null;
     kind: string | null;
     link: string | null;
+    subtype: string | null;
     device_id: string | null;
     relay_token: string | null;
     public_key: string | null;
     push_enabled: number | null;
   }>(
-    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY d.id LIMIT 20",
+    "SELECT d.id,d.subscription_id,d.notification_id,d.attempts,s.user_id,s.endpoint,s.p256dh,s.auth,n.page_id,n.row_id,n.thread_id,n.read_at,n.body,n.kind,n.link,n.subtype,md.id device_id,r.relay_token,r.public_key,md.push_enabled FROM push_deliveries d JOIN push_subscriptions s ON s.id=d.subscription_id JOIN notifications n ON n.id=d.notification_id LEFT JOIN mobile_devices md ON md.push_subscription_id=s.id LEFT JOIN mobile_push_relay r ON r.device_id=md.id WHERE d.delivered_at IS NULL AND d.attempts<5 AND d.available_at<=? ORDER BY d.id LIMIT 20",
     now,
   );
   const relay = relayConfig();
@@ -376,8 +378,21 @@ export async function flushPushQueue(
         return;
       }
       // A chat message (#951): only while it is there and the recipient may
-      // still read its conversation.
-      if (!job.page_id && job.link?.startsWith("#chat/") && !(await (await import("./chat")).chatLinkReadable(job.user_id, job.link))) {
+      // still read its conversation; a call's ring only while the call
+      // runs without them (lib/chat-calls.ts).
+      if (
+        !job.page_id &&
+        job.link?.startsWith("#chat/") &&
+        !(job.subtype === "call_ring"
+          ? await (await import("./chat-calls")).ringStillOn(job.user_id, job.link)
+          : await (await import("./chat")).chatLinkReadable(job.user_id, job.link))
+      ) {
+        await run("DELETE FROM push_deliveries WHERE id=?", job.id);
+        return;
+      }
+      // Do not disturb or quiet hours (#951, lib/chat-presence.ts): no push;
+      // the inbox still has it.
+      if (await silencedNow(job.user_id, now)) {
         await run("DELETE FROM push_deliveries WHERE id=?", job.id);
         return;
       }
@@ -418,12 +433,14 @@ export async function flushPushQueue(
             to: job.endpoint.slice(EXPO_ENDPOINT.length),
             title: "Flowplan",
             body: content && job.body && !(await (await lockedNotification())(job)) ? localizedMessage(job.body, locale).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
-            data: { url: notificationUrl(job), notificationId: job.notification_id, ...(approvalId ? { approvalId } : {}) },
+            // A ring (#951): marked as a call, so the app can show a call screen.
+            data: { url: notificationUrl(job), notificationId: job.notification_id, ...(approvalId ? { approvalId } : {}), ...(job.subtype === "call_ring" ? { type: "call" as const } : {}) },
             categoryId,
             sound: "default",
             badge: unread,
             channelId: "inbox",
-            ttl: 86400,
+            // A ring is worth nothing a minute later.
+            ttl: job.subtype === "call_ring" ? 60 : 86400,
             priority: "high",
           });
           await countPush("expo");
@@ -448,6 +465,7 @@ export async function flushPushQueue(
             body: await inboxNotice(job.user_id, job.kind),
             url: notificationUrl(job),
             tag: `flowplan-${job.notification_id}`,
+            ...(job.subtype === "call_ring" ? { type: "call" } : {}),
           }),
           webPushOptions(keys),
         );
@@ -497,6 +515,7 @@ type RelayJob = {
   body: string | null;
   kind: string | null;
   link: string | null;
+  subtype?: string | null;
   device_id: string | null;
   relay_token: string | null;
   public_key: string | null;
@@ -517,7 +536,7 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     url: new URL(notificationUrl(job), `${instance}/`).toString(),
     id: job.notification_id,
     category,
-    data: job.kind || approvalId ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}) } : null,
+    data: job.kind || approvalId ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}), ...(job.subtype === "call_ring" ? { type: "call" } : {}) } : null,
     sentAt: Math.floor(Date.now() / 1000),
   });
   return {
