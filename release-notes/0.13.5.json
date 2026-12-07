@@ -169,6 +169,20 @@
       "issues": [
         975
       ]
+    },
+    {
+      "de": "Feed-Ansicht: Jeder Eintrag lässt sich mit dem Pfeil oben rechts einklappen – dann zeigt er nur Titel und Eigenschaften. „Alle einklappen“ und „Alle ausklappen“ über dem Feed gelten auch für neue Einträge. Flowplan merkt sich das pro Person und Ansicht, auf allen Geräten.",
+      "en": "Feed view: collapse any record with the arrow at its top right – it then shows only its title and properties. “Collapse all” and “Expand all” above the feed apply to new records too. Flowplan remembers this per person and view, on all devices.",
+      "issues": [
+        981
+      ]
+    },
+    {
+      "de": "Galerie: Die neue Bildquelle „Cover, sonst erstes Bild“ zeigt das Cover eines Eintrags und, wenn er keins hat, das erste Bild in seinem Inhalt. Neue Galerie-Ansichten starten damit; bestehende behalten ihre Einstellung.",
+      "en": "Gallery: the new image source “Cover, else first image” shows a record's cover and, when it has none, the first image in its content. New gallery views start with it; existing ones keep their setting.",
+      "issues": [
+        982
+      ]
     }
   ]
 }

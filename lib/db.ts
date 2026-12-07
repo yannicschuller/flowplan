@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 185;
+export const SCHEMA_VERSION = 186;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1860,6 +1860,9 @@ function migrate(d: DatabaseSync) {
   // threads only, slow mode, retention), channel admins, and per person a
   // snooze and having left a public channel.
   migrateChatSettings(d);
+  // Schema 186 – folded records in a database's feed view (#981,
+  // lib/feed-folds.ts): page_view_prefs.feed_folds.
+  migrateFeedFolds(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -3407,6 +3410,13 @@ export function migrateRecordPropertyPrefs(d: DatabaseSync) {
 export function migratePageOpenPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "page_open"))
     d.exec("ALTER TABLE users ADD COLUMN page_open TEXT");
+}
+// Schema 186 – page_view_prefs.feed_folds (#981, lib/feed-folds.ts): the
+// person's folded records in the database's feed views, a JSON object per
+// view ({ all, rows }); NULL = none folded.
+export function migrateFeedFolds(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "feed_folds"))
+    d.exec("ALTER TABLE page_view_prefs ADD COLUMN feed_folds TEXT");
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))

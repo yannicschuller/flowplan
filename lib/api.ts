@@ -28,6 +28,7 @@ import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sideba
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
+import { feedFolds, setFeedFolds } from "./user-feed-folds";
 import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
@@ -742,7 +743,12 @@ export async function pageData(user: Identity, pid: string, options: { presence?
   // Likewise "Verwandte Seiten" below them (null: never chosen, folded).
   const records =
     "database" in data && data.database
-      ? { recordPropertiesCollapsed: await recordPropertiesCollapsed(user, data.page.id), recordRelatedCollapsed: await recordRelatedCollapsed(user, data.page.id) }
+      ? {
+          recordPropertiesCollapsed: await recordPropertiesCollapsed(user, data.page.id),
+          recordRelatedCollapsed: await recordRelatedCollapsed(user, data.page.id),
+          // The records this person folded in the feed views (#981).
+          feedFolds: await feedFolds(user, data.page.id),
+        }
       : {};
   const properties = await pageMetaFor(data.page);
   // A draft of a saved page template (#461): which one, for its bar.
@@ -2616,6 +2622,10 @@ async function runCommand(
       // "Verwandte Seiten" below a database's records, folded or open.
       case "database.collapseRelated":
         result = await setRecordRelatedCollapsed(user, b);
+        break;
+      // Records of a feed view folded or open (#981).
+      case "database.feedFolds":
+        result = await setFeedFolds(user, b);
         break;
       // "Alle / Nur meine" below a journal day (#169), the reader's choice.
       case "journal.completedMine":

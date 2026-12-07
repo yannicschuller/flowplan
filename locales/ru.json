@@ -4235,6 +4235,7 @@
   "Cover preview": "Предпросмотр обложки",
   "Cover source": "Источник обложки",
   "Cover tape {0}": "Закрыть ленту {0}",
+  "Cover, else first image": "Обложка, иначе первое изображение",
   "CPU and memory in % of the limit, per 5 minutes, 24 hours.": "ЦП и память в % от лимита, с шагом 5 минут, за 24 часа.",
   "CPU time by area": "Процессорное время по областям",
   "CPU, memory and disk of Flowplan, {0} · {1}": "ЦП, память и дисковое пространство Flowplan, {0} · {1}",

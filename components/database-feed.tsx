@@ -9,12 +9,18 @@ import {
 } from "react";
 import {
   ArrowSquareOut,
+  ArrowsInLineVertical,
+  ArrowsOutLineVertical,
+  CaretDown,
+  CaretRight,
   ChatCircle,
   PencilSimple,
 } from "@phosphor-icons/react";
 import { ReadOnlyDocument } from "./read-only-document";
 import { FeedCompact } from "./feed-compact";
 import { defaultFeed, feedExcerpt } from "@/lib/database-feed";
+import { isFeedRowFolded, withFeedAllFolded, withFeedRowFolded, type FeedViewFolds } from "@/lib/feed-folds";
+import { useFeedFolds } from "./feed-folds";
 import { cellText } from "@/lib/cell-text";
 import type { Comment, Field, Row, User, View } from "@/lib/types";
 import { Avatar } from "./ui";
@@ -33,7 +39,13 @@ function FeedEntry({
   onEdit,
   editor,
   onComment,
+  folded,
+  onFold,
 }: {
+  // Folded (#981): title and properties, not the content; `onFold` toggles
+  // (none when the view hides the content anyway).
+  folded: boolean;
+  onFold?: () => void;
   editing: boolean;
   onEdit?: (editing: boolean) => void;
   // Inline editors provided by the database view (properties and document).
@@ -66,7 +78,7 @@ function FeedEntry({
   return (
     <article
       {...rowEvents}
-      className={`feed-entry ${rowEvents.className || ""}`}
+      className={`feed-entry${folded ? " folded" : ""} ${rowEvents.className || ""}`}
       aria-label={title}
       data-row-id={row.id}
     >
@@ -86,6 +98,18 @@ function FeedEntry({
             </time>
           )}
         </div>
+        {onFold && !editing && (
+          <button
+            type="button"
+            className="feed-fold"
+            onClick={onFold}
+            aria-expanded={!folded}
+            aria-label={folded ? t(`${title} ausklappen`, `Expand ${title}`) : t(`${title} einklappen`, `Collapse ${title}`)}
+            title={folded ? t("Ausklappen", "Expand") : t("Einklappen", "Collapse")}
+          >
+            {folded ? <CaretRight size={16} aria-hidden /> : <CaretDown size={16} aria-hidden />}
+          </button>
+        )}
         {orderHandle}
       </header>
       {editing && editor ? (
@@ -114,6 +138,7 @@ function FeedEntry({
         </dl>
       )}
       {!editing &&
+        !folded &&
         config.content !== "hidden" &&
         (preview?.hasContent ? (
           config.content === "compact" ? (
@@ -157,7 +182,7 @@ function FeedEntry({
           {t("Eintrag öffnen", "Open record")}
         </button>
       </footer>
-      {config.showComments && onComment && (
+      {config.showComments && onComment && !folded && (
         <form
           className="feed-comment"
           onSubmit={async (e) => {
@@ -204,7 +229,12 @@ export default function DatabaseFeed({
   rowEvents,
   editor,
   onComment,
+  databaseId,
+  folds: storedFolds,
 }: {
+  databaseId: string;
+  // This person's folded records in this view (#981; none: all open).
+  folds?: FeedViewFolds;
   // Comments hidden (#794): no count and no comment field.
   commentsShown?: boolean;
   editor?: (row: Row) => {
@@ -239,15 +269,29 @@ export default function DatabaseFeed({
     if (comment.row_id)
       counts.set(comment.row_id, (counts.get(comment.row_id) || 0) + 1);
   const properties = visibleFields.filter((f) => f.id !== fields[0].id);
+  const [folds, setFolds] = useFeedFolds(databaseId, view.id, storedFolds);
+  // Nothing to fold when the view hides the content.
+  const foldable = (view.feed || defaultFeed).content !== "hidden";
+  const shownRows = rows.slice(0, limit);
+  // "Alle ausklappen" once every record shown is folded, else "Alle einklappen".
+  const allFolded = shownRows.length > 0 && shownRows.every((row) => isFeedRowFolded(folds, row.id));
   return (
     <section className="database-feed" aria-label={t("Datenbank-Feed", "Database feed")}>
       {/* No records: the view's one empty state says so (#717). */}
       {rows.length > 0 && (
-        <p className="feed-count muted" role="status">
-          {Math.min(limit, rows.length)} {t("von", "of")}{" "}{rows.length} {t("Einträgen", "records")}
-        </p>
+        <div className="feed-toolbar">
+          <p className="feed-count muted" role="status">
+            {Math.min(limit, rows.length)} {t("von", "of")}{" "}{rows.length} {t("Einträgen", "records")}
+          </p>
+          {foldable && (
+            <button type="button" className="feed-fold-all" onClick={() => setFolds(withFeedAllFolded(!allFolded))}>
+              {allFolded ? <ArrowsOutLineVertical size={15} aria-hidden /> : <ArrowsInLineVertical size={15} aria-hidden />}
+              {allFolded ? t("Alle ausklappen", "Expand all") : t("Alle einklappen", "Collapse all")}
+            </button>
+          )}
+        </div>
       )}
-      {rows.slice(0, limit).map((row) => (
+      {shownRows.map((row) => (
         <FeedEntry
           key={`${row.id}-${view.feed?.content || "full"}`}
           row={row}
@@ -266,6 +310,8 @@ export default function DatabaseFeed({
           }
           editor={editingRow === row.id ? editor?.(row) : undefined}
           onComment={onComment ? (body) => onComment(row, body) : undefined}
+          folded={foldable && editingRow !== row.id && isFeedRowFolded(folds, row.id)}
+          onFold={foldable ? () => setFolds(withFeedRowFolded(folds, row.id, !isFeedRowFolded(folds, row.id))) : undefined}
         />
       ))}
       {rows.length > limit && (

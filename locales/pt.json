@@ -4235,6 +4235,7 @@
   "Cover preview": "Pré-visualização da capa",
   "Cover source": "Origem da capa",
   "Cover tape {0}": "Cobrir a fita {0}",
+  "Cover, else first image": "Capa, senão a primeira imagem",
   "CPU and memory in % of the limit, per 5 minutes, 24 hours.": "CPU e memória em % do limite, por 5 minutos, 24 horas.",
   "CPU time by area": "Tempo de CPU por área",
   "CPU, memory and disk of Flowplan, {0} · {1}": "CPU, memória e disco do Flowplan, {0} · {1}",
