@@ -76,6 +76,9 @@ type Drag = {
   dy: number;
   pointer: number;
   moved: boolean;
+  // Over the list of records without a date: let go, the record loses its
+  // date (#970).
+  unschedule?: boolean;
 };
 export default function DatabaseCalendar({
   rows: baseRows,
@@ -90,9 +93,12 @@ export default function DatabaseCalendar({
   onSchedule,
   onView,
   titleText,
+  readOnlyFields,
 }: {
   // The title as text (a person or date title by name or formatted, #529).
   titleText?: (row: Row) => string;
+  // Properties this person may not change (field-level permissions, #488).
+  readOnlyFields?: string[];
   rows: Row[];
   fields: Field[];
   view: View;
@@ -191,6 +197,25 @@ export default function DatabaseCalendar({
     });
   }, [baseRows, start, end, days, zone]);
   const occurrence = (id: string) => id.includes(OCCURRENCE_SEPARATOR);
+  // A dated record loses its date (#970) – dragged into the list of records
+  // without a date, or "Termin entfernen" – with the rights a change of
+  // both date properties needs; not a repeating entry's occurrence.
+  const locked = new Set(readOnlyFields || []);
+  const clearable = (row: Row) =>
+    canEdit &&
+    !occurrence(row.id) &&
+    row.role !== "viewer" &&
+    !locked.has(start?.id || "") &&
+    !(end && locked.has(end.id)) &&
+    [start, end].some((f) => !!f && typeof row.cells[f.id] === "string" && row.cells[f.id] !== "");
+  // The list of records without a date (or, without one, a drop zone in
+  // its place) while a dated entry is dragged; `over`: the pointer is on it.
+  const [chipDrag, setChipDrag] = useState<{ row: Row; over: boolean } | null>(null);
+  const unscheduleZone = useRef<HTMLDivElement>(null);
+  const overZone = (x: number, y: number) => {
+    const box = unscheduleZone.current?.getBoundingClientRect();
+    return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  };
   const openRow = (id: string) => {
     const [rowId, date] = id.split(OCCURRENCE_SEPARATOR);
     onOpen(rowId, date, zone);
@@ -286,7 +311,8 @@ export default function DatabaseCalendar({
   async function apply(
     row: Row,
     schemaVersion: number,
-    change: CalendarChange,
+    // "clear": unscheduled (#970, lib/row-schedule.ts).
+    change: CalendarChange | { operation: "clear" },
     close = false,
   ) {
     if (pending.current || !canEdit || occurrence(row.id)) return;
@@ -366,6 +392,16 @@ export default function DatabaseCalendar({
   function move(event: ReactPointerEvent<HTMLButtonElement>) {
     const current = dragging.current;
     if (!current || current.pointer !== event.pointerId) return;
+    // Over the list of records without a date the entry stays where it was.
+    if (current.operation === "move-time" && clearable(current.row) && overZone(event.clientX, event.clientY)) {
+      if (!current.unschedule) {
+        const next = { ...current, at: current.base, moved: false, dx: 0, dy: 0, unschedule: true };
+        dragging.current = next;
+        setDrag(next);
+      }
+      suppressed.current = true;
+      return;
+    }
     const columnDelta =
         config.mode === "day"
           ? 0
@@ -401,6 +437,7 @@ export default function DatabaseCalendar({
         moved,
         dx: dayDelta * current.width,
         dy: minutes * PX,
+        unschedule: false,
       };
       dragging.current = next;
       setDrag(next);
@@ -414,7 +451,8 @@ export default function DatabaseCalendar({
     if (!current || current.pointer !== event.pointerId) return;
     dragging.current = null;
     setDrag(null);
-    if (current.moved)
+    if (current.unschedule) unschedule(current.row, current.version);
+    else if (current.moved)
       void apply(current.row, current.version, {
         operation: current.operation,
         at: Temporal.Instant.fromEpochMilliseconds(
@@ -448,6 +486,13 @@ export default function DatabaseCalendar({
         timeZone: zone,
       });
   }
+  // "Termin entfernen" (#970): start and end emptied in one command; the
+  // workspace offers "Rückgängig" with the exact previous values
+  // (lib/undo.ts).
+  function unschedule(row: Row, schemaVersion: number, close = false) {
+    if (!clearable(row)) return;
+    void apply(row, schemaVersion, { operation: "clear" }, close);
+  }
   function moveChip(row: Row, schemaVersion: number, from: string, to: string | null) {
     if (!to || to === from) return;
     void apply(row, schemaVersion, {
@@ -473,12 +518,24 @@ export default function DatabaseCalendar({
         : "none",
       preview: chip,
       source: chip,
-      onMove: (point) => setTouchTarget(dayAt(point.x, point.y)),
+      onStart: () => {
+        if (clearable(row)) setChipDrag({ row, over: false });
+      },
+      onMove: (point) => {
+        const over = clearable(row) && overZone(point.x, point.y);
+        setTouchTarget(over ? null : dayAt(point.x, point.y));
+        if (clearable(row)) setChipDrag((d) => (d?.row.id === row.id && d.over === over ? d : { row, over }));
+      },
       onDrop: (point) => {
         setTouchTarget(null);
-        moveChip(row, schemaVersion, day.date, dayAt(point.x, point.y));
+        setChipDrag(null);
+        if (clearable(row) && overZone(point.x, point.y)) unschedule(row, schemaVersion);
+        else moveChip(row, schemaVersion, day.date, dayAt(point.x, point.y));
       },
-      onCancel: () => setTouchTarget(null),
+      onCancel: () => {
+        setTouchTarget(null);
+        setChipDrag(null);
+      },
     });
   }
   // An entry in a month cell ("grid"), in a phone's narrow month cell
@@ -595,6 +652,10 @@ export default function DatabaseCalendar({
     );
     if (date.year >= 1 && date.year <= 9999) setAnchor(date.toString());
   }
+  const undated = rows.filter((r) => !ranges.get(r.id));
+  const unscheduleTarget =
+    chipDrag ??
+    (drag?.operation === "move-time" && (drag.moved || drag.unschedule) && clearable(drag.row) ? { row: drag.row, over: !!drag.unschedule } : null);
   return (
     <section className="calendar-view" aria-label={t("Kalender", "Calendar")}>
       {/* One row on every width: ‹ Heute › and the period. The options
@@ -1167,11 +1228,20 @@ export default function DatabaseCalendar({
               </div>
             </>
           )}
-          {rows.some((r) => !ranges.get(r.id)) && (
-            <div className="undated">
-              <strong>{t("Ohne gültigen Zeitraum", "Without a valid period")}</strong>
-              {rows
-                .filter((r) => !ranges.get(r.id))
+          {(undated.length > 0 || unscheduleTarget) && (
+            // While a dated entry is dragged, the list is where it loses its
+            // date (#970); without records in it, a drop zone in its place.
+            <div
+              ref={unscheduleZone}
+              className={`undated${undated.length ? "" : " calendar-unschedule-zone"}${unscheduleTarget ? " is-unschedule-target" : ""}${unscheduleTarget?.over ? " is-unschedule-over" : ""}`}
+            >
+              {undated.length > 0 && <strong>{t("Ohne gültigen Zeitraum", "Without a valid period")}</strong>}
+              {unscheduleTarget && (
+                <p className="calendar-unschedule-hint" role="status">
+                  {t("Hier ablegen, um Termin zu entfernen", "Drop here to unschedule")}
+                </p>
+              )}
+              {undated
                 .map((r) => (
                   <div className="calendar-unscheduled" key={r.id}>
                     <button onClick={() => openRow(r.id)}>{title(r)}</button>
@@ -1255,6 +1325,11 @@ export default function DatabaseCalendar({
               </p>
             )}
             <div className="dialog-actions">
+              {clearable(draft.row) && (
+                <button type="button" className="button schedule-clear" disabled={busy} onClick={() => unschedule(draft.row, draft.version, true)}>
+                  {t("Termin entfernen", "Unschedule")}
+                </button>
+              )}
               <button
                 className="button"
                 type="button"

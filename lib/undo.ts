@@ -311,6 +311,8 @@ export function undoFor(b: Command, before: UndoState, openPageId?: string | nul
       };
     }
     case "row.schedule":
+      if ((b.change as { operation?: unknown } | undefined)?.operation === "clear") return unschedulePlan(b, data);
+    // falls through
     case "timeline.cascade": {
       // Records moved along in a timeline (#395): one undo puts every
       // moved record back, the one dragged included.
@@ -381,4 +383,37 @@ function versionAfter(now: UndoState, pageId: string, rowId: string, before: num
   const row = now.data?.page.id === pageId ? now.data.rows?.find((r) => r.id === rowId) : undefined;
   const same = row && Object.entries(expected).every(([key, value]) => JSON.stringify(row.cells[key] ?? null) === JSON.stringify(value ?? null));
   return same ? row.version : before + 1;
+}
+
+// A record unscheduled in a timeline or calendar (#970): its start and end
+// back exactly as they were – times and an empty end included.
+function unschedulePlan(b: Command, data: PageLike | null): UndoPlan | null {
+  const pageId = str(b.pageId),
+    viewId = str(b.viewId),
+    rowId = str(b.rowId);
+  const view = data?.database?.views.find((v) => v.id === viewId);
+  const row = data?.rows?.find((r) => r.id === rowId);
+  if (!pageId || !viewId || !rowId || !row || !data?.database || !view || (view.type !== "timeline" && view.type !== "calendar")) return null;
+  const { start, end } = scheduleFields(data.database.fields, view);
+  if (!start) return null;
+  const value = (id?: string) => {
+    const v = id ? row.cells[id] : undefined;
+    return typeof v === "string" ? v : null;
+  };
+  const was = { start: value(start.id), end: end ? value(end.id) : null };
+  // Nothing was scheduled: nothing to take back.
+  if (!was.start && !was.end) return null;
+  const name = cellText(row.cells[data.database.fields[0]?.id || "title"]).trim() || tr("Ohne Titel", "Untitled");
+  const cleared = { [start.id]: "", ...(end ? { [end.id]: "" } : {}) };
+  return {
+    message: tr(`Termin von „${name}“ entfernt`, `“${name}” unscheduled`),
+    commands: (now) => [
+      {
+        action: "timeline.restore",
+        pageId,
+        viewId,
+        rows: [{ rowId, rowVersion: versionAfter(now, pageId, rowId, row.version, cleared), start: was.start, end: was.end }],
+      },
+    ],
+  };
 }

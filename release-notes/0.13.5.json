@@ -36,6 +36,13 @@
       "issues": [
         960
       ]
+    },
+    {
+      "de": "Termin per Ziehen entfernen: Ziehst du in der Timeline einen Balken zurück in die Titelspalte, verliert sein Eintrag Beginn und Ende; im Kalender legst du den Termin in der Liste „Ohne gültigen Zeitraum“ ab. „Rückgängig“ holt die Daten genau zurück. Oder: „Termin entfernen“ im Kontextmenü.",
+      "en": "Unschedule by dragging: drag a timeline bar back into the title column and the record loses its start and end; in the calendar, drop it on the “Without a valid period” list. “Undo” brings the exact dates back. Or: “Unschedule” in the context menu.",
+      "issues": [
+        970
+      ]
     }
   ]
 }
