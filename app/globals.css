@@ -20610,6 +20610,14 @@ label.task-due {
 .my-tasks-add[data-typing] .my-tasks-add-hint {
   display: block;
 }
+/* The repeat and reminder the text sets (#973, #978): below the field, in
+   its column. */
+.my-tasks-add-chips {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
 .my-tasks-notice {
   margin: -4px 0 12px;
   font-size: var(--text-md);
@@ -21209,8 +21217,10 @@ label.task-due {
   margin: 4px 10px 6px;
   font-size: var(--text-sm);
 }
-/* The reminder "!" asks for in "Aufgabe hinzufügen …" (#973). */
-.my-tasks-reminder-chip {
+/* The reminder "!" asks for in "Aufgabe hinzufügen …" (#973), the repeat
+   "jeden Montag" names (#978). */
+.my-tasks-reminder-chip,
+.my-tasks-repeat-chip {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -35192,6 +35202,39 @@ tr:hover .row-open-mark,
   border-color: var(--blue);
   background: var(--blue-light);
   color: var(--accent-strong);
+}
+/* "Wiederholen …" in My tasks (#978, components/my-task-repeat-dialog.tsx):
+   as "Besitzer und Prüfung" – rows in a group, the summary below, Cancel
+   beside Save and "Wiederholung entfernen" apart on the left. */
+.my-task-repeat-form {
+  display: grid;
+  gap: 12px;
+}
+.my-task-repeat-form .sd-row-control > .fp-select {
+  min-width: 200px;
+}
+.my-task-repeat-every {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.my-task-repeat-every input {
+  width: 64px;
+}
+.my-task-repeat-form .record-repeat-days {
+  justify-content: flex-end;
+}
+.my-task-repeat-summary {
+  margin: 0;
+  line-height: 1.5;
+}
+.my-task-repeat-form .my-task-repeat-remove {
+  margin-right: auto;
+}
+@media (max-width: 600px) {
+  .my-task-repeat-form .record-repeat-days {
+    justify-content: flex-start;
+  }
 }
 .automation-schedule {
   display: flex;

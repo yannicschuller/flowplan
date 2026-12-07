@@ -16,9 +16,12 @@
 // #962: "Titel bearbeiten" (before "Öffnen") edits the task's text or the
 // record's title right in the row – the way on phones and touch screens,
 // where there is no double click; the field then keeps the focus.
+//
+// #978: "Wiederholen …" (after "Erinnerung") sets, changes or removes the
+// repeat rule (components/my-task-repeat-dialog.tsx).
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
-import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Repeat, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusHint, TaskStatusItems } from "./task-status-menu";
@@ -47,6 +50,8 @@ export type TaskMenuTarget = {
   select?: () => void;
   // "Erinnerung" (#973): the bell's choices, as a submenu.
   remind?: { on: boolean; choices: { key: string; label: string; checked?: boolean; run: () => void }[] };
+  // "Wiederholen …" (#978): only where the person may set the rule.
+  repeat?: () => void;
   remove?: { kind: "task" | "record"; run: () => void };
 };
 type Anchor = { left: number; top: number; width: number; height: number };
@@ -261,6 +266,12 @@ export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; m
                   </Dropdown.SubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
+            )}
+            {target.repeat && (
+              <Dropdown.Item className="dropdown-item" onSelect={target.repeat}>
+                <Repeat aria-hidden="true" />
+                {t("Wiederholen …", "Repeat …")}
+              </Dropdown.Item>
             )}
             {target.select && (
               <Dropdown.Item className="dropdown-item" onSelect={target.select}>

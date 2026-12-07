@@ -17,6 +17,9 @@ import { priorityField, priorityRank } from "./task-order";
 import { DUE_RANGES, inDueRange, ISO_DAY } from "./due-range";
 import { chosenProperties, rawValues, resolveValues, shownProperties, tagColors, type RawValues, type TaskPropertiesOfDatabase, type TaskPropertyValue } from "./my-task-properties";
 import type { Field, Identity, Page, Row, View } from "./types";
+import { parseRepeat } from "./recurrence";
+import { formatTaskRepeat } from "./task-repeat";
+import { recordRepeatAsTask } from "./my-task-repeat";
 
 // A database's status options for My tasks' menu (#882).
 export type RecordStatuses = {
@@ -110,6 +113,15 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     // may write it.
     titleField: string | null;
     titleEditable: boolean;
+    // #978 ("Wiederholen …" in My tasks): the record's repeat rule in the
+    // form of a task's (lib/task-repeat.ts, "weekly/1/d=1"), the date
+    // property it moves on, and whether the person may set it – may change
+    // the record and sees its due date property (and the rule's property).
+    // A rule on a property hidden from the reader is neither sent nor
+    // changed here.
+    repeat?: string;
+    repeatField?: string;
+    repeatEditable: boolean;
     // The record's priority (lib/task-order.ts, 0 the most urgent), null
     // without one; and its database's space (the query block, #808).
     priority: number | null;
@@ -186,6 +198,16 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     const titleWritable = !!titleText && !unwritable.has(titleText.id);
     const writer = (rowRole: string | null | undefined) =>
       (rowRole === "editor" || rowRole === "owner") && !page.locked && user.apiScope !== "read";
+    // #978: a record's rule, when its property is one the reader sees.
+    const repeatOf = (r: { repeat?: unknown; role?: string | null }) => {
+      const stored = parseRepeat(r.repeat);
+      const seen = !stored || shown(fields.find((f) => f.id === stored.field));
+      const rule = stored && seen ? recordRepeatAsTask(stored) : null;
+      return {
+        ...(rule ? { repeat: formatTaskRepeat(rule), repeatField: stored!.field } : {}),
+        repeatEditable: writer(r.role) && !!due && seen,
+      };
+    };
     let listed = false;
     const rows = (await visibleRows(
       user,
@@ -228,6 +250,7 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         dueEditable: writer(r.role) && dueWritable,
         titleField: titleText?.id ?? null,
         titleEditable: writer(r.role) && titleWritable,
+        ...repeatOf(r),
         priority: priority ? priorityRank(priority, r.cells[priority.id]) : null,
         spaceId: page.space_id,
       });
