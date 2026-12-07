@@ -2,21 +2,7 @@
    music and "Alle zu mir holen" (components/whiteboard/facilitation.tsx).
    Colours come from the theme tokens, so light and dark mode follow. */
 
-/* ---- banners below the timer ---- */
-.wb-fac-stack {
-  position: absolute;
-  top: 52px;
-  left: 64px;
-  right: 64px;
-  z-index: 5;
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  pointer-events: none;
-}
-.wb-fac-stack > * {
-  pointer-events: auto;
-}
+/* ---- banners below the timer (in .wb-running, globals.css) ---- */
 .wb-private-banner,
 .wb-fac-notice {
   display: flex;
@@ -279,11 +265,6 @@
 }
 
 /* ---- phones and narrow panes ---- */
-.whiteboard.wb-layout-dock .wb-fac-stack {
-  top: calc(96px + var(--wb-inset-top));
-  left: calc(8px + var(--wb-inset-left));
-  right: calc(8px + var(--wb-inset-right));
-}
 .whiteboard.wb-layout-dock .wb-private-banner,
 .whiteboard.wb-layout-dock .wb-fac-notice {
   border-radius: 14px;

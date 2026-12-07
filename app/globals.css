@@ -16572,12 +16572,29 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   opacity: 1;
   cursor: default;
 }
-.wb-timer {
+/* What runs for everyone – "Folge mir", the timer, the private mode banner
+   and notices (facilitation.tsx) – one below the other, centred at the top,
+   never on top of each other. */
+.wb-running {
   position: absolute;
-  top: 12px;
-  left: 50%;
-  translate: -50% 0;
-  z-index: 4;
+  top: calc(12px + var(--wb-inset-top, 0px));
+  left: calc(64px + var(--wb-inset-left, 0px));
+  right: calc(64px + var(--wb-inset-right, 0px));
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.wb-running:empty {
+  display: none;
+}
+.wb-running > * {
+  box-sizing: border-box;
+  max-width: 100%;
+  pointer-events: auto;
+}
+.wb-timer {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -16612,16 +16629,22 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
     scale: 1.05;
   }
 }
+/* A tool's setup panel – one at a time (whiteboard.tsx, toolPanel). Its
+   contents take its width: long labels wrap, fields and buttons shrink with
+   it, nothing scrolls sideways. */
 .wb-panel {
   position: absolute;
   right: calc(12px + var(--wb-inset-right, 0px));
   top: calc(56px + var(--wb-inset-top, 0px));
   z-index: 5;
+  box-sizing: border-box;
   width: 260px;
+  max-width: calc(100% - 24px);
   max-height: calc(100% - 124px);
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 12px;
   border-radius: 12px;
@@ -16637,10 +16660,30 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 }
 .wb-panel form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+.wb-panel :is(form, label, p) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .wb-panel label {
   margin: 0;
+}
+.wb-panel :is(input:not([type="checkbox"]), .fp-select, .button) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.wb-panel .button {
+  white-space: normal;
+}
+.wb-panel .wb-check {
+  align-items: flex-start;
+  white-space: normal;
+}
+.wb-panel .wb-check input {
+  flex: none;
+  margin-top: 1px;
 }
 .wb-timer-presets {
   display: flex;
@@ -17008,9 +17051,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard.wb-layout-dock .wb-style-scroll .wb-arrange {
   position: static;
 }
-.whiteboard.wb-layout-dock :is(.wb-timer, .wb-presenting) {
+.whiteboard.wb-layout-dock .wb-running {
   top: calc(56px + var(--wb-inset-top));
-  max-width: calc(100% - 16px);
+  left: calc(8px + var(--wb-inset-left));
+  right: calc(8px + var(--wb-inset-right));
 }
 .whiteboard.wb-layout-dock .wb-present-start {
   top: calc(8px + var(--wb-inset-top));
@@ -23076,11 +23120,6 @@ h3 .block-reactions {
   white-space: nowrap;
 }
 .wb-presenting {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  translate: -50% 0;
-  z-index: 5;
   display: flex;
   align-items: center;
   gap: 8px;

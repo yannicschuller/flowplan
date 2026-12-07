@@ -123,6 +123,10 @@
       "issues": [
         944
       ]
+    },
+    {
+      "de": "Whiteboard-Moderation: Die Einstellungen von Abstimmung, Timer, privatem Modus und Schätzen passen in ihr Fenster, ohne seitliches Scrollen. Es ist immer nur eins offen, und laufende Werkzeuge stehen oben untereinander statt übereinander.",
+      "en": "Whiteboard facilitation: the settings of vote, timer, private mode and estimate fit their panel without scrolling sideways. Only one is open at a time, and running tools are stacked at the top instead of on top of each other."
     }
   ]
 }

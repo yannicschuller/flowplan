@@ -215,7 +215,7 @@ import type { CommentNode } from "@/lib/comment-content";
 import { editedBoardMessage, mayChangeBoardMessage, withoutBoardMessage } from "@/lib/whiteboard-comments";
 import { presentationSlides } from "@/lib/whiteboard-frames";
 // Workshop facilitation: private mode, planning poker, timer music, gathering.
-import { boardSignal, useFacilitation } from "./facilitation";
+import { boardSignal, useFacilitation, type ToolPanel } from "./facilitation";
 import { sharedUpdate } from "@/lib/whiteboard-private-mode";
 // Rack planning: racks, devices, ports and cables (#90).
 import { applyRackLayout, cableTypeFor, deviceOf, isCable, portAt, rackOf, remapRack, snapDevice, RACK_HEADER, RACK_U, RACK_FOOTER, RACK_MAX_U } from "@/lib/whiteboard-rack";
@@ -473,8 +473,8 @@ export default function Whiteboard({
     } | null>(null),
     [commentOpen, setCommentOpen] = useState<string | null>(null),
     [showComments, setShowComments] = useState(true),
-    [votingOpen, setVotingOpen] = useState(false),
-    [timerOpen, setTimerOpen] = useState(false),
+    // The setup panel of a moderation tool: one at a time (facilitation.tsx).
+    [toolPanel, setToolPanel] = useState<ToolPanel | null>(null),
     [meta, setMeta] = useState<WhiteboardMeta>({}),
     [now, setNow] = useState(() => Date.now());
   // Full screen covers the page (dialogs stay visible) and, where the
@@ -1282,6 +1282,20 @@ export default function Whiteboard({
       document.removeEventListener("keydown", key, true);
     };
   }, [moreOpen, actionsOpen, plusOpen, moderationOpen]);
+  // A tool's setup panel stays open while people work on the board (votes
+  // are cast with it open); Escape in it closes it, back to "Moderation".
+  useEffect(() => {
+    if (!toolPanel) return;
+    // Bubbling, so an open choice list (components/select.tsx) closes first.
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || !(e.target as Element | null)?.closest?.(".wb-panel")) return;
+      e.preventDefault();
+      setToolPanel(null);
+      (moderationButton.current || container.current)?.focus({ preventScroll: true });
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [toolPanel]);
   // The rail's draw button remembers the draw tool used last (P, X, K).
   useEffect(() => {
     if (tool === "pen" || tool === "eraser" || tool === "laser") setLastDraw(tool);
@@ -1442,7 +1456,11 @@ export default function Whiteboard({
       return { width: rect?.width || 800, height: rect?.height || 600 };
     },
     timerRunning: !!meta.timer?.endsAt && meta.timer.endsAt > now,
-    pokerHidden,
+    // Planning poker also steps aside while a setup panel is open: both sit
+    // at the right edge (one popover at a time); it comes back afterwards.
+    pokerHidden: pokerHidden || toolPanel !== null,
+    panel: toolPanel,
+    setPanel: setToolPanel,
   });
   // A message on a comment pin; formatted ones carry their content (#455,
   // components/whiteboard/board-comment.tsx). Returns its id.
@@ -4002,10 +4020,7 @@ export default function Whiteboard({
           title: t("Abstimmung", "Vote"),
           icon: <ThumbsUp size={18} />,
           active: !!meta.voting?.active,
-          run: () => {
-            setVotingOpen((v) => !v);
-            setTimerOpen(false);
-          },
+          run: () => setToolPanel("vote"),
         },
         {
           key: "timer",
@@ -4013,10 +4028,7 @@ export default function Whiteboard({
           title: t("Timer", "Timer"),
           icon: <Timer size={18} />,
           active: !!timer,
-          run: () => {
-            setTimerOpen((v) => !v);
-            setVotingOpen(false);
-          },
+          run: () => setToolPanel("timer"),
         },
         ...facilitation.actions,
         ...(!presenter
@@ -4244,6 +4256,9 @@ export default function Whiteboard({
     setActionsOpen(false);
     setPlusOpen(false);
     setModerationOpen(false);
+    // One popover at a time: a menu opening closes a tool's setup panel
+    // (the tool itself keeps running).
+    setToolPanel(null);
   };
   // The "+" panel and the phone sheet: a search field, then the sections.
   // Enter takes the first match. A pick closes the panel and gives the
@@ -4929,99 +4944,104 @@ export default function Whiteboard({
             </div>
           );
         })}
-      {presenter && (
-        <div className="wb-presenting" role="status" onPointerDown={(e) => e.stopPropagation()}>
-          <UsersThree size={16} />
-          {amPresenter ? (
-            <>
-              <span>{t("Alle folgen dir", "Everyone follows you")}</span>
-              <button type="button" onClick={() => setMetaValue("presenter", undefined)}>
-                {t("Beenden", "Stop")}
-              </button>
-            </>
-          ) : following ? (
-            <>
-              <span>{t("Du folgst", "You follow")}{" "}{presenter.name}</span>
-              <button type="button" onClick={() => setFollowing(false)}>
-                {t("Nicht mehr folgen", "Unfollow")}
-              </button>
-            </>
-          ) : (
-            <>
-              <span>{presenter.name} {t("präsentiert", "is presenting")}</span>
-              <button type="button" onClick={() => setFollowing(true)}>
-                {t("Folgen", "Follow")}
-              </button>
-              {editable && !presenterCursor && (
+      {/* What runs for everyone – "Folge mir", the timer, private mode and
+          notices – in one column at the top, one below the other. */}
+      <div className="wb-running" onPointerDown={(e) => e.stopPropagation()}>
+        {presenter && (
+          <div className="wb-presenting" role="status" onPointerDown={(e) => e.stopPropagation()}>
+            <UsersThree size={16} />
+            {amPresenter ? (
+              <>
+                <span>{t("Alle folgen dir", "Everyone follows you")}</span>
                 <button type="button" onClick={() => setMetaValue("presenter", undefined)}>
                   {t("Beenden", "Stop")}
                 </button>
-              )}
-            </>
-          )}
-        </div>
-      )}
+              </>
+            ) : following ? (
+              <>
+                <span>{t("Du folgst", "You follow")}{" "}{presenter.name}</span>
+                <button type="button" onClick={() => setFollowing(false)}>
+                  {t("Nicht mehr folgen", "Unfollow")}
+                </button>
+              </>
+            ) : (
+              <>
+                <span>{presenter.name} {t("präsentiert", "is presenting")}</span>
+                <button type="button" onClick={() => setFollowing(true)}>
+                  {t("Folgen", "Follow")}
+                </button>
+                {editable && !presenterCursor && (
+                  <button type="button" onClick={() => setMetaValue("presenter", undefined)}>
+                    {t("Beenden", "Stop")}
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        {timer && (
+          <div
+            className={`wb-timer${remaining === 0 ? " done" : ""}`}
+            role="timer"
+            aria-label={t("Timer", "Timer")}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <Timer size={16} />
+            <strong>
+              {remaining === 0 ? t("Zeit abgelaufen", "Time is up") : clock(remaining)}
+            </strong>
+            {facilitation.timerControls}
+            {editable && (
+              <>
+                {timer.endsAt && remaining > 0 ? (
+                  <button
+                    onClick={() =>
+                      setMetaValue("timer", { ...timer, endsAt: null, remaining })
+                    }
+                  >
+                    {t("Pause", "Pause")}
+                  </button>
+                ) : remaining > 0 ? (
+                  <button
+                    onClick={() =>
+                      setMetaValue("timer", {
+                        ...timer,
+                        endsAt: Date.now() + remaining,
+                      })
+                    }
+                  >
+                    {t("Weiter", "Resume")}
+                  </button>
+                ) : null}
+                <button
+                  onClick={() =>
+                    setMetaValue(
+                      "timer",
+                      timer.endsAt
+                        ? {
+                            ...timer,
+                            endsAt: Math.max(Date.now(), timer.endsAt) + 60000,
+                          }
+                        : { ...timer, remaining: remaining + 60000 },
+                    )
+                  }
+                >
+                  +1 Min
+                </button>
+                <button
+                  aria-label={t("Timer beenden", "Stop timer")}
+                  onClick={() => setMetaValue("timer", undefined)}
+                >
+                  <X size={14} />
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {facilitation.banners}
+      </div>
       {facilitation.overlay}
-      {timer && (
-        <div
-          className={`wb-timer${remaining === 0 ? " done" : ""}`}
-          role="timer"
-          aria-label={t("Timer", "Timer")}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <Timer size={16} />
-          <strong>
-            {remaining === 0 ? t("Zeit abgelaufen", "Time is up") : clock(remaining)}
-          </strong>
-          {facilitation.timerControls}
-          {editable && (
-            <>
-              {timer.endsAt && remaining > 0 ? (
-                <button
-                  onClick={() =>
-                    setMetaValue("timer", { ...timer, endsAt: null, remaining })
-                  }
-                >
-                  {t("Pause", "Pause")}
-                </button>
-              ) : remaining > 0 ? (
-                <button
-                  onClick={() =>
-                    setMetaValue("timer", {
-                      ...timer,
-                      endsAt: Date.now() + remaining,
-                    })
-                  }
-                >
-                  {t("Weiter", "Resume")}
-                </button>
-              ) : null}
-              <button
-                onClick={() =>
-                  setMetaValue(
-                    "timer",
-                    timer.endsAt
-                      ? {
-                          ...timer,
-                          endsAt: Math.max(Date.now(), timer.endsAt) + 60000,
-                        }
-                      : { ...timer, remaining: remaining + 60000 },
-                  )
-                }
-              >
-                +1 Min
-              </button>
-              <button
-                aria-label={t("Timer beenden", "Stop timer")}
-                onClick={() => setMetaValue("timer", undefined)}
-              >
-                <X size={14} />
-              </button>
-            </>
-          )}
-        </div>
-      )}
-      {votingOpen && editable && (
+      {toolPanel === "vote" && editable && (
         <div
           className="wb-panel"
           role="dialog"
@@ -5115,7 +5135,7 @@ export default function Whiteboard({
           )}
         </div>
       )}
-      {timerOpen && editable && (
+      {toolPanel === "timer" && editable && (
         <div
           className="wb-panel"
           role="dialog"
@@ -5130,7 +5150,7 @@ export default function Whiteboard({
                 className="button"
                 onClick={() => {
                   startTimer(m * 60000);
-                  setTimerOpen(false);
+                  setToolPanel(null);
                 }}
               >
                 {m} {t("Min", "min")}
@@ -5149,7 +5169,7 @@ export default function Whiteboard({
               );
               if (minutes > 0 && minutes <= 180) {
                 startTimer(Math.round(minutes * 60000));
-                setTimerOpen(false);
+                setToolPanel(null);
               }
             }}
           >
