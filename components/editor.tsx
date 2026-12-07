@@ -168,7 +168,8 @@ import type { Editor as TiptapEditor, JSONContent } from "@tiptap/core";
 import { SlashMenu, type SlashItem } from "./slash-menu";
 import { EmojiSuggest, useEmojiSuggest } from "./emoji-suggest";
 import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
-import { TagMentionView } from "./tag-mention-view";
+import { TagMentionView, useMentionTags } from "./tag-mention-view";
+import { tagsForPage } from "@/lib/tag-mention";
 import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
@@ -892,7 +893,13 @@ export default function DocumentEditor({
   const emojiSuggest = useEmojiSuggest();
   // Tag suggestions after "#" (#984): the tags the open page may use.
   const tagSuggest = useTagSuggest();
-  const tagOptions = useTagOptions();
+  // Those of this editor's own page's space (the split view may show a
+  // page of another space than the main view's); creating one may be
+  // allowed at all (createTags), the server checks the space.
+  const createTags = useTagOptions().createTags;
+  const allMentionTags = useMentionTags();
+  const mentionSpace = pages.find((p) => p.id === pageId)?.space_id;
+  const mentionTagChoices = useMemo(() => tagsForPage(allMentionTags, mentionSpace), [allMentionTags, mentionSpace]);
   const createMentionTag = async (name: string) => {
     const host = pages.find((p) => p.id === pageId);
     if (!host) return null;
@@ -4199,7 +4206,7 @@ export default function DocumentEditor({
         />
       )}
       <EmojiSuggest suggest={emojiSuggest} />
-      {editable && <TagSuggest suggest={tagSuggest} tags={tagOptions.tags} createTags={tagOptions.createTags} create={createMentionTag} />}
+      {editable && <TagSuggest suggest={tagSuggest} tags={mentionTagChoices} createTags={createTags} create={createMentionTag} />}
       {!embedded && (
         <TextMenu
           editor={editor}

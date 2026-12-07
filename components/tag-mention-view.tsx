@@ -8,6 +8,7 @@
 // taxonomy as the person sees it); a chip whose tag is not among them – a
 // deleted one, one of another workspace, a public page – shows its stored
 // name in gray and opens nothing.
+import { useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { NodeView } from "@tiptap/pm/view";
@@ -17,16 +18,19 @@ import type { PageTag } from "@/lib/page-properties";
 import { TagSymbol } from "./tag-symbol";
 import { tr } from "@/lib/locale-tag";
 
-type Shown = Pick<PageTag, "id" | "name" | "color" | "icon">;
-let known: Shown[] = [];
+// Every tag of the workspace the person sees, with its scope: each editor
+// takes those of its own page's space from here (lib/tag-mention.ts
+// tagsForPage) – in the split view the second page may be in another space
+// than the one open in the main view.
+let known: PageTag[] = [];
 let signature = "";
 const listeners = new Set<() => void>();
 
-export function setMentionTags(tags: readonly Shown[]) {
-  const next = tags.map((t) => `${t.id}\u0000${t.name}\u0000${t.color}\u0000${t.icon || ""}`).join("|");
+export function setMentionTags(tags: readonly PageTag[]) {
+  const next = tags.map((t) => `${t.id}\u0000${t.name}\u0000${t.color}\u0000${t.icon || ""}\u0000${t.spaceId || ""}\u0000${t.position}`).join("|");
   if (next === signature) return;
   signature = next;
-  known = tags.map(({ id, name, color, icon }) => ({ id, name, color, icon }));
+  known = [...tags];
   for (const listener of listeners) listener();
 }
 export const mentionTags = () => known;
@@ -34,6 +38,7 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }
+export const useMentionTags = () => useSyncExternalStore(subscribe, mentionTags, mentionTags);
 
 // Opens the tag's pages: true when the chip stands for a known tag.
 export function openTagMention(id: unknown) {

@@ -9,7 +9,7 @@ import { cleanHtml, htmlJson, jsonHtml } from "../lib/document-server";
 import { htmlToMarkdown } from "../lib/markdown";
 import { markdownToHtml } from "../lib/markdown-import";
 import { htmlText } from "../lib/search-index";
-import { TAG_MENTION, tagChoices, tagMentionText, tagQuery, tagTriggerAt } from "../lib/tag-mention";
+import { TAG_MENTION, tagChoices, tagMentionText, tagQuery, tagsForPage, tagTriggerAt } from "../lib/tag-mention";
 import type { PageTag } from "../lib/page-properties";
 
 const schema = documentSchema();
@@ -74,6 +74,19 @@ test("the list: matching tags the best first, and a new name to create when allo
   assert.equal(tagChoices(TAGS, "", { createTags: true }).matches.length, 4, "“#” alone lists the tags");
   assert.equal(tagChoices(TAGS, "", { createTags: true }).create, null);
   assert.equal(tagChoices(TAGS, "kunde a", { createTags: true }).matches[0].name, "Kunde A");
+});
+
+test("each editor offers the tags of its own page's space (split view), the workspace's too, in order", () => {
+  const all: PageTag[] = [
+    { ...tag("Sales", 5), spaceId: "space-b" },
+    { ...tag("Global", 2), spaceId: null },
+    { ...tag("Dev", 1), spaceId: "space-a" },
+    tag("Old", 3),
+  ];
+  assert.deepEqual(tagsForPage(all, "space-a").map((t) => t.name), ["Dev", "Global", "Old"]);
+  assert.deepEqual(tagsForPage(all, "space-b").map((t) => t.name), ["Global", "Old", "Sales"]);
+  assert.deepEqual(tagsForPage(all, null).map((t) => t.name), ["Global", "Old"], "a page without a space sees the workspace's only");
+  assert.deepEqual(all.map((t) => t.name), ["Sales", "Global", "Dev", "Old"], "the given list stays as it is");
 });
 
 test("a chip is stored as a span with the tag's id and name and read back", () => {

@@ -19,7 +19,7 @@ import { Node } from "@tiptap/core";
 import type { EditorState } from "@tiptap/pm/state";
 import type { Node as PMNode, ResolvedPos } from "@tiptap/pm/model";
 import { rankTags, tagFragmentAt } from "./tag-suggest";
-import { cleanTagName, foldName, MAX_TAG_NAME, tagToken, type PageTag } from "./page-properties";
+import { cleanTagName, contextOf, foldName, MAX_TAG_NAME, tagToken, type PageTag } from "./page-properties";
 
 export const TAG_MENTION = "tagMention";
 
@@ -139,6 +139,12 @@ export function tagChoices(tags: readonly PageTag[], query: string, options: { c
   const create = options.createTags && !taken && !/^\p{N}+$/u.test(name) ? name : null;
   return { matches, create };
 }
+
+// The tags the "#" list offers in an editor: those of the workspace and of
+// the space of the page that editor shows (its own page – in the split
+// view not necessarily the one open in the main view), in their order.
+export const tagsForPage = <T extends { spaceId?: string | null; position: number }>(tags: readonly T[], spaceId: string | null | undefined): T[] =>
+  contextOf(tags, spaceId).sort((a, b) => a.position - b.position);
 
 // The tag a chip stands for in the given tags (null: deleted, another
 // workspace, not visible to this person).
