@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
+import { switchOn } from "./workspace-modules";
 
 // Scheduled meetings (#953): the organiser plans a meeting on the meetings
 // screen, creates its guest link and starts its call; a guest without an
@@ -17,6 +18,14 @@ test.use({
 });
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+// The demo's workspace goes back to its features afterwards: the next specs
+// of this worker share it (tests/browser/workspace-modules.ts).
+let restore: (() => Promise<void>) | null = null;
+test.afterEach(async () => {
+  await restore?.();
+  restore = null;
+});
 
 test("plan a meeting, create its guest link, admit a guest from the waiting room into the call", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "The same screens on phones.");
@@ -42,13 +51,8 @@ test("plan a meeting, create its guest link, admit a guest from the waiting room
   });
   await orgContext.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
   const org: Page = await orgContext.newPage();
-  const command = async (data: Record<string, unknown>) => {
-    const r = await org.request.post("/api/command", { data, headers: { origin } });
-    expect(r.ok(), await r.text()).toBe(true);
-    return r.json();
-  };
   // Meetings, calls and guest links are off until the owners switch them on.
-  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["scheduling", "calls", "guestlinks"] });
+  restore = await switchOn(page.request, boot.workspace.id, ["scheduling", "calls", "guestlinks"], org.request);
   const guestContext = await browser.newContext({ viewport: page.viewportSize(), permissions: ["microphone", "camera"] });
   const guest = await guestContext.newPage();
   for (const p of [org, guest]) p.on("pageerror", (e) => errors.push(e.message));

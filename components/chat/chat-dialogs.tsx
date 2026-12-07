@@ -37,7 +37,8 @@ function PeoplePicker({
   workspaceId?: string;
 }) {
   const t = useT();
-  const presence = usePresence(workspaceId ?? null);
+  // Opened to choose someone: what holds now, not the sidebar's copy.
+  const presence = usePresence(workspaceId ?? null, { fresh: true });
   const [query, setQuery] = useState("");
   const shown = matchPeople(people, query, 50);
   return (

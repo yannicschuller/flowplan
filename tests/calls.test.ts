@@ -351,3 +351,35 @@ test("the workspace's live signal: who may read the page hears of its call; a ri
   v.stop();
   o.stop();
 });
+
+test("a refusal thrown by another copy of lib/auth (the server rendering's bundle) stays a refusal", async () => {
+  const { contextAccess, contextRight, registerCallContext } = await import("../lib/calls/rights");
+  const { HttpError } = await import("../lib/auth");
+  // The resolvers are shared on globalThis by every copy of lib/calls/rights.
+  const resolvers = (globalThis as { flowplanCallContexts?: Map<string, unknown> }).flowplanCallContexts!;
+  const before = resolvers.get("direct");
+  class OtherHttpError extends Error {
+    constructor(
+      public status: number,
+      message: string,
+    ) {
+      super(message);
+    }
+  }
+  const direct = { kind: "direct" as const, id: id() };
+  try {
+    registerCallContext("direct", async () => {
+      throw new OtherHttpError(404, "Seite nicht gefunden.");
+    });
+    assert.equal(await contextRight(mara, direct), null);
+    await assert.rejects(contextAccess(mara, direct), (e) => e instanceof HttpError && e.status === 404 && e.message === "Seite nicht gefunden.");
+    // Anything else is still an error.
+    registerCallContext("direct", async () => {
+      throw new Error("broken");
+    });
+    await assert.rejects(contextRight(mara, direct), /broken/);
+  } finally {
+    if (before) resolvers.set("direct", before);
+    else resolvers.delete("direct");
+  }
+});
