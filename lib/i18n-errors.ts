@@ -123,6 +123,21 @@ const exact: Record<string, string> = {
   "In verschlüsselten Bereichen lassen sich keine Dateien in den Chat hochladen.": "In encrypted spaces files cannot be uploaded into the chat.",
   "Wähle ein Ende zwischen jetzt und einem Jahr.": "Choose an end between now and one year from now.",
   "Beginn und Ende der Ruhezeit sind gleich.": "The quiet hours start and end at the same time.",
+  // A channel's settings (#951, lib/chat-rules.ts, lib/chat-settings.ts).
+  "In diesem Kanal schreiben nur Kanal-Admins.": "Only channel admins write in this channel.",
+  "In diesem Kanal schreiben nur Kanal-Admins und wer den Bereich bearbeiten darf.": "Only channel admins and people who may edit the space write in this channel.",
+  "In diesem Kanal antwortest du in Threads.": "In this channel you reply in threads.",
+  "In diesem Kanal bleiben Antworten im Thread.": "In this channel replies stay in their thread.",
+  "@channel verwenden in diesem Kanal nur Kanal-Admins.": "Only channel admins use @channel in this channel.",
+  "In dieser Unterhaltung darfst du keinen Anruf starten.": "You may not start a call in this conversation.",
+  "Das ändern nur Kanal-Admins.": "Only channel admins change this.",
+  "Kanal-Admin wird nur, wer den Kanal lesen darf.": "Only people who may read the channel become channel admins.",
+  "Ein Kanal bewahrt Nachrichten höchstens so lange auf wie der Arbeitsbereich.": "A channel keeps messages at most as long as the workspace.",
+  "Diese Seite lässt sich hier nicht verknüpfen.": "This page can't be linked here.",
+  "Der Kanal „Allgemein“ bleibt öffentlich, und niemand verlässt ihn.": "The channel “General” stays public, and nobody leaves it.",
+  "In verschlüsselten Bereichen haben Kanäle kein Thema, keine Beschreibung und kein Symbol.": "In encrypted spaces channels have no topic, description or icon.",
+  "Unterhaltungen verschlüsselter Bereiche lassen sich nicht exportieren: Der Server kann sie nicht lesen.": "Conversations of encrypted spaces can't be exported: the server can't read them.",
+  "Wähle ein Ende zwischen jetzt und acht Tagen.": "Choose an end between now and eight days from now.",
   // The chat's Slack import (#951, lib/chat-slack-import.ts).
   "Einen Slack-Export importieren nur die Eigentümer des Arbeitsbereichs.": "Only the workspace's owners can import a Slack export.",
   "In diesen Bereich darfst du keine Kanäle anlegen.": "You may not create channels in this space.",
@@ -2088,6 +2103,8 @@ const exact: Record<string, string> = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 };
 const patterns: [RegExp, string][] = [
+  // Slow mode of a channel (#951, lib/chat.ts slowModeText).
+  [/^Langsamer Modus: Du kannst in (\d+) Sekunden wieder schreiben\.$/, "Slow mode: you can write again in $1 seconds."],
   // The chat's Slack import (#951, lib/chat-slack-import.ts).
   [/^Der Slack-Export darf höchstens (\d+) MB groß sein \(FLOWPLAN_SLACK_IMPORT_MAX_MB\)\.$/, "The Slack export may be at most $1 MB (FLOWPLAN_SLACK_IMPORT_MAX_MB)."],
   // lib/mcp-files.ts: a url that answered with an error (#924).

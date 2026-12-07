@@ -15,6 +15,9 @@
 //   GET /api/chat/status                     one's own status, do not disturb, quiet hours
 //   GET /api/chat/retention?workspace=       how long the workspace keeps messages
 //   GET /api/chat/typing?channel=            who is writing there now (lib/chat-typing.ts)
+//   GET /api/chat/people?channel=            who is in the conversation, with its channel
+//                                            admins (lib/chat-settings.ts)
+//   GET /api/chat/export?channel=&format=md|json  the history as a file (lib/chat-settings.ts)
 import { serverError } from "@/lib/request-context";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -37,6 +40,17 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const { path } = await params;
     const url = new URL(req.url);
     const q = (name: string) => url.searchParams.get(name);
+    if (path.join("/") === "export") {
+      const file = await (await import("@/lib/chat-settings")).exportChannel(user, uuid.parse(q("channel")), z.enum(["md", "json"]).parse(q("format") ?? "md"));
+      return new NextResponse(file.body, {
+        headers: {
+          "Content-Type": file.type,
+          "Content-Disposition": `attachment; filename="${file.fileName.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
     const answer = await withReadMemo(async () => {
       switch (path.join("/")) {
         case "channels":
@@ -60,6 +74,8 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           return await (await import("@/lib/chat-presence")).ownStatus(user.id);
         case "typing":
           return await (await import("@/lib/chat-typing")).channelTyping(user, q("channel"));
+        case "people":
+          return await (await import("@/lib/chat-settings")).channelPeople(user, uuid.parse(q("channel")));
         case "retention":
           return await (await import("@/lib/chat")).chatRetention(user, uuid.parse(q("workspace")));
         case "search":

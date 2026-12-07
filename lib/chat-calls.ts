@@ -4,7 +4,9 @@
 //
 //   Rights   whoever may read the conversation takes part; who may post
 //            there speaks ("speak"), the others listen ("listen") – the
-//            chat's own rules (lib/chat.ts chatAccess). Chat and calls both
+//            chat's own rules (lib/chat.ts chatAccess). Who starts a call
+//            follows the channel's call rule (everyone, editors, nobody –
+//            lib/chat-rules.ts); joining a running one does not. Chat and calls both
 //            switched on for the workspace; never in an archived one.
 //   Who hears of it  the live signal's "calls" part only to who may read the
 //            conversation (registerCallReaders).
@@ -41,7 +43,8 @@ async function conversationAccess(kind: "channel" | "direct", user: Identity, ch
   if (!(await chatEnabled(channel.workspace_id))) throw new HttpError(403, CHAT_CALL_TEXTS.chatOff);
   if (channel.archived_at) throw new HttpError(409, CHAT_CALL_TEXTS.archived);
   // A token never calls (lib/calls/store.ts refuses it): posting rights speak.
-  return { right: access.post ? "speak" : "listen", workspaceId: channel.workspace_id, title: channel.kind === "direct" || channel.name_cipher ? "" : (channel.name ?? "") };
+  // Starting one follows the channel's call rule (lib/chat-rules.ts).
+  return { right: access.post ? "speak" : "listen", start: access.call, workspaceId: channel.workspace_id, title: channel.kind === "direct" || channel.name_cipher ? "" : (channel.name ?? "") };
 }
 registerCallContext("channel", (user, channelId) => conversationAccess("channel", user, channelId));
 registerCallContext("direct", (user, channelId) => conversationAccess("direct", user, channelId));

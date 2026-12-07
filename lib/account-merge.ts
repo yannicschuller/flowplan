@@ -217,6 +217,10 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "chat_messages.pinned_by": "move",
   "chat_scheduled.user_id": "move",
   "chat_reminders.user_id": "move",
+  // A channel's settings (schema 185, lib/chat-settings.ts): channel admins
+  // move (a row the target already has stays its own).
+  "chat_admins.user_id": "move",
+  "chat_admins.added_by": "move",
   // Scheduled meetings (#953, lib/scheduling/): the meetings the source
   // organises, its invitations with their answers (an invitation the
   // target has to the same meeting stays its own) and the action items it

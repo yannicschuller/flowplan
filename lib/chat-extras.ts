@@ -16,7 +16,7 @@
 import { z } from "zod";
 import { all, id, one, run } from "./db";
 import { HttpError } from "./auth";
-import { CHAT_LIMITS, requireChannel, sendMessage, type ChatChannel } from "./chat";
+import { CHAT_LIMITS, requireChannel, requireChannelRules, sendMessage, textMentions, type ChatChannel } from "./chat";
 import { chatsChanged } from "./workspace-live";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import type { Identity } from "./types";
@@ -80,6 +80,9 @@ export async function scheduleMessage(user: Identity, input: unknown, now = Date
   if (b.sendAt < now + 30_000 || b.sendAt > now + YEAR) fail(400, "Wähle einen Zeitpunkt zwischen einer Minute und einem Jahr ab jetzt.");
   if (access.encrypted ? !b.cipher || b.text !== undefined : b.cipher !== undefined || (!b.text?.trim() && !b.attachments?.length))
     fail(400, access.encrypted ? "In verschlüsselten Bereichen sind Nachrichten verschlüsselt." : "Die Nachricht ist leer.");
+  // The channel's rules as they hold now (lib/chat-rules.ts); checked again
+  // when it goes – slow mode only then not.
+  await requireChannelRules(user, channel, access, b, access.encrypted ? !!b.mentionsChannel : textMentions(b.text ?? "").channel, { scheduled: true });
   const waiting = await one<{ n: number | string }>("SELECT COUNT(*) n FROM chat_scheduled WHERE user_id=?", user.id);
   if (Number(waiting?.n ?? 0) >= SCHEDULED_MAX) fail(409, `Höchstens ${SCHEDULED_MAX} geplante Nachrichten.`);
   const scheduledId = id();
@@ -141,7 +144,7 @@ export async function sendScheduledMessages(now = Date.now()) {
         ...(row.cipher ? { cipher: row.cipher, mentions: mentions?.people ?? [], mentionsChannel: !!mentions?.channel } : { text: row.text ?? "" }),
         ...(row.thread_id ? { threadId: row.thread_id, alsoChannel: !!row.also_channel } : {}),
         ...(row.attachments ? { attachments: JSON.parse(row.attachments) as string[] } : {}),
-      });
+      }, { scheduled: true });
       sent++;
     } catch {
       // No longer allowed, the thread gone, chat switched off: it lapses.

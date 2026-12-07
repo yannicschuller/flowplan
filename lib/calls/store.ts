@@ -469,6 +469,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     }
     if (!row) {
       if (access.right !== "speak") throw new HttpError(403, "Einen Anruf starten kann, wer hier kommentieren darf.");
+      if (access.start === false) throw new HttpError(403, "In dieser Unterhaltung darfst du keinen Anruf starten.");
       await run(
         "INSERT INTO calls(id,workspace_id,context_kind,context_id,started_by,started_at,webinar) VALUES(?,?,?,?,?,?,?) ON CONFLICT(context_kind,context_id) DO NOTHING",
         newId(),

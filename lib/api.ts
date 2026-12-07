@@ -5122,6 +5122,8 @@ async function runCommand(
       case "chat.channel.delete":
       case "chat.channel.members":
       case "chat.channel.leave":
+      case "chat.channel.join":
+      case "chat.channel.admins":
       case "chat.dm.open":
       case "chat.send":
       case "chat.edit":

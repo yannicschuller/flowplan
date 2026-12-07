@@ -123,6 +123,8 @@ const PERSONAL = [
   // a call the person is still in (#952) is left.
   "chat_scheduled",
   "chat_reminders",
+  // Being a channel admin (schema 185, lib/chat-settings.ts).
+  "chat_admins",
   "call_members",
   // The apps' call tokens, answer tickets and rings (#955).
   "call_app_tokens",
