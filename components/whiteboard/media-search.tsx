@@ -68,7 +68,7 @@ export function MediaSearch({
     ([name, words]) => !needle || name.toLowerCase().includes(needle) || words.includes(needle),
   );
   return (
-    <Modal open={open} onClose={onClose} title={t("Bilder und Symbole", "Images and icons")} wide className="wb-media-search">
+    <Modal open={open} onClose={onClose} title={t("Bilder und Symbole", "Images and icons")} sheet className="wb-media-search">
       <div className="journal-layout" role="tablist" aria-label={t("Art", "Kind")}>
         {canSearchImages && (
           <button type="button" role="tab" aria-selected={tab === "images"} className={tab === "images" ? "active" : ""} onClick={() => {
@@ -99,7 +99,7 @@ export function MediaSearch({
               void search();
             }}
           >
-            <MagnifyingGlass size={16} />
+            <MagnifyingGlass size={16} aria-hidden />
             <input
               aria-label={tab === "gifs" ? t("GIFs suchen", "Search GIFs") : t("Bilder suchen", "Search images")}
               placeholder={tab === "gifs" ? t("z. B. Applaus, Danke, Hurra …", "e.g. applause, thanks, hooray …") : t("z. B. Berge, Team, Kaffee …", "e.g. mountains, team, coffee …")}
@@ -148,7 +148,7 @@ export function MediaSearch({
       ) : (
         <>
           <div className="wb-media-query">
-            <MagnifyingGlass size={16} />
+            <MagnifyingGlass size={16} aria-hidden />
             <input aria-label={t("Symbole suchen", "Search icons")} placeholder={t("Symbol suchen …", "Search icon …")} value={iconQuery} onChange={(e) => setIconQuery(e.target.value)} />
           </div>
           <div className="wb-icon-colors" role="radiogroup" aria-label={t("Farbe", "Colour")}>

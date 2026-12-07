@@ -808,17 +808,20 @@ p.wb-frame-notes {
   gap: 6px;
 }
 .wb-embed-form {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
-.wb-embed-form label,
-.wb-embed-label {
+/* An icon before a row's label (video, PDF). */
+.wb-embed-dialog .sd-row-text > :is(label, .sd-row-label) {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
-  font-weight: 600;
-  margin: 0;
+  text-align: left;
+}
+.wb-embed-dialog .sd-row-text svg {
+  flex: none;
+  color: var(--secondary);
 }
 .wb-embed-url {
   display: flex;
@@ -828,12 +831,13 @@ p.wb-frame-notes {
   flex: 1;
   min-width: 0;
 }
-.wb-embed-form p {
-  margin: 0;
-  font-size: 12.5px;
+.wb-embed-help {
+  color: var(--muted);
+  font-size: var(--text-sm-plus);
+  line-height: 1.5;
 }
-.wb-embed-form .button {
-  justify-self: start;
+.wb-embed-form .error {
+  margin: 0;
 }
 .wb-crop-stage {
   position: relative;
@@ -904,40 +908,23 @@ p.wb-frame-notes {
 }
 .wb-export-form {
   display: grid;
-  gap: 12px;
+  gap: 16px;
 }
-.wb-export-form label {
-  display: grid;
-  gap: 4px;
-  margin: 0;
+.wb-export-form .sd-row-control > .fp-select {
+  min-width: 200px;
 }
-.wb-export-form p {
-  margin: 0;
-  font-size: 12.5px;
-}
-.wb-export-form > .button {
-  justify-self: start;
+.wb-export-form .modal-actions .button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 .wb-export-formats {
-  display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  max-width: 100%;
 }
-.wb-export-formats button {
+.wb-export-formats > button {
   padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
-}
-.wb-export-formats button.active {
-  border-color: var(--blue);
-  background: var(--blue-light);
-  color: var(--blue);
-  font-weight: 600;
+  font-size: var(--text-md);
 }
 .wb-template-tabs {
   margin-bottom: 10px;

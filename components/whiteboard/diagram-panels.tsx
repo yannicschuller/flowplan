@@ -166,7 +166,7 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
         </p>
         <div className="wb-import-row">
           <label>
-            {t("Format", "Format")}
+            <span>{t("Format", "Format")}</span>
             <Select value={source} onChange={(e) => setSource(e.target.value as DiagramSource | "")}>
               <option value="">{t("Automatisch erkennen", "Detect automatically")}</option>
               <option value="mermaid">Mermaid</option>
@@ -174,7 +174,7 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
             </Select>
           </label>
           <label>
-            {t("Beispiel", "Example")}
+            <span>{t("Beispiel", "Example")}</span>
             <Select
               value=""
               onChange={(e) => {
@@ -193,7 +193,7 @@ function ImportDialog({ board, panel, onClose }: { board: BoardApi; panel: Extra
               <option value="activity">{kinds.activity} (PlantUML)</option>
             </Select>
           </label>
-          <button type="button" className="button" onClick={() => file.current?.click()}>
+          <button type="button" className="button wb-import-file" onClick={() => file.current?.click()}>
             {t("Datei öffnen …", "Open file …")}
           </button>
           <input

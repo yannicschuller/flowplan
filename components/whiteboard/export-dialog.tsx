@@ -9,6 +9,7 @@ import { DownloadSimple } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
 import { Select } from "../select";
+import { SettingsGroup, SettingsRow } from "../settings-dialog";
 import { contentBounds } from "@/lib/whiteboard-geometry";
 import { EXPORT_PAD, boardPdf, exportPages, frameBox, type Box, type PdfPicture } from "@/lib/whiteboard-pdf";
 import { frameSequence } from "@/lib/whiteboard-frames";
@@ -117,54 +118,62 @@ export function ExportDialog({
   return (
     <Modal open={open} onClose={onClose} title={t("Exportieren", "Export")} sheet className="wb-export-dialog">
       <div className="wb-export-form">
-        <label>
-          {t("Was", "What")}
-          <Select value={scope} onChange={(e) => setScope(e.target.value)} aria-label={t("Was exportieren", "What to export")}>
-            <option value="board">{t("Ganzes Board", "Whole board")}</option>
-            {selection.size > 0 && <option value="selection">{t("Auswahl", "Selection")}</option>}
-            {frames.map((f) => (
-              <option key={f.id} value={`frame:${f.id}`}>
-                {t("Rahmen", "Frame")}: {f.text || t("Ohne Titel", "Untitled")}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <div className="wb-export-formats" role="radiogroup" aria-label={t("Format", "Format")}>
-          {(["png", "svg", "pdf"] as const).map((f) => (
-            <button key={f} type="button" role="radio" aria-checked={format === f} className={format === f ? "active" : ""} onClick={() => setFormat(f)}>
-              {f.toUpperCase()}
-            </button>
-          ))}
+        <SettingsGroup>
+          <SettingsRow label={t("Was", "What")}>
+            <Select value={scope} onChange={(e) => setScope(e.target.value)} aria-label={t("Was exportieren", "What to export")}>
+              <option value="board">{t("Ganzes Board", "Whole board")}</option>
+              {selection.size > 0 && <option value="selection">{t("Auswahl", "Selection")}</option>}
+              {frames.map((f) => (
+                <option key={f.id} value={`frame:${f.id}`}>
+                  {t("Rahmen", "Frame")}: {f.text || t("Ohne Titel", "Untitled")}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+          <SettingsRow
+            label={t("Format", "Format")}
+            hint={format === "pdf" ? t("Rahmen kommen in der Reihenfolge der Präsentation; ausgeblendete Rahmen fehlen.", "Frames follow the presentation order; hidden frames are left out.") : format === "svg" ? t("Vektorgrafik, beliebig skalierbar.", "Vector graphic, scales to any size.") : undefined}
+          >
+            <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Format", "Format")}>
+              {(["png", "svg", "pdf"] as const).map((f) => (
+                <button key={f} type="button" role="radio" aria-checked={format === f} onClick={() => setFormat(f)}>
+                  {f.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </SettingsRow>
+          {format === "png" && (
+            <SettingsRow label={t("Auflösung", "Resolution")} hint={t("Höhere Auflösung für Druck und große Bildschirme.", "Higher resolution for print and large screens.")}>
+              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Auflösung", "Resolution")}>
+                {[1, 2, 4].map((s) => (
+                  <button key={s} type="button" role="radio" aria-checked={scale === s} onClick={() => setScale(s)}>
+                    {s}×
+                  </button>
+                ))}
+              </div>
+            </SettingsRow>
+          )}
+          {format === "pdf" && scope === "board" && (
+            <SettingsRow label={t("Seiten", "Pages")}>
+              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Seiten", "Pages")}>
+                <button type="button" role="radio" aria-checked={pdfMode === "board"} onClick={() => setPdfMode("board")}>
+                  {t("Alles auf einer Seite", "Everything on one page")}
+                </button>
+                <button type="button" role="radio" aria-checked={pdfMode === "frames"} onClick={() => setPdfMode("frames")}>
+                  {t("Eine Seite pro Rahmen", "One page per frame")}
+                </button>
+              </div>
+            </SettingsRow>
+          )}
+        </SettingsGroup>
+        <div className="modal-actions">
+          <button type="button" className="button" onClick={onClose}>
+            {t("Abbrechen", "Cancel")}
+          </button>
+          <button type="button" className="button primary" disabled={busy} onClick={() => void run()}>
+            <DownloadSimple size={16} /> {busy ? t("Wird erstellt …", "Creating …") : t("Exportieren", "Export")}
+          </button>
         </div>
-        {format === "png" && (
-          <div className="wb-export-formats" role="radiogroup" aria-label={t("Auflösung", "Resolution")}>
-            {[1, 2, 4].map((s) => (
-              <button key={s} type="button" role="radio" aria-checked={scale === s} className={scale === s ? "active" : ""} onClick={() => setScale(s)}>
-                {s}×
-              </button>
-            ))}
-          </div>
-        )}
-        {format === "pdf" && scope === "board" && (
-          <div className="wb-export-formats" role="radiogroup" aria-label={t("Seiten", "Pages")}>
-            <button type="button" role="radio" aria-checked={pdfMode === "board"} className={pdfMode === "board" ? "active" : ""} onClick={() => setPdfMode("board")}>
-              {t("Alles auf einer Seite", "Everything on one page")}
-            </button>
-            <button type="button" role="radio" aria-checked={pdfMode === "frames"} className={pdfMode === "frames" ? "active" : ""} onClick={() => setPdfMode("frames")}>
-              {t("Eine Seite pro Rahmen", "One page per frame")}
-            </button>
-          </div>
-        )}
-        <p className="muted">
-          {format === "pdf"
-            ? t("Rahmen kommen in der Reihenfolge der Präsentation; ausgeblendete Rahmen fehlen.", "Frames follow the presentation order; hidden frames are left out.")
-            : format === "png"
-              ? t("Höhere Auflösung für Druck und große Bildschirme.", "Higher resolution for print and large screens.")
-              : t("Vektorgrafik, beliebig skalierbar.", "Vector graphic, scales to any size.")}
-        </p>
-        <button type="button" className="button primary" disabled={busy} onClick={() => void run()}>
-          <DownloadSimple size={16} /> {busy ? t("Wird erstellt …", "Creating …") : t("Exportieren", "Export")}
-        </button>
       </div>
     </Modal>
   );

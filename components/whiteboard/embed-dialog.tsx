@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { FilePdf, VideoCamera } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
+import { SettingsGroup, SettingsRow } from "../settings-dialog";
 import { embedProviders } from "@/lib/embed-providers";
 import { embedForUrl, type PlayerEmbed } from "@/lib/whiteboard-embeds";
 
@@ -48,44 +49,58 @@ export function EmbedDialog({
           onEmbed(embed, url.trim());
         }}
       >
-        <label htmlFor="wb-embed-url">
-          <VideoCamera size={16} aria-hidden="true" /> {t("Video oder Webseite", "Video or web page")}
-        </label>
-        <div className="wb-embed-url">
-          <input
-            id="wb-embed-url"
-            type="url"
-            inputMode="url"
-            value={url}
-            autoFocus
-            placeholder="https://www.youtube.com/watch?v=…"
-            onChange={(e) => setUrl(e.target.value)}
-            aria-describedby="wb-embed-help"
-          />
-          <button className="button primary" disabled={!url.trim()}>
-            {t("Einbetten", "Embed")}
-          </button>
-        </div>
-        <p id="wb-embed-help" className="muted">
-          {t(
-            `Abspielbar: ${providers}. Auf dem Board erscheint zuerst eine Vorschau – Inhalte des Anbieters laden erst nach einem Klick, in einem abgeschotteten Rahmen. YouTube läuft über youtube-nocookie.com. Jede andere Webseite wird eine Linkkarte mit Titel, Bild und Beschreibung der Seite.`,
-            `Playable: ${providers}. The board shows a preview first – the provider's content loads only after a click, in an isolated frame. YouTube runs through youtube-nocookie.com. Any other web page becomes a link card with the page's title, picture and description.`,
-          )}
-        </p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        <SettingsGroup>
+          <SettingsRow
+            label={
+              <>
+                <VideoCamera size={16} aria-hidden="true" /> {t("Video oder Webseite", "Video or web page")}
+              </>
+            }
+            htmlFor="wb-embed-url"
+            wide
+          >
+            <div className="wb-embed-url">
+              <input
+                id="wb-embed-url"
+                type="url"
+                inputMode="url"
+                value={url}
+                autoFocus
+                placeholder="https://www.youtube.com/watch?v=…"
+                onChange={(e) => setUrl(e.target.value)}
+                aria-describedby="wb-embed-help"
+              />
+              <button className="button primary" disabled={!url.trim()}>
+                {t("Einbetten", "Embed")}
+              </button>
+            </div>
+            <small id="wb-embed-help" className="wb-embed-help">
+              {t(
+                `Abspielbar: ${providers}. Auf dem Board erscheint zuerst eine Vorschau – Inhalte des Anbieters laden erst nach einem Klick, in einem abgeschotteten Rahmen. YouTube läuft über youtube-nocookie.com. Jede andere Webseite wird eine Linkkarte mit Titel, Bild und Beschreibung der Seite.`,
+                `Playable: ${providers}. The board shows a preview first – the provider's content loads only after a click, in an isolated frame. YouTube runs through youtube-nocookie.com. Any other web page becomes a link card with the page's title, picture and description.`,
+              )}
+            </small>
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+          </SettingsRow>
+        </SettingsGroup>
       </form>
-      <div className="wb-embed-form">
-        <span className="wb-embed-label">
-          <FilePdf size={16} aria-hidden="true" /> {t("PDF", "PDF")}
-        </span>
-        <button type="button" className="button" disabled={busy} onClick={() => file.current?.click()}>
-          {busy ? t("Wird hochgeladen …", "Uploading …") : t("PDF hochladen …", "Upload PDF …")}
-        </button>
-        <p className="muted">{t("Die Seiten erscheinen als Vorschau auf dem Board; ein Doppelklick öffnet den PDF-Betrachter.", "The pages appear as a preview on the board; a double click opens the PDF viewer.")}</p>
+      <SettingsGroup className="wb-embed-pdf">
+        <SettingsRow
+          label={
+            <>
+              <FilePdf size={16} aria-hidden="true" /> {t("PDF", "PDF")}
+            </>
+          }
+          hint={t("Die Seiten erscheinen als Vorschau auf dem Board; ein Doppelklick öffnet den PDF-Betrachter.", "The pages appear as a preview on the board; a double click opens the PDF viewer.")}
+        >
+          <button type="button" className="button" disabled={busy} onClick={() => file.current?.click()}>
+            {busy ? t("Wird hochgeladen …", "Uploading …") : t("PDF hochladen …", "Upload PDF …")}
+          </button>
+        </SettingsRow>
         <input
           ref={file}
           type="file"
@@ -104,7 +119,7 @@ export function EmbedDialog({
             }
           }}
         />
-      </div>
+      </SettingsGroup>
     </Modal>
   );
 }

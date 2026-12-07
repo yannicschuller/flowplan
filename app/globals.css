@@ -23518,11 +23518,19 @@ h3 .block-reactions {
   border-radius: 10px;
   color: var(--muted);
 }
-.wb-media-query input {
+/* One frame: the box takes the focus ring, the field inside has none. */
+.wb-media-query:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.wb-media-query input,
+.wb-media-query input:focus {
   flex: 1;
+  min-width: 0;
   border: 0;
   background: transparent;
   outline: none;
+  box-shadow: none;
   color: var(--text);
   padding: 2px 0;
   min-height: 0;
