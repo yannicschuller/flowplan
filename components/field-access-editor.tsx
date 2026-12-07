@@ -1,5 +1,7 @@
 "use client";
 import { Lock } from "@phosphor-icons/react";
+import { Fragment } from "react";
+import { SettingsBlock, SettingsGroup, SettingsRow } from "./settings-dialog";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import type { AccessRule, FieldAccess } from "@/lib/field-access-rules";
@@ -43,9 +45,8 @@ export function FieldAccessEditor({
     const selected = typeof rule === "object" ? rule.groups : [];
     const locked = disabled || !owner || (kind === "read" && isTitle);
     return (
-      <div className="field-access-row">
-        <label>
-          {kind === "read" ? t("Sehen", "Read") : t("Bearbeiten", "Edit")}
+      <Fragment key={kind}>
+        <SettingsRow label={kind === "read" ? t("Sehen", "Read") : t("Bearbeiten", "Edit")}>
           <Select
             aria-label={kind === "read" ? t("Wer sieht diese Eigenschaft?", "Who can see this property?") : t("Wer bearbeitet diese Eigenschaft?", "Who can edit this property?")}
             value={choice}
@@ -62,51 +63,52 @@ export function FieldAccessEditor({
               {t("Ausgewählte Gruppen", "Selected groups")}
             </option>
           </Select>
-        </label>
+        </SettingsRow>
         {choice === "groups" && (
-          <div className="field-access-groups" role="group" aria-label={t("Gruppen", "Groups")}>
-            {groups.map((g) => (
-              <label key={g.id} className="checkbox-label">
-                <input
-                  type="checkbox"
-                  disabled={locked}
-                  checked={selected.includes(g.id)}
-                  onChange={(e) => {
-                    const next = e.target.checked ? [...selected, g.id] : selected.filter((id) => id !== g.id);
-                    set(kind, next.length ? { groups: next } : "owners");
-                  }}
-                />
-                {g.name}
-              </label>
-            ))}
-          </div>
+          <SettingsBlock>
+            <div className="field-access-groups" role="group" aria-label={t("Gruppen", "Groups")}>
+              {groups.map((g) => (
+                <label key={g.id} className="checkbox-label">
+                  <input
+                    type="checkbox"
+                    disabled={locked}
+                    checked={selected.includes(g.id)}
+                    onChange={(e) => {
+                      const next = e.target.checked ? [...selected, g.id] : selected.filter((id) => id !== g.id);
+                      set(kind, next.length ? { groups: next } : "owners");
+                    }}
+                  />
+                  {g.name}
+                </label>
+              ))}
+            </div>
+          </SettingsBlock>
         )}
-      </div>
+      </Fragment>
     );
   };
   return (
-    <fieldset className="field-access">
-      <legend>
-        <Lock size={14} aria-hidden /> {t("Sichtbarkeit", "Visibility")}
-      </legend>
+    <SettingsGroup className="field-access" title={t("Sichtbarkeit", "Visibility")}>
       {row("read")}
       {row("write")}
-      <small className="muted">
-        {isTitle
-          ? t("Die Titeleigenschaft sehen alle mit Zugriff auf die Datenbank.", "Everyone with access to the database sees the title property.")
-          : !owner
-            ? t("Nur Besitzer der Datenbank ändern die Sichtbarkeit.", "Only owners of the database change the visibility.")
-            : t(
-                "Besitzer sehen und bearbeiten immer alles. Was jemand nicht sehen darf, fehlt für ihn auch in Suche, Exporten, KI und Formeln; öffentliche Links und Formulare zeigen solche Eigenschaften nie.",
-                "Owners always see and edit everything. What someone may not see is also missing for them in search, exports, AI and formulas; public links and forms never show such properties.",
-              )}
-      </small>
-      {restrictedAccess(draft.access) && (
+      <SettingsBlock>
         <small className="muted">
-          {describeRule(draft.access?.read, "read", groups, t)} · {describeRule(draft.access?.write, "write", groups, t)}
+          {isTitle
+            ? t("Die Titeleigenschaft sehen alle mit Zugriff auf die Datenbank.", "Everyone with access to the database sees the title property.")
+            : !owner
+              ? t("Nur Besitzer der Datenbank ändern die Sichtbarkeit.", "Only owners of the database change the visibility.")
+              : t(
+                  "Besitzer sehen und bearbeiten immer alles. Was jemand nicht sehen darf, fehlt für ihn auch in Suche, Exporten, KI und Formeln; öffentliche Links und Formulare zeigen solche Eigenschaften nie.",
+                  "Owners always see and edit everything. What someone may not see is also missing for them in search, exports, AI and formulas; public links and forms never show such properties.",
+                )}
         </small>
-      )}
-    </fieldset>
+        {restrictedAccess(draft.access) && (
+          <small className="muted">
+            {describeRule(draft.access?.read, "read", groups, t)} · {describeRule(draft.access?.write, "write", groups, t)}
+          </small>
+        )}
+      </SettingsBlock>
+    </SettingsGroup>
   );
 }
 // The lock next to a restricted property's name.

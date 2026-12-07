@@ -6194,6 +6194,8 @@ function DatabaseViewBody({
       <Modal
         open={newField}
         onClose={() => setNewField(false)}
+        sheet
+        className="field-dialog"
         title={
           fields.some((f) => f.id === fieldDraft.id)
             ? t("Eigenschaft bearbeiten", "Edit property")
@@ -7111,6 +7113,7 @@ function DatabaseViewBody({
         onClose={() => setNewView(false)}
         title={t("Ansicht hinzufügen", "Add view")}
         wide
+        sheet
       >
         <form
           onSubmit={async (e) => {
@@ -7164,7 +7167,12 @@ function DatabaseViewBody({
             {t("Name", "Name")}
             <input required value={viewName} placeholder={t(...viewTypeNames[viewType])} onChange={(e) => setViewName(e.target.value)} />
           </label>
-          <button className="button primary">{t("Ansicht erstellen", "Create view")}</button>
+          <div className="modal-actions">
+            <button type="button" className="button" onClick={() => setNewView(false)}>
+              {t("Abbrechen", "Cancel")}
+            </button>
+            <button className="button primary">{t("Ansicht erstellen", "Create view")}</button>
+          </div>
         </form>
       </Modal>
       <Modal

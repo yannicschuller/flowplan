@@ -12,28 +12,38 @@
 }
 .qr-labels-form {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
 }
 .qr-labels-form .print-fields {
   padding-bottom: 0;
 }
-.qr-labels-wide {
-  grid-column: 1 / -1;
+.qr-labels-form .sd-row:not(.wide) > .sd-row-control > .fp-select {
+  min-width: 200px;
+}
+@media (max-width: 600px) {
+  .qr-labels-form .sd-row:not(.wide, .inline) > .sd-row-control > .fp-select {
+    width: 100%;
+  }
 }
 .qr-labels-custom {
+  min-width: 0;
   margin: 0;
-  padding: 8px 12px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  padding: 0;
+  border: 0;
 }
 .qr-labels-custom legend {
-  padding: 0 4px;
+  margin-bottom: 4px;
+  padding: 0;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: var(--text-sm-plus);
+}
+.qr-labels-skip {
+  width: 80px;
 }
 .qr-labels-placement {
   justify-self: start;
+  max-width: 100%;
 }
 .qr-labels-preview {
   position: sticky;

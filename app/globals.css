@@ -3220,24 +3220,14 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   margin-left: 4px;
   color: var(--muted);
 }
-.field-access {
-  display: grid;
-  gap: 8px;
-  margin: 4px 0 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+/* The groups of a property's settings (Standardwert, Pflichtfeld,
+   Sichtbarkeit; components/settings-dialog.tsx): a little room above
+   each, selects of one width. */
+:is(.field-access, .field-default, .field-required).sd-group {
+  margin-top: 8px;
 }
-.field-access legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px;
-  font-weight: 600;
-}
-.field-access-row {
-  display: grid;
-  gap: 6px;
+:is(.field-access, .field-default).sd-group .sd-row:not(.wide) > .sd-row-control > .fp-select {
+  min-width: 200px;
 }
 .field-access-groups {
   display: flex;
@@ -10906,11 +10896,38 @@ tr.order-drop-after > td {
 }
 .chart-range {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
-.chart-range label {
-  flex: 1;
-  min-width: 0;
+.chart-range input {
+  width: 96px;
+}
+/* Configure chart: groups Daten and Darstellung (components/settings-dialog.tsx). */
+.chart-settings {
+  display: grid;
+  gap: 16px;
+}
+.chart-settings .sd-row:not(.wide) > .sd-row-control > :is(.fp-select, input:not([type])) {
+  width: 220px;
+}
+.chart-settings .sd-row.wide > .sd-row-control {
+  justify-items: start;
+}
+.chart-settings .chart-measures {
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .chart-settings .sd-row:not(.wide) > .sd-row-control > :is(.fp-select, input:not([type])) {
+    width: 100%;
+  }
+  .chart-settings .sd-row-control:has(> .chart-range) {
+    justify-content: stretch;
+  }
+  .chart-range input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
 }
 .chart-point {
   cursor: pointer;
@@ -22101,15 +22118,6 @@ label.task-due {
 .chart-measures {
   display: grid;
   gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  margin: 0;
-}
-.chart-measures legend {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--secondary);
 }
 .chart-measure {
   display: grid;
@@ -27142,19 +27150,35 @@ h3 .block-reactions {
   display: grid;
   gap: 14px;
 }
+/* Groups as in the settings dialogs (app/settings-dialog.css, .sd-group):
+   a bordered box with its small uppercase label inside (the legend floats
+   into the box; it still names the fieldset). */
 .automation-editor fieldset,
 .workflow-settings fieldset {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+  min-width: 0;
   margin: 0;
-  padding: 12px 14px;
+  padding: 12px 16px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
+  background: var(--bg);
 }
 .automation-editor legend,
 .workflow-settings legend {
-  padding: 0 4px;
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--text-xs-plus);
   font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.automation-editor legend + *,
+.workflow-settings legend + * {
+  clear: both;
 }
 .automation-row {
   display: flex;
@@ -35164,13 +35188,41 @@ tr:hover .row-open-mark,
   display: grid;
   gap: 8px;
 }
-/* A label is a column elsewhere (label { … }); here text and field share a line. */
-.automation-create label.automation-row {
-  flex-direction: row;
+/* A label is a column elsewhere (label { … }); here text and field share a
+   line, the texts in a column of one width (the hint below the field). */
+.automation-create label.automation-row,
+.automation-create .automation-text {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 12px;
   margin-bottom: 0;
 }
-.automation-create label.automation-row > span:not(.fp-select) {
-  flex: 0 1 160px;
+/* The text centred on the field's first line (a picker may open below). */
+.automation-create label.automation-row > span:not(.fp-select),
+.automation-create .automation-text > span {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  font-weight: 500;
+}
+.automation-create label.automation-row > small,
+.automation-task label.automation-row > small {
+  grid-column: 2;
+}
+@media (max-width: 600px) {
+  .automation-create label.automation-row,
+  .automation-create .automation-text {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .automation-create label.automation-row > small,
+  .automation-task label.automation-row > small {
+    grid-column: 1;
+  }
+  .automation-create label.automation-row > span:not(.fp-select),
+  .automation-create .automation-text > span {
+    min-height: 0;
+  }
 }
 .automation-create input[type="number"] {
   max-width: 110px;
@@ -35264,21 +35316,21 @@ tr:hover .row-open-mark,
 
 /* "Aufgabe erstellen" (#380): label and field on one line, the field
    takes the rest; the hint below the number. */
-.automation-task label.automation-row > small {
-  flex-basis: 100%;
-}
 .automation-task > p.error {
   margin: 0;
 }
 /* A rule's text with the placeholder picker (#413, components/rule-text-
    input.tsx): like the labels above, the {} button beside the field, the
    picker below it. */
-.automation-create .automation-text > span {
-  flex: 0 1 160px;
-  font-weight: 500;
-}
 .automation-text-field {
   position: relative;
+}
+/* In a rule the picker opens in the flow, below its field: laid over the
+   rows below it covered their labels, and the dialog's edge cut it off. */
+.automation-text-field > .wf-picker {
+  position: static;
+  margin-top: 6px;
+  box-shadow: none;
 }
 .automation-text-row {
   display: flex;
@@ -45721,21 +45773,6 @@ a.favorite-nav.selected {
   text-decoration: underline;
 }
 /* "Standardwert" in a property's settings (#411, components/field-default-editor.tsx). */
-.field-default {
-  display: grid;
-  gap: 8px;
-  margin: 4px 0 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-.field-default legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px;
-  font-weight: 600;
-}
 .field-default-options {
   display: flex;
   flex-wrap: wrap;
@@ -45777,21 +45814,6 @@ a.favorite-nav.selected {
 }
 [data-theme="dark"] {
   --required-missing: #ff9a6e;
-}
-.field-required {
-  display: grid;
-  gap: 8px;
-  margin: 4px 0 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-.field-required legend {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 4px;
-  font-weight: 600;
 }
 .field-required-notice {
   display: flex;

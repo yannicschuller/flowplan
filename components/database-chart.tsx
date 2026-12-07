@@ -2,7 +2,8 @@
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { Select } from "./select";
-import { useEffect, useMemo, useState } from "react";
+import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
+import { useEffect, useId, useMemo, useState } from "react";
 import Papa from "papaparse";
 import { DownloadSimple, SlidersHorizontal } from "@phosphor-icons/react";
 import {
@@ -666,6 +667,7 @@ function ChartSettings({
   };
   const invalid = chartConfigError(draft, fields);
   const flow = draft.kind === "flow";
+  const id = useId();
   return (
     <form
       onSubmit={async (e) => {
@@ -685,380 +687,356 @@ function ChartSettings({
         }
       }}
     >
-      <fieldset className="schema-settings" disabled={busy || !editable}>
-        <label>
-          {t("Diagrammtyp", "Chart type")}
-          <Select
-            value={draft.kind}
-            onChange={(e) =>
-              patch({ kind: e.target.value as ChartConfig["kind"] })
-            }
-          >
-            {Object.entries(chartKinds).map(([value, title]) => (
-              <option key={value} value={value}>
-                {t(title)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label>
-          {flow ? t("Quelle", "Source") : t("Gruppierung", "Grouping")}
-          <Select
-            value={draft.xField || ""}
-            onChange={(e) => patch({ xField: e.target.value || undefined })}
-          >
-            <option value="">{flow ? t("Eigenschaft wählen", "Choose property") : t("Alle Einträge", "All records")}</option>
-            {fields.filter(chartGroupField).map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {flow && (
-          <label>
-            {t("Ziel", "Target")}
+      <fieldset className="schema-settings sd-fieldset chart-settings" disabled={busy || !editable}>
+        <SettingsGroup title={t("Daten", "Data")}>
+          <SettingsRow label={t("Diagrammtyp", "Chart type")} htmlFor={`${id}-kind`}>
             <Select
-              value={draft.targetField || ""}
-              onChange={(e) => patch({ targetField: e.target.value || undefined })}
-            >
-              <option value="">{t("Eigenschaft wählen", "Choose property")}</option>
-              {fields
-                .filter((f) => chartGroupField(f) && f.id !== draft.xField)
-                .map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-            </Select>
-          </label>
-        )}
-        {chartDateField(fields.find((f) => f.id === draft.xField)) && (
-          <label>
-            {t("Datumsintervall", "Date interval")}
-            <Select
-              value={draft.dateBucket}
+              id={`${id}-kind`}
+              value={draft.kind}
               onChange={(e) =>
-                patch({
-                  dateBucket: e.target.value as ChartConfig["dateBucket"],
-                })
+                patch({ kind: e.target.value as ChartConfig["kind"] })
               }
             >
-              <option value="day">{t("Tag", "Day")}</option>
-              <option value="week">{t("Woche (Montag–Sonntag)", "Week (Monday–Sunday)")}</option>
-              <option value="month">{t("Monat", "Month")}</option>
-              <option value="year">{t("Jahr", "Year")}</option>
-            </Select>
-          </label>
-        )}
-        <label>
-          {t("Berechnung", "Calculation")}
-          <Select
-            value={draft.aggregate}
-            onChange={(e) =>
-              patch({
-                aggregate: e.target.value as ChartConfig["aggregate"],
-                yField: draft.yField || fields.find(chartNumberField)?.id,
-              })
-            }
-          >
-            {Object.entries(chartAggregates)
-              .filter(([value]) => !flow || value === "count" || value === "sum")
-              .map(([value, title]) => (
+              {Object.entries(chartKinds).map(([value, title]) => (
                 <option key={value} value={value}>
                   {t(title)}
                 </option>
               ))}
-          </Select>
-        </label>
-        {draft.aggregate !== "count" && (
-          <label>
-            {t("Messwert", "Measure")}
+            </Select>
+          </SettingsRow>
+          <SettingsRow label={flow ? t("Quelle", "Source") : t("Gruppierung", "Grouping")} htmlFor={`${id}-x`}>
             <Select
-              value={draft.yField || ""}
-              onChange={(e) => patch({ yField: e.target.value || undefined })}
+              id={`${id}-x`}
+              value={draft.xField || ""}
+              onChange={(e) => patch({ xField: e.target.value || undefined })}
             >
-              <option value="">{t("Eigenschaft wählen", "Choose property")}</option>
-              {fields.filter(chartNumberField).map((f) => (
+              <option value="">{flow ? t("Eigenschaft wählen", "Choose property") : t("Alle Einträge", "All records")}</option>
+              {fields.filter(chartGroupField).map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.name}
                 </option>
               ))}
             </Select>
-          </label>
-        )}
-        {flow && (
-          <label>
-            {t("Einheit (optional)", "Unit (optional)")}
-            <input
-              aria-label={t("Einheit", "Unit")}
-              maxLength={16}
-              placeholder={t("z. B. €", "e.g. €")}
-              value={draft.unit || ""}
-              onChange={(e) => patch({ unit: e.target.value || undefined })}
-            />
-          </label>
-        )}
-        {!flow && (
-        <label>
-          {t("Datenreihen", "Series")}
-          <Select
-            aria-label={t("Datenreihen", "Series")}
-            disabled={!!draft.measures?.length}
-            value={draft.seriesField || ""}
-            onChange={(e) =>
-              patch({ seriesField: e.target.value || undefined })
-            }
-          >
-            <option value="">{t("Keine (eine Reihe)", "None (one series)")}</option>
-            {fields
-              .filter((f) => chartGroupField(f) && f.id !== draft.xField)
-              .map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-          </Select>
-        </label>
-        )}
-        {!flow && !draft.seriesField && draft.kind !== "donut" && (
-          <fieldset className="chart-measures">
-            <legend>{t("Weitere Werte", "More values")}</legend>
-            {(draft.measures || []).map((m, i) => (
-              <div key={i} className="chart-measure">
-                <Select
-                  aria-label={t(`Weiterer Wert ${i + 1}: Berechnung`, `Extra value ${i + 1}: calculation`)}
-                  value={m.aggregate}
-                  onChange={(e) =>
-                    patch({
-                      measures: (draft.measures || []).map((x, j) =>
-                        j === i ? { ...x, aggregate: e.target.value as typeof m.aggregate } : x,
-                      ),
-                    })
-                  }
-                >
-                  {(["sum", "average", "min", "max"] as const).map((a) => (
-                    <option key={a} value={a}>
-                      {t(chartAggregates[a])}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  aria-label={t(`Weiterer Wert ${i + 1}: Eigenschaft`, `Extra value ${i + 1}: property`)}
-                  value={m.field}
-                  onChange={(e) =>
-                    patch({
-                      measures: (draft.measures || []).map((x, j) =>
-                        j === i ? { ...x, field: e.target.value } : x,
-                      ),
-                    })
-                  }
-                >
-                  {fields.filter(chartNumberField).map((f) => (
+          </SettingsRow>
+          {flow && (
+            <SettingsRow label={t("Ziel", "Target")} htmlFor={`${id}-target`}>
+              <Select
+                id={`${id}-target`}
+                value={draft.targetField || ""}
+                onChange={(e) => patch({ targetField: e.target.value || undefined })}
+              >
+                <option value="">{t("Eigenschaft wählen", "Choose property")}</option>
+                {fields
+                  .filter((f) => chartGroupField(f) && f.id !== draft.xField)
+                  .map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.name}
                     </option>
                   ))}
-                </Select>
+              </Select>
+            </SettingsRow>
+          )}
+          {chartDateField(fields.find((f) => f.id === draft.xField)) && (
+            <SettingsRow label={t("Datumsintervall", "Date interval")} htmlFor={`${id}-bucket`}>
+              <Select
+                id={`${id}-bucket`}
+                value={draft.dateBucket}
+                onChange={(e) =>
+                  patch({
+                    dateBucket: e.target.value as ChartConfig["dateBucket"],
+                  })
+                }
+              >
+                <option value="day">{t("Tag", "Day")}</option>
+                <option value="week">{t("Woche (Montag–Sonntag)", "Week (Monday–Sunday)")}</option>
+                <option value="month">{t("Monat", "Month")}</option>
+                <option value="year">{t("Jahr", "Year")}</option>
+              </Select>
+            </SettingsRow>
+          )}
+          <SettingsRow label={t("Berechnung", "Calculation")} htmlFor={`${id}-aggregate`}>
+            <Select
+              id={`${id}-aggregate`}
+              value={draft.aggregate}
+              onChange={(e) =>
+                patch({
+                  aggregate: e.target.value as ChartConfig["aggregate"],
+                  yField: draft.yField || fields.find(chartNumberField)?.id,
+                })
+              }
+            >
+              {Object.entries(chartAggregates)
+                .filter(([value]) => !flow || value === "count" || value === "sum")
+                .map(([value, title]) => (
+                  <option key={value} value={value}>
+                    {t(title)}
+                  </option>
+                ))}
+            </Select>
+          </SettingsRow>
+          {draft.aggregate !== "count" && (
+            <SettingsRow label={t("Messwert", "Measure")} htmlFor={`${id}-measure`}>
+              <Select
+                id={`${id}-measure`}
+                value={draft.yField || ""}
+                onChange={(e) => patch({ yField: e.target.value || undefined })}
+              >
+                <option value="">{t("Eigenschaft wählen", "Choose property")}</option>
+                {fields.filter(chartNumberField).map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </Select>
+            </SettingsRow>
+          )}
+          {flow && (
+            <SettingsRow label={t("Einheit (optional)", "Unit (optional)")}>
+              <input
+                className="chart-settings-short"
+                aria-label={t("Einheit", "Unit")}
+                maxLength={16}
+                placeholder={t("z. B. €", "e.g. €")}
+                value={draft.unit || ""}
+                onChange={(e) => patch({ unit: e.target.value || undefined })}
+              />
+            </SettingsRow>
+          )}
+          {!flow && (
+            <SettingsRow label={t("Datenreihen", "Series")}>
+              <Select
+                aria-label={t("Datenreihen", "Series")}
+                disabled={!!draft.measures?.length}
+                value={draft.seriesField || ""}
+                onChange={(e) =>
+                  patch({ seriesField: e.target.value || undefined })
+                }
+              >
+                <option value="">{t("Keine (eine Reihe)", "None (one series)")}</option>
+                {fields
+                  .filter((f) => chartGroupField(f) && f.id !== draft.xField)
+                  .map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+              </Select>
+            </SettingsRow>
+          )}
+          {!flow && !draft.seriesField && draft.kind !== "donut" && (
+            <SettingsRow
+              label={t("Weitere Werte", "More values")}
+              hint={!fields.some(chartNumberField) ? t("Braucht eine Zahl-, Formel- oder Rollup-Eigenschaft.", "Needs a number, formula or rollup property.") : undefined}
+              wide={!!draft.measures?.length}
+            >
+              {(draft.measures?.length || 0) > 0 && (
+                <div className="chart-measures">
+                  {(draft.measures || []).map((m, i) => (
+                    <div key={i} className="chart-measure">
+                      <Select
+                        aria-label={t(`Weiterer Wert ${i + 1}: Berechnung`, `Extra value ${i + 1}: calculation`)}
+                        value={m.aggregate}
+                        onChange={(e) =>
+                          patch({
+                            measures: (draft.measures || []).map((x, j) =>
+                              j === i ? { ...x, aggregate: e.target.value as typeof m.aggregate } : x,
+                            ),
+                          })
+                        }
+                      >
+                        {(["sum", "average", "min", "max"] as const).map((a) => (
+                          <option key={a} value={a}>
+                            {t(chartAggregates[a])}
+                          </option>
+                        ))}
+                      </Select>
+                      <Select
+                        aria-label={t(`Weiterer Wert ${i + 1}: Eigenschaft`, `Extra value ${i + 1}: property`)}
+                        value={m.field}
+                        onChange={(e) =>
+                          patch({
+                            measures: (draft.measures || []).map((x, j) =>
+                              j === i ? { ...x, field: e.target.value } : x,
+                            ),
+                          })
+                        }
+                      >
+                        {fields.filter(chartNumberField).map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </Select>
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={t(`Weiteren Wert ${i + 1} entfernen`, `Remove extra value ${i + 1}`)}
+                        onClick={() => {
+                          const next = (draft.measures || []).filter((_, j) => j !== i);
+                          patch({ measures: next.length ? next : undefined });
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {(draft.measures?.length || 0) < 4 && fields.some(chartNumberField) && (
                 <button
                   type="button"
-                  className="icon-button"
-                  aria-label={t(`Weiteren Wert ${i + 1} entfernen`, `Remove extra value ${i + 1}`)}
-                  onClick={() => {
-                    const next = (draft.measures || []).filter((_, j) => j !== i);
-                    patch({ measures: next.length ? next : undefined });
-                  }}
+                  className="button compact chart-measure-add"
+                  onClick={() =>
+                    patch({
+                      measures: [
+                        ...(draft.measures || []),
+                        { aggregate: "sum", field: fields.find(chartNumberField)!.id },
+                      ],
+                    })
+                  }
                 >
-                  ×
+                  {t("+ Wert hinzufügen", "+ Add value")}
                 </button>
-              </div>
-            ))}
-            {(draft.measures?.length || 0) < 4 && fields.some(chartNumberField) && (
-              <button
-                type="button"
-                className="text-button"
-                onClick={() =>
-                  patch({
-                    measures: [
-                      ...(draft.measures || []),
-                      { aggregate: "sum", field: fields.find(chartNumberField)!.id },
-                    ],
-                  })
-                }
-              >
-                {t("+ Wert hinzufügen", "+ Add value")}
-              </button>
-            )}
-            {!fields.some(chartNumberField) && (
-              <small className="muted">{t("Braucht eine Zahl-, Formel- oder Rollup-Eigenschaft.", "Needs a number, formula or rollup property.")}</small>
-            )}
-          </fieldset>
-        )}
-        {!flow && draft.seriesField &&
-          draft.kind !== "line" &&
-          draft.kind !== "donut" && (
-            <label>
-              {t("Darstellung der Reihen", "Series layout")}
-              <Select
-                aria-label={t("Darstellung der Reihen", "Series layout")}
-                value={
-                  canStack(draft) ? draft.seriesMode || "grouped" : "grouped"
-                }
-                disabled={!canStack(draft)}
-                onChange={(e) =>
-                  patch({
-                    seriesMode: e.target.value as ChartConfig["seriesMode"],
-                  })
-                }
-              >
-                <option value="grouped">{t("Nebeneinander", "Side by side")}</option>
-                <option value="stacked">{t("Gestapelt", "Stacked")}</option>
-              </Select>
-            </label>
-          )}
-        {!flow && (draft.seriesField || !!draft.measures?.length) && (
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={draft.showLegend !== false}
-              onChange={(e) => patch({ showLegend: e.target.checked })}
-            />
-            {t("Legende anzeigen", "Show legend")}
-          </label>
-        )}
-        <label>
-          {t("Farben", "Colours")}
-          <Select
-            aria-label={t("Farbpalette", "Colour palette")}
-            value={draft.palette || "default"}
-            onChange={(e) =>
-              patch({ palette: e.target.value as ChartConfig["palette"] })
-            }
-          >
-            {Object.entries(chartPaletteNames).map(([key, label]) => (
-              <option key={key} value={key}>
-                {t(label)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {!flow && (
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={draft.showGrid !== false}
-            onChange={(e) => patch({ showGrid: e.target.checked })}
-          />
-          {t("Gitterlinien anzeigen", "Show grid lines")}
-        </label>
-        )}
-        {!flow && draft.kind !== "donut" && (
-          <>
-            <label>
-              {t("Beschriftung Gruppenachse", "Group axis label")}
-              <input
-                aria-label={t("Beschriftung Gruppenachse", "Group axis label")}
-                maxLength={80}
-                value={draft.groupAxisLabel || ""}
-                onChange={(e) =>
-                  patch({ groupAxisLabel: e.target.value || undefined })
-                }
-              />
-            </label>
-            <label>
-              {t("Beschriftung Werteachse", "Value axis label")}
-              <input
-                aria-label={t("Beschriftung Werteachse", "Value axis label")}
-                maxLength={80}
-                value={draft.valueAxisLabel || ""}
-                onChange={(e) =>
-                  patch({ valueAxisLabel: e.target.value || undefined })
-                }
-              />
-            </label>
-            <div className="chart-range">
-              <label>
-                {t("Werteachse von", "Value axis from")}
-                <input
-                  aria-label={t("Werteachse von", "Value axis from")}
-                  type="number"
-                  step="any"
-                  placeholder={t("Automatisch", "Automatic")}
-                  value={draft.valueMin ?? ""}
-                  onChange={(e) =>
-                    patch({
-                      valueMin:
-                        e.target.value === ""
-                          ? undefined
-                          : Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                bis
-                <input
-                  aria-label={t("Werteachse bis", "Value axis to")}
-                  type="number"
-                  step="any"
-                  placeholder={t("Automatisch", "Automatic")}
-                  value={draft.valueMax ?? ""}
-                  onChange={(e) =>
-                    patch({
-                      valueMax:
-                        e.target.value === ""
-                          ? undefined
-                          : Number(e.target.value),
-                    })
-                  }
-                />
-              </label>
-            </div>
-            {draft.valueMin !== undefined &&
-              draft.valueMax !== undefined &&
-              draft.valueMax <= draft.valueMin && (
-                <p className="field-error" role="alert">
-                  {t("Der Endwert muss größer als der Anfangswert sein; bis dahin wird automatisch skaliert.", "The end value must be greater than the start value; until then the scale is automatic.")}
-                </p>
               )}
-          </>
-        )}
-        {!flow && (
-        <label>
-          {t("Gruppen sortieren", "Sort groups")}
-          <Select
-            value={draft.order}
-            onChange={(e) =>
-              patch({ order: e.target.value as ChartConfig["order"] })
+            </SettingsRow>
+          )}
+          {!flow && draft.seriesField &&
+            draft.kind !== "line" &&
+            draft.kind !== "donut" && (
+              <SettingsRow label={t("Darstellung der Reihen", "Series layout")}>
+                <Select
+                  aria-label={t("Darstellung der Reihen", "Series layout")}
+                  value={
+                    canStack(draft) ? draft.seriesMode || "grouped" : "grouped"
+                  }
+                  disabled={!canStack(draft)}
+                  onChange={(e) =>
+                    patch({
+                      seriesMode: e.target.value as ChartConfig["seriesMode"],
+                    })
+                  }
+                >
+                  <option value="grouped">{t("Nebeneinander", "Side by side")}</option>
+                  <option value="stacked">{t("Gestapelt", "Stacked")}</option>
+                </Select>
+              </SettingsRow>
+            )}
+          <SettingsToggle
+            label={
+              flow
+                ? t("Einträge ohne Quelle oder Ziel als „Ohne Wert“ anzeigen", "Show records without source or target as “No value”")
+                : t("Einträge ohne Gruppierungswert anzeigen", "Show records without a grouping value")
             }
-          >
-            <option value="label_asc">{t("Bezeichnung aufsteigend", "Label ascending")}</option>
-            <option value="label_desc">{t("Bezeichnung absteigend", "Label descending")}</option>
-            <option value="value_asc">{t("Wert aufsteigend", "Value ascending")}</option>
-            <option value="value_desc">{t("Wert absteigend", "Value descending")}</option>
-          </Select>
-        </label>
-        )}
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
             checked={draft.includeEmpty}
-            onChange={(e) => patch({ includeEmpty: e.target.checked })}
+            onChange={(on) => patch({ includeEmpty: on })}
           />
-          {flow
-            ? t("Einträge ohne Quelle oder Ziel als „Ohne Wert“ anzeigen", "Show records without source or target as “No value”")
-            : t("Einträge ohne Gruppierungswert anzeigen", "Show records without a grouping value")}
-        </label>
-        {!flow && (
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={draft.showValues}
-            onChange={(e) => patch({ showValues: e.target.checked })}
-          />
-          {t("Werte im Diagramm anzeigen", "Show values in the chart")}
-        </label>
-        )}
+        </SettingsGroup>
+        <SettingsGroup title={t("Darstellung", "Appearance")}>
+          <SettingsRow label={t("Farben", "Colours")}>
+            <Select
+              aria-label={t("Farbpalette", "Colour palette")}
+              value={draft.palette || "default"}
+              onChange={(e) =>
+                patch({ palette: e.target.value as ChartConfig["palette"] })
+              }
+            >
+              {Object.entries(chartPaletteNames).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {t(label)}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+          {!flow && (draft.seriesField || !!draft.measures?.length) && (
+            <SettingsToggle label={t("Legende anzeigen", "Show legend")} checked={draft.showLegend !== false} onChange={(on) => patch({ showLegend: on })} />
+          )}
+          {!flow && <SettingsToggle label={t("Gitterlinien anzeigen", "Show grid lines")} checked={draft.showGrid !== false} onChange={(on) => patch({ showGrid: on })} />}
+          {!flow && <SettingsToggle label={t("Werte im Diagramm anzeigen", "Show values in the chart")} checked={draft.showValues} onChange={(on) => patch({ showValues: on })} />}
+          {!flow && (
+            <SettingsRow label={t("Gruppen sortieren", "Sort groups")} htmlFor={`${id}-order`}>
+              <Select
+                id={`${id}-order`}
+                value={draft.order}
+                onChange={(e) =>
+                  patch({ order: e.target.value as ChartConfig["order"] })
+                }
+              >
+                <option value="label_asc">{t("Bezeichnung aufsteigend", "Label ascending")}</option>
+                <option value="label_desc">{t("Bezeichnung absteigend", "Label descending")}</option>
+                <option value="value_asc">{t("Wert aufsteigend", "Value ascending")}</option>
+                <option value="value_desc">{t("Wert absteigend", "Value descending")}</option>
+              </Select>
+            </SettingsRow>
+          )}
+          {!flow && draft.kind !== "donut" && (
+            <>
+              <SettingsRow label={t("Beschriftung Gruppenachse", "Group axis label")}>
+                <input
+                  aria-label={t("Beschriftung Gruppenachse", "Group axis label")}
+                  maxLength={80}
+                  value={draft.groupAxisLabel || ""}
+                  onChange={(e) =>
+                    patch({ groupAxisLabel: e.target.value || undefined })
+                  }
+                />
+              </SettingsRow>
+              <SettingsRow label={t("Beschriftung Werteachse", "Value axis label")}>
+                <input
+                  aria-label={t("Beschriftung Werteachse", "Value axis label")}
+                  maxLength={80}
+                  value={draft.valueAxisLabel || ""}
+                  onChange={(e) =>
+                    patch({ valueAxisLabel: e.target.value || undefined })
+                  }
+                />
+              </SettingsRow>
+              <SettingsRow label={t("Werteachse", "Value axis")} hint={t("Leer: automatisch", "Empty: automatic")}>
+                <div className="chart-range">
+                  <input
+                    aria-label={t("Werteachse von", "Value axis from")}
+                    type="number"
+                    step="any"
+                    placeholder={t("von", "from")}
+                    value={draft.valueMin ?? ""}
+                    onChange={(e) =>
+                      patch({
+                        valueMin:
+                          e.target.value === ""
+                            ? undefined
+                            : Number(e.target.value),
+                      })
+                    }
+                  />
+                  <span aria-hidden="true">–</span>
+                  <input
+                    aria-label={t("Werteachse bis", "Value axis to")}
+                    type="number"
+                    step="any"
+                    placeholder={t("bis", "to")}
+                    value={draft.valueMax ?? ""}
+                    onChange={(e) =>
+                      patch({
+                        valueMax:
+                          e.target.value === ""
+                            ? undefined
+                            : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+              </SettingsRow>
+              {draft.valueMin !== undefined &&
+                draft.valueMax !== undefined &&
+                draft.valueMax <= draft.valueMin && (
+                  <SettingsBlock>
+                    <p className="field-error" role="alert">
+                      {t("Der Endwert muss größer als der Anfangswert sein; bis dahin wird automatisch skaliert.", "The end value must be greater than the start value; until then the scale is automatic.")}
+                    </p>
+                  </SettingsBlock>
+                )}
+            </>
+          )}
+        </SettingsGroup>
       </fieldset>
       {invalid && <p role="alert">{t(invalid)}</p>}
       {stale && (
@@ -1081,7 +1059,7 @@ function ChartSettings({
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <div className="modal-actions">
+      <DialogFooter>
         <button type="button" className="button" onClick={onClose}>
           {t("Abbrechen", "Cancel")}
         </button>
@@ -1093,7 +1071,7 @@ function ChartSettings({
             {t("Anwenden", "Apply")}
           </button>
         )}
-      </div>
+      </DialogFooter>
     </form>
   );
 }
@@ -1381,6 +1359,7 @@ export default function DatabaseChart({
           open
           title={t("Diagramm konfigurieren", "Configure chart")}
           onClose={() => setSettings(false)}
+          sheet
         >
           <ChartSettings
             initial={config}
@@ -1392,7 +1371,7 @@ export default function DatabaseChart({
           />
         </Modal>
       )}
-      <Modal
+      <Modal sheet
         open={selected !== null}
         title={selectedPoint ? t(`Einträge · ${selectedPoint.label}`, `Records · ${selectedPoint.label}`) : t("Einträge", "Records")}
         onClose={() => setSelected(null)}

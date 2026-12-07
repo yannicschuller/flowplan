@@ -3,13 +3,13 @@
 // fixed value for text, number, select, multi-select, checkbox and date
 // properties, "Heute"/"Jetzt" for dates and "Ersteller" for people. New
 // records without a value of their own get it; existing ones stay.
-import { Sparkle } from "@phosphor-icons/react";
 import { cleanDefault, defaultKinds, type FieldDefault } from "@/lib/field-defaults";
 import type { Field } from "@/lib/types";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import DateInput from "./date-input";
 import type { ReactNode } from "react";
+import { SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
 
 type Choice = "none" | "value" | "now" | "creator";
 
@@ -25,22 +25,28 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
   const set = (next: FieldDefault | undefined) => onChange(next);
   const nowLabel = draft.noTime ? t("Heute", "Today") : t("Jetzt", "Now");
   const options = draft.options || [];
+  const hint =
+    draft.type === "date" && choice === "now"
+      ? draft.noTime
+        ? t("Neue Einträge bekommen das Datum des Tages, an dem sie angelegt werden.", "New records get the date of the day they are created.")
+        : t("Neue Einträge bekommen den Zeitpunkt, zu dem sie angelegt werden.", "New records get the moment they are created.")
+      : t(
+          "Neue Einträge ohne eigenen Wert bekommen ihn – auch aus Formularen, Automationen, Workflows und der API. Vorhandene Einträge ändern sich nicht.",
+          "New records without a value of their own get it – also from forms, automations, workflows and the API. Existing records do not change.",
+        );
+  // People and checkboxes: a switch row of its own.
+  if (draft.type === "person" || draft.type === "checkbox")
+    return (
+      <SettingsGroup className="field-default" title={t("Standardwert", "Default value")}>
+        {draft.type === "person" ? (
+          <SettingsToggle label={t("Ersteller – wer den Eintrag anlegt", "Creator – whoever creates the record")} hint={hint} checked={choice === "creator"} disabled={disabled} onChange={(on) => set(on ? { kind: "creator" } : undefined)} />
+        ) : (
+          <SettingsToggle label={t("Neue Einträge sind angehakt", "New records are checked")} hint={hint} checked={value === true} disabled={disabled} onChange={(on) => set(on ? { kind: "value", value: true } : undefined)} />
+        )}
+      </SettingsGroup>
+    );
   let control: ReactNode = null;
-  if (draft.type === "person")
-    control = (
-      <label className="checkbox-label">
-        <input type="checkbox" checked={choice === "creator"} disabled={disabled} onChange={(e) => set(e.target.checked ? { kind: "creator" } : undefined)} />
-        {t("Ersteller – wer den Eintrag anlegt", "Creator – whoever creates the record")}
-      </label>
-    );
-  else if (draft.type === "checkbox")
-    control = (
-      <label className="checkbox-label">
-        <input type="checkbox" checked={value === true} disabled={disabled} onChange={(e) => set(e.target.checked ? { kind: "value", value: true } : undefined)} />
-        {t("Neue Einträge sind angehakt", "New records are checked")}
-      </label>
-    );
-  else if (draft.type === "select")
+  if (draft.type === "select")
     control = (
       <Select aria-label={t("Standardwert", "Default value")} value={typeof value === "string" && options.includes(value) ? value : ""} disabled={disabled} onChange={(e) => set(e.target.value ? { kind: "value", value: e.target.value } : undefined)}>
         <option value="">{t("Kein Standardwert", "No default value")}</option>
@@ -126,22 +132,13 @@ export function FieldDefaultEditor({ draft, disabled, onChange }: { draft: Field
         )}
       </>
     );
+  // A list of options and a text take the row's width.
+  const wide = draft.type === "multiselect" || draft.type === "text";
   return (
-    <fieldset className="field-default">
-      <legend>
-        <Sparkle size={14} aria-hidden /> {t("Standardwert", "Default value")}
-      </legend>
-      {control}
-      <small className="muted">
-        {draft.type === "date" && choice === "now"
-          ? draft.noTime
-            ? t("Neue Einträge bekommen das Datum des Tages, an dem sie angelegt werden.", "New records get the date of the day they are created.")
-            : t("Neue Einträge bekommen den Zeitpunkt, zu dem sie angelegt werden.", "New records get the moment they are created.")
-          : t(
-              "Neue Einträge ohne eigenen Wert bekommen ihn – auch aus Formularen, Automationen, Workflows und der API. Vorhandene Einträge ändern sich nicht.",
-              "New records without a value of their own get it – also from forms, automations, workflows and the API. Existing records do not change.",
-            )}
-      </small>
-    </fieldset>
+    <SettingsGroup className="field-default" title={t("Standardwert", "Default value")}>
+      <SettingsRow label={t("Wert für neue Einträge", "Value for new records")} hint={hint} wide={wide}>
+        {control}
+      </SettingsRow>
+    </SettingsGroup>
   );
 }

@@ -1,11 +1,12 @@
 "use client";
 // "Pflichtfeld" in a property's settings (#443, lib/field-required.ts) and
 // the mark of a required property that has no value yet.
-import { Asterisk, WarningCircle } from "@phosphor-icons/react";
+import { WarningCircle } from "@phosphor-icons/react";
 import { canBeRequired, missingCount } from "@/lib/field-required";
 import { cleanDefault } from "@/lib/field-defaults";
 import type { Field, Row } from "@/lib/types";
 import { useT } from "./i18n";
+import { SettingsBlock, SettingsGroup, SettingsToggle } from "./settings-dialog";
 
 export function FieldRequiredEditor({
   draft,
@@ -25,30 +26,35 @@ export function FieldRequiredEditor({
   const empty = on ? missingCount(draft, rows) : 0;
   const hasDefault = !!cleanDefault(draft);
   return (
-    <fieldset className="field-required">
-      <legend>
-        <Asterisk size={14} aria-hidden /> {t("Pflichtfeld", "Required")}
-      </legend>
-      <label className="checkbox-label">
-        <input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
-        {t("Darf nicht leer sein", "Cannot be empty")}
-      </label>
-      <small className="muted">
-        {hasDefault
-          ? t("Neue Einträge bekommen den Standardwert; leeren lässt sich der Wert nicht.", "New records get the default value; the value cannot be cleared.")
-          : draft.type === "select"
-            ? t("Neue Einträge ohne eigenen Wert bekommen die erste Option; leeren lässt sich der Wert nicht.", "New records without a value of their own get the first option; the value cannot be cleared.")
-            : t("Neue Einträge ohne Wert werden als fehlend markiert; leeren lässt sich der Wert nicht.", "New records without a value are marked as missing; the value cannot be cleared.")}
-      </small>
+    <SettingsGroup
+      className="field-required"
+      title={t("Pflichtfeld", "Required")}
+    >
+      <SettingsToggle
+        role="switch"
+        label={t("Darf nicht leer sein", "Cannot be empty")}
+        hint={
+          hasDefault
+            ? t("Neue Einträge bekommen den Standardwert; leeren lässt sich der Wert nicht.", "New records get the default value; the value cannot be cleared.")
+            : draft.type === "select"
+              ? t("Neue Einträge ohne eigenen Wert bekommen die erste Option; leeren lässt sich der Wert nicht.", "New records without a value of their own get the first option; the value cannot be cleared.")
+              : t("Neue Einträge ohne Wert werden als fehlend markiert; leeren lässt sich der Wert nicht.", "New records without a value are marked as missing; the value cannot be cleared.")
+        }
+        checked={on}
+        disabled={disabled}
+        onChange={onChange}
+      />
       {empty > 0 && (
-        <p className="field-required-notice" role="status">
-          <WarningCircle size={14} weight="fill" aria-hidden />
-          {empty === 1
-            ? t("1 Eintrag hat noch keinen Wert.", "1 record has no value yet.")
-            : t(`${empty} Einträge haben noch keinen Wert.`, `${empty} records have no value yet.`)}
-        </p>
+        <SettingsBlock>
+          <p className="field-required-notice" role="status">
+            <WarningCircle size={14} weight="fill" aria-hidden />
+            {empty === 1
+              ? t("1 Eintrag hat noch keinen Wert.", "1 record has no value yet.")
+              : t(`${empty} Einträge haben noch keinen Wert.`, `${empty} records have no value yet.`)}
+          </p>
+        </SettingsBlock>
       )}
-    </fieldset>
+    </SettingsGroup>
   );
 }
 
