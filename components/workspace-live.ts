@@ -25,7 +25,9 @@
 export type LivePart = "tree" | "notifications" | "profile" | "pages" | "chat" | "maintenance" | "calls";
 // "ring" (#952): someone asks this person to join a call.
 export type LiveRing = { type: "ring"; call: string; context: string; by: string; at: number };
-export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] } | LiveRing;
+// "ring-stop": the person joined that call on one of their devices.
+export type LiveRingStop = { type: "ring-stop"; call: string };
+export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] } | LiveRing | LiveRingStop;
 export type LiveHandlers = { message: (event: LiveEvent) => void; state: (live: boolean) => void };
 const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "chat", "maintenance", "calls"] satisfies LivePart[];
 
@@ -124,6 +126,7 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
         });
       if (event.type === "ring" && typeof event.call === "string" && typeof event.context === "string" && typeof event.by === "string")
         handlers.message({ type: "ring", call: event.call, context: event.context, by: event.by, at: Number(event.at) || Date.now() });
+      if (event.type === "ring-stop" && typeof event.call === "string") handlers.message({ type: "ring-stop", call: event.call });
     };
     // Reconnecting (the browser does that itself) or given up (CLOSED: an
     // error answer such as 401) – either way no signals for now.

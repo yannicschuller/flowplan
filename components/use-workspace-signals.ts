@@ -26,7 +26,7 @@ export const CHAT_CHANGED_EVENT = "flowplan:chat-changed";
 // What a message asks this tab to fetch (null: nothing). Exported for tests.
 export function wantedFor(event: LiveEvent, openPageId: string | null): Wanted | null {
   if (event.type === "ready") return { boot: true, page: true };
-  if (event.type === "ring") return null;
+  if (event.type === "ring" || event.type === "ring-stop") return null;
   // "profile" (#945): the person's own settings changed in another tab or
   // app – the bootstrap carries them.
   const boot = event.parts.includes("tree") || event.parts.includes("notifications") || event.parts.includes("profile");
@@ -115,6 +115,11 @@ export function useWorkspaceSignals(
         // Calls (#952): the page's "Anruf läuft" asks again; a ring shows.
         if (event.type === "ring") {
           window.dispatchEvent(new CustomEvent("flowplan:call-ring", { detail: event }));
+          return;
+        }
+        // Answered on another device: the ring stops here.
+        if (event.type === "ring-stop") {
+          window.dispatchEvent(new CustomEvent("flowplan:call-ring-stop", { detail: event }));
           return;
         }
         if (event.type === "ready" || event.parts.includes("calls"))

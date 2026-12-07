@@ -33,10 +33,12 @@
 // - "calls" (#952): a call started, ended or someone joined or left – with
 //   the contexts ("page:<id>") of the calls, only those this person may
 //   read. The page's "Anruf läuft" asks /api/calls/state again.
-// And one message of its own, not a "changed" signal:
+// And two messages of their own, not "changed" signals:
 // - "ring" (#952): someone asks this person to join a call (direct messages
 //   and mentions of the chat, #951; lib/calls/store.ts ringCall): the call's
-//   id, its context and who rings – only to that person's tabs.
+//   id, its context and who rings – only to that person's tabs;
+// - "ring-stop": the person joined that call on one device – the ring stops
+//   on their other tabs and devices (only the call's id).
 // No titles, no content: the answers come from the usual requests with
 // their usual permission checks.
 //
@@ -62,7 +64,9 @@ export type LiveSignal = { type: "changed"; parts: LivePart[]; pages?: string[];
 // A call that rings for someone (#952).
 // quiet: the person does not want to be disturbed now (#951,
 // lib/chat-presence.ts) – the tab shows the ring without a sound.
-export type CallRing = { to: string; call: string; context: string; by: string; at: number; quiet?: boolean };
+// `stop`: the person answered on one device – the ring stops on the others
+// (delivered as "ring-stop" with the call's id only).
+export type CallRing = { to: string; call: string; context: string; by: string; at: number; quiet?: boolean; stop?: boolean };
 
 type Listener = { user: Identity; workspaceId: string; send: (event: string) => void };
 // What changed since the last delivery: workspaces whose tree changed ("*":
@@ -161,6 +165,11 @@ export function ringPeople(rings: CallRing[]) {
   if (!needed() || !rings.length) return;
   state.local.rings.push(...rings);
   ensureTimer();
+}
+// Someone joined a call (on one of their devices): a ring of it stops on
+// their other tabs and devices.
+export function ringStopped(userId: string, callId: string, at = Date.now()) {
+  ringPeople([{ to: userId, call: callId, context: "", by: "", at, stop: true }]);
 }
 // Who may hear of a call in a context of a kind other than a page (the
 // chat's channels, #951): registered by that feature. Without one, nobody.
@@ -295,7 +304,9 @@ async function deliver(changes: Changes) {
     for (const ring of changes.rings)
       if (ring.to === listener.user.id)
         try {
-          listener.send(`data: ${JSON.stringify({ type: "ring", call: ring.call, context: ring.context, by: ring.by, at: ring.at, ...(ring.quiet ? { quiet: true } : {}) })}\n\n`);
+          listener.send(
+            `data: ${JSON.stringify(ring.stop ? { type: "ring-stop", call: ring.call } : { type: "ring", call: ring.call, context: ring.context, by: ring.by, at: ring.at, ...(ring.quiet ? { quiet: true } : {}) })}\n\n`,
+          );
         } catch {
           state.listeners.delete(listener);
         }
