@@ -18,7 +18,7 @@
   "savePage": { "message": "Whole page" },
   "saveSelection": { "message": "Selection" },
   "saveBookmark": { "message": "Bookmark only" },
-  "highlightHint": { "message": "Highlights: select text, then right-click → “Highlight in Flowplan” (or Alt+Shift+H). They are added as quotes to the target, with the tags above. Right-click elsewhere on a page → “Save page to Flowplan” saves the whole page there." },
+  "highlightHint": { "message": "Highlights: select text, then right-click → “Highlight in Flowplan” (or Alt+Shift+H). They are added as quotes to the page already saved for this web page in the target (or a new one), with the tags above. Right-click elsewhere on a page → “Save page to Flowplan” saves the whole page there." },
   "newPageIn": { "message": "New page in $SPACE$", "placeholders": { "space": { "content": "$1" } } },
   "spacesGroup": { "message": "$WORKSPACE$ – spaces", "placeholders": { "workspace": { "content": "$1" } } },
   "pagesGroup": { "message": "$WORKSPACE$ – pages and databases", "placeholders": { "workspace": { "content": "$1" } } },

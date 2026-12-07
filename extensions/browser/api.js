@@ -47,11 +47,24 @@
     return data;
   }
 
+  // Runs in the tab at once: without injectImmediately the browser waits
+  // until the page is idle – a page still loading held back reading it and
+  // the message after saving (#990). Browsers that do not know the option
+  // run it as before.
+  async function inject(details) {
+    try {
+      return await ext.scripting.executeScript({ ...details, injectImmediately: true });
+    } catch (error) {
+      if (!/injectImmediately/i.test(String(error && error.message))) throw error;
+      return await ext.scripting.executeScript(details);
+    }
+  }
+
   // Reads the tab with extract.js (injected only now, thanks to activeTab).
   async function collect(tab, mode) {
     try {
-      await ext.scripting.executeScript({ target: { tabId: tab.id }, files: ["extract.js"] });
-      const [result] = await ext.scripting.executeScript({
+      await inject({ target: { tabId: tab.id }, files: ["extract.js"] });
+      const [result] = await inject({
         target: { tabId: tab.id },
         func: (m) => globalThis.FlowplanExtract.collect(m),
         args: [mode],
@@ -91,6 +104,7 @@
   // only now, through activeTab, as a self-contained function (no remote
   // code); a closed shadow root keeps the page's styles and scripts out,
   // the address of the instance included. Hides itself after a few seconds.
+  // kind "busy": "Saving …" right away, replaced by the result (#990).
   function pageToast(text, kind, linkText, link, closeText) {
     const TAG = "flowplan-clipper-toast";
     for (const old of document.querySelectorAll(TAG)) old.remove();
@@ -99,7 +113,7 @@
     const css = `:host{all:initial;position:fixed;z-index:2147483647;top:16px;right:16px;max-width:min(380px,calc(100vw - 32px))}
 .toast{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;border-left:4px solid #2f855a;background:#fff;color:#1f2328;
 font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.22)}
-.toast.error{border-left-color:#c53030}.text{flex:1;min-width:0}strong{display:block;font-weight:600}
+.toast.error{border-left-color:#c53030}.toast.busy{border-left-color:#646b73}.text{flex:1;min-width:0}strong{display:block;font-weight:600}
 a{color:#3b5bdb;text-decoration:underline;margin-top:4px;display:inline-block}
 button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;color:#646b73}button:focus-visible{outline:2px solid #3b5bdb}
 @media (prefers-color-scheme:dark){.toast{background:#1c1d20;color:#e8e9eb}a{color:#7b93f0}button{color:#a0a5ab}}`;
@@ -113,7 +127,7 @@ button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;col
       shadow.append(style);
     }
     const box = document.createElement("div");
-    box.className = kind === "error" ? "toast error" : "toast";
+    box.className = kind === "error" ? "toast error" : kind === "busy" ? "toast busy" : "toast";
     box.setAttribute("role", kind === "error" ? "alert" : "status");
     const body = document.createElement("div");
     body.className = "text";
@@ -138,7 +152,8 @@ button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;col
     box.append(body, close);
     shadow.append(box);
     (document.body || document.documentElement).append(host);
-    const wait = kind === "error" ? 9000 : 4500;
+    // "Saving …" stays until the result replaces it (at most a minute).
+    const wait = kind === "error" ? 9000 : kind === "busy" ? 60000 : 4500;
     let timer = setTimeout(() => host.remove(), wait);
     box.addEventListener("mouseenter", () => clearTimeout(timer));
     box.addEventListener("mouseleave", () => (timer = setTimeout(() => host.remove(), wait)));
@@ -148,7 +163,7 @@ button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;col
   async function toast(tab, text, kind = "ok", link = "") {
     if (!tab || tab.id === undefined) return false;
     try {
-      await ext.scripting.executeScript({
+      await inject({
         target: { tabId: tab.id },
         func: pageToast,
         args: [String(text || ""), kind, msg("openSaved"), link || "", msg("close")],
@@ -159,14 +174,52 @@ button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;col
     }
   }
 
-  // Highlights from a page saved into a space go to one page per source.
-  async function highlightPage(url) {
-    const { highlightPages = {} } = await ext.storage.local.get("highlightPages");
-    return highlightPages[url] || null;
+  // Query parameters that only say where a visit came from (as
+  // clipUrlKey in lib/clipper.ts on the server).
+  const TRACKING =
+    /^(utm_[a-z_]+|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|li_fat_id|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|igshid|igsh|vero_id|oly_anon_id|oly_enc_id|rb_clickid|s_cid|wt_mc|ref_src|cmpid|ocid|ncid|srsltid|_ga|_gl)$/i;
+  // The same web page under every address it is reached by: http or https,
+  // with or without www., a trailing slash, tracking parameters or a
+  // fragment (except a web app's #/route).
+  function urlKey(raw) {
+    let url;
+    try {
+      url = new URL(String(raw || "").trim());
+    } catch {
+      return String(raw || "").trim();
+    }
+    const query = url.search
+      .slice(1)
+      .split("&")
+      .filter((part) => {
+        if (!part) return false;
+        let name = part.split("=")[0];
+        try {
+          name = decodeURIComponent(name.replace(/\+/g, " "));
+        } catch {
+          // Kept as it is.
+        }
+        return !TRACKING.test(name);
+      });
+    const hash = /^#!?\//.test(url.hash) ? url.hash : "";
+    const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "";
+    return `${url.host.replace(/^www\./, "")}${path}${query.length ? `?${query.join("&")}` : ""}${hash}`;
   }
-  async function rememberHighlightPage(url, pageId) {
+
+  // Highlights of a web page saved into a space go to the page saved for it
+  // – the whole page, the selection or earlier highlights (#990) – per
+  // space. The server looks that page up as well (pages saved from another
+  // browser); remembering it here also serves servers before 0.13.5.
+  const sourceKey = (target, url) => `${target.workspaceId}|${target.spaceId}|${urlKey(url)}`;
+  async function highlightPage(target, url) {
     const { highlightPages = {} } = await ext.storage.local.get("highlightPages");
-    highlightPages[url] = pageId;
+    return highlightPages[sourceKey(target, url)] || null;
+  }
+  async function rememberHighlightPage(target, url, pageId) {
+    const { highlightPages = {} } = await ext.storage.local.get("highlightPages");
+    const key = sourceKey(target, url);
+    delete highlightPages[key];
+    highlightPages[key] = pageId;
     const keys = Object.keys(highlightPages);
     for (const key of keys.slice(0, Math.max(0, keys.length - 200))) delete highlightPages[key];
     await ext.storage.local.set({ highlightPages });
@@ -177,7 +230,7 @@ button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;col
     if (!target) throw new Error(msg("errorNoTarget"));
     let chosen = { workspaceId: target.workspaceId, ...(target.pageId ? { pageId: target.pageId } : { spaceId: target.spaceId }) };
     if (mode === "highlight" && !target.pageId) {
-      const page = await highlightPage(data.url);
+      const page = await highlightPage(target, data.url);
       if (page) chosen = { workspaceId: target.workspaceId, pageId: page };
     }
     const body = {
@@ -201,9 +254,11 @@ button{all:unset;cursor:pointer;font-size:16px;line-height:1;padding:2px 4px;col
       body.target = { workspaceId: target.workspaceId, spaceId: target.spaceId };
       result = await request("/api/clipper/save", { body });
     }
-    if (mode === "highlight" && !target.pageId) await rememberHighlightPage(data.url, result.pageId);
+    // A page written into a space: where the next highlight of this web
+    // page goes.
+    if (mode !== "bookmark" && !target.pageId && result && result.pageId && !result.rowId) await rememberHighlightPage(target, data.url, result.pageId);
     return result;
   }
 
-  root.FlowplanApi = { ext, msg, connection, normalizeInstance, request, collect, save, choice, parseTags, savedText, toast, pageToast };
+  root.FlowplanApi = { ext, msg, connection, normalizeInstance, request, collect, save, choice, parseTags, savedText, toast, pageToast, urlKey };
 })(globalThis);

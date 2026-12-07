@@ -7,7 +7,7 @@
 import { colorOptions } from "./option-colors";
 import { z } from "zod";
 import { parseDocument, DomUtils } from "htmlparser2";
-import { Text, isTag, isText, type ChildNode } from "domhandler";
+import { Text, isTag, isText, type ChildNode, type Element } from "domhandler";
 import { all, audit, one, run, transaction } from "./db";
 import { SPACE_ORDER } from "./space-order";
 import { HttpError, appUrl } from "./auth";
@@ -20,6 +20,7 @@ import { cleanHtml, htmlState } from "./document-server";
 import { captureRecord } from "./capture";
 import { unwritableFieldIds } from "./field-access";
 import { addBookmarks, bookmarksDatabase } from "./web-clip";
+import { addPageTags } from "./page-properties-server";
 import { hiddenRowIds } from "./row-access";
 import { appendHtmlToPage } from "./mcp";
 import { ct } from "./content-locale";
@@ -118,7 +119,43 @@ export function clipContent(html: string, baseUrl: string) {
       return null;
     }
   };
-  for (const el of DomUtils.findAll(() => true, doc.children)) {
+  const elements = DomUtils.findAll(() => true, doc.children);
+  for (const el of elements) {
+    // Wikipedia's mobile pages: a placeholder until the picture loads.
+    if (el.name === "span" && /(^|\s)lazy-image-placeholder(\s|$)/.test(el.attribs.class || "") && el.attribs["data-src"]) {
+      el.name = "img";
+      el.attribs = { src: el.attribs["data-src"], alt: el.attribs["data-alt"] || "", ...(el.attribs["data-srcset"] ? { srcset: el.attribs["data-srcset"] } : {}) };
+      el.children = [];
+    }
+  }
+  for (const el of elements) {
+    // A picture only in a <noscript> (a lazy loader's fallback) is kept
+    // when no other picture next to it has a real address.
+    if (el.name === "noscript" && DomUtils.findOne((n) => n.name === "img", el.children)) {
+      const around = el.parent && isTag(el.parent) ? el.parent.children : [];
+      const shown = DomUtils.findAll((n) => n.name === "img", around.filter((n) => n !== el));
+      if (!shown.some((img) => imageSource(img.attribs) && !PLACEHOLDER.test(imageSource(img.attribs)))) {
+        el.name = "span";
+        for (const img of shown) DomUtils.removeElement(img);
+      } else DomUtils.removeElement(el);
+    }
+  }
+  // Images, while the lazy loaders' attributes are still there.
+  for (const el of DomUtils.findAll((n) => n.name === "img", doc.children)) {
+    const attribs = el.attribs;
+    // The <source> elements of a <picture> around it.
+    const sources =
+      el.parent && isTag(el.parent) && el.parent.name === "picture"
+        ? el.parent.children.filter(isTag).filter((n) => n.name === "source").map((n) => n.attribs.srcset || n.attribs["data-srcset"] || "")
+        : [];
+    // Tracking pixels go.
+    const tiny = Number(attribs.width) > 0 && Number(attribs.width) <= 2 && Number(attribs.height || 0) <= 2;
+    const chosen = tiny ? "" : imageSource(attribs, sources);
+    const src = chosen ? absolute(chosen, /^https?:$/) : null;
+    if (src) attribs.src = src;
+    else delete attribs.src;
+  }
+  for (const el of elements) {
     const attribs = el.attribs;
     if (el.name === "a") {
       // A link without an address (an anchor within the page, removed by
@@ -127,12 +164,6 @@ export function clipContent(html: string, baseUrl: string) {
       if (href) attribs.href = href;
       else delete attribs.href;
     }
-    if (el.name === "img") {
-      const lazy = attribs["data-src"] || attribs["data-original"] || (attribs.srcset || attribs["data-srcset"] || "").split(",")[0]?.trim().split(/\s+/)[0] || "";
-      const src = absolute(!attribs.src || attribs.src.startsWith("data:") ? lazy || attribs.src || "" : attribs.src, /^https?:$/);
-      if (src) attribs.src = src;
-      else delete attribs.src;
-    }
     for (const name of Object.keys(attribs)) if (/^(style|class|id|on.*|data-.*|srcset|width|height)$/i.test(name)) delete attribs[name];
   }
   const clean = cleanHtml(DomUtils.getOuterHTML(doc.children))
@@ -140,6 +171,107 @@ export function clipContent(html: string, baseUrl: string) {
     .trim();
   if (clean.length <= MAX_CLIP_HTML) return { html: clean, truncated: false };
   return { html: truncateHtml(clean, MAX_CLIP_HTML), truncated: true };
+}
+
+// ---- Images (#990) ----
+
+// Attributes lazy loaders keep the real address in.
+const LAZY_SRC = ["data-src", "data-lazy-src", "data-original", "data-lazy", "data-url", "data-hi-res-src", "data-full-src", "data-actualsrc", "data-echo", "data-img-src", "data-orig-src"];
+const LAZY_SRCSET = ["data-srcset", "data-lazy-srcset", "srcset"];
+// A stand-in shown until the real picture loads.
+const PLACEHOLDER = /^(data|blob|about):|(^|[/_.-])(blank|spacer|placeholder|transparent|pixel|lazy|loading|loader|1x1|empty)([/_.-]|$)[^/]*$/i;
+const NOT_LOADABLE = /^(data|blob|about):/i;
+
+// The candidates of a srcset: the address ends at white space (it may hold
+// commas, as on image CDNs), the descriptor at the next comma.
+export function srcsetCandidates(value: string | undefined) {
+  const s = String(value || "");
+  const out: { url: string; size: number; unit: "w" | "x" }[] = [];
+  let i = 0;
+  while (i < s.length) {
+    while (i < s.length && /[\s,]/.test(s[i])) i++;
+    let j = i;
+    while (j < s.length && !/\s/.test(s[j])) j++;
+    let url = s.slice(i, j);
+    i = j;
+    let descriptor = "";
+    if (/,+$/.test(url)) url = url.replace(/,+$/, "");
+    else {
+      let k = i;
+      while (k < s.length && s[k] !== ",") k++;
+      descriptor = s.slice(i, k).trim();
+      i = k;
+    }
+    if (url) out.push({ url, size: parseFloat(descriptor) || 1, unit: /w$/i.test(descriptor) ? "w" : "x" });
+  }
+  return out;
+}
+// The largest picture of a srcset up to 2000 pixels wide (or 3x).
+function fromSrcset(value: string | undefined) {
+  const list = srcsetCandidates(value).filter((c) => !NOT_LOADABLE.test(c.url));
+  if (!list.length) return "";
+  const fitting = list.filter((c) => (c.unit === "w" ? c.size <= 2000 : c.size <= 3));
+  return (fitting.length ? fitting : list).reduce((a, b) => (b.size > a.size ? b : a)).url;
+}
+// Where an image really comes from: lazy loaders keep the address in
+// data-src and the like, with a placeholder or nothing in src; responsive
+// pictures in srcset or a <picture>'s <source>. The extension sends the
+// address it chose in src; older versions send the raw attributes.
+export function imageSource(attribs: Record<string, string>, sources: string[] = []) {
+  const src = (attribs.src || "").trim();
+  const lazy = LAZY_SRC.map((name) => (attribs[name] || "").trim()).find((v) => v && !NOT_LOADABLE.test(v));
+  const set = LAZY_SRCSET.map((name) => fromSrcset(attribs[name])).find(Boolean);
+  const picture = sources.map(fromSrcset).find(Boolean);
+  const real = src && !PLACEHOLDER.test(src) ? src : "";
+  return [lazy, real, set, picture, NOT_LOADABLE.test(src) ? "" : src].find(Boolean) || "";
+}
+
+// ---- Addresses (#990) ----
+
+// Query parameters that only say where a visit came from: left out of the
+// saved address and of comparing addresses.
+const TRACKING =
+  /^(utm_[a-z_]+|fbclid|gclid|gclsrc|dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|li_fat_id|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|igshid|igsh|vero_id|oly_anon_id|oly_enc_id|rb_clickid|s_cid|wt_mc|ref_src|cmpid|ocid|ncid|srsltid|_ga|_gl)$/i;
+// The address a clip is saved under: without tracking parameters and
+// without a fragment (#section, #:~:text=…) – except a hash route of a web
+// app (#/…, #!/…), which names the page.
+export function clipUrl(raw: string) {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return raw;
+  }
+  if (url.search) {
+    const kept = url.search
+      .slice(1)
+      .split("&")
+      .filter((part) => {
+        if (!part) return false;
+        let name = part.split("=")[0];
+        try {
+          name = decodeURIComponent(name.replace(/\+/g, " "));
+        } catch {
+          // Kept as it is.
+        }
+        return !TRACKING.test(name);
+      });
+    url.search = kept.length ? `?${kept.join("&")}` : "";
+  }
+  if (!/^#!?\//.test(url.hash)) url.hash = "";
+  return url.toString();
+}
+// Two addresses of the same page compare equal: http or https, with or
+// without www., a trailing slash, tracking parameters or a fragment.
+export function clipUrlKey(raw: string) {
+  let url: URL;
+  try {
+    url = new URL(clipUrl(raw));
+  } catch {
+    return raw.trim();
+  }
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "";
+  return `${url.host.replace(/^www\./, "")}${path}${url.search}${url.hash}`;
 }
 
 // The start of cleaned HTML, at most `max` characters: whole elements as
@@ -261,12 +393,47 @@ async function tagRecord(user: Identity, page: Page, rowId: string, tags: string
   await run("UPDATE rows SET cells=? WHERE id=?", JSON.stringify(cells), rowId);
 }
 
+// The page saved for a web page in a space (#990): a page whose first block
+// is the link to it, as the extension writes it – a whole page, a selection
+// or the page of earlier highlights; the latest one the person may write to.
+// Addresses compare without tracking parameters, fragment, www. and a
+// trailing slash (clipUrlKey).
+async function sourcePage(user: Identity, workspaceId: string, spaceId: string, url: string) {
+  const key = clipUrlKey(url);
+  const parsed = new URL(url);
+  const near = (parsed.host.replace(/^www\./, "") + parsed.pathname.replace(/\/+$/, "")).replace(/[\\%_]/g, (c) => `\\${c}`);
+  const candidates = await all<Page & { head: string }>(
+    `SELECT p.*,substr(d.html,1,4000) head FROM pages p JOIN documents d ON d.page_id=p.id
+     WHERE p.workspace_id=? AND p.space_id=? AND p.kind='document' AND p.deleted_at IS NULL AND p.synced=0 AND p.journal_date IS NULL
+       AND substr(d.html,1,4000) LIKE ? ESCAPE '\\' ORDER BY p.updated_at DESC LIMIT 50`,
+    workspaceId,
+    spaceId,
+    `%${near}%`,
+  );
+  for (const page of candidates) if (sourceLink(page.head) === key && (await writable(user, page))) return page;
+  return null;
+}
+// The address in the first block of a page, when that is a paragraph with a
+// link (empty paragraphs before it do not count).
+function sourceLink(html: string) {
+  const first = parseDocument(html, { decodeEntities: true }).children.find(
+    (node): node is Element => isTag(node) && (node.name !== "p" || !!DomUtils.textContent(node).trim() || !!DomUtils.findOne((n) => n.name === "a", node.children)),
+  );
+  if (!first || first.name !== "p") return null;
+  const a = DomUtils.findOne((n) => n.name === "a" && !!n.attribs.href, first.children);
+  return a ? clipUrlKey(a.attribs.href) : null;
+}
+
 export async function saveClip(user: Identity, raw: unknown) {
   const input = clipSchema.parse(raw);
   const { workspaceId } = input.target;
-  const title = (input.title?.trim() || new URL(input.url).hostname).slice(0, 200);
+  // Without tracking parameters and fragment (#990).
+  const url = clipUrl(input.url);
+  const title = (input.title?.trim() || new URL(url).hostname).slice(0, 200);
   const tags = [...new Set(input.tags || [])];
-  const tagLine = tags.length ? `<p>${tags.map((t) => `#${esc(t)}`).join(" ")}</p>` : "";
+  // Tags go to the page's tags (#990); only those that cannot be set there
+  // (no right to create them, the limits) stay in the text.
+  const tagText = (names: string[]) => (names.length ? `<p>${names.map((t) => `#${esc(t)}`).join(" ")}</p>` : "");
   const target = input.target.pageId ? (await targetPage(user, workspaceId, input.target.pageId)) : null;
   const space = target ? null : (await writableSpace(user, workspaceId, z.uuid().parse(input.target.spaceId)));
   const result = await transaction(async () => {
@@ -281,7 +448,7 @@ export async function saveClip(user: Identity, raw: unknown) {
       // locked and not behind a journal PIN the person has not entered.
       const dbPage = await requirePage(user, db, true);
       if (!(await writable(user, dbPage))) throw new HttpError(403, "In diese Seite kann nicht gespeichert werden.");
-      const saved = await addBookmarks(db, user.id, [{ title, url: input.url, note: input.description?.slice(0, 2000) }], await hiddenRowIds(user, dbPage));
+      const saved = await addBookmarks(db, user.id, [{ title, url: url, note: input.description?.slice(0, 2000) }], await hiddenRowIds(user, dbPage));
       if (!saved.added) throw new HttpError(409, "Dieser Link ist schon unter den Lesezeichen.");
       const rowId = saved.ids[0];
       const favicon = input.favicon && /^https:\/\//i.test(input.favicon) ? input.favicon : "";
@@ -302,37 +469,40 @@ export async function saveClip(user: Identity, raw: unknown) {
       return { pageId: db, rowId };
     }
     if (input.mode === "highlight") {
-      const picked = input.html ? clipContent(input.html, input.url) : { html: "", truncated: false };
+      const picked = input.html ? clipContent(input.html, url) : { html: "", truncated: false };
       const text = input.text?.trim() || "";
       if (!picked.html && !text) throw new HttpError(400, "Kein Text markiert.");
       const quote = picked.html || `<p>${esc(text).replace(/\n/g, "<br>")}</p>`;
-      const body = `<blockquote>${quote}<p>— ${link(input.url, title)}</p></blockquote>`;
+      const body = `<blockquote>${quote}<p>— ${link(url, title)}</p></blockquote>`;
       if (target?.kind === "database") {
         // The same passage of the same source is not recorded twice (#913).
-        if (await highlightedInRecords(user, target, input.url, quote)) return { pageId: target.id, duplicate: true };
-        const saved = await captureRecord(user, { pageId: target.id, title, url: input.url, article: body });
+        if (await highlightedInRecords(user, target, url, quote)) return { pageId: target.id, duplicate: true };
+        const saved = await captureRecord(user, { pageId: target.id, title, url: url, article: body });
         await tagRecord(user, target, saved.rowId, tags);
         return { pageId: target.id, rowId: saved.rowId, truncated: picked.truncated };
       }
-      if (target) {
-        // Appended to the page of this source (or the chosen page) – unless
-        // the passage is there already; tags only those the page lacks
-        // (#913).
-        const page = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", target.id))?.html || "";
-        if (highlighted(page, input.url, quote)) return { pageId: target.id, duplicate: true };
-        const missing = tags.filter((tag) => !hasTag(page, tag));
-        const tagsAfter = missing.length ? `<p>${missing.map((t) => `#${esc(t)}`).join(" ")}</p>` : "";
-        return { pageId: target.id, append: body + tagsAfter, truncated: picked.truncated };
+      // The chosen page, or in a space the page already saved for this web
+      // page – the whole page or earlier highlights (#990).
+      const into = target ?? (await sourcePage(user, workspaceId, space!.id, url));
+      if (into) {
+        // Appended – unless the passage is there already (#913); the tags
+        // go to the page's tags, those that cannot only if the text lacks
+        // them.
+        const page = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", into.id))?.html || "";
+        if (highlighted(page, url, quote)) return { pageId: into.id, duplicate: true };
+        const left = await addPageTags(user, into, tags);
+        return { pageId: into.id, append: body + tagText(left.filter((tag) => !hasTag(page, tag))), truncated: picked.truncated };
       }
-      // A space: a new page for the source with the tags, later highlights
-      // are appended.
+      // A space without a page for the source: a new one with the tags,
+      // later highlights are appended.
       const pageId = await createPage(workspaceId, space!.id, user.id, title, "document");
-      const intro = cleanHtml(`<p>${link(input.url, input.url)}</p>${tagLine}`);
+      const left = await addPageTags(user, { id: pageId, workspace_id: workspaceId, space_id: space!.id }, tags);
+      const intro = cleanHtml(`<p>${link(url, url)}</p>${tagText(left)}`);
       await run("UPDATE documents SET html=?,state=? WHERE page_id=?", intro, htmlState(intro), pageId);
       return { pageId, append: body, truncated: picked.truncated };
     }
     // The whole page or the selection.
-    const picked = input.html ? clipContent(input.html, input.url) : { html: "", truncated: false };
+    const picked = input.html ? clipContent(input.html, url) : { html: "", truncated: false };
     // The number is MAX_CLIP_HTML.
     const shortenedNote = picked.truncated
       ? `<p><em>${esc(
@@ -345,7 +515,7 @@ export async function saveClip(user: Identity, raw: unknown) {
     const content = picked.html ? picked.html + shortenedNote : input.text ? `<p>${esc(input.text).replace(/\n/g, "<br>")}</p>` : "";
     if (!content) throw new HttpError(400, "Kein Inhalt zum Speichern.");
     if (target?.kind === "database") {
-      const saved = await captureRecord(user, { pageId: target.id, title, url: input.url, article: content });
+      const saved = await captureRecord(user, { pageId: target.id, title, url: url, article: content });
       await tagRecord(user, target, saved.rowId, tags);
       return { pageId: target.id, rowId: saved.rowId, truncated: picked.truncated };
     }
@@ -353,10 +523,12 @@ export async function saveClip(user: Identity, raw: unknown) {
     // membership as editor and editor rights in the space. Guests only
     // append to pages shared with them (highlights) or capture records.
     if (target) await writableSpace(user, workspaceId, target.space_id);
-    const pageId = await createPage(workspaceId, target?.space_id || space!.id, user.id, title, "document", target?.id || null);
-    const html = cleanHtml(`<p>${link(input.url, input.url)}</p>${tagLine}<hr>${content}`);
+    const spaceId = target?.space_id || space!.id;
+    const pageId = await createPage(workspaceId, spaceId, user.id, title, "document", target?.id || null);
+    const left = await addPageTags(user, { id: pageId, workspace_id: workspaceId, space_id: spaceId }, tags);
+    const html = cleanHtml(`<p>${link(url, url)}</p>${tagText(left)}<hr>${content}`);
     await run("UPDATE documents SET html=?,state=? WHERE page_id=?", html, htmlState(html), pageId);
-    await audit(user.id, "page.clip", pageId, input.url.slice(0, 200));
+    await audit(user.id, "page.clip", pageId, url.slice(0, 200));
     return { pageId, truncated: picked.truncated };
   }, user);
   const saved: { pageId: string; rowId?: string; append?: string; truncated?: boolean; duplicate?: boolean } = result;
@@ -388,7 +560,7 @@ function highlighted(html: string, url: string, quote: string) {
     const parts = block.children.filter((node) => !isText(node) || node.data.trim());
     const source = parts.at(-1);
     if (!source || !isTag(source)) continue;
-    if (!DomUtils.getElementsByTagName("a", [source]).some((a) => a.attribs.href === url)) continue;
+    if (!DomUtils.getElementsByTagName("a", [source]).some((a) => !!a.attribs.href && clipUrlKey(a.attribs.href) === clipUrlKey(url))) continue;
     if (bare(parts.slice(0, -1)) === wanted) return true;
   }
   return false;
@@ -397,7 +569,7 @@ function highlighted(html: string, url: string, quote: string) {
 // this source (private records of others neither count nor tell).
 async function highlightedInRecords(user: Identity, page: Page, url: string, quote: string) {
   const parsed = new URL(url);
-  const like = `%${(parsed.host + parsed.pathname).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const like = `%${(parsed.host.replace(/^www\./, "") + parsed.pathname.replace(/\/+$/, "")).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const hidden = await hiddenRowIds(user, page);
   const rows = await all<{ id: string; html: string }>(
     "SELECT r.id,d.html FROM rows r JOIN row_documents d ON d.row_id=r.id WHERE r.page_id=? AND d.html LIKE ? ESCAPE '\\' LIMIT 500",
