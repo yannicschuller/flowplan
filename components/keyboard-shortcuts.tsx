@@ -221,6 +221,28 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGr
       ],
     },
     {
+      // The workspaces in the person's own order (#991, lib/workspace-
+      // shortcuts.ts). On the Mac ⌘⇧3/4/5 are the system's screenshots:
+      // ⌃⇧ works there as well.
+      title: t("Arbeitsbereiche", "Workspaces"),
+      items: [
+        {
+          label: t("1. … 9. Arbeitsbereich öffnen (in deiner Reihenfolge)", "Open the 1st … 9th workspace (in your order)"),
+          keys: [k("Mod+Shift+1"), "…", k("Mod+Shift+9")],
+        },
+        ...(mac
+          ? [
+              {
+                label: t("Ebenso mit ⌃ statt ⌘ (⌘ ⇧ 3 bis 5 macht macOS Bildschirmfotos)", "The same with ⌃ instead of ⌘ (macOS takes ⌘ ⇧ 3 to 5 for screenshots)"),
+                keys: [formatCombo("Ctrl+Shift+1", mac), "…", formatCombo("Ctrl+Shift+9", mac)],
+              },
+            ]
+          : []),
+        { label: t("Nummern der Arbeitsbereiche zeigen", "Show the workspaces' numbers"), keys: [mac ? t("⌘ ⇧ halten", "Hold ⌘ ⇧") : t("Ctrl + Shift halten", "Hold Ctrl + Shift")] },
+        { label: t("Arbeitsbereich im Menü verschieben (fokussiert)", "Move a workspace in the menu (focused)"), keys: [k("Alt+ArrowUp"), k("Alt+ArrowDown")] },
+      ],
+    },
+    {
       // components/frame-tabs.tsx (#279, #444). ⌘/Ctrl+W, ⌘/Ctrl+T, Ctrl+Tab
       // and ⌘/Ctrl+1…9 belong to the browser's own tabs: only in the desktop app.
       title: t("Tabs", "Tabs"),
@@ -229,7 +251,13 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGr
         { label: t("Tab schließen (nicht angeheftete)", "Close the tab (unless pinned)"), keys: [k("Alt+W"), ...(desktop ? [k("Mod+W")] : []), t("Mittlere Maustaste", "Middle mouse button")] },
         { label: t("Nächster / vorheriger Tab", "Next / previous tab"), keys: [k("Mod+Alt+PageDown"), k("Mod+Alt+PageUp"), ...(desktop ? [formatCombo("Ctrl+Tab", mac), formatCombo("Ctrl+Shift+Tab", mac)] : [])] },
         { label: t("Tab nach rechts / links verschieben", "Move the tab right / left"), keys: [k("Mod+Alt+Shift+PageDown"), k("Mod+Alt+Shift+PageUp"), ...(desktop ? [formatCombo("Ctrl+Shift+PageDown", mac)] : [])] },
-        ...(desktop ? [{ label: t("Tab 1–8 / letzter Tab", "Tab 1–8 / last tab"), keys: [k("Mod+1"), "…", k("Mod+9")] }] : []),
+        ...(desktop
+          ? [
+              { label: t("Tab 1–8 / letzter Tab", "Tab 1–8 / last tab"), keys: [k("Mod+1"), "…", k("Mod+9")] },
+              // #991: the numbers on the tabs while the key is held.
+              { label: t("Nummern der Tabs zeigen", "Show the tabs' numbers"), keys: [mac ? t("⌘ halten", "Hold ⌘") : t("Ctrl halten", "Hold Ctrl")] },
+            ]
+          : []),
         { label: t("Zwischen Tabs bewegen (Tab fokussiert)", "Move between tabs (tab focused)"), keys: ["←", "→", "Home", "End"] },
         { label: t("Fokussierten Tab verschieben", "Move the focused tab"), keys: [k("Alt+Shift+ArrowLeft"), k("Alt+Shift+ArrowRight")] },
         { label: t("Fokussierten Tab schließen", "Close the focused tab"), keys: [t("Entf", "Delete")] },

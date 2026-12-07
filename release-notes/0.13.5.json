@@ -211,6 +211,13 @@
       "issues": [
         983
       ]
+    },
+    {
+      "de": "Arbeitsbereiche in deiner Reihenfolge: Im Arbeitsbereich-Menü ziehst du sie an ihren Platz (Alt/⌥ + ↑/↓, auf dem Handy „Anordnen“) – auf all deinen Geräten. Strg/⌘ + Umschalt + 1 … 9 öffnet den 1. … 9.; hältst du die Tasten, siehst du die Nummern, in der Desktop-App mit ⌘/Strg auch an den Tabs.",
+      "en": "Workspaces in your order: drag them into place in the workspace menu (Alt/⌥ + ↑/↓, “Arrange” on phones) – on all your devices. Ctrl/⌘ + Shift + 1 … 9 open the 1st … 9th; hold the keys to see the numbers, and in the desktop app hold ⌘/Ctrl to see them on the tabs.",
+      "issues": [
+        991
+      ]
     }
   ]
 }

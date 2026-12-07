@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 186;
+export const SCHEMA_VERSION = 187;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1863,6 +1863,9 @@ function migrate(d: DatabaseSync) {
   // Schema 186 – folded records in a database's feed view (#981,
   // lib/feed-folds.ts): page_view_prefs.feed_folds.
   migrateFeedFolds(d);
+  // Schema 187 – the person's own order of their workspaces (#991,
+  // lib/user-workspace-order.ts): users.workspace_order.
+  migrateWorkspaceOrder(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -3417,6 +3420,14 @@ export function migratePageOpenPref(d: DatabaseSync) {
 export function migrateFeedFolds(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "feed_folds"))
     d.exec("ALTER TABLE page_view_prefs ADD COLUMN feed_folds TEXT");
+}
+// Schema 187 – users.workspace_order (#991, lib/user-workspace-order.ts):
+// the person's own order of their workspaces in the workspace menu, a JSON
+// array of workspace ids; NULL = never arranged (oldest first). Workspaces
+// not in it follow in the order they were created.
+export function migrateWorkspaceOrder(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "workspace_order"))
+    d.exec("ALTER TABLE users ADD COLUMN workspace_order TEXT");
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))

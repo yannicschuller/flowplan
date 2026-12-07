@@ -36,6 +36,8 @@ import {
   XSquare,
 } from "@phosphor-icons/react";
 import { colorLabel } from "./color-label";
+import { HeldKeyBadge } from "./held-keys";
+import { tabBadge } from "@/lib/workspace-shortcuts";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import {
@@ -866,6 +868,8 @@ export function TabBar({
             {/* Pinned: the icon only; the title stays the tab's name. */}
             <span className={`frame-tab-title${tab.pinned ? " sr-only" : ""}`}>{look.title}</span>
             {tab.pinned && <span className="sr-only">{t(" (angeheftet)", " (pinned)")}</span>}
+            {/* ⌘/Ctrl held in the desktop app: the number of ⌘/Ctrl + 1 … 9 (#991). */}
+            {focused && !only && <HeldKeyBadge chord="tabs" number={tabBadge(i, frame.tabs.length)} />}
             {!only && !tab.pinned && (
               <button
                 type="button"

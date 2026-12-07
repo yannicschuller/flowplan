@@ -5298,6 +5298,63 @@ tr:hover .row-open,
 .workspace-menu-sign-out {
   margin-top: 2px;
 }
+/* The own order of the workspaces (#991, components/workspace-menu-list.tsx):
+   dragged with a mouse, by the handle in "Anordnen" on touch screens. */
+.workspace-menu-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-menu-check {
+  flex: none;
+}
+.workspace-menu-item.dragging {
+  opacity: 0.5;
+}
+.workspace-menu-item.drop-before {
+  box-shadow: inset 0 2px var(--blue);
+}
+.workspace-menu-item.drop-after {
+  box-shadow: inset 0 -2px var(--blue);
+}
+.workspace-dragging,
+.workspace-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.workspace-menu-handle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -6px 0 -6px -6px;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.workspace-menu-list.arranging .workspace-menu-item {
+  cursor: default;
+}
+/* The number of Ctrl/⌘ + Shift + 1 … 9 (or, in the desktop app, ⌘/Ctrl +
+   1 … 9 on the tabs) while the keys are held (components/held-keys.tsx). */
+kbd.shortcut-badge {
+  flex: none;
+  min-width: 18px;
+  margin-left: auto;
+  padding: 0 4px;
+  border-color: var(--border);
+  background: var(--surface, var(--bg));
+  color: var(--text);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.frame-tab kbd.shortcut-badge {
+  margin-left: 0;
+}
 .command-search {
   display: flex;
   align-items: center;

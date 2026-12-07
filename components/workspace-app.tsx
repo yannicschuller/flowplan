@@ -25,6 +25,9 @@ import { holdViewTransitions, transitionView, withoutViewTransition } from "@/li
 import { Select } from "./select";
 import { CommentHub } from "./comment-hub";
 import { WorkspaceIcon } from "./workspace-icon";
+import { WorkspaceMenuList } from "./workspace-menu-list";
+import { HeldKeyBadge } from "./held-keys";
+import { EDITOR_SHIFT_DIGITS, ownDigitShortcut, workspaceNumber, workspaceShortcut } from "@/lib/workspace-shortcuts";
 import {
   useOfflineQueue,
   isQueueable,
@@ -65,7 +68,7 @@ import { useDrawerSwipe } from "./drawer-swipe";
 import { useForwardSwipe } from "./forward-swipe";
 import { OVERLAY_MAX, OVERLAY_MIN, readOverlayWidth, writeOverlayWidth } from "@/lib/edge-swipe";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
-import { activeKeymap, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
+import { activeKeymap, cancelPendingSequence, isMacPlatform, matchKey, shortcutLetter, SEQUENCE_TIMEOUT_MS, preferredCombo, setKeymapOverrides, shortcutHint, subscribeKeymap, type KeymapOverrides, type ShortcutAction } from "@/lib/keymap";
 import { openPageReview } from "./page-review";
 import { TagView } from "./tag-view";
 import { CollectionView } from "./collection-view";
@@ -197,7 +200,6 @@ import {
   Desktop,
   ShareNetwork,
   ChatCircle,
-  Check,
   X,
   ArrowRight,
   FileText,
@@ -2557,6 +2559,25 @@ export default function WorkspaceApp({
         if (!document.querySelector(".print-dialog")) printOpenPageRef.current();
         return;
       }
+      // Ctrl/⌘ + Shift + 1 … 9: the 1st … 9th workspace in the person's
+      // order (#991, lib/workspace-shortcuts.ts). In the editor 7 / 8 / 9
+      // stay its lists; not under a dialog; an own shortcut on the same
+      // combination comes first.
+      const nth = e.defaultPrevented ? null : workspaceShortcut(e, isMacPlatform());
+      if (
+        nth &&
+        !(EDITOR_SHIFT_DIGITS.has(nth) && (e.target as Element | null)?.closest?.('[contenteditable="true"]')) &&
+        !document.querySelector('[role="dialog"][aria-modal="true"]') &&
+        !ownDigitShortcut(e, activeKeymap(), isMacPlatform())
+      ) {
+        const target = bootRef.current.workspaces[nth - 1];
+        if (target) {
+          e.preventDefault();
+          cancelPendingSequence();
+          if (target.id !== currentWorkspace.current) void switchWorkspace(target.id);
+          return;
+        }
+      }
       const { action, waiting } = matchKey(e, isTyping(e.target) || inKeyWidget(e.target));
       // The first key of a sequence ("G", then T, #967): a small hint while
       // the second is awaited – unless an undo offer is showing.
@@ -3674,6 +3695,11 @@ export default function WorkspaceApp({
       if (keepNav) keepNavOnce.current = true;
       location.hash = place;
     }
+  }
+  // The own order of the workspaces (#991): shown at once, saved for the
+  // person on every device.
+  function reorderWorkspaces(ids: string[]) {
+    void mutate({ action: "profile.workspaceOrder", workspaceIds: ids }).catch((e) => notifyError(e));
   }
   // `fromSidebar`: switched in the sidebar's workspace menu (or a workspace
   // created there). On phones the drawer then stays open, showing the new
@@ -5477,6 +5503,10 @@ export default function WorkspaceApp({
                 {boot.members.length === 1 ? t("Mitglied", "member") : t("Mitglieder", "members")}
               </small>
             </span>
+            {/* Its number while Ctrl/⌘ + Shift are held (#991). */}
+            {boot.workspaces.length > 1 && (
+              <HeldKeyBadge chord="workspaces" number={workspaceNumber(boot.workspaces, boot.workspace.id)} />
+            )}
             <CaretDown size={14} />
           </Dropdown.Trigger>
           <Dropdown.Portal>
@@ -5493,17 +5523,14 @@ export default function WorkspaceApp({
                 </span>
               </Dropdown.Label>
               <Dropdown.Separator className="dropdown-separator" />
-              {boot.workspaces.map((w) => (
-                <Dropdown.Item
-                  className="dropdown-item"
-                  key={w.id}
-                  onSelect={() => switchWorkspace(w.id, { fromSidebar: true })}
-                >
-                  <WorkspaceIcon name={w.name} icon={w.icon} small />
-                  {w.name}
-                  {w.id === boot.workspace.id && <Check />}
-                </Dropdown.Item>
-              ))}
+              {/* In the person's own order, rearranged here (#991). */}
+              <WorkspaceMenuList
+                workspaces={boot.workspaces}
+                current={boot.workspace.id}
+                mac={isMacPlatform()}
+                onSwitch={(id) => void switchWorkspace(id, { fromSidebar: true })}
+                onReorder={reorderWorkspaces}
+              />
               {boot.instance?.allowWorkspaceCreation !== false && (
                 <>
                   <Dropdown.Separator className="dropdown-separator" />
