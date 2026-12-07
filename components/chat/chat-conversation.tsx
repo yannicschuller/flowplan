@@ -9,7 +9,7 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import dynamic from "next/dynamic";
-import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, Check, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
+import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { PageIcon, api, reportError, showNotice } from "../ui";
 import { showToast } from "../toast";

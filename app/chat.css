@@ -518,17 +518,22 @@
 }
 .chat-also input {
   flex: none;
+  width: 16px;
   margin: 0;
 }
+/* Side by side: the global label style (app/globals.css) stacks a label's
+   text above its control and stretches the control to the full width. */
 .chat-also,
 .chat-later {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 6px;
   font-size: var(--text-sm);
   color: var(--secondary);
 }
 .chat-later input {
+  width: auto;
   font: inherit;
   color: var(--text);
   background: var(--bg);
