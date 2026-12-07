@@ -65,7 +65,9 @@ export function tlsCaOf(value: string | undefined) {
   return ca.startsWith("-----BEGIN") ? ca.replace(/\\n/g, "\n") : readFileSync(ca, "utf8");
 }
 
-type Message = { to: string; subject: string; text: string; html: string; from?: string | { name: string; address: string } };
+// ics: an iCalendar invitation (#953, lib/scheduling/ics.ts) sent as the
+// message's text/calendar part with its METHOD (REQUEST, CANCEL).
+type Message = { to: string; subject: string; text: string; html: string; from?: string | { name: string; address: string }; icalEvent?: { method: string; content: string } };
 type Sender = (message: Message) => Promise<unknown>;
 const runtime = globalThis as unknown as {
   flowplanMailTransport?: Transporter;
@@ -151,10 +153,10 @@ export const mailAppUrl = appUrl;
 // `fromName` replaces the display name of the sender (the address stays the
 // instance's): "<Name> via Flowplan (<instance>)" for the inactivity
 // message (#282, lib/dead-man-switch.ts).
-export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string } = {}) {
+export async function queueMail(to: string, subject: string, text: string, html: string, options: { fromName?: string; ics?: string } = {}) {
   if (!mailConfig() || !/^[^\s@]+@[^\s@]+$/.test(to)) return false;
   await run(
-    "INSERT INTO mail_queue(id,recipient,subject,text,html,next_at,from_name) VALUES(?,?,?,?,?,?,?)",
+    "INSERT INTO mail_queue(id,recipient,subject,text,html,next_at,from_name,ics) VALUES(?,?,?,?,?,?,?,?)",
     id(),
     to,
     subject.slice(0, 250),
@@ -162,6 +164,7 @@ export async function queueMail(to: string, subject: string, text: string, html:
     html,
     Date.now(),
     options.fromName ? senderName(options.fromName) : null,
+    options.ics ?? null,
   );
   return true;
 }
@@ -406,8 +409,8 @@ export async function queueNotificationDigests(now = Date.now()) {
 export async function flushMailQueue(now = Date.now()) {
   const config = mailConfig();
   if (!config || (await workersPaused())) return;
-  const due = await all<{ id: string; recipient: string; subject: string; text: string; html: string; attempts: number; from_name: string | null }>(
-    "SELECT id,recipient,subject,text,html,attempts,from_name FROM mail_queue WHERE sent_at IS NULL AND attempts<8 AND next_at<=? ORDER BY next_at LIMIT 50",
+  const due = await all<{ id: string; recipient: string; subject: string; text: string; html: string; attempts: number; from_name: string | null; ics: string | null }>(
+    "SELECT id,recipient,subject,text,html,attempts,from_name,ics FROM mail_queue WHERE sent_at IS NULL AND attempts<8 AND next_at<=? ORDER BY next_at LIMIT 50",
     now,
   );
   for (const mail of due) {
@@ -422,6 +425,7 @@ export async function flushMailQueue(now = Date.now()) {
         text: mail.text,
         html: mail.html,
         ...(mail.from_name ? { from: { name: mail.from_name, address: senderAddress(config) } } : {}),
+        ...(mail.ics ? { icalEvent: { method: /^METHOD:(\w+)/m.exec(mail.ics)?.[1] ?? "REQUEST", content: mail.ics } } : {}),
       });
       await run("UPDATE mail_queue SET sent_at=?,error=NULL WHERE id=?", Date.now(), mail.id);
     } catch (error) {

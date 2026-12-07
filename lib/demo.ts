@@ -64,6 +64,9 @@ export function demoAllows(action: string, input: Record<string, unknown>) {
   // Confirmation e-mails would reach addresses outside the demo.
   const settings = (action === "form.update" ? input.config : action === "survey.save" ? input.form : null) as { confirmation?: { enabled?: unknown } } | null;
   if (settings && typeof settings === "object" && settings.confirmation?.enabled === true) return false;
+  // Meetings (#953): no invitations to addresses outside the demo, no guest
+  // links into it.
+  if (action.startsWith("scheduling.") && ((Array.isArray(input.emails) && input.emails.length > 0) || input.guestLink === true || (action === "scheduling.guestLink" && input.mode !== "off"))) return false;
   return true;
 }
 

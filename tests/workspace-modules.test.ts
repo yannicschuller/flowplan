@@ -24,6 +24,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
+import type { FeatureModule } from "../lib/feature-modules";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-workspace-modules-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -78,7 +79,7 @@ const wid = await createWorkspace(anna.id, "Schule");
 const other = await createWorkspace(anna.id, "Privat");
 // Chat and calls are off until switched on (#951, #952, tests/chat.test.ts,
 // tests/calls.test.ts): on here, so every block starts on.
-await run("UPDATE workspaces SET modules_on=? WHERE id IN (?,?)", JSON.stringify(["chat", "calls"]), wid, other);
+await run("UPDATE workspaces SET modules_on=? WHERE id IN (?,?)", JSON.stringify(["chat", "calls", "scheduling", "guestlinks"]), wid, other);
 await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const otherSpace = (await bootstrap(anna, other)).spaces[0].id;
@@ -87,7 +88,8 @@ const act = async (body: Record<string, unknown>): Promise<any> => await command
 // comes back only with turnOn (lib/workspace-modules.ts).
 const setWorkspace = async (off: string[]) => {
   const saved = await act({ action: "workspace.modules", workspaceId: wid, off });
-  const back = ["chat", "calls"].filter((m) => !off.includes(m));
+  const gone = (await import("../lib/feature-blocks")).withDependents(off as FeatureModule[]) as string[];
+  const back = ["chat", "calls", "scheduling", "guestlinks"].filter((m) => !gone.includes(m));
   return back.length ? await act({ action: "workspace.modules", workspaceId: wid, turnOn: back }) : saved;
 };
 const W = ws.WORKSPACE_OFF_TEXT;

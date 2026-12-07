@@ -5,7 +5,8 @@ import { mkdirSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { instanceChange, proposalOff, proposeFeatures } from "../../lib/feature-assistant";
+import { TOTAL_BLOCKS, instanceChange, onCount, personChange, proposalOff, proposeFeatures } from "../../lib/feature-assistant";
+import { OPT_IN_MODULES } from "../../lib/feature-modules";
 import { keepInstanceAi } from "./instance-ai";
 
 keepInstanceAi();
@@ -17,8 +18,10 @@ keepInstanceAi();
 // Test plan
 //   1. A new account (desktop and phone): the goal "Studium & Schreiben"
 //      pre-ticks "Lernen"; one question answered by keyboard (focus on the
-//      question's heading, Tab, Space); the proposal shows "n von 20
-//      Funktionen für dich" (n as lib/feature-assistant computes it) and the
+//      question's heading, Tab, Space); the proposal shows "n von <all blocks>
+//      Funktionen für dich" (n as lib/feature-assistant computes it: the
+//      opt-in blocks – chat, calls … – stay off while the workspace has
+//      not switched them on, OPT_IN_MODULES) and the
 //      reasons ("Weil du „Lernen“ gewählt hast: Lernkarten an", "… KI aus");
 //      a switch changed says "Von dir umgestellt" and the count follows;
 //      "Übernehmen" saves only the own list and goes on; Settings →
@@ -162,7 +165,9 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     const proposal = proposeFeatures({ purpose: ["study"], team: "alone", writing: ["pen"], planning: ["tasks"], automation: "none", ai: "no" });
     const off = proposalOff(proposal);
     const summary = intro.getByRole("status").filter({ hasText: "Funktionen für dich" });
-    await expect(summary).toHaveText(`${20 - off.length} von 20 Funktionen für dich`);
+    // The new account's workspace has not switched chat and calls on.
+    const workspaceOff = [...OPT_IN_MODULES];
+    await expect(summary).toHaveText(`${onCount({ workspaceOff, hidden: off })} von ${TOTAL_BLOCKS} Funktionen für dich`);
     await expect(intro.locator('[data-block="flashcards"]')).toContainText("Weil du „Lernen“ gewählt hast: Lernkarten an");
     await expect(intro.locator('[data-block="ai"]')).toContainText("Weil du „Nein“ gewählt hast: KI aus");
     await expect(intro.locator('[data-block="whiteboards"]')).toContainText("Whiteboards: vorerst aus – jederzeit einschaltbar");
@@ -173,7 +178,7 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     // Changed by the person: the note says so, the count follows.
     await intro.getByRole("switch", { name: "Journal", exact: true }).click();
     await expect(intro.locator('[data-block="journal"]')).toContainText("Von dir umgestellt");
-    await expect(summary).toHaveText(`${21 - off.length} von 20 Funktionen für dich`);
+    await expect(summary).toHaveText(`${onCount({ workspaceOff, hidden: off.filter((m) => m !== "journal") })} von ${TOTAL_BLOCKS} Funktionen für dich`);
     await intro.locator('[data-block="flashcards"]').scrollIntoViewIfNeeded();
     if (mobile) {
       // The actions stay in view while the cards scroll.
@@ -193,7 +198,9 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
       await ask.getByRole("button", { name: "Ausblenden" }).click();
     }
     await expect(intro.getByRole("heading", { name: "Das kann Flowplan" })).toBeVisible();
-    const expected = off.filter((m) => m !== "journal");
+    // Chat and calls are locked while the workspace has them off: their
+    // stored value stays (nothing hidden), whatever the proposal says.
+    const expected = personChange({ chosenOff: off.filter((m) => m !== "journal"), hidden: [], workspaceOff }).hidden;
     await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ own: true, hidden: expected }));
     await intro.getByRole("button", { name: "Überspringen" }).click();
     await expect(intro).toBeHidden();
@@ -358,7 +365,7 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     const proposal = proposeFeatures({ purpose: ["club"], team: "team", planning: ["dates"], automation: "none", signup: "open", users: "many" });
     const off = proposalOff(proposal);
     await expect(intro.getByRole("radio", { name: /Nur für neue Konten ausblenden/ })).toBeChecked();
-    await expect(intro.getByRole("status").filter({ hasText: "Funktionen für neue Konten" })).toHaveText(`${20 - off.length} von 20 Funktionen für neue Konten`);
+    await expect(intro.getByRole("status").filter({ hasText: "Funktionen für neue Konten" })).toHaveText(`${onCount({ hidden: off })} von ${TOTAL_BLOCKS} Funktionen für neue Konten`);
     await expect(intro.locator('[data-block="forms"]')).toContainText("Weil du „Verein & Gemeinschaft“ gewählt hast: Formulare & Umfragen an");
     const checklist = intro.getByRole("group", { name: "Schutz-Einstellungen" });
     await expect(checklist.getByRole("checkbox")).toHaveCount(3);
@@ -563,7 +570,7 @@ test("English: the person's step in English", async ({ browser }, info) => {
     await intro.locator(".assistant-tile", { hasText: "Yes" }).click();
     await intro.getByRole("button", { name: "Show proposal" }).click();
     const off = proposalOff(proposeFeatures({ purpose: ["work"], team: "team", ai: "yes" }));
-    await expect(intro.getByRole("status").filter({ hasText: "features for you" })).toHaveText(`${20 - off.length} of 20 features for you`);
+    await expect(intro.getByRole("status").filter({ hasText: "features for you" })).toHaveText(`${onCount({ workspaceOff: [...OPT_IN_MODULES], hidden: off })} of ${TOTAL_BLOCKS} features for you`);
     await expect(intro.locator('[data-block="comments"]')).toContainText("Because you chose “As a team”: Comments on");
     await shot(page, info, "838-en-proposal");
     await intro.locator('[data-block="flashcards"]').scrollIntoViewIfNeeded();

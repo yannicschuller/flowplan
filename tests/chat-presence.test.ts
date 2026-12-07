@@ -46,7 +46,7 @@ await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid,
 test("schema 172: user_status and chat_messages.call_id", async () => {
   assert.ok(SCHEMA_VERSION >= 172);
   assert.ok(await one("SELECT 1 FROM user_status WHERE 1=0 UNION SELECT 1"));
-  assert.ok((await (await import("../lib/db")).all<{ name: string }>("PRAGMA table_info(chat_messages)")).some((c) => c.name === "call_id"));
+  assert.ok((await (await import("../lib/db")).tableColumns("chat_messages")).includes("call_id"));
 });
 
 test("the rule: online while active with a live tab, away when idle or recently, offline later", () => {

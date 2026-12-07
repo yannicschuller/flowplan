@@ -18,8 +18,9 @@ import { moduleOffIn, requireModuleIn } from "../workspace-modules";
 import type { Identity, Role } from "../types";
 
 export type CallRight = "speak" | "listen";
-export type CallContextKind = "page" | "channel" | "direct";
-export const CALL_CONTEXT_KINDS: readonly CallContextKind[] = ["page", "channel", "direct"];
+// "meeting": a scheduled meeting's call (#953, lib/scheduling/call-context.ts).
+export type CallContextKind = "page" | "channel" | "direct" | "meeting";
+export const CALL_CONTEXT_KINDS: readonly CallContextKind[] = ["page", "channel", "direct", "meeting"];
 export type CallContext = { kind: CallContextKind; id: string };
 // What a context says about one person: their right and where it lives.
 // `moderate`: they moderate its calls (#954, lib/calls/media-rules.ts) – on
@@ -62,7 +63,12 @@ async function pageAccess(user: Identity, id: string): Promise<ContextAccess> {
 resolvers.set("page", pageAccess);
 
 // The person's access to a context, with the feature switched on there.
+// Kinds whose feature registers its resolver when first needed.
+const lazy: Partial<Record<CallContextKind, () => Promise<unknown>>> = {
+  meeting: () => import("../scheduling/call-context"),
+};
 export async function contextAccess(user: Identity, context: CallContext): Promise<ContextAccess> {
+  if (!resolvers.has(context.kind)) await lazy[context.kind]?.();
   // The chat's conversations register themselves when first needed (#951).
   if ((context.kind === "channel" || context.kind === "direct") && !resolvers.has(context.kind)) await import("../chat-calls");
   const resolver = resolvers.get(context.kind);

@@ -352,6 +352,8 @@ import { ENCRYPTED_TITLE } from "@/lib/e2ee";
 import { Archive, BellRinging, Books, Broom, ChatsCircle, CloudCheck, Compass, ListChecks, LockKey, Storefront } from "@phosphor-icons/react";
 import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace } from "@/lib/chat-client";
 import { knownConversation as knownChat } from "./chat/chat-store";
+import { parseMeetingHash } from "./scheduling/meeting-format";
+import { PLAN_MEETING_EVENT, type PlanMeeting } from "./scheduling/schedule-button";
 import type { ChatContext } from "./chat/chat-view";
 import { PROTECTABLE_KINDS } from "@/lib/protected-kinds";
 import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "./page-reminder-open";
@@ -520,6 +522,10 @@ const ProtectedLockScreen = dynamic(() => import("./protected-lock"), { ssr: fal
 const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 const ChatNav = dynamic(() => import("./chat/chat-nav"), { ssr: false });
 const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
+// Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
+// #meeting/<id>) and the dialog "Meeting planen" (also from calendar views).
+const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+const MeetingDialog = dynamic(() => import("./scheduling/meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
 const MyTasks = dynamic(() => loadView(() => import("./my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 type PageData = DatabaseData & {
   whiteboard?: { state: string; generation: string };
@@ -616,7 +622,9 @@ type Screen =
   // A sub-space's overview page (#818, components/subspace-overview.tsx): #space/<id>.
   | "subspace"
   // The chat (#951, components/chat/): #chat, #chat/<conversation>[/<message>].
-  | "chat";
+  | "chat"
+  // Scheduled meetings (#953, components/scheduling/): #meetings, #meeting/<id>.
+  | "meetings";
 export default function WorkspaceApp({
   initial,
   useTemplate,
@@ -1226,6 +1234,8 @@ export default function WorkspaceApp({
   // on the library's start (#library).
   const [libraryPlace, setLibraryPlace] = useState<ReturnType<typeof parseLibraryHash>>(null);
   const [chatPlace, setChatPlace] = useState<ChatPlace | null>(null);
+  const [meetingId, setMeetingId] = useState<string | null>(null);
+  const [planning, setPlanning] = useState<PlanMeeting | null>(null);
   const [newChat, setNewChat] = useState<"channel" | "direct" | null>(null);
   // The sub-space whose overview is shown (#818) and the one a new
   // sub-space goes into ("Unterbereich hinzufügen").
@@ -2398,6 +2408,18 @@ export default function WorkspaceApp({
             },
           });
         }
+      } else if (parseMeetingHash(fragment)) {
+        setMeetingId(parseMeetingHash(fragment)!.id);
+        if (screenRef.current !== "meetings") {
+          screenRef.current = "meetings";
+          transitionView(
+            () => {
+              setScreen("meetings");
+              if (!keepNav) setMobile(false);
+            },
+            { kind: "page" },
+          );
+        } else if (!keepNav) setMobile(false);
       } else if (parseChatHash(fragment)) {
         setChatPlace(parseChatHash(fragment));
         if (screenRef.current !== "chat") {
@@ -3121,6 +3143,26 @@ export default function WorkspaceApp({
     }),
     [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, chatPages],
   );
+  // Scheduled meetings (#953): on for the workspace (opt-in), full members only.
+  const meetingsShown = featureShown("scheduling") && !boot.workspace.guest;
+  const meetingCtx = useMemo(
+    () => ({
+      workspaceId: boot.workspace.id,
+      me: { id: boot.user.id, name: boot.user.name },
+      members: boot.members,
+      spaces: boot.spaces.filter((sp) => !sp.deleted_at && (!writableSpaces || writableSpaces.has(sp.id)) && boot.workspace.role !== "viewer").map((sp) => ({ id: sp.id, name: sp.name })),
+      guestLinks: featureShown("guestlinks") && featureShown("calls"),
+      mail: !!boot.instance?.mail,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, boot.instance?.mail, hiddenModules],
+  );
+  const meetingDatabases = useMemo(() => activePages.filter((p) => p.kind === "database").map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") })), [activePages, t]);
+  useEffect(() => {
+    const plan = (e: Event) => setPlanning((e as CustomEvent<PlanMeeting>).detail ?? {});
+    window.addEventListener(PLAN_MEETING_EVENT, plan);
+    return () => window.removeEventListener(PLAN_MEETING_EVENT, plan);
+  }, []);
   const openChatPlace = (place: string, e?: React.MouseEvent) => {
     if (e && tabs.on && openModeOf(e) !== "here" && tabs.openPlace(place, openModeOf(e))) return;
     setMobile(false);
@@ -4976,6 +5018,12 @@ export default function WorkspaceApp({
       },
       { label: t("Posteingang öffnen", "Open inbox"), keywords: "inbox benachrichtigungen", icon: Bell, run: () => go("inbox") },
       ...(chatShown ? [{ label: t("Chat öffnen", "Open chat"), keywords: "chat kanal channel nachricht message", icon: ChatsCircle, module: "chat" as const, run: () => go("chat") }] : []),
+      ...(meetingsShown
+        ? [
+            { label: t("Meetings öffnen", "Open meetings"), keywords: t("meetings termine besprechung kalender", "meetings termine appointments calendar"), icon: CalendarCheck, module: "scheduling" as const, run: () => go("meetings") },
+            { label: t("Meeting planen", "Plan a meeting"), keywords: t("meeting einladen termin", "meeting invite schedule"), icon: CalendarCheck, module: "scheduling" as const, run: () => setPlanning({}) },
+          ]
+        : []),
       { label: t("Meine Aufgaben", "My tasks"), keywords: t("tasks todo fällig", "tasks todo fällig due aufgaben"), icon: CheckSquare, run: () => go("tasks"), place: "tasks" },
       { label: t("Tags", "Tags"), keywords: t("tags schlagwörter eigenschaften", "tags labels properties schlagwörter"), icon: TagIcon, run: () => go("tags") },
       ...(hasLibrary ? [{ label: t("Bibliothek öffnen", "Open library"), keywords: t("bibliothek regale bücher wissen", "bibliothek regale bücher library shelves books knowledge"), icon: Books, run: openLibraryHome }] : []),
@@ -5519,6 +5567,13 @@ export default function WorkspaceApp({
                 </span>
               )}
             </button>
+            {/* Scheduled meetings (#953): only while switched on. */}
+            {meetingsShown && (
+              <button title={navCompact ? t("Meetings", "Meetings") : undefined} className={screen === "meetings" ? "selected" : ""} onClick={() => go("meetings")}>
+                <CalendarCheck size={19} />
+                <span className="main-nav-label">{t("Meetings", "Meetings")}</span>
+              </button>
+            )}
             {/* Hidden by the workspace (#564) – while open, it stays. */}
             {(placeShown("tasks") || screen === "tasks") && (
             <button title={navCompact ? t("Meine Aufgaben", "My tasks") : undefined}
@@ -6194,6 +6249,7 @@ export default function WorkspaceApp({
                     inbox: t("Posteingang", "Inbox"),
                     tasks: t("Meine Aufgaben", "My tasks"),
                     chat: t("Chat", "Chat"),
+                    meetings: t("Meetings", "Meetings"),
                     tags: t("Tags", "Tags"),
                     collection: boot.collections?.find((c) => c.id === collectionId)?.name ?? t("Sammlung", "Collection"),
                     library: t("Bibliothek", "Library"),
@@ -7360,6 +7416,22 @@ export default function WorkspaceApp({
             />
           )}
           {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
+          {screen === "meetings" && (meetingsShown || meetingId) && (
+            <MeetingScreen
+              ctx={meetingCtx}
+              selected={meetingId}
+              databases={meetingDatabases}
+              navigate={(hash) => {
+                location.hash = hash;
+              }}
+              openPage={(pageId) => {
+                location.hash = pageLocationHash({ pageId });
+              }}
+            />
+          )}
+          {screen === "meetings" && !meetingsShown && !meetingId && (
+            <div className="loading-content">{t("Meetings sind in diesem Arbeitsbereich ausgeschaltet.", "Meetings are switched off in this workspace.")}</div>
+          )}
           {screen === "chat" && chatPlace && !chatShown && !chatPlace.channelId && (
             <div className="loading-content">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</div>
           )}
@@ -7478,6 +7550,18 @@ export default function WorkspaceApp({
         </div>
       </main>
       {newChat && <ChatNewDialogs ctx={chatCtx} kind={newChat} onClose={() => setNewChat(null)} />}
+      {planning && meetingsShown && (
+        <MeetingDialog
+          ctx={meetingCtx}
+          calendar={planning.calendar ?? null}
+          initialStart={planning.start}
+          onClose={() => setPlanning(null)}
+          onSaved={(id) => {
+            setPlanning(null);
+            location.hash = `meeting/${id}`;
+          }}
+        />
+      )}
       {/* The docked side panel's place (components/side-panel.tsx). */}
       <div id="side-dock-root" className="side-dock-root" />
       {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} />}

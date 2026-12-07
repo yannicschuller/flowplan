@@ -615,3 +615,16 @@ test("monitoring shows the media server: configured, reachable, version as repor
   mediaServerOff();
   mkdirSync(EGRESS_DIR, { recursive: true });
 });
+
+test("schema 174 and the PostgreSQL schema know the tables and columns", async () => {
+  const { SCHEMA_VERSION } = await import("../lib/db");
+  assert.ok(SCHEMA_VERSION >= 174);
+  const { readFileSync } = await import("node:fs");
+  const schema = JSON.parse(readFileSync("lib/db-driver/postgres-schema.json", "utf8")) as { tables: { name: string; sql?: string }[] };
+  for (const name of ["call_recordings", "call_consents", "call_questions", "call_question_votes"])
+    assert.ok(schema.tables.some((t) => t.name === name), name);
+  const { tableColumns } = await import("../lib/db");
+  const columns = async (table: string) => await tableColumns(table);
+  for (const column of ["webinar", "breakout", "removed"]) assert.ok((await columns("calls")).includes(column), column);
+  for (const column of ["room", "moderator"]) assert.ok((await columns("call_members")).includes(column), column);
+});

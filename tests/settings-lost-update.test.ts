@@ -53,7 +53,7 @@ const anna = await account("anna"),
   ben = await account("ben");
 const wid = await createWorkspace(anna.id, "Einstellungen");
 // Chat and calls are off until a workspace switches them on (#951, #952): on here.
-await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat", "calls"]), wid);
+await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat", "calls", "scheduling", "guestlinks"]), wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "owner");
 const boot = () => bootstrap(anna, wid);
 

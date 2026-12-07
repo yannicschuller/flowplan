@@ -30,6 +30,10 @@
 //   Retention  the administrators' `callRecordingDays` (default 30, 0 =
 //              keep): the recording's file is deleted then (the transcript
 //              page stays – people may have worked on it).
+//   Guests     of a meeting's guest link (#953) have no account to answer
+//              with: no recording starts while one is in the call, and none
+//              joins while one is asked for or runs
+//              (lib/scheduling/guest-call.ts).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { z } from "zod";
@@ -49,6 +53,7 @@ export const RECORDING_TEXTS = {
   notHere: "Hier lässt sich nicht aufzeichnen.",
   gone: "Diese Aufzeichnung ist beendet.",
   speak: "Aufzeichnen kann, wer im Anruf sprechen darf.",
+  guests: "Solange Gäste ohne Konto im Anruf sind, lässt sich nicht aufzeichnen.",
 } as const;
 
 type RecordingRow = {
@@ -239,6 +244,34 @@ const chatTarget: RecordingTarget = {
 registerRecordingTarget("channel", chatTarget);
 registerRecordingTarget("direct", chatTarget);
 
+// A scheduled meeting's call (#953): its minutes page – for a series, the
+// page of the occurrence that was running (made when missing).
+async function minutesPage(contextId: string, at: number, user: Identity) {
+  const { meetingRow, ruleOf, timeOf, ensureOccurrencePage } = await import("../scheduling/meetings");
+  const { nextOccurrence } = await import("../scheduling/time");
+  const m = await meetingRow(contextId);
+  if (!m) throw new HttpError(404, RECORDING_TEXTS.notHere);
+  let pageId = m.page_id;
+  if (ruleOf(m)) {
+    const start = nextOccurrence(timeOf(m), at - 6 * 3_600_000);
+    if (start !== null && start !== undefined) pageId = (await ensureOccurrencePage(m, start, user)) ?? m.page_id;
+  }
+  if (!pageId) throw new HttpError(409, RECORDING_TEXTS.notHere);
+  return pageId;
+}
+registerRecordingTarget("meeting", {
+  async check(user, contextId) {
+    await pageTarget.check(user, await minutesPage(contextId, Date.now(), user));
+  },
+  async store(user, contextId, file, info) {
+    return await pageTarget.store(user, await minutesPage(contextId, info.startedAt, user), file, info);
+  },
+  async results(user, contextId, info) {
+    return await pageTarget.results(user, await minutesPage(contextId, info.startedAt, user), info);
+  },
+  purge: (fileId) => pageTarget.purge(fileId),
+});
+
 // ---- Asking, agreeing, starting, stopping ----
 
 async function recording(id: string) {
@@ -262,6 +295,8 @@ export async function requestRecording(user: Identity, callId: string, clientId:
   if (!(member.speaker > 0)) throw new HttpError(403, RECORDING_TEXTS.speak);
   if (!mediaServerConfig()?.egress || !mediaServerApi()) throw new HttpError(409, RECORDING_TEXTS.noEgress);
   if (await activeRecording(callId)) throw new HttpError(409, RECORDING_TEXTS.running);
+  const { extraParticipants } = await import("./extras");
+  if ((await extraParticipants(callId)).length) throw new HttpError(409, RECORDING_TEXTS.guests);
   await targetFor(row.context_kind).check(user, row.context_id);
   const { contextAccess } = await import("./rights");
   const title = (await contextAccess(user, contextOf(row))).title.slice(0, 200);
@@ -398,7 +433,10 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
     const room = parseRoomName(event.room);
     if (!room) return { handled: false };
     const member = await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", room.callId, event.identity);
-    if (!member || (Number(member.room) || 0) !== room.breakout) {
+    // A meeting's guest (#953) is in the main room.
+    const { extraParticipants } = await import("./extras");
+    const guest = !member && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => g.id === event.identity);
+    if (!guest && (!member || (Number(member.room) || 0) !== room.breakout)) {
       const api = mediaServerApi();
       await api?.remove(event.room, event.identity).catch(() => {});
       return { handled: true, removed: true };

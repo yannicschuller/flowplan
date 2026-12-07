@@ -2,6 +2,8 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { FEATURE_BLOCKS } from "../../lib/feature-blocks";
+import { FEATURE_MODULES, OPT_IN_MODULES } from "../../lib/feature-modules";
 
 // #836: the building blocks as cards (Settings → Funktionen), the workspace's
 // switches (Settings → Arbeitsbereich → Funktionen) and the hint on a page of
@@ -101,7 +103,7 @@ test("cards: groups, always-on blocks, toggling, the warning, what goes along an
     const documents = cards.locator('[data-block="documents"]');
     await expect(documents).toContainText("Immer an");
     await expect(documents.getByRole("switch")).toHaveCount(0);
-    await expect(cards.locator(".feature-card")).toHaveCount(20);
+    await expect(cards.locator(".feature-card")).toHaveCount(FEATURE_BLOCKS.length);
     await cards.getByRole("switch", { name: "Whiteboards", exact: true }).click();
     // A whiteboard exists: it asks.
     await expect(page.getByRole("alertdialog")).toContainText("Du hast 1 Whiteboard – „Whiteboards“ trotzdem ausblenden?");
@@ -159,7 +161,9 @@ test("workspace: the owner switches a block off – the member can't create it, 
     const ask = o.page.getByRole("alertdialog");
     await expect(ask).toContainText("Dieser Arbeitsbereich hat 1 Whiteboard");
     await ask.getByRole("button", { name: "Ausschalten" }).click();
-    await expect.poll(async () => (await bootOf(o.page)).modules.workspaceOff).toEqual(["whiteboards"]);
+    // The opt-in blocks (chat, calls …) stay off as well: never switched on.
+    const off = FEATURE_MODULES.filter((m) => m === "whiteboards" || OPT_IN_MODULES.includes(m));
+    await expect.poll(async () => (await bootOf(o.page)).modules.workspaceOff).toEqual(off);
     await shot(o.page, "feature836-workspace-1440");
 
     // The member, in the owner's workspace.

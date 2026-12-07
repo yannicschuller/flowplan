@@ -1,0 +1,72 @@
+// Small helpers of the meetings' interface (#953): times in a zone, the
+// zones to choose from, the address of a meeting. No server imports.
+import type { Recurrence } from "@/lib/recurrence";
+
+export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
+export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean };
+export type MeetingDetail = {
+  id: string;
+  workspaceId: string;
+  spaceId: string | null;
+  title: string;
+  agenda: string;
+  start: string;
+  timeZone: string;
+  duration: number;
+  rule: Recurrence | null;
+  startsAt: number;
+  endsAt: number | null;
+  status: "scheduled" | "poll";
+  organizer: { id: string; name: string } | null;
+  attendees: { id: string; userId: string | null; name: string; email?: string; response: MeetingResponse; external: boolean }[];
+  me: { organizer: boolean; moderator: boolean; attendee: string | null; response: MeetingResponse | null };
+  pageId: string | null;
+  calendar: { pageId: string; rowId: string } | null;
+  next: number | null;
+  running: boolean;
+  remindMin: number;
+  link: string;
+  calls: boolean;
+  guestLinks: boolean;
+  guest: { url: string; share: string | null } | null;
+  poll: { id: string; start: string; startsAt: number; yes: number; maybe: number; no: number; mine: string | null }[] | null;
+  waiting: { id: string; name: string; since: number; state: string }[];
+};
+
+export const MEETING_HASH = /^#?meetings?(?:\/([0-9a-f-]{36}))?$/i;
+export const parseMeetingHash = (hash: string) => {
+  const m = MEETING_HASH.exec(hash);
+  return m ? { id: m[1] ?? null } : null;
+};
+export const meetingHash = (id?: string | null) => (id ? `#meeting/${id}` : "#meetings");
+
+export function browserZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+export function timeZones(): string[] {
+  try {
+    const list = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone");
+    if (list?.length) return list.includes("UTC") ? list : ["UTC", ...list];
+  } catch {}
+  return ["UTC", "Europe/Berlin", "Europe/London", "Europe/Paris", "America/New_York", "America/Los_Angeles", "Asia/Shanghai", "Asia/Tokyo"];
+}
+// "2026-12-10T10:00" of an instant in a zone (for <input type=datetime-local>).
+export function localOf(ms: number, zone: string) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(ms)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+export function formatWhen(ms: number, minutes: number, zone: string, tag: string) {
+  const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short", timeZone: zone }).format(ms);
+  const end = new Intl.DateTimeFormat(tag, { timeStyle: "short", timeZone: zone }).format(ms + minutes * 60_000);
+  return `${day} – ${end}`;
+}
+export const formatDay = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }).format(ms);
+export const formatTime = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { timeStyle: "short" }).format(ms);

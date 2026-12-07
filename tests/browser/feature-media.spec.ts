@@ -2,16 +2,20 @@ import { test, expect, type Browser, type BrowserContextOptions, type Locator, t
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { FEATURE_BLOCKS } from "../../lib/feature-blocks";
+import { MEDIA_PENDING, featureMedia } from "../../lib/feature-media";
 
 // #837: the pictures on the cards of Settings → Funktionen
 // (components/feature-cards.tsx, FeatureMediaSlot; files from
 // `npm run feature-media` in public/features/).
 //
 // Test plan
-//   1. Stills: every one of the 20 cards shows its still – German light
+//   1. Stills: every card with pictures shows its still – German light
 //      for a German account, loaded from this server (CSP img-src 'self',
 //      no violation), alt text = the block's sentence; no video element and
-//      no request for a loop before anyone asks for one.
+//      no request for a loop before anyone asks for one. A block whose
+//      pictures are still pending (MEDIA_PENDING: chat, calls) shows its
+//      icon instead, no picture.
 //   2. Hover plays (desktop): the loop of that block starts – muted,
 //      looped, inline, no audio, time advancing – and lies over the still;
 //      leaving the card pauses it. Focus (keyboard: the card's switch)
@@ -29,7 +33,9 @@ import { join } from "node:path";
 // FEATURE837_SHOTS (a folder).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const LOAD = 30_000;
-const BLOCKS = 20;
+// Every block has a card; the ones with pictures show a still.
+const BLOCKS = FEATURE_BLOCKS.length;
+const STILLS = FEATURE_BLOCKS.filter((b) => featureMedia(b.id)).length;
 
 function account() {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -102,7 +108,12 @@ test.describe("feature media on the cards", () => {
       expect(o.csp).toContain("img-src 'self'");
       expect(o.csp).toContain("media-src 'self'");
       const imgs = o.cards.locator(".feature-card-media img");
-      await expect(imgs).toHaveCount(BLOCKS);
+      await expect(imgs).toHaveCount(STILLS);
+      // Pictures still pending: the icon, no picture, no loop.
+      for (const id of MEDIA_PENDING) {
+        await expect(card(o.cards, id).locator(".feature-card-media.icon")).toHaveCount(1);
+        await expect(card(o.cards, id).locator(".feature-card-media img")).toHaveCount(0);
+      }
       const facts = await imgs.evaluateAll((list) =>
         list.map((img) => {
           (img as HTMLImageElement).loading = "eager";
@@ -238,7 +249,7 @@ test.describe("feature media on the cards", () => {
     try {
       await expect(o.page.locator("html")).toHaveAttribute("data-theme", "dark");
       const imgs = await o.cards.locator(".feature-card-media img").evaluateAll((list) => list.map((i) => new URL((i as HTMLImageElement).src).pathname));
-      expect(imgs).toHaveLength(BLOCKS);
+      expect(imgs).toHaveLength(STILLS);
       for (const src of imgs) expect(src).toMatch(/^\/features\/de\/[a-z]+-dark\.webp$/);
       const views = card(o.cards, "views");
       await views.scrollIntoViewIfNeeded();

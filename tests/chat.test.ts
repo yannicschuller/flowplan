@@ -15,7 +15,7 @@ import type { Identity } from "../lib/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-chat-"));
 process.env.APP_URL = "https://flowplan.example.test";
-const { all, id, one, run, SCHEMA_VERSION } = await import("../lib/db");
+const { all, id, one, run, SCHEMA_VERSION, tableColumns } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const api = await import("../lib/api");
 const chat = await import("../lib/chat");
@@ -83,7 +83,7 @@ test("schema 169: the chat tables, workspaces.modules_on and chat_retention_days
   assert.ok(SCHEMA_VERSION >= 169);
   for (const table of ["chat_channels", "chat_members", "chat_messages", "chat_reactions", "chat_reads", "chat_attachments", "chat_links"])
     assert.ok(await one(`SELECT 1 FROM ${table} WHERE 1=0 UNION SELECT 1`), table);
-  const columns = (await all<{ name: string }>("PRAGMA table_info(workspaces)")).map((c) => c.name);
+  const columns = await tableColumns("workspaces");
   assert.ok(columns.includes("modules_on") && columns.includes("chat_retention_days"));
 });
 
@@ -103,8 +103,9 @@ test("chat is off until the workspace's owners switch it on", async () => {
   assert.equal((await one<{ modules_on: string }>("SELECT modules_on FROM workspaces WHERE id=?", wid))!.modules_on, '["chat"]');
   // Switching another block off keeps chat on (the lists are separate).
   await act(olga, { action: "workspace.modules", workspaceId: wid, turnOff: ["forms"] });
-  // (Calls, #952, are off until switched on as well.)
-  assert.deepEqual((await storedWorkspaceModules(wid)).off, ["forms", "calls"]);
+  // (Calls, #952, scheduled meetings and guest links, #953, are off until
+  // switched on as well.)
+  assert.deepEqual((await storedWorkspaceModules(wid)).off, ["forms", "calls", "scheduling", "guestlinks"]);
   await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["forms"] });
   assert.equal((await chat.listChannels(olga, wid)).enabled, true);
   // The feature assistant proposes it for teams, not for people alone.

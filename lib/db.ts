@@ -1814,6 +1814,12 @@ function migrate(d: DatabaseSync) {
   // messages, read receipts in direct conversations, files uploaded into a
   // conversation.
   migrateChatExtras(d);
+  // Schema 173 – scheduled meetings (#953, lib/scheduling/): meetings with
+  // their attendees (members and invited addresses), occurrences of a
+  // series with their minutes pages, time polls, the waiting room of guest
+  // links, action items taken over; users.freebusy_off. (172 is taken by
+  // the chat's and calls' extras of a parallel branch.)
+  migrateScheduling(d);
   // Schema 172 – presence and status in the chat (#951, lib/chat-presence.ts):
   // user_status (a custom status, do not disturb, quiet hours) and
   // chat_messages.call_id (the message that announces a call, #952).
@@ -2177,6 +2183,56 @@ export function migrateChat(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS chat_attachments_file ON chat_attachments(file_id);
     CREATE TABLE IF NOT EXISTS chat_links(message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,PRIMARY KEY(message_id,page_id));
     CREATE INDEX IF NOT EXISTS chat_links_page ON chat_links(page_id);`);
+}
+// Schema 173 (#953, lib/scheduling/): scheduled meetings.
+// sched_meetings – one meeting or series: its workspace and space (where
+//   the minutes pages go), organiser, title, agenda, the first start as a
+//   local time in its time zone (start_local, time_zone), the duration, the
+//   series rule (rrule: lib/recurrence.ts JSON, NULL: once), starts_at /
+//   ends_at in UTC ms (ends_at NULL: a series without end), the ICS uid and
+//   sequence, status 'scheduled' or 'poll' (times are being voted on),
+//   the minutes page of a single meeting (page_id), a calendar record it
+//   came from (db_page_id, row_id), how long before a start members are
+//   reminded (remind_min), the guest link's nonce (guest_nonce: NULL – none;
+//   a new one ends every link handed out before) and the share link of a
+//   page guests may see (guest_share).
+// sched_attendees – members (user_id) and invited addresses (email, only
+//   while the meeting exists – deleting the meeting deletes them), their
+//   answer ('needs','accepted','declined','tentative'), a token nonce for
+//   the links in the mail.
+// sched_occurrences – one row per occurrence of a series that has its own
+//   minutes page (made when it starts or is opened), or was cancelled.
+// sched_poll_slots / sched_poll_votes – proposed times and the votes.
+// sched_guests – people who came through the guest link: their name, the
+//   waiting room's state, last seen; never an address or an account.
+// sched_actions – action items of a minutes page taken over as records.
+// sched_sent – reminders already sent per occurrence.
+// users.freebusy_off – the person keeps their busy times out of "finding a
+//   time".
+export function migrateScheduling(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "freebusy_off"))
+    d.exec("ALTER TABLE users ADD COLUMN freebusy_off INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS sched_meetings(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,space_id TEXT REFERENCES spaces(id) ON DELETE SET NULL,organizer_id TEXT REFERENCES users(id) ON DELETE SET NULL,title TEXT NOT NULL,agenda TEXT NOT NULL DEFAULT '',start_local TEXT NOT NULL,time_zone TEXT NOT NULL,duration_min INTEGER NOT NULL,rrule TEXT,starts_at INTEGER NOT NULL,ends_at INTEGER,uid TEXT NOT NULL UNIQUE,sequence INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'scheduled',page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,db_page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,row_id TEXT,remind_min INTEGER NOT NULL DEFAULT 10,guest_nonce TEXT,guest_share TEXT,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS sched_meetings_workspace ON sched_meetings(workspace_id,starts_at);
+    CREATE INDEX IF NOT EXISTS sched_meetings_organizer ON sched_meetings(organizer_id);
+    CREATE INDEX IF NOT EXISTS sched_meetings_page ON sched_meetings(page_id);
+    CREATE TABLE IF NOT EXISTS sched_attendees(id TEXT PRIMARY KEY,meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,email TEXT,name TEXT NOT NULL DEFAULT '',response TEXT NOT NULL DEFAULT 'needs',responded_at INTEGER,nonce TEXT NOT NULL,created_at INTEGER NOT NULL,UNIQUE(meeting_id,user_id),UNIQUE(meeting_id,email));
+    CREATE INDEX IF NOT EXISTS sched_attendees_user ON sched_attendees(user_id);
+    CREATE TABLE IF NOT EXISTS sched_occurrences(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,start_ms INTEGER NOT NULL,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,cancelled INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(meeting_id,start_ms));
+    CREATE INDEX IF NOT EXISTS sched_occurrences_page ON sched_occurrences(page_id);
+    CREATE TABLE IF NOT EXISTS sched_poll_slots(id TEXT PRIMARY KEY,meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,start_local TEXT NOT NULL,starts_at INTEGER NOT NULL,position INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS sched_poll_slots_meeting ON sched_poll_slots(meeting_id);
+    CREATE TABLE IF NOT EXISTS sched_poll_votes(slot_id TEXT NOT NULL REFERENCES sched_poll_slots(id) ON DELETE CASCADE,attendee_id TEXT NOT NULL REFERENCES sched_attendees(id) ON DELETE CASCADE,vote TEXT NOT NULL,PRIMARY KEY(slot_id,attendee_id));
+    CREATE INDEX IF NOT EXISTS sched_poll_votes_attendee ON sched_poll_votes(attendee_id);
+    CREATE TABLE IF NOT EXISTS sched_guests(id TEXT PRIMARY KEY,meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,name TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'waiting',client_id TEXT,call_id TEXT,media TEXT,created_at INTEGER NOT NULL,seen_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS sched_guests_meeting ON sched_guests(meeting_id,state);
+    CREATE INDEX IF NOT EXISTS sched_guests_call ON sched_guests(call_id);
+    CREATE TABLE IF NOT EXISTS sched_actions(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,task_key TEXT NOT NULL,record_page TEXT,row_id TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,PRIMARY KEY(page_id,task_key));
+    CREATE INDEX IF NOT EXISTS sched_actions_meeting ON sched_actions(meeting_id);
+    CREATE TABLE IF NOT EXISTS sched_sent(meeting_id TEXT NOT NULL REFERENCES sched_meetings(id) ON DELETE CASCADE,start_ms INTEGER NOT NULL,PRIMARY KEY(meeting_id,start_ms));`);
+  // Invitations carry an iCalendar part (METHOD:REQUEST/CANCEL) – mail_queue.ics.
+  if (!(d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).some((c) => c.name === "ics"))
+    d.exec("ALTER TABLE mail_queue ADD COLUMN ics TEXT");
 }
 // Schema 170 (#952, lib/calls/store.ts): calls without a media server.
 // Only what a running call needs, never anything said or shown in it:

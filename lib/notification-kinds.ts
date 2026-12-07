@@ -38,6 +38,9 @@ export const notificationKinds = {
   // mentions. Push only by default – a chat message is no news for the
   // inbox (see inboxFreeKinds).
   chat: "Chatnachrichten",
+  // Scheduled meetings (#953, lib/scheduling/): invitations, changes,
+  // cancellations, the reminder before a start and a guest waiting.
+  meeting: "Meetings",
 } as const;
 export type NotificationKind = keyof typeof notificationKinds;
 // Kinds only administrators get and see in the settings.
@@ -76,6 +79,8 @@ export const notificationDefaults: Record<NotificationKind, NotificationChannels
   error_digest: { inbox: true, push: false, email: false, messenger: false },
   content_report: { inbox: true, push: true, email: true, messenger: false },
   chat: { inbox: false, push: true, email: false, messenger: false },
+  // The invitation itself comes by e-mail with its calendar file already.
+  meeting: { inbox: true, push: true, email: false, messenger: true },
 };// SQL for "this channel is on for this person and kind": their own setting,
 // else the default (table notification_defaults, filled from the map above).
 // The chat-app column of a person's row may be NULL (rows saved before it
@@ -125,6 +130,11 @@ export const notificationSubtypes = [
   "content_restricted", // your public page was restricted after a report
   "chat_mention", // mentioned in a chat message (#951)
   "chat_message", // a direct message, a reply in your thread, a channel you follow
+  "meeting_invite", // invited to a meeting (#953)
+  "meeting_update", // a meeting you are invited to changed
+  "meeting_cancel", // … or was cancelled
+  "meeting_reminder", // a meeting starts soon
+  "meeting_guest", // a guest waits in a meeting's waiting room
   "call_ring", // a call in a conversation rings (#951, #952; push only)
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
@@ -148,6 +158,8 @@ export function notificationCategory(kind: string | null | undefined, subtype?: 
     case "reminder":
     case "page_reminder":
       return "task";
+    case "meeting":
+      return "share";
     case "share":
     case "share_request":
       return "share";

@@ -103,7 +103,18 @@ export type CallSession = {
   dismissBroadcast: (id: string) => void;
 };
 
-export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void): CallSession {
+// Where the session talks to: the members' /api/calls, or a meeting's guest
+// link (#953, /api/meet/guest/call) with the guest's credentials in every
+// request (`extra`: in the bodies and the stream's address).
+export type CallEndpoint = { base: string; extra: Record<string, string> };
+const MEMBERS: CallEndpoint = { base: "/api/calls", extra: {} };
+
+export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void, endpoint: CallEndpoint = MEMBERS): CallSession {
+  const base = endpoint.base;
+  const extra = endpoint.extra;
+  const extraQuery = Object.entries(extra)
+    .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+    .join("");
   const client = crypto.randomUUID();
   const listeners = new Set<() => void>();
   let view: SessionView = {
@@ -172,7 +183,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   // Outgoing messages one after another: an offer before its candidates.
   let queue: Promise<unknown> = Promise.resolve();
   const post = <T>(path: string, body: Record<string, unknown>) => {
-    const next = queue.then(() => api<T>(`/api/calls/${path}`, { call: callId, client, ...body }));
+    const next = queue.then(() => api<T>(`${base}/${path}`, { call: callId, client, ...extra, ...body }));
     queue = next.catch(() => {});
     return next;
   };
@@ -237,7 +248,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   function onPageHide() {
     if (!callId || ended) return;
     try {
-      navigator.sendBeacon(`/api/calls/leave`, new Blob([JSON.stringify({ call: callId, client })], { type: "application/json" }));
+      navigator.sendBeacon(`${base}/leave`, new Blob([JSON.stringify({ call: callId, client, ...extra })], { type: "application/json" }));
     } catch {}
   }
 
@@ -351,7 +362,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     try {
       let joined: Joined;
       try {
-        joined = await api<Joined>("/api/calls/join", { kind: context.kind, id: context.id, client, ...(consent ? { consent: true } : {}) });
+        joined = await api<Joined>(`${base}/join`, { kind: context.kind, id: context.id, client, ...extra, ...(consent ? { consent: true } : {}) });
       } catch (e) {
         // A recording runs: the person decides first (the call screen asks).
         if ((e as { status?: number }).status === 428 && !consent) return set({ status: "consent", error: (e as Error).message });
@@ -359,7 +370,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       }
       if (ended) return;
       callId = joined.call.id;
-      if (joined.media.kind === "livekit") {
+      // A meeting's guest link (#953) answers without `media` when it has none of its own.
+      if (joined.media?.kind === "livekit") {
         // Loaded only for a call through the media server.
         const { livekitTransport } = await import("./livekit-transport");
         transport = await livekitTransport({
@@ -383,11 +395,11 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           }
         set({ remote, speaking: transport?.speaking?.() ?? [] });
       });
-      set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: joined.me.moderator, turn: joined.ice.turn });
+      set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: !!joined.me.moderator, turn: joined.ice.turn });
       // The stream first, then the connections: an offer the others send
       // to this tab must find it listening (else it is lost and both sides
       // wait for each other).
-      const s = new EventSource(`/api/calls/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}`);
+      const s = new EventSource(`${base}/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}${extraQuery}`);
       source = s;
       let ready: () => void = () => {};
       const listening = new Promise<void>((resolve) => (ready = resolve));
@@ -445,7 +457,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     async leave() {
       const id = callId;
       finish("ended");
-      if (id) await api("/api/calls/leave", { call: id, client }).catch(() => {});
+      if (id) await api(`${base}/leave`, { call: id, client, ...extra }).catch(() => {});
     },
     toggleMic: guarded(async () => {
       if (tracks.audio) {

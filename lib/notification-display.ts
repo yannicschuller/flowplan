@@ -73,6 +73,18 @@ export function notificationLine(
       return by(t("hat dich im Chat erwähnt", "mentioned you in the chat"), { detail: excerpt, place: p.channel || undefined });
     case "chat_message":
       return by(t("hat dir geschrieben", "wrote to you"), { detail: excerpt, place: p.channel || undefined });
+    // Scheduled meetings (#953, lib/scheduling/): the meeting's title and
+    // when it starts (in the reader's words from the params).
+    case "meeting_invite":
+      return { category, subtype, actor, title: t(`Einladung: ${p.meeting || untitled}`, `Invitation: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+    case "meeting_update":
+      return { category, subtype, actor, title: t(`Geändert: ${p.meeting || untitled}`, `Changed: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+    case "meeting_cancel":
+      return { category, subtype, actor, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+    case "meeting_reminder":
+      return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: p.when || undefined, plain: false };
+    case "meeting_guest":
+      return { category, subtype, title: t(`Gast wartet: ${p.guest || "Gast"}`, `Guest waiting: ${p.guest || "Guest"}`), detail: p.meeting || undefined, plain: false };
     case "call_ring":
       return by(t("ruft dich an", "is calling you"));
     case "comment":
@@ -163,6 +175,11 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
       return t("Zum Eintrag", "Open record");
     case "page_reminder":
       return t("Öffnen", "Open");
+    case "meeting_invite":
+    case "meeting_update":
+    case "meeting_reminder":
+    case "meeting_guest":
+      return t("Zum Meeting", "Open meeting");
     case "comment_mention":
     case "comment":
     case "comment_text":

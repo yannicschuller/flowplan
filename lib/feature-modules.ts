@@ -42,6 +42,11 @@ export const FEATURE_MODULES = [
   // calls on pages and whiteboards (#952).
   "chat",
   "calls",
+  // Scheduled meetings with invitations, minutes pages, series and finding
+  // a time (#953, lib/scheduling/) – "meetings" above is the meeting notes
+  // block (#199) – and guest links into a meeting's call.
+  "scheduling",
+  "guestlinks",
 ] as const;
 export type FeatureModule = (typeof FEATURE_MODULES)[number];
 
@@ -50,7 +55,10 @@ export type FeatureModule = (typeof FEATURE_MODULES)[number];
 // only once its owners switched them on (workspaces.modules_on, Settings →
 // Arbeitsbereich → Funktionen; lib/workspace-modules.ts). Chat and calls
 // change how a team works together, so nobody finds them unasked.
-export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls"];
+// Scheduled meetings and their guest links (#953) as well: guest links let
+// people without an account into a call, so they stay off until the owners
+// decide.
+export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks"];
 
 const known = new Set<string>(FEATURE_MODULES);
 export const isFeatureModule = (value: unknown): value is FeatureModule => typeof value === "string" && known.has(value);
@@ -163,6 +171,10 @@ export const OTHER_ENTRY_POINTS: Partial<Record<FeatureModule, string[]>> = {
   marketplace: ["components/marketplace.tsx", "components/settings/user/extensions.tsx"],
   // "Anruf starten" and "Anruf läuft – beitreten" on a page (#952).
   calls: ["components/calls/call-button.tsx"],
+  // "Meeting planen" in calendar views and the meetings screen (#953).
+  scheduling: ["components/scheduling/schedule-button.tsx"],
+  // "Gastlink erstellen" of a meeting (#953).
+  guestlinks: ["components/scheduling/meeting-view.tsx"],
 };
 
 // Whether an entry point belonging to `module` (none: always) shows.

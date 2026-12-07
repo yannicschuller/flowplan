@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodeSetupConfig, encodeSetupConfig, setupCodeOf, type SetupConfig } from "../../lib/feature-assistant/setup-link";
+import { TOTAL_BLOCKS, onCount } from "../../lib/feature-assistant";
 import { openPasswordForm } from "./sign-in-form";
 
 // #839: the setup link "#setup?config=v1.…" – a proposal of the feature
@@ -139,7 +140,10 @@ test("an administrator: the proposal pre-filled from the link, nothing applied b
     await expect(assistant.getByRole("switch", { name: "Kalender-Abgleich", exact: true })).not.toBeChecked();
     await expect(assistant.getByRole("switch", { name: "KI", exact: true })).toBeChecked();
     await expect(assistant.getByText("Im Link ausgeschaltet").first()).toBeVisible();
-    await expect(assistant.getByRole("status").filter({ hasText: "17 von 20 Funktionen auf dieser Instanz" })).toBeVisible();
+    // Flashcards and views off, with what needs them.
+    const on = onCount({ instanceOff: ["flashcards", "views"] });
+    expect(on).toBe(TOTAL_BLOCKS - 3);
+    await expect(assistant.getByRole("status").filter({ hasText: `${on} von ${TOTAL_BLOCKS} Funktionen auf dieser Instanz` })).toBeVisible();
     const checklist = assistant.getByRole("group", { name: "Schutz-Einstellungen" });
     await expect(checklist.getByRole("checkbox")).toHaveCount(2);
     for (const box of await checklist.getByRole("checkbox").all()) await expect(box).not.toBeChecked();

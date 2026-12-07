@@ -1,0 +1,130 @@
+// Guests in a meeting's call (#953): the call screen of the guest page
+// talks to /api/meet/guest/call/* (components/calls/call-session.ts with a
+// CallEndpoint) instead of /api/calls/*. A guest the moderators let in
+// joins the meeting's call once it runs (a member started it) and is a
+// participant of its own kind (lib/calls/extras.ts): they speak and show
+// camera and screen, react, never write in the call's chat or mark on a
+// screen, never moderate or ring anyone. Every request checks the link,
+// the guest's key and that they were let in; the stream's keepalive does it
+// again every 15 s – sent out or link withdrawn, they are out at once.
+import { z } from "zod";
+import { HttpError } from "../auth";
+import { one, run } from "../db";
+import { deliver } from "../calls/hub";
+import { registerCallExtras } from "../calls/extras";
+import { callHasRoom, callMode, videoAllowed } from "../calls/limits";
+import { delivered, isDirect, overBudget, signalSchema } from "../calls/signal";
+import { iceConfig } from "../calls/turn";
+import { announceCall, callOf, callViewOf, mediaSchema, runningCall, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
+import { all } from "../db";
+import { requireGuest, type GuestRow } from "./guests";
+
+export const GUEST_CALL_TEXTS = {
+  notStarted: "Das Meeting hat noch nicht begonnen. Bitte warte, bis jemand den Anruf startet.",
+  waiting: "Du wartest noch darauf, hereingelassen zu werden.",
+  only: "Gäste können im Anruf sprechen, die Kamera und den Bildschirm teilen.",
+  recording: "Dieser Anruf wird gerade aufgezeichnet – Gäste können erst danach beitreten.",
+};
+const fail = (status: number, message: string): never => {
+  throw new HttpError(status, message);
+};
+
+registerCallExtras({
+  list: async (callId) =>
+    (await all<GuestRow>("SELECT * FROM sched_guests WHERE call_id=? AND state='incall' AND seen_at>=? ORDER BY created_at", callId, Date.now() - STALE_MS)).map((g) => {
+      let media = { mic: false, cam: false, screen: false };
+      try {
+        const parsed = mediaSchema.safeParse(JSON.parse(g.media || "null"));
+        if (parsed.success) media = parsed.data;
+      } catch {}
+      return { id: g.id, name: g.name, media, joinedAt: Number(g.created_at) };
+    }),
+});
+
+type Auth = { t: unknown; guest: unknown; key: unknown };
+async function inCall(auth: Auth, callId: string, clientId: string) {
+  const { m, guest } = await requireGuest(auth.t, auth.guest, auth.key);
+  if (guest.state !== "incall" || guest.call_id !== callId || guest.client_id !== clientId) fail(409, "Du bist nicht (mehr) in diesem Anruf.");
+  const call = await callOf(callId);
+  if (!call || call.context.kind !== "meeting" || call.context.id !== m.id) fail(404, "Dieser Anruf ist beendet.");
+  return { m, guest, call: call! };
+}
+
+// Joins the meeting's running call from the tab `clientId`.
+export async function guestJoin(auth: Auth, clientId: string, now = Date.now()) {
+  const { m, guest } = await requireGuest(auth.t, auth.guest, auth.key);
+  if (guest.state === "waiting") fail(403, GUEST_CALL_TEXTS.waiting);
+  const running = await runningCall({ kind: "meeting", id: m.id });
+  if (!running) fail(409, GUEST_CALL_TEXTS.notStarted);
+  const call = (await callOf(running!.id))!;
+  const { extraParticipants } = await import("../calls/extras");
+  const guests = (await extraParticipants(call.id)).filter((g) => g.id !== guest.id);
+  if (!callHasRoom(call.members + guests.length, (await import("../calls/media-config")).callMaxPeople())) fail(409, "Der Anruf ist voll.");
+  // A recording asked for or running (#954): a guest cannot agree to it yet.
+  if (await one("SELECT 1 x FROM call_recordings WHERE call_id=? AND status IN ('consent','recording')", call.id)) fail(409, GUEST_CALL_TEXTS.recording);
+  const replaced = guest.state === "incall" && guest.call_id === call.id && guest.client_id && guest.client_id !== clientId ? guest.client_id : null;
+  await run("UPDATE sched_guests SET state='incall',call_id=?,client_id=?,media=NULL,seen_at=? WHERE id=?", call.id, clientId, now, guest.id);
+  if (replaced) deliver({ callId: call.id, to: guest.id, client: replaced, payload: { type: "replaced" } });
+  await announceCall(call.id);
+  // With the media server (#954): a LiveKit token for the main room.
+  const { guestMediaAccess } = await import("../calls/store");
+  return { right: "speak" as const, call: (await callViewOf(call.id))!, me: { speaker: true }, ice: iceConfig(), media: await guestMediaAccess(call.id, guest.id, guest.name) };
+}
+
+// The stream's keepalive: false – the guest is out (its stream ends).
+export async function guestKeepalive(auth: Auth, callId: string, clientId: string, now = Date.now()) {
+  try {
+    const { guest } = await inCall(auth, callId, clientId);
+    if (now - Number(guest.seen_at) >= SEEN_EVERY_MS) await run("UPDATE sched_guests SET seen_at=? WHERE id=?", now, guest.id);
+    return true;
+  } catch (e) {
+    if (e instanceof HttpError) return false;
+    throw e;
+  }
+}
+
+export async function guestLeaveCall(auth: Auth, callId: string, clientId: string) {
+  const { guest } = await requireGuest(auth.t, auth.guest, auth.key);
+  if (guest.call_id !== callId || guest.client_id !== clientId) return { ok: true };
+  await run("UPDATE sched_guests SET state='admitted',call_id=NULL,client_id=NULL,media=NULL WHERE id=?", guest.id);
+  await announceCall(callId);
+  return { ok: true };
+}
+
+const budgets = new Map<string, number[]>();
+export async function guestSignal(auth: Auth, callId: string, clientId: string, body: unknown, now = Date.now()) {
+  const signal = signalSchema.parse(body);
+  const { guest } = await inCall(auth, callId, clientId);
+  if (signal.kind === "chat" || signal.kind === "pointer") fail(403, GUEST_CALL_TEXTS.only);
+  const key = `${callId}:${guest.id}`;
+  const times = budgets.get(key) ?? [];
+  budgets.set(key, times);
+  if (budgets.size > 10_000) for (const k of budgets.keys()) if (k !== key) budgets.delete(k);
+  if (overBudget(times, now)) fail(429, "Zu viele Nachrichten in kurzer Zeit.");
+  const message = delivered(signal, { id: guest.id, name: guest.name }, now);
+  if (isDirect(signal)) {
+    if (signal.to === guest.id) fail(400, "Ungültige Eingabe.");
+    const member = await one("SELECT 1 FROM call_members WHERE call_id=? AND user_id=?", callId, signal.to);
+    const other = member ? null : await one("SELECT 1 FROM sched_guests WHERE call_id=? AND id=? AND state='incall'", callId, signal.to);
+    if (!member && !other) fail(409, "Diese Person ist nicht mehr im Anruf.");
+    deliver({ callId, to: signal.to, payload: message });
+  } else deliver({ callId, except: guest.id, payload: message });
+  return { ok: true };
+}
+
+export async function guestMedia(auth: Auth, callId: string, clientId: string, body: unknown) {
+  const media = mediaSchema.parse(body);
+  const { guest, call } = await inCall(auth, callId, clientId);
+  const { extraParticipants } = await import("../calls/extras");
+  const guests = await extraParticipants(callId);
+  if ((media.cam || media.screen) && !videoAllowed(callMode(call.members + guests.length))) fail(409, "Ab 7 Personen ist der Anruf nur Audio.");
+  if (media.screen) {
+    const sharing = await all<{ media: string | null }>("SELECT media FROM call_members WHERE call_id=?", callId);
+    if (sharing.some((s) => call.mediaOf(s.media).screen) || guests.some((g) => g.id !== guest.id && g.media.screen)) fail(409, "Es teilt gerade schon jemand den Bildschirm.");
+  }
+  await run("UPDATE sched_guests SET media=? WHERE id=?", JSON.stringify(media), guest.id);
+  await announceCall(callId);
+  return { ok: true };
+}
+
+export const guestCallBody = z.object({ call: z.uuid(), client: z.uuid() });

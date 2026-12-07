@@ -34,6 +34,7 @@ import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type
 import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal";
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
+import { extraParticipants } from "./extras";
 import { silencedPeople } from "../chat-presence";
 
 export const KEEPALIVE_MS = 15_000;
@@ -54,6 +55,8 @@ export type Participant = {
   // The breakout room they are in (0: the main room) and whether they moderate.
   room: number;
   moderator: boolean;
+  // A guest without an account (#953, lib/calls/extras.ts).
+  guest?: boolean;
 };
 export type Breakout = { rooms: number; endsAt: number | null; message: string | null; at: number };
 export type RecordingView = { id: string; kind: "av" | "audio"; status: RecordingStatus; by: string | null; transcript: boolean; agreed: string[]; requestedAt: number };
@@ -163,7 +166,7 @@ async function questionsView(callId: string): Promise<QuestionView[]> {
 }
 
 export async function view(row: CallRow): Promise<CallView> {
-  const people = (await members(row.id)).map((m) => ({
+  const people: Participant[] = (await members(row.id)).map((m) => ({
     id: m.user_id,
     name: m.name.slice(0, 200),
     speaker: m.speaker > 0,
@@ -174,6 +177,9 @@ export async function view(row: CallRow): Promise<CallView> {
     room: Number(m.room) || 0,
     moderator: !!m.moderator,
   }));
+  // Guests of a meeting's guest link (#953): they speak, never moderate.
+  for (const g of await extraParticipants(row.id))
+    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: true, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true });
   const starter = row.started_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.started_by) : undefined;
   const features = callFeatures();
   return {
@@ -211,6 +217,30 @@ export async function announce(row: CallRow, ended = false) {
   if (ended) deliver({ callId: row.id, payload: { type: "ended" } });
   else deliver({ callId: row.id, payload: { type: "state", call: await view(row) } });
   callsChanged([contextKey(contextOf(row))]);
+}
+
+// For participants kept elsewhere (#953 guests, lib/calls/extras.ts): tells
+// the call that someone came, changed their media or left.
+export async function announceCall(callId: string) {
+  const row = await callRow(callId);
+  if (row) await announce(row);
+}
+// A call's row and the size it has with its guests (#953).
+export async function callOf(callId: string) {
+  const row = await callRow(callId);
+  if (!row) return null;
+  const n = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", callId);
+  return { id: row.id, context: contextOf(row), members: Number(n?.n), mediaOf: (value: string | null) => mediaOf(value) };
+}
+export async function callViewOf(callId: string) {
+  const row = await callRow(callId);
+  return row ? await view(row) : null;
+}
+export async function runningCall(context: CallContext) {
+  const row = await one<CallRow>("SELECT * FROM calls WHERE context_kind=? AND context_id=?", context.kind, context.id);
+  if (!row) return null;
+  const n = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=? AND seen_at>=?", row.id, Date.now() - STALE_MS);
+  return Number(n?.n) ? { id: row.id } : null;
 }
 
 // Whether a call runs in a context, as this person may see it.
@@ -263,7 +293,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     const existing = await one<{ client_id: string; speaker: number; room: number }>("SELECT client_id,speaker,room FROM call_members WHERE call_id=? AND user_id=?", row.id, user.id);
     if (!existing) {
       const others = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", row.id);
-      if (!callHasRoom(Number(others?.n), callMaxPeople())) throw new HttpError(409, "Der Anruf ist voll.");
+      if (!callHasRoom(Number(others?.n) + (await extraParticipants(row.id)).length, callMaxPeople())) throw new HttpError(409, "Der Anruf ist voll.");
     }
     // A recording asked for or running: only who agrees joins (#954).
     const recording = await one<{ id: string; status: RecordingStatus }>(
@@ -313,6 +343,13 @@ async function mediaAccess(user: Identity, callId: string, room: number, speaker
   if (!config) return { kind: "mesh" };
   const name = roomName(callId, room);
   return { kind: "livekit", url: config.url, room: name, token: await livekitToken({ room: name, speaker, identity: user.id, name: user.name }, config) };
+}
+// A guest of a meeting's guest link (#953): speaks in the main room.
+export async function guestMediaAccess(callId: string, guestId: string, name: string): Promise<MediaAccess> {
+  const config = mediaServerConfig();
+  if (!config) return { kind: "mesh" };
+  const room = roomName(callId);
+  return { kind: "livekit", url: config.url, room, token: await livekitToken({ room, speaker: true, identity: guestId, name }, config) };
 }
 // POST /api/calls/token: a fresh token – after a breakout room opened or
 // closed, or when the connection to LiveKit has to be made again. The
@@ -440,7 +477,9 @@ export async function relaySignal(user: Identity, callId: string, clientId: stri
   const room = Number(member.room) || 0;
   if (isDirect(signal)) {
     if (signal.to === user.id) throw new HttpError(400, "Ungültige Eingabe.");
-    const target = await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, signal.to);
+    const target =
+      (await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, signal.to)) ||
+      ((await extraParticipants(callId)).some((g) => g.id === signal.to) ? { room: 0 } : undefined);
     if (!target) throw new HttpError(409, "Diese Person ist nicht mehr im Anruf.");
     // Breakout rooms (#954): each room is a mesh of its own.
     if ((Number(target.room) || 0) !== room) throw new HttpError(409, "Diese Person ist gerade in einem anderen Raum.");
@@ -459,11 +498,13 @@ export async function setMedia(user: Identity, callId: string, clientId: string,
   const { row, member } = await participant(user, callId, clientId);
   if ((media.mic || media.cam || media.screen) && !member.speaker) throw new HttpError(403, "Du hörst in diesem Anruf zu. Hebe die Hand, um mitzumachen.");
   const count = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", callId);
-  if ((media.cam || media.screen) && !videoAllowed(callMode(Number(count?.n), callFeatures().mediaServer))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
+  const guests = await extraParticipants(callId);
+  if ((media.cam || media.screen) && !videoAllowed(callMode(Number(count?.n) + guests.length, callFeatures().mediaServer))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
   if (media.screen) {
     // One shared screen at a time (per room).
     for (const other of await all<{ user_id: string; media: string | null }>("SELECT user_id,media FROM call_members WHERE call_id=? AND user_id<>? AND room=?", callId, user.id, Number(member.room) || 0))
       if (mediaOf(other.media).screen) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
+    if (guests.some((g) => g.media.screen)) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
   }
   await run("UPDATE call_members SET media=? WHERE call_id=? AND user_id=?", JSON.stringify(media), callId, user.id);
   await announce(row);
