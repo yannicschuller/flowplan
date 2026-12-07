@@ -8,6 +8,7 @@ import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Extension, Mark, Node, mergeAttributes, getSchema, getMarkRange, getAttributesFromExtensions, getRenderedAttributes } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { PAGE_CHIP, chipFromElement, chipTitle, isPageChipHref } from "./page-chip";
+import { TagMention } from "./tag-mention";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
@@ -1450,4 +1451,5 @@ export const LinkCard = Node.create({
     ];
   },
 });
-documentExtensions.push(Mention, PageLink, Columns, Column, Tabs, Tab, Media, LinkCard, Citation, Bibliography, ...meetingExtensions);
+// Tags in the text (#984, lib/tag-mention.ts).
+documentExtensions.push(Mention, PageLink, TagMention, Columns, Column, Tabs, Tab, Media, LinkCard, Citation, Bibliography, ...meetingExtensions);

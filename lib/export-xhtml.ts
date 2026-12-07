@@ -23,6 +23,7 @@ import { sanitizeDrawioSvg } from "./drawio-svg";
 import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
 import { exportImageSource } from "./image-view";
+import { TAG_MENTION, tagMentionText } from "./tag-mention";
 
 export type XhtmlContext = {
   // The address a link may keep (absolute, or relative within the export),
@@ -134,6 +135,8 @@ export function documentXhtml(html: string, context: XhtmlContext): string {
       return `<sup class="footnote-ref" id="${prefix}fnref-${number}"><a href="#${prefix}fn-${number}">${number}</a></sup>`;
     }
     if (node.type.name === "mention") return `<span class="mention">@${xml(String(node.attrs.label || ""))}</span>`;
+    // A tag in the text (#984): "#Name".
+    if (node.type.name === TAG_MENTION) return `<span class="tag-mention">${xml(tagMentionText(String(node.attrs.name || "")))}</span>`;
     // A status badge (#807): its text bold in its colour.
     if (node.type.name === "statusBadge") return `<strong class="status-badge" style="color:#${STATUS_HEX[statusColor(node.attrs.color)]}">${xml(statusText(node.attrs.text))}</strong>`;
     if (node.type.name === "meetingCite") return `<sup class="meeting-cite">${xml(cites.label(node.attrs))}</sup>`;

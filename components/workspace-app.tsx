@@ -138,6 +138,7 @@ import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
 import { useSidebarFolds } from "./sidebar-folds-state";
 import { setLinkTargetPages } from "./page-link-icons-store";
+import { setMentionTags } from "./tag-mention-view";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { indexById, structuralPath } from "@/lib/page-path";
 import { e2eBuild } from "@/lib/e2e-build";
@@ -3101,6 +3102,8 @@ export default function WorkspaceApp({
   // Links in documents show the icons of these pages (#96) and follow
   // their changes like titles do (components/page-link-icons.tsx).
   useEffect(() => setLinkTargetPages(activePages), [activePages]);
+  // Tags in the text (#984, components/tag-mention-view.tsx): their look and where they lead.
+  useEffect(() => setMentionTags(boot.taxonomy?.tags ?? []), [boot.taxonomy]);
   // Editors deep below read whether pages may be created here (#118).
   useEffect(() => setCanCreatePages(canCreate), [canCreate]);
   // A page created from inside a document (a table turned into a database,

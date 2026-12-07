@@ -12,6 +12,8 @@
 //   - pages are mentioned and embedded only when the writer may read them
 //     (and they are in the same workspace), "![[Title#Section]]" names a
 //     document the writer may read,
+//   - a tag (#984) is one of the page's workspace and space (an unknown
+//     one stays its "#Name" as text; no tag is created),
 //   - a day of the journal is the one "@heute" links (lib/journal-days.ts
 //     journalDayLink: today's entry may be created, other days must exist),
 //   - placeholders (::synced, ::query, ::database) only keep a block that
@@ -110,6 +112,17 @@ export async function mcpMarkdownHtml(
         const page = findEmbedPage(pages, args[0], host.page.id);
         if (!page) throw refused(`Keine Seite „${args[0].slice(0, 200)}“ zum Einbetten gefunden.`);
         return { id: page.id, title: page.title };
+      }
+      case "tag": {
+        // A tag of the page's workspace that its pages may use (its own
+        // space's or the whole workspace's); its current name (#984).
+        const tag = await one<{ id: string; name: string }>(
+          "SELECT id,name FROM page_tags WHERE id=? AND workspace_id=? AND (space_id IS NULL OR space_id=?)",
+          args[0],
+          workspaceId,
+          host.page.space_id,
+        );
+        return tag ? { name: tag.name } : null;
       }
       case "day": {
         const day = await journalDayLink(user, workspaceId, { date: args[0], today: new Date().toISOString().slice(0, 10), fromPageId: host.page.id });

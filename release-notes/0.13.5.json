@@ -169,6 +169,13 @@
       "issues": [
         975
       ]
+    },
+    {
+      "de": "Tags im Text: Tippst du # in einer Seite, schlägt Flowplan passende Tags vor; der gewählte steht als Chip in seiner Farbe im Text und öffnet per Klick alle Seiten mit dem Tag. Ein neuer Name legt den Tag an. Der Chip setzt den Tag nicht als Eigenschaft der Seite.",
+      "en": "Tags in the text: type # in a page and Flowplan suggests matching tags; the chosen one sits in the text as a chip in its colour and opens all pages with that tag when clicked. A new name creates the tag. The chip doesn't add the tag to the page's properties.",
+      "issues": [
+        984
+      ]
     }
   ]
 }

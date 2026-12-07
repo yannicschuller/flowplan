@@ -200,6 +200,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-linked-compact",
         "data-linked-width",
         "data-mention",
+        // A tag in the text (#984, lib/tag-mention.ts).
+        "data-tag",
         "data-columns",
         "data-column",
         // The tabs block (#272, lib/tabs-block.ts).

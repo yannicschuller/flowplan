@@ -972,6 +972,23 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    // #984: "#" in the text suggests tags; one already there as a chip.
+    id: "tag-mention-suggest",
+    group: "Documents & editor",
+    title: "Tag suggestions after #",
+    covers: ["components/tag-mention-suggest.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Launch", color: "teal", icon: "icon:Rocket" }).catch(() => undefined);
+      await ctx.command({ action: "tag.save", workspaceId: ctx.ids.workspaceId, name: "Landing page", color: "purple" }).catch(() => undefined);
+      const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
+      const launch = listing.tags.find((x) => x.name === "Launch")!;
+      await editorWith(page, ctx, `<p>Plan for the <span data-tag="${launch.id}" class="tag-mention">#Launch</span> week.</p><p>Bravo</p>`);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.type(" #La");
+      await page.locator(".tag-mention-suggest").getByRole("option").first().waitFor();
+    },
+  },
+  {
     // #948: a tag's colour and icon, from the tag view.
     id: "tag-look-dialog",
     group: "Documents & editor",

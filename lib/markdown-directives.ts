@@ -7,6 +7,7 @@
 //   inline       :mention[Ana]{user=<id>}          a person (its label as stored)
 //                :mention[Roadmap]{page=<id>}       a page (a chip, like [Title](…/#page=…))
 //                :mention[2026-12-05]{date=2026-12-05}  a day of the journal (a chip)
+//                :mention[Urgent]{tag=<id>}         a tag (a chip, #984)
 //                :badge[Done]{color=green}          a status badge
 //                :spoiler[hidden *text*]            spoiler text
 //   leaf block   ::linkcard[Title]{url="https://…" provider="…" description="…" image="https://…"}
@@ -268,6 +269,14 @@ export function directiveExtensions(lookup: DirectiveLookup, escaped: Escape, se
         if (!isId(attrs.page)) throw new DirectiveError(`Unbekannte Seite in einer Erwähnung: ${attrs.page.slice(0, 60)}`);
         const page = lookup("page", attrs.page.toLowerCase());
         return page ? `<a href="/#page=${attrs.page.toLowerCase()}">${escaped(text() || page.title || "?")}</a>` : "";
+      }
+      // A tag in the text (#984, lib/tag-mention.ts): one of the page's
+      // workspace and space; an unknown one stays its "#Name" as text.
+      if (attrs.tag !== undefined) {
+        if (!isId(attrs.tag)) throw new DirectiveError(`Unbekannter Tag in einer Erwähnung: ${attrs.tag.slice(0, 60)}`);
+        const tag = lookup("tag", attrs.tag.toLowerCase());
+        const name = tag?.name || text().replace(/^#/, "");
+        return tag ? `<span data-tag="${attrs.tag.toLowerCase()}" class="tag-mention">#${escaped(name)}</span>` : escaped(name ? `#${name}` : "");
       }
       if (attrs.date !== undefined) {
         if (!isDay(attrs.date)) throw new DirectiveError(`Ungültiges Datum in einer Erwähnung: ${attrs.date.slice(0, 20)}`);

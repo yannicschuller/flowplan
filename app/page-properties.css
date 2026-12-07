@@ -1150,3 +1150,46 @@ button.page-tag:focus-visible,
   color: var(--text);
   outline: 1px solid var(--blue);
 }
+
+/* ---- Tags in the text (#984, components/tag-mention-view.tsx) ---- */
+/* A chip in the line, in the tag's colour (.page-tag-<colour>); stored
+   HTML outside the editor (public pages, exports) has only .tag-mention
+   and looks like a gray tag. */
+.tag-mention {
+  --tag-bg: var(--chip-gray-bg);
+  --tag-fg: var(--chip-gray-fg);
+  border-radius: 999px;
+  padding: 0 0.45em;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font-size: 0.92em;
+  white-space: nowrap;
+}
+.tag-mention.page-tag {
+  display: inline-flex;
+  min-height: 0;
+  max-width: min(100%, 24em);
+  padding: 0 0.5em;
+  font-size: 0.92em;
+  line-height: 1.45;
+  vertical-align: baseline;
+}
+.tag-mention.linked {
+  cursor: pointer;
+}
+.tag-mention.linked:hover {
+  background: color-mix(in srgb, var(--tag-fg) 14%, var(--tag-bg));
+}
+.ProseMirror-selectednode.tag-mention {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.tag-mention-symbol[hidden] {
+  display: none;
+}
+.tag-mention-suggest .page-tag {
+  max-width: 100%;
+}
+.tag-mention-create {
+  color: var(--secondary);
+}

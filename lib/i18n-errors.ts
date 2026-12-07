@@ -2507,6 +2507,7 @@ const patterns: [RegExp, string][] = [
   [/^Keine Seite „(.+)“ zum Einbetten gefunden\.$/, "No page “$1” found to embed."],
   [/^Unbekannte Person in einer Erwähnung: (.+)$/, "Unknown person in a mention: $1"],
   [/^Unbekannte Seite in einer Erwähnung: (.+)$/, "Unknown page in a mention: $1"],
+  [/^Unbekannter Tag in einer Erwähnung: (.+)$/, "Unknown tag in a mention: $1"],
   [/^Ungültiges Datum in einer Erwähnung: (.+)$/, "Invalid date in a mention: $1"],
   [/^Unbekannte Seite zum Einbetten: (.+)$/, "Unknown page to embed: $1"],
   [/^Spaltenbreite (.+) ungültig \((\d+) bis (\d+)\)\.$/, "Column width $1 invalid ($2 to $3)."],

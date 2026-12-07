@@ -30,6 +30,7 @@ import { collectExportContent, documentNode, withExportLookups, type ExportConte
 import { exportUrl } from "./export-docx";
 import type { Identity } from "./types";
 import { exportImageSource } from "./image-view";
+import { TAG_MENTION, tagMentionText } from "./tag-mention";
 
 export type TextExportContext = {
   // The address a link keeps (absolute), null to keep only its text.
@@ -188,6 +189,9 @@ export function documentJira(html: string, context: TextExportContext): string {
         return `^${notes.length}^`;
       case "mention":
         return jiraText(`@${String(node.attrs.label || "")}`);
+      // A tag in the text (#984): "#Name".
+      case TAG_MENTION:
+        return jiraText(tagMentionText(String(node.attrs.name || "")));
       // A status badge (#807): its text bold in its colour.
       case "statusBadge":
         return `{color:#${STATUS_HEX[statusColor(node.attrs.color)]}}*${jiraText(statusText(node.attrs.text))}*{color}`;
