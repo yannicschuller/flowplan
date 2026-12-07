@@ -94,7 +94,7 @@ test("the content manager archives several overdue pages at once", async ({ page
   await page.getByRole("button", { name: `Bereich ${boot.spaces[0].name} verwalten` }).click();
   await page.getByRole("menuitem", { name: "Inhaltspflege …" }).click();
   const manager = page.getByRole("dialog", { name: "Inhaltspflege" });
-  await manager.getByRole("button", { name: "Prüfung überfällig" }).click();
+  await manager.getByRole("tab", { name: "Prüfung überfällig" }).click();
   for (const name of [`Altlast A ${tag}`, `Altlast B ${tag}`]) {
     await expect(manager.locator(".content-manager-item", { hasText: name })).toContainText("Prüfung fällig seit", { timeout: 15_000 });
     await manager.getByRole("checkbox", { name: `„${name}“ auswählen` }).check();
@@ -106,7 +106,7 @@ test("the content manager archives several overdue pages at once", async ({ page
   await expect(manager.locator(".content-manager-item", { hasText: tag })).toHaveCount(0);
   for (const id of [a, b]) expect((await stored(id)).archived_at).toBeTruthy();
   // Under "Archiviert" both are listed.
-  await manager.getByRole("button", { name: "Archiviert", exact: true }).click();
+  await manager.getByRole("tab", { name: "Archiviert", exact: true }).click();
   await expect(manager.locator(".content-manager-item", { hasText: tag })).toHaveCount(2, { timeout: 15_000 });
   expect(errors).toEqual([]);
 });

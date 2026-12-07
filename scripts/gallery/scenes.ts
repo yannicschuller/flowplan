@@ -2357,7 +2357,7 @@ const dialogScenes: Scene[] = [
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Content upkeep …" }).click();
       await waitDialog(page, "Content upkeep");
-      await page.getByRole("dialog").last().getByRole("button", { name: "No owner" }).click();
+      await page.getByRole("dialog").last().getByRole("tab", { name: "No owner" }).click();
     },
   },
   {

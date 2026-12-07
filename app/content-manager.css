@@ -1,68 +1,53 @@
 /* The content manager and the archive of a space (#806,
-   components/content-manager.tsx). */
+   components/content-manager.tsx), in the settings dialog's layout
+   (app/settings-dialog.css): the filters as sections, the pages as a
+   bordered group of rows, the actions for the chosen pages as a bar at
+   the dialog's foot. */
 
+/* The archive alone: no sections, as wide as the content upkeep. */
+.modal.content-manager:not(.sd-dialog) {
+  width: min(720px, calc(100% - 32px));
+}
+.content-manager-archive {
+  display: grid;
+  gap: 16px;
+}
 .content-manager-intro {
-  margin: 0 0 12px;
-}
-.content-manager-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 12px;
-}
-.content-manager-filters .chip[aria-pressed="true"] {
-  border-color: var(--blue);
-  background: var(--blue-light);
-  color: var(--accent-strong);
-}
-.content-manager-months {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
+  margin: 0;
   color: var(--secondary);
 }
-.content-manager-bulk {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin: 0 0 10px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  font-size: 13px;
-}
-.content-manager-bulk .button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.content-manager-set {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.content-manager-set select,
-.content-manager-set input {
-  max-width: 100%;
-}
 .content-manager-status {
-  margin: 0 0 10px;
-  font-size: 13px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: var(--text-sm-plus);
 }
-.content-manager-count,
+.content-manager-status:empty {
+  display: none;
+}
+.content-manager .lifecycle-error {
+  margin: 0;
+}
+/* "Alle auswählen" at the head of the list. */
+.content-manager-all.checkbox-label {
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.content-manager-group > .sd-group-title + .content-manager-all {
+  padding-top: 4px;
+}
 .content-manager-empty {
-  margin: 4px 0 8px;
-  font-size: 13px;
+  margin: 0;
+  padding: 16px;
+  color: var(--muted);
+  font-size: var(--text-md);
 }
 .content-manager-list {
   display: grid;
-  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -70,10 +55,12 @@
 .content-manager-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  padding: 6px 4px;
-  border-bottom: 1px solid var(--border);
+  padding: 10px 16px;
+}
+.content-manager-item + .content-manager-item {
+  border-top: 1px solid var(--border);
 }
 .content-manager-item > input[type="checkbox"] {
   flex: none;
@@ -81,13 +68,16 @@
 .content-manager-main {
   display: grid;
   flex: 1 1 auto;
+  justify-items: start;
   gap: 2px;
   min-width: 0;
 }
 .content-manager-title {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-start;
+  justify-self: start;
+  gap: 8px;
   min-width: 0;
   max-width: 100%;
   padding: 0;
@@ -98,6 +88,11 @@
   font-weight: 500;
   text-align: left;
   cursor: pointer;
+}
+@media (hover: hover) {
+  .content-manager-title:hover {
+    background: none;
+  }
 }
 .content-manager-title > span {
   overflow: hidden;
@@ -110,20 +105,58 @@
 }
 .content-manager-meta {
   overflow-wrap: anywhere;
-  font-size: 12.5px;
+  font-size: var(--text-sm);
+  text-align: left;
 }
 .content-manager-verified {
   flex: none;
   color: var(--ok);
 }
 .content-manager-more {
-  margin-top: 10px;
+  justify-self: start;
+}
+/* The actions for the chosen pages (the dialog's footer): the count and
+   archiving on top, setting the owner and the review date below. */
+.content-manager-bulk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 12px;
+  font-size: var(--text-md);
+}
+.content-manager-chosen {
+  font-weight: 600;
+}
+.content-manager-bulk .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.content-manager-sets {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 8px 16px;
+}
+.content-manager-set {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.content-manager-set select,
+.content-manager-set input {
+  max-width: 100%;
 }
 @media (max-width: 600px) {
-  .content-manager-bulk {
-    align-items: stretch;
+  .modal.content-manager:not(.sd-dialog) {
+    width: 100%;
   }
   .content-manager-set {
     flex: 1 1 100%;
+  }
+  .content-manager-set > :first-child {
+    flex: 1 1 auto;
   }
 }

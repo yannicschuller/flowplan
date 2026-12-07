@@ -8,10 +8,11 @@
 // ("Inhaltspflege …", "Archiv"), the space settings and Settings →
 // Arbeitsbereich. Loaded only when opened (components/workspace-app.tsx).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Archive, ArrowCounterClockwise, SealCheck, UserCircle, CalendarCheck } from "@phosphor-icons/react";
+import { Archive, ArrowCounterClockwise, CalendarCheck, CalendarX, ClockCounterClockwise, SealCheck, UserCircle } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { Select } from "./select";
-import { api, Modal, PageIcon } from "./ui";
+import { api, PageIcon } from "./ui";
+import { SettingsDialog, SettingsGroup, SettingsRow, SettingsSection, type SettingsSectionItem } from "./settings-dialog";
 import { localeTag } from "@/lib/i18n";
 import { dayLabel } from "@/lib/page-verification";
 
@@ -139,11 +140,24 @@ export default function ContentManager({
     }
   };
 
-  const filters: { id: Filter; label: string }[] = [
-    { id: "stale", label: t("Nicht bearbeitet", "Not edited") },
-    { id: "unowned", label: t("Ohne Besitzer", "No owner") },
-    { id: "overdue", label: t("Prüfung überfällig", "Review overdue") },
-    { id: "archived", label: t("Archiviert", "Archived") },
+  const filters: (SettingsSectionItem<Filter> & { hint: string })[] = [
+    { id: "stale", label: t("Nicht bearbeitet", "Not edited"), icon: ClockCounterClockwise, hint: t("Seiten, die lange niemand bearbeitet hat.", "Pages nobody has edited for a long time.") },
+    {
+      id: "unowned",
+      label: t("Ohne Besitzer", "No owner"),
+      icon: UserCircle,
+      hint: t("Seiten ohne Besitzer oder mit einem, der nicht mehr dabei ist.", "Pages without an owner, or whose owner has left."),
+    },
+    { id: "overdue", label: t("Prüfung überfällig", "Review overdue"), icon: CalendarX, hint: t("Seiten, deren Prüfdatum vorbei ist.", "Pages whose review date has passed.") },
+    {
+      id: "archived",
+      label: t("Archiviert", "Archived"),
+      icon: Archive,
+      hint: t(
+        "Aus Seitenleiste und Suche genommen, aber lesbar. Wiederhergestellt kommen sie an ihren alten Platz.",
+        "Left out of the sidebar and the search, but readable. Restored, they go back to where they were.",
+      ),
+    },
   ];
   const title = archiveOnly ? t("Archiv", "Archive") : t("Inhaltspflege", "Content upkeep");
   const subtitle = space ? space.name : t("Alle Bereiche", "All spaces");
@@ -156,77 +170,89 @@ export default function ContentManager({
           ? t("Jede Seite hat einen Besitzer.", "Every page has an owner.")
           : t("Keine überfälligen Prüfungen.", "No overdue reviews.");
 
-  return (
-    <Modal open wide sheet title={title} subtitle={subtitle} onClose={onClose} className="content-manager">
-      {archiveOnly ? (
-        <p className="muted content-manager-intro">
-          {t(
-            "Archivierte Seiten fehlen in der Seitenleiste und in der Suche, bleiben aber lesbar; Links führen weiter zu ihnen. Wiederhergestellt kommen sie an ihren alten Platz zurück.",
-            "Archived pages are left out of the sidebar and the search but stay readable; links still lead to them. Restored, they go back to where they were.",
-          )}
-        </p>
+  // One line per page: the space and the path, then what the filter is about.
+  const meta = (item: Item) => (
+    <>
+      {[!spaceId ? spaceName.get(item.spaceId) : null, ...item.path].filter(Boolean).join(" › ")}
+      {(!spaceId || item.path.length > 0) && " · "}
+      {filter === "archived"
+        ? [
+            item.archivedBy
+              ? t(`Archiviert am ${dayLabel(item.archivedAt || "", tag)} von ${item.archivedBy}`, `Archived on ${dayLabel(item.archivedAt || "", tag)} by ${item.archivedBy}`)
+              : t(`Archiviert am ${dayLabel(item.archivedAt || "", tag)}`, `Archived on ${dayLabel(item.archivedAt || "", tag)}`),
+            item.subPages ? (item.subPages === 1 ? t("mit 1 Unterseite", "with 1 sub-page") : t(`mit ${item.subPages} Unterseiten`, `with ${item.subPages} sub-pages`)) : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : filter === "overdue"
+          ? [
+              t(`Prüfung fällig seit ${dayLabel(item.reviewAt || "", tag)}`, `Review due since ${dayLabel(item.reviewAt || "", tag)}`),
+              item.ownerName ? t(`Besitzer: ${item.ownerName}`, `Owner: ${item.ownerName}`) : t("ohne Besitzer", "no owner"),
+            ].join(" · ")
+          : filter === "unowned"
+            ? item.ownerId
+              ? item.ownerName
+                ? t(`${item.ownerName} ist nicht mehr im Arbeitsbereich`, `${item.ownerName} is no longer in the workspace`)
+                : t("Der Besitzer ist nicht mehr im Arbeitsbereich", "The owner is no longer in the workspace")
+              : t(`Ohne Besitzer · bearbeitet am ${dayLabel(item.updatedAt, tag)}`, `No owner · edited on ${dayLabel(item.updatedAt, tag)}`)
+            : t(`Zuletzt bearbeitet am ${dayLabel(item.updatedAt, tag)}`, `Last edited on ${dayLabel(item.updatedAt, tag)}`)}
+    </>
+  );
+  const current = filters.find((f) => f.id === filter)!;
+  // The actions for the chosen pages: a bar at the dialog's foot while
+  // something is chosen.
+  const actions = selected.size > 0 && (
+    <div className="content-manager-bulk" role="toolbar" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
+      <span className="content-manager-chosen">{t(`${selected.size} ausgewählt`, `${selected.size} selected`)}</span>
+      {filter === "archived" ? (
+        <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => void bulk("unarchive")}>
+          <ArrowCounterClockwise size={14} aria-hidden /> {t("Wiederherstellen", "Restore")}
+        </button>
       ) : (
-        <div className="content-manager-filters" role="group" aria-label={t("Filter", "Filter")}>
-          {filters.map((f) => (
-            <button key={f.id} type="button" className="chip" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-              {f.label}
-            </button>
-          ))}
-          {filter === "stale" && (
-            <label className="content-manager-months">
-              <span>{t("seit", "for")}</span>
-              <Select aria-label={t("Nicht bearbeitet seit", "Not edited for")} value={String(months)} onChange={(e) => setMonths(Number(e.target.value))}>
-                {[3, 6, 12, 24].map((m) => (
-                  <option key={m} value={m}>
-                    {t(`${m} Monaten`, `${m} months`)}
+        <>
+          <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => void bulk("archive")}>
+            <Archive size={14} aria-hidden /> {t("Archivieren", "Archive")}
+          </button>
+          <div className="content-manager-sets">
+            <span className="content-manager-set">
+              <Select aria-label={t("Besitzer", "Owner")} value={ownerId} disabled={busy} onChange={(e) => setOwnerId(e.target.value)}>
+                <option value="">{t("Besitzer wählen …", "Choose owner …")}</option>
+                {candidates.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
                   </option>
                 ))}
               </Select>
-            </label>
-          )}
-        </div>
-      )}
-      {editable.length > 0 && (
-        <div className="content-manager-bulk" role="toolbar" aria-label={t("Aktionen für die Auswahl", "Actions for the selection")}>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={allChosen}
-              onChange={() => setSelected(allChosen ? new Set() : new Set(editable.map((i) => i.id)))}
-            />
-            <span>{selected.size ? t(`${selected.size} ausgewählt`, `${selected.size} selected`) : t("Alle auswählen", "Select all")}</span>
-          </label>
-          {filter === "archived" ? (
-            <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => void bulk("unarchive")}>
-              <ArrowCounterClockwise size={14} aria-hidden /> {t("Wiederherstellen", "Restore")}
-            </button>
-          ) : (
-            <>
-              <button type="button" className="button compact" disabled={!selected.size || busy} onClick={() => void bulk("archive")}>
-                <Archive size={14} aria-hidden /> {t("Archivieren", "Archive")}
+              <button type="button" className="button compact" disabled={!selected.size || !ownerId || busy} onClick={() => void bulk("owner", { ownerId })}>
+                <UserCircle size={14} aria-hidden /> {t("Besitzer festlegen", "Set owner")}
               </button>
-              <span className="content-manager-set">
-                <Select aria-label={t("Besitzer", "Owner")} value={ownerId} disabled={busy} onChange={(e) => setOwnerId(e.target.value)}>
-                  <option value="">{t("Besitzer wählen …", "Choose owner …")}</option>
-                  {candidates.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </Select>
-                <button type="button" className="button compact" disabled={!selected.size || !ownerId || busy} onClick={() => void bulk("owner", { ownerId })}>
-                  <UserCircle size={14} aria-hidden /> {t("Besitzer festlegen", "Set owner")}
-                </button>
-              </span>
-              <span className="content-manager-set">
-                <input type="date" aria-label={t("Prüfdatum", "Review date")} value={reviewAt} disabled={busy} onChange={(e) => setReviewAt(e.target.value)} />
-                <button type="button" className="button compact" disabled={!selected.size || !reviewAt || busy} onClick={() => void bulk("review", { reviewAt })}>
-                  <CalendarCheck size={14} aria-hidden /> {t("Prüfdatum festlegen", "Set review date")}
-                </button>
-              </span>
-            </>
-          )}
-        </div>
+            </span>
+            <span className="content-manager-set">
+              <input type="date" aria-label={t("Prüfdatum", "Review date")} value={reviewAt} disabled={busy} onChange={(e) => setReviewAt(e.target.value)} />
+              <button type="button" className="button compact" disabled={!selected.size || !reviewAt || busy} onClick={() => void bulk("review", { reviewAt })}>
+                <CalendarCheck size={14} aria-hidden /> {t("Prüfdatum festlegen", "Set review date")}
+              </button>
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
+  const list = (
+    <>
+      {filter === "stale" && !archiveOnly && (
+        <SettingsGroup>
+          <SettingsRow label={t("Nicht bearbeitet seit", "Not edited for")} inline>
+            <Select aria-label={t("Nicht bearbeitet seit", "Not edited for")} value={String(months)} onChange={(e) => setMonths(Number(e.target.value))}>
+              {[3, 6, 12, 24].map((m) => (
+                <option key={m} value={m}>
+                  {t(`${m} Monaten`, `${m} months`)}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+        </SettingsGroup>
       )}
       {status && (
         <p className="content-manager-status" role="status">
@@ -238,10 +264,16 @@ export default function ContentManager({
           {error}
         </p>
       )}
-      {!error && !loading && !items.length && <p className="muted content-manager-empty">{empty}</p>}
-      {items.length > 0 && (
-        <>
-          <p className="muted content-manager-count">{pagesLabel(total)}</p>
+      <SettingsGroup title={items.length > 0 ? pagesLabel(total) : undefined} className="content-manager-group">
+        {editable.length > 0 && (
+          <label className="checkbox-label content-manager-all">
+            <input type="checkbox" checked={allChosen} onChange={() => setSelected(allChosen ? new Set() : new Set(editable.map((i) => i.id)))} />
+            <span>{selected.size ? t(`${selected.size} ausgewählt`, `${selected.size} selected`) : t("Alle auswählen", "Select all")}</span>
+          </label>
+        )}
+        {!error && !loading && !items.length && <p className="muted content-manager-empty">{empty}</p>}
+        {loading && !items.length && <p className="muted content-manager-empty">{t("Wird geladen …", "Loading …")}</p>}
+        {items.length > 0 && (
           <ul className="content-manager-list">
             {items.map((item) => (
               <li key={item.id} className="content-manager-item">
@@ -259,31 +291,7 @@ export default function ContentManager({
                     <PageIcon name={item.icon} size={16} />
                     <span>{item.title || t("Ohne Titel", "Untitled")}</span>
                   </button>
-                  <span className="content-manager-meta muted">
-                    {[!spaceId ? spaceName.get(item.spaceId) : null, ...item.path].filter(Boolean).join(" › ")}
-                    {(!spaceId || item.path.length > 0) && " · "}
-                    {filter === "archived"
-                      ? [
-                          item.archivedBy
-                            ? t(`Archiviert am ${dayLabel(item.archivedAt || "", tag)} von ${item.archivedBy}`, `Archived on ${dayLabel(item.archivedAt || "", tag)} by ${item.archivedBy}`)
-                            : t(`Archiviert am ${dayLabel(item.archivedAt || "", tag)}`, `Archived on ${dayLabel(item.archivedAt || "", tag)}`),
-                          item.subPages ? (item.subPages === 1 ? t("mit 1 Unterseite", "with 1 sub-page") : t(`mit ${item.subPages} Unterseiten`, `with ${item.subPages} sub-pages`)) : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")
-                      : filter === "overdue"
-                        ? [
-                            t(`Prüfung fällig seit ${dayLabel(item.reviewAt || "", tag)}`, `Review due since ${dayLabel(item.reviewAt || "", tag)}`),
-                            item.ownerName ? t(`Besitzer: ${item.ownerName}`, `Owner: ${item.ownerName}`) : t("ohne Besitzer", "no owner"),
-                          ].join(" · ")
-                        : filter === "unowned"
-                          ? item.ownerId
-                            ? item.ownerName
-                              ? t(`${item.ownerName} ist nicht mehr im Arbeitsbereich`, `${item.ownerName} is no longer in the workspace`)
-                              : t("Der Besitzer ist nicht mehr im Arbeitsbereich", "The owner is no longer in the workspace")
-                            : t(`Ohne Besitzer · bearbeitet am ${dayLabel(item.updatedAt, tag)}`, `No owner · edited on ${dayLabel(item.updatedAt, tag)}`)
-                          : t(`Zuletzt bearbeitet am ${dayLabel(item.updatedAt, tag)}`, `Last edited on ${dayLabel(item.updatedAt, tag)}`)}
-                  </span>
+                  <span className="content-manager-meta muted">{meta(item)}</span>
                 </div>
                 {item.verifiedAt && item.reviewAt && filter !== "overdue" && (
                   <span className="content-manager-verified" title={t("Vom Besitzer geprüft", "Verified by the owner")}>
@@ -299,14 +307,43 @@ export default function ContentManager({
               </li>
             ))}
           </ul>
-          {next !== null && (
-            <button type="button" className="button content-manager-more" disabled={loading} onClick={() => void load(next)}>
-              {t("Mehr laden", "Load more")}
-            </button>
-          )}
-        </>
+        )}
+      </SettingsGroup>
+      {next !== null && items.length > 0 && (
+        <button type="button" className="button content-manager-more" disabled={loading} onClick={() => void load(next)}>
+          {t("Mehr laden", "Load more")}
+        </button>
       )}
-      {loading && !items.length && <p className="muted content-manager-empty">{t("Wird geladen …", "Loading …")}</p>}
-    </Modal>
+    </>
+  );
+
+  return (
+    <SettingsDialog
+      title={title}
+      subtitle={subtitle}
+      onClose={onClose}
+      className="content-manager"
+      sections={archiveOnly ? undefined : filters}
+      section={filter}
+      onSection={setFilter}
+      navLabel={t("Filter", "Filter")}
+      footer={actions || undefined}
+    >
+      {archiveOnly ? (
+        <div className="sd-section content-manager-archive">
+          <p className="muted content-manager-intro">
+            {t(
+              "Archivierte Seiten fehlen in der Seitenleiste und in der Suche, bleiben aber lesbar; Links führen weiter zu ihnen. Wiederhergestellt kommen sie an ihren alten Platz zurück.",
+              "Archived pages are left out of the sidebar and the search but stay readable; links still lead to them. Restored, they go back to where they were.",
+            )}
+          </p>
+          {list}
+        </div>
+      ) : (
+        <SettingsSection title={current.label} hint={current.hint}>
+          {list}
+        </SettingsSection>
+      )}
+    </SettingsDialog>
   );
 }
