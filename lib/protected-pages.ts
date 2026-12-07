@@ -29,6 +29,7 @@ import { keepUntil } from "./read-memo";
 import type { Identity, Page, Space } from "./types";
 import { PROTECTABLE_KINDS } from "./protected-kinds";
 import { closeUnlockedStreams } from "./unlock-streams";
+import { pagesChanged } from "./workspace-live";
 
 export const PROTECT_UNLOCK_MS = 15 * 60_000;
 // Renewed at most once a minute while the person keeps opening the pages.
@@ -248,10 +249,23 @@ export async function unlockSpaceWithPasskey(user: Identity, spaceId: string, no
 // "Sperren": this session's unlock of the space (or of all spaces) ends.
 export async function lockSpaceNow(user: Identity, spaceId: string | null) {
   if (!user.unlockKey) return;
+  const spaces = spaceId ? [spaceId] : (await all<{ space_id: string }>("SELECT space_id FROM space_unlocks WHERE session_key=?", user.unlockKey)).map((r) => r.space_id);
   if (spaceId) await run("DELETE FROM space_unlocks WHERE session_key=? AND space_id=?", user.unlockKey, spaceId);
   else await run("DELETE FROM space_unlocks WHERE session_key=?", user.unlockKey);
   // Its live streams of the space's pages close at once (lib/unlock-streams.ts).
   closeUnlockedStreams(user.unlockKey, spaceId);
+  await signalLocked(spaces);
+}
+// Pages without a live stream of their own – a database, a record's page
+// – learn of a lock through the workspace's live signal: the tabs that
+// have one of the spaces' protected pages open fetch it again and get the
+// lock screen (lib/workspace-live.ts, components/use-workspace-signals.ts).
+// Locked in another tab with BroadcastChannel, on another device or through
+// the API alike.
+async function signalLocked(spaceIds: string[]) {
+  if (!spaceIds.length) return;
+  const roots = (await all<{ id: string }>(`SELECT id FROM pages WHERE space_id IN (${spaceIds.map(() => "?").join(",")}) AND protected_at IS NOT NULL`, ...spaceIds)).map((r) => r.id);
+  if (roots.length) pagesChanged(await withDescendants(roots));
 }
 
 // ---- The space's password ----
@@ -322,6 +336,7 @@ export async function setSpaceProtection(user: Identity, spaceId: string, next: 
   await run("DELETE FROM space_unlocks WHERE space_id=?", space.id);
   closeUnlockedStreams(null, space.id);
   if (user.unlockKey) await unlockFor(user, space.id);
+  await signalLocked([space.id]);
   return { set: true, unprotected: 0 };
 }
 

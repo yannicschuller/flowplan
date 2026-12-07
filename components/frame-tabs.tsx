@@ -224,18 +224,23 @@ export function useFrameTabs({
       let next = restore(readStored(() => sessionStorage, key), check);
       const plain = !here || here === "home";
       if (!next && plain) next = restore(readStored(() => localStorage, key), check);
+      // The page of the right frame in the address (?split=<id>, which the
+      // address keeps): it shows there also when this browser tab has a
+      // layout of its own already – an address opened in it (a link, a
+      // bookmark) brings its split page along.
+      const split = splitAtOpen.current || (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("split"));
+      splitAtOpen.current = null;
+      const splitPlace = split && /^[0-9a-f-]{36}$/i.test(split) && check(`page=${split}`) ? `page=${split}` : null;
       if (!next) {
         next = singleLayout(here || "home");
-        // An address from before the tabs (?split=<id>): the right frame.
-        const split = splitAtOpen.current || (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("split"));
-        splitAtOpen.current = null;
-        if (split && /^[0-9a-f-]{36}$/i.test(split) && check(`page=${split}`)) next = focus(open(next, `page=${split}`, { frame: 1 }), 0);
+        if (splitPlace) next = focus(open(next, splitPlace, { frame: 1 }), 0);
         return next;
       }
       if (here && !plain && activePlace(next, 0) !== here) {
         const same = next.frames[0].tabs.find((t) => placeOf(t) === here);
         next = same ? activate(next, 0, same.id) : navigate(next, 0, here, "push");
       }
+      if (splitPlace && (next.frames.length < 2 || activePlace(next, 1) !== splitPlace)) next = focus(open(next, splitPlace, { frame: 1 }), 0);
       return next;
     },
     [userId],
