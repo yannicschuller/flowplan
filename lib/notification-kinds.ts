@@ -118,6 +118,7 @@ export const notificationSubtypes = [
   "task_due", // a task due today
   "share", // a page shared with you
   "workspace_added", // added to a workspace
+  "name_changed", // an administrator or workspace owner changed your name (#975)
   "share_request", // someone asks you to give a person access (#528)
   "share_request_approved", // your request for someone was approved
   "share_request_declined", // … or declined

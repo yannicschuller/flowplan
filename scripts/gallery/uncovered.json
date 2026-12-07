@@ -42,6 +42,7 @@
     "components/media-target-dialog.tsx",
     "components/meeting-block.tsx",
     "components/meeting-popover.tsx",
+    "components/member-rename.tsx",
     "components/meta-scope.tsx",
     "components/my-task-move-dialog.tsx",
     "components/notebook/custom-paper.tsx",

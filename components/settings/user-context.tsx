@@ -36,6 +36,9 @@ export type WorkspaceSettingsData = {
   sso?: boolean;
   ssoMappings?: SsoMappingRow[];
   ssoSources?: { user_id: string; target: string; sso_group: string }[];
+  // Members whose name this owner may not change, with why (#975,
+  // lib/member-name.ts); the others' "Namen ändern …" is open.
+  nameRefusals?: Record<string, "self" | "scim" | "ldap" | "sso" | "other_workspace">;
 };
 
 export type UserSettingsProps = {

@@ -202,6 +202,7 @@ import { onShutdown } from "@/lib/cluster/runtime";
 import { workflowGet } from "@/lib/workflows/commands";
 import { workflowPost } from "@/lib/workflows/rest";
 import { withReadMemo } from "@/lib/read-memo";
+import { managedNames, ownerRenameRefusals } from "@/lib/member-name";
 import { inviteLinksEnabled, inviteLinksForcedOff, listInviteLinks } from "@/lib/invite-links";
 import { inviteGroupNames, workspaceGroupMap } from "@/lib/invite-groups";
 import { starterSpaceChoices, starterSpaceStatus } from "@/lib/starter-content";
@@ -1104,6 +1105,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         sso: !!process.env.OIDC_ISSUER,
         ssoMappings: await listSsoMappings(wid),
         ssoSources: await ssoSources(wid),
+        // Members whose name this owner may not change, with why (#975).
+        nameRefusals: await ownerRenameRefusals(user.id, wid),
       });
     }
     // The content manager and the archive of a space (#806,
@@ -1652,6 +1655,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           "SELECT user_id,id,issuer,email,created_at,last_used_at FROM user_identities ORDER BY created_at",
         ),
         ldapAccounts: (await all<{ user_id: string }>("SELECT user_id FROM ldap_accounts")).map((r) => r.user_id),
+        // Accounts whose name comes from SCIM, LDAP or the SSO provider (#975):
+        // "Namen ändern …" is locked for them.
+        managedNames: await managedNames(),
         // Groups the SSO provider sent at each account's latest sign-in (#289).
         ssoGroups: await ssoGroupReports(user),
         // Administrators of every kind of sign-in (SSO groups included).

@@ -108,7 +108,8 @@ import { commentRecipients, commentTextMentions, mayHearComment } from "./commen
 import { MAX_ARCHIVE_ROWS } from "./archive-limits";
 import { propertiesCollapsed, recordPropertiesCollapsed, recordRelatedCollapsed, setPropertiesCollapsed, setRecordPropertiesCollapsed, setRecordRelatedCollapsed } from "./page-view-prefs";
 import { saveSidebarState, sidebarState } from "./sidebar-state";
-import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks, taskBadges } from "./doc-tasks";
+import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRowTasks, restoreDocTask, syncDocTasks } from "./doc-tasks";
+import { taskBadges } from "./task-badges";
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
@@ -165,6 +166,7 @@ import { demoAllows } from "./demo";
 import { adminResetLink, isLocalAccount, setLocalAdmin } from "./local-auth";
 import { adminCreateAccount, adminResendWelcome } from "./account-create";
 import { adminChangeEmail } from "./email-change";
+import { renameMember } from "./member-name";
 import { cleanDefaults, creationTime, withDefaults } from "./field-defaults";
 import { cleanRequired } from "./field-required";
 import { isLdapAccount } from "./ldap-auth";
@@ -4584,6 +4586,15 @@ async function runCommand(
         }
         break;
       }
+      // The same by a workspace owner (#975): only for people who belong to
+      // no workspace this owner does not own (lib/member-name.ts).
+      case "member.changeName": {
+        await requireMember(user, wid(), "owner");
+        const uid = uuid.parse(b.userId);
+        result = { name: (await renameMember(user, uid, b, { workspaceId: wid() }, contentLocale())).name };
+        afterCommit.push(() => profileChanged([uid]));
+        break;
+      }
       // SSO groups → membership and groups of this workspace (lib/sso-mappings.ts).
       // Only instance admins map SSO groups: a mapping brings people of the
       // whole instance into a workspace (and shows their addresses there).
@@ -5078,6 +5089,15 @@ async function runCommand(
         requireAdmin(user);
         result = await adminChangeEmail(user, uuid.parse(b.userId), b, contentLocale());
         break;
+      // "Namen ändern …" (#975, lib/member-name.ts): an account's display
+      // name, in the activity log with both names and told to the person.
+      case "admin.changeName": {
+        requireAdmin(user);
+        const uid = uuid.parse(b.userId);
+        result = { name: (await renameMember(user, uid, b, { admin: true }, contentLocale())).name };
+        afterCommit.push(() => profileChanged([uid]));
+        break;
+      }
       case "admin.resetLink":
         requireAdmin(user);
         result = { url: await adminResetLink(uuid.parse(b.userId)) };
@@ -5194,6 +5214,9 @@ async function runCommand(
       ![
         // Written with the old and new address (lib/email-change.ts).
         "admin.changeEmail",
+        // Written with the old and new name (lib/member-name.ts).
+        "admin.changeName",
+        "member.changeName",
         // Written with the new account and its address (lib/account-create.ts).
         "admin.createAccount",
         // Written as approved or declined (lib/share-requests.ts).

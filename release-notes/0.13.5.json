@@ -34,6 +34,13 @@
       "issues": [
         968
       ]
+    },
+    {
+      "de": "Meine Aufgaben: Die Zahl in der Seitenleiste zählt jetzt dasselbe wie Meine Aufgaben mit „Fällig: Heute“ – heute fällige und überfällige offene Aufgaben aus Dokumenten und auch Einträge aus Datenbanken, in denen du als Person eingetragen bist. Bisher fehlten die Einträge.",
+      "en": "My tasks: the number in the sidebar now counts the same as My tasks with “Due: Today” – open tasks due today or overdue from documents, and records from databases you are assigned to as well. The records used to be missing.",
+      "issues": [
+        976
+      ]
     }
   ],
   "improvements": [
@@ -126,6 +133,13 @@
       "en": "Reminders in My tasks: the bell at the end of a row reminds you at the due time, 10 min, 1 hour or 1 day before, or at a time of your own. When adding a task, a “!” sets the reminder right away: “Meeting tomorrow 9am !” – or “!30m”, “!1h”, “!1d” before.",
       "issues": [
         973
+      ]
+    },
+    {
+      "de": "Namen anderer ändern: Admins ändern den Anzeigenamen eines Kontos unter Instanz → Benutzer, Eigentümer unter Mitglieder – nur für Personen ohne fremde Arbeitsbereiche. Die Person wird benachrichtigt und kann ihn jederzeit zurückändern. Namen aus SSO, LDAP oder SCIM bleiben gesperrt.",
+      "en": "Change other people's names: admins change an account's display name in Instance → Users, owners under Members – only for people in no one else's workspace. The person is notified and can change it back at any time. Names from SSO, LDAP or SCIM stay locked.",
+      "issues": [
+        975
       ]
     }
   ]

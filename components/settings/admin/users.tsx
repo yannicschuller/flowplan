@@ -24,6 +24,7 @@ import {
   Key,
   LockOpen,
   MagnifyingGlass,
+  PencilSimple,
   Prohibit,
   SignOut,
   Stack,
@@ -49,6 +50,7 @@ import { AiRulePanel } from "./ai-rule";
 import { PersonDirectoryGroups } from "./directory-groups";
 import { groupLabel } from "./group-picker";
 import { useAdminData, type AdminData } from "../admin-context";
+import { NAME_MAX, useNameLockText } from "../../member-rename";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, Pager, type StatusItem } from "./parts";
 import { ago, duration, mbText } from "./format";
@@ -1135,6 +1137,12 @@ function UserDrawer({
   const [newEmail, setNewEmail] = useState<string | null>(null),
     [emailError, setEmailError] = useState(""),
     [emailBusy, setEmailBusy] = useState(false);
+  // "Namen ändern …" (#975): locked where the name comes from SCIM, LDAP or SSO.
+  const nameLock = data.managedNames?.[u.id] ?? null;
+  const lockText = useNameLockText();
+  const [newName, setNewName] = useState<string | null>(null),
+    [nameError, setNameError] = useState(""),
+    [nameBusy, setNameBusy] = useState(false);
   const [note, setNote] = useState("");
   const [plan, setPlan] = useState<{
     removed: { name: string }[];
@@ -1217,6 +1225,22 @@ function UserDrawer({
       setEmailError((e as Error).message);
     } finally {
       setEmailBusy(false);
+    }
+  };
+  const changeName = async () => {
+    const name = (newName || "").trim();
+    if (!name || name === u.name) return;
+    setNameBusy(true);
+    setNameError("");
+    try {
+      await mutate({ action: "admin.changeName", userId: u.id, name });
+      setNewName(null);
+      setNote(t(`Name geändert: ${name}. Die Person wurde benachrichtigt.`, `Name changed: ${name}. The person was notified.`));
+      await load();
+    } catch (e) {
+      setNameError((e as Error).message);
+    } finally {
+      setNameBusy(false);
     }
   };
   const run = async (body: Record<string, unknown>, done?: string) => {
@@ -1349,6 +1373,62 @@ function UserDrawer({
             <SignOut size={15} aria-hidden /> {t("Abmelden", "Sign out")}
           </button>
         </PanelRow>
+        <div className={`ux-row-item${newName !== null ? " wide" : ""}`}>
+          <span className="ux-row-text">
+            <strong>{t("Name", "Name")}</strong>
+            <small>
+              {nameLock
+                ? lockText(nameLock)
+                : t(
+                    "Gilt im ganzen Konto. Die Person wird benachrichtigt und kann ihn jederzeit selbst wieder ändern.",
+                    "Applies to the whole account. The person is notified and can change it back themselves at any time.",
+                  )}
+            </small>
+          </span>
+          {nameLock ? null : newName === null ? (
+            <button
+              type="button"
+              className="button compact"
+              onClick={() => {
+                setNameError("");
+                setNewName(u.name);
+              }}
+            >
+              <PencilSimple size={15} aria-hidden /> {t("Namen ändern …", "Change name …")}
+            </button>
+          ) : (
+            <span className="ux-email-change">
+              <input
+                className="ux-email-input"
+                required
+                maxLength={NAME_MAX}
+                autoComplete="off"
+                autoFocus
+                aria-label={t(`Neuer Name für ${u.name}`, `New name for ${u.name}`)}
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyDown={(e) => {
+                  // Not the panel's form (limits) – this field's own change.
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void changeName();
+                  }
+                }}
+              />
+              <button type="button" className="button compact primary" disabled={nameBusy || !newName.trim() || newName.trim() === u.name} onClick={() => void changeName()}>
+                {t("Ändern", "Change")}
+              </button>
+              <button type="button" className="button compact" disabled={nameBusy} onClick={() => setNewName(null)}>
+                {t("Abbrechen", "Cancel")}
+              </button>
+              {nameError && (
+                <span role="alert" className="error ux-email-error">
+                  {nameError}
+                </span>
+              )}
+            </span>
+          )}
+        </div>
         {local?.invited && (
           <div className={`ux-row-item${accountLink ? " wide" : ""}`}>
             <span className="ux-row-text">

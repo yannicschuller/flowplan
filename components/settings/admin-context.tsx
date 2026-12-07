@@ -120,6 +120,8 @@ export type AdminData = {
   // Connected SSO identities (#101) and the accounts that sign in with LDAP.
   identities?: { user_id: string; id: string; issuer: string; email: string; created_at: number; last_used_at: number | null }[];
   ldapAccounts?: string[];
+  // Accounts whose name comes from SCIM, LDAP or SSO (#975, lib/member-name.ts).
+  managedNames?: Record<string, "scim" | "ldap" | "sso">;
   // Groups the SSO provider sent at each account's latest sign-in (#289).
   ssoGroups?: SsoGroupReport[];
   // Administrators of every kind of sign-in (lib/auth.ts adminUserIds).

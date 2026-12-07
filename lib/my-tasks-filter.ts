@@ -1,0 +1,41 @@
+// What "Meine Aufgaben" lists for a choice of its filters (#314), in one
+// place for the list (components/my-tasks.tsx) and the sidebar's badge
+// (lib/task-badges.ts, #976) – so the badge counts exactly the tasks and
+// records My tasks shows with "Fällig: Heute", and the two cannot drift.
+// No dependencies on the server: it runs in the browser as well.
+import { inDueRange, type DueRange } from "./due-range";
+
+export type TaskSource = "all" | "documents" | "databases";
+// "mine": what the server gives me as mine – for documents every task it
+// sends (given to me with @, my own dated to-dos and page, my journals), for
+// records those with me in a person property. "all" widens the records to
+// every one I can read; "own" is my page "Aufgaben" only.
+export type TaskPerson = "mine" | "all" | "own";
+export type MyTasksFilters = { source: TaskSource; person: TaskPerson; range: DueRange; done: boolean };
+export const MY_TASKS_DEFAULTS: MyTasksFilters = { source: "all", person: "mine", range: "any", done: false };
+// The sidebar's badge (#976): what My tasks shows with "Fällig: Heute" and
+// otherwise its defaults – open tasks and records due today or overdue.
+export const BADGE_FILTERS: MyTasksFilters = { ...MY_TASKS_DEFAULTS, range: "today" };
+
+// Whether the records are asked for at all.
+export const wantsRecords = (f: Pick<MyTasksFilters, "source" | "person">) => f.source !== "documents" && f.person !== "own";
+
+// A task from a document of the server's list (lib/doc-tasks.ts myTasks,
+// asked with `includeDone` = f.done – it leaves out completed ones
+// otherwise): shown? The documents' side is filtered here, on `today` of the
+// reader. (A task just ticked off stays in the list until it has settled.)
+export const docTaskShown = (task: { due: string | null; checked: boolean; own?: boolean }, f: MyTasksFilters, today: string) =>
+  f.source !== "databases" && (f.person !== "own" || !!task.own) && inDueRange(task.due, task.checked, f.range, today);
+
+// The records' side is filtered by the server (lib/cross-records.ts): its
+// filter for these choices. `tasks`: only databases whose records can be
+// done (a status or checkbox).
+export const recordsFilter = (f: Pick<MyTasksFilters, "person" | "range" | "done">, today: string, extra: { databases?: string[]; query?: string } = {}) => ({
+  mine: f.person === "mine",
+  open: !f.done,
+  due: f.range,
+  databases: extra.databases ?? [],
+  query: extra.query ?? "",
+  tasks: true,
+  today,
+});
