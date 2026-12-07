@@ -25,7 +25,7 @@
 }
 .meetings-day {
   font-size: 0.8rem;
-  color: var(--muted, #6b6873);
+  color: var(--muted);
   margin: 12px 0 2px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -45,13 +45,13 @@
 }
 .meetings-item:hover,
 .meetings-item.selected {
-  background: var(--hover, rgba(0, 0, 0, 0.05));
+  background: var(--hover);
 }
 .meetings-item.selected {
-  border-color: var(--accent, #3b3fd8);
+  border-color: var(--focus-border);
 }
 .meetings-item small {
-  color: var(--muted, #6b6873);
+  color: var(--muted);
 }
 .meeting-detail {
   display: flex;
@@ -71,7 +71,7 @@
   margin: 0;
 }
 .meeting-when {
-  color: var(--muted, #6b6873);
+  color: var(--muted);
 }
 .meeting-actions,
 .meeting-row {
@@ -81,7 +81,7 @@
   align-items: center;
 }
 .meeting-section {
-  border-top: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+  border-top: 1px solid var(--border);
   padding-top: 12px;
 }
 .meeting-section h3 {
@@ -105,7 +105,7 @@
   font-size: 0.75rem;
   padding: 1px 8px;
   border-radius: 999px;
-  background: var(--hover, rgba(0, 0, 0, 0.06));
+  background: var(--hover);
 }
 .meeting-badge[data-response="accepted"],
 .meeting-badge[data-state="incall"] {
@@ -130,10 +130,10 @@
 .meeting-poll td {
   text-align: left;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--border, rgba(0, 0, 0, 0.08));
+  border-bottom: 1px solid var(--border);
 }
 .meeting-link {
-  font-family: var(--mono, monospace);
+  font-family: var(--font-mono);
   font-size: 0.8rem;
   word-break: break-all;
 }
@@ -158,7 +158,7 @@
 .meeting-people-pick {
   max-height: 180px;
   overflow: auto;
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px 10px;
 }
@@ -168,43 +168,14 @@
   gap: 6px;
 }
 .meeting-slots button[aria-pressed="true"] {
-  border-color: var(--accent, #3b3fd8);
-}
-.meeting-busy {
-  display: grid;
-  gap: 4px;
-}
-.meeting-busy-row {
-  display: grid;
-  grid-template-columns: 120px 1fr;
-  gap: 8px;
-  align-items: center;
-  font-size: 0.85rem;
-}
-.meeting-busy-bar {
-  position: relative;
-  height: 12px;
-  border-radius: 4px;
-  background: rgba(46, 160, 67, 0.15);
-  overflow: hidden;
-}
-.meeting-busy-bar span {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: var(--busy-left, 0);
-  width: var(--busy-width, 0);
-  background: rgba(218, 54, 51, 0.55);
-}
-.meeting-busy-bar[data-shared="false"] {
-  background: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.05) 4px, transparent 4px, transparent 8px);
+  border-color: var(--focus-border);
 }
 
 /* The pages without an account: the invitation and the guest link. */
 .meet-public {
   min-height: 100vh;
-  background: var(--bg, #f6f4ef);
-  color: var(--text, #1d1c22);
+  background: var(--bg);
+  color: var(--text);
   display: flex;
   justify-content: center;
   padding: 32px 16px;
@@ -237,7 +208,7 @@
 .meet-share-frame {
   width: 100%;
   min-height: 70vh;
-  border: 1px solid var(--border, rgba(0, 0, 0, 0.1));
+  border: 1px solid var(--border);
   border-radius: 12px;
   background: #fff;
 }

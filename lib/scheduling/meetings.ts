@@ -29,7 +29,7 @@ import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } fr
 import { contentLocale } from "../content-locale";
 import { localeTag, translate, type Locale } from "../i18n";
 import { userLocale } from "../user-locale";
-import { recurrenceSchema, type Recurrence } from "../recurrence";
+import { recurrenceSchema, recurrenceText, type Recurrence } from "../recurrence";
 import { treeChanged } from "../workspace-live";
 import type { Identity, Space } from "../types";
 import { buildIcs, type IcsAttendee } from "./ics";
@@ -151,10 +151,7 @@ export function whenText(m: Pick<MeetingRow, "start_local" | "time_zone" | "dura
   return `${fmt(at, { dateStyle: "full", timeStyle: "short" })} – ${fmt(at + m.duration_min * 60_000, { timeStyle: "short" })} (${m.time_zone})`;
 }
 function ruleText(rule: Recurrence | null, tr: (de: string, en: string) => string) {
-  if (!rule) return "";
-  const every = { daily: tr("täglich", "daily"), weekly: tr("wöchentlich", "weekly"), monthly: tr("monatlich", "monthly"), yearly: tr("jährlich", "yearly") }[rule.freq];
-  const base = rule.interval > 1 ? tr(`alle ${rule.interval} Einheiten (${every})`, `every ${rule.interval} (${every})`) : every;
-  return rule.until ? tr(`${base} bis ${rule.until}`, `${base} until ${rule.until}`) : rule.count ? tr(`${base}, ${rule.count}-mal`, `${base}, ${rule.count} times`) : base;
+  return rule ? recurrenceText(rule, tr) : "";
 }
 
 // ---- Invitations ----
