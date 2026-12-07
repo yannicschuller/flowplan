@@ -662,6 +662,29 @@ const pages: Scene[] = [
       await waitDialog(page, `Members of “${name}”`);
     },
   },
+  // Push: rotating the relay's signing key, with or without a transition.
+  {
+    id: "admin-push-rotate",
+    group: "Admin",
+    title: "Rotate the push signing key",
+    covers: ["components/settings/admin/push.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/push");
+      await button(page, "Rotate key …").click();
+      await waitDialog(page, "Rotate the signing key?");
+    },
+  },
+  {
+    id: "admin-create-account",
+    group: "Admin",
+    title: "Create an account",
+    covers: ["components/settings/admin/users.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/users");
+      await button(page, "Create account").first().click();
+      await waitDialog(page, "Create account");
+    },
+  },
   // Errors in detail: "Open GitHub issue" shows exactly what goes to
   // GitHub (the example error of errors-seed.ts; real time, the server
   // keeps 14 days).
@@ -747,6 +770,21 @@ const pages: Scene[] = [
 ];
 
 const editorScenes: Scene[] = [
+  {
+    id: "embed-page",
+    group: "Documents & editor",
+    title: "Embed a page: choose the page",
+    covers: ["components/page-embed-view.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/embed page");
+      await page.locator(".slash-menu").waitFor();
+      await page.keyboard.press("Enter");
+      await page.locator(".page-embed-picker").waitFor();
+    },
+  },
   {
     id: "slash-menu",
     group: "Documents & editor",
@@ -1271,6 +1309,19 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Print QR labels");
     },
   },
+  // The chart view's settings in two groups, Data and Appearance.
+  {
+    id: "database-chart-settings",
+    group: "Databases",
+    title: "Configure chart",
+    covers: ["components/database-chart.tsx"],
+    path: dbPath,
+    steps: async (page) => {
+      await openView(page, "Chart");
+      await button(page, "Configure chart").first().click();
+      await waitDialog(page, "Configure chart");
+    },
+  },
   // An .xlsx with several sheets into a database (#779): which sheet? Only
   // the picker – nothing is imported.
   {
@@ -1408,6 +1459,21 @@ const databaseScenes: Scene[] = [
       await button(page, "More tools").first().click();
       await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
       await waitDialog(page, /^Automations ·/);
+    },
+  },
+  {
+    id: "database-automation-rule",
+    group: "Databases",
+    title: "Edit an automation rule",
+    path: dbPath,
+    steps: async (page) => {
+      await button(page, "More tools").first().click();
+      await menu(page).getByRole("menuitem", { name: "Automations", exact: true }).click();
+      await waitDialog(page, /^Automations ·/);
+      const rules = dialog(page, /^Automations ·/).first();
+      await button(rules, "Custom rule").click();
+      await rules.getByLabel("Action", { exact: true }).selectOption("task");
+      await rules.getByLabel("Task: text", { exact: true }).waitFor();
     },
   },
   {
@@ -1884,6 +1950,19 @@ const whiteboardScenes: Scene[] = [
     steps: async (page) => {
       await button(page, "View and actions").click();
       await waitDialog(page, "View and actions");
+    },
+  },
+  {
+    id: "whiteboard-export",
+    group: "Whiteboard",
+    title: "Export the board",
+    path: (c) => `#page=${c.ids.whiteboardId}`,
+    covers: ["components/whiteboard/export-dialog.tsx"],
+    steps: async (page) => {
+      await button(page, "View and actions").click();
+      await waitDialog(page, "View and actions");
+      await page.getByText("Export … (PNG, SVG, PDF)", { exact: true }).first().click();
+      await waitDialog(page, "Export");
     },
   },
   {
