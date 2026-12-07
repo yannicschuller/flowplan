@@ -33,12 +33,16 @@
 //     choice until it settles.
 //   <Segmented …>  the same for two or three short options.
 //   <SettingsNote>  a quiet note (why something is read-only).
+//   <DialogFooter text?>  the same footer sticky at the foot of a plain
+//     <Modal> (what SettingsDialog's `footer` does).
+//   <SettingsDisclosure label defaultOpen?>  more on demand: a quiet button
+//     with a turning caret (aria-expanded) instead of a native <details>.
 //   <SettingsFooter text?>  "Ungespeicherte Änderungen" + Abbrechen /
 //     Speichern (children): at a group's foot or as the dialog's `footer`;
 //     render it only while something changed, or always for a form that
 //     saves as a whole.
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import type { Icon } from "@phosphor-icons/react";
+import { CaretRight, type Icon } from "@phosphor-icons/react";
 import { Modal } from "./ui";
 import { SaveState, type SaveStatus } from "./settings-ui";
 import { useT } from "./i18n";
@@ -369,6 +373,36 @@ export function SettingsFooter({ text, children }: { text?: ReactNode; children:
     <div className="sd-footer">
       {text !== undefined && <span className="sd-footer-text">{text}</span>}
       {children}
+    </div>
+  );
+}
+
+// SettingsDialog's footer for a plain <Modal>: sticky at its foot, over the
+// content while it scrolls.
+export function DialogFooter({ text, children, className = "" }: { text?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <div className={`sd-dialog-footer${className ? ` ${className}` : ""}`}>
+      <SettingsFooter text={text}>{children}</SettingsFooter>
+    </div>
+  );
+}
+
+// More on demand (calculation details, rarely used options): a quiet
+// button with a caret that turns, the content below it while open.
+export function SettingsDisclosure({ label, defaultOpen = false, children, className = "" }: { label: ReactNode; defaultOpen?: boolean; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const id = useId();
+  return (
+    <div className={`sd-disclosure${className ? ` ${className}` : ""}`} data-open={open || undefined}>
+      <button type="button" className="sd-disclosure-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <CaretRight size={12} weight="bold" aria-hidden="true" />
+        {label}
+      </button>
+      {/* Kept in the DOM while closed: a control may name it as its
+          description (aria-describedby). */}
+      <div id={id} className="sd-disclosure-body" hidden={!open}>
+        {children}
+      </div>
     </div>
   );
 }

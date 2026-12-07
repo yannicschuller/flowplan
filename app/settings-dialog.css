@@ -275,6 +275,71 @@ input.sd-switch:focus-visible {
   border-radius: 0;
   background: none;
 }
+/* More on demand: a quiet button with a turning caret. */
+.sd-disclosure {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.sd-disclosure-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 32px;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.sd-disclosure-toggle svg {
+  flex: none;
+  color: var(--muted);
+  transition: rotate 0.15s var(--ease-out);
+}
+.sd-disclosure-toggle[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+@media (hover: hover) {
+  .sd-disclosure-toggle:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.sd-disclosure-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--blue));
+  outline-offset: 0;
+}
+.sd-disclosure-body {
+  min-width: 0;
+}
+/* An empty list in a dialog: an icon, a line, what it is for and the way
+   forward (a button), centred in a dashed box. */
+.sd-empty {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  text-align: center;
+}
+.sd-empty > svg {
+  color: var(--muted);
+}
+.sd-empty > p {
+  max-width: 46ch;
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.sd-empty > .button {
+  margin-top: 6px;
+}
 /* Choices as cards: a radio mark, a title and one line. */
 .sd-choices {
   display: grid;

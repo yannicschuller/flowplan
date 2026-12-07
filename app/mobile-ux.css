@@ -38,6 +38,12 @@
   html.hide-keyboard-fab-shown .modal.modal-sheet {
     padding-bottom: calc(76px + var(--safe-bottom));
   }
+  /* Across the screen whatever width the dialog has on wide screens
+     (.modal-wide, a dialog's own width). */
+  html .modal.modal-sheet {
+    width: 100%;
+    max-width: none;
+  }
   .modal.modal-sheet > .sheet-handle {
     display: block;
     position: sticky;

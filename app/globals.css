@@ -29298,7 +29298,8 @@ h3 .block-reactions {
    centre, restarts, study optimisation) look like the label/radio ones
    (#736): one base and one pressed state, light and dark. Tabs
    (role="tab", .sh-tabs) are styled on their own. */
-.segmented > button[aria-pressed] {
+.segmented > button[aria-pressed],
+.segmented > button[role="radio"] {
   border: 0;
   border-radius: 7px;
   background: none;
@@ -29307,7 +29308,8 @@ h3 .block-reactions {
   cursor: pointer;
 }
 .segmented label[data-active="true"],
-.segmented > button[aria-pressed="true"] {
+.segmented > button[aria-pressed="true"],
+.segmented > button[aria-checked="true"] {
   background: var(--bg);
   color: var(--text);
   box-shadow: 0 1px 3px #1d1a1426;
