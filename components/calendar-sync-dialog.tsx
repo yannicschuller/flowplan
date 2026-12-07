@@ -154,8 +154,8 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
     <div className="calendar-subscribe">
       <p className="muted">
         {t(
-          "Termine dieser Ansicht erscheinen in deinem Kalender, und was du dort anlegst, verschiebst, umbenennst oder löschst, landet hier – alle zehn Minuten. Die Beschreibung des Termins ist das Dokument des Eintrags (als Text). Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung. Nur Einträge, die du bearbeiten darfst, werden synchronisiert.",
-          "Records of this view appear in your calendar, and what you add, move, rename or delete there lands here – every ten minutes. The event description is the record's document (as text). When both sides change the same event, the later change wins. Only records you may edit are synced.",
+          "Termine dieser Ansicht erscheinen in deinem Kalender, und was du dort anlegst, verschiebst, umbenennst oder löschst, landet hier – alle zehn Minuten. Die Beschreibung des Termins zeigt das Dokument des Eintrags als Text; änderst du sie im Kalender, bleibt das Dokument, wie es ist. Ändern beide Seiten denselben Termin, gewinnt die spätere Änderung. Nur Einträge, die du bearbeiten darfst, werden synchronisiert.",
+          "Records of this view appear in your calendar, and what you add, move, rename or delete there lands here – every ten minutes. The event description shows the record's document as text; changing it in the calendar leaves the document as it is. When both sides change the same event, the later change wins. Only records you may edit are synced.",
         )}
       </p>
       {/* Every sync of this database with its controls, whichever view is picked below (#964). */}

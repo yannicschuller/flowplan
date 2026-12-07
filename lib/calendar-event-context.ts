@@ -22,7 +22,6 @@ import {
   eventTitle,
   eventValues,
   linkDescription,
-  stripDescriptionLines,
   stripEventTitle,
   syncDescription,
   titleAffix,
@@ -42,10 +41,8 @@ export type EventDecor = {
   stripTitle(row: Row, incoming: string): string;
   // Subscription and CalDAV: lines, the record's text if chosen, the link.
   description(row: Row, link: string): string;
-  // Two-way sync: lines and the record's whole text.
+  // Two-way sync: lines and the record's whole text (it goes only to the calendar, #979).
   syncDescription(row: Row, text: string): string;
-  // A description from the calendar back to the record's text.
-  stripDescription(row: Row, text: string): string;
   // Changes whenever the generated title or description does (CalDAV ETag).
   fingerprint(row: Row): string;
 };
@@ -96,7 +93,6 @@ export async function eventDecor(user: Identity, page: Page, fields: Field[], vi
     stripTitle: (row, incoming) => stripEventTitle(incoming, affix(row)),
     description: (row, link) => linkDescription(lines(row), text(row), link),
     syncDescription: (row, whole) => syncDescription(lines(row), whole),
-    stripDescription: (row, incoming) => stripDescriptionLines(incoming, lines(row), chosen.description),
     fingerprint: (row) =>
       createHash("sha256")
         .update(JSON.stringify([affix(row), lines(row), text(row)]))

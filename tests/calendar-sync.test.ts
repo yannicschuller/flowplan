@@ -299,12 +299,71 @@ test("Google: a document with angle brackets or tag-like text survives its own e
     assert.deepEqual([result.updated, result.pushed, result.conflicts], [0, 0, 0]);
   }
   assert.deepEqual(await Promise.all(rids.map(html)), before);
-  // Real HTML from the calendar is still read as HTML.
-  const event = [...google.events.values()].find((e) => e.extendedProperties.private.flowplanRow === rids[0])!;
-  google.touch({ ...event, description: "<p>Neu <b>fett</b></p><ul><li>Punkt</li></ul>" });
+  await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
+});
+
+test("a description changed in the calendar never replaces the record's document (#979)", async () => {
+  const { replaceRowDocument } = await import("../lib/row-documents");
+  const pageId = await calendarDatabase("Termine Einweg");
+  const cid = (await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider='google'", owner.id))!.id;
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const google = fakeGoogle();
+  handlers = [tokenEndpoint(() => ""), google.handler];
+  const day = soon(4);
+  const rid = (await act({ action: "row.create", pageId, cells: { title: "Workshop", start: `${day}T08:00Z`, end: `${day}T09:00Z` } })).id;
+  const doc = '<h2>Ablauf</h2><p>Mit <strong>fett</strong> und <em>kursiv</em></p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Raum buchen</p></li></ul>';
+  await replaceRowDocument(rid, doc, owner.id);
+  const html = async () => (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))!.html;
+  const before = await html();
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: "primary" })).id;
+  let result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 1);
+  const eventOf = () => [...google.events.values()].find((e) => e.extendedProperties.private.flowplanRow === rid)!;
+  const sent = eventOf().description;
+  const quiet = async () => {
+    for (let i = 0; i < 2; i++) {
+      const again = await sync.syncCalendarMapping(mapping);
+      assert.deepEqual([again.updated, again.pushed, again.conflicts], [0, 0, 0]);
+    }
+  };
+
+  // Only the description changed in the calendar: the document stays, the
+  // record is not touched, and the next push puts the record's text back.
+  const rowVersion = await version(rid);
+  google.touch({ ...eventOf(), description: "Nur noch Text" });
   result = await sync.syncCalendarMapping(mapping);
-  assert.equal(result.updated, 1);
-  assert.match(await html(rids[0]), /<p>Neu fett<\/p><p>Punkt<\/p>/);
+  assert.deepEqual([result.updated, result.conflicts, result.pushed], [0, 0, 1]);
+  assert.equal(await html(), before);
+  assert.equal(await version(rid), rowVersion);
+  assert.equal(eventOf().description, sent);
+  await quiet();
+
+  // Title, dates and description changed there: title and dates follow, the document stays.
+  google.touch({ ...eventOf(), summary: "Workshop neu", start: { dateTime: `${day}T10:00:00Z` }, end: { dateTime: `${day}T11:00:00Z` }, description: "<p>Ganz anders</p>" });
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.conflicts, result.pushed], [1, 0, 1]);
+  assert.deepEqual([(await cells(rid)).title, (await cells(rid)).start, (await cells(rid)).end], ["Workshop neu", `${day}T10:00Z`, `${day}T11:00Z`]);
+  assert.equal(await html(), before);
+  assert.equal(eventOf().description, sent);
+  assert.equal(eventOf().summary, "Workshop neu");
+  await quiet();
+
+  // Changed here meanwhile (the document) and only the description there: no conflict, Flowplan's text goes out.
+  await replaceRowDocument(rid, "<p>Neuer <strong>Plan</strong></p>", owner.id);
+  google.touch({ ...eventOf(), description: "Kalendertext" });
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.conflicts, result.pushed], [0, 0, 1]);
+  assert.equal(await html(), "<p>Neuer <strong>Plan</strong></p>");
+  assert.match(eventOf().description, /^Neuer Plan/);
+  await quiet();
+  assert.equal(await one("SELECT 1 FROM audit WHERE action='calendar.sync.conflict' AND resource_id=?", rid), undefined);
+
+  // A new event from the calendar still brings its description as the start of the document.
+  google.touch({ id: "fresh", status: "confirmed", summary: "Neu dort", description: "Erste Zeile\n\nZweite", start: { date: soon(6) }, end: { date: soon(7) } });
+  result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.created, 1);
+  const fresh = (await one<{ row_id: string }>("SELECT row_id FROM calendar_sync_items WHERE event_id='fresh'"))!.row_id;
+  assert.match((await one<{ content: string }>("SELECT content FROM rows WHERE id=?", fresh))!.content, /<p>Erste Zeile<\/p><p><\/p><p>Zweite<\/p>/);
   await run("DELETE FROM calendar_sync_mappings WHERE id=?", mapping);
 });
 

@@ -121,33 +121,13 @@ export function descriptionLines(fields: readonly Field[], valuesOf: (field: Fie
     return values.length ? [cut(`${oneLine(field.name)}: ${values.join(", ")}`, MAX_LINE)] : [];
   });
 }
-// A description a calendar sends back without the property lines at its
-// top: exactly the lines generated now or – when the values changed since –
-// a block of lines that each start with a chosen property's name, ended by
-// an empty line or the end. Neither reaches the record's document.
-export function stripDescriptionLines(text: string, lines: string[], fields: readonly Field[]) {
-  const normalized = normalizeText(text);
-  if (lines.length) {
-    const block = lines.join("\n");
-    if (normalized === block) return "";
-    if (normalized.startsWith(`${block}\n`)) return normalizeText(normalized.slice(block.length));
-  }
-  const names = fields.map((f) => `${oneLine(f.name)}:`);
-  if (!names.length) return normalized;
-  const all = normalized.split("\n");
-  let i = 0;
-  while (i < all.length && names.some((name) => all[i].startsWith(name))) i++;
-  if (i > 0 && (i === all.length || !all[i].trim())) return normalizeText(all.slice(i).join("\n"));
-  return normalized;
-}
-
 // The description of a subscribed or CalDAV event: the property lines, the
 // record's text, the link (alone, as before, when nothing is chosen).
 export function linkDescription(lines: string[], text: string, link: string) {
   return [lines.join("\n"), text, link].filter(Boolean).join("\n\n");
 }
 // The description the sync writes before its link: the property lines,
-// then the record's text (whole – it comes back into the document).
+// then the record's text (whole; it only goes to the calendar, #979).
 export const syncDescription = (lines: string[], text: string) => [lines.join("\n"), text].filter(Boolean).join("\n\n");
 
 /* Plain text (shared with lib/calendar-sync.ts) */

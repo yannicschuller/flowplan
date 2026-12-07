@@ -523,3 +523,58 @@ test("mixed times both ways: out all-day, back unchanged leaves the record, move
   assert.equal(result.pushed, 1);
   assert.deepEqual((await sync.calendarSyncStatus(owner, pageId)).mappings[0].unsynced, {});
 });
+
+test("a description edited in the calendar app leaves the formatted document; Flowplan's text goes back once (#979)", async () => {
+  const { replaceRowDocument } = await import("../lib/row-documents");
+  const cid = await connection();
+  await run("DELETE FROM calendar_sync_mappings WHERE connection_id=?", cid);
+  const pageId = await calendarDatabase("Termine 979");
+  const day = soon(5);
+  const rid = (await act({ action: "row.create", pageId, cells: { title: "Review", start: `${day}T08:00Z`, end: `${day}T09:00Z` } })).id;
+  await replaceRowDocument(rid, '<h2>Agenda</h2><p>Mit <strong>fett</strong></p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Folien</p></li></ul>', owner.id);
+  const html = async () => (await one<{ html: string }>("SELECT html FROM row_documents WHERE row_id=?", rid))!.html;
+  const before = await html();
+  const mapping = (await act({ action: "calendarSync.map", connectionId: cid, pageId, viewId: "cal", calendarId: mock.calendarUrl("work"), calendarName: "Arbeit" })).id;
+  let result = await sync.syncCalendarMapping(mapping);
+  assert.equal(result.pushed, 1);
+  const file = fileOf((await one<{ event_id: string }>("SELECT event_id FROM calendar_sync_items WHERE row_id=?", rid))!.event_id);
+  const sent = mock.event("work", file)!.ics;
+  const DESCRIPTION = /DESCRIPTION:[^\r]*(\r\n [^\r]*)*/;
+  const description = (ics: string) => DESCRIPTION.exec(ics)![0].replace(/\r\n /g, "");
+  const quiet = async () => {
+    for (let i = 0; i < 2; i++) {
+      const again = await sync.syncCalendarMapping(mapping);
+      assert.deepEqual([again.updated, again.pushed, again.conflicts], [0, 0, 0]);
+    }
+  };
+
+  // The description edited in the calendar app: the document stays; the
+  // next push writes the record's text back with If-Match, without conflict.
+  mock.putEvent("work", file, sent.replace(DESCRIPTION, "DESCRIPTION:Nur Text"));
+  const edited = mock.event("work", file)!.etag;
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed, result.conflicts], [0, 1, 0]);
+  assert.equal(await html(), before);
+  assert.equal(mock.requests.filter((r) => r.method === "PUT").at(-1)!.ifMatch, edited);
+  assert.equal(description(mock.event("work", file)!.ics), description(sent));
+  await quiet();
+
+  // Moved and renamed with another description: title and time follow, the document stays.
+  const now = mock.event("work", file)!.ics;
+  mock.putEvent(
+    "work",
+    file,
+    now
+      .replace(/SUMMARY:[^\r]*/, "SUMMARY:Review neu")
+      .replace(`DTSTART:${compact(day)}T080000Z`, `DTSTART:${compact(day)}T100000Z`)
+      .replace(/DTEND:\d+T\d+Z/, `DTEND:${compact(day)}T110000Z`)
+      .replace(DESCRIPTION, "DESCRIPTION:Anderer Text"),
+  );
+  result = await sync.syncCalendarMapping(mapping);
+  assert.deepEqual([result.updated, result.pushed, result.conflicts], [1, 1, 0]);
+  assert.deepEqual([(await cells(rid)).title, (await cells(rid)).start, (await cells(rid)).end], ["Review neu", `${day}T10:00Z`, `${day}T11:00Z`]);
+  assert.equal(await html(), before);
+  assert.equal(description(mock.event("work", file)!.ics), description(sent));
+  await quiet();
+  await act({ action: "calendarSync.unmap", id: mapping });
+});

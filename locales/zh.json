@@ -11906,7 +11906,7 @@
   "Records moved along never start or end on a Saturday or Sunday: a start on a weekend moves to Monday, the number of working days stays.": "随之移动的记录不会在周六或周日开始或结束：周末开始的记录顺延到周一，工作日数保持不变。",
   "Records of one day are always milestones (◆).": "一天的记录始终是里程碑（◆）。",
   "Records of this database and the issues of a repository on GitHub, GitLab or Forgejo/Gitea keep each other up to date. When both sides change, the later change wins (noted in the audit log). New records become issues once the mapping is saved.": "这个数据库的记录与 GitHub、GitLab 或 Forgejo/Gitea 上某个仓库的问题会相互保持更新。当双方都发生变化时，以后发生的变化为准（记录在审计日志中）。一旦映射保存，新记录就会变成问题。",
-  "Records of this view appear in your calendar, and what you add, move, rename or delete there lands here – every ten minutes. The event description is the record's document (as text). When both sides change the same event, the later change wins. Only records you may edit are synced.": "此视图的记录会出现在你的日历中，你在日历中添加、移动、重命名或删除的内容会每十分钟同步到这里。事件描述即记录的文档（作为文本）。当双方都更改同一事件时，以后更改的为准。只有你有权限编辑的记录才会被同步。",
+  "Records of this view appear in your calendar, and what you add, move, rename or delete there lands here – every ten minutes. The event description shows the record's document as text; changing it in the calendar leaves the document as it is. When both sides change the same event, the later change wins. Only records you may edit are synced.": "此视图的记录会出现在你的日历中，你在日历中添加、移动、重命名或删除的内容会每十分钟同步到这里。事件描述以文本形式显示记录的文档；在日历中修改描述不会改变文档。当双方都更改同一事件时，以后更改的为准。只有你有权限编辑的记录才会被同步。",
   "Records on {0}": "{0}的记录",
   "Records on their date": "按日期显示记录",
   "Records only exist in databases.": "记录只存在于数据库中。",

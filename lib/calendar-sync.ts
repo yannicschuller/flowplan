@@ -8,8 +8,10 @@
 // ctag/etag comparison; CalDAV series expanded into occurrences by
 // lib/ical-recurrence.ts) and pushes what changed in
 // the database: title ↔ title, date range ↔ start/end (all-day or timed,
-// with time zones), record document (plain text) ↔ description with a link
-// back to the record. When both sides changed, the later change wins and an
+// with time zones), record document (plain text) → description with a link
+// back to the record (one way: a description changed in the calendar never
+// reaches the document; only a new event brings its description, #979).
+// When both sides changed, the later change wins and an
 // audit line records it. Only records the connecting person may read and
 // edit leave Flowplan or are changed by the calendar.
 //
@@ -1449,8 +1451,6 @@ const contentOf = (ctx: Context, row: Row) => localContent(row, ctx.fields, ctx.
 // The record's title from an event's: without the prefix or suffix the view
 // adds (a title changed in the calendar is taken as it is).
 const titleOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.decor ? ctx.decor.stripTitle(row, event.title) : event.title);
-// The record's text from an event's description: never the property lines.
-const textOf = (ctx: Context, event: EventContent, row?: Row) => (row && ctx.decor ? ctx.decor.stripDescription(row, event.description) : event.description);
 function patchOf(ctx: Context, event: EventContent, row?: Row) {
   const { start, end } = scheduleFields(ctx.fields, ctx.view);
   const patch: Record<string, unknown> = { [ctx.fields[0].id]: titleOf(ctx, event, row) || ct("Termin", "Event") };
@@ -1576,6 +1576,20 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
     item.hash = remoteHash;
     return;
   }
+  // The page content goes only from Flowplan to the calendar (#979): a
+  // description changed there never reaches the record's document. Changed
+  // there apart from it (title, dates)? If not, there is nothing to take
+  // over and no conflict either. The item keeps the event's version as last
+  // seen (the hash CalDAV's update checks), so the push sends the record's
+  // text again – Flowplan's text wins – and its echo matches the record: no
+  // further push, no conflict. Keeping the record's hash instead would leave
+  // the calendar's text standing and flag the next push of the record as a
+  // change made there.
+  if (local && contentHash({ ...event, description: local.description }) === localHash) {
+    await saveItem(ctx, row.id, event.id, remoteHash, event.attendees, event.etag || item.etag || undefined);
+    item.hash = remoteHash;
+    return;
+  }
   if (localHash !== item.hash) {
     // Changed on both sides since the last sync: the later change wins.
     const localAt = stamp(row.updated_at),
@@ -1597,11 +1611,8 @@ async function applyRemote(ctx: Context, event: RemoteEvent, items: Map<string, 
       after = { ...before, ...patch };
     await run("UPDATE rows SET cells=?,version=version+1,updated_at=?,updated_by=? WHERE id=?", JSON.stringify(after), nowText(), ctx.user.id, row.id);
     await rowChanged(ctx.user, ctx.page, row.id, before, after, ctx.fields);
-    if (normalizeText(event.description) !== (local ? normalizeText(local.description) : "")) {
-      const text = textOf(ctx, event, row);
-      // Only the property lines changed: the document stays as it is.
-      if (normalizeText(text) !== documentText(row.content)) await replaceRowDocument(row.id, textToHtml(text), ctx.user.id);
-    }
+    // Title and dates only; the document stays as it is (#979). A description
+    // that differs leaves the item unlike the record, so the push sends it.
     await saveItem(ctx, row.id, event.id, remoteHash, event.attendees, event.etag || item.etag || undefined);
   }, ctx.user);
   item.hash = remoteHash;

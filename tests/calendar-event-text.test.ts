@@ -98,7 +98,7 @@ test("write-back: exactly the generated prefix or suffix goes, an edited title s
   assert.equal(text.stripEventTitle("[POST] x", text.NO_AFFIX), "[POST] x");
 });
 
-test("description: lines, then text, then link; the lines never come back", () => {
+test("description: lines, then text, then link", () => {
   const fields = [f("status", "select"), f("client", "text")];
   const lines = text.descriptionLines(fields, (field) => (field.id === "status" ? ["In Arbeit"] : []));
   assert.deepEqual(lines, ["Status: In Arbeit"]);
@@ -106,14 +106,6 @@ test("description: lines, then text, then link; the lines never come back", () =
   assert.equal(text.linkDescription(lines, "Notiz", "https://x/#a"), "Status: In Arbeit\n\nNotiz\n\nhttps://x/#a");
   assert.equal(text.syncDescription(lines, "Notiz"), "Status: In Arbeit\n\nNotiz");
   assert.equal(text.syncDescription([], "Notiz"), "Notiz");
-  // Exactly the generated lines.
-  assert.equal(text.stripDescriptionLines("Status: In Arbeit\n\nNotiz\nmehr", lines, fields), "Notiz\nmehr");
-  assert.equal(text.stripDescriptionLines("Status: In Arbeit", lines, fields), "");
-  // Values changed meanwhile (or edited in the calendar): still the lines of the chosen properties.
-  assert.equal(text.stripDescriptionLines("Status: Fertig\nClient: ACME\n\nNotiz", lines, fields), "Notiz");
-  // A text that only starts like a line is kept.
-  assert.equal(text.stripDescriptionLines("Status: wie besprochen\nweiter im Text", [], fields), "Status: wie besprochen\nweiter im Text");
-  assert.equal(text.stripDescriptionLines("Notiz", lines, fields), "Notiz");
   assert.equal(text.documentText("<p>Eins &amp; zwei</p><p>drei</p>"), "Eins & zwei\ndrei");
 });
 
@@ -381,7 +373,8 @@ test("sync: the event carries the properties, changes go out, edits come back wi
   assert.match(unfold(mock.event("work", file)!.ics), /Kunde: ACME GmbH/);
 
   // Renamed in the calendar, the description's text edited and its lines too:
-  // the record gets the name and the text, never the generated parts.
+  // the record gets the name, never the generated parts – nor the text: the
+  // document only goes to the calendar (#979).
   const there = mock.event("work", file)!.ics;
   mock.putEvent(
     "work",
@@ -394,9 +387,9 @@ test("sync: the event carries the properties, changes go out, edits come back wi
   assert.equal(result.updated, 1);
   const after = await cells(task);
   assert.deepEqual([after.title, after.status], ["Shooting Tag 2", "In Arbeit"]);
-  assert.equal(await content(task), "<p>Kamera und Licht</p>");
-  // The calendar gets the generated lines back (the record's status wins there).
-  assert.match(unfold(mock.event("work", file)!.ics), /DESCRIPTION:Status: In Arbeit\\nKunde: ACME GmbH\\n\\nKamera und Licht/);
+  assert.equal(await content(task), "<p>Kamera mitnehmen</p>");
+  // The calendar gets the generated lines and the record's text back (the record wins there).
+  assert.match(unfold(mock.event("work", file)!.ics), /DESCRIPTION:Status: In Arbeit\\nKunde: ACME GmbH\\n\\nKamera mitnehmen/);
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.updated, result.pushed], [0, 0]);
 
@@ -420,7 +413,7 @@ test("sync: the event carries the properties, changes go out, edits come back wi
   assert.equal(result.pushed, 2);
   const plain = unfold(mock.event("work", file)!.ics);
   assert.match(plain, /SUMMARY:Nur Titel\r\n/);
-  assert.ok(plain.includes(`DESCRIPTION:Kamera und Licht\\n\\n— Flowplan: ${link(task)}`));
+  assert.ok(plain.includes(`DESCRIPTION:Kamera mitnehmen\\n\\n— Flowplan: ${link(task)}`));
   await act({ action: "row.update", pageId: clients, rowId: acme, version: await version(acme), cells: { title: "ACME" } });
 });
 

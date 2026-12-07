@@ -48,6 +48,13 @@
       "issues": [
         976
       ]
+    },
+    {
+      "de": "Kalender-Sync: Eine im Kalender geänderte Beschreibung (CalDAV, Google, Outlook) überschreibt nicht mehr das Dokument des Eintrags samt Formatierung und Aufgaben – der Inhalt geht nur noch von Flowplan in den Kalender. Titel und Datum gleichen weiter in beide Richtungen ab.",
+      "en": "Calendar sync: a description changed in the calendar (CalDAV, Google, Outlook) no longer overwrites the record's document with its formatting and tasks – the content now only goes from Flowplan to the calendar. Title and dates still sync both ways.",
+      "issues": [
+        979
+      ]
     }
   ],
   "improvements": [
