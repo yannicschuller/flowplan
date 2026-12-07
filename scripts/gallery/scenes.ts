@@ -492,6 +492,25 @@ const pages: Scene[] = [
       await page.getByRole("dialog").waitFor();
     },
   },
+  // The invitees: the members listed on focus, an address typed in (no
+  // e-mail on the gallery's server: offered disabled, with the reason).
+  {
+    id: "meetings-plan-invitees",
+    group: "Dialogs",
+    title: "Meetings – plan a meeting, choosing who is invited",
+    covers: ["components/scheduling/meeting-dialog.tsx", "components/people-picker.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
+      const invitees = dialog.getByRole("combobox", { name: /^(Invited|Eingeladen)$/ });
+      await invitees.click();
+      await invitees.fill("ada@example.org");
+    },
+  },
   // Similar notifications collapsed into one row, opened.
   {
     id: "inbox-similar",

@@ -3,200 +3,27 @@
 // conversation's settings (name, topic, members of a private channel,
 // archive, delete, leave), making a task or page of a message where one
 // click is not enough, "Später erinnern" and one's own status.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, X } from "@phosphor-icons/react";
+import { useEffect, useMemo, useState } from "react";
 import { useT } from "../i18n";
 import { Avatar, Modal, api, reportError } from "../ui";
+import { PeoplePicker } from "../people-picker";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { loadChatList, patchChatList, useChatList } from "./chat-store";
 import { NAME_PART, useChatWords } from "./chat-names";
 import { encryptChat } from "../e2ee-store";
 import type { ChatContext } from "./chat-view";
-import { chatHash, conversationTitle, matchPeople, type ChatMessage } from "@/lib/chat-client";
+import { chatHash, conversationTitle, type ChatMessage } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { ChannelSummary } from "@/lib/chat";
 import type { OwnStatus } from "@/lib/chat-presence";
-import { PresenceDot, refreshPresence, usePresence } from "./presence";
+import { refreshPresence } from "./presence";
 
 const DIRECT_OTHERS = 8;
 // How many people one request may invite to a new private channel or add
 // to one (the server's limits for chat.channel.create / chat.channel.members).
 const CHANNEL_INVITES = 200;
 const MEMBERS_ADDED = 50;
-
-type Person = { id: string; name: string; email?: string };
-
-// Choosing people (a direct message, a private channel's members): the
-// chosen ones as removable chips in one bordered field with the search,
-// below it the workspace's members – picture with presence, name, status
-// emoji, e-mail – filtered as one types. ↑/↓ move, Enter adds or removes,
-// Backspace in the empty field removes the last chip (a combobox with a
-// multi-select listbox, like the meeting's attendee picker).
-function PeoplePicker({
-  people,
-  chosen,
-  onChange,
-  max,
-  label,
-  hint,
-  full,
-  workspaceId,
-  autoFocus = false,
-}: {
-  people: readonly Person[];
-  chosen: string[];
-  onChange: (ids: string[]) => void;
-  max: number;
-  label: string;
-  // Below the field; `full` replaces it once `max` people are chosen.
-  hint?: string;
-  full: string;
-  // Shows who is online (components/chat/presence.tsx).
-  workspaceId?: string;
-  autoFocus?: boolean;
-}) {
-  const t = useT();
-  const id = useId();
-  // Opened to choose someone: what holds now, not the sidebar's copy.
-  const presence = usePresence(workspaceId ?? null, { fresh: true });
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  // By name first, then by the start of the e-mail address.
-  const byName = matchPeople(people, query, 200);
-  const q = query.trim().toLocaleLowerCase();
-  const shown = q ? [...byName, ...people.filter((p) => !byName.includes(p) && p.email?.toLocaleLowerCase().startsWith(q))] : byName;
-  const current = Math.min(active, shown.length - 1);
-  const reached = chosen.length >= max;
-  const picked = chosen.map((c) => people.find((p) => p.id === c)).filter((p): p is Person => !!p);
-  useEffect(() => {
-    list.current?.querySelector(".active")?.scrollIntoView?.({ block: "nearest" });
-  }, [current]);
-  const toggle = (person: Person | undefined) => {
-    if (!person) return;
-    const on = chosen.includes(person.id);
-    if (!on && reached) return;
-    onChange(on ? chosen.filter((x) => x !== person.id) : [...chosen, person.id]);
-    if (query) {
-      setQuery("");
-      setActive(0);
-    }
-  };
-  const remove = (person: Person) => {
-    onChange(chosen.filter((x) => x !== person.id));
-    input.current?.focus();
-  };
-  return (
-    <div className="chat-picker">
-      <label className="chat-picker-label" htmlFor={`${id}-q`}>
-        {label}
-      </label>
-      {/* A click beside the chips puts the caret into the search. */}
-      <div className="chat-picker-field" onMouseDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          e.preventDefault();
-          input.current?.focus();
-        }}>
-        {picked.map((p) => (
-          <span key={p.id} className="chat-picker-chip">
-            <Avatar name={p.name} userId={p.id} small />
-            <span className="chat-picker-chip-name">{p.name}</span>
-            <button type="button" className="chat-picker-chip-remove" aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => remove(p)}>
-              <X size={12} weight="bold" aria-hidden />
-            </button>
-          </span>
-        ))}
-        <input
-          ref={input}
-          id={`${id}-q`}
-          type="text"
-          role="combobox"
-          aria-expanded
-          aria-controls={`${id}-list`}
-          aria-autocomplete="list"
-          aria-activedescendant={current >= 0 ? `${id}-${current}` : undefined}
-          aria-describedby={`${id}-hint`}
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="done"
-          autoFocus={autoFocus}
-          value={query}
-          placeholder={picked.length ? "" : t("Name suchen", "Search names")}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-              e.preventDefault();
-              if (shown.length) setActive((current + (e.key === "ArrowDown" ? 1 : -1) + shown.length) % shown.length);
-            } else if (e.key === "Enter") {
-              // Never submits the surrounding form ("Kanal anlegen").
-              e.preventDefault();
-              toggle(shown[current]);
-            } else if (e.key === "Backspace" && !query && picked.length) {
-              e.preventDefault();
-              onChange(chosen.slice(0, -1));
-            }
-          }}
-        />
-      </div>
-      <p id={`${id}-hint`} className={`chat-picker-hint${reached ? " full" : ""}`} aria-live="polite">
-        {reached ? full : hint}
-      </p>
-      <ul ref={list} id={`${id}-list`} className="chat-picker-list" role="listbox" aria-multiselectable aria-label={label} hidden={!shown.length}>
-        {shown.map((p, index) => {
-          const on = chosen.includes(p.id);
-          const blocked = !on && reached;
-          const status = presence[p.id]?.status?.emoji;
-          return (
-            <li
-              key={p.id}
-              id={`${id}-${index}`}
-              role="option"
-              aria-selected={on}
-              aria-disabled={blocked || undefined}
-              className={`chat-picker-option${index === current ? " active" : ""}`}
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseMove={() => index !== current && setActive(index)}
-              onClick={() => {
-                setActive(index);
-                toggle(p);
-                input.current?.focus();
-              }}
-            >
-              <span className="chat-avatar-presence">
-                <Avatar name={p.name} userId={p.id} />
-                {workspaceId && <PresenceDot presence={presence[p.id]} />}
-              </span>
-              <span className="chat-picker-text">
-                <span className="chat-picker-name">
-                  <span>{p.name}</span>
-                  {status && (
-                    <span className="chat-status-emoji" aria-hidden="true">
-                      {status}
-                    </span>
-                  )}
-                </span>
-                {p.email && <span className="chat-picker-sub">{p.email}</span>}
-              </span>
-              <span className="chat-picker-check" aria-hidden="true">
-                {on && <Check size={16} weight="bold" />}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-      {!shown.length && (
-        <p className="chat-picker-empty">
-          {query.trim() ? t("Niemand gefunden.", "Nobody found.") : t("Hier ist noch niemand sonst, den du auswählen kannst.", "There's nobody else here to choose yet.")}
-        </p>
-      )}
-    </div>
-  );
-}
 
 const fullMembers = (ctx: ChatContext) => ctx.members.filter((m) => !m.guest && m.id !== ctx.me.id);
 

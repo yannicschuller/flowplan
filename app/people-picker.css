@@ -1,0 +1,188 @@
+/* The people picker (components/people-picker.tsx: the chat's direct
+   messages and private channels, a meeting's invitees): chips and search
+   in one bordered field with the usual focus ring, a hint, then the
+   members as a scrollable list. No inline styles (strict CSP). */
+.people-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.people-picker-label {
+  font-weight: 600;
+}
+.people-picker-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  cursor: text;
+}
+.people-picker-field:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.people-picker-field input {
+  flex: 1 1 8em;
+  min-width: 8em;
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.people-picker-field input:focus {
+  box-shadow: none;
+}
+.people-picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0 2px 0 3px;
+  border-radius: 14px;
+  background: var(--hover);
+  font-size: var(--text-sm);
+}
+.people-picker-chip .avatar.small {
+  width: 22px;
+  height: 22px;
+}
+.people-picker-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.people-picker-chip-remove {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .people-picker-chip-remove:hover {
+    background: var(--border);
+    color: var(--text);
+  }
+}
+.people-picker-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.people-picker-hint:empty {
+  display: none;
+}
+.people-picker-hint.full {
+  color: var(--text);
+}
+.people-picker-list {
+  display: grid;
+  gap: 1px;
+  max-height: min(320px, 42dvh);
+  margin: 0 -6px;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.people-picker-list[hidden] {
+  display: none;
+}
+.people-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.people-picker-option.active {
+  background: var(--hover);
+}
+.people-picker-option[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.people-picker-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.people-picker-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.people-picker-name > span:first-child,
+.people-picker-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.people-picker-sub {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.people-picker-check {
+  display: inline-flex;
+  flex: none;
+  width: 18px;
+  color: var(--blue);
+}
+.people-picker-empty {
+  margin: 0;
+  padding: 14px 0 6px;
+  color: var(--muted);
+  text-align: center;
+}
+/* Someone without an account, invited by e-mail (meetings): an envelope
+   instead of the picture, "extern" beside the address. Dimmed while the
+   instance sends no e-mail. */
+.people-picker-chip.external > svg {
+  flex: none;
+  margin-inline-start: 4px;
+  color: var(--secondary);
+}
+.people-picker-chip.off {
+  opacity: 0.6;
+}
+.people-picker-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 18px;
+}
+.people-picker-mail {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--secondary);
+}
+.people-picker-option.active .people-picker-mail {
+  background: var(--bg);
+}
+.people-picker-sub.warn {
+  color: var(--danger);
+  white-space: normal;
+}
