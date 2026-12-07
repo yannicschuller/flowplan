@@ -289,12 +289,233 @@
   align-items: center;
   gap: 8px;
 }
-.meeting-people-pick {
-  max-height: 180px;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 10px;
+
+/* Planning a meeting (components/scheduling/meeting-dialog.tsx): one
+   compact column like a calendar's event – the title, then lines with a
+   symbol in front (day and time, repeat, invited, guest link), then
+   "Mehr Optionen" folded away; the buttons stay at the bottom edge while
+   the form scrolls. On phones a sheet over the whole height. */
+.mp-plan {
+  --meeting-pad: var(--modal-pad, 23px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.mp-title.input {
+  width: 100%;
+  font-size: 18px;
+  font-weight: 600;
+}
+.mp-line {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.mp-line-icon {
+  display: inline-flex;
+  justify-content: center;
+  /* Centred on the first row of fields (40 px high). */
+  padding-top: 11px;
+  color: var(--secondary);
+}
+.mp-line-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.mp-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.mp-span,
+.mp-inline,
+.mp-zone-wrap {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  font-weight: 400;
+  gap: 6px;
+  min-width: 0;
+}
+.mp-inline > span,
+.mp-span > span[aria-hidden],
+.mp-zone-wrap > svg {
+  color: var(--secondary);
+}
+.mp-zone-wrap {
+  flex: 1 1 180px;
+}
+.mp-zone-wrap .mp-zone {
+  flex: 1;
+}
+/* Day and times as wide as their contents (09:00 or 9:00 AM). */
+.mp-date,
+.mp-time {
+  width: auto;
+}
+.mp-number {
+  width: 5.5em;
+}
+.mp-zone {
+  max-width: 100%;
+}
+.mp-repeat {
+  min-width: 13em;
+}
+.mp-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.mp-find {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.mp-line-toggle .mp-line-body {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+.mp-toggle-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mp-toggle-text small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.mp-more {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.mp-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px 0 4px;
+  margin-inline-start: -4px;
+  border-radius: 6px;
+  color: var(--secondary);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.mp-more > summary::-webkit-details-marker {
+  display: none;
+}
+.mp-more > summary:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .mp-more > summary:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.mp-more > summary svg {
+  transition: transform 0.15s var(--ease-out);
+}
+.mp-more[open] > summary svg {
+  transform: rotate(90deg);
+}
+.mp-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px 0 0 32px;
+}
+.mp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 400;
+}
+.mp-field > span:first-child {
+  font-weight: 500;
+}
+.mp-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 400;
+}
+.mp-proposals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.mp-proposal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Waiting for input: a quiet button, not a pale, see-through primary
+   (like the chat's dialogs). */
+.meeting-dialog .button.primary:disabled {
+  opacity: 1;
+  background: var(--hover);
+  border-color: var(--border);
+  color: var(--muted);
+}
+.mp-plan-actions {
+  position: sticky;
+  bottom: calc(var(--modal-edge, 0px) - var(--meeting-pad));
+  z-index: 2;
+  margin: 8px calc(-1 * var(--meeting-pad)) calc(var(--modal-edge, 0px) - var(--meeting-pad));
+  padding: 12px var(--meeting-pad) calc(var(--meeting-pad) - var(--modal-edge, 0px));
+  background: var(--modal-bg, var(--bg));
+  border-top: 1px solid var(--border);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-more > summary svg {
+    transition: none;
+  }
+}
+@media (max-width: 600px) {
+  .modal.modal-sheet.meeting-dialog {
+    height: min(100dvh, calc(100dvh - var(--safe-top) - 8px));
+    max-height: none;
+  }
+  .mp-plan {
+    --meeting-pad: 20px;
+    min-height: calc(100% - 64px);
+  }
+  .mp-more-body {
+    padding-inline-start: 0;
+  }
+  .mp-zone-wrap {
+    flex-basis: 100%;
+  }
+  .mp-plan-actions {
+    margin-top: auto;
+    bottom: calc(-20px - var(--safe-bottom, 0px));
+    margin-inline: calc(-20px - var(--safe-left, 0px)) calc(-20px - var(--safe-right, 0px));
+    margin-bottom: calc(-20px - var(--safe-bottom, 0px));
+    padding: 12px calc(20px + var(--safe-right, 0px)) calc(14px + var(--safe-bottom, 0px)) calc(20px + var(--safe-left, 0px));
+  }
+  /* 16 px: iOS zooms into smaller fields on focus. */
+  .mp-plan input,
+  .mp-plan select,
+  .mp-plan textarea {
+    font-size: 16px;
+  }
 }
 .meeting-slots {
   display: flex;

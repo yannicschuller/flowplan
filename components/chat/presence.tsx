@@ -4,8 +4,10 @@
 // shows it (the sidebar's direct messages, member lists, the mention
 // picker) and the tab is visible. The same request says whether this tab
 // is in use (a key, a click or a scroll within the last minute) – that is
-// what makes one "online" for the others. Loaded with the chat only.
+// what makes one "online" for the others. Loaded with the chat and with the
+// people picker (components/people-picker.tsx).
 import { useEffect, useSyncExternalStore } from "react";
+import "@/app/presence.css";
 import type { PersonPresence } from "@/lib/chat-presence";
 import { useT } from "../i18n";
 

@@ -20,7 +20,7 @@ import { SaveState, Switch, useSaveState, type SaveStatus } from "../settings-ui
 import { patchChatList, useChatList } from "./chat-store";
 import { NAME_PART, useChatWords } from "./chat-names";
 import { encryptChat } from "../e2ee-store";
-import { PeoplePicker } from "./chat-dialogs";
+import { PeoplePicker } from "../people-picker";
 import type { ChatContext } from "./chat-view";
 import { conversationTitle } from "@/lib/chat-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";

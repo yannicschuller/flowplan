@@ -143,6 +143,30 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     },
     {
       "cells": {
+        "title": "Gehe zu: Meine Aufgaben",
+        "mac": "G dann T",
+        "pc": "G dann T",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Gehe zu: Startseite",
+        "mac": "G dann H",
+        "pc": "G dann H",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Gehe zu: Posteingang",
+        "mac": "G dann I",
+        "pc": "G dann I",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
         "title": "Blöcke und Befehle",
         "mac": "/",
         "pc": "/",
@@ -500,6 +524,30 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
         "title": "Forward to the next page",
         "mac": "⌘ ] / ⌥ →",
         "pc": "Ctrl + ] / Alt + →",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Go to: My tasks",
+        "mac": "G dann T",
+        "pc": "G dann T",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Go to: Home",
+        "mac": "G dann H",
+        "pc": "G dann H",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Go to: Inbox",
+        "mac": "G dann I",
+        "pc": "G dann I",
         "area": "App"
       }
     },
