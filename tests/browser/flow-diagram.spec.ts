@@ -125,7 +125,7 @@ test("a database chart as a flow diagram, in the app and published", async ({ pa
   // The configuration: source, target, unit; no series or axes.
   await chart.getByRole("button", { name: "Diagramm konfigurieren" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.locator("label", { hasText: /^Ziel/ }).locator("select")).toHaveValue("to");
+  await expect(dialog.getByRole("combobox", { name: "Ziel", exact: true })).toHaveValue("to");
   await expect(dialog.getByLabel("Einheit", { exact: true })).toHaveValue("€");
   await expect(dialog.getByLabel("Datenreihen")).toHaveCount(0);
   await expect(dialog.getByLabel("Beschriftung Werteachse")).toHaveCount(0);

@@ -59,7 +59,7 @@ test("an Anki package through the wizard, and back out as .apkg", async ({ page 
   await expect(cloze.locator(".study-anki-sample")).toContainText("Die […] sind die [Bild] der Zelle.");
   await expect(cloze.locator(".study-anki-sample")).not.toContainText("{{c1::");
   await expect(cloze.getByRole("checkbox", { name: "Auch umgekehrt abfragen" })).toHaveCount(0);
-  await expect(cloze.locator("legend")).toContainText("1 Notiz)");
+  await expect(cloze.locator(".sd-group-title")).toContainText("1 Notiz)");
   const occlusion = wizard.locator(".study-anki-notetype").filter({ hasText: "Image Occlusion" });
   await expect(occlusion).toContainText("Maske 1");
   await expect(occlusion).not.toContainText("image-occlusion:");
