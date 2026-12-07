@@ -8,7 +8,6 @@
 // taxonomy as the person sees it); a chip whose tag is not among them – a
 // deleted one, one of another workspace, a public page – shows its stored
 // name in gray and opens nothing.
-import { useSyncExternalStore } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { NodeView } from "@tiptap/pm/view";
@@ -18,31 +17,12 @@ import type { PageTag } from "@/lib/page-properties";
 import { TagSymbol } from "./tag-symbol";
 import { tr } from "@/lib/locale-tag";
 
-// Every tag of the workspace the person sees, with its scope: each editor
-// takes those of its own page's space from here (lib/tag-mention.ts
-// tagsForPage) – in the split view the second page may be in another space
-// than the one open in the main view.
-let known: PageTag[] = [];
-let signature = "";
-const listeners = new Set<() => void>();
-
-export function setMentionTags(tags: readonly PageTag[]) {
-  const next = tags.map((t) => `${t.id}\u0000${t.name}\u0000${t.color}\u0000${t.icon || ""}\u0000${t.spaceId || ""}\u0000${t.position}`).join("|");
-  if (next === signature) return;
-  signature = next;
-  known = [...tags];
-  for (const listener of listeners) listener();
-}
-export const mentionTags = () => known;
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-}
-export const useMentionTags = () => useSyncExternalStore(subscribe, mentionTags, mentionTags);
+import { mentionTags, setMentionTags, subscribeMentionTags, useMentionTags } from "./tag-mention-store";
+export { mentionTags, setMentionTags, useMentionTags };
 
 // Opens the tag's pages: true when the chip stands for a known tag.
 export function openTagMention(id: unknown) {
-  const tag = tagOfMention(known, id);
+  const tag = tagOfMention(mentionTags(), id);
   if (!tag) return false;
   location.hash = `tags/${tag.id}`;
   return true;
@@ -63,7 +43,7 @@ export function tagMentionView(initial: PMNode): NodeView {
     drawnIcon = "";
   const draw = () => {
     const id = String(node.attrs.id || "");
-    const tag = tagOfMention(known, id);
+    const tag = tagOfMention(mentionTags(), id);
     const label = tag?.name || String(node.attrs.name || "");
     dom.dataset.tag = id;
     dom.className = `tag-mention page-tag page-tag-${tag?.color || "gray"}${tag ? " linked" : ""}`;
@@ -85,7 +65,7 @@ export function tagMentionView(initial: PMNode): NodeView {
   icon.hidden = true;
   draw();
   if (androidKeyboard()) addImeGuards(dom);
-  const unsubscribe = subscribe(draw);
+  const unsubscribe = subscribeMentionTags(draw);
   // A plain click (also in an editable text) opens the tag's pages;
   // modifier clicks select the chip like any other.
   const click = (event: MouseEvent) => {

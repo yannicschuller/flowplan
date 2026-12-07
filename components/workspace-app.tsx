@@ -138,7 +138,7 @@ import { commandOverlay } from "@/lib/optimistic-commands";
 import { dropSpace, moveSpaceBy } from "@/lib/space-moves";
 import { useSidebarFolds } from "./sidebar-folds-state";
 import { setLinkTargetPages } from "./page-link-icons-store";
-import { setMentionTags } from "./tag-mention-view";
+import { setMentionTags } from "./tag-mention-store";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { indexById, structuralPath } from "@/lib/page-path";
 import { e2eBuild } from "@/lib/e2e-build";
