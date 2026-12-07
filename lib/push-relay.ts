@@ -183,6 +183,11 @@ export type RelayMessage = {
   badge: number | null;
   priority: "high" | "normal";
   ttl: number;
+  // A ring of an incoming call (flowplan-push PROTOCOL §6.12, relay v1.3):
+  // a VoIP push to iPhones that gave a PushKit token (CallKit rings), a
+  // time-sensitive alert otherwise, `type: "call"` for Android. Older
+  // relays ignore the field and send an ordinary alert.
+  call?: boolean;
   liveActivity: {
     event: "update" | "end";
     contentState: Record<string, unknown>;

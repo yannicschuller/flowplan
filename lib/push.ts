@@ -1,5 +1,6 @@
 import { notificationUrl } from "./page-location";
 import { silencedNow } from "./chat-presence";
+import { RING_TTL_S } from "./chat-calls";
 import webpush from "web-push";
 import { createECDH } from "node:crypto";
 import { request as httpsRequest } from "node:https";
@@ -434,7 +435,7 @@ export async function flushPushQueue(
             title: "Flowplan",
             body: content && job.body && !(await (await lockedNotification())(job)) ? localizedMessage(job.body, locale).slice(0, 300) : (await inboxNotice(job.user_id, job.kind)),
             // A ring (#951): marked as a call, so the app can show a call screen.
-            data: { url: notificationUrl(job), notificationId: job.notification_id, ...(approvalId ? { approvalId } : {}), ...(job.subtype === "call_ring" ? { type: "call" as const } : {}) },
+            data: { url: notificationUrl(job), notificationId: job.notification_id, ...(approvalId ? { approvalId } : {}), ...(job.subtype === "call_ring" ? ((await ringData(job)) ?? { type: "call" as const }) : {}) },
             categoryId,
             sound: "default",
             badge: unread,
@@ -527,7 +528,8 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
   const content = pushContent("relay"),
     locale = await userLocale(job.user_id),
     category = await notificationCategory({ ...job, id: job.notification_id }, content),
-    approvalId = await approvalData(category, job.notification_id);
+    approvalId = await approvalData(category, job.notification_id),
+    ring = await ringData(job);
   const token = openSecret(job.relay_token!, relayTokenAad(job.device_id!));
   const plaintext = plaintextJson({
     title: "Flowplan",
@@ -536,7 +538,14 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     url: new URL(notificationUrl(job), `${instance}/`).toString(),
     id: job.notification_id,
     category,
-    data: job.kind || approvalId ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}), ...(job.subtype === "call_ring" ? { type: "call" } : {}) } : null,
+    // A ring (#955) always carries its call, context and caller – also when
+    // the notification has no kind (the app shows its call screen from it).
+    data:
+      ring
+        ? { ...(job.kind ? { kind: job.kind } : {}), ...ring }
+        : job.kind || approvalId
+          ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}) }
+          : null,
     sentAt: Math.floor(Date.now() / 1000),
   });
   return {
@@ -544,12 +553,27 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     type: "alert",
     payload: encryptForDevice(job.public_key!, instance, plaintext),
     category: RELAY_CATEGORY[category],
-    collapseId: null,
+    // A ring replaces the call's earlier one and is worth nothing a minute
+    // later; the relay turns it into a VoIP push / a call message (§6.12).
+    collapseId: ring ? `call-${ring.call}`.slice(0, 64) : null,
     badge: Math.min(9999, await unreadCount(job.user_id)),
     priority: "high",
-    ttl: 86400,
+    ttl: ring ? RING_TTL_S : 86400,
+    ...(ring ? { call: true } : {}),
     liveActivity: null,
   };
+}
+// The call a ring's push is about (lib/chat-calls.ts ringPushData), with
+// the caller's name from the notification's params.
+async function ringData(job: { subtype?: string | null; link: string | null; notification_id: string }) {
+  if (job.subtype !== "call_ring") return null;
+  const row = await one<{ params: string | null }>("SELECT params FROM notifications WHERE id=?", job.notification_id);
+  let actor: string | null = null;
+  try {
+    const params = row?.params ? (JSON.parse(row.params) as { actor?: unknown }) : null;
+    actor = typeof params?.actor === "string" ? params.actor : null;
+  } catch {}
+  return await (await import("./chat-calls")).ringPushData(job.link, actor);
 }
 
 // The relay refused the device (forbidden, invalid) or its token cannot be

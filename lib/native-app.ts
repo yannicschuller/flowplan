@@ -81,6 +81,12 @@ type FlowplanApp = {
   // pictures inside, at most lib/print-way.ts APP_PRINT_MAX_CHARS – to the
   // app, which opens the system's print dialog (a printer or "Save as PDF").
   print?: (request: import("./print-way").AppPrintRequest) => void;
+  // Calls (#955; apps newer than 1.2.2): the app runs a call natively
+  // (WebRTC in the app, CallKit / Android's call notification, the
+  // microphone in the background, picture in picture). `join` hands the
+  // call of a page, conversation or meeting to it; false when the app does
+  // not take it now (the page then runs the call itself).
+  calls?: { join: (context: { kind: string; id: string }) => boolean };
 };
 // Made by the app per instance on first launch, kept in the system's key
 // store: a public id and its secret.
@@ -150,6 +156,12 @@ type FlowplanDesktop = {
   // there (only on the window's own instance); true when it opened. The
   // window learns the result from passkey-app-status (lib/app-passkey.ts).
   addPasskeyInBrowser?: (url: string) => Promise<boolean>;
+  // An incoming ring (#955; desktop newer than 1.4.4): the app shows a system
+  // notification with Accept / Decline while its window is not in front.
+  // The ring as JSON text ({ call, context, by, at, quiet }); the answer
+  // comes back as the window event "flowplan:call-answer" with the detail
+  // JSON text { call, accept } (text, so it crosses the app's isolated world).
+  callRing?: (ring: string) => void;
 };
 export function desktopApp(): FlowplanDesktop | undefined {
   if (typeof window === "undefined") return undefined;

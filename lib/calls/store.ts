@@ -258,7 +258,9 @@ export async function callState(user: Identity, context: CallContext): Promise<C
 // How this browser reaches the call's media: peer to peer (the mesh), or
 // LiveKit with a token for its room (#954).
 export type MediaAccess = { kind: "mesh" } | { kind: "livekit"; url: string; token: string; room: string };
-export type Joined = CallState & { call: CallView; me: { speaker: boolean; moderator: boolean }; ice: IceConfig; media: MediaAccess };
+// `me.id` / `me.name` (#955): who joined – the app's native call layer
+// has no page that knows the signed-in person.
+export type Joined = CallState & { call: CallView; me: { speaker: boolean; moderator: boolean; id: string; name: string }; ice: IceConfig; media: MediaAccess };
 export type JoinOptions = {
   // Agrees to the recording that is asked for or running (#954).
   consent?: boolean;
@@ -331,7 +333,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
   return {
     right: access.right,
     call: await view(result.row),
-    me: { speaker: result.speaker, moderator: result.moderator },
+    me: { speaker: result.speaker, moderator: result.moderator, id: user.id, name: user.name },
     ice: iceConfig(),
     media: await mediaAccess(user, result.row.id, result.room, result.speaker),
   };

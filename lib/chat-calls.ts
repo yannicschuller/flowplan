@@ -95,6 +95,19 @@ registerCallRingHook(async (ring) => {
   }
 });
 
+// What a ring's push tells the app (#955) besides its text: the call, its
+// context and who rings – so the app can show the incoming call screen
+// (CallKit, Android's call notification) and join the right call without
+// opening the conversation first. null when the call is over.
+export const RING_TTL_S = 60;
+export async function ringPushData(link: string | null, actor: string | null) {
+  const channelId = link ? /^#chat\/([0-9a-f-]{36})$/.exec(link)?.[1] : undefined;
+  if (!channelId) return null;
+  const call = await one<{ id: string; context_kind: string }>("SELECT id,context_kind FROM calls WHERE context_id=? AND context_kind IN ('channel','direct')", channelId);
+  if (!call) return null;
+  return { type: "call" as const, call: call.id, context: `${call.context_kind}:${channelId}`, by: (actor ?? "").slice(0, 100) };
+}
+
 // Whether a ring's push may still go: the call runs and the person may
 // still take part (lib/push.ts).
 export async function ringStillOn(userId: string, link: string) {

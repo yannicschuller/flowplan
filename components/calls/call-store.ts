@@ -3,6 +3,7 @@
 // bundle; the session, the transport and the call screen load with the
 // first call (components/calls/call-session.ts, call-panel.tsx).
 import type { CallContext } from "@/lib/calls/rights";
+import { nativeApp } from "@/lib/native-app";
 import type { CallEndpoint, CallSession } from "./call-session";
 
 type Active = { context: CallContext; key: string; session: CallSession | null; docked: boolean };
@@ -25,6 +26,19 @@ export const callKey = (context: CallContext) => `${context.kind}:${context.id}`
 // `endpoint`: a meeting's guest link (#953) instead of the members' API.
 export async function joinCall(context: CallContext, self: { id: string; name: string }, endpoint?: CallEndpoint) {
   const key = callKey(context);
+  // The iPhone/Android app runs members' calls natively (#955): CallKit,
+  // the microphone in the background, picture in picture. A guest link's
+  // call (endpoint) stays in the page.
+  if (!endpoint) {
+    try {
+      if (nativeApp()?.calls?.join({ kind: context.kind, id: context.id })) {
+        if (active?.session) await active.session.leave();
+        active = null;
+        emit();
+        return;
+      }
+    } catch {}
+  }
   if (active?.key === key) {
     showCall(true);
     return;

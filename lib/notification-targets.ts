@@ -79,7 +79,12 @@ export async function hasDoneState(pageId: string) {
   return !!doneRule(JSON.parse(stored.fields) as Field[], stored.settings ? JSON.parse(stored.settings) : undefined);
 }
 
-export type CategoryInput = { id: string; kind: string | null; page_id: string | null; row_id: string | null; thread_id: string | null };
+export type CategoryInput = { id: string; kind: string | null; page_id: string | null; row_id: string | null; thread_id: string | null; link?: string | null };
+// A chat message's notification (#951): "#chat/<conversation>/<message>".
+export const chatMessageOf = (link: string | null | undefined) => {
+  const m = link ? /^#chat\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/.exec(link) : null;
+  return m ? { channelId: m[1], messageId: m[2] } : null;
+};
 
 // The buttons a notification gets. Without its text on the lock screen
 // (MOBILE_PUSH_CONTENT off, lib/push.ts) nobody could tell which task
@@ -94,6 +99,9 @@ export async function notificationCategory(notification: CategoryInput, withCont
   }
   // An open workflow approval: "Approve" (confirmed on the phone) and "Reject".
   if (notification.kind === "workflow_ops" && (await openApprovalOf(notification.id))) return NOTIFICATION_CATEGORIES.workflowApproval;
+  // A chat message or mention (#951, #955): "Reply" answers in its
+  // conversation (or its thread), like a comment.
+  if (notification.kind === "chat" && chatMessageOf(notification.link)) return NOTIFICATION_CATEGORIES.comment;
   // Comment threads (also mentions in them) and comments on pages and records.
   if (notification.page_id && (notification.thread_id ? notification.kind === "comment" || notification.kind === "mention" : notification.kind === "comment"))
     return NOTIFICATION_CATEGORIES.comment;

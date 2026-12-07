@@ -173,3 +173,49 @@ test("who may post starts a conversation's call; outsiders do not even see it", 
   // Outsiders neither see nor join it.
   assert.equal(await status(() => store.callState(out, { kind: "channel", id: fresh.id })), 404);
 });
+
+test("a ring's push names the call, its context and the caller for the app (#955)", async () => {
+  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [olga.id, vera.id] })) as { id: string };
+  assert.equal(await chatCalls.ringPushData(`#chat/${general.id.replace(/.$/, "0")}`, "Ed"), null, "no call: nothing to ring for");
+  const joined = await store.joinCall(ed, { kind: "direct", id: dm.id }, client());
+  assert.deepEqual(await chatCalls.ringPushData(`#chat/${dm.id}`, "Ed"), { type: "call", call: joined.call.id, context: `direct:${dm.id}`, by: "Ed" });
+  assert.equal(await chatCalls.ringPushData(`#chat/${dm.id}/${dm.id}`, "Ed"), null, "a message's link is no ring");
+  assert.equal(await chatCalls.ringPushData(null, "Ed"), null);
+});
+
+test("“Reply” on a chat message's notification answers in its conversation, a thread's in the thread (#955)", async () => {
+  const { notificationAction } = await import("../lib/notification-actions");
+  const { notificationCategory, NOTIFICATION_CATEGORIES, chatMessageOf } = await import("../lib/notification-targets");
+  const dm = (await act(ed, { action: "chat.dm.open", workspaceId: wid, userIds: [vera.id] })) as { id: string };
+  const sent = (await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Kommst du morgen?" })) as { message: { id: string } };
+  const link = `#chat/${dm.id}/${sent.message.id}`;
+  assert.deepEqual(chatMessageOf(link), { channelId: dm.id, messageId: sent.message.id });
+  const note = (await one<{ id: string; kind: string; link: string }>("SELECT id,kind,link FROM notifications WHERE user_id=? AND link=?", vera.id, link))!;
+  assert.ok(note, "a direct message notifies");
+  assert.equal(await notificationCategory({ ...note, page_id: null, row_id: null, thread_id: null }, true), NOTIFICATION_CATEGORIES.comment);
+  assert.equal(await notificationCategory({ ...note, page_id: null, row_id: null, thread_id: null }, false), NOTIFICATION_CATEGORIES.read, "without content only “Mark as read”");
+  await notificationAction(vera, { action: "reply", notificationId: note.id, text: "Ja, um neun." });
+  const answer = await one<{ author_id: string; thread_id: string | null }>("SELECT author_id,thread_id FROM chat_messages WHERE channel_id=? AND text=?", dm.id, "Ja, um neun.");
+  assert.equal(answer?.author_id, vera.id);
+  assert.equal(answer?.thread_id, null);
+  // A reply in a thread: the answer goes into that thread.
+  const inThread = (await act(ed, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Und danach?", threadId: sent.message.id })) as { message: { id: string } };
+  const threadNote = await one<{ id: string }>("SELECT id FROM notifications WHERE user_id=? AND link=?", vera.id, `#chat/${dm.id}/${inThread.message.id}`);
+  if (threadNote) {
+    await notificationAction(vera, { action: "reply", notificationId: threadNote.id, text: "Essen." });
+    const threaded = await one<{ thread_id: string | null }>("SELECT thread_id FROM chat_messages WHERE channel_id=? AND text=?", dm.id, "Essen.");
+    assert.equal(threaded?.thread_id, sent.message.id);
+  }
+});
+
+test("the desktop app's feed includes the chat's push-only notifications on request, never a ring (#955)", async () => {
+  const { notificationFeed } = await import("../lib/notification-feed");
+  const dm = (await act(olga, { action: "chat.dm.open", workspaceId: wid, userIds: [ed.id] })) as { id: string };
+  const sent = (await act(olga, { action: "chat.send", channelId: dm.id, messageId: id(), text: "Hast du kurz Zeit?" })) as { message: { id: string } };
+  const withChat = await notificationFeed(ed, null, { pushOnly: true });
+  assert.ok(withChat.notifications.some((n) => n.url.includes(sent.message.id)), "the direct message is there");
+  assert.equal(typeof (withChat as { quiet?: unknown }).quiet, "boolean");
+  assert.ok(!withChat.notifications.some((n) => /ruft dich an|is calling/.test(n.text)), "no rings");
+  const plain = await notificationFeed(ed, null);
+  assert.equal((plain as { quiet?: unknown }).quiet, undefined, "older apps get the feed as before");
+});

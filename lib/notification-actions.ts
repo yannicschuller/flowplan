@@ -24,7 +24,7 @@ import { ct } from "./content-locale";
 import { validDateValue } from "./date-values";
 import { taskKey } from "./doc-tasks";
 import { widgetAction } from "./mobile-widget-actions";
-import { approvalTarget, taskTarget, type CategoryInput, type TaskTarget } from "./notification-targets";
+import { approvalTarget, chatMessageOf, taskTarget, type CategoryInput, type TaskTarget } from "./notification-targets";
 import type { MobileDevice } from "./mobile-devices";
 import type { Identity } from "./types";
 
@@ -102,6 +102,15 @@ async function postpone(user: Identity, target: TaskTarget, today?: string) {
 }
 
 async function reply(user: Identity, notification: CategoryInput, text: string) {
+  // A chat message (#955): the answer goes into its conversation – into its
+  // thread when the message was a reply there – with the chat's own rights.
+  const chat = notification.kind === "chat" ? chatMessageOf(notification.link) : null;
+  if (chat) {
+    const message = await one<{ thread_id: string | null }>("SELECT thread_id FROM chat_messages WHERE id=? AND channel_id=? AND deleted_at IS NULL", chat.messageId, chat.channelId);
+    if (!message) throw gone();
+    await command(writerOf(user), { action: "chat.send", channelId: chat.channelId, messageId: randomUUID(), text, ...(message.thread_id ? { threadId: message.thread_id } : {}) });
+    return;
+  }
   if (!notification.page_id) throw gone();
   const row = notification.row_id ? { rowId: notification.row_id } : {};
   if (notification.thread_id)
@@ -125,7 +134,7 @@ export async function notificationAction(user: Identity, input: unknown, device?
   if (!allow(`notification-actions:${user.id}`, 30, 60_000))
     throw new HttpError(429, ct("Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.", "Too many requests in a short time. Please try again later."));
   const body = notificationActionSchema.parse(input);
-  const notification = await one<CategoryInput>("SELECT id,kind,page_id,row_id,thread_id FROM notifications WHERE id=? AND user_id=?", body.notificationId, user.id);
+  const notification = await one<CategoryInput>("SELECT id,kind,page_id,row_id,thread_id,link FROM notifications WHERE id=? AND user_id=?", body.notificationId, user.id);
   if (!notification) throw gone();
   let result: { due?: string; decision?: string; already?: boolean } = {};
   if (body.action === "done" || body.action === "tomorrow") {

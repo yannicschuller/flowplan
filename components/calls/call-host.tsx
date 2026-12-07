@@ -9,7 +9,7 @@
 // lib/chat-presence.ts). A conversation's call (#951) opens the
 // conversation beside it.
 import dynamic from "next/dynamic";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PhoneCall } from "@phosphor-icons/react";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
@@ -17,6 +17,7 @@ import type { CallContextKind } from "@/lib/calls/rights";
 import { useT } from "../i18n";
 import { loadView } from "../view-fallback";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "./call-store";
+import { desktopApp } from "@/lib/native-app";
 import { notificationSound, playNotificationSound } from "@/lib/notification-sound-client";
 import "@/app/call-button.css";
 
@@ -34,11 +35,39 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
   useEffect(() => {
     const heard = (e: Event) => {
       const r = (e as CustomEvent<Ring>).detail;
-      if (r && typeof r.context === "string") setRing(r);
+      if (r && typeof r.context === "string") {
+        setRing(r);
+        // The desktop app (#955): a system notification with Accept / Decline
+        // while its window is not in front.
+        try {
+          desktopApp()?.callRing?.(JSON.stringify({ call: r.call, context: r.context, by: r.by, at: r.at, quiet: !!r.quiet }));
+        } catch {}
+      }
     };
     window.addEventListener("flowplan:call-ring", heard);
     return () => window.removeEventListener("flowplan:call-ring", heard);
   }, []);
+  // Accept / Decline from the desktop app's notification: JSON text { call, accept }.
+  const ringRef = useRef(ring);
+  ringRef.current = ring;
+  useEffect(() => {
+    const answered = (e: Event) => {
+      let answer: { call?: unknown; accept?: unknown } | null = null;
+      try {
+        answer = JSON.parse(String((e as CustomEvent<string>).detail));
+      } catch {}
+      const current = ringRef.current;
+      if (!answer || !current || answer.call !== current.call) return;
+      setRing(null);
+      if (answer.accept !== true) return;
+      const [k, i] = current.context.split(":");
+      if (k === "page") window.location.hash = `page=${i}`;
+      else if (k === "channel" || k === "direct") window.location.hash = `chat/${i}`;
+      if (k && i) void joinCall({ kind: k as CallContextKind, id: i }, self);
+    };
+    window.addEventListener("flowplan:call-answer", answered);
+    return () => window.removeEventListener("flowplan:call-answer", answered);
+  }, [self]);
   useEffect(() => {
     if (!ring) return;
     const timer = window.setTimeout(() => setRing(null), RING_MS);

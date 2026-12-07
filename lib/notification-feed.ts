@@ -4,7 +4,11 @@
 // its profile. It gets what the inbox shows – the line in the reader's
 // language, where it leads – plus whether the person wants push for that kind
 // (Settings → Notifications), so the app shows a system notification only
-// where push would have arrived too.
+// where push would have arrived too. With `pushOnly` (desktop newer than
+// 1.4.4, #955) also the chat's notifications that go to push only (direct
+// messages, mentions, channels set to all messages) – never a call's ring,
+// which the window shows itself – and whether the person is silenced now
+// (do not disturb, quiet hours: `quiet`).
 import { all, one } from "./db";
 import { cellText } from "./cell-text";
 import { contentLocale } from "./content-locale";
@@ -28,7 +32,7 @@ const toSql = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice
 // `since`: server time (ISO 8601 or milliseconds, lib/offline-changes.ts
 // parseSince); notifications from that second on, the app drops the ones it
 // already knows by their id.
-export async function notificationFeed(user: Identity, since: number | null) {
+export async function notificationFeed(user: Identity, since: number | null, options: { pushOnly?: boolean } = {}) {
   const rows = await all<{
     id: string;
     kind: string | null;
@@ -43,7 +47,7 @@ export async function notificationFeed(user: Identity, since: number | null) {
   }>(
     `SELECT n.id,n.kind,n.body,n.page_id,n.row_id,n.thread_id,n.link,n.read_at,n.created_at,
        ${notificationOn("push", "n.user_id", "n.kind")} push
-     FROM notifications n WHERE n.user_id=? AND n.push_only IS NULL ${since === null ? "" : "AND n.created_at>=?"}
+     FROM notifications n WHERE n.user_id=? AND ${options.pushOnly ? "(n.push_only IS NULL OR (n.kind='chat' AND COALESCE(n.subtype,'')<>'call_ring'))" : "n.push_only IS NULL"} ${since === null ? "" : "AND n.created_at>=?"}
      ORDER BY n.created_at DESC, n.seq DESC LIMIT ?`,
     ...(since === null ? [user.id, FIRST] : [user.id, toSql(since), LIMIT]),
   );
@@ -60,9 +64,11 @@ export async function notificationFeed(user: Identity, since: number | null) {
     return pages.get(pid)!;
   };
   const locked = await lockedNotification();
+  const chat = options.pushOnly ? await import("./chat") : null;
   return {
     now: new Date().toISOString(),
     unread,
+    ...(options.pushOnly ? { quiet: await (await import("./chat-presence")).silencedNow(user.id, Date.now()) } : {}),
     notifications: await mapAsync(rows, async (n) => {
       const page = n.page_id ? (await pageOf(n.page_id)) : null;
       // Behind a journal PIN not entered: neither its text nor the record.
@@ -70,7 +76,9 @@ export async function notificationFeed(user: Identity, since: number | null) {
       // Like push (lib/push.ts): nothing for a page that is gone or no
       // longer readable, and nothing about a record hidden from the reader.
       const hidden = !!n.row_id && !!page && (await hiddenRowIds(user, page)).has(n.row_id);
-      const gone = (!!n.page_id && !page) || hidden;
+      // A chat message deleted meanwhile, or a conversation no longer readable.
+      const chatGone = !!chat && !n.page_id && !!n.link?.startsWith("#chat/") && !(await chat.chatLinkReadable(user.id, n.link));
+      const gone = (!!n.page_id && !page) || hidden || chatGone;
       let detail = "";
       if (page && n.row_id && !hidden && !secret) {
         const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
