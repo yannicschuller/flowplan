@@ -18,10 +18,10 @@ keepInstanceAi();
 // Test plan
 //   1. A new account (desktop and phone): the goal "Studium & Schreiben"
 //      pre-ticks "Lernen"; one question answered by keyboard (focus on the
-//      question's heading, Tab, Space); the proposal shows "n von 22
-//      Funktionen für dich" (n as lib/feature-assistant computes it: chat
-//      and calls stay off while the workspace has not switched them on,
-//      OPT_IN_MODULES) and the
+//      question's heading, Tab, Space); the proposal shows "n von <all blocks>
+//      Funktionen für dich" (n as lib/feature-assistant computes it: the
+//      opt-in blocks – chat, calls … – stay off while the workspace has
+//      not switched them on, OPT_IN_MODULES) and the
 //      reasons ("Weil du „Lernen“ gewählt hast: Lernkarten an", "… KI aus");
 //      a switch changed says "Von dir umgestellt" and the count follows;
 //      "Übernehmen" saves only the own list and goes on; Settings →

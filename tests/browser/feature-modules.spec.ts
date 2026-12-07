@@ -2,6 +2,7 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { FEATURE_MODULES, OPT_IN_MODULES } from "../../lib/feature-modules";
 
 // #378: features switched off per person (Settings → Funktionen, #836 –
 // before under Darstellung) leave "Neue Seite", the "/" menu and the sidebar – what exists
@@ -176,9 +177,9 @@ test("the administration's default reaches new accounts, and can be applied to e
     await freshPage.goto(`${origin}/`);
     await expect(freshPage.getByRole("button", { name: /Neue Seite/ }).first()).toBeVisible({ timeout: 30_000 });
     const freshBoot = await (await freshPage.request.get(`${origin}/api/bootstrap`)).json();
-    // The new workspace has chat and calls off until its owners switch them
-    // on (OPT_IN_MODULES), by nobody.
-    const fromDefault = { hidden: ["whiteboards", "ai"], own: false, standard: ["whiteboards", "ai"], workspaceOff: ["chat", "calls"], workspaceOffBy: null };
+    // The new workspace has the opt-in blocks (chat, calls …) off until its
+    // owners switch them on, by nobody.
+    const fromDefault = { hidden: ["whiteboards", "ai"], own: false, standard: ["whiteboards", "ai"], workspaceOff: FEATURE_MODULES.filter((m) => OPT_IN_MODULES.includes(m)), workspaceOffBy: null };
     expect(freshBoot.modules).toEqual(fromDefault);
     await freshPage.goto(`${origin}/`);
     const dialog = await openNewPage(freshPage, false);
