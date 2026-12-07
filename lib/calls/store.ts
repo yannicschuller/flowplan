@@ -24,6 +24,7 @@ import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type
 import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal";
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
+import { silencedPeople } from "../chat-presence";
 
 export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
@@ -296,12 +297,22 @@ export async function allowSpeaking(user: Identity, callId: string, clientId: st
 }
 
 // Ringing (#952): the chat's direct messages ring, and channels ring the
-// people mentioned (#951 – it calls this). The people must be able to take
-// part in the context; each is rung at most once per RING_GAP_MS and call.
-// Hooks (registerCallRingHook) add what else should happen – a push to the
-// app (#955), a notification.
+// people mentioned in the call's announcement (#951, lib/chat-calls.ts).
+// The people must be able to take part in the context; each is rung at
+// most once per RING_GAP_MS and call. Someone who does not want to be
+// disturbed now (lib/chat-presence.ts) is rung quietly: the tab shows it
+// without a sound, the hooks get them in `quiet` (no push). Hooks
+// (registerCallRingHook) add what else should happen – a push to the app
+// (#955), a notification.
 export const RING_GAP_MS = 30_000;
-export type RingHook = (ring: { callId: string; context: CallContext; workspaceId: string; by: { id: string; name: string }; to: string[] }) => void | Promise<void>;
+export type RingHook = (ring: {
+  callId: string;
+  context: CallContext;
+  workspaceId: string;
+  by: { id: string; name: string };
+  to: string[];
+  quiet: string[];
+}) => void | Promise<void>;
 const runtime = globalThis as { flowplanCallRingHooks?: Set<RingHook>; flowplanCallRings?: Map<string, number> };
 const ringHooks = (runtime.flowplanCallRingHooks ??= new Set());
 const rung = (runtime.flowplanCallRings ??= new Map());
@@ -309,14 +320,26 @@ export function registerCallRingHook(hook: RingHook) {
   ringHooks.add(hook);
   return () => void ringHooks.delete(hook);
 }
+// POST /api/calls/ring: someone in the call rings people. In a channel
+// nobody is rung this way – only the announcement's mentions ring there.
+export const RING_CHANNEL = "In Kanälen klingelt es nur bei den Personen, die die Ankündigung des Anrufs erwähnt.";
 export async function ringCall(user: Identity, callId: string, clientId: string, userIds: string[], now = Date.now()) {
   const ids = z.array(z.uuid()).min(1).max(20).parse(userIds);
   const { row, right } = await participant(user, callId, clientId);
   if (right !== "speak") throw new HttpError(403, "Anklingeln kann, wer hier kommentieren darf.");
+  if (row.context_kind === "channel") throw new HttpError(403, RING_CHANNEL);
+  return await ringInCall(user, callId, ids, now);
+}
+// Rings these people for the call `callId` started or joined by `user`
+// (checked by the caller): only who may take part, never the caller or
+// who is in it already.
+export async function ringInCall(user: Identity, callId: string, userIds: string[], now = Date.now()) {
+  const row = await callRow(callId);
+  if (!row) return { rung: 0 };
   const context = contextOf(row);
   const inCall = new Set((await members(callId)).map((m) => m.user_id));
   const to: string[] = [];
-  for (const target of new Set(ids)) {
+  for (const target of new Set(userIds)) {
     if (target === user.id || inCall.has(target)) continue;
     const key = `${callId}:${target}`;
     if (now - (rung.get(key) ?? 0) < RING_GAP_MS) continue;
@@ -330,11 +353,12 @@ export async function ringCall(user: Identity, callId: string, clientId: string,
   }
   if (rung.size > 10_000) for (const [k, at] of rung) if (now - at > RING_GAP_MS) rung.delete(k);
   if (to.length) {
+    const quiet = await silencedPeople(to, now);
     const by = { id: user.id, name: user.name.slice(0, 200) };
-    ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now })));
+    ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now, ...(quiet.has(id) ? { quiet: true } : {}) })));
     for (const hook of ringHooks)
       try {
-        await hook({ callId, context, workspaceId: row.workspace_id, by, to });
+        await hook({ callId, context, workspaceId: row.workspace_id, by, to, quiet: [...quiet] });
       } catch (error) {
         console.error("Call ring hook failed", error);
       }

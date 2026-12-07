@@ -575,9 +575,25 @@ async function snapshotFor(user: Identity, wid: string) {
     // The chat channels the exporter may read, with their messages (#951,
     // lib/chat.ts): members only, no direct conversations, nothing of
     // encrypted spaces. Kept for reading; an import leaves it out.
+    // Files uploaded into those channels go along as chat-files/<id>.
     ...(await (async () => {
       const chat = await chatArchive(user, wid);
-      return chat ? { chat } : {};
+      if (!chat) return {};
+      for (const channel of chat.channels)
+        for (const message of channel.messages)
+          for (const f of message.files ?? []) {
+            const path = await uploadSource(f.id);
+            let size: number;
+            try {
+              size = statSync(path).size;
+            } catch {
+              throw new HttpError(409, `Datei „${f.name}“ fehlt auf dem Server. Sicherung abgebrochen.`);
+            }
+            bytes += size;
+            if (bytes > EXPANDED_LIMIT) throw new HttpError(413, "Dateien überschreiten 4 GB pro Inhaltsarchiv.");
+            binaries.set(`chat-files/${f.id}`, { path, size, sha256: fileDigest(path) } satisfies Spooled);
+          }
+      return { chat };
     })()),
     favorites: (await all<{ page_id: string }>(
       "SELECT page_id FROM favorites WHERE user_id=?",
@@ -960,7 +976,7 @@ export async function readZip(
             entry.isEncrypted() ||
             result.has(name) ||
             (!options.foreign &&
-              !/^flowplan\.json$|^(?:files|template-files|fonts)\/[a-f0-9-]{36}$/.test(
+              !/^flowplan\.json$|^(?:files|template-files|fonts|chat-files)\/[a-f0-9-]{36}$/.test(
                 name,
               ))
           ) {
@@ -1083,7 +1099,7 @@ export async function readArchiveFile(
             count > MAX_ARCHIVE_FILES + 1 ||
             entry.isEncrypted() ||
             result.has(entry.fileName) ||
-            !/^flowplan\.json$|^(?:files|template-files|fonts)\/[a-f0-9-]{36}$/.test(
+            !/^flowplan\.json$|^(?:files|template-files|fonts|chat-files)\/[a-f0-9-]{36}$/.test(
               entry.fileName,
             )
           ) {
@@ -1323,7 +1339,15 @@ function validateArchive(input: unknown, files: Map<string, ArchiveEntry>) {
     if (!bytes || entrySize(bytes) !== f.size || entryHash(bytes) !== f.sha256)
       throw new HttpError(400, "Datei fehlt oder Prüfsumme stimmt nicht.");
   }
-  if (files.size !== data.files.length + templateFileCount + (data.look?.fonts.length ?? 0) + 1)
+  // Files of the chat (#951, chat-files/<id>): kept for reading like the
+  // chat itself, never imported – only those the chat names count.
+  const chatFiles = new Set(
+    ((data.chat as { channels?: { messages?: { files?: { id?: unknown }[] }[] }[] } | undefined)?.channels ?? []).flatMap((c) =>
+      (Array.isArray(c?.messages) ? c.messages : []).flatMap((m) => (Array.isArray(m?.files) ? m.files : []).map((f) => `chat-files/${String(f?.id)}`)),
+    ),
+  );
+  const chatFileCount = [...files.keys()].filter((name) => name.startsWith("chat-files/") && chatFiles.has(name)).length;
+  if (files.size !== data.files.length + templateFileCount + (data.look?.fonts.length ?? 0) + chatFileCount + 1)
     throw new HttpError(400, "Archiv enthält nicht zugeordnete Dateien.");
   return data;
 }

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 171;
+export const SCHEMA_VERSION = 172;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -216,8 +216,8 @@ function migrate(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS search_comment_delete AFTER DELETE ON comments BEGIN INSERT INTO search_dirty SELECT OLD.page_id,'c:'||OLD.id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=OLD.page_id AND row_id='c:'||OLD.id); END;
     CREATE TRIGGER IF NOT EXISTS search_message_insert AFTER INSERT ON inline_messages BEGIN INSERT INTO search_dirty SELECT t.page_id,'m:'||NEW.id FROM inline_threads t WHERE t.id=NEW.thread_id AND NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=t.page_id AND row_id='m:'||NEW.id); END;
     CREATE TRIGGER IF NOT EXISTS search_message_update AFTER UPDATE OF body,deleted ON inline_messages BEGIN INSERT INTO search_dirty SELECT t.page_id,'m:'||NEW.id FROM inline_threads t WHERE t.id=NEW.thread_id AND NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=t.page_id AND row_id='m:'||NEW.id); END;
-    CREATE TRIGGER IF NOT EXISTS search_file_insert AFTER INSERT ON files BEGIN INSERT INTO search_dirty SELECT NEW.page_id,'f:'||NEW.id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id='f:'||NEW.id); END;
-    CREATE TRIGGER IF NOT EXISTS search_file_delete AFTER DELETE ON files BEGIN INSERT INTO search_dirty SELECT OLD.page_id,'f:'||OLD.id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=OLD.page_id AND row_id='f:'||OLD.id); END;`);
+    CREATE TRIGGER IF NOT EXISTS search_file_insert AFTER INSERT ON files WHEN NEW.page_id IS NOT NULL BEGIN INSERT INTO search_dirty SELECT NEW.page_id,'f:'||NEW.id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id='f:'||NEW.id); END;
+    CREATE TRIGGER IF NOT EXISTS search_file_delete AFTER DELETE ON files WHEN OLD.page_id IS NOT NULL BEGIN INSERT INTO search_dirty SELECT OLD.page_id,'f:'||OLD.id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=OLD.page_id AND row_id='f:'||OLD.id); END;`);
   // The index finds an entry by page and key only by reading every entry
   // (both columns are UNINDEXED), which made refreshing N entries cost N
   // full scans. An index on its content table (c0 = page_id, c1 = row_id)
@@ -1814,6 +1814,10 @@ function migrate(d: DatabaseSync) {
   // messages, read receipts in direct conversations, files uploaded into a
   // conversation.
   migrateChatExtras(d);
+  // Schema 172 – presence and status in the chat (#951, lib/chat-presence.ts):
+  // user_status (a custom status, do not disturb, quiet hours) and
+  // chat_messages.call_id (the message that announces a call, #952).
+  migrateChatStatus(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2064,6 +2068,37 @@ export function migrateChatExtras(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS chat_reminders_user ON chat_reminders(user_id);
     CREATE INDEX IF NOT EXISTS chat_messages_pinned ON chat_messages(channel_id) WHERE pinned_at IS NOT NULL;
     CREATE INDEX IF NOT EXISTS files_chat_channel ON files(chat_channel_id) WHERE chat_channel_id IS NOT NULL;`);
+}
+// Schema 172 (#951, lib/chat-presence.ts, lib/chat-calls.ts): presence and
+// status in the chat, calls in conversations.
+// user_status – per person: a custom status (emoji, text, optional
+//   expires_at), do not disturb until dnd_until (epoch ms; silences push and
+//   ringing, the inbox still collects) and daily quiet hours (quiet_from,
+//   quiet_to: minutes after midnight in time_zone; NULL: none). Shown only
+//   to full members of a workspace the person is a full member of.
+// chat_messages.call_id – the message announces the call of its
+//   conversation (the call's id; the call itself lives in `calls`).
+// The search triggers on files skip files without a page (a file uploaded
+// into a conversation, files.chat_channel_id of schema 171).
+// Who is online is never stored (lib/chat-presence.ts keeps it in memory).
+// An older version would not know the table, hence the number.
+export function migrateChatStatus(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(chat_messages)").all() as { name: string }[]).some((c) => c.name === "call_id"))
+    d.exec("ALTER TABLE chat_messages ADD COLUMN call_id TEXT");
+  // Files of a conversation have no page: the search's triggers on files
+  // leave them out (they were made for page files only before).
+  for (const [name, when] of [["search_file_insert", "NEW"], ["search_file_delete", "OLD"]] as const) {
+    const stored = (d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | undefined)?.sql ?? "";
+    if (stored && !stored.includes(`WHEN ${when}.page_id IS NOT NULL`)) {
+      d.exec(`DROP TRIGGER ${name}`);
+      d.exec(
+        name === "search_file_insert"
+          ? "CREATE TRIGGER search_file_insert AFTER INSERT ON files WHEN NEW.page_id IS NOT NULL BEGIN INSERT INTO search_dirty SELECT NEW.page_id,'f:'||NEW.id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=NEW.page_id AND row_id='f:'||NEW.id); END"
+          : "CREATE TRIGGER search_file_delete AFTER DELETE ON files WHEN OLD.page_id IS NOT NULL BEGIN INSERT INTO search_dirty SELECT OLD.page_id,'f:'||OLD.id WHERE NOT EXISTS(SELECT 1 FROM search_dirty WHERE page_id=OLD.page_id AND row_id='f:'||OLD.id); END",
+      );
+    }
+  }
+  d.exec(`CREATE TABLE IF NOT EXISTS user_status(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,emoji TEXT,text TEXT,expires_at INTEGER,dnd_until INTEGER,quiet_from INTEGER,quiet_to INTEGER,time_zone TEXT,updated_at INTEGER NOT NULL);`);
 }
 export function migrateChat(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);

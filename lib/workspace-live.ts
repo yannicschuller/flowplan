@@ -53,13 +53,16 @@ import { hasPeers } from "./cluster/processes";
 import { all, sql, writeGeneration } from "./db";
 import { dbContext } from "./db-driver/context";
 import { pageRole } from "./permissions";
+import { noteStream } from "./chat-presence";
 import { withReadMemo } from "./read-memo";
 import type { Identity, Page } from "./types";
 
 export type LivePart = "tree" | "notifications" | "profile" | "pages" | "chat" | "maintenance" | "calls";
 export type LiveSignal = { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] };
 // A call that rings for someone (#952).
-export type CallRing = { to: string; call: string; context: string; by: string; at: number };
+// quiet: the person does not want to be disturbed now (#951,
+// lib/chat-presence.ts) – the tab shows the ring without a sound.
+export type CallRing = { to: string; call: string; context: string; by: string; at: number; quiet?: boolean };
 
 type Listener = { user: Identity; workspaceId: string; send: (event: string) => void };
 // What changed since the last delivery: workspaces whose tree changed ("*":
@@ -161,8 +164,8 @@ export function ringPeople(rings: CallRing[]) {
 }
 // Who may hear of a call in a context of a kind other than a page (the
 // chat's channels, #951): registered by that feature. Without one, nobody.
-type CallReaders = (user: Identity, ids: string[]) => Promise<string[]>;
-const callReaders = new Map<string, CallReaders>();
+type CallReaders = (user: Identity, ids: string[], workspaceId: string) => Promise<string[]>;
+const callReaders = ((globalThis as { flowplanCallReaders?: Map<string, CallReaders> }).flowplanCallReaders ??= new Map());
 export function registerCallReaders(kind: string, readers: CallReaders) {
   callReaders.set(kind, readers);
 }
@@ -292,7 +295,7 @@ async function deliver(changes: Changes) {
     for (const ring of changes.rings)
       if (ring.to === listener.user.id)
         try {
-          listener.send(`data: ${JSON.stringify({ type: "ring", call: ring.call, context: ring.context, by: ring.by, at: ring.at })}\n\n`);
+          listener.send(`data: ${JSON.stringify({ type: "ring", call: ring.call, context: ring.context, by: ring.by, at: ring.at, ...(ring.quiet ? { quiet: true } : {}) })}\n\n`);
         } catch {
           state.listeners.delete(listener);
         }
@@ -339,9 +342,11 @@ async function readableCalls(listener: Listener, keys: string[], pages: Page[]) 
     const [kind, id] = key.split(":");
     if (kind !== "page") byKind.set(kind, [...(byKind.get(kind) ?? []), id]);
   }
+  // The chat's conversations register their readers when first needed.
+  if ((byKind.has("channel") || byKind.has("direct")) && !callReaders.has("channel")) await import("./chat-calls");
   for (const [kind, ids] of byKind) {
     const readers = callReaders.get(kind);
-    if (readers) for (const id of await readers(listener.user, ids)) out.push(`${kind}:${id}`);
+    if (readers) for (const id of await readers(listener.user, ids, listener.workspaceId)) out.push(`${kind}:${id}`);
   }
   return out;
 }
@@ -351,9 +356,12 @@ export function watchWorkspace(user: Identity, workspaceId: string, send: (event
   const listener: Listener = { user, workspaceId, send };
   state.listeners.add(listener);
   ensureTimer();
+  // The person is there (the chat's presence, lib/chat-presence.ts).
+  const gone = user.apiScope ? () => {} : noteStream(user.id);
   send(`data: ${JSON.stringify({ type: "ready" })}\n\n`);
   return () => {
     state.listeners.delete(listener);
+    gone();
   };
 }
 

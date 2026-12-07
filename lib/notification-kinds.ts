@@ -125,6 +125,7 @@ export const notificationSubtypes = [
   "content_restricted", // your public page was restricted after a report
   "chat_mention", // mentioned in a chat message (#951)
   "chat_message", // a direct message, a reply in your thread, a channel you follow
+  "call_ring", // a call in a conversation rings (#951, #952; push only)
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = (value: unknown): value is NotificationSubtype =>

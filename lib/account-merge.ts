@@ -106,6 +106,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "whiteboard_presence.user_id": "drop",
   // Who is in a call right now (#952): the source's tab leaves it.
   "call_members.user_id": "drop",
+  // The chat status (#951, lib/chat-presence.ts): the target keeps its own.
+  "user_status.user_id": "drop",
   "calendar_oauth_flows.user_id": "drop",
   "telegram_links.user_id": "drop",
   "carddav_profile_links.user_id": "drop",

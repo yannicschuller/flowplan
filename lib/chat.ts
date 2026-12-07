@@ -159,6 +159,8 @@ export type ChatMessageRow = {
   created_at: number;
   edited_at: number | null;
   deleted_at: number | null;
+  // Schema 172: the message announces this call of the conversation.
+  call_id?: string | null;
 };
 export type NotifyLevel = "all" | "mentions" | "muted";
 
@@ -375,6 +377,7 @@ export async function deleteChannel(user: Identity, input: unknown) {
   if (channel.kind !== "channel" || !access.admin) fail(403, CHAT_TEXTS.noDelete);
   if (channel.general) fail(409, CHAT_TEXTS.general);
   await forgetNotifications(channel.id);
+  await (await import("./chat-files")).purgeChatFilesOfChannels([channel.id]);
   await run("DELETE FROM chat_channels WHERE id=?", channel.id);
   chatsChanged([channel.id]);
   return { ok: true };
@@ -496,6 +499,10 @@ const sendInput = z.object({
   threadId: uuid.optional(),
   alsoChannel: z.boolean().optional(),
   attachments: z.array(uuid).max(CHAT_LIMITS.attachments).optional(),
+  // The announcement of the conversation's running call the writer is in
+  // (lib/chat-calls.ts): it may be empty, and it rings – everyone in a
+  // direct conversation, the mentioned people in a channel.
+  call: z.boolean().optional(),
 });
 
 // What a message stores of its content, checked against the space.
@@ -525,8 +532,17 @@ const storedMentions = (value: string | null): { people: string[]; channel: bool
 // not behind a protection password or a journal PIN.
 async function attachFiles(user: Identity, channel: ChatChannel, messageId: string, fileIds: string[]) {
   const { readableFile } = await import("./file-access");
+  const { chatFileAttachable } = await import("./chat-files");
   let position = 0;
   for (const fileId of new Set(fileIds)) {
+    // Uploaded into this conversation by the writer, not yet sent
+    // (lib/chat-files.ts): shown by this message only.
+    const chatFile = await chatFileAttachable(user, channel, fileId);
+    if (chatFile === false) fail(400, CHAT_TEXTS.attachment);
+    if (chatFile) {
+      await run("INSERT INTO chat_attachments(message_id,file_id,position) VALUES(?,?,?) ON CONFLICT DO NOTHING", messageId, fileId, position++);
+      continue;
+    }
     let file: { id: string; page_id: string };
     try {
       file = await readableFile(user, fileId);
@@ -556,7 +572,8 @@ export async function sendMessage(user: Identity, input: unknown) {
     if (!parent || parent.deleted_at) fail(404, CHAT_TEXTS.messageNotFound);
     if (parent!.thread_id) fail(400, CHAT_TEXTS.threadDepth);
   }
-  const stored = storedContent(access, b, b.attachments?.length || 0);
+  const callId = b.call ? await (await import("./chat-calls")).callToAnnounce(user, channel) : null;
+  const stored = storedContent(access, b, (b.attachments?.length || 0) + (callId ? 1 : 0));
   const now = Date.now();
   // The next number of the conversation; the row lock (PostgreSQL) or the
   // one writer (SQLite) keeps two messages from taking the same one.
@@ -564,7 +581,7 @@ export async function sendMessage(user: Identity, input: unknown) {
   const seq = Number((await one<{ last_seq: number }>("SELECT last_seq FROM chat_channels WHERE id=?", channel.id))!.last_seq);
   const messageId = b.messageId || id();
   await run(
-    "INSERT INTO chat_messages(id,channel_id,seq,author_id,thread_id,also_channel,text,cipher,mentions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO chat_messages(id,channel_id,seq,author_id,thread_id,also_channel,text,cipher,mentions,created_at,call_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
     messageId,
     channel.id,
     seq,
@@ -575,13 +592,17 @@ export async function sendMessage(user: Identity, input: unknown) {
     stored.cipher,
     mentionsJson(stored.mentions),
     now,
+    callId,
   );
   if (parent) await run("UPDATE chat_messages SET reply_count=reply_count+1,last_reply_at=? WHERE id=?", now, parent.id);
   if (b.attachments?.length) await attachFiles(user, channel, messageId, b.attachments);
   // One's own message is read.
   await markRead(user.id, channel.id, seq);
   const message = (await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", messageId))!;
-  await notifyMessage(user, channel, message, stored.mentions, { parent });
+  await notifyMessage(user, channel, message, stored.mentions, { parent, call: !!callId });
+  // The call's announcement rings (lib/chat-calls.ts).
+  if (callId) await (await import("./chat-calls")).ringForAnnouncement(user, channel, callId, stored.mentions.people);
+  (await import("./chat-presence")).noteActive(user.id);
   chatsChanged([channel.id]);
   return { message: await messageView(user, channel, access, message) };
 }
@@ -614,6 +635,8 @@ export async function deleteMessage(user: Identity, input: unknown) {
   if (message.deleted_at) return { ok: true };
   const own = message.author_id === user.id && user.apiScope !== "read";
   if (!own && !access.admin) fail(403, CHAT_TEXTS.noDelete);
+  // Files uploaded into the conversation go with their message (lib/chat-files.ts).
+  await (await import("./chat-files")).purgeChatFilesOfMessages([message.id]);
   await run("UPDATE chat_messages SET text=NULL,cipher=NULL,mentions=NULL,deleted_at=? WHERE id=?", Date.now(), message.id);
   await run("DELETE FROM chat_reactions WHERE message_id=?", message.id);
   await run("DELETE FROM chat_attachments WHERE message_id=?", message.id);
@@ -650,6 +673,7 @@ export async function readChannel(user: Identity, input: unknown) {
   const b = z.object({ channelId: uuid, seq: z.number().int().min(0).optional() }).parse(input);
   const { channel } = await requireChannel(user, b.channelId);
   await markRead(user.id, channel.id, Math.min(b.seq ?? channel.last_seq, channel.last_seq));
+  if (!user.apiScope) (await import("./chat-presence")).noteActive(user.id);
   return { unread: await unreadOf(user.id, channel) };
 }
 const defaultLevel = (channel: Pick<ChatChannel, "kind">): NotifyLevel => (channel.kind === "direct" ? "all" : "mentions");
@@ -690,12 +714,17 @@ async function unreadOf(userId: string, channel: ChatChannel) {
 export const messageLink = (channelId: string, messageId: string) => `#chat/${channelId}/${messageId}`;
 // Whether a notification's chat link (messageLink) still leads to a message
 // the person may read (push, lib/push.ts).
+// A link to the conversation alone (a call's ring, lib/chat-calls.ts):
+// whether the person may read it.
 export async function chatLinkReadable(userId: string, link: string) {
-  const [, channelId, messageId] = /^#chat\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/.exec(link) ?? [];
+  const [, channelId, messageId] = /^#chat\/([0-9a-f-]{36})(?:\/([0-9a-f-]{36}))?$/.exec(link) ?? [];
   if (!channelId) return false;
-  const message = await one<{ deleted_at: number | null }>("SELECT deleted_at FROM chat_messages WHERE id=? AND channel_id=?", messageId, channelId);
+  if (messageId) {
+    const message = await one<{ deleted_at: number | null }>("SELECT deleted_at FROM chat_messages WHERE id=? AND channel_id=?", messageId, channelId);
+    if (!message || message.deleted_at) return false;
+  }
   const channel = await channelRow(channelId);
-  return !!message && !message.deleted_at && !!channel && (await mayReadChannel(asUser(userId), channel));
+  return !!channel && (await mayReadChannel(asUser(userId), channel));
 }
 async function forgetNotifications(channelId: string) {
   await run("DELETE FROM notifications WHERE link LIKE ?", `#chat/${channelId}/%`);
@@ -749,7 +778,7 @@ async function notifyMessage(
   channel: ChatChannel,
   message: ChatMessageRow,
   mentions: { people: string[]; channel: boolean },
-  options: { parent?: ChatMessageRow; edit?: boolean },
+  options: { parent?: ChatMessageRow; edit?: boolean; call?: boolean },
 ) {
   const excerpt = message.text ? await plainExcerpt(message.text) : null;
   const label = await channelLabel(channel);
@@ -788,7 +817,9 @@ async function notifyMessage(
     const level = await levelOf(person, channel);
     const thread = parentWriters.includes(person) && !everyMessage.includes(person);
     if (level === "muted" || (level === "mentions" && !thread)) continue;
-    const body = secret
+    const body = options.call
+      ? `${user.name} hat einen Anruf gestartet`
+      : secret
       ? "Neue Nachricht"
       : thread
       ? `${user.name} hat in einem Thread geantwortet`
@@ -820,6 +851,8 @@ export type ChatMessageView = {
   links: { pageId: string; rowId: string | null }[];
   mayEdit: boolean;
   mayDelete: boolean;
+  // The message announces this call of the conversation (#952).
+  callId?: string;
 };
 
 async function reactionsOf(user: Identity, ids: string[]) {
@@ -887,6 +920,7 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
       links: shownLinks,
       mayEdit: mine && !m.deleted_at && access.post,
       mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin),
+      ...(m.call_id && !m.deleted_at ? { callId: m.call_id } : {}),
     });
   }
   return out;
@@ -1169,6 +1203,13 @@ export async function setChatRetention(user: Identity, input: unknown) {
   await audit(user.id, "chat.retention", b.workspaceId, b.days === null ? "unlimited" : `${b.days}`);
   return { retentionDays: b.days };
 }
+// GET /api/chat/retention: how long the workspace keeps messages, and
+// whether this person may change it (its owners).
+export async function chatRetention(user: Identity, workspaceId: string) {
+  const role = await requireChatPerson(user, workspaceId);
+  const days = (await one<{ chat_retention_days: number | null }>("SELECT chat_retention_days FROM workspaces WHERE id=?", workspaceId))?.chat_retention_days ?? null;
+  return { retentionDays: days === null ? null : Number(days), mayChange: role === "owner" && user.apiScope !== "read" };
+}
 // Deletes what is older than its workspace keeps: a message with its thread
 // once the thread's last reply is that old too; older replies of a thread
 // that goes on on their own. Their notifications go with them. Returns how
@@ -1202,10 +1243,15 @@ export async function pruneChatMessages(now = Date.now()) {
       await run("UPDATE chat_messages SET reply_count=(SELECT COUNT(*) FROM chat_messages r WHERE r.thread_id=chat_messages.id) WHERE id=?", thread_id);
     if (removed) chatsChanged(channels);
   }
-  if (removed)
+  if (removed) {
     await run(
-      "DELETE FROM notifications WHERE link LIKE '#chat/%' AND NOT EXISTS(SELECT 1 FROM chat_messages m WHERE notifications.link='#chat/'||m.channel_id||'/'||m.id)",
+      "DELETE FROM notifications WHERE link LIKE '#chat/%/%' AND NOT EXISTS(SELECT 1 FROM chat_messages m WHERE notifications.link='#chat/'||m.channel_id||'/'||m.id)",
     );
+    // Files uploaded into the conversations go with their messages: those
+    // no message shows any more, older than the shortest retention.
+    const shortest = Number((await one<{ d: number | null }>("SELECT MIN(chat_retention_days) d FROM workspaces WHERE chat_retention_days IS NOT NULL"))?.d ?? 0);
+    if (shortest) await (await import("./chat-files")).sweepChatFiles(now, now - shortest * 86_400_000);
+  }
   return removed;
 }
 
@@ -1240,6 +1286,7 @@ export async function chatArchive(user: Identity, workspaceId: string) {
       "SELECT m.*,u.name author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
       channel.id,
     );
+    const files = await (await import("./chat-files")).chatArchiveFiles(messages.map((m) => m.id));
     channels.push({
       id: channel.id,
       spaceId: channel.space_id,
@@ -1256,6 +1303,11 @@ export async function chatArchive(user: Identity, workspaceId: string) {
         alsoChannel: !!m.also_channel,
         createdAt: new Date(Number(m.created_at)).toISOString(),
         ...(m.edited_at ? { editedAt: new Date(Number(m.edited_at)).toISOString() } : {}),
+        // Files uploaded into the channel (lib/chat-files.ts): in the
+        // archive under chat-files/<id>.
+        ...(files.some((f) => f.message_id === m.id)
+          ? { files: files.filter((f) => f.message_id === m.id).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: Number(f.size || 0) })) }
+          : {}),
       })),
     });
   }
@@ -1304,12 +1356,16 @@ export const CHAT_ACTIONS = [
   "chat.schedule.cancel",
   "chat.remind",
   "chat.receipts",
+  // lib/chat-presence.ts (schema 172).
+  "chat.status",
+  "chat.dnd",
+  "chat.quiet",
 ] as const;
 export type ChatAction = (typeof CHAT_ACTIONS)[number];
 export const isChatAction = (action: string): action is ChatAction => (CHAT_ACTIONS as readonly string[]).includes(action);
 // Private: no trace in the activity log (each message would be one); what
 // changes a channel or deletes someone else's message is logged.
-export const UNAUDITED_CHAT_ACTIONS = new Set<string>(["chat.send", "chat.edit", "chat.react", "chat.read", "chat.notify", "chat.dm.open", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts"]);
+export const UNAUDITED_CHAT_ACTIONS = new Set<string>(["chat.send", "chat.edit", "chat.react", "chat.read", "chat.notify", "chat.dm.open", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet"]);
 
 export async function chatCommand(user: Identity, action: ChatAction, b: Record<string, unknown>): Promise<unknown> {
   switch (action) {
@@ -1353,5 +1409,11 @@ export async function chatCommand(user: Identity, action: ChatAction, b: Record<
       return await (await import("./chat-extras")).remindOfMessage(user, b);
     case "chat.receipts":
       return await (await import("./chat-extras")).setReceipts(user, b);
+    case "chat.status":
+      return await (await import("./chat-presence")).setStatus(user, b);
+    case "chat.dnd":
+      return await (await import("./chat-presence")).setDoNotDisturb(user, b);
+    case "chat.quiet":
+      return await (await import("./chat-presence")).setQuietHours(user, b);
   }
 }

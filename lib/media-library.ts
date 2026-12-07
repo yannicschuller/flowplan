@@ -31,6 +31,11 @@ export type MediaItem = {
   // its viewer (#796, lib/sheet-database.ts canMakeDatabase); only on
   // spreadsheets.
   asDatabase?: boolean;
+  // A file uploaded into a chat conversation (#951, lib/chat-files.ts): no
+  // page (pageId and pageTitle empty) – the conversation and the message
+  // that shows it. Never unused, never deleted here (it goes with its
+  // message).
+  chat?: { channelId: string; messageId: string; kind: "channel" | "direct"; name: string | null; general: boolean };
 };
 export const MEDIA_PAGE = 60;
 const kindOf = (mime: string): MediaItem["kind"] =>
@@ -160,18 +165,39 @@ export async function mediaEntries(
 export async function mediaLibrary(
   user: Identity,
   workspaceId: string,
-  options: { kind?: MediaKind; query?: string; pageId?: string; offset?: number; usage?: MediaUsage } = {},
+  options: { kind?: MediaKind; query?: string; pageId?: string; offset?: number; usage?: MediaUsage; chat?: boolean } = {},
 ) {
   const offset = Math.max(0, Math.floor(options.offset || 0));
   const entries = await mediaEntries(user, workspaceId, options);
   const unused = entries.filter((e) => e.unused);
-  const shown = options.usage === "unused" ? unused : entries;
-  const items: MediaItem[] = shown
-    .slice(offset, offset + MEDIA_PAGE)
-    .map(({ page: _page, sha256: _sha256, encrypted: _encrypted, ...item }) => item);
+  const pageItems: MediaItem[] = (options.usage === "unused" ? unused : entries).map(({ page: _page, sha256: _sha256, encrypted: _encrypted, ...item }) => item);
+  // The media library itself (chat=1) also lists the files uploaded into
+  // the conversations this person may read (#951) – never the pickers
+  // that put a file on a page.
+  const chatItems: MediaItem[] =
+    options.chat && !options.pageId && options.usage !== "unused"
+      ? (
+          await (await import("./chat-files")).chatMediaItems(user, workspaceId, { kindSql: options.kind && options.kind !== "all" ? kindSql[options.kind] : undefined, query: options.query })
+        ).map((c) => ({
+          id: c.id,
+          name: c.name,
+          mime: c.mime,
+          size: c.size,
+          created_at: c.created_at,
+          url: c.url,
+          pageId: "",
+          pageTitle: "",
+          kind: kindOf(c.mime),
+          unused: false,
+          canDelete: false,
+          chat: { channelId: c.channelId, messageId: c.messageId, kind: c.kind, name: c.channelName, general: c.general },
+        }))
+      : [];
+  const shown = chatItems.length ? [...pageItems, ...chatItems].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0)) : pageItems;
+  const items: MediaItem[] = shown.slice(offset, offset + MEDIA_PAGE);
   // Loaded here only: lib/sheet-database.ts reaches lib/api.ts, which needs
   // this file.
-  const sheets = items.filter((i) => isPreviewableSheet(i.name));
+  const sheets = items.filter((i) => !i.chat && isPreviewableSheet(i.name));
   if (sheets.length) {
     const { canMakeDatabase } = await import("./sheet-database");
     // The answer depends on the file's page only.

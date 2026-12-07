@@ -118,6 +118,8 @@ const PERSONAL = [
   "chat_reactions",
   "chat_reads",
   "chat_members",
+  // The chat status: custom status, do not disturb, quiet hours (#951).
+  "user_status",
   // Directory links: SCIM provisioning and LDAP sign-in.
   "scim_users",
   "scim_group_members",

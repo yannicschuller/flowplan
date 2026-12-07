@@ -45,7 +45,7 @@ const send = async (as: Identity, channelId: string, text: string) =>
   ((await act(as, { action: "chat.send", channelId, text })) as unknown as { message: { id: string; seq: number } }).message;
 
 test("schema 171: the chat's extras", async () => {
-  assert.equal(SCHEMA_VERSION, 171);
+  assert.ok(SCHEMA_VERSION >= 171);
   for (const table of ["chat_scheduled", "chat_reminders"]) assert.ok(await one(`SELECT 1 FROM ${table} WHERE 1=0 UNION SELECT 1`), table);
   const columns = async (table: string) => (await all<{ name: string }>(`PRAGMA table_info(${table})`)).map((c) => c.name);
   assert.ok((await columns("chat_channels")).includes("name_cipher"));
