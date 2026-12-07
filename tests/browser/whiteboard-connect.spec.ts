@@ -206,3 +206,48 @@ test("Alt+Arrow adds a connected shape; fixed ends keep their place on the side 
   });
   expect(errors).toEqual([]);
 });
+
+test("with the connector tool, hovering and pressing on a shape shows where the start attaches", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Desktop pointer gestures");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const a = "a-" + randomUUID();
+  const board = await setup(page, `Start ${Date.now()}`, [task(a, 100, 100)]);
+  const { wb, at } = await open(page, board.id);
+  const empty = await at(600, 500);
+  await page.mouse.click(empty.x, empty.y);
+  await page.keyboard.press("l");
+  const indicator = wb.locator(".wb-connect-target");
+  const anchor = indicator.locator(".wb-connect-anchor");
+  const anchorAt = async () => ({ x: Number(await anchor.getAttribute("cx")), y: Number(await anchor.getAttribute("cy")) });
+  // In the middle: the shape outlined, the start floats (hollow dot in the middle).
+  const middle = await at(180, 140);
+  await page.mouse.move(middle.x, middle.y, { steps: 4 });
+  await expect(indicator).toHaveAttribute("data-connect-target", a);
+  await expect(indicator).toHaveAttribute("data-connect-start", "");
+  await expect(indicator).not.toHaveAttribute("data-connect-fixed");
+  expect(await anchorAt()).toEqual({ x: 180, y: 140 });
+  // Near the right side: fixed on its midpoint (filled dot).
+  const nearRight = await at(256, 138);
+  await page.mouse.move(nearRight.x, nearRight.y, { steps: 4 });
+  await expect(indicator).toHaveAttribute("data-connect-fixed", "");
+  expect(await anchorAt()).toEqual({ x: 260, y: 140 });
+  // Over the empty board: nothing.
+  await page.mouse.move(empty.x, empty.y, { steps: 4 });
+  await expect(indicator).toHaveCount(0);
+  // Pressed near the side: still shown before the pointer moves, then the
+  // connector is drawn and starts there.
+  await page.mouse.move(nearRight.x, nearRight.y, { steps: 4 });
+  await expect(indicator).toHaveCount(1);
+  await page.mouse.down();
+  await expect(indicator).not.toHaveAttribute("data-connect-start");
+  await expect(indicator).toHaveAttribute("data-connect-fixed", "");
+  expect(await anchorAt()).toEqual({ x: 260, y: 140 });
+  await page.mouse.move(empty.x, empty.y, { steps: 8 });
+  await expect(indicator).toHaveCount(0);
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await storedItems(page, board.id)).find((i) => i.type === "connector"))
+    .toMatchObject({ from: { id: a, anchor: { x: 1, y: 0.5, side: "right" } } });
+  expect(errors).toEqual([]);
+});
