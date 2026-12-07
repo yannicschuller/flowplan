@@ -18,7 +18,9 @@ import {
   DEFAULT_KEYMAP,
   formatCombo,
   isMacPlatform,
+  needsModifier,
   platformCombo,
+  SEQUENCE_TIMEOUT_MS,
   resolveKeymap,
   SHORTCUT_ACTIONS,
   shortcutChange,
@@ -75,6 +77,12 @@ export function actionLabel(action: ShortcutAction, t: T): string {
       return t("Vorwärts zur nächsten Seite", "Forward to the next page");
     case "study":
       return t("Lernen: fällige Karten öffnen", "Study: open the due cards");
+    case "goTasks":
+      return t("Gehe zu: Meine Aufgaben", "Go to: My tasks");
+    case "goHome":
+      return t("Gehe zu: Startseite", "Go to: Home");
+    case "goInbox":
+      return t("Gehe zu: Posteingang", "Go to: Inbox");
   }
 }
 
@@ -280,6 +288,8 @@ export function KeyboardShortcuts({
   const [mac, setMac] = useState(false),
     // The action whose new combination is being recorded.
     [recording, setRecording] = useState<ShortcutAction | null>(null),
+    // The first key of a sequence being recorded ("G", then T, #967).
+    [firstStep, setFirstStep] = useState<string | null>(null),
     // A recorded combination that another action already uses.
     [pending, setPending] = useState<{ action: ShortcutAction; combo: string; others: ShortcutAction[] } | null>(null),
     [saving, setSaving] = useState(false),
@@ -289,6 +299,7 @@ export function KeyboardShortcuts({
   const recordRef = useRef(recording);
   recordRef.current = recording;
   useEffect(() => setMac(isMacPlatform()), []);
+  useEffect(() => setFirstStep(null), [recording]);
   useEffect(() => {
     if (!open) {
       setRecording(null);
@@ -316,7 +327,23 @@ export function KeyboardShortcuts({
     void save(next, t(`${actionLabel(action, t)}: ${formatCombo(combo, mac)}`, `${actionLabel(action, t)}: ${formatCombo(combo, mac)}`));
   };
   // Recording: the next combination pressed (Escape cancels). Runs before
-  // the dialog and the app's own shortcuts.
+  // the dialog and the app's own shortcuts. A bare letter or digit waits
+  // SEQUENCE_TIMEOUT_MS for a second key: then the two are a sequence
+  // ("G T", #967), else the letter alone.
+  const firstRef = useRef<string | null>(null);
+  firstRef.current = firstStep;
+  const take = (action: ShortcutAction, combo: string) => {
+    setRecording(null);
+    const others = actionsUsing(map, combo, mac, action);
+    if (others.length) setPending({ action, combo, others });
+    else assign(action, combo);
+  };
+  useEffect(() => {
+    if (!recording || !firstStep) return;
+    const timer = setTimeout(() => take(recording, firstStep), SEQUENCE_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording, firstStep]);
   useEffect(() => {
     if (!recording) return;
     const key = (e: KeyboardEvent) => {
@@ -333,10 +360,16 @@ export function KeyboardShortcuts({
       if (!combo) return;
       const action = recordRef.current;
       if (!action) return;
-      setRecording(null);
-      const others = actionsUsing(map, combo, mac, action);
-      if (others.length) setPending({ action, combo, others });
-      else assign(action, combo);
+      const first = firstRef.current;
+      if (first) {
+        take(action, `${first} ${combo}`);
+        return;
+      }
+      if (needsModifier(combo) && /^[A-Z0-9]$/.test(combo)) {
+        setFirstStep(combo);
+        return;
+      }
+      take(action, combo);
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
@@ -426,7 +459,7 @@ export function KeyboardShortcuts({
           <h3>{t("Überall", "Everywhere")}</h3>
           {editable && !searching && (
             <p className="muted small shortcut-intro">
-              {t("Mit „Ändern“ legst du eine eigene Kombination fest – sie gilt für dein Konto auf allen Geräten.", "With “Change” you set a combination of your own – it applies to your account on all devices.")}
+              {t("Mit „Ändern“ legst du eine eigene Kombination fest – sie gilt für dein Konto auf allen Geräten. Zwei Tasten nacheinander (G, dann T) werden zur Tastenfolge.", "With “Change” you set a combination of your own – it applies to your account on all devices. Two keys one after the other (G, then T) make a key sequence.")}
             </p>
           )}
           <dl>
@@ -443,7 +476,9 @@ export function KeyboardShortcuts({
                   <dd>
                     {isRecording ? (
                       <span className="shortcut-recording" role="status">
-                        {t("Drücke die neue Kombination … (Esc bricht ab)", "Press the new combination … (Esc cancels)")}
+                        {firstStep
+                          ? t(`${formatCombo(firstStep, mac)} … – zweite Taste oder warten (Esc bricht ab)`, `${formatCombo(firstStep, mac)} … – a second key, or wait (Esc cancels)`)
+                          : t("Drücke die neue Kombination … (Esc bricht ab)", "Press the new combination … (Esc cancels)")}
                       </span>
                     ) : (
                       <Keys keys={map[action].map((c) => formatCombo(c, mac))} />

@@ -38,7 +38,12 @@
 //   and mentions of the chat, #951; lib/calls/store.ts ringCall): the call's
 //   id, its context and who rings – only to that person's tabs;
 // - "ring-stop": the person joined that call on one device – the ring stops
-//   on their other tabs and devices (only the call's id).
+//   on their other tabs and devices (only the call's id);
+// - "typing" (#951, lib/chat-typing.ts): someone is writing in a chat
+//   conversation (or one of its threads), or stopped – the conversation's,
+//   the thread's and the writer's ids, only to people who may read the
+//   conversation (readableChats), never to the writer. No text, also not in
+//   end-to-end encrypted spaces; the tab shows the name it knows.
 // No titles, no content: the answers come from the usual requests with
 // their usual permission checks.
 //
@@ -67,13 +72,16 @@ export type LiveSignal = { type: "changed"; parts: LivePart[]; pages?: string[];
 // `stop`: the person answered on one device – the ring stops on the others
 // (delivered as "ring-stop" with the call's id only).
 export type CallRing = { to: string; call: string; context: string; by: string; at: number; quiet?: boolean; stop?: boolean };
+// Someone writes in a chat conversation (#951, lib/chat-typing.ts), or
+// stopped (`stop`); `thread`: in that message's thread.
+export type TypingSignal = { chat: string; thread: string | null; user: string; at: number; stop?: boolean };
 
 type Listener = { user: Identity; workspaceId: string; send: (event: string) => void };
 // What changed since the last delivery: workspaces whose tree changed ("*":
 // all), people whose notifications changed, people whose own settings
 // changed, changed pages, the instance's notices.
-type Changes = { trees: Set<string>; people: Set<string>; profiles: Set<string>; pages: Set<string>; chats: Set<string>; notices: boolean; calls: Set<string>; rings: CallRing[] };
-type BusMessage = { trees: string[]; people: string[]; profiles?: string[]; pages: string[]; chats?: string[]; versions?: Record<string, string>; notices?: boolean; calls?: string[]; rings?: CallRing[] };
+type Changes = { trees: Set<string>; people: Set<string>; profiles: Set<string>; pages: Set<string>; chats: Set<string>; notices: boolean; calls: Set<string>; rings: CallRing[]; typing: TypingSignal[] };
+type BusMessage = { trees: string[]; people: string[]; profiles?: string[]; pages: string[]; chats?: string[]; versions?: Record<string, string>; notices?: boolean; calls?: string[]; rings?: CallRing[]; typing?: TypingSignal[] };
 
 const TICK_MS = 250;
 const hub = globalThis as unknown as {
@@ -91,7 +99,7 @@ const hub = globalThis as unknown as {
     bus: boolean;
   };
 };
-const empty = (): Changes => ({ trees: new Set(), people: new Set(), profiles: new Set(), pages: new Set(), chats: new Set(), notices: false, calls: new Set(), rings: [] });
+const empty = (): Changes => ({ trees: new Set(), people: new Set(), profiles: new Set(), pages: new Set(), chats: new Set(), notices: false, calls: new Set(), rings: [], typing: [] });
 const state = (hub.flowplanWorkspaceLive ??= {
   listeners: new Set(),
   local: empty(),
@@ -171,6 +179,23 @@ export function ringPeople(rings: CallRing[]) {
 export function ringStopped(userId: string, callId: string, at = Date.now()) {
   ringPeople([{ to: userId, call: callId, context: "", by: "", at, stop: true }]);
 }
+// Someone writes in a chat conversation, or stopped (#951, lib/chat-typing.ts).
+export function typingChanged(signals: TypingSignal[]) {
+  if (!needed() || !signals.length) return;
+  state.local.typing.push(...signals);
+  ensureTimer();
+}
+// What other instances say of typing: lib/chat-typing.ts keeps it too (its
+// GET answers on any instance).
+type TypingHook = (signal: TypingSignal) => void;
+const typingHooks = ((globalThis as { flowplanTypingHooks?: Set<TypingHook> }).flowplanTypingHooks ??= new Set());
+export function onRemoteTyping(hook: TypingHook) {
+  typingHooks.add(hook);
+}
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const validTyping = (t: TypingSignal | null | undefined): t is TypingSignal =>
+  !!t && typeof t.chat === "string" && UUID.test(t.chat) && typeof t.user === "string" && UUID.test(t.user) && (t.thread === null || (typeof t.thread === "string" && UUID.test(t.thread)));
+
 // Who may hear of a call in a context of a kind other than a page (the
 // chat's channels, #951): registered by that feature. Without one, nobody.
 type CallReaders = (user: Identity, ids: string[], workspaceId: string) => Promise<string[]>;
@@ -199,6 +224,12 @@ function received(message: BusMessage) {
   if (message.notices === true) state.remote.notices = true;
   for (const c of message.calls ?? []) if (typeof c === "string") state.remote.calls.add(c);
   for (const r of message.rings ?? []) if (r && typeof r.to === "string") state.remote.rings.push(r);
+  for (const t of message.typing ?? [])
+    if (validTyping(t)) {
+      const signal: TypingSignal = { chat: t.chat, thread: t.thread, user: t.user, at: Number(t.at) || Date.now(), ...(t.stop ? { stop: true } : {}) };
+      state.remote.typing.push(signal);
+      for (const hook of typingHooks) hook(signal);
+    }
   // The versions the other instance saw: the next comparison here does not
   // report the same change again.
   if (message.versions && state.versions) for (const [name, version] of Object.entries(message.versions)) state.versions.set(name, version);
@@ -252,7 +283,7 @@ async function round() {
     }
     const remote = state.remote;
     state.remote = empty();
-    if (hasPeers() && (local.trees.size || local.people.size || local.profiles.size || local.pages.size || local.chats.size || versions || local.notices || local.calls.size || local.rings.length))
+    if (hasPeers() && (local.trees.size || local.people.size || local.profiles.size || local.pages.size || local.chats.size || versions || local.notices || local.calls.size || local.rings.length || local.typing.length))
       publish("workspace", {
         trees: [...local.trees],
         people: [...local.people],
@@ -263,6 +294,7 @@ async function round() {
         ...(local.notices ? { notices: true } : {}),
         ...(local.calls.size ? { calls: [...local.calls] } : {}),
         ...(local.rings.length ? { rings: local.rings } : {}),
+        ...(local.typing.length ? { typing: local.typing } : {}),
       } satisfies BusMessage);
     const merged: Changes = {
       trees: new Set([...local.trees, ...remote.trees]),
@@ -273,8 +305,20 @@ async function round() {
       notices: local.notices || remote.notices,
       calls: new Set([...local.calls, ...remote.calls]),
       rings: [...local.rings, ...remote.rings],
+      typing: [...local.typing, ...remote.typing],
     };
-    if (merged.trees.size || merged.people.size || merged.profiles.size || merged.pages.size || merged.chats.size || merged.notices || merged.calls.size || merged.rings.length) await deliver(merged);
+    if (
+      merged.trees.size ||
+      merged.people.size ||
+      merged.profiles.size ||
+      merged.pages.size ||
+      merged.chats.size ||
+      merged.notices ||
+      merged.calls.size ||
+      merged.rings.length ||
+      merged.typing.length
+    )
+      await deliver(merged);
   } catch (error) {
     console.error("Workspace live signal failed", error);
   } finally {
@@ -295,7 +339,10 @@ async function deliver(changes: Changes) {
     ? await all<Page>(`SELECT * FROM pages WHERE id IN ${sql.jsonValues()}`, JSON.stringify([...changes.pages]))
     : [];
   // Loaded when needed: lib/chat.ts signals through this module.
-  const readableChats = changes.chats.size ? (await import("./chat")).readableChats : null;
+  const readableChats = changes.chats.size || changes.typing.length ? (await import("./chat")).readableChats : null;
+  // Typing (#951): the last word per person and place wins.
+  const typing = [...new Map(changes.typing.map((t) => [`${t.chat}|${t.thread ?? ""}|${t.user}`, t])).values()];
+  const asked = [...new Set([...changes.chats, ...typing.map((t) => t.chat)])];
   // The pages of calls that changed (#952), and the other kinds' ids.
   const callKeys = [...changes.calls];
   const callPageIds = callKeys.filter((k) => k.startsWith("page:")).map((k) => k.slice(5));
@@ -317,8 +364,16 @@ async function deliver(changes: Changes) {
     const mine = pages.filter((p) => p.workspace_id === listener.workspaceId);
     const readable = mine.length ? await readablePages(listener.user, mine) : [];
     if (readable.length) parts.push("pages");
-    const chats = readableChats ? await withReadMemo(async () => await readableChats(listener.user, listener.workspaceId, [...changes.chats])) : [];
+    const readableHere = readableChats ? await withReadMemo(async () => await readableChats(listener.user, listener.workspaceId, asked)) : [];
+    const chats = readableHere.filter((c) => changes.chats.has(c));
     if (chats.length) parts.push("chat");
+    for (const t of typing)
+      if (t.user !== listener.user.id && readableHere.includes(t.chat))
+        try {
+          listener.send(`data: ${JSON.stringify({ type: "typing", chat: t.chat, thread: t.thread, user: t.user, ...(t.stop ? { stop: true } : {}) })}\n\n`);
+        } catch {
+          state.listeners.delete(listener);
+        }
     if (changes.notices) parts.push("maintenance");
     const calls = callKeys.length ? await readableCalls(listener, callKeys, callPages) : [];
     if (calls.length) parts.push("calls");

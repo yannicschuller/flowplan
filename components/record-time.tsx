@@ -5,6 +5,7 @@ import { useT, useLocale } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { api } from "./ui";
 import { formatDuration, parseMinutes, timeEntryDay } from "@/lib/durations";
+import { TIMER_CHANGED, timerChanged } from "./row-timer";
 import type { Field, Row } from "@/lib/types";
 
 type Data = {
@@ -47,6 +48,12 @@ export function RecordTime({
     [pageId, row.id, field.id],
   );
   useEffect(() => void load(), [load]);
+  // Started or stopped elsewhere in this tab (a view's ▶️/⏹️, #963).
+  useEffect(() => {
+    const reload = () => void load();
+    window.addEventListener(TIMER_CHANGED, reload);
+    return () => window.removeEventListener(TIMER_CHANGED, reload);
+  }, [load]);
   useEffect(() => {
     if (!data?.running) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -56,6 +63,7 @@ export function RecordTime({
     setBusy(true);
     try {
       setData(await api<Data>("/api/command", { pageId, rowId: row.id, fieldId: field.id, ...body }));
+      if (body.action === "time.start" || body.action === "time.stop") timerChanged();
       onChanged();
     } catch (e) {
       onError((e as Error).message);

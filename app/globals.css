@@ -10612,7 +10612,7 @@ tr.order-drop-after > td {
   align-items: center;
   border-bottom: 1px solid var(--border);
 }
-.record-list-item > button:not(.row-order-handle) {
+.record-list-item > button:not(.row-order-handle):not(.row-timer) {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -10621,7 +10621,7 @@ tr.order-drop-after > td {
   padding: 12px;
   gap: 12px;
 }
-.record-list-item > button:not(.row-order-handle) > span:last-child {
+.record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
   display: flex;
   gap: 12px;
   color: var(--secondary);
@@ -10639,7 +10639,7 @@ tr.order-drop-after > td {
 .record-list {
   position: relative;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle) {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) {
   justify-content: flex-start;
 }
 .record-list-sized .record-list-title {
@@ -10649,7 +10649,7 @@ tr.order-drop-after > td {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+.record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
@@ -10686,12 +10686,12 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle) {
+  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
   }
   /* Phones keep the stacked rows: no title width there. */
   .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
     flex: none;
   }
   .list-title-resizer {
@@ -10702,11 +10702,11 @@ tr.order-drop-after > td {
   .row-order-handle {
     min-height: 38px;
   }
-  .record-list-item > button:not(.row-order-handle) {
+  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
   }
   .record-list-sized .record-list-title,
-  .record-list-sized .record-list-item > button:not(.row-order-handle) > span:last-child {
+  .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
     flex: none;
   }
   .list-title-resizer {
@@ -27525,6 +27525,57 @@ h3 .block-reactions {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+/* The time tracking button of database views (#963, components/row-timer.tsx):
+   ▶️ on each record, ⏹️ with the elapsed time on the running one. */
+.row-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--bg);
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 1;
+}
+.row-timer.running {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+@media (hover: hover) {
+  .row-timer:not(.running):hover:not(:disabled) {
+    color: var(--blue);
+    border-color: var(--blue);
+  }
+}
+.row-timer-clock {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.title-cell > .row-timer {
+  margin-left: auto;
+}
+.record-list-item > .row-timer {
+  margin: 0 10px 0 2px;
+}
+/* Cards: bottom right, where the "open" mark was. */
+.record-card-wrap > .row-timer {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+}
+.record-card-wrap.has-row-timer .card-open {
+  visibility: hidden;
+}
+.record-card-wrap.has-row-timer .card-bottom {
+  min-height: 26px;
+  padding-right: 90px;
+}
 .progress-track.wide {
   display: block;
   width: 100%;
@@ -30444,6 +30495,34 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 /* Kalender & Issues */
 .calendar-sync-mapping {
   display: block;
+}
+/* A sync's error as a block of its own below its line, not a box laid
+   over the text (#968). */
+.error.calendar-sync-error {
+  display: block;
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.calendar-sync-unsynced {
+  display: block;
+  font-size: 13px;
+}
+.calendar-sync-mapping-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* The syncs of a database in its "Kalender-Sync" dialog (#964). */
+.calendar-sync-current {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.calendar-sync-current p {
+  margin: 0;
 }
 .issue-sync-connection + .issue-sync-connection {
   border-top: 4px solid var(--hover);
@@ -38468,6 +38547,42 @@ html.split-resizing.split-resizing-stacked * {
   color: var(--text);
   text-decoration: none;
 }
+/* "Slack-Export importieren" (components/settings/user/slack-import.tsx):
+   the preview's lists use the row's whole width. */
+.ws-stack.slack-import {
+  max-width: none;
+  justify-items: stretch;
+}
+.slack-import-field {
+  display: grid;
+  gap: 4px;
+}
+.slack-import-list {
+  display: grid;
+  gap: 4px;
+  max-height: 320px;
+  overflow: auto;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.slack-import-list summary {
+  cursor: pointer;
+}
+.slack-import-people {
+  width: 100%;
+  border-collapse: collapse;
+}
+.slack-import-people th {
+  text-align: left;
+  font-weight: 500;
+  padding: 4px 8px 4px 0;
+}
+.slack-import-people td {
+  padding: 2px 0;
+  text-align: right;
+}
 .ws-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -41022,6 +41137,126 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text);
+}
+/* "Worauf buchen?" of the focus widget (#966). */
+.home-track-note {
+  margin: 6px 0 0;
+}
+.home-track {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.home-track-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-track-chips li {
+  min-width: 0;
+  max-width: 100%;
+}
+.home-track-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-height: 28px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.home-track-chip:hover:not(:disabled) {
+  background: var(--surface);
+}
+.home-track-reason {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.home-track-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-track-open {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.home-track-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.home-track-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.home-track-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 0;
+  outline: none;
+}
+.home-track-field:focus-within {
+  border-color: var(--blue);
+}
+.home-track-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.home-track-results button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.home-track-results button:hover:not(:disabled),
+.home-track-results button:focus-visible {
+  background: var(--surface);
+}
+.home-track-results small {
+  margin-left: auto;
+  flex-shrink: 0;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
 }
 .home-progress {
   height: 6px;

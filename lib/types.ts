@@ -342,6 +342,9 @@ export type View = {
   sidePanel?: import("./side-panel").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table, list, board, gallery: the time property started and stopped
+  // with ▶️/⏹️ on each record (#963); unset: no button.
+  timerField?: string;
   // Calendar and timeline: properties in the title and description of the
   // events in external calendars (#844, lib/calendar-event-text.ts).
   eventText?: import("./calendar-event-text").EventTextConfig;

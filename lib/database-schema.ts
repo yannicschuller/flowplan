@@ -196,6 +196,10 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Table, list, board and gallery: "Zeiterfassung-Knopf zeigen" (#963) –
+    // the time property whose timer each record starts and stops with ▶️/⏹️
+    // (lib/time-tracking.ts); unset shows no button.
+    timerField: z.string().min(1).max(500).optional(),
     // Calendar and timeline: properties in the events of external calendars
     // (#844, lib/calendar-event-text.ts).
     eventText: eventTextSchema.optional(),

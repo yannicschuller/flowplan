@@ -41,6 +41,7 @@ export function ChatComposer({
   allowEmpty,
   presence,
   tools = "all",
+  onTyping,
 }: {
   label: string;
   placeholder: string;
@@ -69,6 +70,9 @@ export function ChatComposer({
   presence?: Readonly<Record<string, PersonPresence>>;
   // "mention": only the "@" button (a call's one-line announcement).
   tools?: "all" | "mention";
+  // "… schreibt" (components/chat/typing.tsx): whether the field has text
+  // after a change; false on sending and on leaving the field.
+  onTyping?: (active: boolean) => void;
 }) {
   const t = useT();
   const [text, setText] = useState(initial?.text ?? (draftKey ? (drafts.get(draftKey) ?? "") : ""));
@@ -161,6 +165,7 @@ export function ChatComposer({
     const body = toTokens(text.trim(), refsIn(text, refs));
     if ((!body && !files.length && !allowEmpty) || busy || disabled) return;
     setBusy(true);
+    onTyping?.(false);
     try {
       const at = later ? new Date(later).getTime() : NaN;
       if (later !== null && schedule && !(at > Date.now())) return;
@@ -226,9 +231,13 @@ export function ChatComposer({
           onChange={(e) => {
             setText(e.target.value);
             look(e.target.value, e.target.selectionStart);
+            onTyping?.(!!e.target.value.trim());
           }}
           onSelect={(e) => look(e.currentTarget.value, e.currentTarget.selectionStart)}
-          onBlur={() => window.setTimeout(() => setTrigger(null), 150)}
+          onBlur={() => {
+            window.setTimeout(() => setTrigger(null), 150);
+            onTyping?.(false);
+          }}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (open) {
