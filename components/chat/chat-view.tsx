@@ -7,11 +7,12 @@
 import "@/app/chat.css";
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { At, Hash, Lock, Plus, UsersThree } from "@phosphor-icons/react";
+import { At, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar } from "../ui";
 import { useChatList } from "./chat-store";
 import { useChatWords } from "./chat-names";
+import { PresenceDot, usePresence } from "./presence";
 const NO_CHANNELS: ChannelSummary[] = [];
 import { ChatConversation } from "./chat-conversation";
 import { badgeOf, chatHash, conversationTitle, type ChatPlace } from "@/lib/chat-client";
@@ -21,6 +22,7 @@ import type { ChannelSummary } from "@/lib/chat";
 
 const NewChannelDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.NewChannelDialog })), { ssr: false });
 const NewDirectDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.NewDirectDialog })), { ssr: false });
+const StatusDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.StatusDialog })), { ssr: false });
 
 export type ChatContext = {
   workspaceId: string;
@@ -54,7 +56,8 @@ export default function ChatView({ ctx, place, pane = false }: { ctx: ChatContex
 export function ChatOverview({ ctx }: { ctx: ChatContext }) {
   const t = useT();
   const { list, error } = useChatList(ctx.workspaceId);
-  const [dialog, setDialog] = useState<"channel" | "direct" | null>(null);
+  const [dialog, setDialog] = useState<"channel" | "direct" | "status" | null>(null);
+  const presence = usePresence(ctx.workspaceId);
   const words = useChatWords(list?.channels ?? NO_CHANNELS);
   const mayCreate = ctx.writableSpaces === null || ctx.writableSpaces.size > 0;
   const row = (c: ChannelSummary) => {
@@ -64,9 +67,22 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
       <li key={c.id}>
         <a href={`#${chatHash(c.id)}`} className={`chat-overview-row${badge.count || badge.dot ? " unread" : ""}`}>
           <span className="chat-nav-icon" aria-hidden="true">
-            {c.kind === "direct" ? others.length === 1 ? <Avatar name={others[0].name} userId={others[0].id} small /> : <UsersThree size={16} /> : c.private ? <Lock size={15} /> : <Hash size={15} />}
+            {c.kind === "direct" ? (
+              others.length === 1 ? (
+                <span className="chat-avatar-presence">
+                  <Avatar name={others[0].name} userId={others[0].id} small />
+                </span>
+              ) : (
+                <UsersThree size={16} />
+              )
+            ) : c.private ? (
+              <Lock size={15} />
+            ) : (
+              <Hash size={15} />
+            )}
           </span>
           <span className="chat-overview-name">{conversationTitle(c, ctx.me.id, words)}</span>
+          {c.kind === "direct" && others.length === 1 && <PresenceDot presence={presence[others[0].id]} withStatus />}
           {c.archived && <span className="chip">{t("Archiviert", "Archived")}</span>}
           {badge.count > 0 && <span className={`notification-count${badge.strong ? "" : " quiet"}`}>{badge.count}</span>}
         </a>
@@ -90,6 +106,9 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
           <button type="button" className="button" onClick={() => setDialog("direct")}>
             <At size={15} aria-hidden="true" /> {t("Neue Direktnachricht", "New direct message")}
           </button>
+          <button type="button" className="button" onClick={() => setDialog("status")}>
+            <Smiley size={15} aria-hidden="true" /> {t("Status", "Status")}
+          </button>
         </span>
       </header>
       {error && <p className="muted">{error}</p>}
@@ -106,6 +125,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
       </section>
       {dialog === "channel" && <NewChannelDialog ctx={ctx} onClose={() => setDialog(null)} />}
       {dialog === "direct" && <NewDirectDialog ctx={ctx} onClose={() => setDialog(null)} />}
+      {dialog === "status" && <StatusDialog workspaceId={ctx.workspaceId} onClose={() => setDialog(null)} />}
     </div>
   );
 }

@@ -6,7 +6,7 @@
 // later, pin, copy link.
 import { useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
-import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PushPin, Smiley, Trash } from "@phosphor-icons/react";
+import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
 import { Reactions, quickReactions } from "../reactions";
@@ -118,6 +118,11 @@ export function ChatMessageItem({
           <p className="chat-message-text muted">{t("Diese Nachricht wurde gelöscht.", "This message was deleted.")}</p>
         ) : readable ? (
           <div className="chat-message-text">
+            {m.callId && (
+              <p className="chat-call-note">
+                <PhoneCall size={14} aria-hidden="true" /> {t("hat einen Anruf gestartet", "started a call")}
+              </p>
+            )}
             {text && <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />}
             {m.editedAt && (
               <span className="chat-edited" title={new Date(m.editedAt).toLocaleString(LOCALE_TAG)}>

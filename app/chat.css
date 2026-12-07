@@ -690,3 +690,159 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Presence and status (#951, components/chat/presence.tsx): a dot – online,
+   away, offline, busy (in a call or a meeting) –, ringed when the person
+   does not want to be disturbed; the status's emoji beside the name. */
+.chat-presence {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  vertical-align: middle;
+}
+.chat-presence.online {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.chat-presence.away {
+  border-color: var(--warn);
+  background: transparent;
+}
+.chat-presence.busy {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+.chat-presence.dnd {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--danger);
+}
+.chat-header-title h1 .chat-presence {
+  margin-inline-end: 6px;
+}
+.chat-avatar-presence {
+  position: relative;
+  display: inline-flex;
+}
+.chat-avatar-presence > .chat-presence {
+  position: absolute;
+  inset-inline-end: -2px;
+  inset-block-end: -2px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.chat-status-emoji {
+  flex: none;
+  font-size: var(--text-xs);
+  line-height: 1;
+}
+.chat-people-list .chat-presence,
+.chat-overview-row .chat-presence {
+  margin-inline-start: auto;
+}
+
+/* Calls in a conversation (#952, components/chat/chat-call.tsx). */
+.chat-call-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--blue-light);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.chat-call-banner-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat-call-announce {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.chat-call-announce header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chat-call-announce header strong {
+  flex: 1;
+  font-size: var(--text-sm);
+}
+.chat-call-announce p {
+  margin: 0;
+  font-size: var(--text-xs);
+}
+.chat-call-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* One's own status (chat-dialogs.tsx StatusDialog). */
+.chat-status-form {
+  display: grid;
+  gap: 12px;
+}
+.chat-status-form p {
+  margin: 0;
+}
+.chat-status-row {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+.chat-status-row > .input:last-child {
+  flex: 1;
+  min-width: 0;
+}
+.chat-status-emoji-input {
+  width: 4em;
+  text-align: center;
+}
+.chat-status-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-status-presets .chip {
+  cursor: pointer;
+}
+.chat-status-field {
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+.chat-status-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+}
+.chat-status-dnd {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.chat-status-dnd legend {
+  padding: 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.chat-status-now {
+  color: var(--danger);
+  font-size: var(--text-sm);
+}

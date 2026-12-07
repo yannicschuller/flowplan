@@ -1,0 +1,119 @@
+"use client";
+// Presence and status in the chat's views (#951, lib/chat-presence.ts):
+// one copy per workspace in this tab, asked for every POLL_MS while a view
+// shows it (the sidebar's direct messages, member lists, the mention
+// picker) and the tab is visible. The same request says whether this tab
+// is in use (a key, a click or a scroll within the last minute) – that is
+// what makes one "online" for the others. Loaded with the chat only.
+import { useEffect, useSyncExternalStore } from "react";
+import type { PersonPresence } from "@/lib/chat-presence";
+import { useT } from "../i18n";
+
+const POLL_MS = 60_000;
+const ACTIVE_MS = 60_000;
+type Entry = { people: Record<string, PersonPresence>; users: number; timer: number | null; loading: boolean };
+const entries = new Map<string, Entry>();
+const listeners = new Set<() => void>();
+let revision = 0;
+const emit = () => {
+  revision++;
+  for (const listener of [...listeners]) listener();
+};
+
+let lastInput = 0;
+let watching = false;
+function watchInput() {
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  const seen = () => (lastInput = Date.now());
+  for (const name of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(name, seen, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    seen();
+    for (const workspaceId of entries.keys()) void load(workspaceId);
+  });
+  seen();
+}
+
+async function load(workspaceId: string) {
+  const entry = entries.get(workspaceId);
+  if (!entry || entry.loading || document.visibilityState === "hidden") return;
+  entry.loading = true;
+  try {
+    const active = Date.now() - lastInput < ACTIVE_MS ? "&active=1" : "";
+    const response = await fetch(`/api/chat/presence?workspace=${encodeURIComponent(workspaceId)}${active}`, { cache: "no-store" });
+    if (response.ok) {
+      entry.people = ((await response.json()) as { people: Record<string, PersonPresence> }).people ?? {};
+      emit();
+    }
+  } catch {
+    // Tried again with the next round.
+  } finally {
+    entry.loading = false;
+  }
+}
+// Asked again at once (one's own status changed).
+export const refreshPresence = (workspaceId: string) => void load(workspaceId);
+
+function follow(workspaceId: string) {
+  watchInput();
+  let entry = entries.get(workspaceId);
+  if (!entry) entries.set(workspaceId, (entry = { people: {}, users: 0, timer: null, loading: false }));
+  entry.users++;
+  if (entry.users === 1) {
+    void load(workspaceId);
+    entry.timer = window.setInterval(() => void load(workspaceId), POLL_MS);
+  }
+  return () => {
+    entry.users--;
+    if (entry.users <= 0 && entry.timer !== null) {
+      window.clearInterval(entry.timer);
+      entry.timer = null;
+    }
+  };
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const snapshot = () => revision;
+
+// The people's presence in this workspace (an empty map until loaded).
+// null: nothing to follow.
+export function usePresence(workspaceId: string | null): Readonly<Record<string, PersonPresence>> {
+  useSyncExternalStore(subscribe, snapshot, () => 0);
+  useEffect(() => (workspaceId ? follow(workspaceId) : undefined), [workspaceId]);
+  return (workspaceId && entries.get(workspaceId)?.people) || NONE;
+}
+const NONE: Readonly<Record<string, PersonPresence>> = {};
+
+// What a person's dot says, in words.
+export function usePresenceWords() {
+  const t = useT();
+  return (p: PersonPresence | undefined) => {
+    if (!p) return t("Offline", "Offline");
+    const parts = [
+      p.call ? t("Im Anruf", "In a call") : p.meeting ? t("Im Meeting", "In a meeting") : p.state === "online" ? t("Online", "Online") : p.state === "away" ? t("Abwesend", "Away") : t("Offline", "Offline"),
+    ];
+    if (p.dnd) parts.push(t("Bitte nicht stören", "Do not disturb"));
+    if (p.status?.text || p.status?.emoji) parts.push([p.status.emoji, p.status.text].filter(Boolean).join(" "));
+    return parts.join(" · ");
+  };
+}
+
+// The dot next to a name (and the status's emoji, when there is one).
+export function PresenceDot({ presence, withStatus = false }: { presence: PersonPresence | undefined; withStatus?: boolean }) {
+  const words = usePresenceWords();
+  const state = presence?.call || presence?.meeting ? "busy" : (presence?.state ?? "offline");
+  const label = words(presence);
+  return (
+    <>
+      <span className={`chat-presence ${state}${presence?.dnd ? " dnd" : ""}`} role="img" aria-label={label} title={label} />
+      {withStatus && presence?.status?.emoji && (
+        <span className="chat-status-emoji" title={label} aria-hidden="true">
+          {presence.status.emoji}
+        </span>
+      )}
+    </>
+  );
+}
