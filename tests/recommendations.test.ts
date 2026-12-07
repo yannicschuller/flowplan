@@ -134,6 +134,19 @@ test("calls (#952): failed connections without TURN recommend a TURN server", ()
   assert.deepEqual(rec.docs, ["https://docs.flowplan.org/calls", "https://docs.flowplan.org/en/calls"]);
 });
 
+test("calls through Google's STUN server: a hint while calls are on somewhere", () => {
+  assert.equal(r.callsStun(input(), T), null, "an older snapshot without calls");
+  assert.equal(r.callsStun(input({ calls: { turn: false, failed: 0, googleStun: true, on: false } }), T), null, "calls switched off everywhere");
+  assert.equal(r.callsStun(input({ calls: { turn: false, failed: 0, googleStun: false, on: true } }), T), null, "own STUN/TURN, none or the media server");
+  const rec = r.callsStun(input({ calls: { turn: false, failed: 0, googleStun: true, on: true } }), T)!;
+  assert.equal(rec.id, "calls-stun");
+  assert.equal(rec.level, "info");
+  assert.equal(rec.group, "setup");
+  assert.equal(rec.reason[0], "Calls nutzen Googles STUN-Server; dabei sieht Google die IP-Adressen der Teilnehmenden.");
+  assert.match(rec.action[0], /Compose-Profil „calls“.*STUN_URLS=none/);
+  assert.deepEqual(rec.docs, ["https://docs.flowplan.org/calls", "https://docs.flowplan.org/en/calls"]);
+});
+
 test("slow endpoints name the route, its numbers and a known cause", () => {
   const route = (name: string, p95: number, requests = 50) => ({ route: name, requests, errors: 0, totalMs: p95 * requests, avgMs: p95 / 2, p95 });
   const rec = r.slowEndpoints(input({ routes: [route("GET /api/databases/:id/rows", 5000), route("GET /api/pages/:id", 2500)] }), T)!;

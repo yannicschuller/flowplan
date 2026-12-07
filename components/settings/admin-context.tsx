@@ -38,6 +38,8 @@ export type AdminData = {
   installMethod?: string;
   // APP_URL is plain http on another machine (lib/instance-https.ts).
   plainHttp?: boolean;
+  // Calls reach Google's STUN server (lib/calls/turn.ts googleStunUsed).
+  callsGoogleStun?: boolean;
   // The marketplace FLOWPLAN_MARKETPLACE_URL names; null: switched off there.
   marketplaceOrigin?: string | null;
   // The image library's Pexels key (#831, lib/image-library.ts): where it

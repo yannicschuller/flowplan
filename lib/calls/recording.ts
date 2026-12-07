@@ -2,14 +2,18 @@
 // summary. Only with the media server and LIVEKIT_EGRESS (lib/calls/
 // media-config.ts).
 //
-//   Consent    someone who may speak asks (video and audio as MP4, or audio
-//              only); everyone in the call is asked, and the recording
-//              starts only when all agreed (lib/calls/media-rules.ts
-//              consentOutcome). One "no", or no answer from everyone within
-//              two minutes, ends the request. Whoever joins while it is
-//              asked for or running agrees first (lib/calls/store.ts
-//              joinCall). Everyone sees the notice while it runs, and
-//              anyone in the call can stop it.
+//   Consent    a moderator of the call asks (who started it, or whom the
+//              context names – a page's owners and editors, a meeting's
+//              organisers; lib/calls/media-rules.ts isModerator), for video
+//              and audio as MP4 or audio only; everyone in the call –
+//              members and a meeting's guests – is asked, and the
+//              recording starts only when all agreed (consentOutcome). One
+//              "no", or no answer from everyone within two minutes, ends
+//              the request; nobody learns who said no. Whoever joins while
+//              it is asked for or running agrees first (lib/calls/store.ts
+//              joinCall, lib/scheduling/guest-call.ts guestJoin). Everyone
+//              sees the notice while it runs, and anyone in the call can
+//              stop it.
 //   Recording  LiveKit Egress records the main room as a composite (grid)
 //              into the folder it shares with Flowplan; with a transcript
 //              wanted, a second audio-only egress writes an OGG for it.
@@ -30,10 +34,10 @@
 //   Retention  the administrators' `callRecordingDays` (default 30, 0 =
 //              keep): the recording's file is deleted then (the transcript
 //              page stays – people may have worked on it).
-//   Guests     of a meeting's guest link (#953) have no account to answer
-//              with: no recording starts while one is in the call, and none
-//              joins while one is asked for or runs
-//              (lib/scheduling/guest-call.ts).
+//   Guests     of a meeting's guest link (#953) answer on the guest page
+//              like members (call_guest_consents – they have no account);
+//              a guest who does not agree cannot join while a recording is
+//              asked for or runs.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { z } from "zod";
@@ -52,8 +56,7 @@ export const RECORDING_TEXTS = {
   running: "In diesem Anruf läuft schon eine Aufzeichnung.",
   notHere: "Hier lässt sich nicht aufzeichnen.",
   gone: "Diese Aufzeichnung ist beendet.",
-  speak: "Aufzeichnen kann, wer im Anruf sprechen darf.",
-  guests: "Solange Gäste ohne Konto im Anruf sind, lässt sich nicht aufzeichnen.",
+  moderators: "Aufzeichnen kann, wer diesen Anruf moderiert.",
 } as const;
 
 type RecordingRow = {
@@ -291,12 +294,12 @@ async function requester(r: RecordingRow): Promise<Identity | null> {
 export const recordInput = z.object({ kind: z.enum(["av", "audio"]).default("av"), transcript: z.boolean().default(false) });
 export async function requestRecording(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now()) {
   const b = recordInput.parse(body ?? {});
-  const { row, member } = await participant(user, callId, clientId);
-  if (!(member.speaker > 0)) throw new HttpError(403, RECORDING_TEXTS.speak);
+  const { row, member, right } = await participant(user, callId, clientId);
+  // Only who moderates the call asks (the flag follows the context's
+  // rights on every keepalive, lib/calls/store.ts).
+  if (!member.moderator || right !== "speak") throw new HttpError(403, RECORDING_TEXTS.moderators);
   if (!mediaServerConfig()?.egress || !mediaServerApi()) throw new HttpError(409, RECORDING_TEXTS.noEgress);
   if (await activeRecording(callId)) throw new HttpError(409, RECORDING_TEXTS.running);
-  const { extraParticipants } = await import("./extras");
-  if ((await extraParticipants(callId)).length) throw new HttpError(409, RECORDING_TEXTS.guests);
   await targetFor(row.context_kind).check(user, row.context_id);
   const { contextAccess } = await import("./rights");
   const title = (await contextAccess(user, contextOf(row))).title.slice(0, 200);
@@ -339,12 +342,56 @@ export async function answerConsent(user: Identity, callId: string, clientId: st
   return { ok: true };
 }
 
+// A meeting's guest (#953) answers a request from the guest page; the guest
+// link and that they are in this call are checked by
+// lib/scheduling/guest-call.ts.
+export async function answerGuestConsent(guestId: string, callId: string, recordingId: unknown, agree: boolean, now = Date.now()) {
+  const rid = z.uuid().parse(recordingId);
+  const r = await recording(rid);
+  if (!r || r.call_id !== callId || r.status !== "consent") throw new HttpError(409, RECORDING_TEXTS.gone);
+  await run("INSERT INTO call_guest_consents(recording_id,guest_id,agreed,at) VALUES(?,?,?,?) ON CONFLICT(recording_id,guest_id) DO UPDATE SET agreed=excluded.agreed,at=excluded.at", rid, guestId, agree ? 1 : 0, now);
+  await settleConsent(rid, now);
+  const row = await callRow(callId);
+  if (row) await announce(row);
+  return { ok: true };
+}
+// A guest stops a running recording like anyone in the call.
+export async function guestStopRecording(callId: string, now = Date.now()) {
+  await stopRunning(callId, now);
+  const row = await callRow(callId);
+  if (row) await announce(row);
+  return { ok: true };
+}
+// Someone left the call (a guest, whose leaving runs no call tick): a
+// request everyone left agreed to starts now.
+export async function settleCallConsent(callId: string, now = Date.now()) {
+  const r = await activeRecording(callId);
+  if (!r || r.status !== "consent") return;
+  await settleConsent(r.id, now);
+  const after = await recording(r.id);
+  const row = after && after.status !== "consent" ? await callRow(callId) : undefined;
+  if (row) await announce(row);
+}
+
+// Who is in the call now: its members and a meeting's guests (#953).
+async function presentIn(callId: string) {
+  const { extraParticipants } = await import("./extras");
+  const members = (await all<{ user_id: string }>("SELECT user_id FROM call_members WHERE call_id=?", callId)).map((m) => m.user_id);
+  return [...members, ...(await extraParticipants(callId)).map((g) => g.id)];
+}
+// Everyone's answers to a request, members' and guests'.
+export async function consentAnswers(rid: string) {
+  const members = await all<{ id: string; agreed: number }>("SELECT user_id id,agreed FROM call_consents WHERE recording_id=?", rid);
+  const guests = await all<{ id: string; agreed: number }>("SELECT guest_id id,agreed FROM call_guest_consents WHERE recording_id=?", rid);
+  return new Map([...members, ...guests].map((c) => [c.id, !!Number(c.agreed)]));
+}
+
 // Everyone agreed: start. Someone said no, or time ran out: the request ends.
 async function settleConsent(rid: string, now: number) {
   const r = await recording(rid);
   if (!r || r.status !== "consent") return;
-  const present = (await all<{ user_id: string }>("SELECT user_id FROM call_members WHERE call_id=?", r.call_id)).map((m) => m.user_id);
-  const answers = new Map((await all<{ user_id: string; agreed: number }>("SELECT user_id,agreed FROM call_consents WHERE recording_id=?", rid)).map((c) => [c.user_id, !!c.agreed]));
+  const present = await presentIn(r.call_id);
+  const answers = await consentAnswers(rid);
   const outcome = consentOutcome(present, answers, r.requested_at, now);
   if (outcome === "pending") return;
   if (outcome !== "agreed") {

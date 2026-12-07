@@ -10,10 +10,12 @@ import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SpeakerSlash
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
 import { useT } from "../i18n";
 import type { CallSession, SessionView } from "./call-session";
+import { closeCall } from "./call-store";
 
 type T = ReturnType<typeof useT>;
 
-// Before joining a call that is being recorded: agree, or stay out.
+// Before joining a call that is being recorded (or asked to be): agree, or
+// stay out – members and a meeting's guests alike (#953).
 export function ConsentGate({ session }: { session: CallSession }) {
   const t = useT();
   return (
@@ -24,6 +26,9 @@ export function ConsentGate({ session }: { session: CallSession }) {
       <div className="call-consent-actions">
         <button type="button" className="button compact primary" onClick={() => session.joinAgreeing()}>
           {t("Zustimmen und beitreten", "Agree and join")}
+        </button>
+        <button type="button" className="button compact" onClick={() => void closeCall()}>
+          {t("Nicht beitreten", "Do not join")}
         </button>
       </div>
     </section>
@@ -141,7 +146,8 @@ function RoomOf({ view, session, userId }: { view: SessionView; session: CallSes
   );
 }
 
-// The tools behind "More": recording for who may speak, the rest for moderators.
+// The tools behind "More", for moderators: recording (greyed out for the
+// others, with the reason), moderating, breakout rooms, webinar.
 export function CallTools({ view, session, admin }: { view: SessionView; session: CallSession; admin: boolean }) {
   const t = useT();
   const call = view.call;
@@ -157,14 +163,17 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
     ? t("Dafür braucht die Instanz einen Medienserver (LiveKit) – siehe die Seite „Medienserver“ der Dokumentation.", "This needs a media server (LiveKit) for the instance – see the “Media server” page of the documentation.")
     : t("Dafür braucht die Instanz einen Medienserver – die Administration kann ihn einrichten.", "This needs a media server for the instance – the administrators can set one up.");
   const others = call.people.filter((p) => p.id !== view.self.id);
+  const onlyModerators = t("Aufzeichnen kann, wer diesen Anruf moderiert.", "Only the call's moderators can record.");
   return (
     <section className="call-tools" aria-label={t("Weitere Werkzeuge", "More tools")}>
-      <fieldset className="call-tool" disabled={!features.recording || !view.speaker || !!call.recording}>
+      <fieldset className="call-tool" disabled={!features.recording || !view.moderator || !!call.recording} title={features.recording && !view.moderator ? onlyModerators : undefined}>
         <legend>
           <Record size={14} aria-hidden /> {t("Aufzeichnen", "Record")}
         </legend>
         {!features.recording ? (
           <p className="call-hint subtle">{admin ? t("Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress – siehe die Seite „Medienserver“ der Dokumentation.", "Recordings need a media server with LiveKit Egress – see the “Media server” page of the documentation.") : serverHint}</p>
+        ) : !view.moderator ? (
+          <p className="call-hint subtle">{onlyModerators}</p>
         ) : (
           <>
             <label className="call-device">
@@ -180,7 +189,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
             <button type="button" className="button compact" onClick={() => void session.record(kind, transcript)}>
               {t("Alle um Zustimmung bitten", "Ask everyone to agree")}
             </button>
-            <p className="call-hint subtle">{t("Aufgezeichnet wird erst, wenn alle im Anruf zustimmen. Die Aufnahme wird eine Datei der Seite oder Unterhaltung des Anrufs.", "Recording starts only when everyone in the call agrees. The recording becomes a file of the call's page or conversation.")}</p>
+            <p className="call-hint subtle">{t("Aufgezeichnet wird erst, wenn alle im Anruf zustimmen – auch Gäste. Die Aufnahme wird eine Datei der Seite oder Unterhaltung des Anrufs.", "Recording starts only when everyone in the call agrees – guests too. The recording becomes a file of the call's page or conversation.")}</p>
           </>
         )}
       </fieldset>

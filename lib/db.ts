@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 174;
+export const SCHEMA_VERSION = 175;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1828,6 +1828,9 @@ function migrate(d: DatabaseSync) {
   // recordings with everyone's consent, webinars and their Q&A, breakout
   // rooms, people removed from a call.
   migrateCallMedia(d);
+  // Schema 175 – meeting guests answer recording requests (#954, #953):
+  // call_guest_consents.
+  migrateGuestConsents(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2128,6 +2131,15 @@ export function migrateCallMedia(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_questions_user ON call_questions(user_id);
     CREATE TABLE IF NOT EXISTS call_question_votes(question_id TEXT NOT NULL REFERENCES call_questions(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(question_id,user_id));
     CREATE INDEX IF NOT EXISTS call_question_votes_user ON call_question_votes(user_id);`);
+}
+// Schema 175 (#954, #953, lib/calls/recording.ts, lib/scheduling/guest-call.ts):
+// call_guest_consents – a meeting guest's answer to a recording request
+//   (guests have no account, so not in call_consents); gone with the
+//   request or the guest.
+// An older version would not know the table, hence the number.
+export function migrateGuestConsents(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS call_guest_consents(recording_id TEXT NOT NULL REFERENCES call_recordings(id) ON DELETE CASCADE,guest_id TEXT NOT NULL REFERENCES sched_guests(id) ON DELETE CASCADE,agreed INTEGER NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(recording_id,guest_id));
+    CREATE INDEX IF NOT EXISTS call_guest_consents_guest ON call_guest_consents(guest_id);`);
 }
 // Schema 172 (#951, lib/chat-presence.ts, lib/chat-calls.ts): presence and
 // status in the chat, calls in conversations.

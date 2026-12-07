@@ -47,6 +47,9 @@ export type SessionView = {
   devices: Device[];
   choice: DeviceChoice;
   turn: boolean;
+  // The browsers find each other through Google's STUN server (no STUN or
+  // TURN of the instance, mesh only): the call's settings say so.
+  googleStun: boolean;
   // #954: moderating, the breakout room this tab is in (0: main), who
   // speaks now (the media server knows), messages to all rooms, the Q&A
   // votes of this person.
@@ -141,6 +144,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     devices: [],
     choice: readDeviceChoice(),
     turn: false,
+    googleStun: false,
     moderator: false,
     room: 0,
     speaking: [],
@@ -395,7 +399,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
           }
         set({ remote, speaking: transport?.speaking?.() ?? [] });
       });
-      set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: !!joined.me.moderator, turn: joined.ice.turn });
+      set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: !!joined.me.moderator, turn: joined.ice.turn, googleStun: joined.media?.kind !== "livekit" && !!joined.ice.googleStun });
       // The stream first, then the connections: an offer the others send
       // to this tab must find it listening (else it is lost and both sides
       // wait for each other).
