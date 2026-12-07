@@ -136,8 +136,12 @@ test("the date dialog unschedules too (phones); readers cannot", async ({ page }
 
   // A reader: no target while pressing a bar, no menu entry.
   await page.route(`**/api/pages/${f.page.id}`, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), role: "viewer" } });
+    // Without the page's ETag: the app asks with If-None-Match for a page it
+    // has kept (components/ui.tsx), and a 304 has no body to change.
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    await route.fulfill({ response, status: 200, json: { ...(await response.json()), role: "viewer" } });
   });
   await page.reload();
   const bar = line(f.rows.a.id).locator(".timeline-range");
