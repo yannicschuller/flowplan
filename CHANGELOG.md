@@ -2,6 +2,85 @@
 
 All releases of Flowplan, newest first. Written by the release workflow: the curated notes of release-notes/ where a release has them, and its commits.
 
+## v0.13.4 – 2026-12-07
+
+### New
+
+- From the media library: insert images and files that are already there with /media, in the cover dialog or by @ into any page, without a copy. In the media library a file becomes a record of a database or goes at the end of a page ([#947](https://github.com/yannicschuller/flowplan/issues/947)).
+- Sort the inbox: in your capture inbox, “Sort” shows one item at a time with a suggested destination – from your rules, like last time or by AI, which can also tidy up title and text. Accept, change the destination, skip or delete, also by keyboard ([#940](https://github.com/yannicschuller/flowplan/issues/940)).
+- Protected pages: with a protection password per space, pages marked “Protected” open only with the password or a passkey such as Face ID, for 15 minutes. Their content stays out of search, exports, AI and the API. Not encryption. Open tabs lock right along with it ([#950](https://github.com/yannicschuller/flowplan/issues/950)).
+
+### Improved
+
+- Duplicates in the media library: a hint shows files that are there twice, split into identical content and maybe the same. Merge keeps one file, updates every place and moves the others to the trash. The same file uploaded again is not stored twice ([#947](https://github.com/yannicschuller/flowplan/issues/947)).
+- Duplicates with annotations: if one of identical PDFs has annotations, merging keeps that one. If several have some, they can't be merged – the group lists the pages that show them ([#947](https://github.com/yannicschuller/flowplan/issues/947)).
+- Feed view: Compact shows a record's content formatted like Full – code blocks with their lines and copy button, tables and lists – cut to a fixed height with a fade. “Show full content” expands it ([#939](https://github.com/yannicschuller/flowplan/issues/939)).
+- Open pages for reading: under Appearance you choose whether documents and records open for editing or in reading mode – on all devices. A space can set it for everyone, such as a wiki. New pages open for editing ([#938](https://github.com/yannicschuller/flowplan/issues/938)).
+- Whiteboard: “Snapping” in the view menu turns aligning to other elements on and off, ⌥ while dragging turns it off for a moment. Resizing snaps too, connectors show where they will attach while you draw them, and the dot grid stays visible when zoomed out ([#942](https://github.com/yannicschuller/flowplan/issues/942)).
+- Whiteboard: arrows around a selected shape add a connected shape next to it with one click (also ⌥ + arrow key). Dragging connects to another shape or, on empty space, offers suitable shapes ([#942](https://github.com/yannicschuller/flowplan/issues/942)).
+- Whiteboard: connectors attach to a fixed point on a side and keep it when shapes move; let go in the middle they float. “Attach: Fixed / Floating” switches it, and flowchart and BPMN connectors attach fixed ([#942](https://github.com/yannicschuller/flowplan/issues/942)).
+- Tags: choose the colour when creating a tag and later under “Colour and icon”, plus an optional emoji or icon in the tag. Tags named like a colour, such as “blue” or “Rot”, get that colour, also on import; chosen colours stay ([#948](https://github.com/yannicschuller/flowplan/issues/948)).
+- Files you drop onto a database or pick with Import → Files (one record each) now also show in the new record's text: pictures as an image, PDFs, videos and Office files as their card – the same file, no copy ([#949](https://github.com/yannicschuller/flowplan/issues/949)).
+
+### Bug fixes
+
+- Whiteboard: BPMN lanes snap to the pool's inner edge and fill it, new lanes appear in front of the pool instead of behind it, and elbow connectors start on the outline of circles and meet shapes at right angles, the arrow pointing into the shape ([#942](https://github.com/yannicschuller/flowplan/issues/942)).
+- Browser extension: pages with expandable sections (such as FAQs) are saved again – the sections arrive as toggles with their title and content instead of the save failing with a server error.
+- Cursors when editing together: when a record is deleted or a session ends while its editor is still open, the editor gets a clear answer instead of a server error in the error log.
+- Settings in several tabs: an open tab no longer reverts changes made in another tab or the app – colours, features, bars, shortcuts, notifications. Your other tabs pick them up at once, and an accent colour you just picked is no longer lost when closing ([#945](https://github.com/yannicschuller/flowplan/issues/945)).
+- Versions: Flowplan asks before restoring and keeps the current state as a version first. What another device had not sent yet is merged, or kept as a version of its own, “Unsent changes” ([#943](https://github.com/yannicschuller/flowplan/issues/943)).
+- Trash: when a page is deleted for good, its images and files that other pages, records or whiteboards still show are kept – they then belong to one of those pages ([#944](https://github.com/yannicschuller/flowplan/issues/944)).
+- Whiteboard facilitation: the settings of vote, timer, private mode and estimate fit their panel without scrolling sideways. Only one is open at a time, and running tools are stacked at the top instead of on top of each other.
+
+<details>
+<summary>All commits</summary>
+
+- Browser specs: exact timer button, protection password set twice on the shared demo account ([231d548](https://github.com/yannicschuller/flowplan/commit/231d5488774592ee1e141a3c7051ec6daa000493))
+- Whiteboard moderation: one setup panel at a time, panels that fit ([4383162](https://github.com/yannicschuller/flowplan/commit/4383162f25adad5febe2efca8530974cd2049652))
+- Protected pages and journal PINs: Git settings need the unlock; open tabs lock without a reload (#950) ([cbd4b74](https://github.com/yannicschuller/flowplan/commit/cbd4b748b3134a8e48c6354941acc3d37f940022))
+- Help docs: protected pages ([2b780de](https://github.com/yannicschuller/flowplan/commit/2b780de7385376d2a9100a86eca7c695139fa216))
+- Protected pages: second security review (#950, #947) ([2e6da6b](https://github.com/yannicschuller/flowplan/commit/2e6da6b1457e866bb73a2e7a5038694ff2fc8751))
+- Trash: a page behind a protection or a journal PIN is purged only unlocked (#950) ([9c23974](https://github.com/yannicschuller/flowplan/commit/9c239745bebff0289332f23a0434f09198be15fb))
+- Translations: the two new refusals of protected pages and media reuse ([26d30cc](https://github.com/yannicschuller/flowplan/commit/26d30cc7f4ba8e564affb7854e399eb15288cafc))
+- Offline copy: keep nothing the server marks as protected (#950) ([71ffc41](https://github.com/yannicschuller/flowplan/commit/71ffc41bbc5e94e2c78e0d776c6fbaefc5d3c9f7))
+- Protected pages: no unprotected copies, no moves past the password (#950) ([dc93d16](https://github.com/yannicschuller/flowplan/commit/dc93d16c93489745788b9e324b125a1122293e72))
+- Protected pages and media reuse: close what a security review found (#950, #947) ([e55fdd0](https://github.com/yannicschuller/flowplan/commit/e55fdd03353da1d1798878fa086ce1c4bd545d83))
+- Protected pages: a protection password per space (#950) ([db345ce](https://github.com/yannicschuller/flowplan/commit/db345ce83c8cca7057b5d41a4c9c3289a9426e25))
+- Help docs: duplicates with annotations ([186de4a](https://github.com/yannicschuller/flowplan/commit/186de4ae59f3b73f5a6097ea2c4c0118bf9670e3))
+- Media library duplicates: keep annotated PDFs, never merge two (#947) ([211f7a3](https://github.com/yannicschuller/flowplan/commit/211f7a3e1c9870a008bf93a45d701500d3ad6bd5))
+- Help docs: media library reuse rules ([275c6ce](https://github.com/yannicschuller/flowplan/commit/275c6ced4d9c10c6bde919648bd951b7106994fd))
+- Fix main after #947: shared files on links, PDFs not reused, merge order, deep input ([5f8e58e](https://github.com/yannicschuller/flowplan/commit/5f8e58e4368bdbc1281d6caea70d8a79a25f8c1b))
+- Help docs: media library ([e9fa4a1](https://github.com/yannicschuller/flowplan/commit/e9fa4a13e47778f35128ccac7f75f505f24c25e2))
+- Reuse files from the media library; find and merge duplicates (#947) ([2aa7d38](https://github.com/yannicschuller/flowplan/commit/2aa7d38ce806850f65f93414034d8fffba6485f9))
+- Help docs: files into a database ([12f4c56](https://github.com/yannicschuller/flowplan/commit/12f4c563214697f9776dd3669f4605b51b7ea80c))
+- Translations: tag icon message ([d172acd](https://github.com/yannicschuller/flowplan/commit/d172acdcb4e5091362ebf2460fcdaa671d144203))
+- Help docs: tag colour and icon ([1ab538f](https://github.com/yannicschuller/flowplan/commit/1ab538f73bcbf2700657181e2ed2674f4f4425e8))
+- Show dropped and imported files in the record's document (#949) ([d06a41a](https://github.com/yannicschuller/flowplan/commit/d06a41a47b262544cff6fd3c528bbdf7fdc80608))
+- Tag colours and icons (#948) ([ad383c6](https://github.com/yannicschuller/flowplan/commit/ad383c6efd1d514c7ccddddcd530046a89e7164d))
+- Help docs: what fits Flowplan ([78c2fe4](https://github.com/yannicschuller/flowplan/commit/78c2fe4cca73d1e0ba9d5e274accaf6055b5bcf2))
+- Document page JS back under budget; connect spec clicks the task again ([71d0f1a](https://github.com/yannicschuller/flowplan/commit/71d0f1acc24b3a1d8dea401bbf2d0d95f4029534))
+- Help docs and catalogues after #943/#944 ([1cb9589](https://github.com/yannicschuller/flowplan/commit/1cb9589e4468b0502eec4bb0165513cc3f7b9e52))
+- Keep unsent edits on restore, keep files other pages use on purge (#943, #944) ([433877d](https://github.com/yannicschuller/flowplan/commit/433877d69f2d656db3d7c59a0530b361203d9d65))
+- Settings: no lost updates from stale tabs, live profile signal (#945) ([615de6e](https://github.com/yannicschuller/flowplan/commit/615de6e58bd3250f497ca1608ad516b9d2544b60))
+- Help docs: connected shapes, connector ends ([2fce06f](https://github.com/yannicschuller/flowplan/commit/2fce06f2c6131f12b69e09114653455958b19c67))
+- Whiteboard: connected shapes from arrow handles, fixed and floating connector ends (#942) ([1a2fa3c](https://github.com/yannicschuller/flowplan/commit/1a2fa3c0da5ed9e54a58725593e27c14e9cfa948))
+- Help docs: whiteboard snapping and grid ([bb9cfd8](https://github.com/yannicschuller/flowplan/commit/bb9cfd81f0a80f13e7ab3a822f795c1c36e2c597))
+- Whiteboard: snapping toggle, resize snapping, BPMN lanes, connector anchors, zoomed-out grid (#942) ([826125b](https://github.com/yannicschuller/flowplan/commit/826125bfbbdfb6c9257e585560590ed85e6dcf3c))
+- Fix two 5xx: clips with <details>, cursor heartbeats racing a deletion ([f3fb28f](https://github.com/yannicschuller/flowplan/commit/f3fb28f51ec04fbd167a1491dcb3e86b1ae0f5ea))
+- Inbox sort: shortcuts work wherever the focus fell, fixed item order ([e910634](https://github.com/yannicschuller/flowplan/commit/e910634790fae8e901dcad8e7087f521770d5ab0))
+- Block links: readers no longer write block ids into documents ([d8ecbff](https://github.com/yannicschuller/flowplan/commit/d8ecbff957c979dc3437c173ecd788f835e043f2))
+- Help docs: sort the inbox, voice recording kept ([d7ce7ab](https://github.com/yannicschuller/flowplan/commit/d7ce7aba2816ff67ad5fe689b8566161cdbd65b6))
+- Sort the capture inbox with suggested destinations (#940) ([c88bb3c](https://github.com/yannicschuller/flowplan/commit/c88bb3c9484a94ef3d9d97a8f06eda97f10df0f7))
+- Suggestions: the bar follows accepting and rejecting where the caret stays ([4ee0efb](https://github.com/yannicschuller/flowplan/commit/4ee0efb7db92cbffb7fabf01d031877bac2d3055))
+- Browser specs: page-mode spec restores the shared demo account (#938) ([4e822bb](https://github.com/yannicschuller/flowplan/commit/4e822bbc84e065c4995d9c078e2c791b5edf3e33))
+- Web clipper: install from the Chrome Web Store (settings button, READMEs) ([39ff53b](https://github.com/yannicschuller/flowplan/commit/39ff53ba2a03d25ffffe89da7900dcefa656e752))
+- Help docs: open for reading by default ([a1304e8](https://github.com/yannicschuller/flowplan/commit/a1304e822bbae50529c4640ea32e011eefc47122))
+- Open pages for reading by default, per person and per space (#938) ([17db956](https://github.com/yannicschuller/flowplan/commit/17db9560fb3a729b6ccd9fa58fbe1136869f859f))
+- Help docs: compact feed ([fb87d75](https://github.com/yannicschuller/flowplan/commit/fb87d75c900004973729cd71608e79b53bfbed07))
+- Feed view: render the compact content instead of plain text (#939) ([a05824d](https://github.com/yannicschuller/flowplan/commit/a05824d30af3cc0fccbd31f0fbb87a94b0da182e))
+
+</details>
+
 ## v0.13.3 – 2026-12-06
 
 ### Security

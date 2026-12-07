@@ -1,0 +1,1304 @@
+// Chat (#951, epic #956): channels per space, direct messages and threads.
+// The server foundation – the UI (a "Chat" section in the sidebar, opening
+// in the main area or the split pane) builds on these commands and reads.
+// Tables: lib/db.ts migrateChat (schema 169).
+//
+// Who may do what (no permission model of its own – the space's rights):
+//   - Only full members of the workspace: guests of the workspace, people
+//     with a share link and anonymous visitors never see any chat.
+//   - A public channel of a space: whoever may read the space reads it
+//     (spaceRole() viewer or more); posting, replying and reacting need
+//     comment rights – in Flowplan every member with read access to a page
+//     may comment on it, so that is also spaceRole() viewer or more
+//     (POST_MIN below, the one place to change it). A read-only API token
+//     only reads. Creating channels: whoever may edit the space (editor,
+//     owner). Renaming, archiving and the members of a private channel:
+//     the same. Deleting a channel and other people's messages: who manages
+//     the space (lib/workspace-lifecycle.ts canManageSpace – the workspace's
+//     owners, the space's owner).
+//   - A private channel: the same, and only for its members (chat_members);
+//     losing access to the space ends access to the channel.
+//   - A direct conversation: its members only (two to CHAT_DIRECT_MAX full
+//     members of one workspace), fixed when it is opened.
+//   - Every space has its channel "Allgemein"/"General" (general=1), made
+//     once chat is on for the workspace and the space is listed; it can be
+//     neither renamed, archived, made private nor deleted.
+//   - Own messages stay editable and deletable for good; an edit sets
+//     edited_at ("bearbeitet").
+//
+// Text is Markdown (the editor's subset), rendered by the client as React
+// text – never as HTML. References inside it are tokens the server resolves
+// per reader: <@account> a person, <!channel> everyone in the conversation,
+// <#page:id> or <#page:id/record> a page or record. A page's title is sent
+// (refs.pages) only to a reader who may read it, and not behind a journal
+// PIN, a protection password (#950) or end-to-end encryption – so a link
+// never gives away the title of a page the reader cannot open.
+//
+// End-to-end encrypted spaces: a channel message is ciphertext from the
+// browser (`cipher`, encrypted with the space key like an encrypted title:
+// {"v":keyVersion,"d":base64}); the server never sees, searches or
+// summarises its text. The people it mentions come along as a list
+// (`mentions`), for the notifications.
+//
+// Notifications (lib/notification-kinds.ts): a mention is a "mention"
+// (subtype chat_mention, also in the inbox), a direct message, a reply in a
+// thread one wrote in, or a message in a channel set to "Alle Nachrichten"
+// is a "chat" notification (push only by default). Per conversation and
+// person (chat_reads.notify): 'all', 'mentions' or 'muted'; channels are
+// 'mentions' by default (no notification for ordinary messages), direct
+// conversations 'all'.
+//
+// Live: every change signals the conversation on the workspace's live
+// channel (lib/workspace-live.ts "chat"), only to people who may read it;
+// the tab then asks for the new messages.
+import { z } from "zod";
+import { all, audit, id, one, run, sql } from "./db";
+import { HttpError } from "./auth";
+import { isGuest, memberRole, pageRole, spaceRole } from "./permissions";
+import { canManageSpace } from "./workspace-lifecycle";
+import { encryptedSpace } from "./e2ee-server";
+import { lockedPageIds, pageShielded } from "./journal-extras";
+import { moduleOffWhere, requireModuleIn } from "./workspace-modules";
+import { notificationOn } from "./notification-kinds";
+import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationExcerpt, notificationFields } from "./notification-fields";
+import { chatsChanged } from "./workspace-live";
+import type { Identity, Page, Role, Space } from "./types";
+
+// ---- Limits ----
+
+export const CHAT_LIMITS = {
+  // Characters of a message's Markdown.
+  text: 8000,
+  // Characters of the ciphertext of an encrypted message.
+  cipher: 64_000,
+  name: 80,
+  topic: 250,
+  // People in a direct conversation, the writer included.
+  direct: 9,
+  // Files of the media library one message shows.
+  attachments: 10,
+  // People named in one encrypted message's mention list.
+  mentions: 50,
+  // Messages of one page of the history.
+  page: 100,
+  // Members a private channel takes in one change.
+  members: 200,
+  // People notified of one @channel at most.
+  channelMention: 500,
+  // Retention: from one day to 100 years.
+  retentionMax: 36_500,
+} as const;
+export const CHAT_DIRECT_MAX = CHAT_LIMITS.direct;
+// The least role in the space that posts (comment rights, see above).
+const POST_MIN: Role = "viewer";
+const MANAGE_MIN: Role = "editor";
+const rank: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
+
+// ---- Texts (English in lib/i18n-errors.ts) ----
+
+export const CHAT_TEXTS = {
+  membersOnly: "Der Chat ist nur für Mitglieder des Arbeitsbereichs.",
+  notFound: "Unterhaltung nicht gefunden.",
+  messageNotFound: "Nachricht nicht gefunden.",
+  noPost: "Du darfst in dieser Unterhaltung nicht schreiben.",
+  noManage: "Diese Unterhaltung verwaltet, wer den Bereich bearbeiten darf.",
+  noDelete: "Nur die Verfasserin, der Verfasser oder wer den Bereich verwaltet, löscht diese Nachricht.",
+  notOwn: "Nur eigene Nachrichten lassen sich bearbeiten.",
+  archived: "Diese Unterhaltung ist archiviert.",
+  general: "Der Kanal „Allgemein“ lässt sich nicht umbenennen, archivieren oder löschen.",
+  cipherNeeded: "In verschlüsselten Bereichen sind Nachrichten verschlüsselt.",
+  plainNeeded: "Nur Nachrichten verschlüsselter Bereiche sind verschlüsselt.",
+  empty: "Die Nachricht ist leer.",
+  threadDepth: "Auf eine Antwort lässt sich nicht antworten.",
+  directPeople: "Eine Direktnachricht geht an Mitglieder dieses Arbeitsbereichs.",
+  notPrivate: "Mitglieder gibt es nur in privaten Kanälen.",
+  memberAccess: "Nur wer den Bereich lesen darf, kommt in den Kanal.",
+  attachment: "Diese Datei lässt sich hier nicht anhängen.",
+  nameTaken: "Einen Kanal mit diesem Namen gibt es in diesem Bereich schon.",
+  deleted: "Diese Nachricht wurde gelöscht.",
+  retentionOwners: "Die Aufbewahrung legen die Eigentümer des Arbeitsbereichs fest.",
+} as const;
+const fail = (status: number, text: string): never => {
+  throw new HttpError(status, text);
+};
+
+// ---- Stored rows ----
+
+export type ChatChannel = {
+  id: string;
+  workspace_id: string;
+  space_id: string | null;
+  kind: "channel" | "direct";
+  name: string | null;
+  topic: string | null;
+  private: number;
+  general: number;
+  dm_key: string | null;
+  created_by: string | null;
+  created_at: number;
+  archived_at: number | null;
+  last_seq: number;
+  last_message_at: number | null;
+};
+export type ChatMessageRow = {
+  id: string;
+  channel_id: string;
+  seq: number;
+  author_id: string | null;
+  thread_id: string | null;
+  also_channel: number;
+  text: string | null;
+  cipher: string | null;
+  mentions: string | null;
+  reply_count: number;
+  last_reply_at: number | null;
+  created_at: number;
+  edited_at: number | null;
+  deleted_at: number | null;
+};
+export type NotifyLevel = "all" | "mentions" | "muted";
+
+const uuid = z.uuid();
+const asUser = (userId: string) => ({ id: userId }) as Identity;
+const channelRow = async (channelId: string) => await one<ChatChannel>("SELECT * FROM chat_channels WHERE id=?", channelId);
+const spaceRow = async (spaceId: string) => await one<Space>("SELECT * FROM spaces WHERE id=?", spaceId);
+
+// ---- Who may do what ----
+
+// A full member of the workspace (not a guest): the only people with chat.
+export async function chatRole(user: Pick<Identity, "id">, workspaceId: string): Promise<Role | null> {
+  const role = await memberRole(user as Identity, workspaceId);
+  if (!role || (await isGuest(user, workspaceId))) return null;
+  return role;
+}
+async function requireChatPerson(user: Identity, workspaceId: string) {
+  const role = await chatRole(user, workspaceId);
+  if (!role) fail(403, CHAT_TEXTS.membersOnly);
+  return role!;
+}
+// Chat on for the workspace (and the instance): needed to write.
+export async function chatEnabled(workspaceId: string) {
+  return (await moduleOffWhere("chat", workspaceId)) === null;
+}
+
+export type ChatAccess = { read: boolean; post: boolean; manage: boolean; admin: boolean; encrypted: boolean };
+const NONE: ChatAccess = { read: false, post: false, manage: false, admin: false, encrypted: false };
+const isMember = async (channelId: string, userId: string) => !!(await one("SELECT 1 FROM chat_members WHERE channel_id=? AND user_id=?", channelId, userId));
+
+export async function chatAccess(user: Identity, channel: ChatChannel): Promise<ChatAccess> {
+  if (!(await chatRole(user, channel.workspace_id))) return NONE;
+  const writes = user.apiScope !== "read";
+  if (channel.kind === "direct") {
+    if (!(await isMember(channel.id, user.id))) return NONE;
+    return { read: true, post: writes && !channel.archived_at, manage: false, admin: false, encrypted: false };
+  }
+  const space = channel.space_id ? await spaceRow(channel.space_id) : undefined;
+  if (!space || space.deleted_at || space.workspace_id !== channel.workspace_id) return NONE;
+  const role = await spaceRole(user, space);
+  if (!role) return NONE;
+  if (channel.private && !(await isMember(channel.id, user.id))) return NONE;
+  const encrypted = !!(await encryptedSpace(space.id));
+  return {
+    read: true,
+    post: writes && !channel.archived_at && rank[role] >= rank[POST_MIN],
+    manage: writes && rank[role] >= rank[MANAGE_MIN],
+    admin: writes && (await canManageSpace(user, space)),
+    encrypted,
+  };
+}
+export async function mayReadChannel(user: Identity, channel: ChatChannel) {
+  return (await chatAccess(user, channel)).read;
+}
+// A conversation the person may read (404 otherwise: nobody learns that a
+// private channel exists).
+export async function requireChannel(user: Identity, channelId: unknown) {
+  const channel = await channelRow(uuid.parse(channelId));
+  if (!channel) fail(404, CHAT_TEXTS.notFound);
+  const access = await chatAccess(user, channel!);
+  if (!access.read) fail(404, CHAT_TEXTS.notFound);
+  return { channel: channel!, access };
+}
+async function requireMessage(user: Identity, messageId: unknown) {
+  const message = await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", uuid.parse(messageId));
+  if (!message) fail(404, CHAT_TEXTS.messageNotFound);
+  const { channel, access } = await requireChannel(user, message!.channel_id);
+  return { message: message!, channel, access };
+}
+async function requirePost(user: Identity, channel: ChatChannel, access: ChatAccess) {
+  await requireModuleIn("chat", channel.workspace_id);
+  if (channel.archived_at) fail(409, CHAT_TEXTS.archived);
+  if (!access.post) fail(403, CHAT_TEXTS.noPost);
+}
+
+// The ids of `channelIds` in `workspaceId` the person may read (the live
+// signal, lib/workspace-live.ts).
+export async function readableChats(user: Identity, workspaceId: string, channelIds: string[]): Promise<string[]> {
+  if (!channelIds.length || !(await chatRole(user, workspaceId))) return [];
+  const rows = await all<ChatChannel>(`SELECT * FROM chat_channels WHERE workspace_id=? AND id IN ${sql.jsonValues()}`, workspaceId, JSON.stringify(channelIds));
+  const out: string[] = [];
+  for (const channel of rows) if (await mayReadChannel(user, channel)) out.push(channel.id);
+  return out;
+}
+
+// Everyone who may read a conversation (notifications of @channel and of
+// "Alle Nachrichten"): the members of a private channel or a direct
+// conversation, the readers of the space for a public channel.
+async function readers(channel: ChatChannel, limit: number = CHAT_LIMITS.channelMention): Promise<string[]> {
+  const candidates =
+    channel.kind === "direct" || channel.private
+      ? await all<{ user_id: string }>("SELECT user_id FROM chat_members WHERE channel_id=? ORDER BY joined_at,user_id", channel.id)
+      : await all<{ user_id: string }>(
+          "SELECT m.user_id FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? AND u.disabled=0 ORDER BY u.created_at,m.user_id",
+          channel.workspace_id,
+        );
+  const out: string[] = [];
+  for (const { user_id } of candidates) {
+    if (out.length >= limit) break;
+    if (await mayReadChannel(asUser(user_id), channel)) out.push(user_id);
+  }
+  return out;
+}
+
+// ---- Channels ----
+
+// The space's channel "Allgemein": made once (the unique index keeps it one).
+async function ensureGeneral(space: Space) {
+  await run(
+    "INSERT INTO chat_channels(id,workspace_id,space_id,kind,name,private,general,created_at) VALUES(?,?,?,'channel',NULL,0,1,?) ON CONFLICT DO NOTHING",
+    id(),
+    space.workspace_id,
+    space.id,
+    Date.now(),
+  );
+}
+
+const channelName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(CHAT_LIMITS.name)
+  .refine((v) => !/[\u0000-\u001f<>]/.test(v), "Ungültige Eingabe.");
+const topic = z.string().trim().max(CHAT_LIMITS.topic);
+const userIds = (max: number) => z.array(uuid).max(max);
+
+async function nameFree(spaceId: string, name: string, except?: string) {
+  const taken = await one(
+    `SELECT 1 FROM chat_channels WHERE space_id=? AND ${sql.ieq("name")} AND archived_at IS NULL${except ? " AND id<>?" : ""}`,
+    spaceId,
+    name,
+    ...(except ? [except] : []),
+  );
+  if (taken) fail(409, CHAT_TEXTS.nameTaken);
+}
+// People who may join a private channel: full members who may read the space.
+async function addMembers(user: Identity, channel: ChatChannel, people: string[]) {
+  const space = (await spaceRow(channel.space_id!))!;
+  for (const person of new Set(people)) {
+    if (!(await chatRole(asUser(person), channel.workspace_id)) || !(await spaceRole(asUser(person), space))) fail(400, CHAT_TEXTS.memberAccess);
+    await run("INSERT INTO chat_members(channel_id,user_id,added_by,joined_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", channel.id, person, user.id, Date.now());
+  }
+}
+
+export async function createChannel(user: Identity, input: unknown) {
+  const b = z
+    .object({ spaceId: uuid, name: channelName, topic: topic.optional(), private: z.boolean().optional(), members: userIds(CHAT_LIMITS.members).optional() })
+    .parse(input);
+  const space = await spaceRow(b.spaceId);
+  if (!space || space.deleted_at) fail(404, "Bereich nicht gefunden.");
+  await requireChatPerson(user, space!.workspace_id);
+  await requireModuleIn("chat", space!.workspace_id);
+  const role = await spaceRole(user, space!);
+  if (!role || rank[role] < rank[MANAGE_MIN] || user.apiScope === "read") fail(403, CHAT_TEXTS.noManage);
+  await ensureGeneral(space!);
+  await nameFree(space!.id, b.name);
+  const channelId = id();
+  await run(
+    "INSERT INTO chat_channels(id,workspace_id,space_id,kind,name,topic,private,created_by,created_at) VALUES(?,?,?,'channel',?,?,?,?,?)",
+    channelId,
+    space!.workspace_id,
+    space!.id,
+    b.name,
+    b.topic || null,
+    b.private ? 1 : 0,
+    user.id,
+    Date.now(),
+  );
+  const channel = (await channelRow(channelId))!;
+  if (b.private) await addMembers(user, channel, [user.id, ...(b.members || [])]);
+  chatsChanged([channelId]);
+  return { id: channelId };
+}
+
+export async function updateChannel(user: Identity, input: unknown) {
+  const b = z.object({ channelId: uuid, name: channelName.optional(), topic: topic.nullable().optional(), archived: z.boolean().optional() }).parse(input);
+  const { channel, access } = await requireChannel(user, b.channelId);
+  if (channel.kind !== "channel" || !access.manage) fail(403, CHAT_TEXTS.noManage);
+  await requireModuleIn("chat", channel.workspace_id);
+  if (channel.general && (b.name !== undefined || b.archived !== undefined)) fail(409, CHAT_TEXTS.general);
+  if (b.name !== undefined) {
+    await nameFree(channel.space_id!, b.name, channel.id);
+    await run("UPDATE chat_channels SET name=? WHERE id=?", b.name, channel.id);
+  }
+  if (b.topic !== undefined) await run("UPDATE chat_channels SET topic=? WHERE id=?", b.topic || null, channel.id);
+  if (b.archived !== undefined) await run("UPDATE chat_channels SET archived_at=? WHERE id=?", b.archived ? Date.now() : null, channel.id);
+  chatsChanged([channel.id]);
+  return { ok: true };
+}
+
+// Deleting a channel with its messages: who manages the space.
+export async function deleteChannel(user: Identity, input: unknown) {
+  const b = z.object({ channelId: uuid }).parse(input);
+  const { channel, access } = await requireChannel(user, b.channelId);
+  if (channel.kind !== "channel" || !access.admin) fail(403, CHAT_TEXTS.noDelete);
+  if (channel.general) fail(409, CHAT_TEXTS.general);
+  await forgetNotifications(channel.id);
+  await run("DELETE FROM chat_channels WHERE id=?", channel.id);
+  chatsChanged([channel.id]);
+  return { ok: true };
+}
+
+// Members of a private channel: anyone in it adds people who may read the
+// space; who may edit the space also removes them. Everyone may leave.
+export async function channelMembers(user: Identity, input: unknown) {
+  const b = z.object({ channelId: uuid, add: userIds(CHAT_LIMITS.members).optional(), remove: userIds(CHAT_LIMITS.members).optional() }).parse(input);
+  const { channel, access } = await requireChannel(user, b.channelId);
+  if (channel.kind !== "channel" || !channel.private) fail(400, CHAT_TEXTS.notPrivate);
+  await requireModuleIn("chat", channel.workspace_id);
+  if (!access.post) fail(403, CHAT_TEXTS.noPost);
+  if (b.add?.length) await addMembers(user, channel, b.add);
+  const others = (b.remove || []).filter((p) => p !== user.id);
+  if (others.length && !access.manage) fail(403, CHAT_TEXTS.noManage);
+  for (const person of b.remove || []) await run("DELETE FROM chat_members WHERE channel_id=? AND user_id=?", channel.id, person);
+  chatsChanged([channel.id]);
+  return { members: await memberList(channel.id) };
+}
+export async function leaveChannel(user: Identity, input: unknown) {
+  const b = z.object({ channelId: uuid }).parse(input);
+  const { channel } = await requireChannel(user, b.channelId);
+  if (!(channel.kind === "direct" || channel.private)) fail(400, CHAT_TEXTS.notPrivate);
+  await run("DELETE FROM chat_members WHERE channel_id=? AND user_id=?", channel.id, user.id);
+  await run("DELETE FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, user.id);
+  chatsChanged([channel.id]);
+  return { ok: true };
+}
+const memberList = async (channelId: string) =>
+  await all<{ id: string; name: string }>("SELECT u.id,u.name FROM chat_members c JOIN users u ON u.id=c.user_id WHERE c.channel_id=? ORDER BY lower(u.name),u.id", channelId);
+
+// A direct conversation with these people (the writer included): the
+// existing one, else a new one.
+export async function openDirect(user: Identity, input: unknown) {
+  const b = z.object({ workspaceId: uuid, userIds: userIds(CHAT_LIMITS.direct - 1) }).parse(input);
+  await requireChatPerson(user, b.workspaceId);
+  await requireModuleIn("chat", b.workspaceId);
+  if (user.apiScope === "read") fail(403, "Dieses API-Token darf nur lesen.");
+  const people = [...new Set([user.id, ...b.userIds])].sort();
+  for (const person of people) {
+    const active = await one("SELECT 1 FROM users WHERE id=? AND disabled=0", person);
+    if (!active || !(await chatRole(asUser(person), b.workspaceId))) fail(400, CHAT_TEXTS.directPeople);
+  }
+  const key = people.join(",");
+  const existing = await one<{ id: string }>("SELECT id FROM chat_channels WHERE workspace_id=? AND dm_key=?", b.workspaceId, key);
+  if (existing) {
+    // Someone who left comes back by opening it again.
+    if (!(await isMember(existing.id, user.id)))
+      await run("INSERT INTO chat_members(channel_id,user_id,added_by,joined_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", existing.id, user.id, user.id, Date.now());
+    return { id: existing.id, created: false };
+  }
+  const channelId = id();
+  await run("INSERT INTO chat_channels(id,workspace_id,kind,dm_key,created_by,created_at) VALUES(?,?,'direct',?,?,?)", channelId, b.workspaceId, key, user.id, Date.now());
+  for (const person of people)
+    await run("INSERT INTO chat_members(channel_id,user_id,added_by,joined_at) VALUES(?,?,?,?)", channelId, person, user.id, Date.now());
+  chatsChanged([channelId]);
+  return { id: channelId, created: true };
+}
+
+// ---- Messages ----
+
+const MENTION = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/gi;
+const PAGE_REF = /<#page:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}))?>/gi;
+const CHANNEL_MENTION = /<!channel>/i;
+export const textMentions = (text: string) => ({
+  people: [...new Set([...text.matchAll(MENTION)].map((m) => m[1].toLowerCase()))].slice(0, CHAT_LIMITS.mentions),
+  channel: CHANNEL_MENTION.test(text),
+});
+export const textPageRefs = (text: string) => [...new Set([...text.matchAll(PAGE_REF)].map((m) => m[1].toLowerCase()))].slice(0, 50);
+// A message's text for a notification line: tokens as words – never a page
+// title (the recipient may not be able to read it).
+async function plainExcerpt(text: string) {
+  const names = new Map<string, string>();
+  for (const [, person] of text.matchAll(MENTION)) {
+    const key = person.toLowerCase();
+    if (!names.has(key)) names.set(key, (await one<{ name: string }>("SELECT name FROM users WHERE id=?", key))?.name || "?");
+  }
+  return notificationExcerpt(
+    text
+      .replace(MENTION, (_, person: string) => `@${names.get(person.toLowerCase())}`)
+      .replace(/<!channel>/gi, "@channel")
+      .replace(PAGE_REF, "📄")
+      .replace(/[*_`~>#[\]]/g, ""),
+  );
+}
+
+const reactionEmoji = z
+  .string()
+  .max(32)
+  .regex(/^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator}|\p{Emoji_Modifier}|‍|️)+$/u, "Nur ein Emoji.");
+// The ciphertext of an encrypted space's message, shaped like an encrypted
+// title (lib/e2ee-server.ts): {"v":keyVersion,"d":base64}, nothing else.
+const cipherText = z
+  .string()
+  .max(CHAT_LIMITS.cipher)
+  .refine((value) => {
+    try {
+      const parsed = JSON.parse(value) as { v?: unknown; d?: unknown };
+      return Number.isInteger(parsed.v) && typeof parsed.d === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(parsed.d) && Object.keys(parsed).length === 2;
+    } catch {
+      return false;
+    }
+  }, "Ungültige Eingabe.");
+const messageText = z.string().max(CHAT_LIMITS.text);
+const content = {
+  text: messageText.optional(),
+  cipher: cipherText.optional(),
+  // Encrypted messages only: whom it mentions (the server cannot read it).
+  mentions: userIds(CHAT_LIMITS.mentions).optional(),
+  mentionsChannel: z.boolean().optional(),
+};
+const sendInput = z.object({
+  channelId: uuid,
+  // A message id chosen by the client (an offline queue sends it again):
+  // a repeat answers with the stored message.
+  messageId: uuid.optional(),
+  ...content,
+  threadId: uuid.optional(),
+  alsoChannel: z.boolean().optional(),
+  attachments: z.array(uuid).max(CHAT_LIMITS.attachments).optional(),
+});
+
+// What a message stores of its content, checked against the space.
+function storedContent(access: ChatAccess, b: { text?: string; cipher?: string; mentions?: string[]; mentionsChannel?: boolean }, attachments: number) {
+  if (access.encrypted) {
+    if (b.text !== undefined || !b.cipher) fail(400, CHAT_TEXTS.cipherNeeded);
+    const mentions = { people: [...new Set((b.mentions || []).map((m) => m.toLowerCase()))], channel: !!b.mentionsChannel };
+    return { text: null, cipher: b.cipher!, mentions };
+  }
+  if (b.cipher !== undefined || b.mentions !== undefined || b.mentionsChannel !== undefined) fail(400, CHAT_TEXTS.plainNeeded);
+  const text = (b.text || "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim();
+  if (!text && !attachments) fail(400, CHAT_TEXTS.empty);
+  return { text, cipher: null, mentions: textMentions(text) };
+}
+const mentionsJson = (m: { people: string[]; channel: boolean }) => (m.people.length || m.channel ? JSON.stringify([...m.people, ...(m.channel ? ["channel"] : [])]) : null);
+const storedMentions = (value: string | null): { people: string[]; channel: boolean } => {
+  try {
+    const list = value ? (JSON.parse(value) as string[]) : [];
+    return { people: list.filter((v) => v !== "channel"), channel: list.includes("channel") };
+  } catch {
+    return { people: [], channel: false };
+  }
+};
+
+// Files of the media library a message shows (no copy, like lib/file-links.ts):
+// readable for the writer, of this workspace, not of an encrypted space and
+// not behind a protection password or a journal PIN.
+async function attachFiles(user: Identity, channel: ChatChannel, messageId: string, fileIds: string[]) {
+  const { readableFile } = await import("./file-access");
+  let position = 0;
+  for (const fileId of new Set(fileIds)) {
+    let file: { id: string; page_id: string };
+    try {
+      file = await readableFile(user, fileId);
+    } catch {
+      return fail(400, CHAT_TEXTS.attachment);
+    }
+    const owner = await one<Page>("SELECT * FROM pages WHERE id=?", file.page_id);
+    if (!owner || owner.workspace_id !== channel.workspace_id || (await encryptedSpace(owner.space_id)) || (await pageShielded(owner.id))) fail(400, CHAT_TEXTS.attachment);
+    await run("INSERT INTO chat_attachments(message_id,file_id,position) VALUES(?,?,?) ON CONFLICT DO NOTHING", messageId, file.id, position++);
+  }
+}
+
+export async function sendMessage(user: Identity, input: unknown) {
+  const b = sendInput.parse(input);
+  const { channel, access } = await requireChannel(user, b.channelId);
+  await requirePost(user, channel, access);
+  if (b.messageId) {
+    const known = await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", b.messageId);
+    if (known) {
+      if (known.channel_id !== channel.id || known.author_id !== user.id) fail(409, "Diese Kennung ist bereits vergeben.");
+      return { message: await messageView(user, channel, access, known) };
+    }
+  }
+  let parent: ChatMessageRow | undefined;
+  if (b.threadId) {
+    parent = await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=? AND channel_id=?", b.threadId, channel.id);
+    if (!parent || parent.deleted_at) fail(404, CHAT_TEXTS.messageNotFound);
+    if (parent!.thread_id) fail(400, CHAT_TEXTS.threadDepth);
+  }
+  const stored = storedContent(access, b, b.attachments?.length || 0);
+  const now = Date.now();
+  // The next number of the conversation; the row lock (PostgreSQL) or the
+  // one writer (SQLite) keeps two messages from taking the same one.
+  await run("UPDATE chat_channels SET last_seq=last_seq+1,last_message_at=? WHERE id=?", now, channel.id);
+  const seq = Number((await one<{ last_seq: number }>("SELECT last_seq FROM chat_channels WHERE id=?", channel.id))!.last_seq);
+  const messageId = b.messageId || id();
+  await run(
+    "INSERT INTO chat_messages(id,channel_id,seq,author_id,thread_id,also_channel,text,cipher,mentions,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+    messageId,
+    channel.id,
+    seq,
+    user.id,
+    parent?.id ?? null,
+    parent && b.alsoChannel ? 1 : 0,
+    stored.text,
+    stored.cipher,
+    mentionsJson(stored.mentions),
+    now,
+  );
+  if (parent) await run("UPDATE chat_messages SET reply_count=reply_count+1,last_reply_at=? WHERE id=?", now, parent.id);
+  if (b.attachments?.length) await attachFiles(user, channel, messageId, b.attachments);
+  // One's own message is read.
+  await markRead(user.id, channel.id, seq);
+  const message = (await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", messageId))!;
+  await notifyMessage(user, channel, message, stored.mentions, { parent });
+  chatsChanged([channel.id]);
+  return { message: await messageView(user, channel, access, message) };
+}
+
+// Own messages stay editable for good; an edit notifies only who it newly
+// mentions.
+export async function editMessage(user: Identity, input: unknown) {
+  const b = z.object({ messageId: uuid, ...content }).parse(input);
+  const { message, channel, access } = await requireMessage(user, b.messageId);
+  if (message.author_id !== user.id) fail(403, CHAT_TEXTS.notOwn);
+  if (message.deleted_at) fail(409, CHAT_TEXTS.deleted);
+  await requirePost(user, channel, access);
+  const hasFiles = !!(await one("SELECT 1 FROM chat_attachments WHERE message_id=?", message.id));
+  const stored = storedContent(access, b, hasFiles ? 1 : 0);
+  const before = storedMentions(message.mentions);
+  await run("UPDATE chat_messages SET text=?,cipher=?,mentions=?,edited_at=? WHERE id=?", stored.text, stored.cipher, mentionsJson(stored.mentions), Date.now(), message.id);
+  const fresh = { people: stored.mentions.people.filter((p) => !before.people.includes(p)), channel: stored.mentions.channel && !before.channel };
+  const updated = (await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", message.id))!;
+  await notifyMessage(user, channel, updated, fresh, { edit: true });
+  chatsChanged([channel.id]);
+  return { message: await messageView(user, channel, access, updated) };
+}
+
+// Deleting: one's own messages always, others' by who manages the space.
+// The place stays ("Diese Nachricht wurde gelöscht"), the text, reactions,
+// attachments and notifications go; its thread stays.
+export async function deleteMessage(user: Identity, input: unknown) {
+  const b = z.object({ messageId: uuid }).parse(input);
+  const { message, channel, access } = await requireMessage(user, b.messageId);
+  if (message.deleted_at) return { ok: true };
+  const own = message.author_id === user.id && user.apiScope !== "read";
+  if (!own && !access.admin) fail(403, CHAT_TEXTS.noDelete);
+  await run("UPDATE chat_messages SET text=NULL,cipher=NULL,mentions=NULL,deleted_at=? WHERE id=?", Date.now(), message.id);
+  await run("DELETE FROM chat_reactions WHERE message_id=?", message.id);
+  await run("DELETE FROM chat_attachments WHERE message_id=?", message.id);
+  await run("DELETE FROM chat_links WHERE message_id=?", message.id);
+  await run("DELETE FROM notifications WHERE link=?", messageLink(channel.id, message.id));
+  if (!own) await audit(user.id, "chat.delete.other", channel.id, message.id);
+  chatsChanged([channel.id]);
+  return { ok: true };
+}
+
+export async function reactToMessage(user: Identity, input: unknown) {
+  const b = z.object({ messageId: uuid, emoji: reactionEmoji, on: z.boolean().default(true) }).parse(input);
+  const { message, channel, access } = await requireMessage(user, b.messageId);
+  if (message.deleted_at) fail(409, CHAT_TEXTS.deleted);
+  await requirePost(user, channel, access);
+  if (b.on) await run("INSERT INTO chat_reactions(message_id,user_id,emoji,created_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING", message.id, user.id, b.emoji, Date.now());
+  else await run("DELETE FROM chat_reactions WHERE message_id=? AND user_id=? AND emoji=?", message.id, user.id, b.emoji);
+  chatsChanged([channel.id]);
+  return { reactions: (await reactionsOf(user, [message.id])).get(message.id) || [] };
+}
+
+// ---- Read state and notification level ----
+
+async function markRead(userId: string, channelId: string, seq: number) {
+  await run(
+    `INSERT INTO chat_reads(channel_id,user_id,read_seq,updated_at) VALUES(?,?,?,?) ON CONFLICT(channel_id,user_id) DO UPDATE SET read_seq=${sql.greatest("chat_reads.read_seq", "excluded.read_seq")},updated_at=excluded.updated_at`,
+    channelId,
+    userId,
+    seq,
+    Date.now(),
+  );
+}
+export async function readChannel(user: Identity, input: unknown) {
+  const b = z.object({ channelId: uuid, seq: z.number().int().min(0).optional() }).parse(input);
+  const { channel } = await requireChannel(user, b.channelId);
+  await markRead(user.id, channel.id, Math.min(b.seq ?? channel.last_seq, channel.last_seq));
+  return { unread: await unreadOf(user.id, channel) };
+}
+const defaultLevel = (channel: Pick<ChatChannel, "kind">): NotifyLevel => (channel.kind === "direct" ? "all" : "mentions");
+export async function setNotifyLevel(user: Identity, input: unknown) {
+  const b = z.object({ channelId: uuid, level: z.enum(["all", "mentions", "muted"]).nullable() }).parse(input);
+  const { channel } = await requireChannel(user, b.channelId);
+  await run(
+    "INSERT INTO chat_reads(channel_id,user_id,read_seq,notify,updated_at) VALUES(?,?,0,?,?) ON CONFLICT(channel_id,user_id) DO UPDATE SET notify=excluded.notify,updated_at=excluded.updated_at",
+    channel.id,
+    user.id,
+    b.level,
+    Date.now(),
+  );
+  return { notify: b.level ?? defaultLevel(channel), own: b.level !== null };
+}
+async function levelOf(userId: string, channel: ChatChannel): Promise<NotifyLevel> {
+  const stored = (await one<{ notify: NotifyLevel | null }>("SELECT notify FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, userId))?.notify;
+  return stored ?? defaultLevel(channel);
+}
+// Messages one did not write after what one read: in the channel itself
+// (replies only when also sent to the channel), not deleted.
+const VISIBLE = "(m.thread_id IS NULL OR m.also_channel=1) AND m.deleted_at IS NULL";
+async function unreadOf(userId: string, channel: ChatChannel) {
+  const read = Number((await one<{ read_seq: number }>("SELECT read_seq FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, userId))?.read_seq || 0);
+  if (read >= channel.last_seq) return { messages: 0, mentions: 0 };
+  const row = await one<{ n: number | string; m: number | string }>(
+    `SELECT COUNT(*) n,SUM(CASE WHEN m.mentions LIKE ? OR m.mentions LIKE '%"channel"%' THEN 1 ELSE 0 END) m FROM chat_messages m WHERE m.channel_id=? AND m.seq>? AND ${VISIBLE} AND (m.author_id IS NULL OR m.author_id<>?)`,
+    `%"${userId}"%`,
+    channel.id,
+    read,
+    userId,
+  );
+  return { messages: Number(row?.n || 0), mentions: Number(row?.m || 0) };
+}
+
+// ---- Notifications ----
+
+export const messageLink = (channelId: string, messageId: string) => `#chat/${channelId}/${messageId}`;
+// Whether a notification's chat link (messageLink) still leads to a message
+// the person may read (push, lib/push.ts).
+export async function chatLinkReadable(userId: string, link: string) {
+  const [, channelId, messageId] = /^#chat\/([0-9a-f-]{36})\/([0-9a-f-]{36})$/.exec(link) ?? [];
+  if (!channelId) return false;
+  const message = await one<{ deleted_at: number | null }>("SELECT deleted_at FROM chat_messages WHERE id=? AND channel_id=?", messageId, channelId);
+  const channel = await channelRow(channelId);
+  return !!message && !message.deleted_at && !!channel && (await mayReadChannel(asUser(userId), channel));
+}
+async function forgetNotifications(channelId: string) {
+  await run("DELETE FROM notifications WHERE link LIKE ?", `#chat/${channelId}/%`);
+}
+async function channelLabel(channel: ChatChannel) {
+  if (channel.kind === "direct") return null;
+  return channel.general ? "Allgemein" : channel.name;
+}
+async function notify(recipient: string, kind: "mention" | "chat", body: string, actor: Identity, subtype: "chat_mention" | "chat_message", channel: ChatChannel, message: ChatMessageRow, excerpt: string | null) {
+  const label = await channelLabel(channel);
+  const fields = notificationFields({ actorId: actor.id, subtype, params: { actor: actor.name, ...(label ? { channel: `#${label}` } : {}) }, excerpt });
+  if (kind === "chat") {
+    // Push only unless the person wants these in the inbox too (the study
+    // reminder's way, lib/study-reminders.ts).
+    const reach = await one<{ inbox: number | string; push: number | string }>(
+      `SELECT CASE WHEN ${notificationOn("inbox", "?", "'chat'")} THEN 1 ELSE 0 END inbox,CASE WHEN ${notificationOn("push", "?", "'chat'")} THEN 1 ELSE 0 END push`,
+      recipient,
+      recipient,
+    );
+    const inbox = !!Number(reach?.inbox),
+      push = !!Number(reach?.push);
+    if (!inbox && !push) return;
+    await run(
+      `INSERT INTO notifications(id,user_id,body,page_id,kind,link,push_only,${NOTIFICATION_FIELDS}) VALUES(?,?,?,NULL,'chat',?,?,${NOTIFICATION_FIELD_VALUES})`,
+      id(),
+      recipient,
+      body,
+      messageLink(channel.id, message.id),
+      inbox ? null : 1,
+      ...fields,
+    );
+    return;
+  }
+  await run(
+    `INSERT INTO notifications(id,user_id,body,page_id,kind,link,${NOTIFICATION_FIELDS}) VALUES(?,?,?,NULL,'mention',?,${NOTIFICATION_FIELD_VALUES})`,
+    id(),
+    recipient,
+    body,
+    messageLink(channel.id, message.id),
+    ...fields,
+  );
+}
+// Who hears of a message, each once: the people it mentions (and with
+// @channel everyone who may read the conversation) unless muted; direct
+// conversations and channels set to "all" for every message; the earlier
+// writers of a thread for its replies. Never the writer, never anyone who
+// may not read the conversation.
+async function notifyMessage(
+  user: Identity,
+  channel: ChatChannel,
+  message: ChatMessageRow,
+  mentions: { people: string[]; channel: boolean },
+  options: { parent?: ChatMessageRow; edit?: boolean },
+) {
+  const excerpt = message.text ? await plainExcerpt(message.text) : null;
+  const label = await channelLabel(channel);
+  const told = new Set<string>([user.id]);
+  const may = async (person: string) => !told.has(person) && (await mayReadChannel(asUser(person), channel));
+  // Mentions.
+  const mentioned = [...mentions.people];
+  if (mentions.channel && channel.kind === "channel") mentioned.push(...(await readers(channel)));
+  for (const person of mentioned) {
+    if (!(await may(person))) continue;
+    told.add(person);
+    if ((await levelOf(person, channel)) === "muted") continue;
+    await notify(person, "mention", label ? `${user.name} hat dich in „#${label}“ erwähnt` : `${user.name} hat dich im Chat erwähnt`, user, "chat_mention", channel, message, excerpt);
+  }
+  if (options.edit) return;
+  // Every message: direct conversations and channels set to "all".
+  const everyMessage =
+    channel.kind === "direct"
+      ? (await all<{ user_id: string }>("SELECT user_id FROM chat_members WHERE channel_id=?", channel.id)).map((r) => r.user_id)
+      : (await all<{ user_id: string }>("SELECT user_id FROM chat_reads WHERE channel_id=? AND notify='all'", channel.id)).map((r) => r.user_id);
+  const parentWriters = options.parent
+    ? (
+        await all<{ author_id: string }>(
+          "SELECT DISTINCT author_id FROM chat_messages WHERE (id=? OR thread_id=?) AND author_id IS NOT NULL",
+          options.parent.id,
+          options.parent.id,
+        )
+      ).map((r) => r.author_id)
+    : [];
+  for (const person of [...everyMessage, ...parentWriters]) {
+    if (!(await may(person))) continue;
+    told.add(person);
+    const level = await levelOf(person, channel);
+    const thread = parentWriters.includes(person) && !everyMessage.includes(person);
+    if (level === "muted" || (level === "mentions" && !thread)) continue;
+    const body = thread
+      ? `${user.name} hat in einem Thread geantwortet`
+      : channel.kind === "direct"
+        ? `${user.name} hat dir eine Nachricht geschrieben`
+        : `${user.name} hat in „#${label}“ geschrieben`;
+    await notify(person, "chat", body, user, "chat_message", channel, message, excerpt);
+  }
+}
+
+// ---- Reading ----
+
+export type ChatMessageView = {
+  id: string;
+  channelId: string;
+  seq: number;
+  author: { id: string; name: string } | null;
+  text: string | null;
+  cipher: string | null;
+  threadId: string | null;
+  alsoChannel: boolean;
+  replyCount: number;
+  lastReplyAt: number | null;
+  createdAt: number;
+  editedAt: number | null;
+  deleted: boolean;
+  reactions: { emoji: string; count: number; mine: boolean }[];
+  attachments: { id: string; name: string; mime: string; size: number; url: string }[];
+  links: { pageId: string; rowId: string | null }[];
+  mayEdit: boolean;
+  mayDelete: boolean;
+};
+
+async function reactionsOf(user: Identity, ids: string[]) {
+  const out = new Map<string, { emoji: string; count: number; mine: boolean }[]>();
+  if (!ids.length) return out;
+  for (const r of await all<{ message_id: string; emoji: string; user_id: string }>(
+    `SELECT message_id,emoji,user_id FROM chat_reactions WHERE message_id IN ${sql.jsonValues()} ORDER BY created_at,user_id`,
+    JSON.stringify(ids),
+  )) {
+    const list = out.get(r.message_id) ?? out.set(r.message_id, []).get(r.message_id)!;
+    const entry = list.find((e) => e.emoji === r.emoji) ?? list[list.push({ emoji: r.emoji, count: 0, mine: false }) - 1];
+    entry.count++;
+    if (r.user_id === user.id) entry.mine = true;
+  }
+  return out;
+}
+async function messageViews(user: Identity, channel: ChatChannel, access: ChatAccess, rows: ChatMessageRow[]): Promise<ChatMessageView[]> {
+  const ids = rows.map((r) => r.id);
+  const reactions = await reactionsOf(user, ids);
+  const files = ids.length
+    ? await all<{ message_id: string; id: string; name: string; mime: string; size: number; deleted_at: string | null }>(
+        `SELECT a.message_id,f.id,f.name,f.mime,f.size,f.deleted_at FROM chat_attachments a JOIN files f ON f.id=a.file_id WHERE a.message_id IN ${sql.jsonValues()} ORDER BY a.position`,
+        JSON.stringify(ids),
+      )
+    : [];
+  const links = ids.length
+    ? await all<{ message_id: string; page_id: string; row_id: string | null }>(`SELECT message_id,page_id,row_id FROM chat_links WHERE message_id IN ${sql.jsonValues()} ORDER BY created_at`, JSON.stringify(ids))
+    : [];
+  const readable = new Map<string, boolean>();
+  const mayOpen = async (pageId: string) => {
+    if (!readable.has(pageId)) {
+      const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+      readable.set(pageId, !!page && !page.deleted_at && !!(await pageRole(user, page)));
+    }
+    return readable.get(pageId)!;
+  };
+  const names = new Map<string, string>();
+  const nameOf = async (userId: string) => {
+    if (!names.has(userId)) names.set(userId, (await one<{ name: string }>("SELECT name FROM users WHERE id=?", userId))?.name || "Gelöschtes Konto");
+    return names.get(userId)!;
+  };
+  const out: ChatMessageView[] = [];
+  for (const m of rows) {
+    const mine = !!m.author_id && m.author_id === user.id;
+    const shownLinks: ChatMessageView["links"] = [];
+    for (const l of links.filter((l) => l.message_id === m.id)) if (await mayOpen(l.page_id)) shownLinks.push({ pageId: l.page_id, rowId: l.row_id });
+    out.push({
+      id: m.id,
+      channelId: m.channel_id,
+      seq: Number(m.seq),
+      author: m.author_id ? { id: m.author_id, name: await nameOf(m.author_id) } : null,
+      text: m.deleted_at ? null : m.text,
+      cipher: m.deleted_at ? null : m.cipher,
+      threadId: m.thread_id,
+      alsoChannel: !!m.also_channel,
+      replyCount: Number(m.reply_count),
+      lastReplyAt: m.last_reply_at === null ? null : Number(m.last_reply_at),
+      createdAt: Number(m.created_at),
+      editedAt: m.edited_at === null ? null : Number(m.edited_at),
+      deleted: !!m.deleted_at,
+      reactions: reactions.get(m.id) || [],
+      attachments: files
+        .filter((f) => f.message_id === m.id && !f.deleted_at)
+        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}` })),
+      links: shownLinks,
+      mayEdit: mine && !m.deleted_at && access.post,
+      mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin),
+    });
+  }
+  return out;
+}
+const messageView = async (user: Identity, channel: ChatChannel, access: ChatAccess, row: ChatMessageRow) => (await messageViews(user, channel, access, [row]))[0];
+
+// The people and pages the messages refer to, as this reader may see them:
+// a page's title only when the reader may open it (not behind a journal
+// PIN, a protection password or end-to-end encryption); null otherwise.
+async function refsOf(user: Identity, workspaceId: string, messages: ChatMessageView[]) {
+  const people = new Set<string>();
+  const pages = new Set<string>();
+  for (const m of messages) {
+    if (!m.text) continue;
+    for (const p of textMentions(m.text).people) people.add(p);
+    for (const p of textPageRefs(m.text)) pages.add(p);
+  }
+  const users: Record<string, string | null> = {};
+  for (const person of people) users[person] = (await one<{ name: string }>("SELECT name FROM users WHERE id=?", person))?.name ?? null;
+  const pageRefs: Record<string, { title: string; icon: string; kind: string } | null> = {};
+  if (pages.size) {
+    const locked = await lockedPageIds(user, workspaceId);
+    for (const pageId of pages) {
+      const page = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+      pageRefs[pageId] =
+        page && page.workspace_id === workspaceId && !page.deleted_at && !locked.has(page.id) && (await pageRole(user, page))
+          ? { title: page.title, icon: page.icon || "", kind: page.kind }
+          : null;
+    }
+  }
+  return { users, pages: pageRefs };
+}
+
+export type ChannelSummary = {
+  id: string;
+  kind: "channel" | "direct";
+  spaceId: string | null;
+  name: string | null;
+  general: boolean;
+  topic: string | null;
+  private: boolean;
+  archived: boolean;
+  encrypted: boolean;
+  members?: { id: string; name: string }[];
+  lastSeq: number;
+  lastMessageAt: number | null;
+  unread: number;
+  mentions: number;
+  notify: NotifyLevel;
+  notifyOwn: boolean;
+  mayPost: boolean;
+  mayManage: boolean;
+  mayDelete: boolean;
+};
+async function summary(user: Identity, channel: ChatChannel, access: ChatAccess): Promise<ChannelSummary> {
+  const own = (await one<{ notify: NotifyLevel | null }>("SELECT notify FROM chat_reads WHERE channel_id=? AND user_id=?", channel.id, user.id))?.notify ?? null;
+  const unread = await unreadOf(user.id, channel);
+  return {
+    id: channel.id,
+    kind: channel.kind,
+    spaceId: channel.space_id,
+    name: channel.name,
+    general: !!channel.general,
+    topic: channel.topic,
+    private: !!channel.private,
+    archived: !!channel.archived_at,
+    encrypted: access.encrypted,
+    ...(channel.kind === "direct" || channel.private ? { members: await memberList(channel.id) } : {}),
+    lastSeq: Number(channel.last_seq),
+    lastMessageAt: channel.last_message_at === null ? null : Number(channel.last_message_at),
+    unread: unread.messages,
+    mentions: unread.mentions,
+    notify: own ?? defaultLevel(channel),
+    notifyOwn: own !== null,
+    mayPost: access.post && !channel.archived_at,
+    mayManage: access.manage && channel.kind === "channel",
+    mayDelete: access.admin && channel.kind === "channel" && !channel.general,
+  };
+}
+
+// GET /api/chat/channels: the conversations of the workspace this person
+// may read – the channels of the spaces (each space's "Allgemein" made
+// when chat is on) and the direct conversations – with unread counts.
+export async function listChannels(user: Identity, workspaceId: string) {
+  await requireChatPerson(user, uuid.parse(workspaceId));
+  const enabled = await chatEnabled(workspaceId);
+  const spaces = (await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND deleted_at IS NULL", workspaceId)).filter((s) => !s.deleted_at);
+  const readableSpaces: Space[] = [];
+  for (const space of spaces) if (await spaceRole(user, space)) readableSpaces.push(space);
+  if (enabled && user.apiScope !== "read") for (const space of readableSpaces) await ensureGeneral(space);
+  const rows = await all<ChatChannel>(
+    "SELECT * FROM chat_channels WHERE workspace_id=? ORDER BY kind,general DESC,lower(COALESCE(name,'')),created_at,id",
+    workspaceId,
+  );
+  const channels: ChannelSummary[] = [];
+  const direct: ChannelSummary[] = [];
+  for (const channel of rows) {
+    const access = await chatAccess(user, channel);
+    if (!access.read) continue;
+    (channel.kind === "direct" ? direct : channels).push(await summary(user, channel, access));
+  }
+  direct.sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0));
+  const retention = (await one<{ chat_retention_days: number | null }>("SELECT chat_retention_days FROM workspaces WHERE id=?", workspaceId))?.chat_retention_days ?? null;
+  return { enabled, retentionDays: retention === null ? null : Number(retention), channels, direct };
+}
+export async function channelInfo(user: Identity, channelId: string) {
+  const { channel, access } = await requireChannel(user, channelId);
+  return await summary(user, channel, access);
+}
+
+// GET /api/chat/messages: a page of the conversation's messages (replies
+// only when also sent to the channel), oldest first. `before`: older than
+// this number (scrolling back; none: the latest), `after`: newer than it
+// (catching up after a live signal).
+export async function channelMessages(user: Identity, input: { channelId: string; before?: number; after?: number; limit?: number }) {
+  const { channel, access } = await requireChannel(user, input.channelId);
+  const limit = Math.min(Math.max(1, Math.floor(input.limit ?? 50)), CHAT_LIMITS.page);
+  const rows =
+    input.after !== undefined
+      ? await all<ChatMessageRow>(`SELECT m.* FROM chat_messages m WHERE m.channel_id=? AND m.seq>? AND (m.thread_id IS NULL OR m.also_channel=1) ORDER BY m.seq LIMIT ?`, channel.id, input.after, limit + 1)
+      : (
+          await all<ChatMessageRow>(
+            `SELECT m.* FROM chat_messages m WHERE m.channel_id=? AND m.seq<? AND (m.thread_id IS NULL OR m.also_channel=1) ORDER BY m.seq DESC LIMIT ?`,
+            channel.id,
+            input.before ?? Number.MAX_SAFE_INTEGER,
+            limit + 1,
+          )
+        ).reverse();
+  const more = rows.length > limit;
+  const page = input.after !== undefined ? rows.slice(0, limit) : rows.slice(rows.length > limit ? 1 : 0);
+  const messages = await messageViews(user, channel, access, page);
+  return {
+    channel: await summary(user, channel, access),
+    messages,
+    refs: await refsOf(user, channel.workspace_id, messages),
+    // More before the first (scrolling back) or after the last (catching up).
+    ...(input.after !== undefined ? { hasNewer: more } : { hasOlder: more }),
+  };
+}
+
+// GET /api/chat/thread: a message with all its replies.
+export async function threadMessages(user: Identity, messageId: string) {
+  const { message, channel, access } = await requireMessage(user, messageId);
+  const parent = message.thread_id ? await one<ChatMessageRow>("SELECT * FROM chat_messages WHERE id=?", message.thread_id) : message;
+  if (!parent) fail(404, CHAT_TEXTS.messageNotFound);
+  const replies = await all<ChatMessageRow>("SELECT * FROM chat_messages WHERE thread_id=? ORDER BY seq LIMIT 1000", parent!.id);
+  const views = await messageViews(user, channel, access, [parent!, ...replies]);
+  return { channel: await summary(user, channel, access), parent: views[0], replies: views.slice(1), refs: await refsOf(user, channel.workspace_id, views) };
+}
+
+// GET /api/chat/search: messages with these words in the conversations the
+// person may read – never of an end-to-end encrypted space (there is no
+// text on the server), never deleted ones. Newest first.
+export async function searchChat(user: Identity, workspaceId: string, query: string, limit = 30) {
+  await requireChatPerson(user, uuid.parse(workspaceId));
+  const words = query.replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 200).split(/\s+/).filter(Boolean).slice(0, 8);
+  if (!words.length) return { results: [] };
+  const conversations: ChatChannel[] = [];
+  for (const channel of await all<ChatChannel>("SELECT * FROM chat_channels WHERE workspace_id=?", workspaceId)) {
+    const access = await chatAccess(user, channel);
+    if (access.read && !access.encrypted) conversations.push(channel);
+  }
+  if (!conversations.length) return { results: [] };
+  const rows = await all<ChatMessageRow>(
+    `SELECT m.* FROM chat_messages m WHERE m.channel_id IN ${sql.jsonValues()} AND m.deleted_at IS NULL AND m.text IS NOT NULL AND ${words.map(() => `${sql.instr("lower(m.text)", "lower(?)")}>0`).join(" AND ")} ORDER BY m.created_at DESC,m.id LIMIT ?`,
+    JSON.stringify(conversations.map((c) => c.id)),
+    ...words,
+    Math.min(Math.max(1, limit), 100),
+  );
+  const byId = new Map(conversations.map((c) => [c.id, c]));
+  const results = [];
+  for (const row of rows) {
+    const channel = byId.get(row.channel_id)!;
+    const name = (await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.author_id))?.name ?? null;
+    results.push({
+      messageId: row.id,
+      channelId: channel.id,
+      threadId: row.thread_id,
+      kind: channel.kind,
+      spaceId: channel.space_id,
+      channelName: channel.general ? null : channel.name,
+      general: !!channel.general,
+      author: name,
+      createdAt: Number(row.created_at),
+      snippet: await plainExcerpt(row.text || ""),
+    });
+  }
+  return { results };
+}
+
+// ---- From a message: a task (record) or a page ----
+
+async function plainMessage(user: Identity, messageId: unknown) {
+  const found = await requireMessage(user, messageId);
+  if (found.message.deleted_at) fail(409, CHAT_TEXTS.deleted);
+  if (found.access.encrypted || found.message.text === null) fail(409, "Für verschlüsselte Seiten nicht verfügbar.");
+  await requireModuleIn("chat", found.channel.workspace_id);
+  return found;
+}
+// The message's text with references as plain words (a page's title only
+// when this person may read it).
+async function readableText(user: Identity, workspaceId: string, text: string) {
+  const view = { text } as ChatMessageView;
+  const refs = await refsOf(user, workspaceId, [view]);
+  return text
+    .replace(MENTION, (_, person: string) => `@${refs.users[person.toLowerCase()] ?? "?"}`)
+    .replace(/<!channel>/gi, "@channel")
+    .replace(PAGE_REF, (_, pageId: string) => refs.pages[pageId.toLowerCase()]?.title ?? "📄");
+}
+const backLink = (channelId: string, messageId: string) => `<p><a href="/${messageLink(channelId, messageId)}">Aus dem Chat</a></p>`;
+
+// chat.toTask: a record in a database the person may add to (by default
+// their capture database, lib/capture.ts) with the message as its text and
+// a link back.
+export async function messageToTask(user: Identity, input: unknown) {
+  const b = z.object({ messageId: uuid, databaseId: uuid.optional(), title: z.string().trim().max(300).optional() }).parse(input);
+  const { message, channel } = await plainMessage(user, b.messageId);
+  const { captureRecord } = await import("./capture");
+  let databaseId = b.databaseId;
+  if (!databaseId)
+    databaseId = (await one<{ page_id: string }>("SELECT page_id FROM capture_targets WHERE user_id=? AND workspace_id=?", user.id, channel.workspace_id))?.page_id;
+  if (!databaseId) fail(400, "Wähle eine Datenbank für die Aufgabe.");
+  const database = await one<Page>("SELECT * FROM pages WHERE id=?", databaseId!);
+  if (!database || database.workspace_id !== channel.workspace_id) fail(404, "Seite nicht gefunden.");
+  const text = await readableText(user, channel.workspace_id, message.text!);
+  const created = await captureRecord(user, { pageId: databaseId!, title: b.title || undefined, text, article: backLink(channel.id, message.id) });
+  await run(
+    "INSERT INTO chat_links(message_id,page_id,row_id,created_by,created_at) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING",
+    message.id,
+    created.id,
+    created.rowId,
+    user.id,
+    Date.now(),
+  );
+  chatsChanged([channel.id]);
+  return { pageId: created.id, rowId: created.rowId };
+}
+// chat.toPage: a document with the message as its content and a link back.
+export async function messageToPage(user: Identity, input: unknown) {
+  const b = z.object({ messageId: uuid, spaceId: uuid.optional(), parentId: uuid.optional(), title: z.string().trim().min(1).max(300).optional() }).parse(input);
+  const { message, channel } = await plainMessage(user, b.messageId);
+  const spaceId = b.spaceId ?? channel.space_id;
+  if (!spaceId) fail(400, "Wähle einen Bereich für die Seite.");
+  const text = await readableText(user, channel.workspace_id, message.text!);
+  const title = b.title || text.split("\n")[0].replace(/[#*_`>~]/g, "").trim().slice(0, 120) || "Aus dem Chat";
+  const { command } = await import("./api");
+  const created = (await command(user, { action: "page.create", workspaceId: channel.workspace_id, spaceId, ...(b.parentId ? { parentId: b.parentId } : {}), title, kind: "document" }, true)) as { id: string };
+  const { markdownToHtml } = await import("./markdown-import");
+  const { htmlState } = await import("./document-server");
+  const html = `${markdownToHtml(text)}${backLink(channel.id, message.id)}`;
+  await run(
+    "INSERT INTO documents(page_id,state,html) VALUES(?,?,?) ON CONFLICT(page_id) DO UPDATE SET state=excluded.state,html=excluded.html",
+    created.id,
+    htmlState(html),
+    html,
+  );
+  await run("INSERT INTO chat_links(message_id,page_id,row_id,created_by,created_at) VALUES(?,?,NULL,?,?) ON CONFLICT DO NOTHING", message.id, created.id, user.id, Date.now());
+  chatsChanged([channel.id]);
+  return { pageId: created.id };
+}
+
+// ---- Retention ----
+
+// chat.retention: the workspace's owners keep messages for this many days
+// (null: for good, the default); older ones are deleted by
+// pruneChatMessages (the retention worker, lib/version-history.ts).
+export async function setChatRetention(user: Identity, input: unknown) {
+  const b = z.object({ workspaceId: uuid, days: z.number().int().min(1).max(CHAT_LIMITS.retentionMax).nullable() }).parse(input);
+  const role = await requireChatPerson(user, b.workspaceId);
+  if (role !== "owner") fail(403, CHAT_TEXTS.retentionOwners);
+  await run("UPDATE workspaces SET chat_retention_days=? WHERE id=?", b.days, b.workspaceId);
+  await audit(user.id, "chat.retention", b.workspaceId, b.days === null ? "unlimited" : `${b.days}`);
+  return { retentionDays: b.days };
+}
+// Deletes what is older than its workspace keeps: a message with its thread
+// once the thread's last reply is that old too; older replies of a thread
+// that goes on on their own. Their notifications go with them. Returns how
+// many messages went.
+export async function pruneChatMessages(now = Date.now()) {
+  let removed = 0;
+  for (const w of await all<{ id: string; chat_retention_days: number }>("SELECT id,chat_retention_days FROM workspaces WHERE chat_retention_days IS NOT NULL")) {
+    const cut = now - Number(w.chat_retention_days) * 86_400_000;
+    const channels = (await all<{ id: string }>("SELECT id FROM chat_channels WHERE workspace_id=?", w.id)).map((c) => c.id);
+    if (!channels.length) continue;
+    const list = JSON.stringify(channels);
+    const replies = await all<{ thread_id: string }>(
+      `SELECT DISTINCT thread_id FROM chat_messages WHERE channel_id IN ${sql.jsonValues()} AND thread_id IS NOT NULL AND created_at<?`,
+      list,
+      cut,
+    );
+    removed += Number(
+      (await run(`DELETE FROM chat_messages WHERE channel_id IN ${sql.jsonValues()} AND thread_id IS NOT NULL AND created_at<?`, list, cut)).changes,
+    );
+    removed += Number(
+      (
+        await run(
+          `DELETE FROM chat_messages WHERE channel_id IN ${sql.jsonValues()} AND thread_id IS NULL AND created_at<? AND COALESCE(last_reply_at,0)<?`,
+          list,
+          cut,
+          cut,
+        )
+      ).changes,
+    );
+    for (const { thread_id } of replies)
+      await run("UPDATE chat_messages SET reply_count=(SELECT COUNT(*) FROM chat_messages r WHERE r.thread_id=chat_messages.id) WHERE id=?", thread_id);
+    if (removed) chatsChanged(channels);
+  }
+  if (removed)
+    await run(
+      "DELETE FROM notifications WHERE link LIKE '#chat/%' AND NOT EXISTS(SELECT 1 FROM chat_messages m WHERE notifications.link='#chat/'||m.channel_id||'/'||m.id)",
+    );
+  return removed;
+}
+
+// ---- Files ----
+
+// Whether the person may read a file because a message they may read shows
+// it (lib/file-access.ts through lib/file-links.ts readableThroughLink).
+export async function readableThroughChat(user: Identity, fileId: string, ownerPageId: string) {
+  const uses = await all<ChatChannel>(
+    "SELECT DISTINCT c.* FROM chat_attachments a JOIN chat_messages m ON m.id=a.message_id JOIN chat_channels c ON c.id=m.channel_id WHERE a.file_id=? AND m.deleted_at IS NULL LIMIT 50",
+    fileId,
+  );
+  if (!uses.length) return false;
+  const owner = await one<Page>("SELECT * FROM pages WHERE id=?", ownerPageId);
+  if (!owner || (await encryptedSpace(owner.space_id)) || (await pageShielded(owner.id))) return false;
+  for (const channel of uses) if (channel.workspace_id === owner.workspace_id && (await mayReadChannel(user, channel))) return true;
+  return false;
+}
+
+// ---- Export (workspace archive, lib/archive.ts) ----
+
+// The channels of the spaces the exporter may read, with their messages
+// (not of encrypted spaces, not direct conversations – those are
+// personal). Not imported again (the Slack import comes later).
+export async function chatArchive(user: Identity, workspaceId: string) {
+  if (!(await chatRole(user, workspaceId))) return undefined;
+  const channels = [];
+  for (const channel of await all<ChatChannel>("SELECT * FROM chat_channels WHERE workspace_id=? AND kind='channel' ORDER BY created_at,id", workspaceId)) {
+    const access = await chatAccess(user, channel);
+    if (!access.read || access.encrypted) continue;
+    const messages = await all<ChatMessageRow & { author: string | null }>(
+      "SELECT m.*,u.name author FROM chat_messages m LEFT JOIN users u ON u.id=m.author_id WHERE m.channel_id=? AND m.deleted_at IS NULL ORDER BY m.seq",
+      channel.id,
+    );
+    channels.push({
+      id: channel.id,
+      spaceId: channel.space_id,
+      name: channel.general ? null : channel.name,
+      general: !!channel.general,
+      topic: channel.topic,
+      private: !!channel.private,
+      archived: !!channel.archived_at,
+      messages: messages.map((m) => ({
+        id: m.id,
+        author: m.author,
+        text: m.text,
+        threadId: m.thread_id,
+        alsoChannel: !!m.also_channel,
+        createdAt: new Date(Number(m.created_at)).toISOString(),
+        ...(m.edited_at ? { editedAt: new Date(Number(m.edited_at)).toISOString() } : {}),
+      })),
+    });
+  }
+  return channels.length ? { format: "flowplan-chat-1", channels } : undefined;
+}
+
+// ---- Account merge (lib/account-merge.ts) ----
+
+// After the rows moved: direct conversations of the merged account get the
+// key of their members again (a conversation of the two accounts becomes
+// one with oneself); one that would repeat an existing key keeps its
+// messages but is found by its id only.
+export async function rekeyDirectConversations(userId: string) {
+  for (const channel of await all<{ id: string; workspace_id: string; dm_key: string }>(
+    "SELECT c.id,c.workspace_id,c.dm_key FROM chat_channels c JOIN chat_members m ON m.channel_id=c.id WHERE m.user_id=? AND c.kind='direct'",
+    userId,
+  )) {
+    const key = (await all<{ user_id: string }>("SELECT user_id FROM chat_members WHERE channel_id=? ORDER BY user_id", channel.id)).map((m) => m.user_id).join(",");
+    if (key === channel.dm_key) continue;
+    const taken = await one("SELECT 1 FROM chat_channels WHERE workspace_id=? AND dm_key=? AND id<>?", channel.workspace_id, key, channel.id);
+    await run("UPDATE chat_channels SET dm_key=? WHERE id=?", taken ? null : key, channel.id);
+  }
+}
+
+// ---- Commands (lib/api.ts) ----
+
+export const CHAT_ACTIONS = [
+  "chat.channel.create",
+  "chat.channel.update",
+  "chat.channel.delete",
+  "chat.channel.members",
+  "chat.channel.leave",
+  "chat.dm.open",
+  "chat.send",
+  "chat.edit",
+  "chat.delete",
+  "chat.react",
+  "chat.read",
+  "chat.notify",
+  "chat.toTask",
+  "chat.toPage",
+  "chat.retention",
+] as const;
+export type ChatAction = (typeof CHAT_ACTIONS)[number];
+export const isChatAction = (action: string): action is ChatAction => (CHAT_ACTIONS as readonly string[]).includes(action);
+// Private: no trace in the activity log (each message would be one); what
+// changes a channel or deletes someone else's message is logged.
+export const UNAUDITED_CHAT_ACTIONS = new Set<string>(["chat.send", "chat.edit", "chat.react", "chat.read", "chat.notify", "chat.dm.open"]);
+
+export async function chatCommand(user: Identity, action: ChatAction, b: Record<string, unknown>): Promise<unknown> {
+  switch (action) {
+    case "chat.channel.create":
+      return await createChannel(user, b);
+    case "chat.channel.update":
+      return await updateChannel(user, b);
+    case "chat.channel.delete":
+      return await deleteChannel(user, b);
+    case "chat.channel.members":
+      return await channelMembers(user, b);
+    case "chat.channel.leave":
+      return await leaveChannel(user, b);
+    case "chat.dm.open":
+      return await openDirect(user, b);
+    case "chat.send":
+      return await sendMessage(user, b);
+    case "chat.edit":
+      return await editMessage(user, b);
+    case "chat.delete":
+      return await deleteMessage(user, b);
+    case "chat.react":
+      return await reactToMessage(user, b);
+    case "chat.read":
+      return await readChannel(user, b);
+    case "chat.notify":
+      return await setNotifyLevel(user, b);
+    case "chat.toTask":
+      return await messageToTask(user, b);
+    case "chat.toPage":
+      return await messageToPage(user, b);
+    case "chat.retention":
+      return await setChatRetention(user, b);
+  }
+}

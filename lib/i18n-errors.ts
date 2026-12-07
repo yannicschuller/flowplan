@@ -6,6 +6,30 @@ import { securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Chat (#951, lib/chat.ts).
+  "Der Chat ist auf dieser Instanz ausgeschaltet.": "Chat is switched off on this instance.",
+  "Der Chat ist in diesem Arbeitsbereich ausgeschaltet.": "Chat is switched off in this workspace.",
+  "Der Chat ist nur für Mitglieder des Arbeitsbereichs.": "Chat is for members of the workspace only.",
+  "Unterhaltung nicht gefunden.": "Conversation not found.",
+  "Nachricht nicht gefunden.": "Message not found.",
+  "Du darfst in dieser Unterhaltung nicht schreiben.": "You may not write in this conversation.",
+  "Diese Unterhaltung verwaltet, wer den Bereich bearbeiten darf.": "This conversation is managed by those who may edit the space.",
+  "Nur die Verfasserin, der Verfasser oder wer den Bereich verwaltet, löscht diese Nachricht.": "Only its author or those who manage the space can delete this message.",
+  "Nur eigene Nachrichten lassen sich bearbeiten.": "Only your own messages can be edited.",
+  "Diese Unterhaltung ist archiviert.": "This conversation is archived.",
+  "Der Kanal „Allgemein“ lässt sich nicht umbenennen, archivieren oder löschen.": "The channel “General” cannot be renamed, archived or deleted.",
+  "In verschlüsselten Bereichen sind Nachrichten verschlüsselt.": "In encrypted spaces messages are encrypted.",
+  "Nur Nachrichten verschlüsselter Bereiche sind verschlüsselt.": "Only messages of encrypted spaces are encrypted.",
+  "Die Nachricht ist leer.": "The message is empty.",
+  "Auf eine Antwort lässt sich nicht antworten.": "A reply cannot be replied to.",
+  "Eine Direktnachricht geht an Mitglieder dieses Arbeitsbereichs.": "A direct message goes to members of this workspace.",
+  "Mitglieder gibt es nur in privaten Kanälen.": "Only private channels have members.",
+  "Nur wer den Bereich lesen darf, kommt in den Kanal.": "Only people who may read the space can join the channel.",
+  "Diese Datei lässt sich hier nicht anhängen.": "This file cannot be attached here.",
+  "Einen Kanal mit diesem Namen gibt es in diesem Bereich schon.": "This space already has a channel with this name.",
+  "Diese Nachricht wurde gelöscht.": "This message was deleted.",
+  "Die Aufbewahrung legen die Eigentümer des Arbeitsbereichs fest.": "The workspace's owners set the retention.",
+  "Wähle einen Bereich für die Seite.": "Choose a space for the page.",
   // Calls without a media server (#952, lib/calls/).
   "Anrufe sind auf dieser Instanz ausgeschaltet.": "Calls are switched off on this instance.",
   "Anrufe sind in diesem Arbeitsbereich ausgeschaltet.": "Calls are switched off in this workspace.",
@@ -2217,6 +2241,11 @@ const patterns: [RegExp, string][] = [
   [/^(.+) hat dich in einem Kommentar in „(.+)“ erwähnt$/, "$1 mentioned you in a comment in “$2”"],
   [/^(.+) hat dich in einem Eintrag von „(.+)“ erwähnt$/, "$1 mentioned you in a record of “$2”"],
   [/^(.+) hat dich in „(.+)“ erwähnt$/, "$1 mentioned you in “$2”"],
+  // Chat (#951, lib/chat.ts).
+  [/^(.+) hat dich im Chat erwähnt$/, "$1 mentioned you in the chat"],
+  [/^(.+) hat dir eine Nachricht geschrieben$/, "$1 sent you a message"],
+  [/^(.+) hat in einem Thread geantwortet$/, "$1 replied in a thread"],
+  [/^(.+) hat in „(.+)“ geschrieben$/, "$1 wrote in “$2”"],
   [/^(.+) hat „(.+)“ mit dir geteilt$/, "$1 shared “$2” with you"],
   // Requests for someone (#528, lib/share-requests.ts).
   [/^(.+) bittet um Zugang zu „(.+)“ für (.+)$/, "$1 asks for access to “$2” for $3"],

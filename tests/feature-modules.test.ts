@@ -49,7 +49,8 @@ test("every entry point names a known feature; table, list, documents and databa
     }
   }
   // Comments (#794) are hidden where they show (tests/comments-module.test.ts).
-  for (const module of FEATURE_MODULES) if (module !== "comments") assert.ok(used.has(module), module);
+  // Chat (#951): its sidebar section comes with its interface.
+  for (const module of FEATURE_MODULES) if (module !== "comments" && module !== "chat") assert.ok(used.has(module), module);
   // The "/" menu ids exist in the editor.
   const editor = readFileSync("components/editor.tsx", "utf8");
   for (const id of Object.keys(SLASH_MODULE)) assert.ok(editor.includes(`id: "${id}"`), `slash entry ${id}`);
@@ -131,6 +132,8 @@ test("new accounts follow the instance's default; an own choice wins and stays",
   assert.deepEqual((await instanceSettings()).modulesDefault, []);
   const anna = await account("Anna");
   const wid = await createWorkspace(anna.id, "Funktionen");
+  // Chat is off until a workspace switches it on (#951): on here.
+  await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat"]), wid);
   assert.equal(await stored(anna.id), null);
   assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: [], own: false, standard: [], ...optIn });
   await saveInstanceSettings({ modulesDefault: ["whiteboards", "flashcards"] });

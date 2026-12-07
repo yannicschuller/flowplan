@@ -76,11 +76,20 @@ const anna = await account("Anna");
 const bob = await account("Bob");
 const wid = await createWorkspace(anna.id, "Schule");
 const other = await createWorkspace(anna.id, "Privat");
+// Chat and calls are off until switched on (#951, #952, tests/chat.test.ts,
+// tests/calls.test.ts): on here, so every block starts on.
+await run("UPDATE workspaces SET modules_on=? WHERE id IN (?,?)", JSON.stringify(["chat", "calls"]), wid, other);
 await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const otherSpace = (await bootstrap(anna, other)).spaces[0].id;
 const act = async (body: Record<string, unknown>): Promise<any> => await command(anna, body);
-const setWorkspace = async (off: string[]) => await act({ action: "workspace.modules", workspaceId: wid, off });
+// The whole list; a block that is off until switched on (chat, calls)
+// comes back only with turnOn (lib/workspace-modules.ts).
+const setWorkspace = async (off: string[]) => {
+  const saved = await act({ action: "workspace.modules", workspaceId: wid, off });
+  const back = ["chat", "calls"].filter((m) => !off.includes(m));
+  return back.length ? await act({ action: "workspace.modules", workspaceId: wid, turnOn: back }) : saved;
+};
 const W = ws.WORKSPACE_OFF_TEXT;
 
 test("schema 159: the workspace's list and who set it, also in the PostgreSQL schema", async () => {

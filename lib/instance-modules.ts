@@ -46,6 +46,7 @@ export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
   timetracking: "Die Zeiterfassung ist auf dieser Instanz ausgeschaltet.",
   publishing: "Veröffentlichen und öffentliche Links sind auf dieser Instanz ausgeschaltet.",
   marketplace: "Marketplace und Block-Erweiterungen sind auf dieser Instanz ausgeschaltet.",
+  chat: "Der Chat ist auf dieser Instanz ausgeschaltet.",
   calls: "Anrufe sind auf dieser Instanz ausgeschaltet.",
 };
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
@@ -76,6 +77,9 @@ const COMMAND_PREFIXES: [string, FeatureModule][] = [
   ["workflow.", "workflows"],
   // Time tracking (#836): starting, stopping, adding and deleting entries.
   ["time.", "timetracking"],
+  // Chat (#951, lib/chat.ts): every command; what exists stays readable
+  // through GET /api/chat/….
+  ["chat.", "chat"],
 ];
 const COMMANDS: Record<string, FeatureModule> = {
   "whiteboard.sync": "whiteboards",
@@ -129,6 +133,7 @@ export function toolModule(name: string): FeatureModule | undefined {
   if (name === "study_decks" || name.endsWith("_flashcard_parameters")) return "flashcards";
   if (name.endsWith("_meeting_note")) return "meetings";
   if (/(^|_)workflows?(_|$)/.test(name)) return "workflows";
+  if (/(^|_)chat(_|$)/.test(name)) return "chat";
   return undefined;
 }
 

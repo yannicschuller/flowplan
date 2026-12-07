@@ -77,6 +77,7 @@ import { prepareSubtaskFields } from "./subtasks-server";
 import { timeCommand } from "./time-tracking";
 import { sprintCommand } from "./sprints";
 import { saveStudySettings, studyCommand, studyOptimize } from "./study";
+import { chatCommand, isChatAction, UNAUDITED_CHAT_ACTIONS } from "./chat";
 import { clearHtmlScripts, htmlScriptsHash, setHtmlScripts } from "./html-scripts-trust";
 import { gitSetup } from "./git-integration";
 import { gitAccessCommand } from "./git-backlinks";
@@ -5065,6 +5066,25 @@ async function runCommand(
         await run("DELETE FROM sessions WHERE user_id=?", uuid.parse(b.userId));
         securityEvent("session.revoked", { actorId: user.id, detail: `all sessions of ${b.userId}` });
         break;
+      // Chat (#951, lib/chat.ts): channels, direct messages, threads.
+      case "chat.channel.create":
+      case "chat.channel.update":
+      case "chat.channel.delete":
+      case "chat.channel.members":
+      case "chat.channel.leave":
+      case "chat.dm.open":
+      case "chat.send":
+      case "chat.edit":
+      case "chat.delete":
+      case "chat.react":
+      case "chat.read":
+      case "chat.notify":
+      case "chat.toTask":
+      case "chat.toPage":
+      case "chat.retention":
+        if (!isChatAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
+        result = await chatCommand(user, action, b);
+        break;
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
     }
@@ -5149,6 +5169,8 @@ async function runCommand(
         "study.due",
         "study.stats",
       ].includes(action) &&
+      // Chat messages, reactions and read marks are private (#951).
+      !UNAUDITED_CHAT_ACTIONS.has(action) &&
       // Favourites of a selection: as unaudited as a single favourite.
       !(action === "pages.bulk" && (b.operation === "favorite" || b.operation === "unfavorite"))
     )

@@ -32,6 +32,7 @@ import { userAiKeyAad } from "./ai/settings";
 import { rewriteDocument, rewriteReferences } from "./document-rewrite";
 import type { Identity } from "./types";
 import { mapAsync } from "./each-async";
+import { rekeyDirectConversations } from "./chat";
 
 export type MergeStrategy = "move" | "role" | "drop" | "custom" | "none";
 
@@ -185,6 +186,17 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // the sessions); who set a space's protection password moves.
   "space_unlocks.user_id": "drop",
   "space_protection.set_by": "move",
+  // Chat (#951, lib/chat.ts): messages, reactions, read state, memberships
+  // of private channels and direct conversations move (a row the target
+  // already has stays its own); direct conversations get the key of their
+  // members again afterwards (rekeyDirectConversations).
+  "chat_channels.created_by": "move",
+  "chat_members.user_id": "move",
+  "chat_members.added_by": "move",
+  "chat_messages.author_id": "move",
+  "chat_reactions.user_id": "move",
+  "chat_reads.user_id": "move",
+  "chat_links.created_by": "move",
   "notifications.user_id": "move",
   // Who caused a notification: the merged account from now on.
   "notifications.actor_id": "move",
@@ -310,6 +322,10 @@ const CONTENT_COLUMNS = [
   "home_layouts.layout",
   "home_defaults.layout",
   "page_property_values.value",
+  // Mentions in chat messages (<@account>) and the list of who a message
+  // mentions (#951).
+  "chat_messages.text",
+  "chat_messages.mentions",
 ];
 
 // Columns of the live schema that refer to accounts: a foreign key to
@@ -541,6 +557,8 @@ export async function mergeAccounts(admin: Identity, sourceId: string, targetId:
     if (strategy === "move") await move(table, column, from, to);
     else if (strategy === "drop") await run(`DELETE FROM "${table}" WHERE "${column}"=?`, from);
   }
+  // Direct conversations of the merged account (#951).
+  await rekeyDirectConversations(to);
   // The target is the one that stays: active if either was in use.
   await run(`UPDATE users SET last_login_at=${sql.greatest("COALESCE(last_login_at,0)", "COALESCE((SELECT last_login_at FROM users WHERE id=?),0)")} WHERE id=?`, from, to);
   // AI counts of the merged account (lib/metrics.ts): kept without a person.

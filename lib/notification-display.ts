@@ -67,6 +67,12 @@ export function notificationLine(
       return by(t("hat dich in einem Eintrag erwähnt", "mentioned you in a record"));
     case "comment_mention":
       return by(t("hat dich in einem Kommentar erwähnt", "mentioned you in a comment"), { detail: excerpt });
+    // Chat (#951): the channel's name stands for the page; a direct
+    // message has none.
+    case "chat_mention":
+      return by(t("hat dich im Chat erwähnt", "mentioned you in the chat"), { detail: excerpt, place: p.channel || undefined });
+    case "chat_message":
+      return by(t("hat dir geschrieben", "wrote to you"), { detail: excerpt, place: p.channel || undefined });
     case "comment":
       return by(t("hat kommentiert", "commented"), { detail: excerpt });
     case "comment_text":
@@ -159,6 +165,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "comment":
     case "comment_text":
     case "comment_reply":
+    case "chat_mention":
+    case "chat_message":
       return t("Antworten", "Reply");
     default:
       return null;

@@ -41,8 +41,6 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-// NOTE (#952): written as 170 while #951 (chat) takes 169 in parallel –
-// renumber when merging if 169 is not taken by then.
 export const SCHEMA_VERSION = 170;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
@@ -1802,6 +1800,11 @@ function migrate(d: DatabaseSync) {
   // Schema 168 – protected pages (#950, lib/protected-pages.ts):
   // pages.protected_at, space_protection and space_unlocks.
   migrateProtectedPages(d);
+  // Schema 169 – chat (#951, lib/chat.ts): channels per space, direct
+  // conversations, messages, reactions, read state, attachments, links to
+  // what was made of a message; workspaces.modules_on (features that are
+  // off until switched on) and workspaces.chat_retention_days.
+  migrateChat(d);
   // Schema 170 – calls on pages and whiteboards (#952, lib/calls/store.ts):
   // calls and call_members; workspaces.modules_on (features that are off
   // until the owners switch them on, lib/feature-modules.ts OPT_IN_MODULES).
@@ -1998,6 +2001,61 @@ export function migrateFileReuse(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS file_links(file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(file_id,page_id));
     CREATE INDEX IF NOT EXISTS file_links_page ON file_links(page_id);`);
 }
+// Schema 169 (#951, lib/chat.ts): chat.
+// chat_channels – a channel of a space (kind 'channel', space_id set) or a
+//   direct conversation (kind 'direct', space_id NULL) of two to
+//   CHAT_DIRECT_MAX members of one workspace. `general`: the space's channel
+//   "Allgemein"/"General" (name NULL, shown in the reader's language), one
+//   per space. `private`: only its members (chat_members) see it. dm_key:
+//   the sorted member ids of a direct conversation, so opening it again
+//   finds the same one. last_seq counts the messages (the cursor of a page
+//   of messages), last_message_at sorts the list.
+// chat_members – who belongs to a private channel or a direct conversation
+//   (public channels have no member list: the space's readers).
+// chat_messages – text (Markdown, the editor's subset, with <@user>,
+//   <!channel> and <#page:…> references) or, in an end-to-end encrypted
+//   space, `cipher` from the browser ({"v":keyVersion,"d":base64}) and
+//   text NULL. thread_id: the message a reply answers (one level);
+//   also_channel: a reply also shown in the channel. mentions: JSON array
+//   of mentioned account ids (and "channel"). deleted_at keeps the place of
+//   a deleted message (its text is gone).
+// chat_reactions – one emoji per person and message.
+// chat_reads – per person and conversation: the last read seq (unread
+//   counts) and when it notifies: 'all', 'mentions' or 'muted' (NULL: the
+//   default – channels mentions only, direct conversations all).
+// chat_attachments – files of the media library a message shows (no copy,
+//   lib/file-links.ts: readable for who may read the conversation).
+// chat_links – a page or record made of a message ("Als Aufgabe", "Als
+//   Seite"), for the way back.
+// workspaces.modules_on – features of OPT_IN_MODULES (lib/feature-modules.ts)
+//   the owners switched on (JSON array, NULL: none);
+//   workspaces.chat_retention_days – chat messages older than this are
+//   deleted (NULL: kept, the default).
+// An older version would not know the tables, hence the number.
+export function migrateChat(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("modules_on")) d.exec("ALTER TABLE workspaces ADD COLUMN modules_on TEXT");
+  if (!columns.includes("chat_retention_days")) d.exec("ALTER TABLE workspaces ADD COLUMN chat_retention_days INTEGER");
+  d.exec(`CREATE TABLE IF NOT EXISTS chat_channels(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,space_id TEXT REFERENCES spaces(id) ON DELETE CASCADE,kind TEXT NOT NULL CHECK(kind IN ('channel','direct')),name TEXT,topic TEXT,private INTEGER NOT NULL DEFAULT 0,general INTEGER NOT NULL DEFAULT 0,dm_key TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,archived_at INTEGER,last_seq INTEGER NOT NULL DEFAULT 0,last_message_at INTEGER);
+    CREATE INDEX IF NOT EXISTS chat_channels_workspace ON chat_channels(workspace_id,kind);
+    CREATE INDEX IF NOT EXISTS chat_channels_space ON chat_channels(space_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_general ON chat_channels(space_id) WHERE general=1;
+    CREATE UNIQUE INDEX IF NOT EXISTS chat_channels_dm ON chat_channels(workspace_id,dm_key) WHERE dm_key IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS chat_members(channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,added_by TEXT REFERENCES users(id) ON DELETE SET NULL,joined_at INTEGER NOT NULL,PRIMARY KEY(channel_id,user_id));
+    CREATE INDEX IF NOT EXISTS chat_members_user ON chat_members(user_id);
+    CREATE TABLE IF NOT EXISTS chat_messages(id TEXT PRIMARY KEY,channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,seq INTEGER NOT NULL,author_id TEXT REFERENCES users(id) ON DELETE SET NULL,thread_id TEXT REFERENCES chat_messages(id) ON DELETE CASCADE,also_channel INTEGER NOT NULL DEFAULT 0,text TEXT,cipher TEXT,mentions TEXT,reply_count INTEGER NOT NULL DEFAULT 0,last_reply_at INTEGER,created_at INTEGER NOT NULL,edited_at INTEGER,deleted_at INTEGER,UNIQUE(channel_id,seq));
+    CREATE INDEX IF NOT EXISTS chat_messages_thread ON chat_messages(thread_id,seq) WHERE thread_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS chat_messages_author ON chat_messages(author_id);
+    CREATE INDEX IF NOT EXISTS chat_messages_created ON chat_messages(created_at);
+    CREATE TABLE IF NOT EXISTS chat_reactions(message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,emoji TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(message_id,user_id,emoji));
+    CREATE INDEX IF NOT EXISTS chat_reactions_user ON chat_reactions(user_id);
+    CREATE TABLE IF NOT EXISTS chat_reads(channel_id TEXT NOT NULL REFERENCES chat_channels(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,read_seq INTEGER NOT NULL DEFAULT 0,notify TEXT CHECK(notify IN ('all','mentions','muted')),updated_at INTEGER NOT NULL,PRIMARY KEY(channel_id,user_id));
+    CREATE INDEX IF NOT EXISTS chat_reads_user ON chat_reads(user_id);
+    CREATE TABLE IF NOT EXISTS chat_attachments(message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,position INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(message_id,file_id));
+    CREATE INDEX IF NOT EXISTS chat_attachments_file ON chat_attachments(file_id);
+    CREATE TABLE IF NOT EXISTS chat_links(message_id TEXT NOT NULL REFERENCES chat_messages(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,PRIMARY KEY(message_id,page_id));
+    CREATE INDEX IF NOT EXISTS chat_links_page ON chat_links(page_id);`);
+}
 // Schema 170 (#952, lib/calls/store.ts): calls without a media server.
 // Only what a running call needs, never anything said or shown in it:
 // calls – one running call per context (context_kind 'page' now; channels
@@ -2009,8 +2067,8 @@ export function migrateFileReuse(d: DatabaseSync) {
 //   (microphone, camera, screen: a short JSON object) for those joining
 //   later. Rows go when the person leaves or drops out.
 // workspaces.modules_on – features of OPT_IN_MODULES (lib/feature-modules.ts)
-//   the owners switched on (JSON array, NULL: none). #951 (chat) adds the
-//   same column: whichever migration runs first adds it.
+//   the owners switched on (JSON array, NULL: none) – added by schema 169
+//   (chat, #951) already; kept here for a database that skipped it.
 // An older version would not know the tables, hence the number.
 export function migrateCalls(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(workspaces)").all() as { name: string }[]).map((c) => c.name);

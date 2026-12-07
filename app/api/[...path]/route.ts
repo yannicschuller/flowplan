@@ -42,6 +42,7 @@ import * as banners from "../banners/handler";
 import * as calendarProfile from "../calendar-profile/handler";
 import * as calendarSyncPath from "../calendar-sync/[...path]/handler";
 import * as callsPath from "../calls/[...path]/handler";
+import * as chatPath from "../chat/[...path]/handler";
 import * as clipperAction from "../clipper/[action]/handler";
 import * as contacts from "../contacts/handler";
 import * as exportConfluence from "../export/confluence/handler";
@@ -139,6 +140,7 @@ const routes = apiRoutes([
   ["calendar-profile", calendarProfile],
   ["calendar-sync/[...path]", calendarSyncPath],
   ["calls/[...path]", callsPath],
+  ["chat/[...path]", chatPath],
   ["clipper/[action]", clipperAction],
   ["contacts", contacts],
   ["export/confluence", exportConfluence],

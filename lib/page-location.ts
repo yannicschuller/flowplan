@@ -88,9 +88,11 @@ export function pageLocationHash(target: PageLocation): string {
 // Where a notification leads beyond pages (notifications.link): only
 // in-app hash routes of the settings ("#settings/…", the instance's
 // "#settings/instance/…" and the old "#admin/…" of notifications made
-// before #532, with plain path segments) and the screen "#study" (the
-// study reminder) – never another address.
-const notificationLink = /^(#admin(\/[A-Za-z0-9_-]{1,64}){0,3}|#settings(\/instance)?(\/[A-Za-z0-9_-]{1,64}){0,3}|#study)$/;
+// before #532, with plain path segments), the screen "#study" (the
+// study reminder) and a chat message "#chat/<conversation>/<message>"
+// (#951) – never another address.
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const notificationLink = new RegExp(`^(#admin(/[A-Za-z0-9_-]{1,64}){0,3}|#settings(/instance)?(/[A-Za-z0-9_-]{1,64}){0,3}|#study|#chat/${UUID}(/${UUID})?)$`);
 export const isNotificationLink = (link: unknown): link is string =>
   typeof link === "string" && link.length <= 200 && notificationLink.test(link);
 export function notificationUrl(notification: {

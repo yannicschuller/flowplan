@@ -20,8 +20,9 @@
 //   workspaces.modules_off     JSON array of the switched-off blocks,
 //                              NULL: none (schema 158)
 //   workspaces.modules_on      JSON array of the blocks of OPT_IN_MODULES
-//                              (calls, #952) switched on – those are off
-//                              until then; NULL: none (schema 170)
+//                              (chat, #951; calls, #952) switched on –
+//                              those are off until then; NULL: none
+//                              (schema 169)
 //   workspaces.modules_off_by  who changed it last (a name for members to
 //                              ask; account merge: moves to the target)
 // Every change is in the activity log (workspace.modules: "off: …; on: …").
@@ -55,13 +56,14 @@ export const WORKSPACE_OFF_TEXT: Record<FeatureModule, string> = {
   timetracking: "Die Zeiterfassung ist in diesem Arbeitsbereich ausgeschaltet.",
   publishing: "Veröffentlichen und öffentliche Links sind in diesem Arbeitsbereich ausgeschaltet.",
   marketplace: "Marketplace und Block-Erweiterungen sind in diesem Arbeitsbereich ausgeschaltet.",
+  chat: "Der Chat ist in diesem Arbeitsbereich ausgeschaltet.",
   calls: "Anrufe sind in diesem Arbeitsbereich ausgeschaltet.",
 };
 export const workspaceModuleOffError = (module: FeatureModule) => new HttpError(403, WORKSPACE_OFF_TEXT[module]);
 
 // The workspace's own list as stored (read leniently: unknown ids of a
 // later version are left out), without what it takes along.
-// The features of OPT_IN_MODULES (#952, calls) count as off until the owners
+// The features of OPT_IN_MODULES (#951 chat, #952 calls) count as off until the owners
 // switched them on (workspaces.modules_on): the list says them off then.
 export async function storedWorkspaceModules(workspaceId: string): Promise<{ off: FeatureModule[]; by: string | null }> {
   const row = await one<{ modules_off: string | null; modules_on: string | null; name: string | null }>(
@@ -156,7 +158,11 @@ export async function setWorkspaceModules(user: Identity, input: unknown) {
   // both start from the same list.
   if (!b.off) await one(`SELECT id FROM workspaces WHERE id=?${sql.forUpdate()}`, b.workspaceId);
   const before = await workspaceModulesOff(b.workspaceId);
-  const next = withDependents(b.off ?? applyListDelta(before, { hide: b.turnOff, show: b.turnOn }));
+  // The whole list (`off`) of a client that may not know the features that
+  // are off until switched on (chat, #951): those it does not name keep
+  // their state – only turnOn switches one on.
+  const keptOff = b.off ? before.filter((m) => OPT_IN_MODULES.includes(m)) : [];
+  const next = withDependents(b.off ? [...b.off, ...keptOff] : applyListDelta(before, { hide: b.turnOff, show: b.turnOn }));
   const stored = storedLists(next);
   await run("UPDATE workspaces SET modules_off=?,modules_on=?,modules_off_by=? WHERE id=?", stored.off, stored.on, user.id, b.workspaceId);
   const change = modulesOffChange(before, next);

@@ -120,6 +120,14 @@ export const BLOCK_CORE: readonly BlockCore[] = [
     requires: ["databases"],
     label: { de: "Zeiterfassung", en: "Time tracking" },
   },
+  // Chat (#951): off until a workspace's owners switch it on
+  // (OPT_IN_MODULES, lib/feature-modules.ts).
+  {
+    id: "chat",
+    group: "planning",
+    requires: [],
+    label: { de: "Chat", en: "Chat" },
+  },
   // Calls (#952): off until a workspace's owners switch them on
   // (OPT_IN_MODULES, lib/feature-modules.ts).
   {

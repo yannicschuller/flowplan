@@ -145,6 +145,7 @@ export const commandActionNames = [
   "study.settings", "study.queue", "study.review", "study.reviews", "study.undo", "study.prefs", "study.reminder", "study.history", "study.params", "study.optimize", "study.cards", "study.card", "study.card.undo", "study.info", "study.custom", "study.occlusion.create", "study.due", "study.stats",
   "recordView.save", "recordView.delete", "git.setup", "git.disable", "git.token",
   "time.start", "time.stop", "time.add", "time.delete", "ticket.reply",
+  "chat.channel.create", "chat.channel.update", "chat.channel.delete", "chat.channel.members", "chat.channel.leave", "chat.dm.open", "chat.send", "chat.edit", "chat.delete", "chat.react", "chat.read", "chat.notify", "chat.toTask", "chat.toPage", "chat.retention",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest",
   "sso.mapping.add", "sso.mapping.delete", "grant.set", "group.create", "group.member", "group.rename", "group.delete", "group.usage", "space.access",
   "template.save", "template.update", "template.delete", "template.restore", "template.purge", "template.apply", "template.copy", "template.dependencies", "template.properties", "template.draft", "template.draft.discard", "template.content",
@@ -744,7 +745,7 @@ export const commandActions: ActionDoc[] = [
   {
     action: "workspace.modules",
     summary: "Features switched off for a workspace (owners)",
-    description: `The features (${FEATURE_MODULES.join(", ")}) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's \`modules.workspaceOff\` (only when there are any) carries the list and \`workspaceOffBy\` who changed it last. Instead of the whole \`off\` list, \`turnOff\` and \`turnOn\` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept.`,
+    description: `The features (${FEATURE_MODULES.join(", ")}) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's \`modules.workspaceOff\` (only when there are any) carries the list and \`workspaceOffBy\` who changed it last. Instead of the whole \`off\` list, \`turnOff\` and \`turnOn\` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept. Chat is off in a workspace until its owners switch it on: only \`turnOn: ["chat"]\` does (a whole \`off\` list without it keeps its state).`,
     input: z.object({
       action: z.literal("workspace.modules"),
       workspaceId: z.uuid(),
@@ -2155,6 +2156,92 @@ export const commandActions: ActionDoc[] = [
     input: saveSchema.extend({ action: z.literal("home.save") }),
     result: z.object({ layout: z.unknown(), source: z.enum(["workspace", "personal", "team", "builtin"]), fallback: z.unknown(), fallbackSource: z.string(), teamDefault: z.boolean(), updatedAt: z.number().nullable() }),
   },
+  // Chat (#951, lib/chat.ts). Full members of the workspace only (never
+  // guests); off until the workspace's owners switch it on
+  // (workspace.modules turnOn ["chat"]).
+  {
+    action: "chat.channel.create",
+    summary: "Create a chat channel in a space",
+    description:
+      "Who may edit the space creates channels (every space also has its channel “General”, made when chat is listed). `private`: only its members see it (`members`: people who may read the space; the creator is one). Names are unique per space (409).",
+    input: z.object({ action: z.literal("chat.channel.create"), spaceId: uuid, name: z.string().min(1).max(80), topic: z.string().max(250).optional(), private: z.boolean().optional(), members: z.array(uuid).max(200).optional() }),
+    result: idResult,
+  },
+  {
+    action: "chat.dm.open",
+    summary: "Open a direct conversation",
+    description: "With up to 8 other full members of the workspace: the existing conversation of exactly these people, else a new one (`created`). An empty list is a conversation with yourself.",
+    input: z.object({ action: z.literal("chat.dm.open"), workspaceId: uuid, userIds: z.array(uuid).max(8) }),
+    result: z.object({ id: uuid, created: z.boolean() }),
+  },
+  {
+    action: "chat.send",
+    summary: "Post a chat message",
+    description:
+      "Markdown (the editor's subset, up to 8000 characters) to a channel or direct conversation; needs comment rights in the space (every reader of a space may comment) and membership of a private channel. References: `<@accountId>` mentions a person, `<!channel>` everyone in the conversation (each is notified unless they muted it), `<#page:pageId>` or `<#page:pageId/recordId>` a page or record – readers get its title only when they may open it. `threadId`: a reply in that message's thread (`alsoChannel`: also shown in the channel). `attachments`: files of the media library you may read (no copy; not of encrypted spaces, protected pages or journals with a PIN). In an end-to-end encrypted space send `cipher` (`{\"v\":keyVersion,\"d\":base64}`, encrypted with the space key) instead of `text`, plus `mentions`/`mentionsChannel` for the notifications. `messageId`: a client-chosen id – a repeat answers with the stored message.",
+    input: z.object({
+      action: z.literal("chat.send"),
+      channelId: uuid,
+      messageId: uuid.optional(),
+      text: z.string().max(8000).optional(),
+      cipher: z.string().max(64000).optional(),
+      mentions: z.array(uuid).max(50).optional(),
+      mentionsChannel: z.boolean().optional(),
+      threadId: uuid.optional(),
+      alsoChannel: z.boolean().optional(),
+      attachments: z.array(uuid).max(10).optional(),
+    }),
+    result: z.object({ message: z.record(z.string(), z.unknown()) }),
+  },
+  {
+    action: "chat.edit",
+    summary: "Edit your own chat message",
+    description: "Your own messages stay editable for good; the message shows as edited. Only people newly mentioned are notified.",
+    input: z.object({ action: z.literal("chat.edit"), messageId: uuid, text: z.string().max(8000).optional(), cipher: z.string().max(64000).optional(), mentions: z.array(uuid).max(50).optional(), mentionsChannel: z.boolean().optional() }),
+    result: z.object({ message: z.record(z.string(), z.unknown()) }),
+  },
+  {
+    action: "chat.delete",
+    summary: "Delete a chat message",
+    description: "Your own messages, or anyone's in a space you manage (logged). Its text, reactions, attachments and notifications go; the place stays (`deleted`) and so does its thread.",
+    input: z.object({ action: z.literal("chat.delete"), messageId: uuid }),
+    result: okResult,
+  },
+  {
+    action: "chat.react",
+    summary: "React to a chat message",
+    description: "One emoji; `on: false` takes your reaction back.",
+    input: z.object({ action: z.literal("chat.react"), messageId: uuid, emoji: z.string().max(32), on: z.boolean().optional() }),
+    result: z.object({ reactions: z.array(z.object({ emoji: z.string(), count: z.number().int(), mine: z.boolean() })) }),
+  },
+  {
+    action: "chat.read",
+    summary: "Mark a conversation as read",
+    description: "Up to message number `seq` (default: the latest). A read mark never goes back.",
+    input: z.object({ action: z.literal("chat.read"), channelId: uuid, seq: z.number().int().min(0).optional() }),
+    result: z.object({ unread: z.object({ messages: z.number().int(), mentions: z.number().int() }) }),
+  },
+  {
+    action: "chat.notify",
+    summary: "When a conversation notifies you",
+    description: "`all` (every message), `mentions` (only when you are mentioned – the default of channels), `muted` (never); `null` goes back to the default (direct conversations: all).",
+    input: z.object({ action: z.literal("chat.notify"), channelId: uuid, level: z.enum(["all", "mentions", "muted"]).nullable() }),
+    result: z.object({ notify: z.enum(["all", "mentions", "muted"]), own: z.boolean() }),
+  },
+  {
+    action: "chat.toTask",
+    summary: "Make a task (record) of a chat message",
+    description: "A record in `databaseId` (default: your capture database of the workspace) with the message as its text and a link back. Not for messages of encrypted spaces.",
+    input: z.object({ action: z.literal("chat.toTask"), messageId: uuid, databaseId: uuid.optional(), title: z.string().max(300).optional() }),
+    result: z.object({ pageId: uuid, rowId: uuid }),
+  },
+  {
+    action: "chat.retention",
+    summary: "How long the workspace keeps chat messages (owners)",
+    description: "`days` (1–36500), or `null` to keep them for good (the default). Older messages are deleted automatically, with their threads once the last reply is that old too.",
+    input: z.object({ action: z.literal("chat.retention"), workspaceId: uuid, days: z.number().int().min(1).max(36500).nullable() }),
+    result: z.object({ retentionDays: z.number().int().nullable() }),
+  },
 ];
 const otherActions = commandActionNames.filter((name) => !commandActions.some((a) => a.action === name));
 export const commandSchemaName = (action: string) =>
@@ -2889,6 +2976,12 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/metrics", method: "get", op: { id: "metrics", tag: "Instance", summary: "Prometheus metrics", description: "Only with `FLOWPLAN_METRICS_TOKEN` set, sent as bearer token. 404 when metrics are off.", security: "metrics", ok: { content: "text/plain", description: "Prometheus text format" }, errors: [401, 404] } },
   // Workspace
   { path: "/api/bootstrap", method: "get", op: { id: "bootstrap", tag: "Workspace", summary: "Workspaces, spaces, pages and members", description: "Without `workspace` the first workspace. Start here to find IDs.", params: [q("workspace", "Workspace ID (default: the first)", { type: "string", format: "uuid" })], ok: { schema: ref("Bootstrap"), description: "The workspace" }, errors: [401, 404] } },
+  // Chat (#951, lib/chat.ts): reading; writing is chat.* through /api/command.
+  { path: "/api/chat/channels", method: "get", op: { id: "chatChannels", tag: "Workspace", summary: "Chat conversations of a workspace", description: `The channels of the spaces you may read (each space's “General”, private channels only as a member) and your direct conversations, with \`unread\` and \`mentions\` counts, your notification level and what you may do. \`enabled\`: whether chat is switched on for the workspace (off until its owners switch it on). Full members only (403 for guests). ${noStore}`, params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "Conversations" }, errors: [400, 401, 403] } },
+  { path: "/api/chat/channel", method: "get", op: { id: "chatChannel", tag: "Workspace", summary: "One chat conversation", description: `Its name, members (private channels and direct conversations), unread counts and rights. ${noStore}`, params: [q("id", "Conversation ID", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "The conversation" }, errors: [400, 401, 404] } },
+  { path: "/api/chat/messages", method: "get", op: { id: "chatMessages", tag: "Workspace", summary: "Messages of a chat conversation", description: `Oldest first: the latest \`limit\` (default 50, at most 100), older ones with \`before\` (a \`seq\`; \`hasOlder\`), newer ones with \`after\` (\`hasNewer\`). Replies of threads only when also sent to the channel. \`refs\`: the people and pages the texts name (\`<@id>\`, \`<#page:id>\`) – a page's title only when you may open it, else null. In encrypted spaces \`cipher\` instead of \`text\`. ${noStore}`, params: [q("channel", "Conversation ID", { type: "string", format: "uuid" }, true), q("before", "Only messages before this seq", { type: "integer" }), q("after", "Only messages after this seq", { type: "integer" }), q("limit", "At most this many (1–100)", { type: "integer" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Messages" }, errors: [400, 401, 404] } },
+  { path: "/api/chat/thread", method: "get", op: { id: "chatThread", tag: "Workspace", summary: "A chat thread", description: `A message (or a reply's thread) with all its replies. ${noStore}`, params: [q("message", "Message ID", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "The thread" }, errors: [400, 401, 404] } },
+  { path: "/api/chat/search", method: "get", op: { id: "chatSearch", tag: "Workspace", summary: "Search chat messages", description: `Messages containing all words of \`q\`, newest first, in the conversations you may read – never of end-to-end encrypted spaces. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "Matches" }, errors: [400, 401, 403] } },
   { path: "/api/search", method: "get", op: { id: "search", tag: "Workspace", summary: "Full-text search", description: `Pages, records, comments and file contents of a workspace. In \`q\`, \`#tag\` (or \`#"two words"\`) keeps pages with that tag, \`-#tag\` leaves them out, and \`name:value\` compares a page property (text contains; select and multiselect equal an option; numbers and dates also \`>\`, \`<\`, \`>=\`, \`<=\`, \`a..b\`; checkboxes yes/no; people by name or \`me\`; \`name:*\` set, \`name:-\` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also \`OR\` (or \`|\`), \`AND\` (implicit), \`NOT\` or \`-\` before any term or group, parentheses (NOT binds tightest, then AND, then OR), \`created_by:\`/\`creator:\` and \`updated_by:\`/\`editor:\` (a name or \`me\`), \`created:\` and \`updated:\` (\`2026-03\`, \`>2026-01-01\`, \`a..b\`, \`-7d\`, \`-2w\`, \`-3m\`, \`-1y\`, \`today\`, \`yesterday\`, \`this-week\`, \`last-week\`, \`this-month\`, \`last-month\`, \`this-year\`, \`last-year\`), \`type:document|database|whiteboard|record\`, \`in:\"Space name\"\` and \`title:\`; such queries list the matching pages and records (without snippets) by last change. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true), q("kind", "Only this kind", { type: "string", enum: ["all", "document", "database", "whiteboard", "row", "comment", "file"], default: "all" }), q("space", "Only in this space", { type: "string", format: "uuid" }), q("days", "0: leave out journal days (they are ranked after other pages otherwise)", { type: "string", enum: ["0", "1"] }), q("tz", "IANA time zone for relative dates such as created:today (default UTC)"), q("sort", "`relevance`: the best match – text relevance (exact and prefix title matches first) plus your own visits, recent edits and favourites; `edited`/`created`: newest first", { type: "string", enum: ["relevance", "edited", "created"], default: "relevance" }), q("archived", "1: include archived pages (left out by default)", { type: "string", enum: ["0", "1"] })], ok: { schema: { type: "array", items: ref("SearchResult") }, description: "Matches" }, errors: [400, 401, 403] } },
   { path: "/api/content", method: "get", op: { id: "contentManager", tag: "Workspace", summary: "Pages that need upkeep (content manager)", description: `One filter at a time: \`stale\` – not edited for \`months\` months; \`unowned\` – no owner, or the owner left the workspace or was disabled; \`overdue\` – the review date has come; \`archived\` – archived pages (each once, with \`subPages\` archived with it). Journal days are left out of \`stale\` and \`unowned\`. With \`space\` the list of one space: its managers (workspace owners, the space's owner) see every filter, every member its archive. Without \`space\` the whole workspace, for its owners. Lists only pages you may read; \`editable\` says whether you may change one. Bulk actions: \`pages.bulk\` with \`operation\` \`archive\`, \`unarchive\`, \`owner\` (\`ownerId\`) or \`review\` (\`reviewAt\`, \`everyDays\`) via POST /api/command – pages you may not change are skipped and counted. ${noStore}`, params: [workspace, q("space", "Only this space", { type: "string", format: "uuid" }), q("filter", "Which pages", { type: "string", enum: ["stale", "unowned", "overdue", "archived"], default: "stale" }), q("months", "For `stale`: not edited for this many months (1–120)", { type: "integer", default: 6 }), q("offset", "Skip this many (pagination)", { type: "integer", default: 0 }), q("limit", "At most this many (1–200)", { type: "integer", default: 50 })], ok: { schema: { type: "object", properties: { filter: { type: "string" }, items: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, icon: { type: "string" }, kind: { type: "string" }, spaceId: { type: "string" }, path: { type: "array", items: { type: "string" } }, updatedAt: { type: "string" }, ownerId: { type: ["string", "null"] }, ownerName: { type: ["string", "null"] }, ownerGone: { type: "boolean" }, reviewAt: { type: ["string", "null"] }, reviewEveryDays: { type: ["integer", "null"] }, verifiedAt: { type: ["string", "null"] }, archivedAt: { type: ["string", "null"] }, archivedBy: { type: ["string", "null"] }, subPages: { type: "integer" }, editable: { type: "boolean" } }, required: ["id", "title", "spaceId", "editable"] } }, total: { type: "integer" }, next: { type: ["integer", "null"], description: "The offset of the next page, null at the end" }, capped: { type: "boolean", description: "More candidates than the 5000 looked at: total is a lower bound" } }, required: ["filter", "items", "total", "next"] }, description: "The pages of this filter" }, errors: [400, 401, 403, 404] } },
   { path: "/api/library", method: "get", op: { id: "library", tag: "Workspace", summary: "The workspace's library", description: `Every space shown as a library (“Show as library”, \`library\` of \`space.update\`) is a shelf; its top-level pages are the books. \`personal\` are your own private spaces, \`shared\` the team's spaces and private spaces shared with you, in the sidebar's order. A book lists its pages (its own page included), the number of chapters and its latest change; \`GET /api/spaces/{spaceId}/library\` has the chapters and pages. \`continueReading\`: per book the page you visited last, most recent first (at most 6). Only pages you may read – permissions are those of the spaces and pages (space access per person and group, “Share” of a page), there is no separate library permission; \`canManage\` says whether you may change who can see a shelf (\`space.update\`, \`grant.set\`). ${noStore}`, params: [workspace], ok: { schema: ref("LibraryOverview"), description: "Shelves with their books" }, errors: [401, 403] } },

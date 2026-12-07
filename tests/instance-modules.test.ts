@@ -66,6 +66,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const admin = await account("Admin", true);
 const anna = await account("Anna");
 const wid = await createWorkspace(anna.id, "Instanz");
+// Chat is off until a workspace switches it on (#951): on here.
+await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat"]), wid);
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const act = async (body: Record<string, unknown>): Promise<any> => await command(anna, body);
 const setOff = async (off: string[]) => await command(admin, { action: "admin.settings", settings: { modulesOff: off } });
