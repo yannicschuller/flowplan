@@ -120,7 +120,55 @@ export function InstanceModulesOff({ onAssistantApplied }: { onAssistantApplied?
         <SaveState status={status} />
       </SettingRow>
       <FeatureCards level="instance" off={off} resolved={resolveLevels({ instanceOff: off })} onChange={change} counts={counts} disabled={!settings} confirmIntro={(m) => offForEveryone(t, m)} />
+      <ChatDefault />
     </SettingGroup>
+  );
+}
+
+// Chat (#951) is off in a workspace until its owners switch it on: here
+// for new workspaces from the start, or now in all of them.
+function ChatDefault() {
+  const t = useT();
+  const { mutate, onError } = useAdmin();
+  const { settings, save } = useInstanceSettings();
+  const [status, run] = useSaveState();
+  const [done, setDone] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const allOn = async () => {
+    if (!(await confirmDanger(t("Chat in allen Arbeitsbereichen einschalten? Die Eigentümer können ihn danach wieder ausschalten.", "Switch chat on in all workspaces? Owners can switch it off again afterwards."), t("Einschalten", "Switch on")))) return;
+    setBusy(true);
+    try {
+      setDone(((await mutate({ action: "admin.chatOnAll" })) as { changed: number }).changed);
+    } catch (e) {
+      onError?.((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <SettingRow
+        label={t("Chat in neuen Arbeitsbereichen", "Chat in new workspaces")}
+        description={t("Neue Arbeitsbereiche haben den Chat gleich eingeschaltet. Sonst schalten ihn die Eigentümer selbst ein.", "New workspaces have chat switched on from the start. Otherwise their owners switch it on themselves.")}
+      >
+        <SaveState status={status} />
+        <input
+          type="checkbox"
+          aria-label={t("Chat in neuen Arbeitsbereichen", "Chat in new workspaces")}
+          checked={!!(settings as { chatDefault?: boolean } | null)?.chatDefault}
+          disabled={!settings}
+          onChange={(e) => void run(() => save({ chatDefault: e.target.checked }))}
+        />
+      </SettingRow>
+      <SettingRow
+        label={t("Chat überall einschalten", "Switch chat on everywhere")}
+        description={done === null ? t("In allen bestehenden Arbeitsbereichen.", "In all existing workspaces.") : t(`Eingeschaltet in ${done} Arbeitsbereichen.`, `Switched on in ${done} workspaces.`)}
+      >
+        <button type="button" className="button compact" disabled={busy} onClick={() => void allOn()}>
+          {t("Jetzt einschalten", "Switch on now")}
+        </button>
+      </SettingRow>
+    </>
   );
 }
 

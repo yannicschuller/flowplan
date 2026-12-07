@@ -124,3 +124,18 @@ test("encrypted spaces: channel names encrypted, notifications say only 'Neue Na
   assert.deepEqual(bodies, ["Neue Nachricht"]);
   assert.equal(localizedMessage("Neue Nachricht", "en"), "New message");
 });
+
+test("administrators: chat on in new workspaces, or now in all of them", async () => {
+  const admin = { ...(await account("Admin")), isAdmin: true } as Identity;
+  const { saveInstanceSettings } = await import("../lib/instance-settings");
+  const before = await createWorkspace(olga.id, "Ohne");
+  assert.equal((await one<{ modules_on: string | null }>("SELECT modules_on FROM workspaces WHERE id=?", before))!.modules_on, null);
+  await saveInstanceSettings({ chatDefault: true });
+  const fresh = await createWorkspace(olga.id, "Mit");
+  assert.equal((await one<{ modules_on: string }>("SELECT modules_on FROM workspaces WHERE id=?", fresh))!.modules_on, '["chat"]');
+  await saveInstanceSettings({ chatDefault: false });
+  assert.equal(await status(() => act(olga, { action: "admin.chatOnAll" })), 403);
+  const result = (await act(admin, { action: "admin.chatOnAll" })) as unknown as { changed: number };
+  assert.ok(result.changed >= 1);
+  assert.equal((await chat.listChannels(olga, before)).enabled, true);
+});
