@@ -2159,7 +2159,7 @@ export const commandActions: ActionDoc[] = [
     action: "shortcuts.save",
     summary: "Save your own keyboard shortcuts",
     description:
-      "Replaces the whole set. Keys are actions (" + SHORTCUT_ACTIONS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
+      "Replaces the whole set. Keys are actions (" + SHORTCUT_ACTIONS.join(", ") + "), values up to " + MAX_COMBOS + " combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.",
     input: z.object({
       action: z.literal("shortcuts.save"),
       bindings: z.partialRecord(z.enum(SHORTCUT_ACTIONS), z.array(z.string().max(40)).max(MAX_COMBOS)).optional(),

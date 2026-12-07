@@ -767,6 +767,7 @@ export type View = {
   recordOpen?: "center" | "side" | "full";
   sidePanel?: "beside" | "over";
   wrapCells?: boolean;
+  timerField?: string;
   eventText?: {
     title?: string[];
     style?: "brackets" | "hash" | "suffix";
@@ -4012,6 +4013,7 @@ export type CommandDatabaseUpdate = {
     recordOpen?: "center" | "side" | "full";
     sidePanel?: "beside" | "over";
     wrapCells?: boolean;
+    timerField?: string;
     eventText?: {
       title?: string[];
       style?: "brackets" | "hash" | "suffix";
@@ -4631,7 +4633,7 @@ export type CommandNotificationWeeklyResult = {
   timeZone: string;
 };
 
-/** Save your own keyboard shortcuts. Replaces the whole set. Keys are actions (search, find, newPage, capture, shortcuts, readMode, sidebar, focusMode, comments, ask, theme, splitView, present, journalToday, foldAll, unfoldAll, back, forward, study), values up to 3 combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept. */
+/** Save your own keyboard shortcuts. Replaces the whole set. Keys are actions (search, find, newPage, capture, shortcuts, readMode, sidebar, focusMode, comments, ask, theme, splitView, present, journalToday, foldAll, unfoldAll, back, forward, study, goTasks, goHome, goInbox), values up to 3 combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept. */
 export type CommandShortcutsSave = {
   action: "shortcuts.save";
   bindings?: Record<string, string[]>;
@@ -6392,6 +6394,11 @@ export class FlowplanClient {
   /** Who wrote what in a document (GET /api/document-authors) */
   async documentAuthors(query: { page: string; row?: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/document-authors`, { query }, options);
+  }
+
+  /** My running timer (record, time property and start), or null (GET /api/time-entries/running) */
+  async runningTimer(options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/time-entries/running`, {}, options);
   }
 
   /** Time worked on a record (GET /api/time-entries) */

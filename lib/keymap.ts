@@ -10,7 +10,13 @@
 // Recorded and stored combinations use Mod for that key, so one account's
 // shortcuts work on a Mac and a PC alike; "Ctrl" and "Meta" stay for the
 // other physical keys (⌃ on the Mac, the Windows key elsewhere).
+//
+// A sequence is two combinations pressed one after the other, written with
+// a space: "G T" is G, then T (#967). The second key counts within
+// SEQUENCE_TIMEOUT_MS; like any combination without Ctrl, ⌘ or Alt, a
+// sequence of bare keys never counts while typing.
 import { appleOS, currentOS } from "./device-os";
+import { tr } from "./locale-tag";
 
 export const SHORTCUT_ACTIONS = [
   "search",
@@ -33,6 +39,10 @@ export const SHORTCUT_ACTIONS = [
   "forward",
   // The screen #study, flashcards of all decks (no combination by default).
   "study",
+  // Places, as sequences (#967): G, then T / H / I.
+  "goTasks",
+  "goHome",
+  "goInbox",
 ] as const;
 export type ShortcutAction = (typeof SHORTCUT_ACTIONS)[number];
 export type Keymap = Record<ShortcutAction, string[]>;
@@ -73,6 +83,12 @@ export const DEFAULT_KEYMAP: Keymap = {
   back: ["Mod+[", "Alt+ArrowLeft"],
   forward: ["Mod+]", "Alt+ArrowRight"],
   study: [],
+  // "Go to …" as in Gmail and GitHub (#967). G alone is nothing global, and
+  // the canvases that take bare letters (whiteboard tools, timeline,
+  // workflow) mark them handled, which starts no sequence.
+  goTasks: ["G T"],
+  goHome: ["G H"],
+  goInbox: ["G I"],
 };
 // At most this many combinations per action.
 export const MAX_COMBOS = 3;
@@ -225,15 +241,41 @@ export function parseCombo(text: string): Combo | null {
 export function comboText(c: Combo): string {
   return [c.mod && "Mod", c.ctrl && "Ctrl", c.meta && "Meta", c.alt && "Alt", c.shift && "Shift", c.key].filter(Boolean).join("+");
 }
-// The written form of a combination, or null when it is not one.
+
+// How long the second key of a sequence is awaited.
+export const SEQUENCE_TIMEOUT_MS = 1200;
+// The steps of a combination in written form: one, or two for a sequence
+// ("G T"). Spaces around "+" belong to a step ("Mod + K"). Null when it is
+// no combination.
+export function comboSteps(text: string): string[] | null {
+  if (typeof text !== "string" || !text.trim() || text.length > 40) return null;
+  const steps = text.trim().replace(/\s*\+\s*/g, "+").split(/\s+/);
+  if (steps.length > 2) return null;
+  const out: string[] = [];
+  for (const step of steps) {
+    const c = parseCombo(step);
+    if (!c) return null;
+    out.push(comboText(c));
+  }
+  return out;
+}
+export const isSequence = (text: string) => (comboSteps(text)?.length ?? 0) > 1;
+
+// The written form of a combination or sequence, or null when it is none.
 export function normalizeCombo(text: string): string | null {
-  const c = parseCombo(text);
-  return c ? comboText(c) : null;
+  return comboSteps(text)?.join(" ") ?? null;
 }
 // The same combination on this platform with "Mod" spelled out, so
-// "Mod+K" and "Ctrl+K" are recognised as equal off the Mac.
+// "Mod+K" and "Ctrl+K" are recognised as equal off the Mac; a sequence
+// step by step.
 export function platformCombo(text: string, mac: boolean): string | null {
-  const c = parseCombo(text);
+  const steps = comboSteps(text);
+  if (!steps) return null;
+  if (steps.length > 1) {
+    const each = steps.map((step) => platformCombo(step, mac));
+    return each.every(Boolean) ? each.join(" ") : null;
+  }
+  const c = parseCombo(steps[0]);
   if (!c) return null;
   return comboText({
     mod: false,
@@ -342,16 +384,17 @@ export function eventMatches(e: KeyLike, text: string, mac: boolean): boolean {
   return isPunctuation(c.key) || e.shiftKey === c.shift;
 }
 
-// A combination without Ctrl, ⌘ or Alt is typed text while writing.
+// A combination without Ctrl, ⌘ or Alt is typed text while writing (a
+// sequence: when its first step is).
 export function needsModifier(text: string): boolean {
-  const c = parseCombo(text);
+  const c = parseCombo(comboSteps(text)?.[0] ?? "");
   return !!c && !c.mod && !c.ctrl && !c.meta && !c.alt;
 }
 // Keys that move the cursor or delete: with any modifier they edit the text
 // (Alt+← a word back, ⌘← to the line start), so they never count while typing.
 const EDITING_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown", "Backspace", "Delete"]);
 export function editsText(text: string): boolean {
-  const c = parseCombo(text);
+  const c = parseCombo(comboSteps(text)?.[0] ?? "");
   return !!c && EDITING_KEYS.has(c.key);
 }
 
@@ -396,6 +439,21 @@ export function shortcutChange(before: KeymapOverrides, after: KeymapOverrides):
   return { set };
 }
 
+// Whether two combinations (platform form) get in each other's way: the
+// same, or one is the first step of the other's sequence (it would run
+// before the sequence could go on).
+function clashes(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [a1, a2] = a.split(" "),
+    [b1, b2] = b.split(" ");
+  return (!!a2 && !b2 && a1 === b) || (!!b2 && !a2 && b1 === a);
+}
+const clashing = (map: Keymap, action: ShortcutAction, at: string, mac: boolean) =>
+  map[action].some((c) => {
+    const other = platformCombo(c, mac);
+    return !!other && clashes(at, other);
+  });
+
 export type Conflict =
   | { combo: string; kind: "action"; with: ShortcutAction }
   | { combo: string; kind: "editor"; with: string }
@@ -409,11 +467,12 @@ export function conflictsOf(map: Keymap, action: ShortcutAction, mac: boolean): 
   for (const combo of map[action]) {
     const at = platformCombo(combo, mac);
     if (!at) continue;
+    // A sequence's first key is what the editor and the browser get.
+    const first = at.split(" ")[0];
     for (const other of SHORTCUT_ACTIONS)
-      if (other !== action && map[other].some((c) => platformCombo(c, mac) === at))
-        found.push({ combo, kind: "action", with: other });
-    for (const e of editor) if (e.at === at) found.push({ combo, kind: "editor", with: e.id });
-    if (browser.has(at)) found.push({ combo, kind: "browser" });
+      if (other !== action && clashing(map, other, at, mac)) found.push({ combo, kind: "action", with: other });
+    for (const e of editor) if (e.at === first) found.push({ combo, kind: "editor", with: e.id });
+    if (browser.has(first)) found.push({ combo, kind: "browser" });
   }
   return found;
 }
@@ -429,11 +488,12 @@ export function allConflicts(map: Keymap, mac: boolean): Partial<Record<Shortcut
 export function actionsUsing(map: Keymap, combo: string, mac: boolean, except?: ShortcutAction): ShortcutAction[] {
   const at = platformCombo(combo, mac);
   if (!at) return [];
-  return SHORTCUT_ACTIONS.filter((a) => a !== except && map[a].some((c) => platformCombo(c, mac) === at));
+  return SHORTCUT_ACTIONS.filter((a) => a !== except && clashing(map, a, at, mac));
 }
 
 // The first action whose combination the event presses. While typing (in a
 // field or the editor) combinations without Ctrl, ⌘ or Alt do not count.
+// Sequences need two events: sequenceForEvent.
 export function actionForEvent(e: KeyLike, map: Keymap, mac: boolean, typing: boolean): ShortcutAction | null {
   for (const action of SHORTCUT_ACTIONS)
     for (const combo of map[action]) {
@@ -443,7 +503,43 @@ export function actionForEvent(e: KeyLike, map: Keymap, mac: boolean, typing: bo
   return null;
 }
 
-// How a combination reads: "⌘ ⌥ N" on the Mac, "Ctrl + Alt + N" elsewhere.
+// A sequence waiting for its second key: its first step (platform form)
+// and when it was pressed.
+export type SequenceState = { first: string; at: number } | null;
+// An event with sequences (#967): the action it completes or presses, or
+// the sequence it starts (`pending`). A pending sequence ends with any
+// other key or after SEQUENCE_TIMEOUT_MS; that key then counts on its own.
+// A single combination wins over a sequence starting with the same key.
+export function sequenceForEvent(
+  e: KeyLike,
+  map: Keymap,
+  mac: boolean,
+  typing: boolean,
+  pending: SequenceState,
+  now: number,
+): { action: ShortcutAction | null; pending: SequenceState } {
+  // A modifier on its own (on the way to the second key) changes nothing.
+  if (!eventKey(e)) return { action: null, pending };
+  const bare = (step: string) => typing && (needsModifier(step) || editsText(step));
+  const sequences = SHORTCUT_ACTIONS.flatMap((action) =>
+    map[action].flatMap((combo) => {
+      const steps = comboSteps(combo);
+      const first = steps && steps.length === 2 ? platformCombo(steps[0], mac) : null;
+      return steps && first ? [{ action, steps, first }] : [];
+    }),
+  );
+  if (pending && now - pending.at <= SEQUENCE_TIMEOUT_MS)
+    for (const s of sequences)
+      if (s.first === pending.first && !bare(s.steps[1]) && eventMatches(e, s.steps[1], mac)) return { action: s.action, pending: null };
+  const single = actionForEvent(e, map, mac, typing);
+  if (single) return { action: single, pending: null };
+  for (const s of sequences)
+    if (!bare(s.steps[0]) && eventMatches(e, s.steps[0], mac)) return { action: null, pending: { first: s.first, at: now } };
+  return { action: null, pending: null };
+}
+
+// How a combination reads: "⌘ ⌥ N" on the Mac, "Ctrl + Alt + N" elsewhere;
+// a sequence "G then T".
 const KEY_LABELS: Record<string, string> = {
   ArrowUp: "↑",
   ArrowDown: "↓",
@@ -457,7 +553,9 @@ const KEY_LABELS: Record<string, string> = {
 // Off the Mac keys are written out, as on the keycaps there.
 const PC_KEY_LABELS: Record<string, string> = { Enter: "Enter", Backspace: "Backspace" };
 export function formatCombo(text: string, mac: boolean): string {
-  const c = parseCombo(text);
+  const steps = comboSteps(text);
+  if (steps && steps.length > 1) return steps.map((step) => formatCombo(step, mac)).join(` ${tr("dann", "then")} `);
+  const c = parseCombo(steps?.[0] ?? text);
   if (!c) return text;
   const key = (!mac && PC_KEY_LABELS[c.key]) || KEY_LABELS[c.key] || c.key;
   if (mac)
@@ -496,6 +594,29 @@ export function preferredCombo(action: ShortcutAction, mac = isMacPlatform(), ma
 // For the global handlers: the action of a key event under the active keymap.
 export function matchAction(e: KeyLike, typing: boolean, mac = isMacPlatform()): ShortcutAction | null {
   return actionForEvent(e, current, mac, typing);
+}
+// The same with sequences (#967), for the one global handler: it keeps the
+// pending first key. A key another handler took (defaultPrevented: a
+// whiteboard tool, the timeline's T) neither starts nor ends a sequence.
+// `waiting` is the first key, shown while the second is awaited ("G …").
+let pendingSequence: SequenceState = null;
+export function matchKey(
+  e: KeyLike & { defaultPrevented?: boolean },
+  typing: boolean,
+  now = Date.now(),
+  mac = isMacPlatform(),
+): { action: ShortcutAction | null; waiting: string | null } {
+  if (e.defaultPrevented) {
+    if (eventKey(e)) pendingSequence = null;
+    return { action: actionForEvent(e, current, mac, typing), waiting: null };
+  }
+  const result = sequenceForEvent(e, current, mac, typing, pendingSequence, now);
+  const started = !!result.pending && result.pending !== pendingSequence;
+  pendingSequence = result.pending;
+  return { action: result.action, waiting: started ? formatCombo(result.pending!.first, mac) : null };
+}
+export function cancelPendingSequence() {
+  pendingSequence = null;
 }
 // The first combination of an action, for hints in titles ("Lesemodus (⌘ ⌥ E)").
 export function shortcutHint(action: ShortcutAction, mac = isMacPlatform()): string {
