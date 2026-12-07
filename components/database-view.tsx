@@ -33,6 +33,8 @@ import { DatabaseTools } from "./database-tools";
 import { RecordSubtasks } from "./record-subtasks";
 import { BoardWipSettings, WipCount } from "./board-wip";
 import { RecordTime } from "./record-time";
+import { RowTimerButton, useRunningTimer } from "./row-timer";
+import { TIMER_VIEWS, timerButtonShown, viewTimerField } from "@/lib/view-timer";
 import { RecordGit } from "./record-git";
 import { IssueSyncChip } from "./issue-sync-database";
 import { RecordMenu, TransferDialog } from "./record-transfer";
@@ -997,6 +999,11 @@ function DatabaseViewBody({
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
   const wrapCells = view.type === "table" && !!view.wrapCells;
+  // "Zeiterfassung-Knopf zeigen" (#963, components/row-timer.tsx): ▶️/⏹️
+  // on every record for the view's time property.
+  const timerField = viewTimerField(view, fields);
+  const timeFields = fields.filter((f) => f.type === "time");
+  const runningTimer = useRunningTimer(!!timerField, data);
   // A list's title width (#932, components/list-title-width.tsx): saved
   // with the view, or the one being dragged; unset is automatic.
   const listRef = useRef<HTMLDivElement>(null);
@@ -1854,6 +1861,12 @@ function DatabaseViewBody({
   const rowEditable = (r: Row) => editable && r.role !== "viewer";
   // Properties only some people change (field-level permissions).
   const lockedFields = new Set(data.readOnlyFields || []);
+  // The time tracking button of a record (#963): only for people who may
+  // change the record and the time property, like the record's timer.
+  const timerButton = (r: Row, title: string) =>
+    timerField && timerButtonShown({ editable, locked: !!page.locked, rowRole: r.role, readOnlyFields: data.readOnlyFields, fieldId: timerField.id }) ? (
+      <RowTimerButton pageId={page.id} rowId={r.id} fieldId={timerField.id} title={title} running={runningTimer} onChanged={() => void onRefresh().catch(() => {})} onError={onError} />
+    ) : null;
   const lockedTitle = (f: Field, r?: Row) =>
     lockedFields.has(f.id)
       ? describeRule(f.access?.write, "write", data.groups || [], t)
@@ -3152,7 +3165,7 @@ function DatabaseViewBody({
     return (
       <div
         key={r.id}
-        className={`record-card-wrap ${dropClass(r, groupKey)}`}
+        className={`record-card-wrap ${dropClass(r, groupKey)}${timerField ? " has-row-timer" : ""}`}
         data-row-id={r.id}
         data-row-group={groupKey}
       >
@@ -3196,6 +3209,7 @@ function DatabaseViewBody({
             </span>
           </span>
         </button>
+        {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
         {editable && orderHandle(r, groupKey)}
       </div>
     );
@@ -4018,6 +4032,7 @@ function DatabaseViewBody({
                 {f.id === fields[0].id ? (
                   // The title opens the record: a real button, so Enter and
                   // Space work and the dialog can hand the focus back here.
+                  <>
                   <button
                     type="button"
                     className="row-title-link"
@@ -4031,6 +4046,8 @@ function DatabaseViewBody({
                     <span className="row-title-text">{display(r, f)}</span>
                     <ArrowSquareOut size={14} className="row-open-mark" aria-hidden="true" />
                   </button>
+                  {timerButton(r, title)}
+                  </>
                 ) : isLinkField(f.type) && rowEditable(r) && !fieldLocked(r, f) ? (
                   <LinkCellDisplay
                     type={f.type}
@@ -4073,6 +4090,7 @@ function DatabaseViewBody({
             ))}
           </span>
         </button>
+        {timerButton(r, recordTitleText(r) || t("Ohne Titel", "Untitled"))}
       </div>
     );
   }
@@ -5698,6 +5716,34 @@ function DatabaseViewBody({
                 onChange={(e) => updateView({ wrapCells: e.target.checked || undefined })}
               />
               {t("Zellen umbrechen", "Wrap cells")}
+            </label>
+          )}
+          {TIMER_VIEWS.includes(view.type) && timeFields.length > 0 && (
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                disabled={!viewEditable}
+                checked={!!timerField}
+                onChange={(e) => updateView({ timerField: e.target.checked ? timeFields[0].id : undefined })}
+              />
+              {t("Zeiterfassung-Knopf zeigen", "Show time tracking button")}
+            </label>
+          )}
+          {TIMER_VIEWS.includes(view.type) && timerField && timeFields.length > 1 && (
+            <label>
+              {t("Zeiterfassung für", "Time tracking for")}
+              <Select
+                aria-label={t("Eigenschaft des Zeiterfassung-Knopfs", "Property of the time tracking button")}
+                disabled={!viewEditable}
+                value={timerField.id}
+                onChange={(e) => updateView({ timerField: e.target.value })}
+              >
+                {timeFields.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.name}
+                  </option>
+                ))}
+              </Select>
             </label>
           )}
           {view.type === "table" && subtaskParent && (

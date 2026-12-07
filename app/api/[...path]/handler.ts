@@ -15,7 +15,7 @@ import { domainAllowed, domainRobots, domainSettings, domainSitemap, verifyDomai
 import { aiAllowedUsers, instanceAiSettings } from "@/lib/ai/settings";
 import { teamThread } from "@/lib/service-desk";
 import { readablePrefixes, resolveTicket } from "@/lib/ticket-refs";
-import { recordTime, timeReport } from "@/lib/time-tracking";
+import { recordTime, runningTimer, timeReport } from "@/lib/time-tracking";
 import { sprintCharts } from "@/lib/sprints";
 import { gitConfig, gitLinks } from "@/lib/git-integration";
 import { crossRecords, recordViews } from "@/lib/cross-records";
@@ -1200,6 +1200,9 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const query = metricSchema.parse(Object.fromEntries(url.searchParams));
       return NextResponse.json(await computeMetric(user, query), { headers: { "Cache-Control": "no-store" } });
     }
+    // My running timer (#963): the ▶️/⏹️ buttons of database views.
+    if (path[0] === "time-entries" && path[1] === "running")
+      return NextResponse.json({ running: await runningTimer(user) }, { headers: { "Cache-Control": "no-store" } });
     if (path[0] === "time-entries") {
       // Time worked on a record (time tracking property).
       const page = await requirePage(user, z.uuid().parse(url.searchParams.get("page")));
