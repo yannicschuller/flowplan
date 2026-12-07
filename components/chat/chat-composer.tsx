@@ -4,10 +4,11 @@
 // records – shown as "@Name" and "#Title" while typing, sent as tokens
 // (lib/chat-client.ts toTokens) –, bold, italic and code around the
 // selection, files of the media library (and, where the conversation takes
-// them, from the device). Used for new messages, replies and edits.
+// them, from the device), and video clips recorded right here (lib/clips.ts,
+// components/clip-recorder.tsx). Used for new messages, replies and edits.
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { At, Clock, Code, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, X } from "@phosphor-icons/react";
+import { At, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { PageIcon } from "../ui";
 import { applyChoice, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/lib/chat-client";
@@ -16,6 +17,7 @@ import type { PersonPresence } from "@/lib/chat-presence";
 import { PresenceDot } from "./presence";
 
 const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false });
+const ClipRecorder = dynamic(() => import("../clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
 
 export type ComposerPage = { id: string; title: string; icon: string; kind: string };
 type Option = { key: string; label: string; token: string; icon: React.ReactNode; hint?: string };
@@ -42,6 +44,7 @@ export function ChatComposer({
   presence,
   tools = "all",
   onTyping,
+  clips,
 }: {
   label: string;
   placeholder: string;
@@ -73,6 +76,9 @@ export function ChatComposer({
   // "… schreibt" (components/chat/typing.tsx): whether the field has text
   // after a change; false on sending and on leaving the field.
   onTyping?: (active: boolean) => void;
+  // "Clip aufnehmen": a video recorded here, uploaded like a file (needs
+  // `upload`) and attached as a clip.
+  clips?: boolean;
 }) {
   const t = useT();
   const [text, setText] = useState(initial?.text ?? (draftKey ? (drafts.get(draftKey) ?? "") : ""));
@@ -81,6 +87,9 @@ export function ChatComposer({
   const [trigger, setTrigger] = useState<Trigger | null>(null);
   const [active, setActive] = useState(0);
   const [picking, setPicking] = useState(false);
+  const [recording, setRecording] = useState(false);
+  // Which attached files are clips (their chip shows a film strip).
+  const [clipIds, setClipIds] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   // "Später senden": the chosen time (local, datetime-local) while open.
   const [later, setLater] = useState<string | null>(null);
@@ -205,7 +214,7 @@ export function ChatComposer({
         <ul className="chat-composer-files" aria-label={t("Angehängte Dateien", "Attached files")}>
           {files.map((f) => (
             <li key={f.id} className="chip">
-              <Paperclip size={12} aria-hidden="true" />
+              {clipIds.has(f.id) ? <FilmStrip size={12} aria-hidden="true" /> : <Paperclip size={12} aria-hidden="true" />}
               <span>{f.name}</span>
               <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
                 <X size={12} />
@@ -328,6 +337,11 @@ export function ChatComposer({
               <Paperclip size={16} />
             </button>
           )}
+          {clips && upload && (
+            <button type="button" className="icon-button" disabled={disabled || busy} aria-label={t("Clip aufnehmen", "Record a clip")} title={t("Clip aufnehmen", "Record a clip")} onClick={() => setRecording(true)}>
+              <VideoCamera size={16} />
+            </button>
+          )}
           {upload && <input ref={deviceInput} type="file" multiple hidden onChange={(e) => void fromDevice(e.target.files).finally(() => (e.target.value = ""))} />}
         </span>
         {extra}
@@ -361,6 +375,26 @@ export function ChatComposer({
           </button>
         </span>
       </div>
+      {recording && upload && (
+        <ClipRecorder
+          open
+          useLabel={t("Clip anhängen", "Attach clip")}
+          onClose={() => setRecording(false)}
+          onUse={async (clip) => {
+            try {
+              const picked = await upload(clip.file);
+              const { registerClip } = await import("../clip-client");
+              if (await registerClip(picked.id, clip.seconds, clip.source)) setClipIds((ids) => new Set([...ids, picked.id]));
+              setFiles((f) => [...f, picked].slice(0, 10));
+              setRecording(false);
+              requestAnimationFrame(() => field.current?.focus());
+            } catch (e) {
+              const { reportError } = await import("../ui");
+              reportError(e);
+            }
+          }}
+        />
+      )}
       {picking && (
         <MediaPickerDialog
           open

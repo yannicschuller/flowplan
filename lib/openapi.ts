@@ -2270,15 +2270,15 @@ export const commandActions: ActionDoc[] = [
     action: "chat.channel.create",
     summary: "Create a chat channel in a space",
     description:
-      "Who may edit the space creates channels (every space also has its channel “General”, made when chat is listed). `private`: only its members see it (`members`: people who may read the space; the creator is one). Names are unique per space (409). In an end-to-end encrypted space send `nameCipher` (encrypted with the space key, bound to `id`, a client-chosen id) instead of `name`, and no topic.",
-    input: z.object({ action: z.literal("chat.channel.create"), id: uuid.optional(), spaceId: uuid, name: z.string().min(1).max(80).optional(), nameCipher: z.string().max(64000).optional(), topic: z.string().max(250).optional(), private: z.boolean().optional(), members: z.array(uuid).max(200).optional() }),
+      "Who may edit the space creates channels (every space also has its channel “General”, made when chat is listed). `private`: only its members see it (`members`: people who may read the space; the creator is one). Names are unique per space (409). In an end-to-end encrypted space send `nameCipher` (encrypted with the space key, bound to `id`, a client-chosen id) instead of `name`, and no topic. `voice`: a voice room – its call is always open, joined with one click, never announced or rung (see `chat.channel.update`).",
+    input: z.object({ action: z.literal("chat.channel.create"), id: uuid.optional(), spaceId: uuid, name: z.string().min(1).max(80).optional(), nameCipher: z.string().max(64000).optional(), topic: z.string().max(250).optional(), private: z.boolean().optional(), members: z.array(uuid).max(200).optional(), voice: z.boolean().optional() }),
     result: idResult,
   },
   {
     action: "chat.channel.update",
     summary: "Change a chat channel's settings",
     description:
-      "Who may edit the space or is a channel admin changes `name` (not of “General”; `nameCipher` in end-to-end encrypted spaces), `topic`, `description` (up to 1000 characters), `icon` (one emoji; null removes it), `linkedPageId` (a page or database of the workspace you may read, shown in the channel's header only to people who may read it; null removes it) and `archived` (not “General”). Channel admins – who manages the space, who created the channel and people promoted with `chat.channel.admins` – also change `private` (public → private: who has opened the channel and not left it becomes a member; “General” stays public), the rules `postRule` (`all`, `editors`: editors of the space and channel admins, `admins`: an announcement channel), `mentionRule` (`all`, `admins`: who may use `<!channel>`), `callRule` (`all`, `editors`, `none`: who starts calls – joining a running one stays open), `threadsOnly` (replies only in threads, never also to the channel; then everyone who may write there replies, while `postRule` limits new messages), `slowMode` (5 to 21600 seconds between two messages of one person, channel admins exempt; null: off) and `retentionDays` (shorter than or as long as the workspace's retention; null: as the workspace). Topic, description and icon are not possible in end-to-end encrypted spaces.",
+      "Who may edit the space or is a channel admin changes `name` (not of “General”; `nameCipher` in end-to-end encrypted spaces), `topic`, `description` (up to 1000 characters), `icon` (one emoji; null removes it), `linkedPageId` (a page or database of the workspace you may read, shown in the channel's header only to people who may read it; null removes it) and `archived` (not “General”). Channel admins – who manages the space, who created the channel and people promoted with `chat.channel.admins` – also change `private` (public → private: who has opened the channel and not left it becomes a member; “General” stays public), the rules `postRule` (`all`, `editors`: editors of the space and channel admins, `admins`: an announcement channel), `mentionRule` (`all`, `admins`: who may use `<!channel>`), `callRule` (`all`, `editors`, `none`: who starts calls – joining a running one stays open), `threadsOnly` (replies only in threads, never also to the channel; then everyone who may write there replies, while `postRule` limits new messages), `slowMode` (5 to 21600 seconds between two messages of one person, channel admins exempt; null: off) `retentionDays` (shorter than or as long as the workspace's retention; null: as the workspace) and `voice` (a voice room: the channel's call is always open – no announcement message, `chat.send` with `call` answers 409 – and the channel's `voicePeople` lists who is in it). Topic, description and icon are not possible in end-to-end encrypted spaces.",
     input: z.object({
       action: z.literal("chat.channel.update"),
       channelId: uuid,
@@ -2296,6 +2296,7 @@ export const commandActions: ActionDoc[] = [
       threadsOnly: z.boolean().optional(),
       slowMode: z.number().int().min(5).max(21600).nullable().optional(),
       retentionDays: z.number().int().min(1).max(36500).nullable().optional(),
+      voice: z.boolean().optional(),
     }),
     result: okResult,
   },
@@ -3564,6 +3565,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/admin/push/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/messengers/handler.ts": "Administration only; tokens never administer",
   "app/api/admin/reports/handler.ts": "Administration only; tokens never administer",
+  "app/api/clips/[...path]/handler.ts": "Video clips of the browser app (registering a recorded upload, its transcript for the player); signed-in browser sessions only, never API tokens",
   "app/api/report/handler.ts": "\"Report content\" form of public pages, for visitors without an account; internal to the report page",
   "app/api/messengers/handler.ts": "Chat-app connections with their credentials: the browser's settings only, never API tokens",
   "app/api/scim/v2/[...path]/handler.ts": "SCIM 2.0 (RFC 7643/7644) is its own standard with its own bearer tokens; discovery at /api/scim/v2/ServiceProviderConfig",

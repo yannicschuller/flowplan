@@ -211,6 +211,14 @@
       "issues": [
         983
       ]
+    },
+    {
+      "de": "Sprachräume: Ein Kanal kann ein Sprachraum sein – sein Anruf ist immer offen, ein Klick in der Seitenleiste und du bist drin, ohne Klingeln und ohne Ankündigung. Wer drin ist, steht unter dem Kanal; der Chat des Kanals bleibt.",
+      "en": "Voice rooms: a channel can be a voice room – its call is always open, one click in the sidebar and you are in, without ringing or an announcement. Who is in it shows under the channel; the channel keeps its chat."
+    },
+    {
+      "de": "Video-Clips: Nimm im Chat oder mit „/Clip“ auf einer Seite Kamera, Bildschirm oder beides auf (bis 5 Minuten), mit Vorschau. Abspielen mit 1×–2×; mit lokalem Whisper bekommt der Clip ein durchsuchbares Transkript.",
+      "en": "Video clips: record your camera, screen or both (up to 5 minutes) in the chat or with “/Clip” on a page, with a preview. Play at 1×–2×; with a local Whisper the clip gets a searchable transcript."
     }
   ]
 }

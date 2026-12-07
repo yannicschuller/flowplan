@@ -76,7 +76,7 @@ test("schema 185: a channel's settings, channel admins, snooze and leaving", asy
 
 test("the rules, pure: posting, replies, @channel, calls, slow mode, retention, snooze", () => {
   const open = rules.channelRules({});
-  assert.deepEqual(open, { post: "all", mention: "all", call: "all", threadsOnly: false, slowMode: null, retentionDays: null });
+  assert.deepEqual(open, { post: "all", mention: "all", call: "all", threadsOnly: false, slowMode: null, retentionDays: null, voice: false });
   const viewer = { base: true, editor: false, admin: false },
     editor = { base: true, editor: true, admin: false },
     admin = { base: true, editor: false, admin: true },

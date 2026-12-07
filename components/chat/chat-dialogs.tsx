@@ -33,6 +33,8 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
   const [name, setName] = useState("");
   const [topic, setTopic] = useState("");
   const [priv, setPriv] = useState(false);
+  // A voice room (schema 187): its call always open.
+  const [voice, setVoice] = useState(false);
   const [members, setMembers] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const create = async () => {
@@ -47,6 +49,7 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
         spaceId,
         ...(encrypted ? { nameCipher: await encryptChat(spaceId, channelId, NAME_PART, name.trim()) } : { name: name.trim(), topic: topic.trim() || undefined }),
         private: priv,
+        ...(voice ? { voice: true } : {}),
         ...(priv ? { members } : {}),
       });
       await loadChatList(ctx.workspaceId);
@@ -87,6 +90,12 @@ export function NewChannelDialog({ ctx, onClose }: { ctx: ChatContext; onClose: 
         </label>
         <SettingsGroup>
           <SettingsToggle label={t("Privat", "Private")} hint={t("Nur eingeladene Mitglieder sehen den Kanal.", "Only invited members see the channel.")} checked={priv} onChange={setPriv} />
+          <SettingsToggle
+            label={t("Sprachraum", "Voice room")}
+            hint={t("Der Anruf ist immer offen: Ein Klick, und du bist drin – ohne Klingeln. Der Chat bleibt.", "The call is always open: one click and you're in – no ringing. The chat stays.")}
+            checked={voice}
+            onChange={setVoice}
+          />
         </SettingsGroup>
         {priv && (
           <PeoplePicker

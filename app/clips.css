@@ -1,0 +1,136 @@
+/* Video clips (lib/clips.ts): the recorder (components/clip-recorder.tsx)
+   and the player in the chat and on pages (components/clip-player.tsx).
+   Loaded with them. Light and dark through the app's tokens. */
+
+/* ---- Recorder ---- */
+.clip-recorder {
+  display: grid;
+  gap: 12px;
+  padding: 4px 0;
+}
+.clip-sources {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.clip-source {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--secondary);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.clip-source:hover {
+  background: var(--hover);
+}
+.clip-source.selected {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+}
+.clip-source:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.clip-both-icon {
+  display: inline-flex;
+  align-items: flex-end;
+}
+.clip-both-icon > svg:last-child {
+  margin-left: -6px;
+}
+.clip-preview {
+  display: block;
+  width: 100%;
+  max-height: 50vh;
+  border-radius: 8px;
+  background: #000;
+}
+.clip-preview.live {
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+.clip-time {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.clip-time .voice-live {
+  width: 12px;
+  height: 12px;
+}
+.clip-recorder .modal-actions {
+  margin-top: 0;
+}
+
+/* ---- Player ---- */
+.clip-player {
+  display: grid;
+  gap: 6px;
+  max-width: 640px;
+}
+.clip-block {
+  margin: 16px 0;
+}
+.clip-video {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+  border-radius: 8px;
+  background: #000;
+}
+.clip-speeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.clip-speed {
+  min-width: 44px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.clip-speed:hover {
+  background: var(--hover);
+}
+.clip-speed.selected {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+  font-weight: 600;
+}
+.clip-transcript {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.clip-transcript summary {
+  cursor: pointer;
+  color: var(--secondary);
+}
+.clip-transcript p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  color: var(--text);
+}
+.chat-file-clip {
+  flex-basis: 100%;
+}
+.chat-file-clip .clip-player {
+  max-width: min(480px, 100%);
+}

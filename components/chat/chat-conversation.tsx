@@ -27,7 +27,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { NotifyLevel } from "@/lib/chat";
 import type { PersonPresence } from "@/lib/chat-presence";
 import type { MediaPick } from "../media-picker";
-import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useConversationCall } from "./chat-call";
+import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useConversationCall, VoiceRoomBar } from "./chat-call";
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 import { uploadToChat } from "./chat-upload";
 
@@ -466,7 +466,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               <span>{conv.pinned.length}</span>
             </button>
           )}
-          {channel && !channel.archived && (channel.mayCall || call.mine) && (
+          {channel && !channel.archived && !channel.rules.voice && (channel.mayCall || call.mine) && (
             <CallStartButton
               call={call}
               open={channel.kind === "channel" ? announce : undefined}
@@ -508,7 +508,9 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
           )}
           {announce && channel?.kind === "channel" && <CallAnnounce ctx={ctx} id={announceId} channelId={channelId} people={mentionable} onClose={closeAnnounce} />}
         </header>
-        {channel && <CallBanner ctx={ctx} kind={channel.kind} channelId={channelId} call={call} />}
+        {channel && !channel.rules.voice && <CallBanner ctx={ctx} kind={channel.kind} channelId={channelId} call={call} />}
+        {/* A voice room (schema 187): its call always open, one click in. */}
+        {channel && channel.rules.voice && !channel.archived && <VoiceRoomBar ctx={ctx} channelId={channelId} mayStart={channel.mayCall} call={call} />}
         {showPins && pinnedMessages.length > 0 && (
           <div className="chat-pins" aria-label={t("Angeheftete Nachrichten", "Pinned messages")}>
             {pinnedMessages.map((m) => (
@@ -610,6 +612,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             workspaceId={ctx.workspaceId}
             attach={!encrypted}
             upload={!encrypted ? (file) => (ctx.upload ? ctx.upload(channelId, file) : uploadToChat(channelId, file, t("Die Datei konnte nicht hochgeladen werden.", "The file could not be uploaded."))) : undefined}
+            clips={!encrypted}
             presence={presence}
             disabled={!channel || (encrypted && !keyOpen)}
             onSend={(text, files) => send(text, files)}

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 186;
+export const SCHEMA_VERSION = 187;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1863,6 +1863,9 @@ function migrate(d: DatabaseSync) {
   // Schema 186 – folded records in a database's feed view (#981,
   // lib/feed-folds.ts): page_view_prefs.feed_folds.
   migrateFeedFolds(d);
+  // Schema 187 – voice rooms and video clips (calls package,
+  // lib/chat-rules.ts, lib/clips.ts): chat_channels.voice and video_clips.
+  migrateVoiceRoomsAndClips(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -3417,6 +3420,24 @@ export function migratePageOpenPref(d: DatabaseSync) {
 export function migrateFeedFolds(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "feed_folds"))
     d.exec("ALTER TABLE page_view_prefs ADD COLUMN feed_folds TEXT");
+}
+// Schema 187 – voice rooms and video clips (calls package).
+// chat_channels.voice – 1: a "Sprachraum" (lib/chat-rules.ts): its call is
+//   always open, one click joins, no announcement and no ringing; the
+//   text chat stays.
+// video_clips – a recorded clip (lib/clips.ts): the file it is (a page's
+//   or a conversation's, with that file's rights and quota), its length
+//   in seconds, what was recorded (camera, screen, both) and its
+//   transcript's state: 'pending' (waiting for the local Whisper),
+//   'done' (the text in file_texts, status 'transcript'), 'none' (no
+//   transcript: no local service, an encrypted space, the AI off),
+//   'failed'.
+// An older version would not know the table, hence the number.
+export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(chat_channels)").all() as { name: string }[]).some((c) => c.name === "voice"))
+    d.exec("ALTER TABLE chat_channels ADD COLUMN voice INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS video_clips(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,seconds INTEGER NOT NULL,source TEXT NOT NULL,transcript TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,tried_at INTEGER);
+    CREATE INDEX IF NOT EXISTS video_clips_pending ON video_clips(transcript) WHERE transcript='pending';`);
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))

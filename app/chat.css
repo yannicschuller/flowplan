@@ -1110,3 +1110,57 @@
 .cs-buttons a.button {
   color: var(--text);
 }
+
+/* ---- Voice rooms (schema 187, components/chat/chat-nav.tsx) ----
+   The row with "Beitreten" beside it, and who is in the room below it. */
+.chat-voice-row {
+  display: flex;
+  align-items: center;
+}
+.chat-voice-row > .chat-nav-row {
+  flex: 1;
+  min-width: 0;
+}
+.chat-voice-join {
+  flex: none;
+  margin-right: 8px;
+  color: var(--muted);
+  opacity: 0;
+}
+.chat-voice-row:hover .chat-voice-join,
+.chat-voice-row:focus-within .chat-voice-join,
+.chat-voice-room.busy .chat-voice-join,
+.chat-voice-room.mine .chat-voice-join {
+  opacity: 1;
+}
+.chat-voice-room.mine .chat-voice-join,
+.chat-voice-room.busy .chat-nav-icon {
+  color: var(--chip-green-fg);
+}
+@media (hover: none) {
+  .chat-voice-join {
+    opacity: 1;
+  }
+}
+.chat-voice-people {
+  list-style: none;
+  margin: 0 12px 4px 0;
+  padding: 0 0 0 40px;
+}
+.chat-voice-people li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.chat-voice-people li > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.chat-voice-bar {
+  background: var(--hover);
+}

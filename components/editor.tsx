@@ -47,6 +47,8 @@ import { syncedBlockNode, type SyncedContext } from "./synced-block";
 import { meetingNode, MeetingCiteView, MeetingTranscriptView, type MeetingContext } from "./meeting-block";
 import { MeetingAgenda, MeetingSegmentNode, MeetingSummary } from "@/lib/meeting-schema";
 import { VoiceRecorder } from "./voice-recorder";
+// A video clip (lib/clips.ts): the recorder loads when "/Clip" opens it.
+const ClipRecorder = dynamic(() => import("./clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
 import { TextMenu } from "./text-menu";
 import { TableControls } from "./table-controls";
 import { ImageTools } from "./image-tools";
@@ -251,6 +253,7 @@ import {
   TextOutdent,
   Columns as ColumnsIcon,
   Kanban,
+  VideoCamera,
 } from "@phosphor-icons/react";
 import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
@@ -583,6 +586,7 @@ export default function DocumentEditor({
   const [boardPicker, setBoardPicker] = useState(false),
     [boardSearch, setBoardSearch] = useState("");
   const [voice, setVoice] = useState(false);
+  const [clipping, setClipping] = useState(false);
   const [citeOpen, setCiteOpen] = useState(false);
   // "Autoren anzeigen": who wrote what, as colours (lib/authorship.ts).
   const [authorsOn, setAuthorsOn] = useState(false),
@@ -2008,7 +2012,7 @@ export default function DocumentEditor({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, !!draft]);
-  uploadFile.current = (file: File, caption?: { text: string; href: string }) => upload(file, caption);
+  uploadFile.current = (file: File, caption?: { text: string; href: string }) => upload(file, caption).then(() => {});
   uploadDropped.current = (dropped: Dropped) =>
     void resolveDropped(dropped).then(({ files, errors }) => {
       for (const error of errors) onError(error.message);
@@ -2087,7 +2091,9 @@ export default function DocumentEditor({
       untrack();
     };
   }, [editor, editable, pageId, rowId]);
-  async function upload(original: File, caption?: { text: string; href: string }) {
+  // `as`: "clip" – a recorded video clip becomes a clip block (lib/clips.ts).
+  // Answers the stored file's address (undefined: not uploaded).
+  async function upload(original: File, caption?: { text: string; href: string }, as?: "clip"): Promise<string | undefined> {
     // A file that cannot be read (#799): its own message, not "No connection".
     try {
       await ensureReadable(original);
@@ -2100,8 +2106,10 @@ export default function DocumentEditor({
       boardFileName(original.name) ||
       (/\.(xml|svg)$/i.test(original.name) &&
         /mxfile|mxGraphModel/.test(await original.slice(0, 1_000_000).text()))
-    )
-      return importDrawing(original);
+    ) {
+      await importDrawing(original);
+      return;
+    }
     // Offline (or in a page made offline that is not on the server yet,
     // #370): the file waits on this device – up to 25 MB, 200 MB in all –
     // and is uploaded once the connection is back; the document refers to
@@ -2187,6 +2195,7 @@ export default function DocumentEditor({
           : { type: "image", attrs: { src: data.url, alt: original.name } };
       // Any other file: the block for its kind (lib/file-blocks.ts, shared
       // with pages made from a file, #569).
+      else if (as === "clip") content = { type: "media", attrs: { src: data.url, kind: "clip", title: file.name } };
       else content = fileBlock({ url: data.url, name: file.name, type: file.type }) as JSONContent;
       if (!editor || editor.isDestroyed) return;
       const at = slot ? placeholderPosition(editor.state, slot.id) : null;
@@ -2196,6 +2205,7 @@ export default function DocumentEditor({
       if (at === null || editor.state.selection.from === at) editor.chain().focus().insertContent(content).command(({ tr }) => drop(tr)).run();
       else editor.chain().insertContentAt(at, content, { updateSelection: false }).command(({ tr }) => drop(tr)).run();
       if (slot) announce(t(`„${original.name}“ hochgeladen`, `“${original.name}” uploaded`));
+      return data.url;
     } catch (e) {
       if (isCancelled(e)) return;
       onError((e as Error).message);
@@ -2769,6 +2779,16 @@ export default function DocumentEditor({
             ],
           })
           .run(),
+    },
+    // A video clip (lib/clips.ts): camera, screen or both, up to five minutes.
+    {
+      id: "clip",
+      group: "media",
+      name: t("Clip", "Clip"),
+      keywords: ["clip", "video", "aufnahme", "kamera", "bildschirm", "screen", "camera", "loom", "record"],
+      description: t("Kamera oder Bildschirm aufnehmen, bis fünf Minuten", "Record camera or screen, up to five minutes"),
+      icon: VideoCamera,
+      run: () => setClipping(true),
     },
     {
       id: "voice",
@@ -4311,6 +4331,19 @@ export default function DocumentEditor({
           rowId={rowId}
           request={aiRequest}
           onClose={() => setAiRequest(null)}
+        />
+      )}
+      {clipping && (
+        <ClipRecorder
+          open
+          useLabel={t("Einfügen", "Insert")}
+          onClose={() => setClipping(false)}
+          onUse={async (clip) => {
+            setClipping(false);
+            const url = await upload(clip.file, undefined, "clip");
+            const fileId = url && /^\/api\/files\/([0-9a-f-]{36})$/.exec(url)?.[1];
+            if (fileId) void import("./clip-client").then(({ registerClip }) => registerClip(fileId, clip.seconds, clip.source));
+          }}
         />
       )}
       <VoiceRecorder
