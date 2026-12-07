@@ -22,7 +22,9 @@ export type LiveKitOptions = {
   onServerVersion?: (version: string) => void;
 };
 
-const SLOTS = { audio: Track.Source.Microphone, camera: Track.Source.Camera, screen: Track.Source.ScreenShare } as const;
+// The screen's sound is a publication of its own (ScreenShareAudio, which
+// the token allows a speaker, lib/calls/livekit.ts).
+const SLOTS = { audio: Track.Source.Microphone, camera: Track.Source.Camera, screen: Track.Source.ScreenShare, screenAudio: Track.Source.ScreenShareAudio } as const;
 type Slot = keyof typeof SLOTS;
 
 export async function livekitTransport(options: LiveKitOptions): Promise<CallTransport> {
@@ -34,7 +36,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
   let speaker = false;
   let closed = false;
   let local: LocalTracks = { audio: null, camera: null, screen: null };
-  const published: Record<Slot, MediaStreamTrack | null> = { audio: null, camera: null, screen: null };
+  const published: Record<Slot, MediaStreamTrack | null> = { audio: null, camera: null, screen: null, screenAudio: null };
   // Who is shown (null: nothing said yet – the first few cameras are taken).
   let visible: Set<string> | null = null;
   let large: string | null = null;
@@ -89,7 +91,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
   async function sync() {
     if (closed || room.state !== "connected") return;
     for (const slot of Object.keys(SLOTS) as Slot[]) {
-      const want = speaker ? local[slot] : null;
+      const want = speaker ? (local[slot] ?? null) : null;
       const have = published[slot];
       if (want === have) continue;
       if (have) {
@@ -98,7 +100,8 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       }
       if (want) {
         try {
-          await room.localParticipant.publishTrack(want, { source: SLOTS[slot], simulcast: slot === "camera" });
+          // A screen's sound is music or a video's: no pauses cut out (DTX).
+          await room.localParticipant.publishTrack(want, { source: SLOTS[slot], simulcast: slot === "camera", ...(slot === "screenAudio" ? { dtx: false } : {}) });
           published[slot] = want;
         } catch (error) {
           // Not (yet) allowed: the server's permission follows the call's state.
@@ -137,6 +140,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
           audio: streamOf(track(Track.Source.Microphone)),
           camera: streamOf(track(Track.Source.Camera)),
           screen: streamOf(track(Track.Source.ScreenShare)),
+          screenAudio: streamOf(track(Track.Source.ScreenShareAudio)),
           state,
         };
       });

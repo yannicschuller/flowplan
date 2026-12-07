@@ -35,13 +35,14 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { REACTIONS } from "@/lib/calls/signal";
-import { CALL_AUDIO_ONLY_FROM, CALL_REDUCED_FROM, videoAllowed } from "@/lib/calls/limits";
+import { CALL_AUDIO_ONLY_FROM, CALL_MAX_SCREENS, CALL_REDUCED_FROM, videoAllowed } from "@/lib/calls/limits";
 import type { Participant } from "@/lib/calls/store";
 import { useT } from "../i18n";
 import { Avatar } from "../ui";
 import { SidePanel } from "../side-panel";
 import { activeCall, closeCall, reclaimCall, serverActiveCall, showCall, subscribeActiveCall } from "./call-store";
-import { devicePeers, type CallSession, type Notice, type PointerShown, type SessionView } from "./call-session";
+import { devicePeers, screenShares, screensShared, type CallSession, type Notice, type PointerShown, type SessionView } from "./call-session";
+import { CallMediaSettings } from "./call-media-settings";
 import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
 import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionList, RecordingNotice } from "./call-extras";
 import type { RemoteMedia } from "./transport";
@@ -76,12 +77,15 @@ export function CallScreen({ self }: { self: Self }) {
   );
 }
 
-// One <audio> per device of someone who may speak; listeners and those
-// whose speaking was taken back are not played, whatever arrives. An added
-// device plays nothing until its sound is switched on (no echo when it is
-// in the same room as the main one).
+// One <audio> per device of someone who may speak, and one per shared
+// screen that sends its sound; listeners and those whose speaking was taken
+// back are not played, whatever arrives. An added device plays nothing
+// until its sound is switched on (no echo when it is in the same room as
+// the main one).
 function RemoteAudio({ view }: { view: SessionView }) {
-  const speakers = new Set(devicePeers(view.call?.people ?? [], view.peer).filter((d) => d.person.speaker && d.media.mic).map((d) => d.id));
+  const peers = devicePeers(view.call?.people ?? [], view.peer).filter((d) => d.person.speaker);
+  const speakers = new Set(peers.filter((d) => d.media.mic).map((d) => d.id));
+  const sharing = new Set(peers.filter((d) => d.media.screen && d.media.screenAudio).map((d) => d.id));
   if (!view.sound) return null;
   return (
     <div className="call-audio" aria-hidden>
@@ -89,6 +93,11 @@ function RemoteAudio({ view }: { view: SessionView }) {
         .filter((r) => r.audio && speakers.has(r.userId))
         .map((r) => (
           <Audio key={r.userId} stream={r.audio!} sink={view.choice.audiooutput} />
+        ))}
+      {view.remote
+        .filter((r) => r.screenAudio && sharing.has(r.userId))
+        .map((r) => (
+          <Audio key={`${r.userId}-screen`} stream={r.screenAudio!} sink={view.choice.audiooutput} />
         ))}
     </div>
   );
@@ -290,7 +299,7 @@ function CallNotice({ notice }: { notice: Notice | null }) {
   const t = useT();
   const [closed, setClosed] = useState(0);
   const [, setTick] = useState(0);
-  const sticky = !!notice?.text.startsWith("media:");
+  const sticky = !!notice?.text.startsWith("media:") || notice?.text === "effect:unavailable";
   useEffect(() => {
     if (!notice || sticky) return;
     const left = notice.at + 8000 - Date.now();
@@ -343,24 +352,30 @@ function Hints({ view, self }: { view: SessionView; self: Self }) {
   );
 }
 
-// A shared screen, large, with the pointers of everyone on it.
+// The shared screens (several at once, components/calls/call-session.ts
+// screenShares), each large with the pointers of everyone on it.
 function Stage({ view, session }: { view: SessionView; session: CallSession }) {
   const t = useT();
-  // Whichever device shares: a person's main one or one they added.
-  const mine = view.screen ? { id: view.peer, name: view.self.name } : null;
-  const other = devicePeers(view.call?.people ?? [], view.peer).find((d) => d.media.screen);
-  const sharer = mine ?? (other ? { id: other.id, name: other.person.name } : null);
-  if (!sharer || !videoAllowed(view.mode)) return null;
-  const stream = mine ? view.screenPreview : (view.remote.find((r) => r.userId === sharer.id)?.screen ?? null);
-  if (!stream) return null;
+  const shares = screenShares(view);
+  if (!shares.length || !videoAllowed(view.mode)) return null;
   const pointers = view.pointers.filter((p) => p.at > Date.now() - 3000);
   return (
-    <figure className="call-stage">
-      <ScreenWithPointers stream={stream} sharer={sharer.id} pointers={pointers} canMark={view.speaker} onPoint={session.point} label={t(`Bildschirm von ${sharer.name}`, `${sharer.name}'s screen`)} />
-      <figcaption>
-        {mine ? t("Du teilst deinen Bildschirm. Die anderen können darauf zeigen.", "You are sharing your screen. The others can point at it.") : t(`${sharer.name} teilt den Bildschirm – zeige darauf mit der Maus.`, `${sharer.name} is sharing their screen – point at it with the mouse.`)}
-      </figcaption>
-    </figure>
+    <>
+      {shares.map((share) => (
+        <figure key={share.peer} className="call-stage" data-screen={share.peer}>
+          <ScreenWithPointers stream={share.stream} sharer={share.peer} pointers={pointers.filter((p) => !p.screen || p.screen === share.peer)} canMark={view.speaker} onPoint={session.point} label={t(`Bildschirm von ${share.name}`, `${share.name}'s screen`)} />
+          <figcaption>
+            {share.mine
+              ? share.audio
+                ? t("Du teilst deinen Bildschirm mit Ton. Die anderen können darauf zeigen.", "You are sharing your screen with sound. The others can point at it.")
+                : t("Du teilst deinen Bildschirm. Die anderen können darauf zeigen.", "You are sharing your screen. The others can point at it.")
+              : share.audio
+                ? t(`${share.name} teilt den Bildschirm mit Ton – zeige darauf mit der Maus.`, `${share.name} is sharing their screen with sound – point at it with the mouse.`)
+                : t(`${share.name} teilt den Bildschirm – zeige darauf mit der Maus.`, `${share.name} is sharing their screen – point at it with the mouse.`)}
+          </figcaption>
+        </figure>
+      ))}
+    </>
   );
 }
 function ScreenWithPointers({
@@ -589,8 +604,8 @@ function Controls({
   const t = useT();
   const video = videoAllowed(view.mode);
   const supported = mediaSupported();
-  // Someone else – or another device of this person – shares already.
-  const sharedByOther = devicePeers(view.call?.people ?? [], view.peer).some((d) => d.media.screen);
+  // Enough screens are shared already (by others or another device of this person).
+  const screensFull = !view.screen && screensShared(view) >= CALL_MAX_SCREENS;
   return (
     <div className="call-controls" role="toolbar" aria-label={t("Anruf steuern", "Call controls")}>
       {view.speaker && supported && (
@@ -602,11 +617,19 @@ function Controls({
             {view.cam ? <VideoCamera size={20} /> : <VideoCameraSlash size={20} />}
           </button>
           {screenSupported() && (
-            <button type="button" className={`call-control${view.screen ? " on" : ""}`} aria-pressed={view.screen} disabled={!video || (!view.screen && sharedByOther)} title={sharedByOther ? t("Es teilt gerade schon jemand den Bildschirm.", "Someone is already sharing their screen.") : view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} aria-label={view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} onClick={() => void session.toggleScreen()}>
+            <button type="button" className={`call-control${view.screen ? " on" : ""}`} aria-pressed={view.screen} disabled={!video || screensFull} title={screensFull ? t("Es teilen schon drei ihren Bildschirm – mehr gehen nicht gleichzeitig.", "Three people are already sharing their screen – no more at the same time.") : view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} aria-label={view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} onClick={() => void session.toggleScreen()}>
               <MonitorArrowUp size={20} />
             </button>
           )}
-          <button type="button" className={`call-control${view.blur ? " on" : ""}`} aria-pressed={view.blur} disabled={!video} title={t("Hintergrund weichzeichnen", "Blur background")} aria-label={t("Hintergrund weichzeichnen", "Blur background")} onClick={() => void session.toggleBlur()}>
+          <button
+            type="button"
+            className={`call-control${view.blur ? " on" : ""}`}
+            aria-pressed={view.blur}
+            disabled={!video}
+            title={(view.blur ? view.effect : view.lastEffect).kind === "image" ? t("Virtueller Hintergrund", "Virtual background") : t("Hintergrund weichzeichnen", "Blur background")}
+            aria-label={(view.blur ? view.effect : view.lastEffect).kind === "image" ? t("Virtueller Hintergrund", "Virtual background") : t("Hintergrund weichzeichnen", "Blur background")}
+            onClick={() => void session.toggleBlur()}
+          >
             <Aperture size={20} />
           </button>
         </>
@@ -696,6 +719,7 @@ function Settings({ view, session }: { view: SessionView; session: CallSession }
       {choose("videoinput", t("Kamera", "Camera"), of("videoinput"))}
       {outputSelectable() && choose("audiooutput", t("Lautsprecher", "Speaker"), of("audiooutput"))}
       {!view.devices.length && <p className="call-hint">{t("Die Geräte zeigen sich, sobald du Mikrofon oder Kamera einmal erlaubt hast.", "The devices show once you have allowed the microphone or camera.")}</p>}
+      {view.speaker && mediaSupported() && <CallMediaSettings view={view} session={session} />}
       {view.googleStun && <p className="call-hint subtle">{t("Verbindungsaufbau über Googles STUN-Server – dabei sieht Google deine IP-Adresse.", "Connections are set up through Google's STUN server – Google sees your IP address.")}</p>}
       <p className="call-hint subtle">
         {view.context.kind === "page"

@@ -1,0 +1,263 @@
+import { test, expect, type Browser, type Page } from "@playwright/test";
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { join } from "node:path";
+import { switchOn } from "./workspace-modules";
+
+// The media of a call beyond microphone and camera (components/calls/
+// effects.ts, segmenter.ts, noise.ts, media.ts): the camera's background
+// blurred or replaced – the person segmentation loaded from Flowplan itself
+// only when switched on, the oval when it cannot load, the blur without the
+// canvas's filter (Safari on iPhone) –, the enhanced noise suppression
+// (RNNoise in an AudioWorklet) on and off, and screens shared with their
+// sound, two at once. Chromium's fake camera and microphone; the screen is a
+// stand-in (getDisplayMedia answers with a drawn picture and a tone) that
+// notes what was asked for.
+test.use({
+  launchOptions: {
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
+  },
+  permissions: ["microphone", "camera"],
+});
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+let restore: (() => Promise<void>) | null = null;
+test.afterEach(async () => {
+  await restore?.();
+  restore = null;
+});
+
+// getDisplayMedia's stand-in: a drawn picture, and a tone when sound is asked for.
+function fakeScreen() {
+  // Pages without media devices (about:blank before the app) are left alone.
+  if (!navigator.mediaDevices) return;
+  const w = window as unknown as { __display: unknown[] };
+  w.__display = [];
+  navigator.mediaDevices.getDisplayMedia = async (options?: DisplayMediaStreamOptions) => {
+    w.__display.push(JSON.parse(JSON.stringify(options ?? {})));
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 360;
+    const ctx = canvas.getContext("2d")!;
+    let n = 0;
+    setInterval(() => {
+      ctx.fillStyle = `hsl(${(n += 10) % 360} 60% 50%)`;
+      ctx.fillRect(0, 0, 640, 360);
+    }, 100);
+    const stream = canvas.captureStream(10);
+    if (options?.audio) {
+      const audio = new AudioContext();
+      const tone = audio.createOscillator();
+      const out = audio.createMediaStreamDestination();
+      tone.connect(out);
+      tone.start();
+      stream.addTrack(out.stream.getAudioTracks()[0]);
+    }
+    return stream;
+  };
+}
+
+async function open(p: Page, pageId: string) {
+  await p.goto("about:blank");
+  await p.goto(`${origin}/#page=${pageId}`);
+  await expect(p.locator(".page-top-actions")).toBeVisible({ timeout: 30_000 });
+}
+
+async function setup(page: Page) {
+  const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
+  if (!dataDir.startsWith("/tmp/")) throw new Error("The call spec writes a second account into the server's database: it needs a throwaway data directory under /tmp.");
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
+  const r = await page.request.post("/api/command", { data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Anruf ${randomUUID().slice(0, 8)}`, kind: "whiteboard" }, headers: { origin } });
+  expect(r.ok(), await r.text()).toBe(true);
+  return { board: (await r.json()) as { id: string }, workspaceId: boot.workspace.id as string, dataDir };
+}
+
+// A colleague with a session of her own.
+async function colleague(browser: Browser, page: Page, workspaceId: string, dataDir: string) {
+  const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, "Anruf Kollegin", `${uid}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO members VALUES(?,?,?)").run(workspaceId, uid, "editor");
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
+  db.close();
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    permissions: ["microphone", "camera"],
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+  });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
+  await context.addInitScript(fakeScreen);
+  return context;
+}
+
+// What the own tile shows: the camera as it comes, or drawn (an effect).
+const ownTrack = (p: Page) =>
+  p.locator(".call-tile.me video").evaluate((el) => {
+    const track = ((el as HTMLVideoElement).srcObject as MediaStream | null)?.getVideoTracks()[0];
+    return { drawn: !!track && typeof CanvasCaptureMediaStreamTrack !== "undefined" && track instanceof CanvasCaptureMediaStreamTrack, live: track?.readyState === "live", width: (el as HTMLVideoElement).videoWidth };
+  });
+// The colour of the own picture near its top left corner.
+const corner = (p: Page) =>
+  p.locator(".call-tile.me video").evaluate((el) => {
+    const video = el as HTMLVideoElement;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(video, 0, 0);
+    return Array.from(ctx.getImageData(8, 8, 1, 1).data.slice(0, 3));
+  });
+
+async function startCall(page: Page, boardId: string) {
+  await open(page, boardId);
+  await page.getByRole("button", { name: "Anruf starten" }).click();
+  const panel = page.locator(".side-panel-call");
+  await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+  return panel;
+}
+
+test("background blur, a picture behind the person, the fallbacks and the enhanced noise suppression switch on and off", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same call screen on phones.");
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { board } = await setup(page);
+  // Nothing of the model before an effect is switched on.
+  const loaded: string[] = [];
+  page.on("response", (r) => {
+    const path = new URL(r.url()).pathname;
+    if (path.startsWith("/calls-media/") || path.startsWith("/call-effects/")) loaded.push(`${r.status()} ${path}`);
+  });
+  const panel = await startCall(page, board.id);
+  await panel.getByRole("button", { name: "Kamera an" }).click();
+  await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
+  expect(loaded).toEqual([]);
+
+  // Blur: drawn at once (the oval), then the person segmentation from Flowplan itself.
+  await panel.getByRole("button", { name: "Geräte" }).click();
+  const background = panel.locator("[data-effect-pipeline]");
+  await panel.getByRole("button", { name: "Leicht weichzeichnen" }).click();
+  await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
+  await expect(background).toHaveAttribute("data-effect-pipeline", "segment", { timeout: 60_000 });
+  expect(loaded).toEqual(expect.arrayContaining(["200 /calls-media/vision_wasm_internal.js", "200 /calls-media/vision_wasm_internal.wasm", "200 /call-effects/selfie-segmenter-landscape.tflite"]));
+  await expect(panel.getByRole("button", { name: "Hintergrund weichzeichnen" })).toHaveAttribute("aria-pressed", "true");
+
+  // A picture: the forest behind the (fake camera's) picture – its pale sky in the corner.
+  await panel.getByRole("button", { name: "Wald" }).click();
+  await expect(panel.getByRole("button", { name: "Virtueller Hintergrund" })).toHaveAttribute("aria-pressed", "true");
+  await expect
+    .poll(async () => {
+      const [r, g, b] = await corner(page);
+      return Math.abs(r - 0xdf) + Math.abs(g - 0xee) + Math.abs(b - 0xe0) < 60;
+    }, { timeout: 20_000 })
+    .toBe(true);
+
+  // Off: the camera as it comes again; on: the last effect.
+  await panel.getByRole("button", { name: "Virtueller Hintergrund" }).click();
+  await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
+  await expect(background).toHaveAttribute("data-effect-pipeline", "none");
+  await panel.getByRole("button", { name: "Virtueller Hintergrund" }).click();
+  await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
+  await panel.getByRole("button", { name: "Aus", exact: true }).click();
+  await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
+
+  // The enhanced noise suppression: RNNoise from Flowplan itself, on and off.
+  await panel.getByRole("button", { name: "Mikrofon an" }).click();
+  const sound = panel.locator("[data-noise]");
+  await expect(sound).toHaveAttribute("data-noise", "off");
+  await panel.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).check();
+  await expect(sound).toHaveAttribute("data-noise", "on", { timeout: 20_000 });
+  // (The worklet's module is fetched by the audio worklet, which the page's responses do not list.)
+  expect(loaded.some((l) => /^200 \/calls-media\/rnnoise(_simd)?\.wasm$/.test(l))).toBe(true);
+  await expect(panel.getByRole("button", { name: "Stummschalten" })).toBeVisible();
+  // Muted and on again: it comes back with the microphone.
+  await panel.getByRole("button", { name: "Stummschalten" }).click();
+  await expect(sound).toHaveAttribute("data-noise", "off");
+  await panel.getByRole("button", { name: "Mikrofon an" }).click();
+  await expect(sound).toHaveAttribute("data-noise", "on", { timeout: 20_000 });
+  await panel.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).uncheck();
+  await expect(sound).toHaveAttribute("data-noise", "off");
+  await panel.getByRole("button", { name: "Auflegen" }).click();
+  expect(errors).toEqual([]);
+});
+
+test("without the model the oval stands in, with a notice; without the canvas's filter the blur still draws", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same call screen on phones.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Safari on iPhone: no CanvasRenderingContext2D.filter. And the model's runtime unreachable.
+  await page.addInitScript(() => {
+    delete (CanvasRenderingContext2D.prototype as unknown as { filter?: string }).filter;
+  });
+  await page.route("**/calls-media/vision_wasm_internal.*", (route) => route.fulfill({ status: 404, body: "" }));
+  const { board } = await setup(page);
+  const panel = await startCall(page, board.id);
+  await panel.getByRole("button", { name: "Kamera an" }).click();
+  await panel.getByRole("button", { name: "Geräte" }).click();
+  await panel.getByRole("button", { name: "Stark weichzeichnen" }).click();
+  await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
+  await expect(panel.locator("[data-effect-pipeline]")).toHaveAttribute("data-effect-pipeline", "oval");
+  await expect(panel.getByText("Die Personenerkennung ließ sich nicht laden", { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+  // Frames keep coming.
+  await expect.poll(async () => (await ownTrack(page)).width).toBeGreaterThan(0);
+  await panel.getByRole("button", { name: "Auflegen" }).click();
+  expect(errors).toEqual([]);
+});
+
+test("screens are shared with their sound, two at once, and each side hears the other's", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "The same call screen on phones.");
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  await page.addInitScript(fakeScreen);
+  const { board, workspaceId, dataDir } = await setup(page);
+  const context = await colleague(browser, page, workspaceId, dataDir);
+  const other = await context.newPage();
+  for (const p of [page, other]) p.on("pageerror", (e) => errors.push(e.message));
+  try {
+    const panel = await startCall(page, board.id);
+    await open(other, board.id);
+    await other.getByRole("button", { name: "Anruf läuft – beitreten" }).click();
+    const otherPanel = other.locator(".side-panel-call");
+    await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
+    await expect(otherPanel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
+
+    // "Ton teilen" is on by default: the screen is asked for with its sound.
+    await panel.getByRole("button", { name: "Bildschirm teilen" }).click();
+    await expect(panel.locator(".call-stage figcaption")).toHaveText("Du teilst deinen Bildschirm mit Ton. Die anderen können darauf zeigen.");
+    const asked = (await page.evaluate(() => (window as unknown as { __display: { audio?: unknown; systemAudio?: string }[] }).__display)) ?? [];
+    expect(asked.at(-1)?.audio).toBeTruthy();
+    expect(asked.at(-1)?.systemAudio).toBe("include");
+    await expect(otherPanel.locator(".call-stage figcaption")).toContainText("teilt den Bildschirm mit Ton", { timeout: 30_000 });
+    // Her side plays the screen's sound (no microphone is on).
+    await expect
+      .poll(() => other.locator(".call-audio audio").evaluateAll((els) => els.map((el) => ((el as HTMLAudioElement).srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
+      .toEqual(["live"]);
+
+    // She shares too, without sound: two screens at once, on both sides.
+    await otherPanel.getByRole("button", { name: "Geräte" }).click();
+    await otherPanel.getByRole("checkbox", { name: "Ton teilen" }).uncheck();
+    await otherPanel.getByRole("button", { name: "Bildschirm teilen" }).click();
+    const herAsk = (await other.evaluate(() => (window as unknown as { __display: { audio?: unknown }[] }).__display)) ?? [];
+    expect(herAsk.at(-1)?.audio).toBeFalsy();
+    await expect(otherPanel.locator(".call-stage")).toHaveCount(2, { timeout: 30_000 });
+    await expect(panel.locator(".call-stage")).toHaveCount(2, { timeout: 30_000 });
+    await expect(panel.locator(".call-stage figcaption").nth(1)).toHaveText("Anruf Kollegin teilt den Bildschirm – zeige darauf mit der Maus.");
+
+    // Stopping one leaves the other.
+    await panel.getByRole("button", { name: "Teilen beenden" }).click();
+    await expect(otherPanel.locator(".call-stage")).toHaveCount(1, { timeout: 30_000 });
+    await expect(other.locator(".call-audio audio")).toHaveCount(0);
+    await otherPanel.getByRole("button", { name: "Auflegen" }).click();
+    await panel.getByRole("button", { name: "Auflegen" }).click();
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

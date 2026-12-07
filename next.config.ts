@@ -178,6 +178,10 @@ const config: NextConfig = {
       "./node_modules/@typst-wasm/fonts/dist/files/LibertinusSerif-*.otf",
       "./node_modules/@typst-wasm/fonts/dist/files/NewCMMath-Regular.otf",
       "./node_modules/@typst-wasm/fonts/dist/files/DejaVuSansMono*.ttf",
+      // Calls' camera effects and stronger noise suppression (app/calls-media).
+      "./node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.{js,wasm}",
+      "./node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise/workletProcessor.js",
+      "./node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise{,_simd}.wasm",
       // The PostgreSQL schema, read from its file (lib/db-driver/pg-schema-file.ts).
       "./lib/db-driver/postgres-schema.json",
       // The curated release notes for "Neu in Flowplan" (#223, lib/release-notes.ts).

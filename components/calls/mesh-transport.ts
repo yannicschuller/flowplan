@@ -15,8 +15,13 @@
 import { CAMERA_QUALITY, SCREEN_QUALITY, type CallMode } from "@/lib/calls/limits";
 import type { CallTransport, LocalTracks, MeshSignal, PeerState, RemoteMedia, TransportPeer } from "./transport";
 
-type Slot = "audio" | "camera" | "screen";
+// A shared screen's sound has a fourth slot (audio, in the screen's
+// stream), added only once someone shares a screen with sound: until then
+// the descriptions stay as they were (older browsers in the call would take
+// a second audio track for the microphone's).
+type Slot = "audio" | "camera" | "screen" | "screenAudio";
 const SLOTS: readonly Slot[] = ["audio", "camera", "screen"];
+const ALL_SLOTS: readonly Slot[] = [...SLOTS, "screenAudio"];
 type Peer = {
   id: string;
   pc: RTCPeerConnection;
@@ -25,7 +30,9 @@ type Peer = {
   ignoreOffer: boolean;
   pendingIce: RTCIceCandidateInit[];
   slots: Partial<Record<Slot, RTCRtpTransceiver>>;
-  audio: MediaStream | null;
+  // Audio and video streams as they arrive, by stream id: the microphone's
+  // is the camera's stream, the screen's sound the screen's.
+  audios: Map<string, MediaStream>;
   videos: Map<string, MediaStream>;
   announced: { camStream?: string; screenStream?: string };
   state: PeerState;
@@ -67,25 +74,28 @@ export function meshTransport(options: MeshOptions): CallTransport {
     for (const listener of [...listeners]) listener();
   };
 
-  function addSlots(peer: Peer) {
-    for (const slot of SLOTS) {
-      const existing = peer.slots[slot];
-      if (existing) {
-        if (existing.direction !== "sendonly") existing.direction = "sendonly";
-        void existing.sender.replaceTrack(local[slot]).catch(() => {});
-        continue;
-      }
-      const transceiver = peer.pc.addTransceiver(slot === "audio" ? "audio" : "video", {
-        direction: "sendonly",
-        streams: [slot === "screen" ? screenStream : camStream],
-      });
-      peer.slots[slot] = transceiver;
-      void transceiver.sender.replaceTrack(local[slot]).catch(() => {});
+  const localTrack = (slot: Slot) => local[slot] ?? null;
+  function addSlot(peer: Peer, slot: Slot) {
+    const existing = peer.slots[slot];
+    if (existing) {
+      if (existing.direction !== "sendonly") existing.direction = "sendonly";
+      void existing.sender.replaceTrack(localTrack(slot)).catch(() => {});
+      return;
     }
+    const transceiver = peer.pc.addTransceiver(slot === "audio" || slot === "screenAudio" ? "audio" : "video", {
+      direction: "sendonly",
+      streams: [slot === "screen" || slot === "screenAudio" ? screenStream : camStream],
+    });
+    peer.slots[slot] = transceiver;
+    void transceiver.sender.replaceTrack(localTrack(slot)).catch(() => {});
+  }
+  function addSlots(peer: Peer) {
+    for (const slot of SLOTS) addSlot(peer, slot);
+    if (peer.slots.screenAudio || local.screenAudio) addSlot(peer, "screenAudio");
     applyQuality(peer);
   }
   function dropSlots(peer: Peer) {
-    for (const slot of SLOTS) {
+    for (const slot of ALL_SLOTS) {
       const t = peer.slots[slot];
       if (!t) continue;
       void t.sender.replaceTrack(null).catch(() => {});
@@ -118,7 +128,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
       ignoreOffer: false,
       pendingIce: [],
       slots: {},
-      audio: null,
+      audios: new Map(),
       videos: new Map(),
       announced: {},
       state: "new",
@@ -155,7 +165,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
     pc.ontrack = ({ track, streams }) => {
       const stream = streams[0] ?? newStream();
       if (!streams[0]) stream.addTrack(track);
-      if (track.kind === "audio") peer.audio = stream;
+      if (track.kind === "audio") peer.audios.set(stream.id, stream);
       else peer.videos.set(stream.id, stream);
       changed();
     };
@@ -234,11 +244,15 @@ export function meshTransport(options: MeshOptions): CallTransport {
       local = tracks;
       if (!speaker) return;
       const swaps: Promise<void>[] = [];
-      for (const peer of peers.values())
-        for (const slot of SLOTS) {
+      for (const peer of peers.values()) {
+        // The first screen with sound: its slot comes (one renegotiation).
+        if (tracks.screenAudio && !peer.slots.screenAudio) addSlot(peer, "screenAudio");
+        for (const slot of ALL_SLOTS) {
           const sender = peer.slots[slot]?.sender;
-          if (sender && sender.track !== tracks[slot]) swaps.push(sender.replaceTrack(tracks[slot]).catch(() => {}));
+          const track = tracks[slot] ?? null;
+          if (sender && sender.track !== track) swaps.push(sender.replaceTrack(track).catch(() => {}));
         }
+      }
       await Promise.all(swaps);
       // The encodings exist once negotiated: the ceiling of the call's size.
       for (const peer of peers.values()) applyQuality(peer);
@@ -258,7 +272,10 @@ export function meshTransport(options: MeshOptions): CallTransport {
         const screen = (peer.announced.screenStream && peer.videos.get(peer.announced.screenStream)) || null;
         const camera =
           (peer.announced.camStream && peer.videos.get(peer.announced.camStream)) || videos.find((v) => v !== screen && v.id !== peer.announced.screenStream) || null;
-        return { userId: peer.id, audio: peer.audio, camera, screen, state: peer.state };
+        const screenAudio = (peer.announced.screenStream && peer.audios.get(peer.announced.screenStream)) || null;
+        const audio =
+          (peer.announced.camStream && peer.audios.get(peer.announced.camStream)) || [...peer.audios.values()].find((a) => a !== screenAudio && a.id !== peer.announced.screenStream) || null;
+        return { userId: peer.id, audio, camera, screen, screenAudio, state: peer.state };
       });
     },
     forget(id) {

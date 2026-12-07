@@ -6,11 +6,13 @@
 // rights and state stay as they are.
 import type { CallMode } from "@/lib/calls/limits";
 
-// What the others send, per person: their audio, camera and screen.
-export type RemoteMedia = { userId: string; audio: MediaStream | null; camera: MediaStream | null; screen: MediaStream | null; state: PeerState };
+// What the others send, per person: their audio, camera and screen, and the
+// screen's sound when they share it.
+export type RemoteMedia = { userId: string; audio: MediaStream | null; camera: MediaStream | null; screen: MediaStream | null; screenAudio: MediaStream | null; state: PeerState };
 export type PeerState = "new" | "connecting" | "connected" | "failed" | "closed";
-// This browser's tracks (null: not sent).
-export type LocalTracks = { audio: MediaStreamTrack | null; camera: MediaStreamTrack | null; screen: MediaStreamTrack | null };
+// This browser's tracks (null: not sent). `screenAudio`: the shared
+// screen's sound (a tab's or the system's), beside the microphone.
+export type LocalTracks = { audio: MediaStreamTrack | null; camera: MediaStreamTrack | null; screen: MediaStreamTrack | null; screenAudio?: MediaStreamTrack | null };
 // Someone in the call as the server says: whether they may send, and the
 // stream ids they announced for camera and screen.
 export type TransportPeer = { id: string; speaker: boolean; camStream?: string; screenStream?: string };

@@ -42,6 +42,11 @@ export function noticeText(t: T, text: string) {
   if (text === "recording:expired") return t("Nicht alle haben rechtzeitig zugestimmt – es wird nicht aufgezeichnet.", "Not everyone agreed in time – nothing is recorded.");
   if (text === "recording:failed") return t("Die Aufzeichnung ließ sich nicht starten.", "The recording could not be started.");
   if (text.startsWith("mute:")) return t(`${text.slice(5)} hat alle stummgeschaltet.`, `${text.slice(5)} muted everyone.`);
+  // The camera's effects and the stronger noise suppression (components/calls/call-session.ts).
+  if (text === "effect:unavailable") return t("In diesem Browser lässt sich der Hintergrund nicht weichzeichnen oder ersetzen – die anderen sehen ihn so, wie er ist.", "The background can't be blurred or replaced in this browser – the others see it as it is.");
+  if (text === "effect:simple") return t("Die Personenerkennung ließ sich nicht laden – der Hintergrund wird einfacher weichgezeichnet.", "Person detection could not be loaded – the background is blurred more simply.");
+  if (text === "effect:picture") return t("Dieses Bild ließ sich nicht verwenden.", "This picture could not be used.");
+  if (text === "noise:failed") return t("Die verstärkte Rauschunterdrückung ließ sich nicht starten – es bleibt die des Browsers.", "The enhanced noise suppression could not be started – the browser's own stays on.");
   return mediaNoticeText(t, text) ?? text;
 }
 
