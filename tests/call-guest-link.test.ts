@@ -193,7 +193,13 @@ test("a meeting's call keeps the meeting's own guest link", async () => {
   const mc = id();
   const { call } = await store.joinCall(mara, { kind: "meeting", id: m.id }, mc);
   await fails(() => links.setCallGuestLink(mara, call.id, { mode: "on" }), 409);
+  // The meetings page's list: who takes part, and that its call runs.
+  const { listMeetings } = await import("../lib/scheduling/meetings");
+  const range = { workspaceId: wid, from: Date.now() - 86_400_000, to: Date.now() + 28 * 86_400_000 };
+  const listed = (await listMeetings(mara, range)).meetings.find((i) => i.id === m.id)!;
+  assert.deepEqual([listed.people, listed.call], [1, true]);
   await store.leaveCall(mara, call.id, mc);
+  assert.equal((await listMeetings(mara, range)).meetings.find((i) => i.id === m.id)!.call, false);
 });
 
 test("schema 184 copies sched_guests without losing guests or their recording answers", async () => {

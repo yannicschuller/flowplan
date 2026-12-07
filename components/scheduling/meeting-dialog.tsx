@@ -46,6 +46,7 @@ export function MeetingDialog({
   meeting,
   initialStart,
   calendar,
+  initialPoll = false,
   onClose,
   onSaved,
 }: {
@@ -53,6 +54,8 @@ export function MeetingDialog({
   meeting?: MeetingDetail | null;
   initialStart?: number;
   calendar?: { pageId: string; viewId: string } | null;
+  // Opens on "find a time" (a poll) instead of a fixed time.
+  initialPoll?: boolean;
   onClose: () => void;
   onSaved: (id: string) => void;
 }) {
@@ -73,7 +76,7 @@ export function MeetingDialog({
   const [spaceId, setSpaceId] = useState(meeting ? (meeting.spaceId ?? "") : (ctx.spaces[0]?.id ?? ""));
   const [remind, setRemind] = useState(meeting?.remindMin ?? 10);
   const [guestLink, setGuestLink] = useState(false);
-  const [pollMode, setPollMode] = useState(false);
+  const [pollMode, setPollMode] = useState(initialPoll && !meeting);
   const [slots, setSlots] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [free, setFree] = useState<FreeBusy | null>(null);

@@ -779,7 +779,9 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
   };
 }
 
-export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: Response | null; organizer: boolean };
+// `people`: who takes part – the organiser and everyone invited who did
+// not decline; `call`: its call runs now (the meetings page offers "Join").
+export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: Response | null; organizer: boolean; people: number; call: boolean };
 // The meetings this person sees (organiser, invited or moderator) in a
 // workspace, one item per occurrence in [from, to) – and the polls.
 export const listInput = z.object({ workspaceId: uuid, from: z.number().int(), to: z.number().int() }).refine((b) => b.to > b.from && b.to - b.from <= 400 * DAY, "Zeitraum zu groß.");
@@ -793,16 +795,21 @@ export async function listMeetings(user: Identity, input: unknown) {
     b.from,
   );
   const items: MeetingListItem[] = [];
+  const { runningCall } = await import("../calls/store");
+  const calls = !(await moduleOffIn("calls", b.workspaceId));
   for (const m of rows) {
     const access = await meetingAccess(user, m);
     if (!access) continue;
     const response = access.organizer ? "accepted" : (access.attendee?.response ?? null);
+    const invited = await one<{ n: number }>("SELECT COUNT(*) n FROM sched_attendees WHERE meeting_id=? AND response<>'declined'", m.id);
+    const people = Number(invited?.n) + (m.organizer_id ? 1 : 0);
     if (m.status === "poll") {
-      items.push({ id: m.id, title: m.title, start: Number(m.starts_at), end: Number(m.starts_at) + m.duration_min * 60_000, timeZone: m.time_zone, status: "poll", series: false, response, organizer: access.organizer });
+      items.push({ id: m.id, title: m.title, start: Number(m.starts_at), end: Number(m.starts_at) + m.duration_min * 60_000, timeZone: m.time_zone, status: "poll", series: false, response, organizer: access.organizer, people, call: false });
       continue;
     }
+    const call = calls && !!(await runningCall({ kind: "meeting", id: m.id }));
     for (const start of occurrenceStarts(timeOf(m), b.from, b.to, 400))
-      items.push({ id: m.id, title: m.title, start, end: start + m.duration_min * 60_000, timeZone: m.time_zone, status: "scheduled", series: !!m.rrule, response, organizer: access.organizer });
+      items.push({ id: m.id, title: m.title, start, end: start + m.duration_min * 60_000, timeZone: m.time_zone, status: "scheduled", series: !!m.rrule, response, organizer: access.organizer, people, call });
   }
   items.sort((x, y) => x.start - y.start);
   return { meetings: items.slice(0, 2000) };
