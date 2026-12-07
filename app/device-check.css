@@ -1,8 +1,9 @@
 /* The device check before joining a call (components/calls/device-check.tsx,
    pre-join.tsx and the guest page): the camera's picture (or a calm
-   placeholder) with the two join switches on it, then the devices as a
-   settings group – the microphone's level as a row of bars. No inline
-   styles: the bars light through data-lit. */
+   placeholder) with the two join switches on it, the microphone's level
+   as a row of bars beside the speaker's test sound, and the devices
+   folded away in a settings group. No inline styles: the bars light
+   through data-lit. */
 .dc {
   display: grid;
   gap: 16px;
@@ -15,7 +16,8 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--text) 82%, var(--bg));
+  /* Dark in both themes, like a camera picture. */
+  background: #24232b;
   color: #f4f3f0;
 }
 .dc-video {
@@ -53,7 +55,7 @@
   max-width: calc(100% - 24px);
   translate: -50% 0;
 }
-.dc-toggle {
+.dc-stage .dc-toggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -68,16 +70,16 @@
   white-space: nowrap;
   backdrop-filter: blur(6px);
 }
-.dc-toggle[data-on="false"] {
+.dc-stage .dc-toggle[data-on="false"] {
   background: rgba(190, 40, 30, 0.82);
   border-color: transparent;
 }
 @media (hover: hover) {
-  .dc-toggle:hover {
+  .dc-stage .dc-toggle:hover {
     filter: brightness(1.12);
   }
 }
-.dc-toggle:focus-visible {
+.dc-stage .dc-toggle:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
@@ -95,11 +97,34 @@
   min-width: 0;
   max-width: 100%;
 }
+/* The microphone's level on one line with the speaker's test sound. */
+.dc-level {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.dc-level > svg {
+  flex: none;
+  color: var(--muted);
+}
+.dc-level .button {
+  flex: none;
+}
+.dc-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
 .dc-meter {
   display: inline-flex;
-  flex: 1 1 100%;
+  flex: 1 1 auto;
   align-items: center;
   gap: 3px;
+  min-width: 0;
   height: 10px;
 }
 .dc-bar {

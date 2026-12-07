@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { Microphone, MicrophoneSlash, SpeakerHigh, VideoCamera, VideoCameraSlash } from "@phosphor-icons/react";
 import { JOIN_DEFAULT, JOIN_KEY, audioLevel, litBars, parseJoinMedia } from "@/lib/calls/prejoin";
 import { useT } from "../i18n";
-import { SettingsGroup, SettingsRow } from "../settings-dialog";
+import { SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
 import type { JoinStart } from "./call-session";
 import { listDevices, outputSelectable, readDeviceChoice, writeDeviceChoice, type Device, type DeviceChoice } from "./media";
 import "@/app/device-check.css";
@@ -211,33 +211,41 @@ export function DeviceCheck({ value, onChange, remember, name }: { value: JoinSt
           </button>
         </div>
       </div>
-      <SettingsGroup title={t("Geräte", "Devices")} className="dc-devices">
-        <SettingsRow label={t("Mikrofon", "Microphone")} hint={micError ? t("Kein Zugriff aufs Mikrofon – erlaube es im Browser.", "No access to the microphone – allow it in the browser.") : undefined} className="dc-row" wide>
-          {select("audioinput", t("Mikrofon", "Microphone"))}
-          <span className="dc-meter" role="meter" aria-label={t("Pegel des Mikrofons", "Microphone level")} aria-valuemin={0} aria-valuemax={BARS} aria-valuenow={lit} data-active={lit > 0}>
-            {Array.from({ length: BARS }, (_, i) => (
-              <span key={i} className="dc-bar" data-lit={i < lit} />
-            ))}
-          </span>
-        </SettingsRow>
-        <SettingsRow label={t("Kamera", "Camera")} className="dc-row" wide>
-          {select("videoinput", t("Kamera", "Camera"))}
-        </SettingsRow>
-        <SettingsRow label={t("Lautsprecher", "Speaker")} className="dc-row" wide>
-          {outputSelectable() && of("audiooutput").length > 0 && select("audiooutput", t("Lautsprecher", "Speaker"))}
-          <button
-            type="button"
-            className="button compact"
-            disabled={testing}
-            onClick={() => {
-              setTesting(true);
-              void testSound(choice.audiooutput).finally(() => window.setTimeout(() => setTesting(false), 900));
-            }}
-          >
-            <SpeakerHigh size={14} aria-hidden /> {t("Testton", "Test sound")}
-          </button>
-        </SettingsRow>
-      </SettingsGroup>
+      <div className="dc-level">
+        <Microphone size={16} aria-hidden />
+        <span className="dc-meter" role="meter" aria-label={t("Pegel des Mikrofons", "Microphone level")} aria-valuemin={0} aria-valuemax={BARS} aria-valuenow={lit} data-active={lit > 0}>
+          {Array.from({ length: BARS }, (_, i) => (
+            <span key={i} className="dc-bar" data-lit={i < lit} />
+          ))}
+        </span>
+        <button
+          type="button"
+          className="button compact"
+          disabled={testing}
+          onClick={() => {
+            setTesting(true);
+            void testSound(choice.audiooutput).finally(() => window.setTimeout(() => setTesting(false), 900));
+          }}
+        >
+          <SpeakerHigh size={14} aria-hidden /> {t("Testton", "Test sound")}
+        </button>
+      </div>
+      {micError && <p className="dc-note">{t("Kein Zugriff aufs Mikrofon – erlaube es im Browser.", "No access to the microphone – allow it in the browser.")}</p>}
+      <SettingsDisclosure label={t("Kamera, Mikrofon und Lautsprecher wählen", "Choose camera, microphone and speaker")}>
+        <SettingsGroup className="dc-devices">
+          <SettingsRow label={t("Mikrofon", "Microphone")} className="dc-row" wide>
+            {select("audioinput", t("Mikrofon", "Microphone"))}
+          </SettingsRow>
+          <SettingsRow label={t("Kamera", "Camera")} className="dc-row" wide>
+            {select("videoinput", t("Kamera", "Camera"))}
+          </SettingsRow>
+          {outputSelectable() && of("audiooutput").length > 0 && (
+            <SettingsRow label={t("Lautsprecher", "Speaker")} className="dc-row" wide>
+              {select("audiooutput", t("Lautsprecher", "Speaker"))}
+            </SettingsRow>
+          )}
+        </SettingsGroup>
+      </SettingsDisclosure>
     </div>
   );
 }
