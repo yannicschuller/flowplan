@@ -150,7 +150,7 @@ test("name, icon, description: who manages the channel; the rules: channel admin
   // Promoted: Vera becomes a channel admin of Olga's channel.
   assert.equal(await message(() => act(ed, { action: "chat.channel.admins", channelId: c, add: [vera.id] })), chat.CHAT_TEXTS.channelAdmins);
   assert.equal(await message(() => act(olga, { action: "chat.channel.admins", channelId: c, add: [out.id] })), chat.CHAT_TEXTS.adminTarget);
-  const people = (await act(olga, { action: "chat.channel.admins", channelId: c, add: [vera.id] })) as unknown as { people: settings.ChannelPerson[] };
+  const people = (await act(olga, { action: "chat.channel.admins", channelId: c, add: [vera.id] })) as unknown as { people: { name: string; admin: string | null }[] };
   const reasons = Object.fromEntries(people.people.map((p) => [p.name, p.admin]));
   assert.equal(reasons.Olga, "space");
   assert.equal(reasons.Vera, "promoted");

@@ -75,6 +75,8 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
               ) : (
                 <UsersThree size={16} />
               )
+            ) : c.icon ? (
+              <span className="chat-nav-emoji">{c.icon}</span>
             ) : c.private ? (
               <Lock size={15} />
             ) : (
@@ -82,6 +84,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
             )}
           </span>
           <span className="chat-overview-name">{conversationTitle(c, ctx.me.id, words)}</span>
+          {c.joined === false && <span className="chip">{t("Nicht beigetreten", "Not joined")}</span>}
           {c.kind === "direct" && others.length === 1 && <PresenceDot presence={presence[others[0].id]} withStatus />}
           {c.archived && <span className="chip">{t("Archiviert", "Archived")}</span>}
           {badge.count > 0 && <span className={`notification-count${badge.strong ? "" : " quiet"}`}>{badge.count}</span>}

@@ -11,7 +11,7 @@ import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import dynamic from "next/dynamic";
 import { ArrowLeft, Bell, BellSlash, BellSimpleRinging, Check, GearSix, Hash, Lock, PushPin, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { api, reportError, showNotice } from "../ui";
+import { PageIcon, api, reportError, showNotice } from "../ui";
 import { showToast } from "../toast";
 import { confirmDanger } from "../confirm-dialog";
 import { useE2ee, decryptChats, decryptedChat, encryptChat, openSpace } from "../e2ee-store";
@@ -31,7 +31,7 @@ import { CallAnnounce, CallBanner, CallStartButton, startConversationCall, useCo
 import { PresenceDot, usePresence, usePresenceWords } from "./presence";
 import { uploadToChat } from "./chat-upload";
 
-const ChannelSettingsDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.ChannelSettingsDialog })), { ssr: false });
+const ChannelSettingsDialog = dynamic(() => import("./channel-settings").then((m) => ({ default: m.ChannelSettingsDialog })), { ssr: false });
 const MessageToDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.MessageToDialog })), { ssr: false });
 const RemindDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.RemindDialog })), { ssr: false });
 const E2eeUnlockDialog = dynamic(() => import("../e2ee").then((m) => ({ default: m.E2eeUnlockDialog })), { ssr: false });
@@ -437,7 +437,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             </button>
           )}
           <span className="chat-header-icon" aria-hidden="true">
-            {channel?.kind === "direct" ? <UsersThree size={18} /> : channel?.private ? <Lock size={18} /> : <Hash size={18} />}
+            {channel?.kind === "direct" ? <UsersThree size={18} /> : channel?.icon ? <span className="chat-header-emoji">{channel.icon}</span> : channel?.private ? <Lock size={18} /> : <Hash size={18} />}
           </span>
           <div className="chat-header-title">
             <h1>
@@ -447,6 +447,18 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             {channel?.topic && <p className="chat-topic">{channel.topic}</p>}
             {partner.length === 1 && presence[partner[0].id] && <p className="chat-topic">{presenceWords(presence[partner[0].id])}</p>}
           </div>
+          {channel?.linkedPage && (
+            // The linked page (schema 185): only sent to who may read it.
+            <button
+              type="button"
+              className="chat-bookmark"
+              title={t("Verknüpfte Seite öffnen", "Open the linked page")}
+              onClick={() => ctx.onOpenPage(channel.linkedPage!.id, null)}
+            >
+              <PageIcon name={ctx.pages.find((p) => p.id === channel.linkedPage!.id)?.icon || channel.linkedPage.icon || (channel.linkedPage.kind === "database" ? "table" : "file")} size={15} />
+              <span>{ctx.pages.find((p) => p.id === channel.linkedPage!.id)?.title || channel.linkedPage.title || t("Ohne Titel", "Untitled")}</span>
+            </button>
+          )}
           {channel?.archived && <span className="chip">{t("Archiviert", "Archived")}</span>}
           {conv.pinned.length > 0 && (
             <button type="button" className="icon-button chat-pins-button" aria-expanded={showPins} aria-label={t(`${conv.pinned.length} angeheftet`, `${conv.pinned.length} pinned`)} title={t("Angeheftete Nachrichten", "Pinned messages")} onClick={() => setShowPins(!showPins)}>
@@ -454,7 +466,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               <span>{conv.pinned.length}</span>
             </button>
           )}
-          {channel && !channel.archived && (
+          {channel && !channel.archived && (channel.mayCall || call.mine) && (
             <CallStartButton
               call={call}
               open={channel.kind === "channel" ? announce : undefined}
@@ -567,14 +579,33 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
         <TypingLine ids={typers} people={people} />
         {channel && !channel.mayPost ? (
           <p className="chat-readonly muted">{channel.archived ? t("Diese Unterhaltung ist archiviert.", "This conversation is archived.") : t("Du kannst hier nur lesen.", "You can only read here.")}</p>
+        ) : channel && !channel.mayPostTop ? (
+          // The channel's post rule (lib/chat-rules.ts): new messages only
+          // from editors or channel admins; with "threads only" one replies.
+          <p className="chat-readonly chat-rule-hint" data-chat-rule="">
+            {channel.rules.post === "admins"
+              ? t("Neue Beiträge schreiben hier nur Kanal-Admins.", "Only channel admins write new posts here.")
+              : t("Neue Beiträge schreiben hier nur Bearbeiter und Kanal-Admins.", "Only editors and channel admins write new posts here.")}{" "}
+            {channel.mayReply && t("Du kannst in Threads antworten.", "You can reply in threads.")}
+          </p>
         ) : (
+          <>
+          {channel?.rules.slowMode && !channel.mayAdmin && (
+            <p className="chat-rule-note" data-chat-slow="">
+              {channel.rules.slowMode === 60
+                ? t("Langsamer Modus: eine Nachricht pro Minute.", "Slow mode: one message per minute.")
+                : channel.rules.slowMode < 60
+                ? t(`Langsamer Modus: eine Nachricht alle ${channel.rules.slowMode} Sekunden.`, `Slow mode: one message every ${channel.rules.slowMode} seconds.`)
+                : t(`Langsamer Modus: eine Nachricht alle ${Math.round(channel.rules.slowMode / 60)} Minuten.`, `Slow mode: one message every ${Math.round(channel.rules.slowMode / 60)} minutes.`)}
+            </p>
+          )}
           <ChatComposer
             key={channelId}
             draftKey={channelId}
             label={placeholder}
             placeholder={placeholder}
             people={mentionable}
-            channelMention={channel?.kind === "channel"}
+            channelMention={channel?.kind === "channel" && channel.mayMentionChannel}
             pages={composerPages}
             workspaceId={ctx.workspaceId}
             attach={!encrypted}
@@ -585,6 +616,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             schedule={(text, files, at) => send(text, files, null, false, undefined, at)}
             onTyping={sayTyping}
           />
+          </>
         )}
       </section>
       {thread && (
@@ -599,13 +631,14 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             {threadState.parent ? renderList([threadState.parent, ...threadState.replies], true) : <p className="chat-loading muted">{t("Lädt …", "Loading…")}</p>}
           </div>
           <TypingLine ids={threadTypers} people={people} />
-          {mayPost && (
+          {mayPost && channel?.mayReply !== false && (
             <ThreadComposer
               key={thread}
               ctx={ctx}
               threadId={thread}
               people={mentionable}
-              channelMention={channel?.kind === "channel"}
+              channelMention={channel?.kind === "channel" && channel.mayMentionChannel}
+              alsoChannel={channel?.mayAlsoChannel !== false}
               disabled={encrypted && !keyOpen}
               attach={!encrypted}
               presence={presence}
@@ -644,6 +677,7 @@ function ThreadComposer({
   threadId,
   people,
   channelMention,
+  alsoChannel,
   disabled,
   attach,
   presence,
@@ -655,6 +689,8 @@ function ThreadComposer({
   threadId: string;
   people: readonly { id: string; name: string }[];
   channelMention: boolean;
+  // "Auch in den Kanal senden": not with "threads only" (lib/chat-rules.ts).
+  alsoChannel: boolean;
   disabled: boolean;
   attach: boolean;
   presence: Readonly<Record<string, PersonPresence>>;
@@ -680,12 +716,12 @@ function ThreadComposer({
       autoFocus
       onTyping={onTyping}
       onSend={async (text, files) => {
-        const ok = await onSend(text, files, also);
+        const ok = await onSend(text, files, also && alsoChannel);
         if (ok) setAlso(false);
         return ok;
       }}
       extra={
-        <label className="chat-also">
+        alsoChannel && <label className="chat-also">
           <input type="checkbox" checked={also} onChange={(e) => setAlso(e.target.checked)} />
           {t("Auch in den Kanal senden", "Also send to channel")}
         </label>

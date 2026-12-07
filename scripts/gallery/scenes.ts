@@ -426,6 +426,24 @@ const pages: Scene[] = [
       await dialog.getByRole("combobox", { name: /Mitglieder|Members/ }).waitFor();
     },
   },
+  // A channel's settings (#951, schema 185): the section list and its
+  // "Rechte" with the post rule as cards.
+  {
+    id: "chat-channel-settings",
+    group: "Dialogs",
+    title: "Chat – channel settings (permissions)",
+    covers: ["components/chat/channel-settings.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const known = list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha") as { id: string } | undefined;
+      const channel = known ?? ((await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" })) as { id: string });
+      await ctx.open(`#chat/${channel.id}`);
+      await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
+    },
+  },
   // A channel's call (#952): the card below the header's call button.
   {
     id: "chat-call-announce",
