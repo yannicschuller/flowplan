@@ -36,6 +36,8 @@ import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
 import { extraParticipants } from "./extras";
 import { silencedPeople } from "../chat-presence";
+import { endRings, noteRings, ringsOpen } from "./ring-end";
+import { revokeCallTokens } from "./app-tokens";
 
 export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
@@ -214,6 +216,11 @@ async function sweep(row: CallRow, now = Date.now()) {
 
 // Tells everyone in the call (and the readers of its context) what changed.
 export async function announce(row: CallRow, ended = false) {
+  if (ended) {
+    // Phones still ringing for it stop (#955); the apps' call tokens end.
+    await endRings({ id: row.id, context: contextKey(contextOf(row)) }, {}, "ended");
+    await revokeCallTokens(row.id);
+  }
   if (ended) deliver({ callId: row.id, payload: { type: "ended" } });
   else deliver({ callId: row.id, payload: { type: "state", call: await view(row) } });
   callsChanged([contextKey(contextOf(row))]);
@@ -266,6 +273,9 @@ export type JoinOptions = {
   consent?: boolean;
   // Starts the call as a webinar (only with the media server).
   webinar?: boolean;
+  // The app installation that joins (a call token's, #955): the others of
+  // the person stop ringing, this one knows already.
+  deviceId?: string | null;
 };
 // Joins (or starts) the call of a context from the tab `clientId`. One
 // place per person: joining from another tab moves them there (the old
@@ -329,6 +339,8 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     return { row, replaced: existing && existing.client_id !== clientId ? existing.client_id : null, speaker: speaker > 0, moderator: !!moderator, room: existing?.room ?? 0 };
   });
   if (result.replaced) deliver({ callId: result.row.id, to: user.id, client: result.replaced, payload: { type: "replaced" } });
+  // Answered (here or on another device): the person's phones stop ringing (#955).
+  await endRings({ id: result.row.id, context: contextKey(context) }, { users: [user.id], exceptDevice: options.deviceId ?? null }, "answered", now);
   await announce(result.row);
   return {
     right: access.right,
@@ -400,7 +412,11 @@ export async function leaveCall(user: Identity, callId: string, clientId: string
   const row = await callRow(callId);
   if (!row) return { ok: true };
   const gone = await run("DELETE FROM call_members WHERE call_id=? AND user_id=? AND client_id=?", callId, user.id, clientId);
+  // That client's call token ends with it (#955).
+  await revokeCallTokens(callId, user.id, clientId);
   if (!gone.changes) return { ok: true };
+  // Hung up: the people this person rang stop ringing (#955).
+  await endRings({ id: row.id, context: contextKey(contextOf(row)) }, { by: user.id }, "cancelled");
   const swept = await sweep(row);
   await ticks(row, Date.now(), swept.ended);
   await announce(row, swept.ended);
@@ -428,6 +444,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
     }
     if (!access) {
       await run("DELETE FROM call_members WHERE call_id=? AND user_id=?", callId, user.id);
+      await revokeCallTokens(callId, user.id);
       await bestEffort("remove", (api) => api.remove(roomName(callId, Number(member.room) || 0), user.id));
       const swept = await sweep(row, now);
       await ticks(row, now, swept.ended);
@@ -595,6 +612,8 @@ export async function ringInCall(user: Identity, callId: string, userIds: string
   if (rung.size > 10_000) for (const [k, at] of rung) if (now - at > RING_GAP_MS) rung.delete(k);
   if (to.length) {
     const quiet = await silencedPeople(to, now);
+    // Who rings, for the end of the ring on their phones (#955, lib/calls/ring-end.ts).
+    await noteRings(callId, user.id, to, quiet, now);
     const by = { id: user.id, name: user.name.slice(0, 200) };
     ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now, ...(quiet.has(id) ? { quiet: true } : {}) })));
     for (const hook of ringHooks)
@@ -605,4 +624,17 @@ export async function ringInCall(user: Identity, callId: string, userIds: string
       }
   }
   return { rung: to.length };
+}
+
+// Declining a ring (#955): on the app (its ticket, lib/calls/app-tokens.ts)
+// or in the browser. The person's other devices stop ringing; the call
+// hears who declined, and whether anyone is still rung (`everyone`: all
+// declined). Nothing happens for a ring that is over already.
+export async function declineRing(user: Identity, callId: string, exceptDevice: string | null = null, now = Date.now()) {
+  const row = await callRow(callId);
+  if (!row) return { ok: true, declined: false };
+  const ended = await endRings({ id: row.id, context: contextKey(contextOf(row)) }, { users: [user.id], exceptDevice }, "declined", now);
+  if (!ended) return { ok: true, declined: false };
+  deliver({ callId: row.id, payload: { type: "declined", user: user.id, name: user.name.slice(0, 200), everyone: !(await ringsOpen(callId)) } });
+  return { ok: true, declined: true };
 }

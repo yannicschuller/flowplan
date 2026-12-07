@@ -79,6 +79,7 @@ import * as mobileAction from "../mobile/[action]/handler";
 import * as mobileCaptureAction from "../mobile/capture/[action]/handler";
 import * as mobileIntentsAction from "../mobile/intents/[action]/handler";
 import * as mobileNotifications from "../mobile/notifications/handler";
+import * as mobileShareAction from "../mobile/share/[action]/handler";
 import * as mobileWidgetsAction from "../mobile/widgets/[action]/handler";
 import * as movePath from "../move/[...path]/handler";
 import * as openapiJson from "../openapi.json/handler";
@@ -180,6 +181,7 @@ const routes = apiRoutes([
   ["mobile/capture/[action]", mobileCaptureAction],
   ["mobile/intents/[action]", mobileIntentsAction],
   ["mobile/notifications", mobileNotifications],
+  ["mobile/share/[action]", mobileShareAction],
   ["mobile/widgets/[action]", mobileWidgetsAction],
   ["move/[...path]", movePath],
   ["openapi.json", openapiJson],

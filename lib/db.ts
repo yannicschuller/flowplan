@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 174;
+export const SCHEMA_VERSION = 175;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1828,6 +1828,11 @@ function migrate(d: DatabaseSync) {
   // recordings with everyone's consent, webinars and their Q&A, breakout
   // rooms, people removed from a call.
   migrateCallMedia(d);
+  // Schema 175 – calls in the apps (#955, lib/calls/app-tokens.ts,
+  // lib/calls/ring-end.ts, lib/mobile-chat-share.ts): call tokens and
+  // one-time answer tickets, who was rung for which call, and the share
+  // token of an app installation.
+  migrateAppCalls(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2128,6 +2133,37 @@ export function migrateCallMedia(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS call_questions_user ON call_questions(user_id);
     CREATE TABLE IF NOT EXISTS call_question_votes(question_id TEXT NOT NULL REFERENCES call_questions(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(question_id,user_id));
     CREATE INDEX IF NOT EXISTS call_question_votes_user ON call_question_votes(user_id);`);
+}
+// Schema 175 (#955): calls and sharing in the iPhone/Android app.
+// call_app_tokens – short-lived, call-scoped tokens of the app's native call
+//   layer (only their hash): bound to the person, the session they came
+//   from, the app installation (device_id), the call's context and – from
+//   its first join – the call and the app's client id.
+// call_answer_tickets – one-time tickets a ring's encrypted push carries
+//   (hash only), redeemable once by that installation for a call token.
+// call_rings – who was rung for a running call and whether that ring is
+//   over (answered, declined, cancelled, ended): the phones still ringing
+//   get the "ring ended" push. Gone with the call.
+// mobile_devices.share_token_hash – the token the app keeps for its share
+//   extension (sharing into a conversation only).
+export function migrateAppCalls(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS call_app_tokens(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_token TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,device_id TEXT REFERENCES mobile_devices(id) ON DELETE CASCADE,context_kind TEXT NOT NULL,context_id TEXT NOT NULL,call_id TEXT,client_id TEXT,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS call_app_tokens_user ON call_app_tokens(user_id);
+    CREATE INDEX IF NOT EXISTS call_app_tokens_session ON call_app_tokens(session_token);
+    CREATE INDEX IF NOT EXISTS call_app_tokens_device ON call_app_tokens(device_id);
+    CREATE INDEX IF NOT EXISTS call_app_tokens_call ON call_app_tokens(call_id);
+    CREATE INDEX IF NOT EXISTS call_app_tokens_expires ON call_app_tokens(expires_at);
+    CREATE TABLE IF NOT EXISTS call_answer_tickets(ticket_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL REFERENCES mobile_devices(id) ON DELETE CASCADE,call_id TEXT NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS call_answer_tickets_user ON call_answer_tickets(user_id);
+    CREATE INDEX IF NOT EXISTS call_answer_tickets_device ON call_answer_tickets(device_id);
+    CREATE INDEX IF NOT EXISTS call_answer_tickets_expires ON call_answer_tickets(expires_at);
+    CREATE TABLE IF NOT EXISTS call_rings(call_id TEXT NOT NULL,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,by_id TEXT,at INTEGER NOT NULL,quiet INTEGER NOT NULL DEFAULT 0,ended_at INTEGER,PRIMARY KEY(call_id,user_id));
+    CREATE INDEX IF NOT EXISTS call_rings_user ON call_rings(user_id);
+    CREATE INDEX IF NOT EXISTS call_rings_at ON call_rings(at);`);
+  if (!(d.prepare("PRAGMA table_info(mobile_devices)").all() as { name: string }[]).some((c) => c.name === "share_token_hash")) {
+    d.exec("ALTER TABLE mobile_devices ADD COLUMN share_token_hash TEXT");
+    d.exec("CREATE UNIQUE INDEX IF NOT EXISTS mobile_devices_share_token ON mobile_devices(share_token_hash) WHERE share_token_hash IS NOT NULL");
+  }
 }
 // Schema 172 (#951, lib/chat-presence.ts, lib/chat-calls.ts): presence and
 // status in the chat, calls in conversations.

@@ -106,6 +106,10 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "whiteboard_presence.user_id": "drop",
   // Who is in a call right now (#952): the source's tab leaves it.
   "call_members.user_id": "drop",
+  // The apps' call tokens, answer tickets and rings (#955): short-lived.
+  "call_app_tokens.user_id": "drop",
+  "call_answer_tickets.user_id": "drop",
+  "call_rings.user_id": "drop",
   // The media server's features (#954): answers to recording requests and
   // a webinar's questions and votes live as long as their call.
   "call_consents.user_id": "drop",

@@ -85,8 +85,10 @@ type FlowplanApp = {
   // (WebRTC in the app, CallKit / Android's call notification, the
   // microphone in the background, picture in picture). `join` hands the
   // call of a page, conversation or meeting to it; false when the app does
-  // not take it now (the page then runs the call itself).
-  calls?: { join: (context: { kind: string; id: string }) => boolean };
+  // not take it now (the page then runs the call itself). `token` and
+  // `expiresAt`: a call token for the app's own requests of this call only
+  // (lib/calls/app-tokens.ts) – the app never reads the page's session.
+  calls?: { join: (context: { kind: string; id: string; token?: string; expiresAt?: number }) => boolean };
 };
 // Made by the app per instance on first launch, kept in the system's key
 // store: a public id and its secret.

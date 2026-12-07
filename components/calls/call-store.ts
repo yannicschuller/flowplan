@@ -21,6 +21,25 @@ export const activeCall = () => active;
 export const serverActiveCall = () => null;
 export const callKey = (context: CallContext) => `${context.kind}:${context.id}`;
 
+// A call token for the app (#955): POST /api/calls/app-token with this
+// page's session. null when the instance refuses (the app then falls back
+// to making the requests through the page).
+async function appCallToken(context: CallContext): Promise<{ token: string; expiresAt: number } | null> {
+  try {
+    const answer = await fetch("/api/calls/app-token", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ kind: context.kind, id: context.id }),
+    });
+    if (!answer.ok) return null;
+    const body = (await answer.json()) as { token?: unknown; expiresAt?: unknown };
+    return typeof body.token === "string" && typeof body.expiresAt === "number" ? { token: body.token, expiresAt: body.expiresAt } : null;
+  } catch {
+    return null;
+  }
+}
+
 // Joins the call of `context` (starting it when there is none); a call
 // this tab is in elsewhere is left first.
 // `endpoint`: a meeting's guest link (#953) instead of the members' API.
@@ -31,7 +50,11 @@ export async function joinCall(context: CallContext, self: { id: string; name: s
   // call (endpoint) stays in the page.
   if (!endpoint) {
     try {
-      if (nativeApp()?.calls?.join({ kind: context.kind, id: context.id })) {
+      const app = nativeApp()?.calls;
+      // The app's own requests use a call token for this call only, never
+      // the page's session (lib/calls/app-tokens.ts); an older app ignores it.
+      const token = app ? await appCallToken(context) : null;
+      if (app?.join({ kind: context.kind, id: context.id, ...(token ? token : {}) })) {
         if (active?.session) await active.session.leave();
         active = null;
         emit();

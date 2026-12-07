@@ -40,13 +40,40 @@
 //   POST /api/calls/question-vote | question-answer { call, client, question, on }
 //   POST /api/calls/question-remove { call, client, question }
 //
-// Browser sessions only – API tokens are refused; changes also need the
-// origin check. The feature switch "calls" (off by default) is checked
-// with the rights of the context on every request.
+// The iPhone/Android app (#955, lib/calls/app-tokens.ts):
+//   POST /api/calls/app-token { kind, id }   the page's session asks for a
+//                                            call token to hand to the app
+//   POST /api/calls/answer  { ticket }       a ring's one-time ticket for a
+//                                            call token (device token)
+//   POST /api/calls/decline { ticket } | { call }   decline a ring (device
+//                                            token with the ticket, or the
+//                                            browser's session)
+//   POST /api/calls/refresh { call, client }  the call token another 10 min
+//
+// Browser sessions, or the app's call token (Authorization: Bearer fpc_…
+// with Flowplan-Device: fpd_…) for its own call's requests only – API
+// tokens are refused; a session's changes also need the origin check. The
+// feature switch "calls" (off by default) is checked with the rights of
+// the context on every request.
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { checkOrigin, cookieName, hash, HttpError, sessionIdentityFromRequest } from "@/lib/auth";
+import { checkOrigin, cookieName, hash, HttpError, refuseWhileReadOnly, sessionIdentityFromRequest } from "@/lib/auth";
+import {
+  appDevice,
+  bindCallToken,
+  callTokenAlive,
+  callTokenCaller,
+  checkCallTokenScope,
+  declineTicket,
+  isCallTokenRequest,
+  isDeviceTokenRequest,
+  issueCallToken,
+  redeemAnswerTicket,
+  refreshCallToken,
+  type CallTokenCaller,
+} from "@/lib/calls/app-tokens";
+import type { Identity } from "@/lib/types";
 import { withRequestLocale } from "@/lib/content-locale";
 import { one } from "@/lib/db";
 import { readTextLimited } from "@/lib/request-body";
@@ -69,6 +96,7 @@ import {
   setMedia,
   mediaToken,
   participant,
+  declineRing,
 } from "@/lib/calls/store";
 import * as media from "@/lib/calls/media";
 import * as recording from "@/lib/calls/recording";
@@ -81,6 +109,19 @@ type Context = { params: Promise<{ path: string[] }> };
 const noStore = { headers: { "Cache-Control": "no-store" } };
 const uuid = z.uuid();
 
+// The stored hash of the session cookie this request came with.
+function sessionHash(req: Request) {
+  for (const part of (req.headers.get("cookie") || "").split(";")) {
+    const [name, ...value] = part.trim().split("=");
+    if (name !== cookieName) continue;
+    try {
+      return hash(decodeURIComponent(value.join("=")));
+    } catch {
+      return "";
+    }
+  }
+  return "";
+}
 async function signedIn(req: Request) {
   if (req.headers.get("authorization")) throw new HttpError(403, "Nur im Browser verfügbar.");
   const user = await sessionIdentityFromRequest(req);
@@ -108,20 +149,31 @@ async function sessionAlive(token: string) {
   ));
 }
 
+// The app's call token, when the request carries one (null: a session).
+async function appCaller(req: Request): Promise<CallTokenCaller | null> {
+  if (!isCallTokenRequest(req.headers.get("authorization"))) return null;
+  return await callTokenCaller(req.headers.get("authorization"), req.headers.get("flowplan-device"));
+}
+
 export const GET = withRequestLocale(async (req: Request, { params }: Context) => {
   try {
-    const user = await signedIn(req);
+    const app = await appCaller(req);
+    const user = app ? app.user : await signedIn(req);
     const path = (await params).path ?? [];
     const url = new URL(req.url);
     if (path.length === 1 && path[0] === "state") {
       const context = parseContext({ kind: url.searchParams.get("kind"), id: url.searchParams.get("id") });
+      if (app) checkCallTokenScope(app.token, "state", { context });
       return NextResponse.json(await callState(user, context), noStore);
     }
     if (path.length === 1 && path[0] === "stream") {
       const callId = uuid.parse(url.searchParams.get("call"));
       const clientId = uuid.parse(url.searchParams.get("client"));
+      if (app) checkCallTokenScope(app.token, "stream", { call: callId, client: clientId });
       if (!(await keepalive(user, callId, clientId))) throw new HttpError(409, "Du bist nicht (mehr) in diesem Anruf.");
-      const session = hash((await cookies()).get(cookieName)?.value || "");
+      const session = app ? "" : hash((await cookies()).get(cookieName)?.value || "");
+      // The session (a browser) or the call token (the app) still valid.
+      const alive = async () => (app ? await callTokenAlive(app.token) : await sessionAlive(session));
       const encoder = new TextEncoder();
       let stop = () => {};
       const stream = new ReadableStream<Uint8Array>({
@@ -133,7 +185,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           const forget = onShutdown(() => stop());
           const ping = setInterval(async () => {
             try {
-              if (!(await sessionAlive(session)) || !(await keepalive(user, callId, clientId))) {
+              if (!(await alive()) || !(await keepalive(user, callId, clientId))) {
                 send(`data: ${JSON.stringify({ type: "revoked" })}\n\n`);
                 return stop();
               }
@@ -173,15 +225,53 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
 const callBody = z.object({ call: uuid, client: uuid });
 export const POST = withRequestLocale(async (req: Request, { params }: Context) => {
   try {
-    await checkOrigin(req);
-    const user = await signedIn(req);
     const path = (await params).path ?? [];
     const action = path.length === 1 ? path[0] : "";
+    const authorization = req.headers.get("authorization");
+    // A ring answered or declined on the app with its ticket: the
+    // installation's device token, no session.
+    if ((action === "answer" || action === "decline") && isDeviceTokenRequest(authorization)) {
+      await refuseWhileReadOnly(req);
+      const device = await appDevice(authorization);
+      if (!device) throw new HttpError(401, "Bitte melde dich an.");
+      const b = z.object({ ticket: z.string().max(100) }).parse(JSON.parse((await readTextLimited(req, 4096)) || "{}"));
+      if (action === "answer") return NextResponse.json(await redeemAnswerTicket(device, b.ticket), noStore);
+      const { callId } = await declineTicket(device, b.ticket);
+      return NextResponse.json(await declineRing(device.user, callId, device.deviceId), noStore);
+    }
+    const app = await appCaller(req);
+    // A bearer token is no cookie a browser sends by itself: no origin check.
+    if (app) await refuseWhileReadOnly(req);
+    else await checkOrigin(req);
+    const user: Identity = app ? app.user : await signedIn(req);
     const body = JSON.parse((await readTextLimited(req, SDP_MAX + 8192)) || "{}") as Record<string, unknown>;
+    if (app) {
+      let context = null;
+      if (action === "join") context = parseContext({ kind: body.kind, id: body.id });
+      checkCallTokenScope(app.token, action, { call: body.call, client: body.client, context });
+    }
     switch (action) {
+      case "app-token": {
+        if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+        const b = z.object({ kind: z.string(), id: z.string() }).parse(body);
+        return NextResponse.json(await issueCallToken(user, sessionHash(req), parseContext(b)), noStore);
+      }
+      case "decline": {
+        const b = z.object({ call: uuid }).parse(body);
+        return NextResponse.json(await declineRing(user, b.call), noStore);
+      }
+      case "refresh": {
+        if (!app) throw new HttpError(404, "Nicht gefunden.");
+        const b = callBody.parse(body);
+        await participant(user, b.call, b.client);
+        return NextResponse.json(await refreshCallToken(app.token), noStore);
+      }
       case "join": {
         const b = z.object({ kind: z.string(), id: z.string(), client: uuid, consent: z.boolean().optional(), webinar: z.boolean().optional() }).parse(body);
-        return NextResponse.json(await joinCall(user, parseContext({ kind: b.kind, id: b.id }), b.client, Date.now(), { consent: b.consent, webinar: b.webinar }), noStore);
+        const joined = await joinCall(user, parseContext({ kind: b.kind, id: b.id }), b.client, Date.now(), { consent: b.consent, webinar: b.webinar, deviceId: app?.token.device_id ?? null });
+        // The token now belongs to this call and this client only.
+        if (app) await bindCallToken(app.token, joined.call.id, b.client);
+        return NextResponse.json(joined, noStore);
       }
       case "leave": {
         const b = callBody.parse(body);

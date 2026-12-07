@@ -540,9 +540,12 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     category,
     // A ring (#955) always carries its call, context and caller – also when
     // the notification has no kind (the app shows its call screen from it).
+    // A ring's one-time answer ticket for this installation only (#955,
+    // lib/calls/app-tokens.ts): the app answers or declines from the lock
+    // screen without the web view's session.
     data:
       ring
-        ? { ...(job.kind ? { kind: job.kind } : {}), ...ring }
+        ? { ...(job.kind ? { kind: job.kind } : {}), ...ring, ticket: await (await import("./calls/app-tokens")).createAnswerTicket(job.user_id, job.device_id!, ring.call) }
         : job.kind || approvalId
           ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}) }
           : null,

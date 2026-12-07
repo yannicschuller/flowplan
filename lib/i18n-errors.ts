@@ -46,6 +46,12 @@ const exact: Record<string, string> = {
   "Dieser Anruf ist beendet.": "This call has ended.",
   "Du bist nicht (mehr) in diesem Anruf.": "You are not (or no longer) in this call.",
   "Keine Berechtigung für diesen Anruf.": "No permission for this call.",
+  // Calls in the apps (#955, lib/calls/app-tokens.ts, lib/mobile-chat-share.ts).
+  "Dieser Anruf-Zugang gilt nicht mehr.": "This call access is no longer valid.",
+  "Dieser Anruf-Zugang gehört zu einem anderen Gerät.": "This call access belongs to another device.",
+  "Dieser Anruf-Zugang gilt nur für seinen Anruf.": "This call access is only valid for its own call.",
+  "Dieser Anruf klingelt nicht mehr.": "This call is no longer ringing.",
+  "Höchstens 10 Dateien.": "At most 10 files.",
   "Dieser Bildschirm wird nicht mehr geteilt.": "This screen is no longer being shared.",
   "Zu viele Nachrichten in kurzer Zeit.": "Too many messages in a short time.",
   "Diese Person ist nicht mehr im Anruf.": "This person is no longer in the call.",

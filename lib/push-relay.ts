@@ -176,7 +176,9 @@ export type RelayMessage = {
   to: string;
   // "widgets" (iOS 26 WidgetKit push): no payload, the widgets reload and
   // fetch their data themselves (lib/widget-push.ts).
-  type: "alert" | "background" | "liveactivity" | "widgets";
+  // "call_end" (relay v1.4, PROTOCOL §6.13): a ring is over – phones stop
+  // ringing (lib/calls/ring-end.ts).
+  type: "alert" | "background" | "liveactivity" | "widgets" | "call_end";
   payload?: string;
   category: RelayCategory | null;
   collapseId: string | null;

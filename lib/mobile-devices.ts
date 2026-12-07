@@ -113,6 +113,10 @@ const registration = z
     // The widget push registration (iOS 26): missing keeps the one stored
     // for this installation, null removes it.
     widgetPush: z.object({ relayToken: relayTokenSchema, relayUrl: z.string().max(300).nullable().optional() }).strict().nullable().optional(),
+    // A share token for the app's share extension (#955,
+    // lib/mobile-chat-share.ts): sharing into a conversation only. Only from
+    // the web view (the session); a new registration makes a new one.
+    shareToken: z.boolean().optional(),
   })
   .refine((b) => !b.relayToken === !b.publicKey, { message: "relayToken and publicKey belong together" });
 
@@ -232,9 +236,10 @@ export async function registerMobileDevice(user: Identity, sessionToken: string,
       );
     }
     const token = `fpd_${randomBytes(30).toString("base64url")}`;
+    const shareToken = b.shareToken ? `fps_${randomBytes(30).toString("base64url")}` : null;
     const now = Date.now();
     await run(
-      "INSERT INTO mobile_devices(id,user_id,installation_id,session_token,platform,name,app_version,token_hash,push_subscription_id,created_at,last_seen_at,approval_key,push_enabled) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO mobile_devices(id,user_id,installation_id,session_token,platform,name,app_version,token_hash,push_subscription_id,created_at,last_seen_at,approval_key,push_enabled,share_token_hash) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
       deviceId,
       user.id,
       b.installationId,
@@ -248,6 +253,7 @@ export async function registerMobileDevice(user: Identity, sessionToken: string,
       now,
       b.approvalKey ?? null,
       b.push === false ? 0 : 1,
+      shareToken ? hashToken(shareToken) : null,
     );
     if (withRelay && subscription) {
       const relayHash = hashToken(b.relayToken!);
@@ -275,6 +281,8 @@ export async function registerMobileDevice(user: Identity, sessionToken: string,
     if (widgetToken) await storeWidgetToken(deviceId, widgetToken);
     return {
       deviceToken: token,
+      // Only when asked for (`shareToken: true`).
+      ...(shareToken ? { shareToken } : {}),
       push: !!subscription,
       // Whether this installation gets notifications (false: `push: false`,
       // its profile is not the active one – summary and widgets only).
