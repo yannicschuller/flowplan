@@ -32,6 +32,7 @@ import {
   SpeakerSlash,
   VideoCamera,
   VideoCameraSlash,
+  X,
 } from "@phosphor-icons/react";
 import { REACTIONS } from "@/lib/calls/signal";
 import { CALL_AUDIO_ONLY_FROM, CALL_REDUCED_FROM, videoAllowed } from "@/lib/calls/limits";
@@ -40,7 +41,7 @@ import { useT } from "../i18n";
 import { Avatar } from "../ui";
 import { SidePanel } from "../side-panel";
 import { activeCall, closeCall, reclaimCall, serverActiveCall, showCall, subscribeActiveCall } from "./call-store";
-import { devicePeers, type CallSession, type PointerShown, type SessionView } from "./call-session";
+import { devicePeers, type CallSession, type Notice, type PointerShown, type SessionView } from "./call-session";
 import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
 import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionList, RecordingNotice } from "./call-extras";
 import type { RemoteMedia } from "./transport";
@@ -181,26 +182,24 @@ function CallPanel({ session, view, self, pageId }: { session: CallSession | nul
             <Tiles view={view} self={self} session={session} />
             <Hands view={view} session={session} />
             <QuestionList view={view} session={session} />
-            {notice && Date.now() - notice.at < 8000 && (
-              <p className="call-notice" role="alert">
-                {noticeText(t, notice.text)}
-              </p>
-            )}
-            <Controls
-              view={view}
-              session={session}
-              chatOpen={chatOpen}
-              onChat={() => {
-                setChatOpen(!chatOpen);
-                session.readChat();
-              }}
-              settings={settings}
-              onSettings={() => setSettings(!settings)}
-              reactions={reactions}
-              onReactions={() => setReactions(!reactions)}
-              tools={tools}
-              onTools={() => setTools(!tools)}
-            />
+            <div className="call-controls-area">
+              <CallNotice notice={notice ?? null} />
+              <Controls
+                view={view}
+                session={session}
+                chatOpen={chatOpen}
+                onChat={() => {
+                  setChatOpen(!chatOpen);
+                  session.readChat();
+                }}
+                settings={settings}
+                onSettings={() => setSettings(!settings)}
+                reactions={reactions}
+                onReactions={() => setReactions(!reactions)}
+                tools={tools}
+                onTools={() => setTools(!tools)}
+              />
+            </div>
             {reactions && <ReactionPicker session={session} onDone={() => setReactions(false)} />}
             {tools && <CallTools view={view} session={session} admin={!!self.admin} />}
             {settings && <Settings view={view} session={session} />}
@@ -242,6 +241,31 @@ function DeviceChoiceGate({ view, session }: { view: SessionView; session: CallS
         </button>
       </div>
     </section>
+  );
+}
+
+// A notice of the session over the controls (they never move): a device that
+// would not start stays until closed, any other notice goes after 8 s.
+function CallNotice({ notice }: { notice: Notice | null }) {
+  const t = useT();
+  const [closed, setClosed] = useState(0);
+  const [, setTick] = useState(0);
+  const sticky = !!notice?.text.startsWith("media:");
+  useEffect(() => {
+    if (!notice || sticky) return;
+    const left = notice.at + 8000 - Date.now();
+    if (left <= 0) return;
+    const timer = window.setTimeout(() => setTick((n) => n + 1), left);
+    return () => window.clearTimeout(timer);
+  }, [notice, sticky]);
+  if (!notice || notice.at <= closed || (!sticky && Date.now() - notice.at >= 8000)) return null;
+  return (
+    <div className="call-notice" role="alert">
+      <p>{noticeText(t, notice.text)}</p>
+      <button type="button" className="icon-button" aria-label={t("Hinweis schließen", "Close the notice")} title={t("Schließen", "Close")} onClick={() => setClosed(notice.at)}>
+        <X size={14} />
+      </button>
+    </div>
   );
 }
 

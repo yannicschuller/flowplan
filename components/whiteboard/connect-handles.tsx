@@ -8,10 +8,10 @@ import { useLayoutEffect, type PointerEvent as ReactPointerEvent, type RefObject
 import { Note } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { useMenuKeys } from "../menu-keys";
-import { anchorSides, type AnchorSide, type Point, type ShapeKind, type WhiteboardItem } from "@/lib/whiteboard-model";
+import { anchorPoint, anchorSides, endAnchor, type AnchorSide, type ConnectorEnd, type Point, type ShapeKind, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { shapePath, sideVector } from "@/lib/whiteboard-geometry";
 import { libraryShapes } from "@/lib/whiteboard-shapes-library";
-import type { ConnectChoice } from "@/lib/whiteboard-connect";
+import { sideMidpoint, type ConnectChoice } from "@/lib/whiteboard-connect";
 import { LibraryPreview } from "./library-shape";
 
 // How far out of the shape the handles sit, and the radius of their hit
@@ -66,6 +66,51 @@ export function ConnectPreview({ from, to, zoom }: { from: Point; to: Point; zoo
     <g data-ui className="wb-connect-preview" pointerEvents="none">
       <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} strokeWidth={2 / zoom} />
       <circle cx={to.x} cy={to.y} r={4 / zoom} />
+    </g>
+  );
+}
+
+// The element a connector end will attach to (#942): its outline, the side
+// midpoints a fixed end snaps to, and the point the end takes – filled when
+// fixed near a side, hollow when it floats (shown at the middle before a
+// connector is started), on a port no midpoints. While an end is drawn and,
+// with the connector tool, already before pressing (`start`).
+export function ConnectTarget({
+  target,
+  end,
+  at,
+  zoom,
+  start,
+}: {
+  target: WhiteboardItem;
+  end: ConnectorEnd | undefined;
+  at: Point;
+  zoom: number;
+  start?: boolean;
+}) {
+  const fixed = !end?.port && !!endAnchor(end);
+  return (
+    <g
+      data-ui
+      className="wb-connect-target"
+      data-connect-target={target.id}
+      {...(fixed ? { "data-connect-fixed": "" } : {})}
+      {...(start ? { "data-connect-start": "" } : {})}
+      pointerEvents="none"
+    >
+      <path
+        className="wb-connect-outline"
+        d={shapePath(target.type === "shape" ? target.shape : "rectangle", target.w, target.h)}
+        transform={`translate(${target.x} ${target.y})${target.rotation ? ` rotate(${target.rotation} ${target.w / 2} ${target.h / 2})` : ""}`}
+        fill="none"
+        strokeWidth={2 / zoom}
+      />
+      {!end?.port &&
+        anchorSides.map((side) => {
+          const m = anchorPoint(target, sideMidpoint(side));
+          return <circle key={side} className="wb-connect-mid" cx={m.x} cy={m.y} r={3 / zoom} />;
+        })}
+      <circle className={`wb-connect-anchor${fixed ? " fixed" : ""}`} cx={at.x} cy={at.y} r={5 / zoom} strokeWidth={2 / zoom} />
     </g>
   );
 }

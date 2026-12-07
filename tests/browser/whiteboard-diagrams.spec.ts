@@ -33,7 +33,7 @@ test("shape library, Mermaid import, auto layout, copy as Mermaid and a clickabl
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
-  const { board } = await setup(page, `Diagramme ${Date.now()}`);
+  const { boot, command, board } = await setup(page, `Diagramme ${Date.now()}`);
   await page.goto(`/#page=${board.id}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
   await expect(wb.locator(".wb-canvas")).toBeVisible();
@@ -59,7 +59,23 @@ test("shape library, Mermaid import, auto layout, copy as Mermaid and a clickabl
   await expect(wb.locator('[data-lib="uml:class"]')).toHaveCount(1);
   await expect(wb.locator('[data-lib="uml:class"]')).toContainText("Kunde");
   if (shots) await page.screenshot({ path: `${shots}/desktop-library-light.png` });
+  // Another page and back (#957): the library is still open, on the set
+  // chosen; once closed it stays closed.
+  const elsewhere = await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Anderswo ${Date.now()}`, kind: "document" });
+  const awayAndBack = async () => {
+    await page.goto(`/#page=${elsewhere.id}`);
+    await expect(wb).toHaveCount(0);
+    await page.goto(`/#page=${board.id}`);
+    await expect(wb.locator(".wb-canvas")).toBeVisible();
+  };
+  await awayAndBack();
+  await expect(library).toBeVisible();
+  await expect(library.getByRole("radio", { name: "UML" })).toHaveAttribute("aria-checked", "true");
+  await expect(library.getByRole("searchbox", { name: "Formen suchen" })).toHaveValue("");
   await library.getByRole("button", { name: "Formenbibliothek schließen" }).click();
+  await expect(library).toHaveCount(0);
+  await awayAndBack();
+  await expect(wb.locator('[data-lib="uml:class"]')).toHaveCount(1);
   await expect(library).toHaveCount(0);
   // Clear the board for the diagram.
   await wb.locator(".wb-canvas").click({ position: { x: 500, y: 40 } });
