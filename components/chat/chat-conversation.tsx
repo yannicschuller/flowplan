@@ -481,13 +481,10 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
               </Dropdown.Trigger>
               <Dropdown.Portal>
                 <Dropdown.Content className="dropdown" align="end">
-                  <Dropdown.Label className="dropdown-label">{t("Benachrichtigen bei", "Notify me about")}</Dropdown.Label>
+                  <Dropdown.Label className="menu-label">{t("Benachrichtigen bei", "Notify me about")}</Dropdown.Label>
                   <Dropdown.RadioGroup value={channel.notify} onValueChange={(v) => setLevel(v as NotifyLevel)}>
                     {(["all", "mentions", "muted"] as const).map((level) => (
                       <Dropdown.RadioItem key={level} value={level} className="dropdown-item">
-                        <Dropdown.ItemIndicator>
-                          <Check />
-                        </Dropdown.ItemIndicator>
                         {levelLabel[level]}
                       </Dropdown.RadioItem>
                     ))}

@@ -423,7 +423,11 @@
   box-shadow: var(--shadow);
 }
 .chat-message:hover .chat-message-tools,
-.chat-message:focus-within .chat-message-tools {
+.chat-message:focus-within .chat-message-tools,
+/* While the "More actions" menu is open (its content sits in a portal, so
+   neither hover nor focus is left on the message): a hidden trigger has no
+   position, and the menu opened in the top left corner. */
+.chat-message-tools:has([data-state="open"]) {
   display: flex;
 }
 .chat-react {
@@ -499,6 +503,22 @@
 }
 .chat-composer-files .chip {
   gap: 4px;
+}
+/* "Auch in den Kanal senden" (threads): its own line below the tools and
+   the send button, checkbox and text side by side – in a narrow thread it
+   wrapped between them, the checkbox above its text. */
+.chat-composer-bar > .chat-also {
+  order: 2;
+  flex: 1 0 100%;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.chat-composer-bar > .chat-composer-send {
+  order: 1;
+}
+.chat-also input {
+  flex: none;
+  margin: 0;
 }
 .chat-also,
 .chat-later {
@@ -895,7 +915,7 @@
   }
 }
 @media (hover: none) {
-  .chat-message:not(:focus-within) .chat-message-tools {
+  .chat-message:not(:focus-within) .chat-message-tools:not(:has([data-state="open"])) {
     display: none;
   }
 }

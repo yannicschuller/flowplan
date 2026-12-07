@@ -76,6 +76,21 @@ test("two members chat: post, mention, unread, reaction, thread and a direct mes
     await bMessage.getByRole("button", { name: "Mit 👍 reagieren" }).click();
     await expect(oMessage.getByRole("button", { name: /👍 1/ })).toBeVisible({ timeout: 30_000 });
 
+    // "Weitere Aktionen" opens its menu next to the button, also once the
+    // pointer has left the message (it opened in the top left corner).
+    await bMessage.hover();
+    const more = bMessage.getByRole("button", { name: "Weitere Aktionen" });
+    await more.click();
+    await b.page.mouse.move(5, 5);
+    const menu = b.page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const trigger = (await more.boundingBox())!,
+      box = (await menu.boundingBox())!;
+    expect(Math.abs(box.x + box.width - (trigger.x + trigger.width))).toBeLessThan(40);
+    expect(box.y).toBeGreaterThan(trigger.y - box.height - 40);
+    await b.page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
     // A reply in the thread, also sent to the channel.
     await bMessage.hover();
     await bMessage.getByRole("button", { name: "Im Thread antworten" }).click();
