@@ -4,7 +4,10 @@
 //   STUN_URLS    comma-separated stun: addresses. Unset: the TURN server's
 //                own address when TURN is configured (coturn answers STUN
 //                too), else stun:stun.l.google.com:19302. "none": no STUN
-//                (peers in one network only).
+//                (peers in one network only). Google's STUN server sees
+//                the IP addresses of the people calling: the browsers
+//                and the administration say so (`googleStun`, the
+//                recommendation "calls-stun").
 //   TURN_URLS    comma-separated turn:/turns: addresses of a TURN server
 //                (coturn of the Compose profile `calls`), e.g.
 //                "turn:turn.example.org:3478?transport=udp,turns:turn.example.org:5349".
@@ -20,12 +23,16 @@
 import { createHmac, randomBytes } from "node:crypto";
 
 export type IceServer = { urls: string[]; username?: string; credential?: string };
-export type IceConfig = { iceServers: IceServer[]; turn: boolean; expiresAt: number | null };
+// `googleStun`: Google's STUN server is among them – it learns the IP
+// addresses of the people calling (the call's settings say so).
+export type IceConfig = { iceServers: IceServer[]; turn: boolean; expiresAt: number | null; googleStun: boolean };
 
 export const DEFAULT_STUN = "stun:stun.l.google.com:19302";
 export const DEFAULT_TURN_TTL = 43_200;
 const MIN_TTL = 600;
 const MAX_TTL = 172_800;
+// Google's public STUN servers (stun.l.google.com, stun1 … stun4.l.google.com).
+export const isGoogleStun = (url: string) => /^stuns?:stun\d?\.l\.google\.com(:\d{1,5})?(\?.*)?$/i.test(url.trim());
 
 type Env = Record<string, string | undefined>;
 
@@ -83,5 +90,10 @@ export function iceConfig(env: Env = process.env, now = Date.now()): IceConfig {
     expiresAt = expiry * 1000;
     servers.push({ urls: turnUrls, ...turnCredentials(secret, expiry) });
   }
-  return { iceServers: servers, turn, expiresAt };
+  return { iceServers: servers, turn, expiresAt, googleStun: stun.some(isGoogleStun) };
+}
+// Whether calls of this instance reach Google's STUN server: with the media
+// server (LiveKit) the browsers use its ICE servers instead of these.
+export function googleStunUsed(mediaServer: boolean, env: Env = process.env) {
+  return !mediaServer && iceConfig(env).googleStun;
 }

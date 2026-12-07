@@ -2,13 +2,18 @@
 // Settings → Instance → Name & version → Calls (#954): how long recordings of calls are
 // kept and which speech recognition makes their transcripts. The media
 // server itself (LiveKit) is set up with environment variables only; its
-// state shows in the monitoring.
+// state shows in the monitoring. While calls reach Google's STUN server
+// (no STUN or TURN of the instance, lib/calls/turn.ts), a hint says so.
+import { Info } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
 import { SettingGroup } from "../../settings-ui";
-import { InstanceNumber, InstanceSelect } from "./parts";
+import { useAdminData } from "../admin-context";
+import { InstanceNumber, InstanceSelect, useDocs } from "./parts";
 
 export function CallsMedia() {
   const t = useT();
+  const docs = useDocs();
+  const { data } = useAdminData();
   return (
     <SettingGroup
       id="calls-media"
@@ -18,6 +23,22 @@ export function CallsMedia() {
         "Recordings, transcripts and large calls need a media server (LiveKit, through LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET). The monitoring shows its state.",
       )}
     >
+      {data?.callsGoogleStun && (
+        <div className="callout admin-update" role="status">
+          <Info size={20} aria-hidden="true" />
+          <span>
+            {t(
+              "Calls nutzen Googles STUN-Server; dabei sieht Google die IP-Adressen der Teilnehmenden. Richte einen eigenen TURN/STUN ein (Compose-Profil calls) oder schalte es mit STUN_URLS=none ab.",
+              "Calls use Google's STUN server; Google sees the IP addresses of the participants. Set up your own TURN/STUN (Compose profile calls) or switch it off with STUN_URLS=none.",
+            )}
+          </span>
+          <span className="admin-update-links">
+            <a href={docs("calls", "fuer-admins-stun-und-turn", "for-admins-stun-and-turn")} target="_blank" rel="noreferrer">
+              {t("STUN und TURN einrichten", "Set up STUN and TURN")}
+            </a>
+          </span>
+        </div>
+      )}
       <InstanceNumber
         field="callRecordingDays"
         label={t("Aufzeichnungen aufbewahren", "Keep recordings")}
