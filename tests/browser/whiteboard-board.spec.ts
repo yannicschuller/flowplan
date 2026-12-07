@@ -205,7 +205,7 @@ test("touch: the handles of a selected group resize it (#985)", async ({ page },
   const b0 = (await two.boundingBox())!;
   const handle = (await wb.locator(".wb-group-handle.wb-handle-se").boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
-  const touch = (type: string, x = 0, y = 0) =>
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   // A finger a little off the small square still takes the handle.
   const x = handle.x + handle.width / 2 + 8,
