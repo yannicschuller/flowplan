@@ -223,7 +223,10 @@ test("Someone who only reads the page sees no item that changes it", async ({ pa
   await expect(row(reader, text)).toBeVisible();
   await row(reader, text).locator(".my-task-text").click({ button: "right" });
   await expect(menu(reader)).toBeVisible();
-  await expect(menu(reader).getByRole("menuitem")).toHaveText(["Öffnen"]);
+  // Nothing that changes the page: the own reminder (#973) and "Auswählen"
+  // (#971 – the selection's actions skip what the person may not change)
+  // touch only the reader's own things.
+  await expect(menu(reader).getByRole("menuitem")).toHaveText(["Erinnerung", "Auswählen", "Öffnen"]);
   await expect(menu(reader).getByRole("menuitemradio")).toHaveCount(0);
   // Nor does the row offer to move it.
   await reader.keyboard.press("Escape");

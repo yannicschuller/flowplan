@@ -112,8 +112,10 @@ test("tasks of other workspaces follow in their own section", async ({ page }, i
   await expect(group).toContainText(text);
   // Not among the tasks of the current workspace.
   await expect(page.locator(".my-tasks > .my-tasks-group", { hasText: text })).toHaveCount(0);
-  // Opening it switches to that workspace.
-  await group.locator("li", { hasText: text }).getByRole("button", { name: "Umzug" }).click();
+  // Opening it ("Öffnen" in its menu; a click on the page's name moves the
+  // task since #969) switches to that workspace.
+  await group.locator("li", { hasText: text }).locator(".my-task-text").click({ button: "right" });
+  await page.locator(".my-task-menu").getByRole("menuitem", { name: "Öffnen" }).click();
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toContainText(text);
 });
 

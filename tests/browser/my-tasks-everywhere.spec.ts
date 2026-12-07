@@ -76,8 +76,10 @@ test("Alle Arbeitsbereiche: one list with the workspace of each task, filtered, 
   await expect(page.getByRole("group", { name: "Arbeitsbereiche filtern" })).toHaveCount(0);
   await withTaskFilters(page, (filters) => filters.getByRole("radio", { name: "Alle Arbeitsbereiche" }).check());
   await expect(thereItem.locator(".my-task-workspace > span:last-child")).toHaveText(name);
-  // A click opens the task's page in its workspace.
-  await thereItem.getByRole("button", { name: `Bauantrag ${stamp}` }).click();
+  // "Öffnen" in its menu opens the task's page in its workspace (a click on
+  // the page's name moves the task since #969).
+  await thereItem.locator(".my-task-text").click({ button: "right" });
+  await page.locator(".my-task-menu").getByRole("menuitem", { name: "Öffnen" }).click();
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toContainText(there);
   await expect.poll(async () => (await page.evaluate(() => location.hash)).startsWith("#page=")).toBe(true);
   expect(errors).toEqual([]);

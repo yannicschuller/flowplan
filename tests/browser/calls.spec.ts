@@ -254,9 +254,13 @@ test("the same account on a second tab adds the device or transfers the call", a
     await secondPanel.getByRole("button", { name: "Ton an", exact: true }).click();
     await expect(secondPanel.getByText("Du bist jetzt hier im Anruf – Ton an?")).toHaveCount(0);
     await expect(secondPanel.getByRole("button", { name: "Ton auf diesem Gerät aus" })).toBeVisible();
-    // The last device leaving ends the call for the person.
+    // The last device leaving takes the person out: hanging up closes the
+    // call screen (closeCall, as for anyone who leaves – "Der Anruf ist für
+    // dich beendet." is for a call ended by others), and with nobody left
+    // the call is over – the page offers to start one again.
     await secondPanel.getByRole("button", { name: "Auflegen" }).click();
-    await expect(secondPanel.getByText("Der Anruf ist für dich beendet.")).toBeVisible({ timeout: 15_000 });
+    await expect(secondPanel).toHaveCount(0);
+    await expect(second.getByRole("button", { name: "Anruf starten" })).toBeVisible({ timeout: 15_000 });
     expect(errors).toEqual([]);
   } finally {
     for (const context of contexts) await context.close();

@@ -62,7 +62,8 @@ test("workspaces get an emoji or an image as their symbol", async ({
   await expect(
     page.locator(".workspace-switch .workspace-letter img"),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Entfernen" }).click();
+  // Exact: pages of other specs in the sidebar (“Termin entfernen …”) match too.
+  await page.getByRole("button", { name: "Entfernen", exact: true }).click();
   await expect.poll(icon).toBe("");
   await expect(page.locator(".workspace-switch .workspace-letter")).toHaveText(
     boot.workspace.name.slice(0, 1).toUpperCase(),

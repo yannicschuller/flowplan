@@ -61,7 +61,7 @@ test("shape library, Mermaid import, auto layout, copy as Mermaid and a clickabl
   if (shots) await page.screenshot({ path: `${shots}/desktop-library-light.png` });
   // Another page and back (#957): the library is still open, on the set
   // chosen; once closed it stays closed.
-  const elsewhere = await command({ action: "page.create", spaceId: boot.spaces[0].id, title: `Anderswo ${Date.now()}`, kind: "document" });
+  const elsewhere = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Anderswo ${Date.now()}`, kind: "document" });
   const awayAndBack = async () => {
     await page.goto(`/#page=${elsewhere.id}`);
     await expect(wb).toHaveCount(0);

@@ -62,8 +62,11 @@ test("plan a meeting, create its guest link, admit a guest from the waiting room
     await org.goto(`${origin}/`);
     // "Meetings" in the sidebar, while the feature is on.
     await org.getByRole("complementary").getByRole("button", { name: "Meetings", exact: true }).click({ timeout: 30_000 });
-    await expect(org.getByRole("navigation", { name: "Meetings" })).toBeVisible({ timeout: 30_000 });
-    await org.getByRole("button", { name: "Planen" }).click();
+    // The page's header (d69cb74c): "Meetings"; "Meeting planen" there once
+    // meetings exist, in the empty state before – the list (a navigation)
+    // only with meetings.
+    await expect(org.getByRole("heading", { level: 1, name: "Meetings" })).toBeVisible({ timeout: 30_000 });
+    await org.getByRole("button", { name: "Meeting planen", exact: true }).click();
     const dialog = org.getByRole("dialog", { name: "Meeting planen" });
     await dialog.getByLabel("Titel").fill(title);
     await dialog.getByRole("button", { name: "Einladen" }).click();
