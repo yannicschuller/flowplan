@@ -113,6 +113,7 @@ import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
 import { moveMyTask, taskMoveTargets, undoMoveMyTask } from "./my-task-move";
+import { runTasksBatch, undoTasksBatch } from "./my-tasks-batch";
 import { setTaskProperties } from "./my-task-properties";
 import { syncedUsage } from "./synced-blocks";
 import { linkMention } from "./page-graph";
@@ -2452,6 +2453,13 @@ async function runCommand(
         break;
       case "task.move.undo":
         result = await undoMoveMyTask(user, b, afterCommit);
+        break;
+      // Several tasks at once in My tasks (#971, lib/my-tasks-batch.ts).
+      case "tasks.batch":
+        result = await runTasksBatch(user, b);
+        break;
+      case "tasks.batch.undo":
+        result = await undoTasksBatch(user, b);
         break;
       case "task.moveTargets":
         result = { targets: await taskMoveTargets(user, uuid.parse(b.workspaceId), typeof b.exclude === "string" ? b.exclude : null) };

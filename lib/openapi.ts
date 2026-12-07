@@ -120,7 +120,7 @@ export const commandActionNames = [
   "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
-  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
+  "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
   "journal.settings", "journal.lock", "journal.unlock", "journal.relock", "journal.entry", "journal.roll", "journal.link", "journal.removeEmpty", "journal.summary", "journal.aiSummary", "journal.completedMine", "block.ids",
   "linked.command", "document.sync", "document.rescue", "document.markdown", "document.markdown.apply",
   "snapshot.restoreBlock", "snapshot.restore",
@@ -1666,6 +1666,38 @@ export const commandActions: ActionDoc[] = [
     description:
       "Undoes `task.move` with its answer's `undo`: the task item (found by its block id) or the record it made leaves the destination, and the original goes back – the task item to its place in its document, the record out of the trash. 409 when a document changed so that it no longer fits. Needs edit rights on both sides.",
     input: z.object({ action: z.literal("task.move.undo"), from: z.record(z.string(), z.unknown()), to: z.record(z.string(), z.unknown()) }),
+    result: okResult,
+  },
+  {
+    action: "tasks.batch",
+    summary: "Change several tasks at once",
+    description:
+      "My tasks' selection (#971): up to 200 `items` – tasks in documents (`kind: \"task\"`, found and checked like `task.update`) and records (`kind: \"record\"`) – get the same `op`: `due` sets the due date (an item's own `due` wins; null removes it), `done` ticks them off, `delete` removes the tasks from their documents and moves the records to the trash, `move` moves them like `task.move` to `targetId`. Each item goes through the command for one task with its own checks; items you may not change (read-only, locked, behind a PIN, changed meanwhile) are skipped and counted in `skipped`. `undo` goes to `tasks.batch.undo` unchanged and puts the whole batch back.",
+    input: z.object({
+      action: z.literal("tasks.batch"),
+      items: z
+        .array(
+          z.discriminatedUnion("kind", [
+            z.object({ kind: z.literal("task"), pageId: uuid, rowId: uuid.nullable().optional(), index: z.number().int().min(0).max(5000), text: z.string().max(500), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }),
+            z.object({ kind: z.literal("record"), pageId: uuid, rowId: uuid, due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }),
+          ]),
+        )
+        .min(1)
+        .max(200),
+      op: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("due"), due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional() }),
+        z.object({ kind: z.literal("done"), today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+        z.object({ kind: z.literal("delete") }),
+        z.object({ kind: z.literal("move"), targetId: uuid }),
+      ]),
+    }),
+    result: z.object({ done: z.number().int(), skipped: z.number().int(), undo: z.array(z.record(z.string(), z.unknown())) }),
+  },
+  {
+    action: "tasks.batch.undo",
+    summary: "Undo a change of several tasks",
+    description: "Runs the `undo` of a `tasks.batch` answer: every task and record back as it was before. Needs the same rights.",
+    input: z.object({ action: z.literal("tasks.batch.undo"), undo: z.array(z.record(z.string(), z.unknown())).max(400) }),
     result: okResult,
   },
   {

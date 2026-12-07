@@ -104,6 +104,17 @@
 // and subtasks stay), a record's into its title property (row.update).
 // Only where the person may change it; a single click keeps doing what it
 // did.
+//
+// #971: several tasks at once. Cmd/Ctrl+click toggles a row or card in the
+// selection, Shift+click adds the range from the last one clicked (not on
+// the box, a field or a button's own action); on touch screens "Auswählen"
+// in the row's menu starts a selection where a tap toggles a row. Esc
+// empties it. While something is selected, a bar offers "Fälligkeit …",
+// "Erledigt", "In Seite verschieben …", "Löschen" and "Auswahl aufheben";
+// dragging a selected row or card takes all selected ones to that group.
+// One command for the batch (tasks.batch, lib/my-tasks-batch.ts) with each
+// task's own checks: what the person may not change is skipped and
+// counted; one "Rückgängig" puts the whole batch back.
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -123,7 +134,7 @@ import { FOLDABLE_GROUPS, isFoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { showUndo } from "./toast";
-import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardColumn } from "@/lib/board-due";
+import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, shiftDay, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
 import { optimistic } from "@/lib/optimistic";
@@ -421,6 +432,38 @@ export function MyTasks({
   const [editing, setEditing] = useState<string | null>(null);
   // #969: "In Seite verschieben …" open for this task or record.
   const [moving, setMoving] = useState<{ source: TaskMoveSource; title: string; where: string; workspaceId: string; open: () => void } | null>(null);
+  // #971: the selection (entry keys), the touch screens' selection mode,
+  // the row a Shift+click counts from, the bar's state.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [selecting, setSelecting] = useState(false);
+  const selectAnchor = useRef<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchDue, setBatchDue] = useState(false);
+  const [batchMove, setBatchMove] = useState(false);
+  const clearSelection = useCallback(() => {
+    setSelected(new Set());
+    setSelecting(false);
+    setBatchDue(false);
+    selectAnchor.current = null;
+  }, []);
+  const startSelecting = (key: string) => {
+    setSelecting(true);
+    setSelected((current) => new Set(current).add(key));
+    selectAnchor.current = key;
+  };
+  // Esc empties the selection (not while typing or in a dialog).
+  const anySelected = selected.size > 0;
+  useEffect(() => {
+    if (!anySelected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
+      clearSelection();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [anySelected, clearSelection]);
   // #961: the due groups folded (the person's, from the server).
   const folded = useFoldedGroups();
   // Tasks just ticked off stay in their group, struck through, until they
@@ -1114,6 +1157,94 @@ export function MyTasks({
   // While a new task is typed: the open ones like it (#865).
   const similar = addFocused && !targetOpen ? similarTasks(draft, entries.filter((entry) => !entry.checked), (entry) => searchTexts(entry)[0] || "") : [];
   const loading = !tasks || (wantRecords && !records);
+  // #971: the selection in the order shown (the due groups), for Shift+click.
+  const shownKeys = groupByDue(found).flatMap(([, group]) => group.map((entry) => entry.key));
+  const picked = () => found.filter((entry) => selected.has(entry.key));
+  // A click on a row or card: Cmd/Ctrl toggles it, Shift adds the range,
+  // in the touch screens' selection mode a tap toggles it.
+  const selectClick = (key: string, e: React.MouseEvent<HTMLElement>) => {
+    const el = e.target instanceof Element ? e.target : null;
+    if (el?.closest("input, textarea, select")) return;
+    if (!(e.metaKey || e.ctrlKey || e.shiftKey || selecting)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const anchor = selectAnchor.current;
+    setSelected((current) => {
+      const next = new Set(current);
+      if (e.shiftKey && anchor && shownKeys.includes(anchor)) {
+        const a = shownKeys.indexOf(anchor),
+          b = shownKeys.indexOf(key);
+        for (const k of shownKeys.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(k);
+      } else if (next.has(key)) next.delete(key);
+      else next.add(key);
+      if (!next.size) setSelecting(false);
+      return next;
+    });
+    if (!e.shiftKey || !anchor) selectAnchor.current = key;
+  };
+  function withSelect(key: string, row: TaskMenuRow): TaskMenuRow {
+    return {
+      ...row,
+      onClickCapture: (e) => {
+        row.onClickCapture(e);
+        if (!e.isPropagationStopped()) selectClick(key, e);
+      },
+      // Shift+click: no text selected on the way.
+      onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
+        if (e.shiftKey && !(e.target instanceof Element && e.target.closest("input, textarea"))) e.preventDefault();
+      },
+    } as TaskMenuRow;
+  }
+  // The batch (#971): one command, one "Rückgängig".
+  const batchItem = (entry: Entry, due?: string | null) =>
+    entry.kind === "task"
+      ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined ? { due } : {}) }
+      : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined ? { due } : {}) };
+  type BatchOp = { kind: "due"; due?: string | null } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string };
+  const runBatch = async (op: BatchOp, list: { entry: Entry; due?: string | null }[], targetTitle = "") => {
+    if (!list.length || batchBusy) return;
+    setBatchBusy(true);
+    const reload = async () => {
+      await reloadTasks();
+      if (!everywhere) await loadRecords();
+      onChanged();
+    };
+    try {
+      const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
+        action: "tasks.batch",
+        items: list.map((x) => batchItem(x.entry, x.due)),
+        op: op.kind === "done" ? { kind: "done", today: today() } : op,
+      });
+      clearSelection();
+      setBatchMove(false);
+      await reload();
+      const n = r.done;
+      const what =
+        op.kind === "due"
+          ? t(`Fälligkeit von ${n} Aufgaben geändert`, `Due date of ${n} tasks changed`)
+          : op.kind === "done"
+            ? t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
+            : op.kind === "delete"
+              ? t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
+              : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
+      const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
+      if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
+      else
+        showUndo(what + skipped, async () => {
+          try {
+            await api("/api/command", { action: "tasks.batch.undo", undo: r.undo });
+          } catch (e) {
+            onError((e as Error).message);
+          }
+          await reload();
+        });
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+  const batchAll = (op: BatchOp, targetTitle = "") => void runBatch(op, picked().map((entry) => ({ entry })), targetTitle);
   const filtered = source !== DEFAULTS.source || person !== DEFAULTS.person || range !== DEFAULTS.range || !!database || !!query;
 
   // The workspace a task or record is from, in "Alle Arbeitsbereiche".
@@ -1174,6 +1305,7 @@ export function MyTasks({
       // In the list only: the board's cards have no field for it.
       rename: layout === "list" && titleEditable({ kind: "task", editable: task.editable }) ? () => setEditing(key) : undefined,
       relocate: task.editable !== false ? () => moveTask(task) : undefined,
+      select: m ? () => startSelecting(key) : undefined,
       remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
     };
   };
@@ -1204,11 +1336,12 @@ export function MyTasks({
       onOpen: () => onOpen(record.pageId, record.rowId),
       rename: layout === "list" && record.version !== undefined && titleEditable({ kind: "record", ...record }) ? () => setEditing(m.key) : undefined,
       relocate: record.editable === true ? () => moveRecordTo(record) : undefined,
+      select: () => startSelecting(m.key),
       remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
     };
   };
   const menuOf = (entry: Entry): TaskMenuRow =>
-    taskMenu.row(entry.kind === "task" ? taskMenuTarget(entry.task, mover(entry)) : recordMenuTarget(entry.record, mover(entry)));
+    withSelect(entry.key, taskMenu.row(entry.kind === "task" ? taskMenuTarget(entry.task, mover(entry)) : recordMenuTarget(entry.record, mover(entry))));
   const endDrag = () => {
     dragged.current = null;
     setDragging(null);
@@ -1221,7 +1354,7 @@ export function MyTasks({
     const draggable = !phone && canDrag(m) && editing !== m.key;
     return {
       draggable: draggable || undefined,
-      className: [dragging === m.key && "dragging", flash === m.key && "flash"].filter(Boolean).join(" ") || undefined,
+      className: [dragging === m.key && "dragging", flash === m.key && "flash", selected.has(m.key) && "selected"].filter(Boolean).join(" ") || undefined,
       onDragStart: draggable
         ? (e: React.DragEvent<HTMLLIElement>) => {
             dragged.current = m.key;
@@ -1266,7 +1399,7 @@ export function MyTasks({
       <li
         key={`${key}:${task.text}`}
         data-task-key={key}
-        {...taskMenu.row(taskMenuTarget(task, m))}
+        {...(m ? withSelect(key, taskMenu.row(taskMenuTarget(task, m))) : taskMenu.row(taskMenuTarget(task, m)))}
         data-menu-open={taskMenu.openKey === key || undefined}
         className={[checked && "checked", drag?.className].filter(Boolean).join(" ")}
         draggable={drag?.draggable}
@@ -1420,7 +1553,13 @@ export function MyTasks({
       </RecordRow>
     );
   // The same entries as cards of the board (#564).
+  // A card in the selection (#971): dropped elsewhere, it takes all selected along.
   const card = (entry: Entry): BoardCard => {
+    const base = cardOf(entry);
+    if (!selected.has(entry.key) || selected.size < 2) return { ...base, selected: selected.has(entry.key) };
+    return { ...base, selected: true, onMove: (due) => void runBatch({ kind: "due", due }, picked().filter((e) => !e.checked).map((e) => ({ entry: e }))) };
+  };
+  const cardOf = (entry: Entry): BoardCard => {
     if (entry.kind === "task") {
       const task = entry.task;
       return {
@@ -1467,6 +1606,15 @@ export function MyTasks({
     anchor.current = null;
     endDrag();
     if (!entry) return;
+    // A selected row takes all selected along, each with its own new date.
+    if (selected.has(entry.key) && selected.size > 1) {
+      const list = picked()
+        .filter((e) => !e.checked)
+        .map((e) => ({ entry: e, due: dropDue(name, e.due, day) }))
+        .filter((x): x is { entry: Entry; due: string | null } => x.due !== undefined);
+      void runBatch({ kind: "due" }, list);
+      return;
+    }
     const m = mover(entry);
     const due = canDrag({ ...m, busy: false }) ? dropDue(name, m.due, day) : undefined;
     if (due !== undefined) m.onMove(due);
@@ -2094,6 +2242,66 @@ export function MyTasks({
         </div>
       )}
       {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
+      {selected.size > 0 && (
+        <div className="my-tasks-bulk" role="toolbar" aria-label={t("Ausgewählte Aufgaben", "Selected tasks")}>
+          <span className="my-tasks-bulk-count" role="status">
+            {t(`${selected.size} ausgewählt`, `${selected.size} selected`)}
+          </span>
+          <button type="button" className="toolbar-chip" aria-expanded={batchDue} disabled={batchBusy} onClick={() => setBatchDue((open) => !open)}>
+            <CalendarBlank size={15} aria-hidden="true" />
+            <span className="toolbar-chip-text">{t("Fälligkeit …", "Due date …")}</span>
+          </button>
+          <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "done" })}>
+            <CheckSquare size={15} aria-hidden="true" />
+            <span className="toolbar-chip-text">{t("Erledigt", "Done")}</span>
+          </button>
+          <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={batchBusy} onClick={() => setBatchMove(true)}>
+            <span className="toolbar-chip-text">{t("In Seite verschieben …", "Move to page …")}</span>
+          </button>
+          <button type="button" className="toolbar-chip danger" disabled={batchBusy} onClick={() => batchAll({ kind: "delete" })}>
+            <span className="toolbar-chip-text">{t("Löschen", "Delete")}</span>
+          </button>
+          <button type="button" className="text-button my-tasks-bulk-clear" onClick={clearSelection}>
+            {t("Auswahl aufheben", "Clear selection")}
+          </button>
+          {batchDue && (
+            <div className="my-tasks-bulk-due" role="group" aria-label={t("Neue Fälligkeit", "New due date")}>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: day })}>
+                {t("Heute", "Today")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 1) })}>
+                {t("Morgen", "Tomorrow")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 7) })}>
+                {t("Nächste Woche", "Next week")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: null })}>
+                {t("Kein Datum", "No date")}
+              </button>
+              <input
+                type="date"
+                aria-label={t("Datum wählen", "Choose a date")}
+                disabled={batchBusy}
+                onChange={(e) => e.target.value && batchAll({ kind: "due", due: e.target.value })}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {batchMove && (
+        <MyTaskMoveDialog
+          source={null}
+          title={t(`${selected.size} Aufgaben`, `${selected.size} tasks`)}
+          where=""
+          workspaceId={workspaceId}
+          onClose={() => setBatchMove(false)}
+          onDone={() => setBatchMove(false)}
+          onChoose={async (targetId, label) => {
+            const name = label || t("Ohne Titel", "Untitled");
+            await runBatch({ kind: "move", targetId }, picked().map((entry) => ({ entry })), name);
+          }}
+        />
+      )}
       {loading ? (
         <ListSkeleton rows={4} label={t("Aufgaben werden geladen …", "Loading tasks …")} />
       ) : searching && !found.length ? (

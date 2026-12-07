@@ -57,6 +57,13 @@
       "issues": [
         969
       ]
+    },
+    {
+      "de": "Mehrere Aufgaben auf einmal: In Meine Aufgaben wählst du mit Strg/⌘-Klick und Umschalt-Klick aus (auf dem Handy „Auswählen“ im Menü). Eine Leiste setzt die Fälligkeit, hakt ab, verschiebt oder löscht alle; Ziehen nimmt alle mit, und ein „Rückgängig“ nimmt alles zurück.",
+      "en": "Several tasks at once: in My tasks, select with Ctrl/⌘-click and Shift-click (on phones, “Select” in the menu). A bar sets the due date, ticks off, moves or deletes them all; dragging takes all along, and one “Undo” reverts everything.",
+      "issues": [
+        971
+      ]
     }
   ]
 }

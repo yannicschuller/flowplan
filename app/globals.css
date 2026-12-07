@@ -20864,6 +20864,50 @@ label.task-due {
 .my-record-editing {
   width: 100%;
 }
+/* Several tasks at once (#971): selected rows and cards are tinted and
+   outlined; the bar of the selection sticks to the bottom of the list. */
+.my-tasks-group li.selected,
+.my-task-card.selected {
+  background: var(--blue-light);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+.my-tasks-bulk {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md, 0 4px 16px rgb(0 0 0 / 0.12));
+}
+.my-tasks-bulk-count {
+  font-weight: 600;
+  margin-right: 4px;
+}
+.my-tasks-bulk-clear {
+  margin-left: auto;
+}
+.my-tasks-bulk-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+}
+.my-tasks-bulk-due input[type="date"] {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
 /* The source label moves the task to another page (#969, "In Seite
    verschieben …"): it reads as a button. */
 .my-record-db.my-task-source {
