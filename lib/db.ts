@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 174;
+export const SCHEMA_VERSION = 175;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1828,6 +1828,9 @@ function migrate(d: DatabaseSync) {
   // recordings with everyone's consent, webinars and their Q&A, breakout
   // rooms, people removed from a call.
   migrateCallMedia(d);
+  // Schema 175 – more than one device in a call (lib/calls/store.ts):
+  // call_devices, the devices a person added beside their main one.
+  migrateCallDevices(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -2103,6 +2106,19 @@ export function migrateChatExtras(d: DatabaseSync) {
 // call_questions, call_question_votes – a webinar's Q&A list and its votes;
 //   gone with the call.
 // An older version would not know the tables, hence the number.
+// Schema 175 – a person in a call on more than one device (lib/calls/
+// store.ts "Devices"): call_members keeps one row per person – their main
+// device (client_id) – and call_devices the devices they added beside it
+// ("Dieses Gerät hinzufügen"): the tab (client_id), a random id the others
+// address it by (peer_id, never the account's), when it joined and was last
+// seen, a raised hand and its media state. Rows go with the person's row
+// (foreign key), with the call, or when the device leaves or drops out.
+// An older version would not know the table, hence the number.
+export function migrateCallDevices(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS call_devices(call_id TEXT NOT NULL,user_id TEXT NOT NULL,client_id TEXT NOT NULL,peer_id TEXT NOT NULL,joined_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,hand_at INTEGER,media TEXT,PRIMARY KEY(call_id,client_id),UNIQUE(call_id,peer_id),FOREIGN KEY(call_id,user_id) REFERENCES call_members(call_id,user_id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS call_devices_user ON call_devices(call_id,user_id);
+    CREATE INDEX IF NOT EXISTS call_devices_seen ON call_devices(seen_at);`);
+}
 export function migrateCallMedia(d: DatabaseSync) {
   const callColumns = (d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).map((c) => c.name);
   if (!callColumns.includes("webinar")) d.exec("ALTER TABLE calls ADD COLUMN webinar INTEGER NOT NULL DEFAULT 0");

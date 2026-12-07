@@ -41,7 +41,7 @@ import { HttpError } from "../auth";
 import { all, id as newId, one, run } from "../db";
 import type { Identity, Page } from "../types";
 import { deliver } from "./hub";
-import { mediaServerApi, parseRoomName, roomName, type MediaEvent } from "./livekit";
+import { identityOwner, mediaServerApi, parseRoomName, roomName, type MediaEvent } from "./livekit";
 import { mediaServerConfig } from "./media-config";
 import { consentOutcome, recordingDeleteAt, type RecordingStatus } from "./media-rules";
 import { announce, callRow, contextOf, participant, registerCallTick, type CallRow } from "./store";
@@ -432,11 +432,15 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
   if (event.event === "participant_joined" && event.room && event.identity) {
     const room = parseRoomName(event.room);
     if (!room) return { handled: false };
-    const member = await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", room.callId, event.identity);
+    // The identity is per device (lib/calls/livekit.ts identityOwner): a
+    // person's added device counts while it is in the call.
+    const owner = identityOwner(event.identity);
+    const member = await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", room.callId, owner.person);
+    const device = !owner.device || !member || !!(await one("SELECT 1 x FROM call_devices WHERE call_id=? AND user_id=? AND peer_id=?", room.callId, owner.person, owner.device));
     // A meeting's guest (#953) is in the main room.
     const { extraParticipants } = await import("./extras");
-    const guest = !member && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => g.id === event.identity);
-    if (!guest && (!member || (Number(member.room) || 0) !== room.breakout)) {
+    const guest = !member && !owner.device && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => g.id === event.identity);
+    if (!guest && (!member || !device || (Number(member.room) || 0) !== room.breakout)) {
       const api = mediaServerApi();
       await api?.remove(event.room, event.identity).catch(() => {});
       return { handled: true, removed: true };

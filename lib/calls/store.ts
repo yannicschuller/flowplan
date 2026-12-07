@@ -20,15 +20,38 @@
 // grants follow the right here; the larger features – recordings, breakout
 // rooms, webinars and their Q&A, moderation – live in lib/calls/media.ts
 // and lib/calls/recording.ts and show in the call's view below.
+//
+// Devices: a person is in a call once, on their main device (call_members,
+// client_id). Joining from another tab or device while they are in it,
+// they choose (JoinOptions.device):
+//   "add"       "Dieses Gerät hinzufügen": the device joins beside the main
+//               one (call_devices) – muted, camera off, its sound off in the
+//               browser (no echo in the same room) – to share a screen or
+//               show the whiteboard. It has a random id of its own (peer)
+//               the others address it by, its own media state and hand;
+//               rights, speaking, the breakout room and moderation stay the
+//               person's. At most CALL_MAX_DEVICES (3) per person; how they
+//               count towards the call's size: lib/calls/limits.ts.
+//               Removed by a moderator or out of rights, the person goes on
+//               all devices; leaving on the main device ends the added ones
+//               too (an added device takes over with "transfer").
+//   "transfer"  "Hierher übertragen": this device becomes the main one; the
+//               old one hears "replaced" ("Auf ein anderes Gerät übertragen",
+//               with "Hierher zurückholen").
+//   "ask"       the browser asks first: 409 { code: "already_in_call",
+//               options: ["add", "transfer"], devices } while the person is
+//               in the call on another device.
+// A client that sends no choice (an app that predates devices) gets
+// "transfer" – what joining from another tab always did.
 import { z } from "zod";
 import { HttpError } from "../auth";
 import { all, id as newId, one, run, transaction } from "../db";
 import { withReadMemo } from "../read-memo";
-import { callsChanged, ringPeople, type CallRing } from "../workspace-live";
+import { callsChanged, ringPeople, ringStopped, type CallRing } from "../workspace-live";
 import type { Identity } from "../types";
-import { callHasRoom, callMode, videoAllowed, type CallMode } from "./limits";
+import { CALL_MAX_DEVICES, callHasRoom, callLoad, callMode, deviceSends, videoAllowed, type CallMode } from "./limits";
 import { callFeatures, callMaxPeople, mediaServerConfig, type CallFeatures } from "./media-config";
-import { bestEffort, livekitToken, roomName } from "./livekit";
+import { bestEffort, deviceIdentity, identityMetadata, livekitToken, roomName } from "./livekit";
 import { ADMITTED, LISTENS, isModerator, joinNeedsConsent, orderQuestions, speakerLevel, type RecordingStatus } from "./media-rules";
 import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type CallRight } from "./rights";
 import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal";
@@ -42,6 +65,9 @@ export const SEEN_EVERY_MS = 30_000;
 export const STALE_MS = 70_000;
 
 export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; blur?: boolean; camStream?: string; screenStream?: string };
+// A device a person added beside their main one: `peer` is the id the
+// others' browsers address it by (signalling, LiveKit "<account>:<peer>").
+export type DeviceView = { peer: string; media: CallMedia; hand: number | null; joinedAt: number };
 export type Participant = {
   id: string;
   name: string;
@@ -57,6 +83,8 @@ export type Participant = {
   moderator: boolean;
   // A guest without an account (#953, lib/calls/extras.ts).
   guest?: boolean;
+  // The devices they added beside the main one (absent: just the one).
+  devices?: DeviceView[];
 };
 export type Breakout = { rooms: number; endsAt: number | null; message: string | null; at: number };
 export type RecordingView = { id: string; kind: "av" | "audio"; status: RecordingStatus; by: string | null; transcript: boolean; agreed: string[]; requestedAt: number };
@@ -140,6 +168,34 @@ function mediaOf(value: string | null): CallMedia {
 }
 export const callRow = async (callId: string) => await one<CallRow>("SELECT * FROM calls WHERE id=?", callId);
 export const contextOf = (row: CallRow): CallContext => ({ kind: row.context_kind, id: row.context_id });
+type DeviceRow = { user_id: string; client_id: string; peer_id: string; joined_at: number; seen_at: number; hand_at: number | null; media: string | null };
+const devicesOf = async (callId: string) =>
+  await all<DeviceRow>("SELECT user_id,client_id,peer_id,joined_at,seen_at,hand_at,media FROM call_devices WHERE call_id=? ORDER BY joined_at,peer_id", callId);
+// The LiveKit identities of a person in a call: the main device and the added ones.
+export async function personIdentities(callId: string, userId: string) {
+  const added = await all<{ peer_id: string }>("SELECT peer_id FROM call_devices WHERE call_id=? AND user_id=?", callId, userId);
+  return [deviceIdentity(userId), ...added.map((d) => deviceIdentity(userId, d.peer_id))];
+}
+// Who a signal addressed to `peer` goes to: a person's main device (their
+// account id), an added device (its peer id) or a guest (#953). `client`:
+// the one tab (null for a guest).
+export async function peerTarget(callId: string, peer: string): Promise<{ user: string; client: string | null; room: number; media: CallMedia } | null> {
+  const main = await one<{ client_id: string; room: number; media: string | null }>("SELECT client_id,room,media FROM call_members WHERE call_id=? AND user_id=?", callId, peer);
+  if (main) return { user: peer, client: main.client_id, room: Number(main.room) || 0, media: mediaOf(main.media) };
+  const added = await one<{ user_id: string; client_id: string; media: string | null; room: number }>(
+    "SELECT d.user_id,d.client_id,d.media,m.room FROM call_devices d JOIN call_members m ON m.call_id=d.call_id AND m.user_id=d.user_id WHERE d.call_id=? AND d.peer_id=?",
+    callId,
+    peer,
+  );
+  if (added) return { user: added.user_id, client: added.client_id, room: Number(added.room) || 0, media: mediaOf(added.media) };
+  const guest = (await extraParticipants(callId)).find((g) => g.id === peer);
+  return guest ? { user: guest.id, client: null, room: 0, media: guest.media } : null;
+}
+// Every device in the call: people, their added devices, guests.
+async function deviceCount(callId: string) {
+  const n = await one<{ n: number }>("SELECT (SELECT COUNT(*) FROM call_members WHERE call_id=?)+(SELECT COUNT(*) FROM call_devices WHERE call_id=?) n", callId, callId);
+  return Number(n?.n) + (await extraParticipants(callId)).length;
+}
 const members = async (callId: string) =>
   await all<MemberRow>(
     "SELECT m.user_id,m.client_id,m.joined_at,m.seen_at,m.speaker,m.hand_at,m.media,m.room,m.moderator,u.name FROM call_members m JOIN users u ON u.id=m.user_id WHERE m.call_id=? ORDER BY m.joined_at,m.user_id",
@@ -166,6 +222,12 @@ async function questionsView(callId: string): Promise<QuestionView[]> {
 }
 
 export async function view(row: CallRow): Promise<CallView> {
+  const added = new Map<string, DeviceView[]>();
+  for (const d of await devicesOf(row.id)) {
+    const list = added.get(d.user_id) ?? [];
+    list.push({ peer: d.peer_id, media: mediaOf(d.media), hand: d.hand_at, joinedAt: d.joined_at });
+    added.set(d.user_id, list);
+  }
   const people: Participant[] = (await members(row.id)).map((m) => ({
     id: m.user_id,
     name: m.name.slice(0, 200),
@@ -176,6 +238,7 @@ export async function view(row: CallRow): Promise<CallView> {
     joinedAt: m.joined_at,
     room: Number(m.room) || 0,
     moderator: !!m.moderator,
+    ...(added.has(m.user_id) ? { devices: added.get(m.user_id) } : {}),
   }));
   // Guests of a meeting's guest link (#953): they speak, never moderate.
   for (const g of await extraParticipants(row.id))
@@ -187,7 +250,7 @@ export async function view(row: CallRow): Promise<CallView> {
     context: contextKey(contextOf(row)),
     startedAt: row.started_at,
     startedBy: starter?.name ?? null,
-    mode: callMode(people.length, features.mediaServer),
+    mode: callMode(callLoad(people), features.mediaServer),
     people,
     media: features.mediaServer ? "livekit" : "mesh",
     features,
@@ -203,13 +266,15 @@ export async function view(row: CallRow): Promise<CallView> {
 // Reads first: nothing is written while everyone is there.
 async function sweep(row: CallRow, now = Date.now()) {
   const stale = await one("SELECT 1 x FROM call_members WHERE call_id=? AND seen_at<? LIMIT 1", row.id, now - STALE_MS);
+  const staleDevice = await one("SELECT 1 x FROM call_devices WHERE call_id=? AND seen_at<? LIMIT 1", row.id, now - STALE_MS);
+  const goneDevices = staleDevice ? await run("DELETE FROM call_devices WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS) : { changes: 0 };
   const gone = stale ? await run("DELETE FROM call_members WHERE call_id=? AND seen_at<?", row.id, now - STALE_MS) : { changes: 0 };
   const left = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", row.id);
   if (!Number(left?.n)) {
     await run("DELETE FROM calls WHERE id=?", row.id);
     return { changed: true, ended: true };
   }
-  return { changed: gone.changes > 0, ended: false };
+  return { changed: gone.changes > 0 || goneDevices.changes > 0, ended: false };
 }
 
 // Tells everyone in the call (and the readers of its context) what changed.
@@ -230,7 +295,9 @@ export async function callOf(callId: string) {
   const row = await callRow(callId);
   if (!row) return null;
   const n = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", callId);
-  return { id: row.id, context: contextOf(row), members: Number(n?.n), mediaOf: (value: string | null) => mediaOf(value) };
+  // `added`: the devices people added beside their main one (count towards the size).
+  const added = await one<{ n: number }>("SELECT COUNT(*) n FROM call_devices WHERE call_id=?", callId);
+  return { id: row.id, context: contextOf(row), members: Number(n?.n), added: Number(added?.n), mediaOf: (value: string | null) => mediaOf(value) };
 }
 export async function callViewOf(callId: string) {
   const row = await callRow(callId);
@@ -260,16 +327,39 @@ export async function callState(user: Identity, context: CallContext): Promise<C
 export type MediaAccess = { kind: "mesh" } | { kind: "livekit"; url: string; token: string; room: string };
 // `me.id` / `me.name` (#955): who joined – the app's native call layer
 // has no page that knows the signed-in person.
-export type Joined = CallState & { call: CallView; me: { speaker: boolean; moderator: boolean; id: string; name: string }; ice: IceConfig; media: MediaAccess };
+// `me.device`: the id the others address this tab by – the account's id on
+// the main device, the added device's peer id otherwise (`added`: true).
+export type Joined = CallState & {
+  call: CallView;
+  me: { speaker: boolean; moderator: boolean; id: string; name: string; device: string; added: boolean };
+  ice: IceConfig;
+  media: MediaAccess;
+};
+export type JoinDevice = "ask" | "add" | "transfer";
 export type JoinOptions = {
   // Agrees to the recording that is asked for or running (#954).
   consent?: boolean;
   // Starts the call as a webinar (only with the media server).
   webinar?: boolean;
+  // Already in the call on another device: see "Devices" above. Omitted:
+  // "transfer" (clients from before devices could be added).
+  device?: JoinDevice;
 };
-// Joins (or starts) the call of a context from the tab `clientId`. One
-// place per person: joining from another tab moves them there (the old
-// tab hears "replaced").
+export const ALREADY_IN_CALL = "Du bist schon auf einem anderen Gerät in diesem Anruf.";
+export const TOO_MANY_DEVICES = "Du bist schon mit 3 Geräten in diesem Anruf.";
+// A refusal the browser answers with a choice: `extra` (code, options,
+// devices) goes into the error's JSON (app/api/calls handler).
+export class CallJoinChoice extends HttpError {
+  constructor(
+    message: string,
+    public extra: { code: "already_in_call" | "too_many_devices"; options: ("add" | "transfer")[]; devices: number },
+  ) {
+    super(409, message);
+  }
+}
+// Joins (or starts) the call of a context from the tab `clientId`. A person
+// already in it on another device chooses (JoinOptions.device, "Devices"
+// above); a tab joining again (a reconnect) keeps its place.
 export async function joinCall(user: Identity, context: CallContext, clientId: string, now = Date.now(), options: JoinOptions = {}): Promise<Joined> {
   if (user.apiScope) throw new HttpError(403, "Nur im Browser verfügbar.");
   const access = await contextAccess(user, context);
@@ -292,11 +382,29 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
       row = (await one<CallRow>("SELECT * FROM calls WHERE context_kind=? AND context_id=?", context.kind, context.id))!;
     }
     if (removedFrom(row).includes(user.id)) throw new HttpError(403, REMOVED);
-    const existing = await one<{ client_id: string; speaker: number; room: number }>("SELECT client_id,speaker,room FROM call_members WHERE call_id=? AND user_id=?", row.id, user.id);
-    if (!existing) {
-      const others = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", row.id);
-      if (!callHasRoom(Number(others?.n) + (await extraParticipants(row.id)).length, callMaxPeople())) throw new HttpError(409, "Der Anruf ist voll.");
+    const existing = await one<{ client_id: string; speaker: number; room: number; moderator: number }>(
+      "SELECT client_id,speaker,room,moderator FROM call_members WHERE call_id=? AND user_id=?",
+      row.id,
+      user.id,
+    );
+    // This tab as an added device already (a reconnect).
+    const known =
+      existing && existing.client_id !== clientId
+        ? await one<{ peer_id: string }>("SELECT peer_id FROM call_devices WHERE call_id=? AND client_id=? AND user_id=?", row.id, clientId, user.id)
+        : undefined;
+    let how: "main" | "added" | "add" | "transfer" = "main";
+    if (existing && existing.client_id !== clientId) {
+      if (known) how = options.device === "transfer" ? "transfer" : "added";
+      else {
+        const choice = options.device ?? "transfer";
+        const added = await one<{ n: number }>("SELECT COUNT(*) n FROM call_devices WHERE call_id=? AND user_id=?", row.id, user.id);
+        const devices = 1 + Number(added?.n);
+        if (choice === "ask") throw new CallJoinChoice(ALREADY_IN_CALL, { code: "already_in_call", options: devices < CALL_MAX_DEVICES ? ["add", "transfer"] : ["transfer"], devices });
+        if (choice === "add" && devices >= CALL_MAX_DEVICES) throw new CallJoinChoice(TOO_MANY_DEVICES, { code: "too_many_devices", options: ["transfer"], devices });
+        how = choice;
+      }
     }
+    if ((!existing || how === "add") && !callHasRoom(await deviceCount(row.id), callMaxPeople())) throw new HttpError(409, "Der Anruf ist voll.");
     // A recording asked for or running: only who agrees joins (#954).
     const recording = await one<{ id: string; status: RecordingStatus }>(
       "SELECT id,status FROM call_recordings WHERE call_id=? AND status IN ('consent','recording') ORDER BY requested_at DESC LIMIT 1",
@@ -316,6 +424,23 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     const starter = row.started_by === user.id;
     const speaker = speakerLevel({ webinar: !!row.webinar, right: access.right, starter, admitted: existing?.speaker === ADMITTED });
     const moderator = isModerator({ starter, moderate: !!access.moderate, right: access.right }) ? 1 : 0;
+    if (existing && (how === "add" || how === "added")) {
+      // Beside the main device: muted, camera off (media NULL) – the person's
+      // row (speaking, room, moderating) stays as it is.
+      const peer = known?.peer_id ?? newId();
+      await run(
+        "INSERT INTO call_devices(call_id,user_id,client_id,peer_id,joined_at,seen_at,hand_at,media) VALUES(?,?,?,?,?,?,NULL,NULL) ON CONFLICT(call_id,client_id) DO UPDATE SET seen_at=excluded.seen_at,media=NULL",
+        row.id,
+        user.id,
+        clientId,
+        peer,
+        now,
+        now,
+      );
+      return { row, replaced: null, fresh: false, speaker: existing.speaker > 0, moderator: !!existing.moderator, room: Number(existing.room) || 0, device: peer as string | null };
+    }
+    // Taking over from an added device: it is the main one from now on.
+    if (known) await run("DELETE FROM call_devices WHERE call_id=? AND client_id=?", row.id, clientId);
     await run(
       "INSERT INTO call_members(call_id,user_id,client_id,joined_at,seen_at,speaker,hand_at,media,room,moderator) VALUES(?,?,?,?,?,?,NULL,NULL,0,?) ON CONFLICT(call_id,user_id) DO UPDATE SET client_id=excluded.client_id,seen_at=excluded.seen_at,speaker=excluded.speaker,media=NULL,moderator=excluded.moderator",
       row.id,
@@ -326,25 +451,44 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
       speaker,
       moderator,
     );
-    return { row, replaced: existing && existing.client_id !== clientId ? existing.client_id : null, speaker: speaker > 0, moderator: !!moderator, room: existing?.room ?? 0 };
+    return {
+      row,
+      replaced: existing && existing.client_id !== clientId ? existing.client_id : null,
+      fresh: !existing,
+      speaker: speaker > 0,
+      moderator: !!moderator,
+      room: Number(existing?.room) || 0,
+      device: null as string | null,
+    };
   });
-  if (result.replaced) deliver({ callId: result.row.id, to: user.id, client: result.replaced, payload: { type: "replaced" } });
+  // "Hierher übertragen": the old main device hears it (its screen offers
+  // to take the call back).
+  if (result.replaced) deliver({ callId: result.row.id, to: user.id, client: result.replaced, payload: { type: "replaced", transferred: true } });
+  // Answered on one device: the ring stops on the others.
+  if (result.fresh) ringStopped(user.id, result.row.id);
   await announce(result.row);
   return {
     right: access.right,
     call: await view(result.row),
-    me: { speaker: result.speaker, moderator: result.moderator, id: user.id, name: user.name },
+    me: { speaker: result.speaker, moderator: result.moderator, id: user.id, name: user.name, device: result.device ?? user.id, added: !!result.device },
     ice: iceConfig(),
-    media: await mediaAccess(user, result.row.id, result.room, result.speaker),
+    media: await mediaAccess(user, result.row.id, result.room, result.speaker, result.device),
   };
 }
 
-// A token for the person's room (LiveKit), or the mesh.
-async function mediaAccess(user: Identity, callId: string, room: number, speaker: boolean): Promise<MediaAccess> {
+// A token for the person's room (LiveKit), or the mesh. `device`: an added
+// device's peer id (null: the main one) – the identity is per device, the
+// grants are the person's.
+async function mediaAccess(user: Identity, callId: string, room: number, speaker: boolean, device: string | null = null): Promise<MediaAccess> {
   const config = mediaServerConfig();
   if (!config) return { kind: "mesh" };
   const name = roomName(callId, room);
-  return { kind: "livekit", url: config.url, room: name, token: await livekitToken({ room: name, speaker, identity: user.id, name: user.name }, config) };
+  return {
+    kind: "livekit",
+    url: config.url,
+    room: name,
+    token: await livekitToken({ room: name, speaker, identity: deviceIdentity(user.id, device), name: user.name, metadata: identityMetadata(user.id, device) }, config),
+  };
 }
 // A guest of a meeting's guest link (#953): speaks in the main room.
 export async function guestMediaAccess(callId: string, guestId: string, name: string): Promise<MediaAccess> {
@@ -357,13 +501,13 @@ export async function guestMediaAccess(callId: string, guestId: string, name: st
 // closed, or when the connection to LiveKit has to be made again. The
 // rights are checked as on every request.
 export async function mediaToken(user: Identity, callId: string, clientId: string): Promise<MediaAccess> {
-  const { member } = await participant(user, callId, clientId);
-  const row = await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, user.id);
-  return await mediaAccess(user, callId, Number(row?.room) || 0, member.speaker > 0);
+  const { member, device } = await participant(user, callId, clientId);
+  return await mediaAccess(user, callId, Number(member.room) || 0, member.speaker > 0, device?.peer_id ?? null);
 }
 
-// The participant `clientId` of `callId`, with the call and their right
-// now. Throws when they are not (or no longer) in it.
+// The participant `clientId` of `callId` – their main device or one they
+// added (`device`) – with the call and their right now; `peer`: the id the
+// others address this tab by. Throws when it is not (or no longer) in it.
 export async function participant(user: Identity, callId: string, clientId: string) {
   const row = await callRow(callId);
   if (!row) throw new HttpError(404, "Dieser Anruf ist beendet.");
@@ -372,10 +516,19 @@ export async function participant(user: Identity, callId: string, clientId: stri
     callId,
     user.id,
   );
-  if (!member || member.client_id !== clientId) throw new HttpError(409, "Du bist nicht (mehr) in diesem Anruf.");
+  const device =
+    member && member.client_id !== clientId
+      ? ((await one<{ peer_id: string; media: string | null; hand_at: number | null }>(
+          "SELECT peer_id,media,hand_at FROM call_devices WHERE call_id=? AND client_id=? AND user_id=?",
+          callId,
+          clientId,
+          user.id,
+        )) ?? null)
+      : null;
+  if (!member || (member.client_id !== clientId && !device)) throw new HttpError(409, "Du bist nicht (mehr) in diesem Anruf.");
   const right = await contextRight(user, contextOf(row));
   if (!right) throw new HttpError(403, "Keine Berechtigung für diesen Anruf.");
-  return { row, member, right };
+  return { row, member, right, device, peer: device?.peer_id ?? user.id };
 }
 
 // Hooks of the media features (lib/calls/media.ts): what follows when
@@ -396,11 +549,20 @@ async function ticks(row: CallRow, now: number, ended: boolean) {
     }
 }
 
+// Leaving on the main device ends the added ones too; an added device
+// leaves alone.
 export async function leaveCall(user: Identity, callId: string, clientId: string) {
   const row = await callRow(callId);
   if (!row) return { ok: true };
+  const added = await all<{ client_id: string; peer_id: string }>("SELECT client_id,peer_id FROM call_devices WHERE call_id=? AND user_id=?", callId, user.id);
+  const room = Number((await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, user.id))?.room) || 0;
   const gone = await run("DELETE FROM call_members WHERE call_id=? AND user_id=? AND client_id=?", callId, user.id, clientId);
-  if (!gone.changes) return { ok: true };
+  if (gone.changes)
+    for (const d of added) {
+      deliver({ callId, to: user.id, client: d.client_id, payload: { type: "ended" } });
+      await bestEffort("remove", (api) => api.remove(roomName(callId, room), deviceIdentity(user.id, d.peer_id)));
+    }
+  else if (!(await run("DELETE FROM call_devices WHERE call_id=? AND user_id=? AND client_id=?", callId, user.id, clientId)).changes) return { ok: true };
   const swept = await sweep(row);
   await ticks(row, Date.now(), swept.ended);
   await announce(row, swept.ended);
@@ -419,7 +581,10 @@ export async function keepalive(user: Identity, callId: string, clientId: string
       callId,
       user.id,
     );
-    if (!member || member.client_id !== clientId) return false;
+    if (!member) return false;
+    const device =
+      member.client_id !== clientId ? await one<{ seen_at: number }>("SELECT seen_at FROM call_devices WHERE call_id=? AND client_id=? AND user_id=?", callId, clientId, user.id) : null;
+    if (member.client_id !== clientId && !device) return false;
     let access: Awaited<ReturnType<typeof contextAccess>> | null = null;
     try {
       access = await contextAccess(user, contextOf(row));
@@ -427,8 +592,11 @@ export async function keepalive(user: Identity, callId: string, clientId: string
       if (!(e instanceof HttpError)) throw e;
     }
     if (!access) {
+      // Out on every device.
+      const identities = await personIdentities(callId, user.id);
       await run("DELETE FROM call_members WHERE call_id=? AND user_id=?", callId, user.id);
-      await bestEffort("remove", (api) => api.remove(roomName(callId, Number(member.room) || 0), user.id));
+      deliver({ callId, to: user.id, payload: { type: "revoked" } });
+      for (const identity of identities) await bestEffort("remove", (api) => api.remove(roomName(callId, Number(member.room) || 0), identity));
       const swept = await sweep(row, now);
       await ticks(row, now, swept.ended);
       await announce(row, swept.ended);
@@ -440,17 +608,22 @@ export async function keepalive(user: Identity, callId: string, clientId: string
     const speaker = speakerLevel({ webinar: !!row.webinar, right, starter, admitted: member.speaker === ADMITTED });
     const moderator = isModerator({ starter, moderate: !!access.moderate, right }) ? 1 : 0;
     const changed = speaker !== member.speaker || moderator !== Number(member.moderator);
-    if (changed || now - member.seen_at >= SEEN_EVERY_MS)
+    // The person's row is renewed by the main device's keepalive only: when
+    // that device vanished, the person drops out (with the added ones).
+    if (changed || (!device && now - member.seen_at >= SEEN_EVERY_MS))
       await run(
-        `UPDATE call_members SET seen_at=?,speaker=?,moderator=?${speaker ? "" : ",media=NULL"} WHERE call_id=? AND user_id=?`,
-        now,
+        `UPDATE call_members SET ${device ? "" : "seen_at=?,"}speaker=?,moderator=?${speaker ? "" : ",media=NULL"} WHERE call_id=? AND user_id=?`,
+        ...(device ? [] : [now]),
         speaker,
         moderator,
         callId,
         user.id,
       );
+    if (changed && !speaker) await run("UPDATE call_devices SET media=NULL WHERE call_id=? AND user_id=?", callId, user.id);
+    if (device && now - device.seen_at >= SEEN_EVERY_MS) await run("UPDATE call_devices SET seen_at=? WHERE call_id=? AND client_id=?", now, callId, clientId);
     if (speaker !== member.speaker && (speaker > 0) !== (member.speaker > 0))
-      await bestEffort("permission", (api) => api.setPublish(roomName(callId, Number(member.room) || 0), user.id, speaker > 0));
+      for (const identity of await personIdentities(callId, user.id))
+        await bestEffort("permission", (api) => api.setPublish(roomName(callId, Number(member.room) || 0), identity, speaker > 0));
     const swept = await sweep(row, now);
     await ticks(row, now, swept.ended);
     if (swept.changed || changed) await announce(row, swept.ended);
@@ -462,60 +635,69 @@ export async function keepalive(user: Identity, callId: string, clientId: string
 const budgets = new Map<string, number[]>();
 export async function relaySignal(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now()) {
   const signal = signalSchema.parse(body);
-  const { row, member, right } = await participant(user, callId, clientId);
+  const { row, member, right, peer } = await participant(user, callId, clientId);
   const why = refusal(signal, right, member.speaker > 0);
   if (why) throw new HttpError(403, why);
   if (signal.kind === "pointer") {
-    // Only on a screen that is shared right now.
-    const sharer = await one<{ media: string | null }>("SELECT media FROM call_members WHERE call_id=? AND user_id=?", callId, signal.screen);
-    if (!sharer || !mediaOf(sharer.media).screen) throw new HttpError(409, "Dieser Bildschirm wird nicht mehr geteilt.");
+    // Only on a screen that is shared right now (by a main or an added device).
+    const sharer = await peerTarget(callId, signal.screen);
+    if (!sharer || !sharer.media.screen) throw new HttpError(409, "Dieser Bildschirm wird nicht mehr geteilt.");
   }
   const key = `${callId}:${user.id}`;
   const times = budgets.get(key) ?? [];
   budgets.set(key, times);
   if (budgets.size > 10_000) for (const k of budgets.keys()) if (k !== key) budgets.delete(k);
   if (overBudget(times, now)) throw new HttpError(429, "Zu viele Nachrichten in kurzer Zeit.");
-  const message = delivered(signal, { id: user.id, name: user.name }, now);
+  // From this device: the others' browsers know each device by its peer id.
+  const message = delivered(signal, { id: peer, name: user.name }, now);
   const room = Number(member.room) || 0;
   if (isDirect(signal)) {
-    if (signal.to === user.id) throw new HttpError(400, "Ungültige Eingabe.");
-    const target =
-      (await one<{ room: number }>("SELECT room FROM call_members WHERE call_id=? AND user_id=?", callId, signal.to)) ||
-      ((await extraParticipants(callId)).some((g) => g.id === signal.to) ? { room: 0 } : undefined);
+    if (signal.to === peer) throw new HttpError(400, "Ungültige Eingabe.");
+    const target = await peerTarget(callId, signal.to);
     if (!target) throw new HttpError(409, "Diese Person ist nicht mehr im Anruf.");
     // Breakout rooms (#954): each room is a mesh of its own.
-    if ((Number(target.room) || 0) !== room) throw new HttpError(409, "Diese Person ist gerade in einem anderen Raum.");
-    deliver({ callId: row.id, to: signal.to, payload: message });
+    if (target.room !== room) throw new HttpError(409, "Diese Person ist gerade in einem anderen Raum.");
+    deliver({ callId: row.id, to: target.user, ...(target.client ? { client: target.client } : {}), payload: message });
   } else if (row.breakout) {
-    // The chat, reactions and pointers of a breakout room stay in it.
-    for (const other of await all<{ user_id: string }>("SELECT user_id FROM call_members WHERE call_id=? AND room=? AND user_id<>?", callId, room, user.id))
-      deliver({ callId: row.id, to: other.user_id, payload: message });
-  } else deliver({ callId: row.id, except: user.id, payload: message });
+    // The chat, reactions and pointers of a breakout room stay in it (the
+    // sender's other devices there hear it too).
+    for (const other of await all<{ user_id: string }>("SELECT user_id FROM call_members WHERE call_id=? AND room=?", callId, room))
+      deliver({ callId: row.id, to: other.user_id, ...(other.user_id === user.id ? { exceptClient: clientId } : {}), payload: message });
+  } else deliver({ callId: row.id, exceptClient: clientId, payload: message });
   return { ok: true };
 }
 
 // Microphone, camera, screen: what the others show for this participant.
 export async function setMedia(user: Identity, callId: string, clientId: string, body: unknown) {
   const media = mediaSchema.parse(body);
-  const { row, member } = await participant(user, callId, clientId);
+  const { row, member, device } = await participant(user, callId, clientId);
   if ((media.mic || media.cam || media.screen) && !member.speaker) throw new HttpError(403, "Du hörst in diesem Anruf zu. Hebe die Hand, um mitzumachen.");
   const count = await one<{ n: number }>("SELECT COUNT(*) n FROM call_members WHERE call_id=?", callId);
   const guests = await extraParticipants(callId);
-  if ((media.cam || media.screen) && !videoAllowed(callMode(Number(count?.n) + guests.length, callFeatures().mediaServer))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
+  // Added devices weigh only while they send (lib/calls/limits.ts callLoad) – this one as it will.
+  const others = (await devicesOf(callId)).filter((d) => d.client_id !== clientId);
+  const load = Number(count?.n) + guests.length + others.filter((d) => deviceSends(mediaOf(d.media))).length + (device && deviceSends(media) ? 1 : 0);
+  if ((media.cam || media.screen) && !videoAllowed(callMode(load, callFeatures().mediaServer))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
   if (media.screen) {
-    // One shared screen at a time (per room).
-    for (const other of await all<{ user_id: string; media: string | null }>("SELECT user_id,media FROM call_members WHERE call_id=? AND user_id<>? AND room=?", callId, user.id, Number(member.room) || 0))
-      if (mediaOf(other.media).screen) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
+    // One shared screen at a time (per room) – whichever device shares it.
+    const room = Number(member.room) || 0;
+    const inRoom = await all<{ user_id: string; media: string | null }>("SELECT user_id,media FROM call_members WHERE call_id=? AND room=?", callId, room);
+    for (const other of inRoom) if ((device || other.user_id !== user.id) && mediaOf(other.media).screen) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
+    const roomPeople = new Set(inRoom.map((m) => m.user_id));
+    if (others.some((d) => roomPeople.has(d.user_id) && mediaOf(d.media).screen)) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
     if (guests.some((g) => g.media.screen)) throw new HttpError(409, "Es teilt gerade schon jemand den Bildschirm.");
   }
-  await run("UPDATE call_members SET media=? WHERE call_id=? AND user_id=?", JSON.stringify(media), callId, user.id);
+  if (device) await run("UPDATE call_devices SET media=? WHERE call_id=? AND client_id=?", JSON.stringify(media), callId, clientId);
+  else await run("UPDATE call_members SET media=? WHERE call_id=? AND user_id=?", JSON.stringify(media), callId, user.id);
   await announce(row);
   return { ok: true };
 }
 
 export async function raiseHand(user: Identity, callId: string, clientId: string, up: boolean, now = Date.now()) {
-  const { row } = await participant(user, callId, clientId);
-  await run("UPDATE call_members SET hand_at=? WHERE call_id=? AND user_id=?", up ? now : null, callId, user.id);
+  const { row, device } = await participant(user, callId, clientId);
+  // A hand per device.
+  if (device) await run("UPDATE call_devices SET hand_at=? WHERE call_id=? AND client_id=?", up ? now : null, callId, clientId);
+  else await run("UPDATE call_members SET hand_at=? WHERE call_id=? AND user_id=?", up ? now : null, callId, user.id);
   await announce(row);
   return { ok: true };
 }
@@ -529,10 +711,16 @@ export async function allowSpeaking(user: Identity, callId: string, clientId: st
   if (row.webinar && !member.moderator) throw new HttpError(403, STAGE_MODERATORS);
   const target = await one<{ speaker: number; room: number }>("SELECT speaker,room FROM call_members WHERE call_id=? AND user_id=?", callId, targetId);
   if (!target) throw new HttpError(409, "Diese Person ist nicht mehr im Anruf.");
-  if (allow && target.speaker === LISTENS) await run("UPDATE call_members SET speaker=?,hand_at=NULL WHERE call_id=? AND user_id=?", ADMITTED, callId, targetId);
-  else if (!allow && target.speaker === ADMITTED) await run("UPDATE call_members SET speaker=0,media=NULL WHERE call_id=? AND user_id=?", callId, targetId);
-  else return { ok: true };
-  await bestEffort("permission", (api) => api.setPublish(roomName(callId, Number(target.room) || 0), targetId, allow));
+  if (allow && target.speaker === LISTENS) {
+    await run("UPDATE call_members SET speaker=?,hand_at=NULL WHERE call_id=? AND user_id=?", ADMITTED, callId, targetId);
+    await run("UPDATE call_devices SET hand_at=NULL WHERE call_id=? AND user_id=?", callId, targetId);
+  } else if (!allow && target.speaker === ADMITTED) {
+    await run("UPDATE call_members SET speaker=0,media=NULL WHERE call_id=? AND user_id=?", callId, targetId);
+    await run("UPDATE call_devices SET media=NULL WHERE call_id=? AND user_id=?", callId, targetId);
+  } else return { ok: true };
+  // Speaking is the person's: on all their devices.
+  for (const identity of await personIdentities(callId, targetId))
+    await bestEffort("permission", (api) => api.setPublish(roomName(callId, Number(target.room) || 0), identity, allow));
   await announce(row);
   return { ok: true };
 }

@@ -8,9 +8,16 @@
 // LiveKit transport (components/calls/livekit-transport.ts) is loaded then,
 // and the larger features – recording with everyone's consent, breakout
 // rooms, a webinar's Q&A, moderation – are actions here like the rest.
-import { callMode, videoAllowed, type CallMode } from "@/lib/calls/limits";
+//
+// Devices (lib/calls/store.ts "Devices"): when the person is in the call on
+// another device already, the join asks ("choose") – add this device beside
+// it, or move the call here. An added device starts muted, camera off and
+// with the others' sound off (no echo when both are in the same room); the
+// others know it by its own peer id, the call screen shows it under its
+// person.
+import { callLoad, callMode, videoAllowed, type CallMode } from "@/lib/calls/limits";
 import type { CallContext, CallRight } from "@/lib/calls/rights";
-import type { CallMedia, CallView, Joined, MediaAccess } from "@/lib/calls/store";
+import type { CallMedia, CallView, JoinDevice, Joined, MediaAccess, Participant } from "@/lib/calls/store";
 import { api } from "../ui";
 import { canvasBlur, camera, fitCamera, listDevices, microphone, nativeBlur, readDeviceChoice, screen, writeDeviceChoice, type Blurred, type Device, type DeviceChoice } from "./media";
 import { meshTransport } from "./mesh-transport";
@@ -21,7 +28,9 @@ export type ReactionShown = { id: string; from: string; name: string; emoji: str
 export type PointerShown = { from: string; name: string; x: number; y: number; at: number; mark: boolean };
 // "consent": a recording runs – joining needs the person's agreement first.
 // "removed": a moderator took them out of the call.
-export type SessionStatus = "joining" | "consent" | "joined" | "ended" | "replaced" | "removed" | "error";
+// "choose": the person is in the call on another device – add this one or
+// move the call here. "replaced": moved to another device.
+export type SessionStatus = "joining" | "consent" | "choose" | "joined" | "ended" | "replaced" | "removed" | "error";
 export type Broadcast = { id: string; name: string; text: string; at: number };
 export type SessionView = {
   status: SessionStatus;
@@ -55,6 +64,14 @@ export type SessionView = {
   speaking: string[];
   broadcasts: Broadcast[];
   votes: string[];
+  // Devices: the id the others know this tab by (the account's id on the
+  // main device), whether it is an added device, whether the others' sound
+  // plays here, and – status "choose" – how many devices the person is on
+  // and what they may choose.
+  peer: string;
+  added: boolean;
+  sound: boolean;
+  deviceChoice: { devices: number; options: ("add" | "transfer")[] } | null;
 };
 // What a failed action leaves for the call screen to show.
 export type Notice = { text: string; at: number };
@@ -101,7 +118,20 @@ export type CallSession = {
   removeQuestion: (questionId: string) => Promise<void>;
   setVisible: (userIds: string[], large: string | null) => void;
   dismissBroadcast: (id: string) => void;
+  // Devices: the answer to "choose", and the others' sound on this device.
+  chooseDevice: (how: "add" | "transfer") => void;
+  toggleSound: () => void;
 };
+// The devices of a call as the transport connects to them: each person's
+// main device (their id) and the ones they added (their peer ids).
+export function devicePeers(people: Participant[], self: string) {
+  const out: { id: string; person: Participant; media: CallMedia; hand: number | null }[] = [];
+  for (const p of people) {
+    if (p.id !== self) out.push({ id: p.id, person: p, media: p.media, hand: p.hand });
+    for (const d of p.devices ?? []) if (d.peer !== self) out.push({ id: d.peer, person: p, media: d.media, hand: d.hand });
+  }
+  return out;
+}
 
 // Where the session talks to: the members' /api/calls, or a meeting's guest
 // link (#953, /api/meet/guest/call) with the guest's credentials in every
@@ -109,8 +139,12 @@ export type CallSession = {
 export type CallEndpoint = { base: string; extra: Record<string, string> };
 const MEMBERS: CallEndpoint = { base: "/api/calls", extra: {} };
 
-export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void, endpoint: CallEndpoint = MEMBERS): CallSession {
+// `device`: "transfer" takes the call over from the person's other device
+// at once ("Hierher zurückholen"); otherwise the members' join asks.
+export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void, endpoint: CallEndpoint = MEMBERS, device?: "transfer"): CallSession {
   const base = endpoint.base;
+  // Only the members' API knows devices (a guest link's guest is one).
+  let how: JoinDevice | undefined = base === MEMBERS.base ? (device ?? "ask") : undefined;
   const extra = endpoint.extra;
   const extraQuery = Object.entries(extra)
     .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
@@ -146,8 +180,14 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     speaking: [],
     broadcasts: [],
     votes: [],
+    peer: self.id,
+    added: false,
+    sound: true,
+    deviceChoice: null,
   };
   let notice: Notice | null = null;
+  // Peer id → the person (an added device speaks for its person).
+  let owners = new Map<string, string>();
   let transport: CallTransport | null = null;
   let source: EventSource | null = null;
   let callId: string | null = null;
@@ -269,14 +309,21 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     const me = call.people.find((p) => p.id === self.id);
     const speaker = !!me?.speaker;
     const room = me?.room ?? 0;
-    const mode = callMode(call.people.length, call.media === "livekit");
+    const mode = callMode(callLoad(call.people), call.media === "livekit");
     const lost = view.speaker && !speaker;
     const modeChanged = mode !== view.mode;
     const roomChanged = room !== view.room;
-    set({ call, speaker, mode, hand: !!me?.hand, moderator: !!me?.moderator });
-    // Peer to peer, a breakout room is a mesh of its own: only its people.
+    // A hand per device.
+    const hand = view.added ? !!me?.devices?.find((d) => d.peer === view.peer)?.hand : !!me?.hand;
+    owners = new Map(call.people.flatMap((p) => [[p.id, p.id] as const, ...(p.devices ?? []).map((d) => [d.peer, p.id] as const)]));
+    set({ call, speaker, mode, hand, moderator: !!me?.moderator });
+    // Peer to peer, a breakout room is a mesh of its own: only its people –
+    // every device of theirs, the person's own other devices too.
     transport?.setPeers(
-      call.people.filter((p) => (p.room ?? 0) === room).map((p) => ({ id: p.id, speaker: p.speaker, camStream: p.media.camStream, screenStream: p.media.screenStream })),
+      devicePeers(
+        call.people.filter((p) => (p.room ?? 0) === room),
+        view.peer,
+      ).map((d) => ({ id: d.id, speaker: d.person.speaker, camStream: d.media.camStream, screenStream: d.media.screenStream })),
       speaker,
     );
     if (roomChanged && !moving)
@@ -362,26 +409,36 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     try {
       let joined: Joined;
       try {
-        joined = await api<Joined>(`${base}/join`, { kind: context.kind, id: context.id, client, ...extra, ...(consent ? { consent: true } : {}) });
+        joined = await api<Joined>(`${base}/join`, { kind: context.kind, id: context.id, client, ...extra, ...(consent ? { consent: true } : {}), ...(how ? { device: how } : {}) });
       } catch (e) {
+        const failed = e as { status?: number; data?: Record<string, unknown> | null };
         // A recording runs: the person decides first (the call screen asks).
-        if ((e as { status?: number }).status === 428 && !consent) return set({ status: "consent", error: (e as Error).message });
+        if (failed.status === 428 && !consent) return set({ status: "consent", error: (e as Error).message });
+        // In the call on another device already: add this one, or move here.
+        if (failed.status === 409 && failed.data?.code === "already_in_call") {
+          const options = (Array.isArray(failed.data.options) ? failed.data.options : []).filter((o): o is "add" | "transfer" => o === "add" || o === "transfer");
+          return set({ status: "choose", error: (e as Error).message, deviceChoice: { devices: Number(failed.data.devices) || 2, options: options.length ? options : ["transfer"] } });
+        }
         throw e;
       }
       if (ended) return;
       callId = joined.call.id;
+      // The id the others know this tab by (older servers: the account's).
+      const peer = joined.me?.device ?? self.id;
+      const added = !!joined.me?.added;
+      set({ peer, added, sound: !added, deviceChoice: null });
       // A meeting's guest link (#953) answers without `media` when it has none of its own.
       if (joined.media?.kind === "livekit") {
         // Loaded only for a call through the media server.
         const { livekitTransport } = await import("./livekit-transport");
         transport = await livekitTransport({
-          selfId: self.id,
+          selfId: peer,
           url: joined.media.url,
           token: joined.media.token,
           onServerVersion: (version) => void post("server-info", { version }).catch(() => {}),
         });
         if (ended) return transport.close();
-      } else transport = meshTransport({ selfId: self.id, iceServers: joined.ice.iceServers as RTCIceServer[], send });
+      } else transport = meshTransport({ selfId: peer, iceServers: joined.ice.iceServers as RTCIceServer[], send });
       // A connection that fails is reported once per person: without TURN,
       // the administrators get a recommendation to set one up
       // (lib/calls/failures.ts). The person sees the hint in the call.
@@ -393,7 +450,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
             reported.add(r.userId);
             void post("failed", { peer: r.userId }).catch(() => {});
           }
-        set({ remote, speaking: transport?.speaking?.() ?? [] });
+        // Who speaks, as people (an added device's microphone is its person's voice).
+        set({ remote, speaking: [...new Set((transport?.speaking?.() ?? []).map((id) => owners.get(id) ?? id))] });
       });
       set({ status: "joined", error: null, right: joined.right, speaker: joined.me.speaker, moderator: !!joined.me.moderator, turn: joined.ice.turn });
       // The stream first, then the connections: an offer the others send
@@ -516,7 +574,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       const line = text.trim();
       if (ended || !line) return;
       await post("signal", { kind: "chat", text: line });
-      set({ chat: [...view.chat, { id: rid(), from: self.id, name: self.name, text: line, at: Date.now(), mine: true }].slice(-CHAT_KEEP) });
+      set({ chat: [...view.chat, { id: rid(), from: view.peer, name: self.name, text: line, at: Date.now(), mine: true }].slice(-CHAT_KEEP) });
     },
     // Marks on a shared screen: at most every 80 ms (the relay's budget).
     point: (() => {
@@ -525,7 +583,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         const now = Date.now();
         if (ended || now - last < (mark ? 50 : 80)) return;
         last = now;
-        addPointer({ from: self.id, name: self.name, x, y, at: now, mark });
+        addPointer({ from: view.peer, name: self.name, x, y, at: now, mark });
         void post("signal", { kind: "pointer", screen: screenOf, x, y, mark }).catch(() => {});
       };
     })(),
@@ -592,5 +650,12 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     removeQuestion: guarded2(async (questionId: string) => void (await post("question-remove", { question: questionId }))),
     setVisible: (userIds, large) => transport?.setVisible?.(userIds, large),
     dismissBroadcast: (id) => set({ broadcasts: view.broadcasts.filter((b) => b.id !== id) }),
+    chooseDevice: (choice) => {
+      if (ended || view.status !== "choose") return;
+      how = choice;
+      set({ status: "joining", error: null });
+      void join();
+    },
+    toggleSound: () => set({ sound: !view.sound }),
   };
 }

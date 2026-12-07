@@ -4,7 +4,9 @@
 // or, when the column is needed for something else or the person goes on to
 // other pages, a small bar – loaded with the first call; and an incoming
 // ring (the live signal's "ring", lib/workspace-live.ts) with "Ablehnen" and
-// "Annehmen", ringing with the person's notification sound (the bell when
+// "Annehmen" – gone on every tab and device once the person joined the call
+// on one of them (the live signal's "ring-stop") – ringing with the
+// person's notification sound (the bell when
 // it is off) – silent when they do not want to be disturbed now (`quiet`,
 // lib/chat-presence.ts). A conversation's call (#951) opens the
 // conversation beside it.
@@ -44,8 +46,17 @@ export function CallHost({ self }: { self: { id: string; name: string; admin?: b
         } catch {}
       }
     };
+    // Answered on another device (or tab): the ring stops here.
+    const stopped = (e: Event) => {
+      const call = (e as CustomEvent<{ call?: unknown }>).detail?.call;
+      if (typeof call === "string") setRing((current) => (current?.call === call ? null : current));
+    };
     window.addEventListener("flowplan:call-ring", heard);
-    return () => window.removeEventListener("flowplan:call-ring", heard);
+    window.addEventListener("flowplan:call-ring-stop", stopped);
+    return () => {
+      window.removeEventListener("flowplan:call-ring", heard);
+      window.removeEventListener("flowplan:call-ring-stop", stopped);
+    };
   }, []);
   // Accept / Decline from the desktop app's notification: JSON text { call, accept }.
   const ringRef = useRef(ring);

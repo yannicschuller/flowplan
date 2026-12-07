@@ -15,7 +15,7 @@ import { registerCallExtras } from "../calls/extras";
 import { callHasRoom, callMode, videoAllowed } from "../calls/limits";
 import { delivered, isDirect, overBudget, signalSchema } from "../calls/signal";
 import { iceConfig } from "../calls/turn";
-import { announceCall, callOf, callViewOf, mediaSchema, runningCall, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
+import { announceCall, callOf, peerTarget, callViewOf, mediaSchema, runningCall, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
 import { all } from "../db";
 import { requireGuest, type GuestRow } from "./guests";
 
@@ -59,7 +59,7 @@ export async function guestJoin(auth: Auth, clientId: string, now = Date.now()) 
   const call = (await callOf(running!.id))!;
   const { extraParticipants } = await import("../calls/extras");
   const guests = (await extraParticipants(call.id)).filter((g) => g.id !== guest.id);
-  if (!callHasRoom(call.members + guests.length, (await import("../calls/media-config")).callMaxPeople())) fail(409, "Der Anruf ist voll.");
+  if (!callHasRoom(call.members + call.added + guests.length, (await import("../calls/media-config")).callMaxPeople())) fail(409, "Der Anruf ist voll.");
   // A recording asked for or running (#954): a guest cannot agree to it yet.
   if (await one("SELECT 1 x FROM call_recordings WHERE call_id=? AND status IN ('consent','recording')", call.id)) fail(409, GUEST_CALL_TEXTS.recording);
   const replaced = guest.state === "incall" && guest.call_id === call.id && guest.client_id && guest.client_id !== clientId ? guest.client_id : null;
@@ -104,10 +104,11 @@ export async function guestSignal(auth: Auth, callId: string, clientId: string, 
   const message = delivered(signal, { id: guest.id, name: guest.name }, now);
   if (isDirect(signal)) {
     if (signal.to === guest.id) fail(400, "Ungültige Eingabe.");
-    const member = await one("SELECT 1 FROM call_members WHERE call_id=? AND user_id=?", callId, signal.to);
-    const other = member ? null : await one("SELECT 1 FROM sched_guests WHERE call_id=? AND id=? AND state='incall'", callId, signal.to);
-    if (!member && !other) fail(409, "Diese Person ist nicht mehr im Anruf.");
-    deliver({ callId, to: signal.to, payload: message });
+    // A member's main device, a device they added (only that tab), or another guest.
+    const target = await peerTarget(callId, signal.to);
+    const other = target ? null : await one("SELECT 1 FROM sched_guests WHERE call_id=? AND id=? AND state='incall'", callId, signal.to);
+    if (!target && !other) fail(409, "Diese Person ist nicht mehr im Anruf.");
+    deliver({ callId, to: target?.user ?? signal.to, ...(target?.client ? { client: target.client } : {}), payload: message });
   } else deliver({ callId, except: guest.id, payload: message });
   return { ok: true };
 }
@@ -119,7 +120,7 @@ export async function guestMedia(auth: Auth, callId: string, clientId: string, b
   const guests = await extraParticipants(callId);
   if ((media.cam || media.screen) && !videoAllowed(callMode(call.members + guests.length))) fail(409, "Ab 7 Personen ist der Anruf nur Audio.");
   if (media.screen) {
-    const sharing = await all<{ media: string | null }>("SELECT media FROM call_members WHERE call_id=?", callId);
+    const sharing = await all<{ media: string | null }>("SELECT media FROM call_members WHERE call_id=? UNION ALL SELECT media FROM call_devices WHERE call_id=?", callId, callId);
     if (sharing.some((s) => call.mediaOf(s.media).screen) || guests.some((g) => g.id !== guest.id && g.media.screen)) fail(409, "Es teilt gerade schon jemand den Bildschirm.");
   }
   await run("UPDATE sched_guests SET media=? WHERE id=?", JSON.stringify(media), guest.id);
