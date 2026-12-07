@@ -62,6 +62,13 @@
       "issues": [
         979
       ]
+    },
+    {
+      "de": "Geteilte Ansicht: Ziehst du in einer Seite ein Auswahlrechteck auf oder etwas über ein Whiteboard, werden im Dokument daneben keine Blöcke mehr mit ausgewählt, und seine Blockgriffe folgen nicht mehr der Maus.",
+      "en": "Split view: dragging a selection rectangle in one page, or something across a whiteboard, no longer selects blocks in the document beside it too, and its block handles no longer follow the pointer.",
+      "issues": [
+        988
+      ]
     }
   ],
   "improvements": [

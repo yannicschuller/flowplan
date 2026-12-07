@@ -282,6 +282,11 @@ function sameDropLine(a: DropLine | null, b: DropLine | null) {
 function cachedFit(drag: Drag, doc: unknown, key: string, test: () => boolean) {
   return drag.fits ? drag.fits(doc, key, test) : test();
 }
+// The frame a document lives in: a dialog, either frame of the split view
+// (#988: both lie in the one <main>, and a rectangle dragged in the left
+// frame – or a drag on a whiteboard there – chose blocks of the document
+// beside it, whose handles also followed the pointer) or the page itself.
+const FRAME = '[role="dialog"], .split-pane, .split-primary, main';
 // A whole list has no handle of its own: its items carry one each (like
 // Notion); choosing all its items in the selection mode chooses the list.
 const listContainers = ["bulletList", "orderedList", "taskList"];
@@ -1573,7 +1578,7 @@ export function DocumentBlockControls({
       const host = surface.current;
       const target = event.target instanceof Element ? event.target : null;
       if (!host || !target || menu) return;
-      const page = host.closest('[role="dialog"], main');
+      const page = host.closest(FRAME);
       if (!page?.contains(target)) return;
       if (editor.view.dom.contains(target)) return;
       if (
@@ -2399,7 +2404,7 @@ export function DocumentBlockControls({
       const box = host.getBoundingClientRect();
       // The page column and its margin: inside the area that scrolls with
       // the page, not in the sidebar or a menu above it.
-      const page = host.closest('[role="dialog"], main') || document.body;
+      const page = host.closest(FRAME) || document.body;
       const inside =
         event.clientY >= box.top &&
         event.clientY <= box.bottom &&
