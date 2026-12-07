@@ -275,10 +275,11 @@ test("sync-collection: records go out, events come in, changes and deletions bot
   };
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.pushed, result.conflicts], [0, 1]);
-  // The refused PUT is followed by a read (#968): the event's content changed, so nothing more is written.
+  // The refused PUT is followed by a read (#968) and its etag (#977): the
+  // event's content and version changed, so nothing more is written.
   const lastPut = mock.requests.map((r) => r.method).lastIndexOf("PUT");
   assert.ok(lastPut >= 0);
-  assert.deepEqual(mock.requests.slice(lastPut + 1).map((r) => r.method), ["GET"]);
+  assert.deepEqual(mock.requests.slice(lastPut + 1).map((r) => r.method), ["GET", "REPORT"]);
   assert.match(mock.event("work", fileOf(item.event_id))!.ics, /SUMMARY:Gleichzeitig/);
   // The next run reads the calendar's change, which is the later one.
   result = await sync.syncCalendarMapping(mapping);
