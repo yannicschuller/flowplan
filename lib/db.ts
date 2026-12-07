@@ -1842,6 +1842,9 @@ function migrate(d: DatabaseSync) {
   // Schema 178 – "Ton beim Abhaken von Aufgaben" (#960,
   // lib/task-done-sound.ts): users.task_done_sound. 
   migrateTaskDoneSound(d);
+  // Schema 179 – folded due groups in My tasks (#961,
+  // lib/my-tasks-folded.ts): users.my_tasks_folded.
+  migrateMyTasksFolded(d);
   // Schema 183 – the chat's Slack import and typing indicator (#951,
   // lib/chat-slack-import.ts, lib/chat-typing.ts): where a channel or a
   // message came from (import_key), the name of an imported writer without
@@ -2147,6 +2150,13 @@ export function migrateChatImport(d: DatabaseSync) {
 export function migrateTaskDoneSound(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "task_done_sound"))
     d.exec("ALTER TABLE users ADD COLUMN task_done_sound INTEGER");
+}
+// Schema 179 – users.my_tasks_folded (#961, lib/my-tasks-folded.ts): the
+// due groups of My tasks the person folded, as a JSON list of their keys
+// (NULL: none). An older version would ignore it, hence the number.
+export function migrateMyTasksFolded(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "my_tasks_folded"))
+    d.exec("ALTER TABLE users ADD COLUMN my_tasks_folded TEXT");
 }
 // Schema 176 – a person in a call on more than one device (lib/calls/
 // store.ts "Devices"): call_members keeps one row per person – their main

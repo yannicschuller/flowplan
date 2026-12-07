@@ -42,7 +42,7 @@ export default function PageReminderDialog({ target, onClose }: { target: PageRe
   const editing = target.edit;
   const [choice, setChoice] = useState<Choice>(editing ? "custom" : "tomorrow");
   const [custom, setCustom] = useState(() => localInput(editing ? new Date(editing.at) : reminderChoice("tomorrow")));
-  const [note, setNote] = useState(editing?.note || "");
+  const [note, setNote] = useState(editing?.note || target.note || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [mine, setMine] = useState<PageReminder[] | null>(null);

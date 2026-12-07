@@ -20802,6 +20802,135 @@ label.task-due {
 .my-tasks-group.overdue h2 {
   color: var(--danger);
 }
+/* Folding a due group (#961, components/my-tasks.tsx): the header is a
+   button – the chevron points down while the group is open, right while it
+   is folded; the count stays. */
+.my-tasks-group-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.my-tasks-group-toggle:hover {
+  background: var(--hover);
+}
+.my-tasks-group-caret {
+  flex-shrink: 0;
+  align-self: center;
+  transform: rotate(90deg);
+  transition: transform 0.15s ease;
+}
+.my-tasks-group-toggle[aria-expanded="false"] .my-tasks-group-caret {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .my-tasks-group-caret {
+    transition: none;
+  }
+}
+/* A title edited in place (#962, components/task-title-edit.tsx): as wide
+   as the text's column, growing with the text. */
+.my-task-title-edit {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: -3px 0;
+  padding: 2px 6px;
+  border: 1px solid var(--blue);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+  text-decoration: none;
+  resize: none;
+  overflow: hidden;
+  field-sizing: content;
+}
+.my-task-title-edit:focus {
+  outline: 2px solid var(--blue-light);
+  outline-offset: 0;
+}
+.my-record-editing {
+  width: 100%;
+}
+/* Several tasks at once (#971): selected rows and cards are tinted and
+   outlined; the bar of the selection sticks to the bottom of the list. */
+.my-tasks-group li.selected,
+.my-task-card.selected {
+  background: var(--blue-light);
+  box-shadow: inset 3px 0 0 var(--blue);
+}
+.my-tasks-bulk {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.my-tasks-bulk-count {
+  font-weight: 600;
+  margin-right: 4px;
+}
+.my-tasks-bulk-clear {
+  margin-left: auto;
+}
+.my-tasks-bulk-due {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+}
+.my-tasks-bulk-due input[type="date"] {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+/* The source label moves the task to another page (#969, "In Seite
+   verschieben …"): it reads as a button. */
+.my-record-db.my-task-source {
+  cursor: pointer;
+  border-radius: 4px;
+}
+.my-record-db.my-task-source:hover,
+.my-task-page.my-task-source:hover {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.my-record-editing .my-record-title {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  width: 100%;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+}
+.my-record-editing .my-record-title .my-task-title-edit {
+  flex: 1 1 auto;
+}
 .my-tasks-group ul {
   list-style: none;
   margin: 0;
@@ -20814,9 +20943,11 @@ label.task-due {
   --my-task-move: 24px;
   /* The column of "×" (40 px on phones, app/mobile-ux.css). */
   --my-task-clear: 24px;
+  /* The reminder's bell (#973; 40 px on phones). */
+  --my-task-bell: 24px;
   position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto auto var(--my-task-clear) var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
   align-items: center;
   gap: 10px;
   padding: 9px 4px;
@@ -21003,7 +21134,51 @@ label.task-due {
 }
 /* A task with its state (#201): one more column, after the text. */
 .my-tasks-group li:has(> .my-task-status) {
-  grid-template-columns: auto 1fr auto auto auto var(--my-task-clear) var(--my-task-move);
+  grid-template-columns: auto 1fr auto auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
+}
+/* The last three columns stay in place whether a row has its "×" or not. */
+.my-tasks-group li:not(.my-record) > .my-task-clear {
+  grid-column: -4;
+}
+.my-tasks-group li:not(.my-record) > .my-task-bell {
+  grid-column: -3;
+}
+.my-tasks-group li:not(.my-record) > .my-task-move {
+  grid-column: -2;
+}
+/* The bell (#973, components/task-bell.tsx): quiet until hovered or set. */
+.my-task-bell {
+  color: var(--muted);
+}
+.my-task-bell.on {
+  color: var(--blue);
+}
+@media (hover: hover) {
+  .my-tasks-group li:not(:hover, :focus-within) > .my-task-bell:not(.on, [aria-expanded="true"]) {
+    opacity: 0;
+  }
+}
+.my-record-meta .my-task-bell {
+  width: 24px;
+  height: 24px;
+}
+.my-task-bell-menu .dropdown-hint {
+  max-width: 240px;
+  margin: 4px 10px 6px;
+  font-size: var(--text-sm);
+}
+/* The reminder "!" asks for in "Aufgabe hinzufügen …" (#973). */
+.my-tasks-reminder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--blue-light);
+  color: var(--accent-strong);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 /* Narrow (#958): the text on the first line, next to the box, with the
    whole width to wrap in; below it, flush right as on wide screens, the
@@ -21012,11 +21187,11 @@ label.task-due {
    date and buttons under those of the others. */
 @container main (max-width: 700px) {
   .my-tasks-group li {
-    grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
     gap: 8px 6px;
   }
   .my-tasks-group li:has(> .my-task-status) {
-    grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-clear) var(--my-task-move);
+    grid-template-columns: auto minmax(0, 1fr) auto auto var(--my-task-clear) var(--my-task-bell) var(--my-task-move);
   }
   /* On the text's first line (the box keeps its 3 px margin at the top),
      as far from the text as on wide screens. */
@@ -21040,19 +21215,24 @@ label.task-due {
   }
   .my-tasks-group li:not(.my-record) > .my-task-status {
     grid-row: 2;
-    grid-column: -5;
+    grid-column: -6;
   }
   .my-tasks-group li:not(.my-record) > .task-due {
     grid-row: 2;
-    grid-column: -4;
+    grid-column: -5;
     margin-left: 0;
   }
   .my-tasks-group li:not(.my-record) > .my-task-clear {
+    grid-row: 2;
+    grid-column: -4;
+  }
+  .my-tasks-group li:not(.my-record) > .my-task-bell {
     grid-row: 2;
     grid-column: -3;
   }
   .my-tasks-group li:not(.my-record) > .my-task-move {
     grid-row: 2;
+    grid-column: -2;
   }
 }
 

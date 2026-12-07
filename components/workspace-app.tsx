@@ -391,6 +391,7 @@ import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "
 import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
+import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
 import { fullWidthPagesOf, showsFullWidth } from "@/lib/page-width-pref";
 import { HIDE_EXTERNAL_LINK_ICON_CLASS } from "@/lib/external-link-icon-pref";
@@ -925,6 +926,10 @@ export default function WorkspaceApp({
   useEffect(() => setNotificationSoundLocal(boot.notificationSound), [boot.notificationSound]);
   // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
   useEffect(() => setTaskDoneSoundLocal(boot.taskDoneSound), [boot.taskDoneSound]);
+  // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts); as
+  // text, so an unchanged list in a new bootstrap changes nothing.
+  const myTasksFolded = (boot.myTasksFolded || []).join("\n");
+  useEffect(() => setFoldedGroupsLocal(myTasksFolded ? myTasksFolded.split("\n") : []), [myTasksFolded]);
   // Inside the iPhone, iPad and Android app: the app's profiles from the
   // workspace menu and a long press on the own account row (lib/native-app.ts).
   const profileSwitcher = useProfileSwitcherWay();

@@ -4,7 +4,7 @@
 // tasks from documents. Here are a record's row and the controls that only
 // apply to records – the database, a search and the saved views
 // (lib/cross-records.ts).
-import { useState, type LiHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type LiHTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import { BookmarkSimple, CalendarBlank, Database, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { choiceChipClass, type OptionColor } from "@/lib/option-colors";
 import { useT } from "./i18n";
@@ -15,6 +15,7 @@ import type { CrossFilter } from "@/lib/cross-records";
 import type { TaskPropertiesOfDatabase, TaskPropertyValue } from "@/lib/my-task-properties";
 import type { RecordStatuses } from "@/lib/cross-records";
 import type { TaskMenuRow } from "./my-task-menu";
+import { TaskTitleEdit } from "./task-title-edit";
 
 export type TaskRecord = {
   pageId: string;
@@ -43,6 +44,10 @@ export type TaskRecord = {
   editable?: boolean;
   statusEditable?: boolean;
   dueEditable?: boolean;
+  // Its title property and whether the person may write it (#962,
+  // "Titel bearbeiten"); older servers send neither.
+  titleField?: string | null;
+  titleEditable?: boolean;
 };
 export type RecordView = { id: string; name: string; filter: CrossFilter };
 export type RecordsResult = {
@@ -64,6 +69,14 @@ export const statusChipClass = (r: Pick<TaskRecord, "status" | "statusColor">) =
 // One record among the tasks: the box ticks it off (its status or checkbox,
 // as the widgets do), the title opens it; its database, status, due date
 // and people follow.
+//
+// #962: with `editTitle`, a double click on the title (mouse and pen)
+// edits it in place. A single click on the title then opens the record
+// only once a double click can no longer follow, so a double click never
+// opens it; a tap, the keyboard and a click beside the title open it at
+// once.
+const DOUBLE_CLICK_MS = 250;
+export type TitleEditing = { editing: boolean; start: () => void; save: (title: string) => void; cancel: () => void };
 export function RecordRow({
   record: r,
   taskKey,
@@ -77,6 +90,9 @@ export function RecordRow({
   row,
   menu,
   menuOpen,
+  editTitle,
+  onSource,
+  bell,
   children,
 }: {
   record: TaskRecord;
@@ -97,10 +113,73 @@ export function RecordRow({
   // Its menu (#882, components/my-task-menu.tsx): right click, keys, long press.
   menu?: TaskMenuRow;
   menuOpen?: boolean;
+  // "Titel bearbeiten" (#962): only when the person may change the title.
+  editTitle?: TitleEditing;
+  // "In Seite verschieben …" (#969): only when the person may move it.
+  onSource?: () => void;
+  // Its reminder's bell (#973, components/task-bell.tsx).
+  bell?: ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
   const title = r.title || t("Ohne Titel", "Untitled");
+  const opening = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const waitNoMore = () => {
+    if (opening.current) clearTimeout(opening.current);
+    opening.current = null;
+  };
+  useEffect(() => waitNoMore, []);
+  const onTitle = (e: MouseEvent) => !!editTitle && e.target instanceof Element && !!e.target.closest(".my-record-title");
+  const click = (e: MouseEvent) => {
+    waitNoMore();
+    const pointer = (e.nativeEvent as PointerEvent).pointerType;
+    if (!onTitle(e) || e.detail === 0 || pointer === "touch") return onOpen();
+    // The second click of a double click: the field opens instead.
+    if (e.detail > 1) return;
+    opening.current = setTimeout(() => {
+      opening.current = null;
+      onOpen();
+    }, DOUBLE_CLICK_MS);
+  };
+  const heading = (name: ReactNode) => (
+    <span className="my-record-title my-task-text">
+      {r.rowIcon && <PageIcon name={r.rowIcon} size={15} className="my-record-icon" />}
+      {r.key && (
+        <>
+          <span className="sprint-row-id">{r.key}</span>{" "}
+        </>
+      )}
+      {name}
+    </span>
+  );
+  // #969: the database's label opens "In Seite verschieben …" (click or right click).
+  const pickTarget = onSource
+    ? (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        waitNoMore();
+        onSource();
+      }
+    : undefined;
+  const database = (
+    <span
+      className={`my-record-db${onSource ? " my-task-source" : ""}`}
+      title={onSource ? t("In Seite verschieben …", "Move to page …") : undefined}
+      onClick={pickTarget}
+      onContextMenu={pickTarget}
+    >
+      <PageIcon name={r.icon} size={13} />
+      <span>{r.database || t("Ohne Titel", "Untitled")}</span>
+    </span>
+  );
+  const where = workspace ? (
+    <span className="my-record-where">
+      {database}
+      {workspace}
+    </span>
+  ) : (
+    database
+  );
   return (
     <li {...row} {...menu} data-menu-open={menuOpen || undefined} data-task-key={taskKey} className={`my-record${checked ? " checked" : ""}${row?.className ? ` ${row.className}` : ""}`}>
       <input
@@ -110,31 +189,34 @@ export function RecordRow({
         disabled={busy}
         onChange={(e) => onToggle(e.target.checked)}
       />
-      <button type="button" className="my-record-main" onClick={onOpen}>
-        <span className="my-record-title my-task-text">
-          {r.rowIcon && <PageIcon name={r.rowIcon} size={15} className="my-record-icon" />}
-          {r.key && (
-            <>
-              <span className="sprint-row-id">{r.key}</span>{" "}
-            </>
+      {editTitle?.editing ? (
+        <div className="my-record-main my-record-editing">
+          {heading(
+            <TaskTitleEdit
+              value={r.title}
+              label={t(`Titel von „${title}“`, `Title of “${title}”`)}
+              onSave={editTitle.save}
+              onCancel={editTitle.cancel}
+            />,
           )}
-          {title}
-        </span>
-        {workspace ? (
-          <span className="my-record-where">
-            <span className="my-record-db">
-              <PageIcon name={r.icon} size={13} />
-              <span>{r.database || t("Ohne Titel", "Untitled")}</span>
-            </span>
-            {workspace}
-          </span>
-        ) : (
-          <span className="my-record-db">
-            <PageIcon name={r.icon} size={13} />
-            <span>{r.database || t("Ohne Titel", "Untitled")}</span>
-          </span>
-        )}
-      </button>
+          {where}
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="my-record-main"
+          onClick={click}
+          onDoubleClick={(e) => {
+            if (!onTitle(e)) return;
+            waitNoMore();
+            e.preventDefault();
+            editTitle!.start();
+          }}
+        >
+          {heading(title)}
+          {where}
+        </button>
+      )}
       <span className="my-record-meta">
         {r.status && !settling && <span className={`${statusChipClass(r)} my-record-status`}>{r.status}</span>}
         {r.due && (
@@ -151,6 +233,7 @@ export function RecordRow({
             {r.people.length > 3 && <span className="my-record-more">+{r.people.length - 3}</span>}
           </span>
         )}
+        {bell}
       </span>
       {properties}
       {children}

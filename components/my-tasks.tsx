@@ -88,6 +88,40 @@
 // (task.delete, "Rückgängig" puts it back with task.restore) or "In den
 // Papierkorb" (row.delete, "Rückgängig" restores it). Only what the person
 // may do shows: the server marks tasks and records `editable`.
+//
+// #961: a click on a due group's header (a button with its chevron and
+// count, Enter or Space from the keyboard) folds the group's rows away and
+// unfolds them again. Which groups are folded is kept per person on the
+// server (lib/my-tasks-folded.ts, command `tasks.folded`, delivered with the
+// bootstrap), so every device shows the same; the board's columns do not
+// fold.
+//
+// #962: a double click on a title (mouse and pen) makes it a field in its
+// place (components/task-title-edit.tsx) – Enter or leaving it saves,
+// Escape cancels; on phones "Titel bearbeiten" in the row's menu does the
+// same. A task's new text is written into its line in the document
+// (task.update with `newText`, lib/task-line-edit.ts: mentions, formatting
+// and subtasks stay), a record's into its title property (row.update).
+// Only where the person may change it; a single click keeps doing what it
+// did.
+//
+// #971: several tasks at once. Cmd/Ctrl+click toggles a row or card in the
+// selection, Shift+click adds the range from the last one clicked (not on
+// the box, a field or a button's own action); on touch screens "Auswählen"
+// in the row's menu starts a selection where a tap toggles a row. Esc
+// empties it. While something is selected, a bar offers "Fälligkeit …",
+// "Erledigt", "In Seite verschieben …", "Löschen" and "Auswahl aufheben";
+// dragging a selected row or card takes all selected ones to that group.
+// One command for the batch (tasks.batch, lib/my-tasks-batch.ts) with each
+// task's own checks: what the person may not change is skipped and
+// counted; one "Rückgängig" puts the whole batch back.
+//
+// #973: a bell at the end of each row (in the row's menu on touch screens)
+// turns a reminder of the task on or off and chooses when – at the due
+// time, 10 minutes, 1 hour or 1 day before, or "Eigene …"
+// (components/task-bell.tsx). "!" on its own in "Aufgabe hinzufügen …"
+// reminds at the due time, "!30m", "!1h", "!1d" that long before
+// (lib/task-reminder-parse.ts); a chip below the field shows when.
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -95,15 +129,19 @@ import { loadView } from "./view-fallback";
 import { WorkspaceIcon } from "./workspace-icon";
 import type { BoardCard } from "./my-tasks-board";
 import { DURATION, EASE_OUT, prefersReducedMotion } from "@/lib/motion";
-import { CalendarBlank, CheckSquare, DotsSixVertical, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
+import { CalendarBlank, CaretRight, CheckSquare, DotsSixVertical, FunnelSimple, MagnifyingGlass, Plus, SlidersHorizontal, Tray, X } from "@phosphor-icons/react";
 import { matchesSearch, similarTasks } from "@/lib/task-search";
 import { MoveToButton, useMoveMenu } from "./move-to-menu";
 import { useTaskMenu, type TaskMenuRow, type TaskMenuTarget } from "./my-task-menu";
-import { menuSections, recordStatusChoices } from "@/lib/my-task-menu";
+import { menuSections, recordStatusChoices, titleEditable } from "@/lib/my-task-menu";
+import { TaskTitleEdit } from "./task-title-edit";
+import { MyTaskMoveDialog, type TaskMoveResult, type TaskMoveSource } from "./my-task-move-dialog";
+import { foldGroup, useFoldedGroups } from "@/lib/my-tasks-folded-client";
+import { FOLDABLE_GROUPS, isFoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
 import { showUndo } from "./toast";
-import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, takesDrop, type BoardColumn } from "@/lib/board-due";
+import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, shiftDay, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
 import { optimistic } from "@/lib/optimistic";
@@ -121,6 +159,10 @@ import { TaskStatusIcon } from "./task-status-menu";
 import type { TaskTarget, TaskTargetProblem } from "@/lib/my-task-target";
 import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
 import { MyReminders } from "./my-reminders";
+import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
+import { PAGE_REMINDERS_CHANGED } from "./page-reminder-open";
+import { quickReminder, isTaskReminder, reminderLocalDate } from "@/lib/task-reminder-parse";
+import type { PageReminder } from "@/lib/page-reminders";
 
 type Task = {
   pageId: string;
@@ -156,6 +198,8 @@ type AddResult = {
   unassigned?: string | null;
   unassignedReason?: "access" | "property" | null;
   fallback?: TaskTargetProblem | null;
+  // #973: when the reminder "!" asked for goes off (null: its time had passed).
+  reminder?: string | null;
 };
 // One line of the list: a task in a document or a record of a database.
 type Entry =
@@ -397,6 +441,76 @@ export function MyTasks({
   // Records take part unless only documents or only my own page are asked for.
   const wantRecords = source !== "documents" && person !== "own";
   const [busy, setBusy] = useState("");
+  // #962: the row whose title is a field now (its key).
+  const [editing, setEditing] = useState<string | null>(null);
+  // #969: "In Seite verschieben …" open for this task or record.
+  const [moving, setMoving] = useState<{ source: TaskMoveSource; title: string; where: string; workspaceId: string; open: () => void } | null>(null);
+  // #973: the person's reminders (the rows' bells).
+  const [reminders, setReminders] = useState<PageReminder[]>([]);
+  const loadReminders = useCallback(
+    () =>
+      void api<{ reminders: PageReminder[] }>("/api/command", { action: "pageReminder.list", ...(scope === "all" ? {} : { workspaceId }) })
+        .then((r) => setReminders(r.reminders))
+        .catch(() => {}),
+    [scope, workspaceId],
+  );
+  useEffect(() => {
+    loadReminders();
+    window.addEventListener(PAGE_REMINDERS_CHANGED, loadReminders);
+    return () => window.removeEventListener(PAGE_REMINDERS_CHANGED, loadReminders);
+  }, [loadReminders]);
+  const bellChoices = useBellChoices(onError);
+  const bellOfTask = (task: Task): BellTarget => ({
+    pageId: task.pageId,
+    rowId: task.rowId,
+    note: task.text,
+    title: task.text || t("Ohne Text", "No text"),
+    due: task.due,
+    reminder: reminders.find((r) => r.pageId === task.pageId && (r.rowId || null) === (task.rowId || null) && isTaskReminder(r, task.text)),
+  });
+  const bellOfRecord = (record: TaskRecord): BellTarget => ({
+    pageId: record.pageId,
+    rowId: record.rowId,
+    note: record.title,
+    title: record.title || t("Ohne Titel", "Untitled"),
+    due: record.due,
+    reminder: reminders.find((r) => r.pageId === record.pageId && r.rowId === record.rowId),
+  });
+  const remindOf = (bell: BellTarget) => ({ on: !!bell.reminder, choices: bellChoices(bell) });
+  // #971: the selection (entry keys), the touch screens' selection mode,
+  // the row a Shift+click counts from, the bar's state.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [selecting, setSelecting] = useState(false);
+  const selectAnchor = useRef<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchDue, setBatchDue] = useState(false);
+  const [batchMove, setBatchMove] = useState(false);
+  const clearSelection = useCallback(() => {
+    setSelected(new Set());
+    setSelecting(false);
+    setBatchDue(false);
+    selectAnchor.current = null;
+  }, []);
+  const startSelecting = (key: string) => {
+    setSelecting(true);
+    setSelected((current) => new Set(current).add(key));
+    selectAnchor.current = key;
+  };
+  // Esc empties the selection (not while typing or in a dialog).
+  const anySelected = selected.size > 0;
+  useEffect(() => {
+    if (!anySelected) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.closest('[role="dialog"], [role="menu"]'))) return;
+      clearSelection();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [anySelected, clearSelection]);
+  // #961: the due groups folded (the person's, from the server).
+  const folded = useFoldedGroups();
   // Tasks just ticked off stay in their group, struck through, until they
   // have folded away (height and opacity) – then the reload drops them.
   const [settling, setSettling] = useState<Set<string>>(new Set());
@@ -594,6 +708,15 @@ export function MyTasks({
       setTargetBusy(false);
     }
   };
+  // #973: the reminder the text asks for, shown as a chip before saving.
+  const draftReminder = useMemo(() => {
+    const found = quickReminder(draft, { today: today(), locale });
+    if (!found) return "";
+    const at = reminderLocalDate(found.wall, 0);
+    if (!at) return "";
+    const time = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    return found.wall.slice(0, 10) === today() ? time : `${at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })} ${time}`;
+  }, [draft, locale]);
   const add = async () => {
     const text = draft.trim();
     if (!text || adding) return;
@@ -615,6 +738,9 @@ export function MyTasks({
       if (result.fallback) lines.push(fallbackText(result.fallback, currentTarget()));
       // "@name" who cannot open the page or database: not given to them.
       if (result.unassigned) lines.push(unassignedText(result));
+      // #973: the reminder "!" asked for – or why there is none.
+      if (result.reminder) window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
+      else if (result.reminder === null) lines.push(t("Der Zeitpunkt der Erinnerung ist schon vorbei – sie wurde nicht gestellt.", "The reminder's time has already passed – it was not set."));
       setNotice(lines.join(" "));
       if (result.target === "database") {
         // A record: shown with the records, so the filters must let it through.
@@ -743,6 +869,96 @@ export function MyTasks({
       if (leaving) settle(key, false);
     }
   };
+  // "Titel bearbeiten" (#962): the task's new text in its line in the
+  // document, shown at once; a refusal (no edit rights, a locked page, the
+  // document changed meanwhile) puts the old text back and the toast says why.
+  const renameTask = async (task: Task, newText: string) => {
+    const key = taskKey(task);
+    setEditing(null);
+    setBusy(key);
+    const same = (x: Task) => x.pageId === task.pageId && x.rowId === task.rowId && x.index === task.index;
+    const put = (value: Partial<Task>) => {
+      setTasks((list) => list?.map((x) => (same(x) ? { ...x, ...value } : x)) || null);
+      setOthers((list) => list.map((w) => ({ ...w, tasks: w.tasks.map((x) => (same(x) ? { ...x, ...value } : x)) })));
+    };
+    const sent = await optimistic({
+      key: `task:${key}`,
+      apply: () => put({ text: newText }),
+      commit: () => api("/api/command", { action: "task.update", pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.text, newText }),
+      rollback: () => put({ text: task.text }),
+      onError: (e) => onError((e as Error).message),
+    });
+    try {
+      if (sent) {
+        await reloadTasks();
+        onChanged();
+      }
+    } finally {
+      setBusy("");
+    }
+  };
+  // A record's new title: its title property through row.update with its
+  // version, like editing the cell in its database (field rights, workflow).
+  const renameRecord = async (record: TaskRecord, title: string) => {
+    if (!record.titleField) return;
+    const key = recordKey(record);
+    setEditing(null);
+    setBusy(key);
+    const put = (value: Partial<TaskRecord>) =>
+      setRecords((r) => r && { ...r, records: r.records.map((x) => (x.pageId === record.pageId && x.rowId === record.rowId ? { ...x, ...value } : x)) });
+    const sent = await optimistic({
+      key: `task:${key}`,
+      apply: () => put({ title }),
+      commit: () =>
+        api("/api/command", { action: "row.update", pageId: record.pageId, rowId: record.rowId, version: record.version, cells: { [record.titleField!]: title } }),
+      rollback: () => put({ title: record.title }),
+      onError: (e) => onError((e as Error).message),
+    });
+    try {
+      if (sent) {
+        await reloadRecords();
+        onChanged();
+      }
+    } finally {
+      setBusy("");
+    }
+  };
+  // "In Seite verschieben …" (#969): the task or record went elsewhere;
+  // "Rückgängig" puts it back exactly (task.move.undo).
+  const moved = (title: string, result: TaskMoveResult) => {
+    setMoving(null);
+    const name = result.target.title || t("Ohne Titel", "Untitled");
+    const reload = async () => {
+      await reloadTasks();
+      if (!everywhere) await loadRecords();
+      onChanged();
+    };
+    showUndo(t(`„${title}“ nach „${name}“ verschoben`, `“${title}” moved to “${name}”`), async () => {
+      try {
+        await api("/api/command", { action: "task.move.undo", ...result.undo });
+      } catch (e) {
+        onError((e as Error).message);
+      }
+      await reload();
+    });
+    void reload();
+  };
+  const moveTask = (task: Task) =>
+    setMoving({
+      source: { kind: "task", pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.text },
+      title: task.text || t("Ohne Text", "No text"),
+      where: task.title || t("Ohne Titel", "Untitled"),
+      workspaceId: task.workspaceId || workspaceId,
+      open: () => onOpen(task.pageId, task.rowId),
+    });
+  const moveRecordTo = (record: TaskRecord) =>
+    setMoving({
+      source: { kind: "record", pageId: record.pageId, rowId: record.rowId },
+      title: record.title || t("Ohne Titel", "Untitled"),
+      where: record.database || t("Ohne Titel", "Untitled"),
+      workspaceId: record.workspaceId || workspaceId,
+      open: () => onOpen(record.pageId, record.rowId),
+    });
   // A record is ticked off the way the home and phone widgets do it
   // (lib/mobile-widget-actions.ts, task.complete): its checkbox, or the
   // first "done" option of its status – and back to the first open one.
@@ -998,6 +1214,94 @@ export function MyTasks({
   // While a new task is typed: the open ones like it (#865).
   const similar = addFocused && !targetOpen ? similarTasks(draft, entries.filter((entry) => !entry.checked), (entry) => searchTexts(entry)[0] || "") : [];
   const loading = !tasks || (wantRecords && !records);
+  // #971: the selection in the order shown (the due groups), for Shift+click.
+  const shownKeys = groupByDue(found).flatMap(([, group]) => group.map((entry) => entry.key));
+  const picked = () => found.filter((entry) => selected.has(entry.key));
+  // A click on a row or card: Cmd/Ctrl toggles it, Shift adds the range,
+  // in the touch screens' selection mode a tap toggles it.
+  const selectClick = (key: string, e: React.MouseEvent<HTMLElement>) => {
+    const el = e.target instanceof Element ? e.target : null;
+    if (el?.closest("input, textarea, select")) return;
+    if (!(e.metaKey || e.ctrlKey || e.shiftKey || selecting)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const anchor = selectAnchor.current;
+    setSelected((current) => {
+      const next = new Set(current);
+      if (e.shiftKey && anchor && shownKeys.includes(anchor)) {
+        const a = shownKeys.indexOf(anchor),
+          b = shownKeys.indexOf(key);
+        for (const k of shownKeys.slice(Math.min(a, b), Math.max(a, b) + 1)) next.add(k);
+      } else if (next.has(key)) next.delete(key);
+      else next.add(key);
+      if (!next.size) setSelecting(false);
+      return next;
+    });
+    if (!e.shiftKey || !anchor) selectAnchor.current = key;
+  };
+  function withSelect(key: string, row: TaskMenuRow): TaskMenuRow {
+    return {
+      ...row,
+      onClickCapture: (e) => {
+        row.onClickCapture(e);
+        if (!e.isPropagationStopped()) selectClick(key, e);
+      },
+      // Shift+click: no text selected on the way.
+      onMouseDown: (e: React.MouseEvent<HTMLElement>) => {
+        if (e.shiftKey && !(e.target instanceof Element && e.target.closest("input, textarea"))) e.preventDefault();
+      },
+    } as TaskMenuRow;
+  }
+  // The batch (#971): one command, one "Rückgängig".
+  const batchItem = (entry: Entry, due?: string | null) =>
+    entry.kind === "task"
+      ? { kind: "task" as const, pageId: entry.task.pageId, rowId: entry.task.rowId, index: entry.task.index, text: entry.task.text, ...(due !== undefined ? { due } : {}) }
+      : { kind: "record" as const, pageId: entry.record.pageId, rowId: entry.record.rowId, ...(due !== undefined ? { due } : {}) };
+  type BatchOp = { kind: "due"; due?: string | null } | { kind: "done" } | { kind: "delete" } | { kind: "move"; targetId: string };
+  const runBatch = async (op: BatchOp, list: { entry: Entry; due?: string | null }[], targetTitle = "") => {
+    if (!list.length || batchBusy) return;
+    setBatchBusy(true);
+    const reload = async () => {
+      await reloadTasks();
+      if (!everywhere) await loadRecords();
+      onChanged();
+    };
+    try {
+      const r = await api<{ done: number; skipped: number; undo: unknown[] }>("/api/command", {
+        action: "tasks.batch",
+        items: list.map((x) => batchItem(x.entry, x.due)),
+        op: op.kind === "done" ? { kind: "done", today: today() } : op,
+      });
+      clearSelection();
+      setBatchMove(false);
+      await reload();
+      const n = r.done;
+      const what =
+        op.kind === "due"
+          ? t(`Fälligkeit von ${n} Aufgaben geändert`, `Due date of ${n} tasks changed`)
+          : op.kind === "done"
+            ? t(`${n} Aufgaben erledigt`, `${n} tasks completed`)
+            : op.kind === "delete"
+              ? t(`${n} Aufgaben gelöscht`, `${n} tasks deleted`)
+              : t(`${n} Aufgaben nach „${targetTitle}“ verschoben`, `${n} tasks moved to “${targetTitle}”`);
+      const skipped = r.skipped ? t(` – ${r.skipped} übersprungen`, ` – ${r.skipped} skipped`) : "";
+      if (!n) onError(t(`Nichts geändert – ${r.skipped} übersprungen`, `Nothing changed – ${r.skipped} skipped`));
+      else
+        showUndo(what + skipped, async () => {
+          try {
+            await api("/api/command", { action: "tasks.batch.undo", undo: r.undo });
+          } catch (e) {
+            onError((e as Error).message);
+          }
+          await reload();
+        });
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBatchBusy(false);
+    }
+  };
+  const batchAll = (op: BatchOp, targetTitle = "") => void runBatch(op, picked().map((entry) => ({ entry })), targetTitle);
   const filtered = source !== DEFAULTS.source || person !== DEFAULTS.person || range !== DEFAULTS.range || !!database || !!query;
 
   // The workspace a task or record is from, in "Alle Arbeitsbereiche".
@@ -1055,6 +1359,11 @@ export function MyTasks({
       status: parts.status ? { kind: "task", current, onChoose: (status) => void change(task, { status }) } : undefined,
       move: parts.move && m ? m : undefined,
       onOpen: () => onOpen(task.pageId, task.rowId),
+      // In the list only: the board's cards have no field for it.
+      rename: layout === "list" && titleEditable({ kind: "task", editable: task.editable }) ? () => setEditing(key) : undefined,
+      relocate: task.editable !== false ? () => moveTask(task) : undefined,
+      select: m ? () => startSelecting(key) : undefined,
+      remind: remindOf(bellOfTask(task)),
       remove: parts.remove ? { kind: "task", run: () => void removeTask(task) } : undefined,
     };
   };
@@ -1083,11 +1392,15 @@ export function MyTasks({
           : undefined,
       move: parts.move ? m : undefined,
       onOpen: () => onOpen(record.pageId, record.rowId),
+      rename: layout === "list" && record.version !== undefined && titleEditable({ kind: "record", ...record }) ? () => setEditing(m.key) : undefined,
+      relocate: record.editable === true ? () => moveRecordTo(record) : undefined,
+      select: () => startSelecting(m.key),
+      remind: remindOf(bellOfRecord(record)),
       remove: parts.remove ? { kind: "record", run: () => void trashRecord(record) } : undefined,
     };
   };
   const menuOf = (entry: Entry): TaskMenuRow =>
-    taskMenu.row(entry.kind === "task" ? taskMenuTarget(entry.task, mover(entry)) : recordMenuTarget(entry.record, mover(entry)));
+    withSelect(entry.key, taskMenu.row(entry.kind === "task" ? taskMenuTarget(entry.task, mover(entry)) : recordMenuTarget(entry.record, mover(entry))));
   const endDrag = () => {
     dragged.current = null;
     setDragging(null);
@@ -1096,10 +1409,11 @@ export function MyTasks({
   // A row of the list (#864): dragged with a mouse or a pen – not on phones,
   // where it would fight the scrolling (as on the board).
   const rowDrag = (m: Mover) => {
-    const draggable = !phone && canDrag(m);
+    // Not while its title is a field: dragging there selects text.
+    const draggable = !phone && canDrag(m) && editing !== m.key;
     return {
       draggable: draggable || undefined,
-      className: [dragging === m.key && "dragging", flash === m.key && "flash"].filter(Boolean).join(" ") || undefined,
+      className: [dragging === m.key && "dragging", flash === m.key && "flash", selected.has(m.key) && "selected"].filter(Boolean).join(" ") || undefined,
       onDragStart: draggable
         ? (e: React.DragEvent<HTMLLIElement>) => {
             dragged.current = m.key;
@@ -1144,7 +1458,7 @@ export function MyTasks({
       <li
         key={`${key}:${task.text}`}
         data-task-key={key}
-        {...taskMenu.row(taskMenuTarget(task, m))}
+        {...(m ? withSelect(key, taskMenu.row(taskMenuTarget(task, m))) : taskMenu.row(taskMenuTarget(task, m)))}
         data-menu-open={taskMenu.openKey === key || undefined}
         className={[checked && "checked", drag?.className].filter(Boolean).join(" ")}
         draggable={drag?.draggable}
@@ -1158,8 +1472,29 @@ export function MyTasks({
           disabled={busy === key}
           onChange={(e) => void change(task, { checked: e.target.checked })}
         />
-        <span className="my-task-text">
-          {task.text || t("Ohne Text", "No text")}
+        <span
+          className="my-task-text"
+          // #962: a double click edits it in place (mouse and pen).
+          onDoubleClick={
+            editing !== key && titleEditable({ kind: "task", editable: task.editable })
+              ? (e) => {
+                  e.preventDefault();
+                  window.getSelection()?.removeAllRanges();
+                  setEditing(key);
+                }
+              : undefined
+          }
+        >
+          {editing === key ? (
+            <TaskTitleEdit
+              value={task.text}
+              label={t(`Text von „${task.text || "Ohne Text"}“`, `Text of “${task.text || "No text"}”`)}
+              onSave={(text) => void renameTask(task, text)}
+              onCancel={() => setEditing(null)}
+            />
+          ) : (
+            task.text || t("Ohne Text", "No text")
+          )}
           {fresh.has(key) && !checked && (
             <span className="my-task-new" title={t("Dir gegeben seit deinem letzten Besuch hier", "Given to you since your last visit here")}>
               {t("Neu", "New||task")}
@@ -1178,7 +1513,24 @@ export function MyTasks({
             {statusName(t, task.status)}
           </span>
         )}
-        <button type="button" className="my-task-page" onClick={() => onOpen(task.pageId, task.rowId)}>
+        <button
+          type="button"
+          className={`my-task-page${task.editable !== false ? " my-task-source" : ""}`}
+          // #969: the source label moves the task to another page (click or
+          // right click); read-only tasks keep opening their page.
+          title={task.editable !== false ? t("In Seite verschieben …", "Move to page …") : undefined}
+          aria-haspopup={task.editable !== false ? "dialog" : undefined}
+          onClick={() => (task.editable !== false ? moveTask(task) : onOpen(task.pageId, task.rowId))}
+          onContextMenu={
+            task.editable !== false
+              ? (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  moveTask(task);
+                }
+              : undefined
+          }
+        >
           <PageIcon name={task.icon} size={14} />
           <span className="my-task-page-name">{task.title || t("Ohne Titel", "Untitled")}</span>
         </button>
@@ -1222,6 +1574,7 @@ export function MyTasks({
             <X size={13} />
           </button>
         )}
+        {m && <TaskBell target={bellOfTask(task)} onError={onError} />}
         {m && rowTools(m, task.text || t("Ohne Text", "No text"))}
       </li>
     );
@@ -1244,12 +1597,30 @@ export function MyTasks({
         row={rowDrag(mover(entry))}
         menu={menuOf(entry)}
         menuOpen={taskMenu.openKey === entry.key}
+        onSource={entry.record.editable === true ? () => moveRecordTo(entry.record) : undefined}
+        bell={<TaskBell target={bellOfRecord(entry.record)} onError={onError} />}
+        editTitle={
+          entry.record.version !== undefined && titleEditable({ kind: "record", ...entry.record })
+            ? {
+                editing: editing === entry.key,
+                start: () => setEditing(entry.key),
+                save: (title) => void renameRecord(entry.record, title),
+                cancel: () => setEditing(null),
+              }
+            : undefined
+        }
       >
         {rowTools(mover(entry), entry.record.title || t("Ohne Titel", "Untitled"))}
       </RecordRow>
     );
   // The same entries as cards of the board (#564).
+  // A card in the selection (#971): dropped elsewhere, it takes all selected along.
   const card = (entry: Entry): BoardCard => {
+    const base = cardOf(entry);
+    if (!selected.has(entry.key) || selected.size < 2) return { ...base, selected: selected.has(entry.key) };
+    return { ...base, selected: true, onMove: (due) => void runBatch({ kind: "due", due }, picked().filter((e) => !e.checked).map((e) => ({ entry: e }))) };
+  };
+  const cardOf = (entry: Entry): BoardCard => {
     if (entry.kind === "task") {
       const task = entry.task;
       return {
@@ -1296,6 +1667,15 @@ export function MyTasks({
     anchor.current = null;
     endDrag();
     if (!entry) return;
+    // A selected row takes all selected along, each with its own new date.
+    if (selected.has(entry.key) && selected.size > 1) {
+      const list = picked()
+        .filter((e) => !e.checked)
+        .map((e) => ({ entry: e, due: dropDue(name, e.due, day) }))
+        .filter((x): x is { entry: Entry; due: string | null } => x.due !== undefined);
+      void runBatch({ kind: "due" }, list);
+      return;
+    }
     const m = mover(entry);
     const due = canDrag({ ...m, busy: false }) ? dropDue(name, m.due, day) : undefined;
     if (due !== undefined) m.onMove(due);
@@ -1737,6 +2117,11 @@ export function MyTasks({
             }}
           />
           {targetChip()}
+          {draftReminder && (
+            <span className="my-tasks-reminder-chip" title={t("Erinnerung", "Reminder")}>
+              <span aria-hidden="true">🔔</span> {draftReminder}
+            </span>
+          )}
           <small id="my-tasks-add-hint" className="my-tasks-add-hint">
             {intoJournal
               ? t(
@@ -1748,7 +2133,8 @@ export function MyTasks({
                     `Enter legt sie als Eintrag in „${targetName(target)}“ an – „morgen“ oder „Freitag“ setzen das Fälligkeitsdatum, @Name die Person.`,
                     `Enter adds it as a record to “${targetName(target)}” – “tomorrow” or “Friday” set the due date, @name the person.`,
                   )
-                : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}
+                : t("Enter legt sie auf deiner Seite „Aufgaben“ an – „morgen“ oder „Freitag“ setzen das Datum.", "Enter adds it to your page “Tasks” – “tomorrow” or “Friday” set the date.")}{" "}
+            {t("„!“ erinnert zur Fälligkeit, „!30m“, „!1h“, „!1d“ so lange vorher.", "“!” reminds at the due time, “!30m”, “!1h”, “!1d” that long before.")}
           </small>
           {similar.length > 0 && (
             <div className="my-tasks-similar">
@@ -1923,6 +2309,66 @@ export function MyTasks({
         </div>
       )}
       {!everywhere && <MyReminders workspaceId={workspaceId} onOpen={onOpen} onError={onError} />}
+      {selected.size > 0 && (
+        <div className="my-tasks-bulk" role="toolbar" aria-label={t("Ausgewählte Aufgaben", "Selected tasks")}>
+          <span className="my-tasks-bulk-count" role="status">
+            {t(`${selected.size} ausgewählt`, `${selected.size} selected`)}
+          </span>
+          <button type="button" className="toolbar-chip" aria-expanded={batchDue} disabled={batchBusy} onClick={() => setBatchDue((open) => !open)}>
+            <CalendarBlank size={15} aria-hidden="true" />
+            <span className="toolbar-chip-text">{t("Fälligkeit …", "Due date …")}</span>
+          </button>
+          <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "done" })}>
+            <CheckSquare size={15} aria-hidden="true" />
+            <span className="toolbar-chip-text">{t("Erledigt", "Done")}</span>
+          </button>
+          <button type="button" className="toolbar-chip" aria-haspopup="dialog" disabled={batchBusy} onClick={() => setBatchMove(true)}>
+            <span className="toolbar-chip-text">{t("In Seite verschieben …", "Move to page …")}</span>
+          </button>
+          <button type="button" className="toolbar-chip danger" disabled={batchBusy} onClick={() => batchAll({ kind: "delete" })}>
+            <span className="toolbar-chip-text">{t("Löschen", "Delete")}</span>
+          </button>
+          <button type="button" className="text-button my-tasks-bulk-clear" onClick={clearSelection}>
+            {t("Auswahl aufheben", "Clear selection")}
+          </button>
+          {batchDue && (
+            <div className="my-tasks-bulk-due" role="group" aria-label={t("Neue Fälligkeit", "New due date")}>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: day })}>
+                {t("Heute", "Today")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 1) })}>
+                {t("Morgen", "Tomorrow")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: shiftDay(day, 7) })}>
+                {t("Nächste Woche", "Next week")}
+              </button>
+              <button type="button" className="toolbar-chip" disabled={batchBusy} onClick={() => batchAll({ kind: "due", due: null })}>
+                {t("Kein Datum", "No date")}
+              </button>
+              <input
+                type="date"
+                aria-label={t("Datum wählen", "Choose a date")}
+                disabled={batchBusy}
+                onChange={(e) => e.target.value && batchAll({ kind: "due", due: e.target.value })}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {batchMove && (
+        <MyTaskMoveDialog
+          source={null}
+          title={t(`${selected.size} Aufgaben`, `${selected.size} tasks`)}
+          where=""
+          workspaceId={workspaceId}
+          onClose={() => setBatchMove(false)}
+          onDone={() => setBatchMove(false)}
+          onChoose={async (targetId, label) => {
+            const name = label || t("Ohne Titel", "Untitled");
+            await runBatch({ kind: "move", targetId }, picked().map((entry) => ({ entry })), name);
+          }}
+        />
+      )}
       {loading ? (
         <ListSkeleton rows={4} label={t("Aufgaben werden geladen …", "Loading tasks …")} />
       ) : searching && !found.length ? (
@@ -1946,11 +2392,15 @@ export function MyTasks({
       ) : (
         listGroups().map(([name, group]) => {
           const target = DROP_TARGETS.includes(name as BoardColumn);
+          // #961: folded – unless a row in it is shown on request or edited.
+          const foldable = isFoldableGroup(name) && group.length > 0;
+          const isFolded = foldable && folded.includes(name) && !group.some((entry) => entry.key === flash || entry.key === editing);
+          const listId = `my-tasks-group-${FOLDABLE_GROUPS.indexOf(name as (typeof FOLDABLE_GROUPS)[number])}`;
           return (
             <section
               key={name}
               data-group={name}
-              className={`my-tasks-group${name === "Überfällig" ? " overdue" : ""}${over === name ? " over" : ""}${dragging && !target ? " closed" : ""}${group.length ? "" : " drop-only"}`}
+              className={`my-tasks-group${name === "Überfällig" ? " overdue" : ""}${over === name ? " over" : ""}${dragging && !target ? " closed" : ""}${group.length ? "" : " drop-only"}${isFolded ? " folded" : ""}`}
               onDragOver={
                 target && !phone
                   ? (e) => {
@@ -1969,15 +2419,51 @@ export function MyTasks({
               onDrop={target && !phone ? dropOn(name) : undefined}
             >
               <h2>
-                {dueGroupName(name, t)} {group.length > 0 && <small>{group.length}</small>}
+                {foldable ? (
+                  <button
+                    type="button"
+                    className="my-tasks-group-toggle"
+                    aria-expanded={!isFolded}
+                    aria-controls={listId}
+                    title={isFolded ? t("Aufklappen", "Expand") : t("Zuklappen", "Collapse")}
+                    onClick={() => void foldGroup(name, !isFolded, (body) => api("/api/command", body), (e) => onError((e as Error).message))}
+                  >
+                    <CaretRight className="my-tasks-group-caret" size={12} weight="bold" aria-hidden="true" />
+                    {dueGroupName(name, t)} <small>{group.length}</small>
+                  </button>
+                ) : (
+                  <>
+                    {dueGroupName(name, t)} {group.length > 0 && <small>{group.length}</small>}
+                  </>
+                )}
               </h2>
-              {group.length ? <ul>{group.map(item)}</ul> : <p className="my-tasks-drop-here">{t("Hierher ziehen", "Drop here")}</p>}
+              {group.length ? (
+                <ul id={foldable ? listId : undefined} hidden={isFolded || undefined}>
+                  {group.map(item)}
+                </ul>
+              ) : (
+                <p className="my-tasks-drop-here">{t("Hierher ziehen", "Drop here")}</p>
+              )}
             </section>
           );
         })
       )}
       {move.menu}
       {taskMenu.menu}
+      {moving && (
+        <MyTaskMoveDialog
+          source={moving.source}
+          title={moving.title}
+          where={moving.where}
+          workspaceId={moving.workspaceId}
+          onClose={() => setMoving(null)}
+          onDone={(result) => moved(moving.title, result)}
+          onOpenSource={() => {
+            setMoving(null);
+            moving.open();
+          }}
+        />
+      )}
       {wantRecords && records?.limited && (
         <p className="muted">{t("Die ersten 500 Einträge – grenze die Suche ein.", "The first 500 records – narrow the search.")}</p>
       )}

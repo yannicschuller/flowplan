@@ -36,6 +36,8 @@ export type BoardCard = {
   movable: boolean;
   // Shown on request (a similar task chosen while typing a new one, #865).
   flash?: boolean;
+  // In the selection (#971): dragging it moves all selected cards.
+  selected?: boolean;
   // Its menu (#882, components/my-task-menu.tsx): right click, the
   // context-menu key or Shift+F10, a long press on touch screens.
   menu?: TaskMenuRow;
@@ -115,7 +117,7 @@ export function MyTasksBoard({ cards, touch }: { cards: BoardCard[]; touch: bool
                     {...card.menu}
                     data-menu-open={card.menuOpen || undefined}
                     data-task-key={card.key}
-                    className={`my-task-card${card.checked ? " checked" : ""}${dragging === card.key ? " dragging" : ""}${card.flash ? " flash" : ""}`}
+                    className={`my-task-card${card.checked ? " checked" : ""}${dragging === card.key ? " dragging" : ""}${card.flash ? " flash" : ""}${card.selected ? " selected" : ""}`}
                     draggable={!touch && canDrag(card)}
                     onDragStart={(e) => {
                       dragged.current = card.key;

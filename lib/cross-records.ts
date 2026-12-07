@@ -94,6 +94,11 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     editable: boolean;
     statusEditable: boolean;
     dueEditable: boolean;
+    // #962 ("Titel bearbeiten" in My tasks): the title property (the
+    // first, when it is plain text the reader sees) and whether the person
+    // may write it.
+    titleField: string | null;
+    titleEditable: boolean;
     // The record's priority (lib/task-order.ts, 0 the most urgent), null
     // without one; and its database's space (the query block, #808).
     priority: number | null;
@@ -166,6 +171,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
     const statusSelect = rule && rule.field.type === "select" ? rule.field : null;
     const statusWritable = !!statusSelect && !unwritable.has(statusSelect.id);
     const dueWritable = !!due && !unwritable.has(due.id);
+    const titleText = titleField && titleField.type === "text" ? titleField : undefined;
+    const titleWritable = !!titleText && !unwritable.has(titleText.id);
     const writer = (rowRole: string | null | undefined) =>
       (rowRole === "editor" || rowRole === "owner") && !page.locked && user.apiScope !== "read";
     let listed = false;
@@ -208,6 +215,8 @@ export async function crossRecords(user: Identity, workspaceId: string, input: u
         editable: writer(r.role),
         statusEditable: writer(r.role) && statusWritable,
         dueEditable: writer(r.role) && dueWritable,
+        titleField: titleText?.id ?? null,
+        titleEditable: writer(r.role) && titleWritable,
         priority: priority ? priorityRank(priority, r.cells[priority.id]) : null,
         spaceId: page.space_id,
       });

@@ -2322,7 +2322,7 @@ CommandTaskAddResult = TypedDict("CommandTaskAddResult", {
     "fallback": Required[Optional[Literal["missing", "readonly", "untracked", "locked", "encrypted"]]],  # Your chosen task database or journal could not take the task, so it went to your own page
 }, total=False)
 
-# Change a task in a document: its state, due date, person or repeat. The task is found by its position `index` among the task items of the page (or of the record's document with `rowId`) and checked by its `text` or `key` (the hash the widgets send): a document changed meanwhile gives 409, never the wrong task. `checked` or `status` sets its state (ticking a task off ticks off its subtasks), `due` its due date, `assignee` the one @mention in its line (null removes every mention). `repeat` makes it a recurring task (#810): a rule as text (`daily/1`, `weekly/1/d=1,3`, `monthly/1/m=31`, `yearly/1`, optionally `/done`) or as `{ freq, interval, weekdays, day, done }` – `weekdays` ISO (1 = Monday) for weekly rules, `day` the day of the month for monthly and yearly ones (31: the last day), `done` counts the next date from the day it is ticked off instead of from its due date; null makes it a one-off. Ticking a recurring task off (to done) puts the next occurrence right after it – the same text and subtasks, open, due on the rule's next day – and the rule moves on to it. `today` (YYYY-MM-DD) is your today for rules with `done`; without it the server's. Needs edit rights.
+# Change a task in a document: its state, due date, person or repeat. The task is found by its position `index` among the task items of the page (or of the record's document with `rowId`) and checked by its `text` or `key` (the hash the widgets send): a document changed meanwhile gives 409, never the wrong task. `checked` or `status` sets its state (ticking a task off ticks off its subtasks), `due` its due date, `assignee` the one @mention in its line (null removes every mention). `repeat` makes it a recurring task (#810): a rule as text (`daily/1`, `weekly/1/d=1,3`, `monthly/1/m=31`, `yearly/1`, optionally `/done`) or as `{ freq, interval, weekdays, day, done }` – `weekdays` ISO (1 = Monday) for weekly rules, `day` the day of the month for monthly and yearly ones (31: the last day), `done` counts the next date from the day it is ticked off instead of from its due date; null makes it a one-off. Ticking a recurring task off (to done) puts the next occurrence right after it – the same text and subtasks, open, due on the rule's next day – and the rule moves on to it. `today` (YYYY-MM-DD) is your today for rules with `done`; without it the server's. `newText` (#962) changes the text of the task's line, given as the line reads (mentions as `@Name`): only the part that differs is replaced – mentions, formatting, subtasks and the rest of the document stay; a line longer than 500 characters gives 409. Needs edit rights (not on locked pages or locked journals).
 CommandTaskUpdate = TypedDict("CommandTaskUpdate", {
     "action": Required[Literal["task.update"]],
     "pageId": Required[str],
@@ -2336,6 +2336,7 @@ CommandTaskUpdate = TypedDict("CommandTaskUpdate", {
     "assignee": Optional[str],
     "repeat": Optional[Union[str, dict[str, Any]]],
     "today": str,
+    "newText": str,
 }, total=False)
 
 CommandTaskUpdateResult = TypedDict("CommandTaskUpdateResult", {
@@ -2366,6 +2367,63 @@ CommandTaskRestore = TypedDict("CommandTaskRestore", {
 
 CommandTaskRestoreResult = TypedDict("CommandTaskRestoreResult", {
     "ok": Required[Literal[True]],
+}, total=False)
+
+# Move a task to another document or database. My tasks' “Move to page …” (#969). `source` is a task in a document (`kind: "task"`, found and checked like `task.update`) or a record (`kind: "record"`); `targetId` a document or a task database (one with a status or done checkbox) of the same workspace. Document → document: the task item with its state, due date, person, repeat rule, notes and subtasks leaves its document and joins the task list at the end of the target. Document → database: a new record – the line without the person's mention as title, the due date in the due date property, the person in the first person property, a closed task done; notes and subtasks become the record's document – and the task leaves its document. Record → document: a task item with the record's title, due date, person and done state at the end of the document, and the record goes to the trash. Needs edit rights on both sides; locked pages, journals behind a PIN not entered and encrypted spaces are refused. The answer's `undo` goes to `task.move.undo` unchanged.
+CommandTaskMove = TypedDict("CommandTaskMove", {
+    "action": Required[Literal["task.move"]],
+    "source": Required[dict[str, Any]],
+    "targetId": Required[str],
+}, total=False)
+
+CommandTaskMoveResult = TypedDict("CommandTaskMoveResult", {
+    "target": Required[dict[str, Any]],
+    "undo": Required[dict[str, Any]],
+}, total=False)
+
+# Undo moving a task to another document or database. Undoes `task.move` with its answer's `undo`: the task item (found by its block id) or the record it made leaves the destination, and the original goes back – the task item to its place in its document, the record out of the trash. 409 when a document changed so that it no longer fits. Needs edit rights on both sides.
+CommandTaskMoveUndo = TypedDict("CommandTaskMoveUndo", {
+    "action": Required[Literal["task.move.undo"]],
+    "from": Required[dict[str, Any]],
+    "to": Required[dict[str, Any]],
+}, total=False)
+
+CommandTaskMoveUndoResult = TypedDict("CommandTaskMoveUndoResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
+# Change several tasks at once. My tasks' selection (#971): up to 200 `items` – tasks in documents (`kind: "task"`, found and checked like `task.update`) and records (`kind: "record"`) – get the same `op`: `due` sets the due date (an item's own `due` wins; null removes it), `done` ticks them off, `delete` removes the tasks from their documents and moves the records to the trash, `move` moves them like `task.move` to `targetId`. Each item goes through the command for one task with its own checks; items you may not change (read-only, locked, behind a PIN, changed meanwhile) are skipped and counted in `skipped`. `undo` goes to `tasks.batch.undo` unchanged and puts the whole batch back.
+CommandTasksBatch = TypedDict("CommandTasksBatch", {
+    "action": Required[Literal["tasks.batch"]],
+    "items": Required[list[dict[str, Any]]],
+    "op": Required[dict[str, Any]],
+}, total=False)
+
+CommandTasksBatchResult = TypedDict("CommandTasksBatchResult", {
+    "done": Required[int],
+    "skipped": Required[int],
+    "undo": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Undo a change of several tasks. Runs the `undo` of a `tasks.batch` answer: every task and record back as it was before. Needs the same rights.
+CommandTasksBatchUndo = TypedDict("CommandTasksBatchUndo", {
+    "action": Required[Literal["tasks.batch.undo"]],
+    "undo": Required[list[dict[str, Any]]],
+}, total=False)
+
+CommandTasksBatchUndoResult = TypedDict("CommandTasksBatchUndoResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
+# Where a task can be moved. The destinations of `task.move` in a workspace as a tree – spaces, pages and databases in sidebar order, without encrypted spaces. Entries with `disabled` are shown for orientation only: only documents and task databases you may write to, unlocked, can be chosen. `exclude` (a page id) marks that page as not choosable.
+CommandTaskMoveTargets = TypedDict("CommandTaskMoveTargets", {
+    "action": Required[Literal["task.moveTargets"]],
+    "workspaceId": Required[str],
+    "exclude": str,
+}, total=False)
+
+CommandTaskMoveTargetsResult = TypedDict("CommandTaskMoveTargetsResult", {
+    "targets": Required[list[dict[str, Any]]],
 }, total=False)
 
 # Remind yourself of a page or record at a date and time. "Remind me …" (#810): at `at` (ISO 8601 with offset, or epoch milliseconds; seconds are dropped, not in the past, at most ten years ahead) you get a notification of the kind `page_reminder` – in the inbox, by push, e-mail and chat apps as your notification settings say – that opens the page (or the record with `rowId`). `timeZone` (IANA) is kept for showing the time again; `note` (at most 300 characters, not on end-to-end encrypted pages) is shown with it. With `id` one of your reminders changes instead. Reminders are private: only you see them, they are not in the activity log. Needs read access; a reminder lapses unseen when you can no longer read the page or the page is in the trash at its time, and goes with the page when it is deleted for good. Reminders of archived pages still arrive. At most 500 open reminders per person.
@@ -2425,6 +2483,16 @@ CommandTasksUnassigned = TypedDict("CommandTasksUnassigned", {
 
 CommandTasksUnassignedResult = TypedDict("CommandTasksUnassignedResult", {
     "unassigned": Required[bool],
+}, total=False)
+
+# Fold due groups in My tasks. For you, in every workspace and on all devices (#961): `folded` lists the due groups of My tasks' list whose tasks are folded away – any of `Überfällig` (overdue), `Heute` (today), `Nächste 7 Tage` (next 7 days), `Später` (later), `Ohne Datum` (no date) and `Erledigt` (completed); their headers and counts stay. The whole list is replaced; an empty list unfolds them all. Display only: the tasks, the board and the widgets are not affected. Delivered with the bootstrap as `myTasksFolded`.
+CommandTasksFolded = TypedDict("CommandTasksFolded", {
+    "action": Required[Literal["tasks.folded"]],
+    "folded": Required[list[Literal["Überfällig", "Heute", "Nächste 7 Tage", "Später", "Ohne Datum", "Erledigt"]]],
+}, total=False)
+
+CommandTasksFoldedResult = TypedDict("CommandTasksFoldedResult", {
+    "folded": Required[list[Literal["Überfällig", "Heute", "Nächste 7 Tage", "Später", "Ohne Datum", "Erledigt"]]],
 }, total=False)
 
 # Choose the properties My tasks shows for the records of a task database. For you, per database: `fields` lists the properties shown on the records' cards and rows in My tasks (#820), at most 12; null goes back to the default – the properties the database's first board view shows on its cards. Properties you may not read, and those My tasks shows anyway or cannot show (title, status, due date, person properties, ID, formulas, rollups, progress, time, files, checklists), are left out. GET /api/records and /api/tasks/all return the choice per database as `properties` and each record's values as `properties`. The answer is the choice as stored.
@@ -3369,7 +3437,7 @@ CommandChatShowTypingResult = TypedDict("CommandChatShowTypingResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileQuoteShortcut", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandOther"]
 
 # ---- Parameters of the operations ----
 

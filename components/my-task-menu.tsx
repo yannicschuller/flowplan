@@ -12,9 +12,13 @@
 // "Verschieben nach …" (components/move-to-menu.tsx, as a submenu),
 // "Öffnen", and "Aufgabe löschen" or "In den Papierkorb". Only what the
 // person may do shows (lib/my-task-menu.ts) – never a disabled item.
+//
+// #962: "Titel bearbeiten" (before "Öffnen") edits the task's text or the
+// record's title right in the row – the way on phones and touch screens,
+// where there is no double click; the field then keeps the focus.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
-import { ArrowSquareOut, ArrowsLeftRight, CaretRight, Check, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, ArrowsLeftRight, Bell, BellRinging, CaretRight, Check, CheckCircle, FolderSimpleDashed, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusHint, TaskStatusItems } from "./task-status-menu";
@@ -35,6 +39,14 @@ export type TaskMenuTarget = {
   status?: TaskMenuStatus;
   move?: MoveItem;
   onOpen: () => void;
+  // "Titel bearbeiten" (#962): only where the person may change it.
+  rename?: () => void;
+  // "In Seite verschieben …" (#969): to another document or database.
+  relocate?: () => void;
+  // "Auswählen" (#971): starts a selection with this task.
+  select?: () => void;
+  // "Erinnerung" (#973): the bell's choices, as a submenu.
+  remind?: { on: boolean; choices: { key: string; label: string; checked?: boolean; run: () => void }[] };
   remove?: { kind: "task" | "record"; run: () => void };
 };
 type Anchor = { left: number; top: number; width: number; height: number };
@@ -66,6 +78,9 @@ export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; m
   const touching = useRef(false);
   const held = useRef(false);
   const waiting = useRef<(() => void) | null>(null);
+  // "Titel bearbeiten" chosen: the focus goes to the title's field, not
+  // back to the row.
+  const renaming = useRef(false);
   const open = (target: TaskMenuTarget, anchor: Anchor, focus: HTMLElement | null, how: { keyboard?: boolean; touch?: number } = {}) =>
     setState({ id: ++opened.current, target, anchor, focus, ...how });
   const row = (target: TaskMenuTarget): TaskMenuRow => ({
@@ -157,6 +172,10 @@ export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; m
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
+              if (renaming.current) {
+                renaming.current = false;
+                return;
+              }
               // Back where the keyboard was – the same row after a change.
               const was = state.focus;
               if (!was) return;
@@ -211,6 +230,49 @@ export function useTaskMenu(): { row: (target: TaskMenuTarget) => TaskMenuRow; m
                   </Dropdown.SubContent>
                 </Dropdown.Portal>
               </Dropdown.Sub>
+            )}
+            {target.rename && (
+              <Dropdown.Item
+                className="dropdown-item"
+                onSelect={() => {
+                  renaming.current = true;
+                  target.rename!();
+                }}
+              >
+                <PencilSimple aria-hidden="true" />
+                {t("Titel bearbeiten", "Edit title")}
+              </Dropdown.Item>
+            )}
+            {target.remind && (
+              <Dropdown.Sub>
+                <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                  {target.remind.on ? <BellRinging weight="fill" aria-hidden="true" /> : <Bell aria-hidden="true" />}
+                  {t("Erinnerung", "Reminder")}
+                  <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                </Dropdown.SubTrigger>
+                <Dropdown.Portal>
+                  <Dropdown.SubContent className="dropdown page-menu-sub my-task-menu-sub" aria-label={t("Erinnerung", "Reminder")} sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                    {target.remind.choices.map((choice) => (
+                      <Dropdown.Item key={choice.key} className={`dropdown-item${choice.key === "off" ? " danger" : ""}`} onSelect={choice.run}>
+                        {choice.checked ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}
+                        {choice.label}
+                      </Dropdown.Item>
+                    ))}
+                  </Dropdown.SubContent>
+                </Dropdown.Portal>
+              </Dropdown.Sub>
+            )}
+            {target.select && (
+              <Dropdown.Item className="dropdown-item" onSelect={target.select}>
+                <CheckCircle aria-hidden="true" />
+                {t("Auswählen", "Select")}
+              </Dropdown.Item>
+            )}
+            {target.relocate && (
+              <Dropdown.Item className="dropdown-item" onSelect={target.relocate}>
+                <FolderSimpleDashed aria-hidden="true" />
+                {t("In Seite verschieben …", "Move to page …")}
+              </Dropdown.Item>
             )}
             <Dropdown.Item className="dropdown-item" onSelect={target.onOpen}>
               <ArrowSquareOut aria-hidden="true" />

@@ -1248,6 +1248,21 @@ label.hit-check {
   .my-tasks-group li {
     --my-task-move: 44px;
     --my-task-clear: 40px;
+    --my-task-bell: 40px;
+  }
+  /* The bell (#973): 40 px to hit; set in the row's menu, shown when on. */
+  .my-task-bell {
+    width: 40px;
+    height: 40px;
+    margin-block: -10px;
+  }
+  .my-task-bell:not(.on) {
+    visibility: hidden;
+  }
+  /* A due group's header folds it (#961): 40 px high to hit. */
+  .my-tasks-group-toggle {
+    min-height: 40px;
+    align-items: center;
   }
   .my-task-move {
     width: 44px;

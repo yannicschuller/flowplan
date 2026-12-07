@@ -453,6 +453,8 @@ export type Bootstrap = {
   notificationSound?: import("./notification-sound").NotificationSound;
   // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
   taskDoneSound?: boolean;
+  // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
+  myTasksFolded?: import("./my-tasks-folded").FoldableGroup[];
   // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
   startScreen?: import("./start-screen").StartScreen;
   // "Neuigkeiten nach Updates" (#223, lib/user-update-notes.ts).

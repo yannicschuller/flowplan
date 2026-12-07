@@ -1113,6 +1113,12 @@ const exact: Record<string, string> = {
   "Diese Wiederholung kann Flowplan nicht abbilden (nur täglich, wöchentlich, monatlich oder jährlich mit Intervall, Anzahl oder Enddatum).":
     "Flowplan cannot represent this repetition (only daily, weekly, monthly or yearly with an interval, a count or an end date).",
   "Die Aufgabe wurde inzwischen geändert. Bitte neu laden.": "The task was changed in the meantime. Please reload.",
+  "Diese Aufgabe ist zu lang, um sie hier zu bearbeiten – öffne ihr Dokument.": "This task is too long to edit here – open its document.",
+  // "In Seite verschieben …" (#969, lib/my-task-move.ts).
+  "Dorthin lässt sich die Aufgabe nicht verschieben.": "The task cannot be moved there.",
+  "Aufgaben in verschlüsselten Bereichen lassen sich nicht verschieben – der Server kann ihren Inhalt nicht lesen.":
+    "Tasks in encrypted spaces cannot be moved – the server cannot read their content.",
+  "Dieses Ziel ist gesperrt.": "This destination is locked.",
   "Die Aufgabe lässt sich nicht mehr zurückholen – das Dokument wurde inzwischen geändert.": "The task can no longer be put back – the document was changed in the meantime.",
   "Bitte gültige Blöcke auswählen.": "Please select valid blocks.",
   "Bitte benachbarte Blöcke derselben Ebene auswählen.": "Please select neighbouring blocks on the same level.",

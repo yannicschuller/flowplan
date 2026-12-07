@@ -92,6 +92,41 @@
       "issues": [
         970
       ]
+    },
+    {
+      "de": "Gruppen in Meine Aufgaben zuklappen: Ein Klick auf eine Überschrift wie „Überfällig“, „Heute“ oder „Ohne Datum“ klappt die Gruppe zu und wieder auf – die Anzahl bleibt sichtbar. Welche Gruppen zu sind, merkt sich Flowplan für dich auf allen Geräten.",
+      "en": "Fold groups in My tasks: click a heading like “Overdue”, “Today” or “No date” to fold the group and click again to unfold it – the count stays visible. Flowplan remembers which groups are folded for you on all your devices.",
+      "issues": [
+        961
+      ]
+    },
+    {
+      "de": "Titel direkt in Meine Aufgaben bearbeiten: Ein Doppelklick macht den Text einer Aufgabe bearbeitbar – Enter speichert, Escape bricht ab; auf dem Handy über „Titel bearbeiten“ im Menü. Aufgaben ändern ihre Zeile im Dokument, Einträge ihren Titel.",
+      "en": "Edit titles right in My tasks: double-click a task to edit its text – Enter saves, Escape cancels. On phones, use “Edit title” in the task's menu. Tasks from documents change their line in the document, records from databases their title.",
+      "issues": [
+        962
+      ]
+    },
+    {
+      "de": "Aufgaben in eine andere Seite verschieben: In Meine Aufgaben öffnet ein Klick auf die Seite einer Aufgabe – oder „In Seite verschieben …“ im Menü – eine Suche nach Dokumenten und Aufgaben-Datenbanken. Die Aufgabe zieht samt Status, Datum und Person um; „Rückgängig“ holt sie zurück.",
+      "en": "Move tasks to another page: in My tasks, click a task's page – or use “Move to page …” in its menu – to search documents and task databases. The task moves with its state, date and person; “Undo” brings it back.",
+      "issues": [
+        969
+      ]
+    },
+    {
+      "de": "Mehrere Aufgaben auf einmal: In Meine Aufgaben wählst du mit Strg/⌘-Klick und Umschalt-Klick aus (auf dem Handy „Auswählen“ im Menü). Eine Leiste setzt die Fälligkeit, hakt ab, verschiebt oder löscht alle; Ziehen nimmt alle mit, und ein „Rückgängig“ nimmt alles zurück.",
+      "en": "Several tasks at once: in My tasks, select with Ctrl/⌘-click and Shift-click (on phones, “Select” in the menu). A bar sets the due date, ticks off, moves or deletes them all; dragging takes all along, and one “Undo” reverts everything.",
+      "issues": [
+        971
+      ]
+    },
+    {
+      "de": "Erinnerungen in Meine Aufgaben: Die Glocke am Ende einer Zeile erinnert zur Fälligkeit, 10 Min., 1 Std. oder 1 Tag vorher oder zu einer eigenen Zeit. Beim Hinzufügen setzt ein „!“ die Erinnerung gleich mit: „Meeting morgen 09:00 !“ – oder „!30m“, „!1h“, „!1d“ vorher.",
+      "en": "Reminders in My tasks: the bell at the end of a row reminds you at the due time, 10 min, 1 hour or 1 day before, or at a time of your own. When adding a task, a “!” sets the reminder right away: “Meeting tomorrow 9am !” – or “!30m”, “!1h”, “!1d” before.",
+      "issues": [
+        973
+      ]
     }
   ]
 }

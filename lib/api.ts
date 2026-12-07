@@ -27,6 +27,7 @@ import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
+import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { setUserStartScreen, userStartScreen } from "./user-start-screen";
 import { adminSetUpdateNotes, recentReleaseNotes, setUserUpdateNotes, userUpdateNotes } from "./user-update-notes";
 import { adminSetSettingsLevel, setUserSettingsLevel, userSettingsLevel } from "./user-settings-level";
@@ -111,6 +112,8 @@ import { changeDocTask, deleteDocTask, indexPageTasks, markTasksSeen, reindexRow
 import { addPersonalTask } from "./personal-tasks";
 import { setMyTaskTarget } from "./my-task-target";
 import { setUserUnassignedTasks } from "./unassigned-tasks-pref";
+import { moveMyTask, taskMoveTargets, undoMoveMyTask } from "./my-task-move";
+import { runTasksBatch, undoTasksBatch } from "./my-tasks-batch";
 import { setTaskProperties } from "./my-task-properties";
 import { syncedUsage } from "./synced-blocks";
 import { linkMention } from "./page-graph";
@@ -543,6 +546,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     notificationSound: await userNotificationSound(user.id),
     // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
     taskDoneSound: await userTaskDoneSound(user.id),
+    // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
+    myTasksFolded: await userFoldedGroups(user.id),
     // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
     startScreen: await userStartScreen(user.id),
     // "Neuigkeiten nach Updates" (#223, lib/user-update-notes.ts): the level
@@ -2442,6 +2447,23 @@ async function runCommand(
         if (typeof b.pageId === "string") await recordPageEdit(user, b.pageId);
         break;
       }
+      // "In Seite verschieben …" in My tasks (#969, lib/my-task-move.ts).
+      case "task.move":
+        result = await moveMyTask(user, b, afterCommit);
+        break;
+      case "task.move.undo":
+        result = await undoMoveMyTask(user, b, afterCommit);
+        break;
+      // Several tasks at once in My tasks (#971, lib/my-tasks-batch.ts).
+      case "tasks.batch":
+        result = await runTasksBatch(user, b);
+        break;
+      case "tasks.batch.undo":
+        result = await undoTasksBatch(user, b);
+        break;
+      case "task.moveTargets":
+        result = { targets: await taskMoveTargets(user, uuid.parse(b.workspaceId), typeof b.exclude === "string" ? b.exclude : null) };
+        break;
       // "Aufgabe hinzufügen" in My tasks (#208, lib/personal-tasks.ts).
       case "task.add":
         result = await addPersonalTask(user, b, afterCommit);
@@ -2453,6 +2475,10 @@ async function runCommand(
       // "Auch Aufgaben ohne Person aus meinen Seiten" in My tasks (#511).
       case "tasks.unassigned":
         result = await setUserUnassignedTasks(user, b.unassigned);
+        break;
+      // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
+      case "tasks.folded":
+        result = await setUserFoldedGroups(user, b.folded);
         break;
       // The properties My tasks shows per task database (#820).
       case "tasks.properties":
