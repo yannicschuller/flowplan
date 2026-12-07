@@ -200,6 +200,7 @@
 }
 .collection-editor-head {
   display: flex;
+  align-items: end;
   gap: 10px;
 }
 .collection-editor-head label,
@@ -212,20 +213,17 @@
 .collection-name-field {
   flex: 1;
 }
+/* The emoji as large as the name field is high. */
 .collection-icon-field input {
-  width: 64px;
+  width: 56px;
+  padding-block: 0;
+  padding-inline: 0;
+  font-size: 20px;
+  line-height: 1;
   text-align: center;
 }
-.collection-share {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: var(--text-md);
-}
-.collection-share small {
-  display: block;
-  color: var(--muted);
-  font-size: var(--text-sm);
+.collection-icon-field input::placeholder {
+  opacity: 0.55;
 }
 .collection-mode {
   display: inline-flex;

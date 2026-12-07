@@ -2,7 +2,7 @@
 // "/zitat": choose a work from the workspace's bibliography, resolve a DOI
 // or import BibTeX / CSL-JSON (e.g. a Zotero export) – then cite it.
 import { useEffect, useMemo, useState } from "react";
-import { MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
+import { Books, MagnifyingGlass, UploadSimple } from "@phosphor-icons/react";
 import { Modal, api } from "./ui";
 import { useLocale, useT } from "./i18n";
 import { textLocale } from "@/lib/i18n";
@@ -100,8 +100,10 @@ export function CitationDialog({
       setBusy(false);
     }
   }
+  // An empty bibliography: said once, with the way forward.
+  const empty = loaded && !items.length && !doi;
   return (
-    <Modal open={open} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} title={t("Literatur zitieren", "Cite a source")} wide>
+    <Modal open={open} onClose={onClose} onCloseAutoFocus={onCloseAutoFocus} title={t("Literatur zitieren", "Cite a source")} wide sheet>
       <div className="citation-dialog">
         <label className="citation-search">
           <MagnifyingGlass size={16} aria-hidden />
@@ -128,6 +130,20 @@ export function CitationDialog({
             {busy ? t("DOI wird aufgelöst …", "Resolving DOI …") : t(`DOI ${doi} auflösen und zitieren`, `Resolve and cite DOI ${doi}`)}
           </button>
         )}
+        {empty ? (
+          <div className="sd-empty citation-empty">
+            <Books size={28} aria-hidden />
+            <strong>{t("Noch keine Literatur", "No sources yet")}</strong>
+            <p className="muted">
+              {t("Die Literaturliste dieses Arbeitsbereichs ist noch leer. DOI einfügen oder BibTeX/CSL-JSON importieren.", "This workspace's bibliography is still empty. Paste a DOI or import BibTeX/CSL-JSON.")}
+            </p>
+            {!importing && (
+              <button className="button primary" onClick={() => setImporting(true)}>
+                {t("BibTeX oder CSL-JSON importieren (Zotero) …", "Import BibTeX or CSL-JSON (Zotero) …")}
+              </button>
+            )}
+          </div>
+        ) : (
         <ul className="citation-results" aria-label={t("Literaturliste", "Bibliography")}>
           {shown.map((item) => (
             <li key={item.id}>
@@ -137,14 +153,9 @@ export function CitationDialog({
               </button>
             </li>
           ))}
-          {loaded && !shown.length && !doi && (
-            <li className="muted">
-              {items.length
-                ? t("Nichts gefunden.", "Nothing found.")
-                : t("Die Literaturliste dieses Arbeitsbereichs ist noch leer. DOI einfügen oder BibTeX/CSL-JSON importieren.", "This workspace's bibliography is still empty. Paste a DOI or import BibTeX/CSL-JSON.")}
-            </li>
-          )}
+          {loaded && !shown.length && !doi && <li className="muted">{t("Nichts gefunden.", "Nothing found.")}</li>}
         </ul>
+        )}
         {importing ? (
           <div className="citation-import">
             <textarea
@@ -175,8 +186,8 @@ export function CitationDialog({
               </button>
             </div>
           </div>
-        ) : (
-          <button className="button" onClick={() => setImporting(true)}>
+        ) : empty ? null : (
+          <button className="button citation-import-open" onClick={() => setImporting(true)}>
             {t("BibTeX oder CSL-JSON importieren (Zotero) …", "Import BibTeX or CSL-JSON (Zotero) …")}
           </button>
         )}

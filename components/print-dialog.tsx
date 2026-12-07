@@ -13,6 +13,7 @@ import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { Modal, reportError } from "./ui";
 import { Select } from "./select";
+import { SettingsGroup, SettingsRow, SettingsToggle } from "./settings-dialog";
 import {
   DEFAULT_PRINT_OPTIONS,
   PRINT_PRESET_LIMITS,
@@ -57,22 +58,15 @@ const closeRequest = () => {
 const id = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
 function Check({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (on: boolean) => void; hint?: string }) {
-  return (
-    <label className="checkbox-label print-check">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span>
-        {label}
-        {hint && <small>{hint}</small>}
-      </span>
-    </label>
-  );
+  return <SettingsToggle label={label} hint={hint} checked={checked} onChange={onChange} />;
 }
-function Field({ label, children }: { label: string; children: ReactNode }) {
+// A choice in a row: its label left, the select right.
+function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+  const id = useId();
   return (
-    <label className="print-field">
-      <span>{label}</span>
-      {children}
-    </label>
+    <SettingsRow label={label} htmlFor={id}>
+      {children(id)}
+    </SettingsRow>
   );
 }
 
@@ -92,56 +86,60 @@ export function PrintOptionsForm({ options, onChange, kind }: { options: PrintOp
   );
   return (
     <div className="print-options-form">
-      <details className="print-section" open>
-        <summary>{t("Inhalt", "Content")}</summary>
-        <div className="print-checks">
-          <Check label={t("Titelbild", "Cover image")} checked={options.cover} onChange={set("cover")} />
-          {page && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
-          {page && <Check label={t("Tags", "Tags")} checked={options.tags} onChange={set("tags")} />}
-          {page && <Check label={t("Eigenschaften", "Properties")} checked={options.properties} onChange={set("properties")} />}
-          {book && <Check label={t("Titelseite", "Title page")} checked={options.titlePage} onChange={set("titlePage")} />}
-          {book && <Check label={t("Inhaltsverzeichnis", "Table of contents")} checked={options.toc} onChange={set("toc")} />}
-          <Check label={t("Seitenzahlen", "Page numbers")} checked={options.pageNumbers} onChange={set("pageNumbers")} />
-        </div>
-      </details>
-      <details className="print-section" open>
-        <summary>{t("Aussehen", "Look")}</summary>
-        <div className="print-fields">
-          <Field label={t("Papierformat", "Paper size")}>
-            <Select value={options.paper} onChange={(e) => set("paper")(e.target.value as PrintOptions["paper"])}>
+      <SettingsGroup className="print-section" title={t("Inhalt", "Content")}>
+        <Check label={t("Titelbild", "Cover image")} checked={options.cover} onChange={set("cover")} />
+        {page && <Check label={t("Icon", "Icon")} checked={options.icon} onChange={set("icon")} />}
+        {page && <Check label={t("Tags", "Tags")} checked={options.tags} onChange={set("tags")} />}
+        {page && <Check label={t("Eigenschaften", "Properties")} checked={options.properties} onChange={set("properties")} />}
+        {book && <Check label={t("Titelseite", "Title page")} checked={options.titlePage} onChange={set("titlePage")} />}
+        {book && <Check label={t("Inhaltsverzeichnis", "Table of contents")} checked={options.toc} onChange={set("toc")} />}
+        <Check label={t("Seitenzahlen", "Page numbers")} checked={options.pageNumbers} onChange={set("pageNumbers")} />
+      </SettingsGroup>
+      <SettingsGroup className="print-section" title={t("Aussehen", "Look")}>
+        <Field label={t("Papierformat", "Paper size")}>
+          {(fid) => (
+            <Select id={fid} value={options.paper} onChange={(e) => set("paper")(e.target.value as PrintOptions["paper"])}>
               <option value="auto">{kind === "book" ? t("Standard (A4)", "Default (A4)") : t("Standard", "Default")}</option>
               <option value="a4">A4</option>
               <option value="letter">{t("US Letter", "US Letter")}</option>
             </Select>
-          </Field>
-          <Field label={t("Titelgröße", "Title size")}>
-            <Select value={options.titleSize} onChange={(e) => set("titleSize")(e.target.value as PrintOptions["titleSize"])}>
+          )}
+        </Field>
+        <Field label={t("Titelgröße", "Title size")}>
+          {(fid) => (
+            <Select id={fid} value={options.titleSize} onChange={(e) => set("titleSize")(e.target.value as PrintOptions["titleSize"])}>
               <option value="small">{t("Klein", "Small")}</option>
               <option value="normal">{t("Normal", "Normal")}</option>
               <option value="large">{t("Groß", "Large")}</option>
             </Select>
-          </Field>
-          <Field label={t("Schrift für Text", "Body font")}>
-            <Select value={options.bodyFont} onChange={(e) => set("bodyFont")(e.target.value as PrintOptions["bodyFont"])}>
+          )}
+        </Field>
+        <Field label={t("Schrift für Text", "Body font")}>
+          {(fid) => (
+            <Select id={fid} value={options.bodyFont} onChange={(e) => set("bodyFont")(e.target.value as PrintOptions["bodyFont"])}>
               {fonts}
             </Select>
-          </Field>
-          <Field label={t("Schrift für Überschriften", "Heading font")}>
-            <Select value={options.headingFont} onChange={(e) => set("headingFont")(e.target.value as PrintOptions["headingFont"])}>
+          )}
+        </Field>
+        <Field label={t("Schrift für Überschriften", "Heading font")}>
+          {(fid) => (
+            <Select id={fid} value={options.headingFont} onChange={(e) => set("headingFont")(e.target.value as PrintOptions["headingFont"])}>
               {fonts}
             </Select>
-          </Field>
-          <Field label={t("Links", "Links")}>
-            <Select value={options.links} onChange={(e) => set("links")(e.target.value as PrintOptions["links"])}>
+          )}
+        </Field>
+        <Field label={t("Links", "Links")}>
+          {(fid) => (
+            <Select id={fid} value={options.links} onChange={(e) => set("links")(e.target.value as PrintOptions["links"])}>
               <option value="auto">{kind === "book" ? t("Standard (mit Adresse)", "Default (with address)") : t("Standard", "Default")}</option>
               <option value="plain">{t("Wie normaler Text", "Like normal text")}</option>
               <option value="underline">{t("Unterstrichen", "Underlined")}</option>
               <option value="dashed">{t("Gestrichelt unterstrichen", "Dashed underline")}</option>
               <option value="address">{t("Mit Adresse in Klammern", "With the address in brackets")}</option>
             </Select>
-          </Field>
-        </div>
-      </details>
+          )}
+        </Field>
+      </SettingsGroup>
       {options.pageNumbers && (
         <p className="print-note muted">
           {t(
@@ -335,7 +333,8 @@ function PrintDialog({
         }}
       >
         <div className="print-presets">
-          <Field label={t("Druckvorlage", "Print preset")}>
+          <label className="print-field">
+            <span>{t("Druckvorlage", "Print preset")}</span>
             <Select
               value={current ? chosen : ""}
               onChange={(e) => {
@@ -364,7 +363,7 @@ function PrintDialog({
                 </optgroup>
               )}
             </Select>
-          </Field>
+          </label>
           <div className="print-preset-actions">
             {current?.scope === "workspace" && (
               <span className="print-badge" title={owner ? t("Vorlage des Arbeitsbereichs", "Workspace preset") : t("Vorlage des Arbeitsbereichs – nur Eigentümer können sie ändern", "Workspace preset – only owners can change it")}>
@@ -505,9 +504,10 @@ export function PresetManager({
       )}
       {editing && (
         <div className="print-preset-editor">
-          <Field label={t("Name der Vorlage", "Preset name")}>
+          <label className="print-field">
+            <span>{t("Name der Vorlage", "Preset name")}</span>
             <input value={editing.name} maxLength={PRINT_PRESET_LIMITS.name} placeholder={t("z. B. Sauber für extern", "e.g. Clean for external")} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-          </Field>
+          </label>
           {nameTaken(editing.name, editing.id) && <p className="print-problem">{t("Eine Vorlage mit diesem Namen gibt es schon.", "A preset with this name already exists.")}</p>}
           <PrintOptionsForm options={editing.options} onChange={(options) => setEditing({ ...editing, options })} kind="all" />
           <div className="modal-actions">

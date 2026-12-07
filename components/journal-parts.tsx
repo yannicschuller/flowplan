@@ -1096,7 +1096,7 @@ export function JournalReview({
     }
   };
   return (
-    <Modal open onClose={onClose} title={t("Rückblick", "Review")} wide className="journal-review">
+    <Modal open onClose={onClose} title={t("Rückblick", "Review")} wide sheet className="journal-review">
       <div className="journal-review-head">
         <div className="journal-layout" role="group" aria-label={t("Zeitraum", "Period")}>
           <button type="button" className={mode === "week" ? "active" : ""} aria-pressed={mode === "week"} onClick={() => setMode("week")}>
@@ -1123,15 +1123,24 @@ export function JournalReview({
       {!review ? (
         <p className="muted">{t("Wird zusammengestellt …", "Compiling …")}</p>
       ) : !review.days.length ? (
-        <p className="journal-empty">
-          <CalendarBlank size={18} /> {t("In diesem Zeitraum gibt es keine Einträge.", "There are no entries in this period.")}
-        </p>
+        <div className="sd-empty journal-review-empty">
+          <CalendarBlank size={28} aria-hidden />
+          <strong>{t("In diesem Zeitraum gibt es keine Einträge.", "There are no entries in this period.")}</strong>
+          <p className="muted">
+            {mode === "week"
+              ? t("Der Rückblick zählt Tage, Wörter, erledigte Aufgaben und Tracker einer Woche.", "The review counts the days, words, done tasks and trackers of a week.")
+              : t("Der Rückblick zählt Tage, Wörter, erledigte Aufgaben und Tracker eines Monats.", "The review counts the days, words, done tasks and trackers of a month.")}
+          </p>
+          <button type="button" className="button compact" onClick={() => move(-1)}>
+            <CaretLeft size={14} aria-hidden /> {mode === "week" ? t("Vorige Woche", "Previous week") : t("Voriger Monat", "Previous month")}
+          </button>
+        </div>
       ) : (
         <div className="journal-review-body">
           <div className="journal-review-numbers">
             <span><strong>{review.days.length}</strong> {review.days.length === 1 ? t("Tag", "day") : t("Tage", "days")}</span>
             <span><strong>{review.words.toLocaleString(LOCALE_TAG)}</strong> {t("Wörter", "words")}</span>
-            <span><strong>{review.done.length}</strong> erledigt</span>
+            <span><strong>{review.done.length}</strong> {t("erledigt", "done")}</span>
             <span><strong>{review.open}</strong> {t("noch offen", "still open")}</span>
           </div>
           {review.trackers.some((t) => t.count) && (

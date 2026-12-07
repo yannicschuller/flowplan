@@ -5,13 +5,14 @@
 // Verified pages (#806, lib/page-verification.ts): the badge "Geprüft bis …"
 // once the owner confirmed the review. Archived pages (lib/page-archive.ts):
 // the banner "Archiviert – Wiederherstellen".
-import { useEffect, useState } from "react";
-import { Archive, SealCheck, SealWarning, UserCircle } from "@phosphor-icons/react";
+import { useEffect, useId, useState } from "react";
+import { Archive, SealCheck, SealWarning } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
 import { localeTag } from "@/lib/i18n";
 import { dayLabel, verificationOf } from "@/lib/page-verification";
 import { Select } from "./select";
 import { Modal } from "./ui";
+import { Segmented, SettingsBlock, SettingsGroup, SettingsRow } from "./settings-dialog";
 import { PageAliases } from "./page-aliases";
 import type { Page, User } from "@/lib/types";
 
@@ -111,6 +112,7 @@ export function PageReview({ page, members, editable, act, userId }: { page: Pag
 
 function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { page: Page; members: Member[]; editable: boolean; act: Act; onClose: () => void; isOwner: boolean }) {
   const t = useT();
+  const id = useId();
   const [ownerId, setOwnerId] = useState(page.owner_id || "");
   const [reviewAt, setReviewAt] = useState(page.review_at || "");
   const [every, setEvery] = useState(page.review_every_days ? String(page.review_every_days) : "");
@@ -130,7 +132,7 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
     }
   };
   return (
-    <Modal open title={t("Besitzer und Prüfung", "Owner and review")} onClose={onClose}>
+    <Modal open sheet title={t("Besitzer und Prüfung", "Owner and review")} onClose={onClose}>
       <form
         className="page-review-form"
         onSubmit={(e) => {
@@ -144,43 +146,50 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
             "The owner looks after the page and is reminded once the review date has come.",
           )}
         </p>
-        <label>
-          <span>
-            <UserCircle size={15} aria-hidden /> {t("Besitzer", "Owner")}
-          </span>
-          <Select aria-label={t("Besitzer", "Owner")} value={ownerId} disabled={!editable} onChange={(e) => setOwnerId(e.target.value)}>
-            <option value="">{t("Niemand", "Nobody")}</option>
-            {candidates.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label>
-          <span>{t("Nächste Prüfung am", "Next review on")}</span>
-          <input type="date" value={reviewAt} disabled={!editable} onChange={(e) => setReviewAt(e.target.value)} />
-        </label>
-        <label>
-          <span>{t("Danach alle … Tage", "Then every … days")}</span>
-          <input
-            type="number"
-            min={1}
-            max={3650}
-            inputMode="numeric"
-            placeholder={t("einmalig", "once")}
-            value={every}
-            disabled={!editable}
-            onChange={(e) => setEvery(e.target.value)}
-          />
-        </label>
-        <div className="page-review-presets">
-          {[30, 90, 180, 365].map((days) => (
-            <button key={days} type="button" className="chip" disabled={!editable} aria-pressed={every === String(days)} onClick={() => setEvery(String(days))}>
-              {days === 365 ? t("jährlich", "yearly") : t(`${days} Tage`, `${days} days`)}
-            </button>
-          ))}
-        </div>
+        <SettingsGroup>
+          <SettingsRow label={t("Besitzer", "Owner")}>
+            <Select aria-label={t("Besitzer", "Owner")} value={ownerId} disabled={!editable} onChange={(e) => setOwnerId(e.target.value)}>
+              <option value="">{t("Niemand", "Nobody")}</option>
+              {candidates.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup title={t("Prüfung", "Review")}>
+          <SettingsRow label={t("Nächste Prüfung am", "Next review on")} htmlFor={`${id}-at`}>
+            <input id={`${id}-at`} type="date" value={reviewAt} disabled={!editable} onChange={(e) => setReviewAt(e.target.value)} />
+          </SettingsRow>
+          <SettingsRow label={t("Danach alle … Tage", "Then every … days")} htmlFor={`${id}-every`}>
+            <input
+              id={`${id}-every`}
+              className="page-review-every"
+              type="number"
+              min={1}
+              max={3650}
+              inputMode="numeric"
+              placeholder={t("einmalig", "once")}
+              value={every}
+              disabled={!editable}
+              onChange={(e) => setEvery(e.target.value)}
+            />
+          </SettingsRow>
+          <SettingsBlock>
+            <Segmented
+              name={`${id}-preset`}
+              label={t("Schnellwahl", "Quick choice")}
+              value={every}
+              disabled={!editable}
+              onPick={setEvery}
+              options={[
+                { value: "", title: t("einmalig", "once") },
+                ...[30, 90, 180, 365].map((days) => ({ value: String(days), title: days === 365 ? t("jährlich", "yearly") : t(`${days} Tage`, `${days} days`) })),
+              ]}
+            />
+          </SettingsBlock>
+        </SettingsGroup>
         {/* The owner confirms the review whenever they checked the page (#806). */}
         {editable && isOwner && page.review_at && (
           <p className="page-review-verify">
@@ -204,18 +213,21 @@ function PageReviewDialog({ page, members, editable, act, onClose, isOwner }: { 
             </span>
           </p>
         )}
-        {editable && (
-          <div className="modal-actions">
-            {(page.owner_id || page.review_at || page.review_every_days) && (
-              <button type="button" className="button" disabled={busy} onClick={() => void save(true)}>
-                {t("Entfernen", "Remove")}
-              </button>
-            )}
+        <div className="modal-actions">
+          {editable && (page.owner_id || page.review_at || page.review_every_days) && (
+            <button type="button" className="button page-review-remove" disabled={busy} onClick={() => void save(true)}>
+              {t("Entfernen", "Remove")}
+            </button>
+          )}
+          <button type="button" className="button" onClick={onClose}>
+            {editable ? t("Abbrechen", "Cancel") : t("Schließen", "Close")}
+          </button>
+          {editable && (
             <button className="button primary" disabled={busy}>
               {t("Speichern", "Save")}
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </form>
     </Modal>
   );

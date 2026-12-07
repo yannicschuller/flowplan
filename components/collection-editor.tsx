@@ -10,6 +10,7 @@ import { Plus, Trash, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { Select } from "./select";
+import { SettingsGroup, SettingsToggle } from "./settings-dialog";
 import {
   builderCanShow,
   DATE_PRESETS,
@@ -148,18 +149,17 @@ export default function CollectionEditor({
           </label>
         </div>
         {mayShare && (
-          <label className="checkbox-label collection-share">
-            <input type="checkbox" checked={shared} onChange={(e) => setShared(e.target.checked)} />
-            <span>
-              {t("Mit dem Arbeitsbereich teilen", "Share with the workspace")}
-              <small>
-                {t(
-                  "Alle Mitglieder (keine Gäste) sehen die Sammlung – jede Person nur die Ergebnisse, die sie lesen darf.",
-                  "All members (not guests) see the collection – each person only the results they may read.",
-                )}
-              </small>
-            </span>
-          </label>
+          <SettingsGroup className="collection-share">
+            <SettingsToggle
+              label={t("Mit dem Arbeitsbereich teilen", "Share with the workspace")}
+              hint={t(
+                "Alle Mitglieder (keine Gäste) sehen die Sammlung – jede Person nur die Ergebnisse, die sie lesen darf.",
+                "All members (not guests) see the collection – each person only the results they may read.",
+              )}
+              checked={shared}
+              onChange={setShared}
+            />
+          </SettingsGroup>
         )}
         <div className="collection-mode" role="tablist" aria-label={t("Abfrage bearbeiten als", "Edit the query as")}>
           <button type="button" role="tab" aria-selected={mode === "builder"} className={mode === "builder" ? "selected" : ""} onClick={toBuilderMode}>
@@ -186,9 +186,11 @@ export default function CollectionEditor({
         {mode === "builder" ? (
           <>
             <GroupEditor boot={boot} group={tree} depth={0} onChange={editTree} t={t} />
-            <p className="collection-text-echo">
-              <span>{t("Als Text:", "As text:")}</span> <code>{text || "–"}</code>
-            </p>
+            {text && (
+              <p className="collection-text-echo">
+                <span>{t("Als Text:", "As text:")}</span> <code>{text}</code>
+              </p>
+            )}
           </>
         ) : (
           <label className="collection-text">

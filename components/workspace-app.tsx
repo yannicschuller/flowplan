@@ -8172,6 +8172,7 @@ export default function WorkspaceApp({
         onClose={() => setHistory(false)}
         title={t("Versionsverlauf", "Version history")}
         className="version-history"
+        sheet
       >
         {data && (
           <>

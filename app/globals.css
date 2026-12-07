@@ -6717,9 +6717,10 @@ mark[data-color],
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.version-actions {
+/* At the row's right end (.utility-row > span would let it grow). */
+.version-row > .version-actions {
   display: flex;
-  flex-shrink: 0;
+  flex: none;
   gap: 8px;
   margin-left: auto;
 }
@@ -6733,7 +6734,7 @@ mark[data-color],
   .version-row > .version-text {
     flex: 1 1 calc(100% - 40px);
   }
-  .version-actions {
+  .version-row > .version-actions {
     flex-basis: 100%;
     justify-content: flex-end;
   }
@@ -11575,10 +11576,36 @@ tr.order-drop-after > td {
   margin: 4px 0 18px;
   min-width: 0;
 }
-.cover-images legend {
+/* The parts of "Farben & eigene Bilder": small uppercase labels as in the
+   settings dialogs (.sd-group-title). */
+.cover-group-title,
+.cover-images legend.cover-group-title {
+  margin: 16px 0 8px;
   padding: 0;
-  margin-bottom: 8px;
-  font-weight: 500;
+  color: var(--muted);
+  font-size: var(--text-xs-plus);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.cover-controls > .cover-group-title:first-child {
+  margin-top: 4px;
+}
+.cover-dialog .file-pick {
+  margin-top: 0;
+}
+.cover-dialog .file-pick-name {
+  margin: 6px 0 0;
+}
+.cover-dialog .cover-images {
+  margin-top: 16px;
+}
+.cover-dialog .cover-images > legend.cover-group-title {
+  margin-top: 0;
+}
+.cover-dialog .sd-dialog-footer > .modal-actions {
+  margin-top: 0;
+  padding-top: 12px;
 }
 /* "Farben & eigene Bilder" | "Bildbibliothek" in the cover dialog (#831). */
 .cover-tabs {
@@ -11612,8 +11639,6 @@ tr.order-drop-after > td {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   gap: 12px 10px;
-  max-height: 292px;
-  overflow-y: auto;
   overscroll-behavior: contain;
 }
 .cover-image-list:focus-visible {
@@ -26936,21 +26961,38 @@ h3 .block-reactions {
 }
 .citation-dialog {
   display: grid;
-  gap: 10px;
+  gap: 12px;
 }
+/* The magnifier inside the field, at its start. */
 .citation-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  position: relative;
+  display: block;
+  margin: 0;
+}
+.citation-search > svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  translate: 0 -50%;
+  color: var(--muted);
+  pointer-events: none;
 }
 .citation-search input {
-  flex: 1;
+  width: 100%;
+  padding-left: 36px;
 }
 .citation-locator {
   display: grid;
   gap: 4px;
-  font-size: 13px;
-  color: var(--muted);
+  margin: 0;
+  font-size: var(--text-md);
+  color: var(--secondary);
+}
+.citation-locator input {
+  max-width: 220px;
+}
+.citation-import-open {
+  justify-self: start;
 }
 .citation-results {
   list-style: none;
@@ -35119,24 +35161,25 @@ tr:hover .row-open-mark,
   display: grid;
   gap: 12px;
 }
-.page-review-form label {
-  display: grid;
-  gap: 4px;
-  font-size: 13px;
+.page-review-form p.muted {
+  margin: 0;
 }
-.page-review-form label > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--secondary);
+.page-review-form .sd-row-control > .fp-select,
+.page-review-form .sd-row-control > input[type="date"] {
+  min-width: 200px;
 }
-.page-review-presets,
+.page-review-every {
+  width: 110px;
+}
+/* "Entfernen" apart from Cancel and Save. */
+.page-review-form .page-review-remove {
+  margin-right: auto;
+}
 .record-repeat-days {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
-.page-review-presets .chip[aria-pressed="true"],
 .record-repeat-days .chip[aria-pressed="true"] {
   border-color: var(--blue);
   background: var(--blue-light);
@@ -36213,10 +36256,17 @@ html.hide-keyboard-fab-shown .modal {
   display: grid;
   gap: 12px;
 }
+.page-aliases-form > p {
+  margin: 0;
+}
 .page-aliases-form label {
   display: grid;
   gap: 4px;
+  margin: 0;
   font-size: 13px;
+}
+.page-aliases-form .modal-actions {
+  margin-top: 8px;
 }
 .page-aliases-form label > span {
   color: var(--secondary);
@@ -36232,7 +36282,18 @@ html.hide-keyboard-fab-shown .modal {
 .page-aliases-list .chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--hover);
+  font-size: var(--text-md);
+}
+.page-aliases-list .chip .icon-button {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
 }
 .alias-hit {
   color: var(--secondary);

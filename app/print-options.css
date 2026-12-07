@@ -109,40 +109,17 @@
   font-weight: 500;
   white-space: nowrap;
 }
+/* The options as groups of rows (components/settings-dialog.tsx): the
+   switches compact, the selects of one width. */
 .print-options-form {
   display: grid;
-  gap: 10px;
+  gap: 16px;
 }
-.print-section {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0 14px;
+.print-section .sd-row {
+  padding-block: 10px;
 }
-.print-section > summary {
-  cursor: pointer;
-  padding: 10px 0;
-  font-weight: 600;
-  font-size: 13.5px;
-}
-.print-section[open] > summary {
-  padding-bottom: 6px;
-}
-.print-checks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 14px;
-  padding-bottom: 12px;
-}
-.print-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0;
-  font-size: 14px;
-}
-.print-check small {
-  display: block;
-  color: var(--muted);
+.print-section .sd-row-control > .fp-select {
+  width: 200px;
 }
 .print-fields {
   display: grid;
@@ -172,9 +149,15 @@
   font-size: 12.5px;
 }
 @media (max-width: 600px) {
-  .print-checks,
   .print-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* Short labels: the choice stays beside its label (rows of one line). */
+  .print-section .sd-row:not(.inline) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .print-section .sd-row-control > .fp-select {
+    width: 170px;
   }
 }
 /* Settings: the list of presets and the editor of one. */

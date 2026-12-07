@@ -44,7 +44,7 @@ function PageAliasesDialog({ page, editable, act, onClose }: { page: Page; edita
     }
   };
   return (
-    <Modal open title={t("Aliasse", "Aliases")} onClose={onClose}>
+    <Modal open sheet title={t("Aliasse", "Aliases")} onClose={onClose}>
       <form
         className="page-aliases-form"
         onSubmit={(e) => {
@@ -95,13 +95,16 @@ function PageAliasesDialog({ page, editable, act, onClose }: { page: Page; edita
             />
           </label>
         )}
-        {editable && (
-          <div className="modal-actions">
+        <div className="modal-actions">
+          <button type="button" className="button" onClick={onClose}>
+            {editable ? t("Abbrechen", "Cancel") : t("Schließen", "Close")}
+          </button>
+          {editable && (
             <button className="button primary" disabled={busy}>
               {t("Speichern", "Save")}
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </form>
     </Modal>
   );

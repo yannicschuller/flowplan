@@ -160,9 +160,21 @@ a.page-embed-source:hover .page-embed-title {
   max-height: 260px;
   overflow-y: auto;
 }
+/* Left-aligned like every list of pages (the editor's and the buttons'
+   own rules would centre them). */
+.page-embed-picker .page-embed-hits {
+  margin: 0;
+  padding: 0;
+}
+.page-embed-hits > li {
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
 .page-embed-hit {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   min-height: 34px;
@@ -176,6 +188,7 @@ a.page-embed-source:hover .page-embed-title {
   cursor: pointer;
 }
 .page-embed-hit span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

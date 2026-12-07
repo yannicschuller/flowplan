@@ -252,6 +252,8 @@ export function CoverPicker({
   return (
     <Modal
       open
+      sheet
+      className="cover-dialog"
       title={t("Cover auswählen", "Choose cover")}
       onClose={() => {
         if (!busy && !removing) onClose();
@@ -383,6 +385,7 @@ export function CoverPicker({
           />
         ) : (
         <>
+        <h4 className="cover-group-title">{t("Farbe", "Colour")}</h4>
         <div className="cover-colors">
           {[
             "#dce7f5",
@@ -404,6 +407,7 @@ export function CoverPicker({
         </div>
         {/* The file field as one of Flowplan's buttons: the input stays
             focusable but hidden, its label is the button. */}
+        <h4 className="cover-group-title">{t("Eigenes Bild", "Own image")}</h4>
         <div className="file-pick">
           <input
             id={uploadId}
@@ -427,16 +431,16 @@ export function CoverPicker({
             <PencilSimple size={16} aria-hidden />
             {redraw ? t("Zeichnung bearbeiten", "Edit drawing") : t("Zeichnen", "Draw")}
           </button>
-          <span id={`${uploadId}-name`} className="file-pick-name muted">
-            {fileName || t("Keine Datei ausgewählt", "No file chosen")}
-          </span>
         </div>
-        <p className="muted">{t("PNG, JPEG, GIF, WebP oder AVIF · maximal 10 MB", "PNG, JPEG, GIF, WebP or AVIF · at most 10 MB")}</p>
+        {/* The chosen file, or before one is chosen what may be uploaded. */}
+        <p id={`${uploadId}-name`} className="file-pick-name muted">
+          {fileName || t("PNG, JPEG, GIF, WebP oder AVIF · maximal 10 MB", "PNG, JPEG, GIF, WebP or AVIF · at most 10 MB")}
+        </p>
         {/* The page's images as a list of pictures to pick (pressed: the
             chosen one); unused ones carry a mark and "Entfernen". */}
         {existing.length > 0 && (
           <fieldset className="cover-images">
-            <legend>{t("Vorhandenes Bild", "Existing image")}</legend>
+            <legend className="cover-group-title">{t("Vorhandenes Bild", "Existing image")}</legend>
             <ul className="cover-image-list" ref={list} tabIndex={-1} aria-label={t("Vorhandene Bilder", "Existing images")}>
               {existing.map((item) => {
                 const selected = image && coverSrc === item.url;
@@ -518,6 +522,7 @@ export function CoverPicker({
       )}
       {/* Removing apart on the left (a row of its own on phones),
           Cancel and Save together on the right. */}
+      <div className="sd-dialog-footer">
       <div className="modal-actions cover-actions">
         <button className="button cover-remove" disabled={busy} onClick={() => save("")}>
           {t("Cover entfernen", "Remove cover")}
@@ -532,6 +537,7 @@ export function CoverPicker({
         >
           {busy ? t("Bitte warten …", "Please wait …") : t("Speichern", "Save")}
         </button>
+      </div>
       </div>
       {drawing && (
         <CoverDraw
