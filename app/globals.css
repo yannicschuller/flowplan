@@ -20080,18 +20080,12 @@ li[data-journal-since] > label::after {
   color: var(--muted);
 }
 /* Journal settings and review dialogs. */
-.journal-settings section,
 .journal-review section {
   display: grid;
   gap: 8px;
   padding: 14px 0;
   border-top: 1px solid var(--border);
 }
-.journal-settings section:first-of-type {
-  border-top: 0;
-  padding-top: 0;
-}
-.journal-settings h3,
 .journal-review h3 {
   margin: 0;
   font-size: 14px;
@@ -23777,46 +23771,8 @@ h3 .block-reactions {
   min-width: 180px;
 }
 
-/* Journal settings: tabs with one topic each. */
-.journal-settings.modal {
-  width: min(680px, calc(100vw - 24px));
-}
-.js-tabs {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  margin-bottom: 16px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-}
-.js-tabs button {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  font-size: 13.5px;
-  color: var(--secondary);
-}
-.js-tabs button.active {
-  background: var(--bg);
-  color: var(--text);
-  font-weight: 600;
-  box-shadow: 0 1px 3px #1d1a1418;
-}
-.js-panel {
-  display: grid;
-  gap: 12px;
-  min-height: 260px;
-  align-content: start;
-}
-.journal-settings .js-panel {
-  padding: 0;
-  border: 0;
-}
+/* Journal settings (components/journal-parts.tsx), in the settings
+   dialog's layout (app/settings-dialog.css). */
 .js-intro {
   margin: 0;
   font-size: 13.5px;
@@ -23829,13 +23785,6 @@ h3 .block-reactions {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--muted);
-}
-.js-current {
-  display: grid;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--surface);
 }
 .js-current-head {
   display: flex;
@@ -23850,13 +23799,9 @@ h3 .block-reactions {
   flex-wrap: wrap;
   gap: 4px 12px;
 }
-/* Saved templates as the daily template (#316), below the current one. */
-.journal-saved-templates {
-  display: grid;
-  gap: 6px;
-}
+/* The current template's preview. */
 .js-current .journal-template-preview {
-  background: var(--bg);
+  background: var(--surface);
   border-style: solid;
 }
 .js-trackers {
@@ -23896,66 +23841,9 @@ h3 .block-reactions {
   gap: 10px;
   margin-top: 4px;
 }
-.js-switch {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  cursor: pointer;
-  font-weight: 400;
-}
-.js-switch span {
-  display: grid;
-  gap: 1px;
-}
-.js-switch small {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-.js-switch input {
-  appearance: none;
-  flex: none;
-  width: 36px;
-  height: 20px;
-  margin: 0;
-  border-radius: 999px;
-  background: var(--hover);
-  position: relative;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.js-switch input::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px #0003;
-  transition: translate 0.15s var(--ease-out);
-}
-.js-switch input:checked {
-  background: var(--blue);
-}
-.js-switch input:checked::after {
-  translate: 16px 0;
-}
-.js-switch input:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-}
 .js-field {
   display: grid;
   gap: 6px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--surface);
 }
 .js-status {
   display: flex;
@@ -23981,55 +23869,13 @@ h3 .block-reactions {
   background: var(--bg);
   letter-spacing: 0.2em;
 }
-/* Journal settings → Tage (#49): when today's page is created, and the
-   preview of "Leere Tage entfernen". Long day names never widen the panel. */
-.js-panel {
-  grid-template-columns: minmax(0, 1fr);
+@media (max-width: 600px) {
+  .js-pin input {
+    flex-basis: 100%;
+  }
 }
-.js-choices {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.js-choices legend {
-  margin-bottom: 8px;
-  padding: 0;
-}
-.js-choice {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  min-width: 0;
-  gap: 10px;
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  cursor: pointer;
-  font-weight: 400;
-}
-.js-choice.active {
-  border-color: color-mix(in srgb, var(--blue) 55%, var(--border));
-  background: color-mix(in srgb, var(--blue-light) 60%, transparent);
-}
-.js-choice input {
-  flex: none;
-  margin: 3px 0 0;
-  accent-color: var(--blue);
-}
-.js-choice span {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.js-choice small {
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.45;
-}
+/* Journal settings → Tage (#49): the preview of "Leere Tage entfernen".
+   Long day names never widen the panel. */
 /* Journal settings → Tagesleiste → "Termine aus" (#830): a checkbox per
    database and calendar, the date property beside it when there are
    several. Long titles wrap, never widen the panel. */
@@ -24120,8 +23966,7 @@ h3 .block-reactions {
   font-weight: 400;
   cursor: pointer;
 }
-.js-empty-list input,
-.js-choice input {
+.js-empty-list input {
   width: auto;
 }
 .js-empty-list label span {
@@ -24141,10 +23986,6 @@ h3 .block-reactions {
   border-top: 1px solid var(--border);
 }
 @media (max-width: 700px) {
-  .js-tabs button {
-    padding: 7px 4px;
-    font-size: 12.5px;
-  }
   .js-trackers li {
     grid-template-columns: minmax(0, 1fr) auto;
   }
@@ -24159,18 +24000,6 @@ h3 .block-reactions {
     grid-column: 2;
     grid-row: 1;
   }
-}
-.js-tabs button:not(.active) {
-  background: transparent;
-  box-shadow: none;
-  font-weight: 400;
-}
-.js-tabs button:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: -2px;
-}
-.js-tabs button.active {
-  color: var(--blue);
 }
 
 /* Text menu (components/text-menu.tsx): after selecting or on right click. */
@@ -42211,43 +42040,6 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
 .journal-month-picker [role="gridcell"] button:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
-}
-.js-choices {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.js-choice {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  cursor: pointer;
-  font-weight: 400;
-}
-.js-choice:has(input:checked) {
-  border-color: color-mix(in srgb, var(--blue) 50%, var(--border));
-  background: var(--blue-light);
-}
-.js-choice input {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 2px 0 0;
-  accent-color: var(--blue);
-}
-.js-choice span {
-  display: grid;
-  gap: 1px;
-}
-.js-choice small {
-  color: var(--muted);
-  font-size: 12.5px;
 }
 /* "Mit KI zusammenfassen" in the review (#170): the preview above the buttons. */
 .journal-ai-summary {
