@@ -4,7 +4,7 @@
 // A side panel next to the board (it stays open while shapes are added);
 // on phones a sheet. Shapes are inserted with a click, Enter or by dragging
 // them onto the board; arrow keys move between them.
-import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ChartBarHorizontal, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal } from "../ui";
@@ -36,11 +36,51 @@ export function dropLibraryShape(board: BoardApi, e: DragEvent, at: Point, t: T)
   return true;
 }
 
+// The chosen set (per person, this browser) and how far the shapes were
+// scrolled (this tab) outlive the panel: it comes back as it was left when
+// the board is opened again (#957). The search starts empty.
+const SET_KEY = "flowplan-board-library-set",
+  SCROLL_KEY = "flowplan-board-library-scroll";
+function storedSet(): LibrarySetId | null {
+  try {
+    const value = localStorage.getItem(SET_KEY);
+    return librarySetOrder.find((id) => id === value) ?? null;
+  } catch {
+    return null;
+  }
+}
+function storeSet(set: LibrarySetId | null) {
+  try {
+    if (set) localStorage.setItem(SET_KEY, set);
+    else localStorage.removeItem(SET_KEY);
+  } catch {}
+}
+function storedScroll() {
+  try {
+    return Math.max(0, Number(sessionStorage.getItem(SCROLL_KEY)) || 0);
+  } catch {
+    return 0;
+  }
+}
+function storeScroll(top: number) {
+  try {
+    sessionStorage.setItem(SCROLL_KEY, String(Math.round(top)));
+  } catch {}
+}
+
 export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () => void }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const [set, setSet] = useState<LibrarySetId | null>(null);
+  const [set, setSetState] = useState<LibrarySetId | null>(storedSet);
+  const setSet = (next: LibrarySetId | null) => {
+    setSetState(next);
+    storeSet(next);
+    storeScroll(0);
+  };
   const grid = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = storedScroll();
+  }, []);
   const results = useMemo(() => searchLibrary(query, t, set), [query, set, t]);
   const groups = librarySetOrder.map((id) => ({ id, shapes: results.filter((s) => s.set === id) })).filter((g) => g.shapes.length);
   const timelineMatches = !set && (!query.trim() || /zeit|time|road|plan|gantt|chrono/i.test(query));
@@ -113,7 +153,7 @@ export function ShapeLibrary({ board, onClose }: { board: BoardApi; onClose: () 
           </button>
         ))}
       </div>
-      <div className="wb-lib-results" ref={grid} onKeyDown={navigate}>
+      <div className="wb-lib-results" ref={grid} onKeyDown={navigate} onScroll={(e) => !query && storeScroll(e.currentTarget.scrollTop)}>
         {timelineMatches && (
           <section aria-label={t("Planung", "Planning")}>
             <h3>{t("Planung", "Planning")}</h3>
