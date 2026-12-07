@@ -7,6 +7,7 @@ import { Broom, Trash } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import { api, showNotice } from "./ui";
+import { ChoiceCards, SettingsBlock, SettingsGroup, SettingsToggle } from "./settings-dialog";
 
 // The person's own date (a new day starts at local midnight).
 function localDay(date = new Date()) {
@@ -105,89 +106,85 @@ export function JournalDaysPanel({
   ];
   return (
     <>
-      <fieldset className="js-choices">
-        <legend className="js-label">{t("Seite des Tages anlegen", "Create the day's page")}</legend>
-        {choices.map(([value, label, hint]) => (
-          <label key={value} className={`js-choice${mode === value ? " active" : ""}`}>
-            <input type="radio" name="journal-create" value={value} checked={mode === value} disabled={busy} onChange={() => onMode(value)} />
-            <span>
-              <strong>{label}</strong>
-              <small>{hint}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <label className="js-switch">
-        <input type="checkbox" role="switch" checked={keepCompleted} disabled={busy} onChange={(e) => onKeepCompleted(e.target.checked)} />
-        <span>
-          <strong>{t("Tage mit erledigten Aufgaben behalten", "Keep days with completed tasks")}</strong>
-          <small>
+      <SettingsGroup labelled title={t("Seite des Tages anlegen", "Create the day's page")}>
+        <SettingsBlock>
+          <ChoiceCards
+            name="journal-create"
+            label={t("Seite des Tages anlegen", "Create the day's page")}
+            value={mode}
+            disabled={busy}
+            onPick={(value) => onMode(value)}
+            options={choices.map(([value, label, hint]) => ({ value, title: label, hint }))}
+          />
+        </SettingsBlock>
+        <SettingsToggle
+          role="switch"
+          label={t("Tage mit erledigten Aufgaben behalten", "Keep days with completed tasks")}
+          hint={t(
+            "Ein Tag, unter dem nur „An diesem Tag erledigt“ etwas zeigt, bleibt dann als Protokoll stehen – sonst zählt er als leer.",
+            "A day where only “Completed this day” shows something then stays as a log – otherwise it counts as empty.",
+          )}
+          checked={keepCompleted}
+          disabled={busy}
+          onChange={onKeepCompleted}
+        />
+      </SettingsGroup>
+      <SettingsGroup title={t("Leere Tage entfernen", "Remove empty days")}>
+        <SettingsBlock className="js-empty">
+          <small className="muted">
             {t(
-              "Ein Tag, unter dem nur „An diesem Tag erledigt“ etwas zeigt, bleibt dann als Protokoll stehen – sonst zählt er als leer.",
-              "A day where only “Completed this day” shows something then stays as a log – otherwise it counts as empty.",
+              "Tage ohne eigenen Inhalt: nur die Vorlage, keine Werte, Dateien, Kommentare, Unterseiten oder Links darauf, Titel und Symbol unverändert. Sie kommen in den Papierkorb und lassen sich von dort wiederherstellen. Heute bleibt immer.",
+              "Days without content of their own: only the template, no values, files, comments, sub-pages or links to them, title and icon unchanged. They go to the trash and can be restored from there. Today always stays.",
             )}
           </small>
-        </span>
-      </label>
-      <div className="js-field js-empty">
-        <strong className="js-label">{t("Leere Tage entfernen", "Remove empty days")}</strong>
-        <small className="muted">
-          {t(
-            "Tage ohne eigenen Inhalt: nur die Vorlage, keine Werte, Dateien, Kommentare, Unterseiten oder Links darauf, Titel und Symbol unverändert. Sie kommen in den Papierkorb und lassen sich von dort wiederherstellen. Heute bleibt immer.",
-            "Days without content of their own: only the template, no values, files, comments, sub-pages or links to them, title and icon unchanged. They go to the trash and can be restored from there. Today always stays.",
-          )}
-        </small>
-        {preview === null ? (
-          <div>
-            <button type="button" className="button" disabled={working} onClick={() => void find()}>
-              <Broom size={16} /> {t("Leere Tage suchen", "Find empty days")}
-            </button>
-          </div>
-        ) : preview.length === 0 ? (
-          <p className="journal-template-empty" role="status">
-            {t("Keine leeren Tage gefunden.", "No empty days found.")}
-          </p>
-        ) : (
-          <>
-            <p className="js-empty-count" role="status">
-              {preview.length === 1
-                ? t("1 Tag ist leer:", "1 day is empty:")
-                : t(`${preview.length} Tage sind leer:`, `${preview.length} days are empty:`)}
-            </p>
-            <ul className="js-empty-list" aria-label={t("Leere Tage", "Empty days")}>
-              {preview.map((day) => (
-                <li key={day.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={chosen.has(day.id)}
-                      onChange={(e) => {
-                        const next = new Set(chosen);
-                        if (e.target.checked) next.add(day.id);
-                        else next.delete(day.id);
-                        setChosen(next);
-                      }}
-                    />
-                    <span>{day.title || longDate.format(new Date(`${day.date}T00:00:00Z`))}</span>
-                    <small className="muted">{day.date}</small>
-                  </label>
-                </li>
-              ))}
-            </ul>
-            <div className="js-footer">
-              <button type="button" className="button" disabled={working} onClick={() => setPreview(null)}>
-                {t("Abbrechen", "Cancel")}
-              </button>
-              <button type="button" className="button danger-solid" disabled={working || !chosen.size} onClick={() => void remove()}>
-                <Trash size={16} />
-                {chosen.size === 1
-                  ? t("1 Tag in den Papierkorb", "Move 1 day to the trash")
-                  : t(`${chosen.size} Tage in den Papierkorb`, `Move ${chosen.size} days to the trash`)}
+          {preview === null ? (
+            <div>
+              <button type="button" className="button" disabled={working} onClick={() => void find()}>
+                <Broom size={16} /> {t("Leere Tage suchen", "Find empty days")}
               </button>
             </div>
-          </>
-        )}
-      </div>
+          ) : preview.length === 0 ? (
+            <p className="journal-template-empty" role="status">
+              {t("Keine leeren Tage gefunden.", "No empty days found.")}
+            </p>
+          ) : (
+            <>
+              <p className="js-empty-count" role="status">
+                {preview.length === 1 ? t("1 Tag ist leer:", "1 day is empty:") : t(`${preview.length} Tage sind leer:`, `${preview.length} days are empty:`)}
+              </p>
+              <ul className="js-empty-list" aria-label={t("Leere Tage", "Empty days")}>
+                {preview.map((day) => (
+                  <li key={day.id}>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={chosen.has(day.id)}
+                        onChange={(e) => {
+                          const next = new Set(chosen);
+                          if (e.target.checked) next.add(day.id);
+                          else next.delete(day.id);
+                          setChosen(next);
+                        }}
+                      />
+                      <span>{day.title || longDate.format(new Date(`${day.date}T00:00:00Z`))}</span>
+                      <small className="muted">{day.date}</small>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <div className="js-footer">
+                <button type="button" className="button" disabled={working} onClick={() => setPreview(null)}>
+                  {t("Abbrechen", "Cancel")}
+                </button>
+                <button type="button" className="button danger-solid" disabled={working || !chosen.size} onClick={() => void remove()}>
+                  <Trash size={16} />
+                  {chosen.size === 1 ? t("1 Tag in den Papierkorb", "Move 1 day to the trash") : t(`${chosen.size} Tage in den Papierkorb`, `Move ${chosen.size} days to the trash`)}
+                </button>
+              </div>
+            </>
+          )}
+        </SettingsBlock>
+      </SettingsGroup>
     </>
   );
 }

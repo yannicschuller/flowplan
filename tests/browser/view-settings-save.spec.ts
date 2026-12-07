@@ -50,6 +50,7 @@ test("view name and column width save on Enter and when the panel closes", async
   // The same for a column width.
   await open();
   await expect(settings.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("Alle Punkte");
+  await settings.getByRole("tab", { name: "Spalten", exact: true }).click();
   const width = settings.getByLabel("Notizen Breite in Pixeln", { exact: true });
   await width.fill("321");
   await expect(width).toBeFocused();

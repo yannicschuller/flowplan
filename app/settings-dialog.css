@@ -1,0 +1,475 @@
+/* ---- Settings dialogs (components/settings-dialog.tsx) ----
+   First made for a conversation's settings (#951), shared by every dialog
+   that edits settings: a section list on the left on wide screens, pill
+   tabs on top on phones (a bottom sheet). Each section: a heading with its
+   explanation and the saving state, then bordered groups of rows (label
+   and explanation left, the control right). Spacing on an 8 px scale. */
+.modal.sd-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, calc(100% - 32px));
+  /* The same height for every section: switching does not make it jump. */
+  height: min(640px, 85dvh);
+  /* What gets the focus scrolls clear of a sticky footer. */
+  scroll-padding-bottom: 72px;
+}
+/* The dialog scrolls as a whole; its parts keep their height. */
+.modal.sd-dialog > *,
+.modal.sd-dialog > .sd-form > * {
+  flex-shrink: 0;
+}
+.sd-form {
+  display: contents;
+}
+.sd-layout {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.sd-nav {
+  position: sticky;
+  top: 48px;
+  display: grid;
+  gap: 2px;
+}
+.sd-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-align: left;
+  justify-content: flex-start;
+}
+.sd-tab svg {
+  flex: none;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .sd-tab:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.sd-tab[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 600;
+}
+.sd-tab[aria-selected="true"] svg {
+  color: var(--blue);
+}
+.sd-tab:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--blue));
+  outline-offset: -2px;
+}
+.sd-panel {
+  min-width: 0;
+}
+.sd-section {
+  display: grid;
+  gap: 16px;
+}
+.sd-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sd-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+.sd-head p {
+  margin: 4px 0 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+.sd-head .save-state {
+  flex: none;
+  margin-top: 2px;
+}
+.sd-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.sd-group {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.sd-group-title {
+  margin: 0;
+  padding: 12px 16px 4px;
+  color: var(--muted);
+  font-size: var(--text-xs-plus);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sd-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 16px;
+}
+.sd-row + .sd-row,
+.sd-block + .sd-row,
+.sd-row + .sd-block,
+.sd-block + .sd-block,
+.sd-footer {
+  border-top: 1px solid var(--border);
+}
+.sd-row.wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sd-row-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sd-row-text > label,
+.sd-row-label {
+  display: block;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md-plus);
+  font-weight: 500;
+}
+.sd-row-text > small {
+  color: var(--muted);
+  font-size: var(--text-sm-plus);
+  line-height: 1.5;
+}
+.sd-row-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.sd-row.wide .sd-row-control {
+  display: grid;
+  justify-content: stretch;
+}
+.sd-row.wide .sd-row-control > :is(input, textarea) {
+  width: 100%;
+}
+/* Fields in a row keep the row's rhythm (labels elsewhere add a margin). */
+.sd-row-control > label,
+.sd-block > label {
+  margin: 0;
+}
+/* Free content in a group (a list, an embedded control). */
+.sd-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 16px;
+}
+.sd-block > small,
+.sd-block > .muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm-plus);
+  line-height: 1.5;
+}
+/* A switch: a native checkbox drawn as one (track and knob as gradients,
+   so it needs no pseudo-elements). */
+input.sd-switch {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at 11px 50%, var(--bg) 7.5px, transparent 8.5px),
+    var(--hover);
+  box-shadow: inset 0 0 0 1px var(--border);
+  cursor: pointer;
+  transition: background-position 0.18s var(--ease-out), background-color 0.18s var(--ease-out);
+}
+input.sd-switch:checked {
+  background:
+    radial-gradient(circle at 27px 50%, var(--bg) 7.5px, transparent 8.5px),
+    var(--blue);
+  box-shadow: none;
+}
+input.sd-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+input.sd-switch:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+/* Saving: at a group's foot, sticky while the dialog scrolls. */
+.sd-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 0 0 12px 12px;
+  background: var(--bg);
+}
+.sd-footer-text {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: var(--text-sm-plus);
+}
+/* The dialog's own footer: at the foot of the dialog, over the content
+   while it scrolls (it reaches into the dialog's bottom padding). */
+.sd-dialog-footer {
+  /* The dialog's bottom padding (bottom sheets set their own, below). */
+  --sd-foot-pad: var(--modal-pad-bottom, 0px);
+  position: sticky;
+  /* At the dialog's foot also while a section is short. */
+  margin-top: auto;
+  bottom: calc(-1 * var(--sd-foot-pad));
+  z-index: 2;
+  margin-bottom: calc(-1 * var(--sd-foot-pad));
+  padding-bottom: var(--sd-foot-pad);
+  border-top: 1px solid var(--border);
+  background: var(--modal-bg, var(--bg));
+  box-shadow: -80px 0 0 var(--modal-bg, var(--bg)), 80px 0 0 var(--modal-bg, var(--bg));
+}
+/* Room between the content and a footer pushed down. */
+.sd-layout:has(+ .sd-dialog-footer) {
+  margin-bottom: 24px;
+}
+.modal:not(.sd-dialog) .sd-dialog-footer {
+  margin-top: 24px;
+}
+.sd-dialog-footer > .sd-footer {
+  position: static;
+  padding: 12px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+/* Choices as cards: a radio mark, a title and one line. */
+.sd-choices {
+  display: grid;
+  gap: 8px;
+}
+.sd-choices.compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.sd-choice {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-weight: inherit;
+  cursor: pointer;
+}
+.sd-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.sd-choice-mark {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+  background: var(--bg);
+}
+.sd-choice-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.sd-choice-text strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.sd-choice-text small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+@media (hover: hover) {
+  .sd-choice:hover {
+    background: var(--hover);
+  }
+}
+.sd-choice[data-active="true"] {
+  border-color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 7%, var(--bg));
+}
+.sd-choice[data-active="true"] .sd-choice-mark {
+  border: 5px solid var(--blue);
+}
+.sd-choice:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring, var(--blue));
+  outline-offset: 1px;
+}
+.sd-choice:has(input:disabled) {
+  cursor: default;
+}
+:is(.sd-choices, .sd-segmented)[data-disabled] {
+  opacity: 0.65;
+}
+:is(.sd-choices, .sd-segmented)[data-disabled] :is(label, input) {
+  cursor: default;
+}
+.sd-segmented label:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring, var(--blue));
+}
+/* The danger zone: at the end of "Allgemein", red outline buttons. */
+.sd-danger {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+.sd-danger .sd-group-title {
+  color: var(--danger);
+}
+.button.sd-danger-button {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  color: var(--danger);
+}
+@media (hover: hover) {
+  .button.sd-danger-button:hover {
+    background: var(--danger-soft);
+  }
+}
+/* Phones: a bottom sheet, the sections as pill tabs on top, every row
+   stacked. */
+@media (max-width: 600px) {
+  .modal.sd-dialog {
+    height: min(92dvh, calc(100dvh - var(--safe-top, 0px) - 12px));
+  }
+  .modal.modal-sheet.sd-dialog {
+    width: 100%;
+  }
+  .sd-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  /* Not sticky: the sheet's heading takes the top (a section starts at
+     the top again when chosen). */
+  .sd-nav {
+    position: static;
+    display: flex;
+    gap: 4px;
+    margin: 0 -20px;
+    padding: 0 20px 8px;
+    overflow-x: auto;
+    background: var(--bg);
+    scrollbar-width: none;
+  }
+  .sd-tab {
+    flex: none;
+    width: auto;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 999px;
+  }
+  .sd-row:not(.inline) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sd-row-control {
+    justify-content: flex-start;
+  }
+  .sd-choices,
+  .sd-choices.compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* A bottom sheet's padding (app/mobile-ux.css). */
+  .modal.modal-sheet .sd-dialog-footer {
+    --sd-foot-pad: calc(20px + var(--safe-bottom, 0px));
+  }
+  html.hide-keyboard-fab-shown .modal.modal-sheet .sd-dialog-footer {
+    --sd-foot-pad: calc(76px + var(--safe-bottom, 0px));
+  }
+  /* The dialog's footer: its text on a line of its own. */
+  .sd-dialog-footer > .sd-footer {
+    flex-wrap: wrap;
+  }
+  .sd-dialog-footer .sd-footer-text {
+    flex: 1 1 100%;
+  }
+}
+/* A fieldset around a section's content (disabled while saving) adds no
+   frame of its own. */
+.sd-fieldset {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Controls made for other places, shown in a group: their own frame goes,
+   their legend or summary reads like a row's label. */
+.sd-embed > .sd-block > :is(fieldset, details, section, div) {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.sd-embed > .sd-block > :is(fieldset, details, section) > :is(legend, summary, h3, h4) {
+  margin: 0 0 4px;
+  padding: 0;
+  color: var(--text);
+  font-size: var(--text-md-plus);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+/* An embedded control that shows nothing here takes no frame. */
+.sd-embed:has(> .sd-block:only-child:empty) {
+  display: none;
+}
+/* A space's settings, the cards' setup, a view's settings and the
+   journal's settings: selects in a row of one width, on phones as wide as
+   the row. */
+:is(.space-manager, .study-setup, .view-settings, .journal-settings) .sd-row:not(.wide) > .sd-row-control > .fp-select {
+  min-width: 200px;
+}
+@media (max-width: 600px) {
+  :is(.space-manager, .study-setup, .view-settings, .journal-settings) .sd-row:not(.wide, .inline) > .sd-row-control > .fp-select {
+    width: 100%;
+  }
+}

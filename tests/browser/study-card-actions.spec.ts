@@ -220,7 +220,8 @@ test("the card list: filter, a row action, a bulk action and undo; deck options"
   // The deck's options (write access): the leech threshold for everyone.
   await page.getByRole("button", { name: "Karten einrichten" }).click();
   const setup = page.getByRole("dialog", { name: "Karten einrichten" });
-  await expect(setup.getByLabel("Lernschritte", { exact: true })).toHaveValue("1m 10m");
+  await setup.getByRole("tab", { name: "Lernschritte", exact: true }).click();
+  await expect(setup.getByRole("textbox", { name: "Lernschritte", exact: true })).toHaveValue("1m 10m");
   await setup.getByLabel("Lernbremse ab … Mal vergessen (0 = aus)").fill("4");
   await setup.getByRole("button", { name: "Speichern" }).click();
   await expect(setup).toBeHidden();

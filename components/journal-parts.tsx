@@ -13,6 +13,8 @@ import { useCallback, useEffect, useState } from "react";
 import {
   CalendarBlank,
   CaretLeft,
+  ChartLineUp,
+  Rows,
   CaretRight,
   Check,
   Copy,
@@ -26,6 +28,7 @@ import {
   Trash,
 } from "@phosphor-icons/react";
 import { api, Modal, showNotice } from "./ui";
+import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle, type SettingsSectionItem } from "./settings-dialog";
 import { post, StepUpDialog, type Pending } from "./sign-in-methods";
 import type { StepUpMethods } from "@/lib/step-up";
 import { DEFAULT_SIDEBAR_MODE, SIDEBAR_MODES, type SidebarMode } from "@/lib/journal-nav";
@@ -299,9 +302,7 @@ export function JournalSettingsDialog({
   const headings = templateHeadings(current.template);
   const carriedValue = carried === "heading" ? `heading:${carriedHeading}` : carried;
   const setCarried = async (value: string) => {
-    const next = value.startsWith("heading:")
-      ? { carried: "heading" as const, carriedHeading: value.slice("heading:".length) }
-      : { carried: value as CarriedMode, carriedHeading: "" };
+    const next = value.startsWith("heading:") ? { carried: "heading" as const, carriedHeading: value.slice("heading:".length) } : { carried: value as CarriedMode, carriedHeading: "" };
     const before = current;
     setCurrent({ ...current, options: { ...options, ...next } });
     if (!(await save({ options: next }))) setCurrent(before);
@@ -323,7 +324,10 @@ export function JournalSettingsDialog({
   const sidebarChoices: Record<SidebarMode, [string, string]> = {
     none: [t("Keine", "None"), t("Das Journal zeigt in der Seitenleiste keine Tage.", "The journal shows no days in the sidebar.")],
     recent: [t("Letzte 7 Tage", "Last 7 days"), t("Heute und die letzten sieben Tage, dazu „Alle Tage …“. Voreinstellung.", "Today and the last seven days, plus “All days …”. The default.")],
-    grouped: [t("Nach Jahr und Monat gruppiert", "Grouped by year and month"), t("Wie „Letzte 7 Tage“, ältere Tage in Ordnern nach Jahr und Monat.", "Like “Last 7 days”, older days in folders by year and month.")],
+    grouped: [
+      t("Nach Jahr und Monat gruppiert", "Grouped by year and month"),
+      t("Wie „Letzte 7 Tage“, ältere Tage in Ordnern nach Jahr und Monat.", "Like “Last 7 days”, older days in folders by year and month."),
+    ],
     all: [t("Alle", "All"), t("Jeder Tag einzeln – bei vielen Tagen eine lange Liste.", "Every single day – a long list once there are many.")],
   };
   // "Titel des Tages" (#560): the automatic title of new days.
@@ -334,11 +338,20 @@ export function JournalSettingsDialog({
     if (!(await save({ options: { dayTitleFormat: value } }))) setCurrent(before);
   };
   const dayTitleChoices: Record<DayTitleFormat, [string, string]> = {
-    long: [t("Lang", "Long"), t("Wochentag und Datum ausgeschrieben, etwa „Donnerstag, 26. November 2026“. Voreinstellung.", "Weekday and date written out, such as “Thursday, 26 November 2026”. The default.")],
+    long: [
+      t("Lang", "Long"),
+      t("Wochentag und Datum ausgeschrieben, etwa „Donnerstag, 26. November 2026“. Voreinstellung.", "Weekday and date written out, such as “Thursday, 26 November 2026”. The default."),
+    ],
     short: [t("Kurz", "Short"), t("Wochentag und Monat abgekürzt, etwa „Do., 26. Nov. 2026“.", "Weekday and month abbreviated, such as “Thu, 26 Nov 2026”.")],
-    iso: [t("Datum (ISO)", "Date (ISO)"), t("Nur das Datum als Jahr-Monat-Tag, etwa „2026-11-26“ – kurz und gut sortierbar.", "Only the date as year-month-day, such as “2026-11-26” – short and easy to sort.")],
+    iso: [
+      t("Datum (ISO)", "Date (ISO)"),
+      t("Nur das Datum als Jahr-Monat-Tag, etwa „2026-11-26“ – kurz und gut sortierbar.", "Only the date as year-month-day, such as “2026-11-26” – short and easy to sort."),
+    ],
     "iso-weekday": [t("Datum (ISO) und Wochentag", "Date (ISO) and weekday"), t("Etwa „2026-11-26 Do.“ – sortierbar, mit Wochentag.", "Such as “2026-11-26 Thu” – sortable, with the weekday.")],
-    "weekday-iso": [t("Wochentag und Datum (ISO)", "Weekday and date (ISO)"), t("Etwa „Do. 2026-11-26“ – der Wochentag vorn, gut zum Überfliegen.", "Such as “Thu 2026-11-26” – the weekday first, easy to scan.")],
+    "weekday-iso": [
+      t("Wochentag und Datum (ISO)", "Weekday and date (ISO)"),
+      t("Etwa „Do. 2026-11-26“ – der Wochentag vorn, gut zum Überfliegen.", "Such as “Thu 2026-11-26” – the weekday first, easy to scan."),
+    ],
     custom: [t("Eigenes Muster", "Custom pattern"), t("Du legst selbst fest, wie der Titel aussieht, etwa „ddd DD.MM.YYYY“.", "You decide what the title looks like, such as “ddd DD.MM.YYYY”.")],
   };
   const dayTitleCustom = options.dayTitleCustom || "";
@@ -367,9 +380,15 @@ export function JournalSettingsDialog({
         next === null
           ? t("Sperre entfernt.", "Lock removed.")
           : revoked === 1
-            ? t("Journal ist mit PIN geschützt. 1 Freigabe (Link, Veröffentlichung oder öffentliches Formular) wurde widerrufen.", "Journal is protected with a PIN. 1 share (link, publication or public form) was revoked.")
+            ? t(
+                "Journal ist mit PIN geschützt. 1 Freigabe (Link, Veröffentlichung oder öffentliches Formular) wurde widerrufen.",
+                "Journal is protected with a PIN. 1 share (link, publication or public form) was revoked.",
+              )
             : revoked > 1
-              ? t(`Journal ist mit PIN geschützt. ${revoked} Freigaben (Links, Veröffentlichungen oder öffentliche Formulare) wurden widerrufen.`, `Journal is protected with a PIN. ${revoked} shares (links, publications or public forms) were revoked.`)
+              ? t(
+                  `Journal ist mit PIN geschützt. ${revoked} Freigaben (Links, Veröffentlichungen oder öffentliche Formulare) wurden widerrufen.`,
+                  `Journal is protected with a PIN. ${revoked} shares (links, publications or public forms) were revoked.`,
+                )
               : t("Journal ist mit PIN geschützt.", "Journal is protected with a PIN."),
       );
     } catch (e) {
@@ -384,38 +403,44 @@ export function JournalSettingsDialog({
       .normalize("NFKD")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
-      .slice(0, 30) || "tracker") + "-" + Math.random().toString(36).slice(2, 6);
-  const tabs: [SettingsTab, string][] = [
-    ["template", t("Vorlage", "Template")],
-    ["trackers", t("Tracker", "Trackers")],
-    ["bar", t("Tagesleiste", "Day bar")],
-    ["days", t("Tage", "Days")],
-    ["lock", t("Sperre", "Lock||setting")],
+      .slice(0, 30) || "tracker") +
+    "-" +
+    Math.random().toString(36).slice(2, 6);
+  const tabs: SettingsSectionItem<SettingsTab>[] = [
+    { id: "template", label: t("Vorlage", "Template"), icon: FileText },
+    { id: "trackers", label: t("Tracker", "Trackers"), icon: ChartLineUp },
+    { id: "bar", label: t("Tagesleiste", "Day bar"), icon: Rows },
+    { id: "days", label: t("Tage", "Days"), icon: CalendarBlank },
+    { id: "lock", label: t("Sperre", "Lock||setting"), icon: LockKey, badge: current.locked ? <LockKey size={12} weight="fill" className="js-locked" /> : undefined },
   ];
   return (
-    <Modal open onClose={onClose} title={t("Journal einrichten", "Set up journal")} wide className="journal-settings">
-      <div className="js-tabs" role="tablist" aria-label={t("Bereiche", "Sections")}>
-        {tabs.map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            role="tab"
-            aria-selected={tab === key}
-            className={tab === key ? "active" : ""}
-            onClick={() => setTab(key)}
-          >
-            {label}
-            {key === "lock" && current.locked && <LockKey size={12} weight="fill" />}
-          </button>
-        ))}
-      </div>
-
+    <SettingsDialog
+      title={t("Journal einrichten", "Set up journal")}
+      onClose={onClose}
+      className="journal-settings"
+      sections={tabs}
+      section={tab}
+      onSection={setTab}
+      navLabel={t("Bereiche", "Sections")}
+    >
       {tab === "template" && (
-        <section className="js-panel" role="tabpanel" aria-label={t("Vorlage", "Template")}>
-          <p className="js-intro">{t("Jeder neue Tag beginnt mit diesem Inhalt. Aufgaben aus der Vorlage kommen jeden Tag neu.", "Every new day starts with this content. Tasks from the template come anew every day.")}</p>
-          <div className="js-current">
-            <div className="js-current-head">
-              <strong>{t("Aktuelle Vorlage", "Current template")}</strong>
+        <SettingsSection
+          title={t("Vorlage", "Template")}
+          hint={t("Jeder neue Tag beginnt mit diesem Inhalt. Aufgaben aus der Vorlage kommen jeden Tag neu.", "Every new day starts with this content. Tasks from the template come anew every day.")}
+        >
+          <SettingsGroup title={t("Aktuelle Vorlage", "Current template")} className="js-current">
+            <SettingsBlock>
+              {current.template ? (
+                <div
+                  className="journal-template-preview"
+                  // Stored templates are sanitized by the server's document schema.
+                  dangerouslySetInnerHTML={{ __html: current.template }}
+                />
+              ) : (
+                <p className="journal-template-empty">{t("Keine Vorlage – neue Tage beginnen leer.", "No template – new days start empty.")}</p>
+              )}
+            </SettingsBlock>
+            <SettingsBlock className="js-current-head">
               <span className="js-current-actions">
                 {todayId && (
                   <button
@@ -439,391 +464,412 @@ export function JournalSettingsDialog({
                   </button>
                 )}
               </span>
-            </div>
-            {current.template ? (
-              <div
-                className="journal-template-preview"
-                // Stored templates are sanitized by the server's document schema.
-                dangerouslySetInnerHTML={{ __html: current.template }}
-              />
-            ) : (
-              <p className="journal-template-empty">{t("Keine Vorlage – neue Tage beginnen leer.", "No template – new days start empty.")}</p>
-            )}
-          </div>
+            </SettingsBlock>
+          </SettingsGroup>
           {saved && (
-            <div className="journal-saved-templates" id="journal-saved-templates">
-              <strong className="js-label">{t("Deine Vorlagen", "Your templates")}</strong>
-              <small className="muted">
-                {t(
-                  "Der Inhalt wird kopiert – spätere Änderungen an der Vorlage ändern das Journal erst, wenn du sie erneut wählst.",
-                  "The content is copied – later changes to the template only reach the journal when you choose it again.",
+            <SettingsGroup title={t("Deine Vorlagen", "Your templates")} className="journal-saved-templates" id="journal-saved-templates">
+              <SettingsBlock>
+                <small className="muted">
+                  {t(
+                    "Der Inhalt wird kopiert – spätere Änderungen an der Vorlage ändern das Journal erst, wenn du sie erneut wählst.",
+                    "The content is copied – later changes to the template only reach the journal when you choose it again.",
+                  )}
+                </small>
+                {saved.length ? (
+                  <div className="journal-presets">
+                    {saved.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        className="journal-preset"
+                        disabled={busy}
+                        onClick={async () => {
+                          if (await save({ templateFromSaved: item.id }, t(`Vorlage „${item.name}“ gesetzt.`, `Template “${item.name}” set.`))) setSaved(null);
+                        }}
+                      >
+                        <strong>
+                          {item.icon && /^\p{Extended_Pictographic}/u.test(item.icon) ? `${item.icon} ` : ""}
+                          {item.name}
+                        </strong>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="journal-template-empty">{t("Keine gespeicherten Dokumentvorlagen für diesen Bereich.", "No saved document templates for this space.")}</p>
                 )}
-              </small>
-              {saved.length ? (
-                <div className="journal-presets">
-                  {saved.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      className="journal-preset"
-                      disabled={busy}
-                      onClick={async () => {
-                        if (await save({ templateFromSaved: item.id }, t(`Vorlage „${item.name}“ gesetzt.`, `Template “${item.name}” set.`))) setSaved(null);
-                      }}
-                    >
-                      <strong>
-                        {item.icon && /^\p{Extended_Pictographic}/u.test(item.icon) ? `${item.icon} ` : ""}
-                        {item.name}
-                      </strong>
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="journal-template-empty">
-                  {t("Keine gespeicherten Dokumentvorlagen für diesen Bereich.", "No saved document templates for this space.")}
-                </p>
-              )}
-            </div>
+              </SettingsBlock>
+            </SettingsGroup>
           )}
-          <label className="js-field js-carried">
-            <strong className="js-label">{t("Übernommene Aufgaben", "Carried-over tasks")}</strong>
-            <small className="muted">
-              {t(
+          <SettingsGroup title={t("Aufgaben", "Tasks")}>
+            <SettingsRow
+              label={t("Übernommene Aufgaben", "Carried-over tasks")}
+              htmlFor="journal-carried"
+              hint={t(
                 "Wo die offenen Aufgaben des Vortags in einem neuen Tag stehen. Fehlt die Überschrift in der Vorlage, stehen sie nach der Vorlage.",
                 "Where the open tasks of the day before go in a new day. If the template no longer has the heading, they go after the template.",
               )}
-            </small>
-            <Select value={carriedValue} disabled={busy} onChange={(e) => void setCarried(e.target.value)}>
-              <option value="top">{t("Oben", "At the top")}</option>
-              <option value="end">{t("Nach der Vorlage", "After the template")}</option>
-              {headings.map((text) => (
-                <option key={text} value={`heading:${text}`}>
-                  {t(`Unter der Überschrift „${text}“`, `Below the heading “${text}”`)}
-                </option>
-              ))}
-              {carried === "heading" && !headings.includes(carriedHeading) && (
-                <option value={carriedValue}>
-                  {t(`Unter „${carriedHeading}“ (nicht in der Vorlage – nach der Vorlage)`, `Below “${carriedHeading}” (not in the template – after the template)`)}
-                </option>
-              )}
-            </Select>
-          </label>
-          <label className="js-field js-carry">
-            <strong className="js-label">{t("Offene Aufgaben", "Open tasks")}</strong>
-            <small className="muted">
-              {t(
+              wide
+            >
+              <Select id="journal-carried" value={carriedValue} disabled={busy} onChange={(e) => void setCarried(e.target.value)}>
+                <option value="top">{t("Oben", "At the top")}</option>
+                <option value="end">{t("Nach der Vorlage", "After the template")}</option>
+                {headings.map((text) => (
+                  <option key={text} value={`heading:${text}`}>
+                    {t(`Unter der Überschrift „${text}“`, `Below the heading “${text}”`)}
+                  </option>
+                ))}
+                {carried === "heading" && !headings.includes(carriedHeading) && (
+                  <option value={carriedValue}>
+                    {t(`Unter „${carriedHeading}“ (nicht in der Vorlage – nach der Vorlage)`, `Below “${carriedHeading}” (not in the template – after the template)`)}
+                  </option>
+                )}
+              </Select>
+            </SettingsRow>
+            <SettingsRow
+              label={t("Offene Aufgaben", "Open tasks")}
+              htmlFor="journal-carry"
+              hint={t(
                 "Was mit den offenen Aufgaben des Vortags geschieht, wenn ein neuer Tag beginnt. Kopiert bleiben sie auch am Vortag stehen, als übernommen markiert – sie zählen dort nicht mehr als offen.",
                 "What happens to the open tasks of the day before when a new day starts. Copied, they also stay on the day before, marked as carried over – they no longer count as open there.",
               )}
-            </small>
-            <Select value={carry} disabled={busy} onChange={(e) => void setCarry(e.target.value === "copy" ? "copy" : "move")}>
-              <option value="move">{t("Verschieben (Standard)", "Move (default)")}</option>
-              <option value="copy">{t("Kopieren", "Copy")}</option>
-            </Select>
-          </label>
-          <strong className="js-label">{t("Fertige Vorlagen", "Ready-made templates")}</strong>
-          <div className="journal-presets">
-            {templatePresets.map((preset) => (
-              <button
-                key={preset.name}
-                type="button"
-                className="journal-preset"
-                disabled={busy}
-                onClick={() => void save({ template: preset.html }, t(`Vorlage „${preset.name}“ gesetzt.`, `Template “${preset.name}” set.`))}
-              >
-                <strong>{preset.name}</strong>
-                <span>{preset.description}</span>
-              </button>
-            ))}
-          </div>
-        </section>
+              wide
+            >
+              <Select id="journal-carry" value={carry} disabled={busy} onChange={(e) => void setCarry(e.target.value === "copy" ? "copy" : "move")}>
+                <option value="move">{t("Verschieben (Standard)", "Move (default)")}</option>
+                <option value="copy">{t("Kopieren", "Copy")}</option>
+              </Select>
+            </SettingsRow>
+          </SettingsGroup>
+          <SettingsGroup title={t("Fertige Vorlagen", "Ready-made templates")}>
+            <SettingsBlock>
+              <div className="journal-presets">
+                {templatePresets.map((preset) => (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    className="journal-preset"
+                    disabled={busy}
+                    onClick={() => void save({ template: preset.html }, t(`Vorlage „${preset.name}“ gesetzt.`, `Template “${preset.name}” set.`))}
+                  >
+                    <strong>{preset.name}</strong>
+                    <span>{preset.description}</span>
+                  </button>
+                ))}
+              </div>
+            </SettingsBlock>
+          </SettingsGroup>
+        </SettingsSection>
       )}
 
       {tab === "trackers" && (
-        <section className="js-panel" role="tabpanel" aria-label={t("Tracker", "Trackers")}>
-          <p className="js-intro">{t("Werte, die du jeden Tag festhältst. Der Verlauf erscheint auf der Journalseite.", "Values you record every day. The history appears on the journal page.")}</p>
-          {trackers.length ? (
-            <ul className="js-trackers">
-              {trackers.map((tracker, i) => (
-                <li key={tracker.id}>
-                  <input
-                    aria-label={t("Name des Trackers", "Tracker name")}
-                    value={tracker.name}
-                    maxLength={40}
-                    onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, name: e.target.value } : t)))}
-                  />
-                  <select
-                    aria-label={t("Art", "Kind")}
-                    value={tracker.kind}
-                    onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, kind: e.target.value as Tracker["kind"] } : t)))}
-                  >
-                    {(Object.keys(kindNames) as Tracker["kind"][]).map((kind) => (
-                      <option key={kind} value={kind}>
-                        {kindNames[kind]}
-                      </option>
-                    ))}
-                  </select>
-                  {tracker.kind === "number" ? (
-                    <input
-                      aria-label={t("Einheit", "Unit")}
-                      placeholder={t("Einheit", "Unit")}
-                      value={tracker.unit || ""}
-                      maxLength={12}
-                      className="js-unit"
-                      onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, unit: e.target.value } : t)))}
-                    />
-                  ) : (
-                    <span className="js-unit" aria-hidden="true" />
-                  )}
-                  <button type="button" className="icon-button" aria-label={t(`${tracker.name} entfernen`, `Remove ${tracker.name}`)} onClick={() => setTrackers(trackers.filter((_, j) => j !== i))}>
-                    <Trash size={16} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="journal-template-empty">{t("Noch keine Tracker.", "No trackers yet.")}</p>
-          )}
-          <div className="journal-tracker-add">
-            {trackerSuggestions
-              .filter((suggestion) => !trackers.some((t) => t.name === suggestion.name))
-              .map((suggestion) => (
+        <SettingsSection
+          title={t("Tracker", "Trackers")}
+          hint={t("Werte, die du jeden Tag festhältst. Der Verlauf erscheint auf der Journalseite.", "Values you record every day. The history appears on the journal page.")}
+        >
+          <SettingsGroup>
+            <SettingsBlock>
+              {trackers.length ? (
+                <ul className="js-trackers">
+                  {trackers.map((tracker, i) => (
+                    <li key={tracker.id}>
+                      <input
+                        aria-label={t("Name des Trackers", "Tracker name")}
+                        value={tracker.name}
+                        maxLength={40}
+                        onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, name: e.target.value } : t)))}
+                      />
+                      <select
+                        aria-label={t("Art", "Kind")}
+                        value={tracker.kind}
+                        onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, kind: e.target.value as Tracker["kind"] } : t)))}
+                      >
+                        {(Object.keys(kindNames) as Tracker["kind"][]).map((kind) => (
+                          <option key={kind} value={kind}>
+                            {kindNames[kind]}
+                          </option>
+                        ))}
+                      </select>
+                      {tracker.kind === "number" ? (
+                        <input
+                          aria-label={t("Einheit", "Unit")}
+                          placeholder={t("Einheit", "Unit")}
+                          value={tracker.unit || ""}
+                          maxLength={12}
+                          className="js-unit"
+                          onChange={(e) => setTrackers(trackers.map((t, j) => (j === i ? { ...t, unit: e.target.value } : t)))}
+                        />
+                      ) : (
+                        <span className="js-unit" aria-hidden="true" />
+                      )}
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={t(`${tracker.name} entfernen`, `Remove ${tracker.name}`)}
+                        onClick={() => setTrackers(trackers.filter((_, j) => j !== i))}
+                      >
+                        <Trash size={16} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="journal-template-empty">{t("Noch keine Tracker.", "No trackers yet.")}</p>
+              )}
+              <div className="journal-tracker-add">
+                {trackerSuggestions
+                  .filter((suggestion) => !trackers.some((t) => t.name === suggestion.name))
+                  .map((suggestion) => (
+                    <button
+                      key={suggestion.name}
+                      type="button"
+                      className="chip"
+                      disabled={trackers.length >= 12}
+                      onClick={() => setTrackers([...trackers, { ...suggestion, id: idFor(suggestion.name) }])}
+                    >
+                      <Plus size={12} /> {suggestion.name}
+                    </button>
+                  ))}
                 <button
-                  key={suggestion.name}
                   type="button"
                   className="chip"
                   disabled={trackers.length >= 12}
-                  onClick={() => setTrackers([...trackers, { ...suggestion, id: idFor(suggestion.name) }])}
+                  onClick={() => setTrackers([...trackers, { id: idFor("tracker"), name: t("Neuer Tracker", "New tracker"), kind: "scale" }])}
                 >
-                  <Plus size={12} /> {suggestion.name}
+                  <Plus size={12} /> {t("Eigener", "Custom")}
                 </button>
-              ))}
-            <button
-              type="button"
-              className="chip"
-              disabled={trackers.length >= 12}
-              onClick={() => setTrackers([...trackers, { id: idFor("tracker"), name: t("Neuer Tracker", "New tracker"), kind: "scale" }])}
-            >
-              <Plus size={12} /> {t("Eigener", "Custom")}
-            </button>
-          </div>
-          <div className="js-footer">
-            {trackersChanged && <span className="muted">{t("Nicht gespeichert", "Not saved")}</span>}
-            <button
-              type="button"
-              className="button primary"
-              disabled={busy || !trackersChanged || trackers.some((t) => !t.name.trim())}
-              onClick={() =>
-                void save(
-                  {
-                    trackers: trackers.map((t) => ({
-                      ...t,
-                      name: t.name.trim(),
-                      ...(t.kind === "number" && t.unit?.trim() ? { unit: t.unit.trim() } : { unit: undefined }),
-                    })),
-                  },
-                  t("Tracker gespeichert.", "Trackers saved."),
-                )
-              }
-            >
-              {t("Tracker speichern", "Save trackers")}
-            </button>
-          </div>
-        </section>
+              </div>
+            </SettingsBlock>
+            {trackersChanged && (
+              <SettingsFooter text={t("Nicht gespeichert", "Not saved")}>
+                <button type="button" className="button" disabled={busy} onClick={() => setTrackers(current.trackers)}>
+                  {t("Abbrechen", "Cancel")}
+                </button>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={busy || !trackersChanged || trackers.some((t) => !t.name.trim())}
+                  onClick={() =>
+                    void save(
+                      {
+                        trackers: trackers.map((t) => ({
+                          ...t,
+                          name: t.name.trim(),
+                          ...(t.kind === "number" && t.unit?.trim() ? { unit: t.unit.trim() } : { unit: undefined }),
+                        })),
+                      },
+                      t("Tracker gespeichert.", "Trackers saved."),
+                    )
+                  }
+                >
+                  {t("Tracker speichern", "Save trackers")}
+                </button>
+              </SettingsFooter>
+            )}
+          </SettingsGroup>
+        </SettingsSection>
       )}
 
       {tab === "bar" && (
-        <section className="js-panel" role="tabpanel" aria-label={t("Tagesleiste", "Day bar")}>
-          <p className="js-intro">{t("Die Leiste über jedem Tag. Tracker stehen immer darin, sobald es welche gibt.", "The bar above every day. Trackers are always in it once there are some.")}</p>
-          <label className="js-switch">
-            <input
-              type="checkbox"
+        <SettingsSection
+          title={t("Tagesleiste", "Day bar")}
+          hint={t("Die Leiste über jedem Tag. Tracker stehen immer darin, sobald es welche gibt.", "The bar above every day. Trackers are always in it once there are some.")}
+        >
+          <SettingsGroup title={t("In der Leiste", "In the bar")}>
+            <SettingsToggle
               role="switch"
+              label={t("Ort", "Place")}
+              hint={t("Ortsangabe und Standort pro Tag", "Place and location per day")}
               checked={options.place}
-              onChange={(e) => setOption("place", e.target.checked)}
+              onChange={(on) => void setOption("place", on)}
             />
-            <span>
-              <strong>{t("Ort", "Place")}</strong>
-              <small>{t("Ortsangabe und Standort pro Tag", "Place and location per day")}</small>
-            </span>
-          </label>
-          <label className="js-switch">
-            <input
-              type="checkbox"
+            <SettingsToggle
               role="switch"
+              label={t("Termine", "Events")}
+              hint={t("Einträge aus Datenbanken mit Datum und aus einem Kalender", "Records from databases with a date and from a calendar")}
               checked={options.events}
-              onChange={(e) => setOption("events", e.target.checked)}
+              onChange={(on) => void setOption("events", on)}
             />
-            <span>
-              <strong>{t("Termine", "Events")}</strong>
-              <small>{t("Einträge aus Datenbanken mit Datum und aus einem Kalender", "Records from databases with a date and from a calendar")}</small>
-            </span>
-          </label>
-          {options.events && (
-            <div className="js-field">
-              <strong className="js-label">{t("Kalender einbinden (optional)", "Connect a calendar (optional)")}</strong>
-              <small className="muted">
-                {t("iCal-Link, z. B. die „Geheime Adresse im iCal-Format“ aus Google Kalender.", "iCal link, e.g. the “Secret address in iCal format” from Google Calendar.")}
-              </small>
-              <div className="journal-inline-form">
-                <input type="url" placeholder="https://… .ics" value={ics} onChange={(e) => setIcs(e.target.value)} aria-label="iCal-Adresse" />
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy || ics === (current.icsUrl || "")}
-                  onClick={() => void save({ icsUrl: ics.trim() }, ics.trim() ? t("Kalender verbunden.", "Calendar connected.") : t("Kalender entfernt.", "Calendar removed."))}
-                >
-                  {t("Speichern", "Save")}
-                </button>
-              </div>
-            </div>
-          )}
-          {options.events && (
-            <div className="js-field js-sources" role="group" aria-labelledby="journal-sources-label">
-              <strong className="js-label" id="journal-sources-label">{t("Termine aus", "Appointments from")}</strong>
-              <small className="muted">
-                {t(
-                  "Welche Datenbanken und Kalender Termine in die Tagesleiste bringen. Neue Datenbanken mit Datum zählen von selbst mit. Hier stehen nur Datenbanken, die du sehen darfst.",
-                  "Which databases and calendars bring appointments into the day bar. New databases with a date count automatically. Only databases you may see are listed here.",
-                )}
-              </small>
-              {sourcesError && <p className="error small" role="alert">{sourcesError}</p>}
-              {sources === null ? (
-                <small className="muted">{t("Wird geladen …", "Loading …")}</small>
-              ) : !sources.length && !current.icsUrl ? (
-                <small className="muted">{t("Noch keine Datenbank mit Datum und kein Kalender.", "No database with a date and no calendar yet.")}</small>
-              ) : (
-                <ul className="js-sources-list">
-                  {current.icsUrl && (
-                    <li>
-                      <label className="js-source">
-                        <input type="checkbox" checked={!eventsOff.includes(EVENTS_ICS)} disabled={busy} onChange={(e) => void setEventSource(EVENTS_ICS, e.target.checked)} />
-                        <span>
-                          <strong>{t("Kalender (iCal-Link)", "Calendar (iCal link)")}</strong>
-                          <small className="muted">{hostOf(current.icsUrl)}</small>
-                        </span>
-                      </label>
-                    </li>
-                  )}
-                  {sources.map((source) => {
-                    const on = !eventsOff.includes(source.id);
-                    return (
-                      <li key={source.id}>
-                        <label className="js-source">
-                          <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void setEventSource(source.id, e.target.checked)} />
-                          <span>
-                            <strong>
-                              {source.icon && /^\p{Extended_Pictographic}/u.test(source.icon) ? `${source.icon} ` : ""}
-                              {source.title || t("Ohne Titel", "Untitled")}
-                            </strong>
-                            {source.space && <small className="muted">{source.space}</small>}
-                          </span>
-                        </label>
-                        {on && source.dateFields.length > 1 && (
-                          <Select
-                            className="js-source-date"
-                            value={eventDates[source.id] && source.dateFields.some((f) => f.id === eventDates[source.id]) ? eventDates[source.id] : source.dateField}
-                            disabled={busy}
-                            aria-label={t(`Datum für ${source.title}`, `Date for ${source.title}`)}
-                            onChange={(e) => void setEventDate(source, e.target.value)}
-                          >
-                            {source.dateFields.map((field) => (
-                              <option key={field.id} value={field.id}>
-                                {field.name}
-                              </option>
-                            ))}
-                          </Select>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
-          <label className="js-switch">
-            <input
-              type="checkbox"
+            <SettingsToggle
               role="switch"
+              label={t("An diesem Tag erledigt", "Completed this day")}
+              hint={t(
+                "Unter jedem Tag die Datensätze aus Datenbanken, die an diesem Tag erledigt wurden – nur solche, die du sehen darfst. Wird nicht in den Tag kopiert.",
+                "Below each day the database records completed that day – only those you may see. Nothing is copied into the day.",
+              )}
               checked={options.completed !== false}
-              onChange={(e) => setOption("completed", e.target.checked)}
+              onChange={(on) => void setOption("completed", on)}
             />
-            <span>
-              <strong>{t("An diesem Tag erledigt", "Completed this day")}</strong>
-              <small>
-                {t(
-                  "Unter jedem Tag die Datensätze aus Datenbanken, die an diesem Tag erledigt wurden – nur solche, die du sehen darfst. Wird nicht in den Tag kopiert.",
-                  "Below each day the database records completed that day – only those you may see. Nothing is copied into the day.",
-                )}
-              </small>
-            </span>
-          </label>
-        </section>
-      )}
-
-      {tab === "days" && (
-        <section className="js-panel" role="tabpanel" aria-label={t("Tage", "Days")}>
-          <fieldset className="js-choices">
-            <legend className="js-label">{t("Tage in der Seitenleiste", "Days in the sidebar")}</legend>
-            <p className="js-intro">{t("Wie viele Tage unter dem Journal in der Seitenleiste stehen. Ein geöffneter Tag ist dort immer zu sehen.", "How many days appear below the journal in the sidebar. An open day always shows there.")}</p>
-            {SIDEBAR_MODES.map((mode) => (
-              <label key={mode} className="js-choice">
-                <input type="radio" name="journal-sidebar" value={mode} checked={sidebar === mode} disabled={busy} onChange={() => void setSidebar(mode)} />
-                <span>
-                  <strong>{sidebarChoices[mode][0]}</strong>
-                  <small>{sidebarChoices[mode][1]}</small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="js-choices">
-            <legend className="js-label">{t("Titel des Tages", "Day title")}</legend>
-            <p className="js-intro">{t("Wie neue Tage automatisch heißen. Bereits angelegte Tage behalten ihren Titel, umbenannte Tage bleiben umbenannt.", "What new days are called automatically. Existing days keep their title, renamed days stay renamed.")}</p>
-            {DAY_TITLE_FORMATS.map((format) => (
-              <label key={format} className="js-choice">
-                <input type="radio" name="journal-day-title" value={format} checked={dayTitleFormat === format} disabled={busy} onChange={() => void setDayTitleFormat(format)} />
-                <span>
-                  <strong>{dayTitleChoices[format][0]}</strong>
-                  <small>{dayTitleChoices[format][1]}</small>
-                </span>
-              </label>
-            ))}
-            {dayTitleFormat === "custom" && (
-              <div className="js-field">
-                <strong className="js-label" id="journal-day-pattern-label">{t("Muster", "Pattern")}</strong>
+          </SettingsGroup>
+          {options.events && (
+            <SettingsGroup labelled title={t("Termine aus", "Appointments from")} className="js-sources">
+              <SettingsRow
+                label={t("Kalender einbinden (optional)", "Connect a calendar (optional)")}
+                hint={t("iCal-Link, z. B. die „Geheime Adresse im iCal-Format“ aus Google Kalender.", "iCal link, e.g. the “Secret address in iCal format” from Google Calendar.")}
+                wide
+              >
                 <div className="journal-inline-form">
-                  <input
-                    type="text"
-                    value={dayPattern}
-                    maxLength={MAX_DAY_TITLE_PATTERN}
-                    placeholder="ddd DD.MM.YYYY"
-                    spellCheck={false}
-                    autoComplete="off"
-                    aria-labelledby="journal-day-pattern-label"
-                    aria-describedby="journal-day-pattern-hint"
-                    onChange={(e) => setDayPattern(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !busy && dayPattern.trim() !== dayTitleCustom) saveDayPattern();
-                    }}
-                  />
-                  <button type="button" className="button" disabled={busy || dayPattern.trim() === dayTitleCustom} onClick={saveDayPattern}>
+                  <input type="url" placeholder="https://… .ics" value={ics} onChange={(e) => setIcs(e.target.value)} aria-label="iCal-Adresse" />
+                  <button
+                    type="button"
+                    className="button"
+                    disabled={busy || ics === (current.icsUrl || "")}
+                    onClick={() => void save({ icsUrl: ics.trim() }, ics.trim() ? t("Kalender verbunden.", "Calendar connected.") : t("Kalender entfernt.", "Calendar removed."))}
+                  >
                     {t("Speichern", "Save")}
                   </button>
                 </div>
-                <small className="muted" aria-live="polite">
-                  {dayPatternValid
-                    ? t(`Heute: „${dayPatternPreview}“`, `Today: “${dayPatternPreview}”`)
-                    : t(`Ohne Platzhalter heißen neue Tage lang: „${dayPatternPreview}“`, `Without a placeholder, new days get the long title: “${dayPatternPreview}”`)}
-                </small>
-                <small className="muted" id="journal-day-pattern-hint">
+              </SettingsRow>
+              <SettingsBlock>
+                <small className="muted">
                   {t(
-                    "Platzhalter: YYYY (2026), YY (26), MMMM (November), MMM (Nov.), MM (11), M (11), DD (05), D (5), dddd (Donnerstag), ddd (Do.). Anderer Text bleibt stehen, Text in [eckigen Klammern] genau so. Änderst du das Muster, zählen Tage mit dem alten Muster als umbenannt – sie werden nicht mehr als leer aufgeräumt.",
-                    "Placeholders: YYYY (2026), YY (26), MMMM (November), MMM (Nov), MM (11), M (11), DD (05), D (5), dddd (Thursday), ddd (Thu). Other text stays as it is, text in [square brackets] exactly so. If you change the pattern, days with the old pattern count as renamed – they are no longer tidied away as empty.",
+                    "Welche Datenbanken und Kalender Termine in die Tagesleiste bringen. Neue Datenbanken mit Datum zählen von selbst mit. Hier stehen nur Datenbanken, die du sehen darfst.",
+                    "Which databases and calendars bring appointments into the day bar. New databases with a date count automatically. Only databases you may see are listed here.",
                   )}
                 </small>
-              </div>
+                {sourcesError && (
+                  <p className="error small" role="alert">
+                    {sourcesError}
+                  </p>
+                )}
+                {sources === null ? (
+                  <small className="muted">{t("Wird geladen …", "Loading …")}</small>
+                ) : !sources.length && !current.icsUrl ? (
+                  <small className="muted">{t("Noch keine Datenbank mit Datum und kein Kalender.", "No database with a date and no calendar yet.")}</small>
+                ) : (
+                  <ul className="js-sources-list">
+                    {current.icsUrl && (
+                      <li>
+                        <label className="js-source">
+                          <input type="checkbox" checked={!eventsOff.includes(EVENTS_ICS)} disabled={busy} onChange={(e) => void setEventSource(EVENTS_ICS, e.target.checked)} />
+                          <span>
+                            <strong>{t("Kalender (iCal-Link)", "Calendar (iCal link)")}</strong>
+                            <small className="muted">{hostOf(current.icsUrl)}</small>
+                          </span>
+                        </label>
+                      </li>
+                    )}
+                    {sources.map((source) => {
+                      const on = !eventsOff.includes(source.id);
+                      return (
+                        <li key={source.id}>
+                          <label className="js-source">
+                            <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void setEventSource(source.id, e.target.checked)} />
+                            <span>
+                              <strong>
+                                {source.icon && /^\p{Extended_Pictographic}/u.test(source.icon) ? `${source.icon} ` : ""}
+                                {source.title || t("Ohne Titel", "Untitled")}
+                              </strong>
+                              {source.space && <small className="muted">{source.space}</small>}
+                            </span>
+                          </label>
+                          {on && source.dateFields.length > 1 && (
+                            <Select
+                              className="js-source-date"
+                              value={eventDates[source.id] && source.dateFields.some((f) => f.id === eventDates[source.id]) ? eventDates[source.id] : source.dateField}
+                              disabled={busy}
+                              aria-label={t(`Datum für ${source.title}`, `Date for ${source.title}`)}
+                              onChange={(e) => void setEventDate(source, e.target.value)}
+                            >
+                              {source.dateFields.map((field) => (
+                                <option key={field.id} value={field.id}>
+                                  {field.name}
+                                </option>
+                              ))}
+                            </Select>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </SettingsBlock>
+            </SettingsGroup>
+          )}
+        </SettingsSection>
+      )}
+
+      {tab === "days" && (
+        <SettingsSection
+          title={t("Tage", "Days")}
+          hint={t("Wie die Tage in der Seitenleiste stehen, wie sie heißen und wann sie angelegt werden.", "How the days show in the sidebar, what they are called and when they are created.")}
+        >
+          <SettingsGroup labelled title={t("Tage in der Seitenleiste", "Days in the sidebar")}>
+            <SettingsBlock>
+              <small className="muted">
+                {t(
+                  "Wie viele Tage unter dem Journal in der Seitenleiste stehen. Ein geöffneter Tag ist dort immer zu sehen.",
+                  "How many days appear below the journal in the sidebar. An open day always shows there.",
+                )}
+              </small>
+              <ChoiceCards
+                compact
+                name="journal-sidebar"
+                label={t("Tage in der Seitenleiste", "Days in the sidebar")}
+                value={sidebar}
+                disabled={busy}
+                onPick={(mode) => setSidebar(mode)}
+                options={SIDEBAR_MODES.map((mode) => ({ value: mode, title: sidebarChoices[mode][0], hint: sidebarChoices[mode][1] }))}
+              />
+            </SettingsBlock>
+          </SettingsGroup>
+          <SettingsGroup labelled title={t("Titel des Tages", "Day title")}>
+            <SettingsBlock>
+              <small className="muted">
+                {t(
+                  "Wie neue Tage automatisch heißen. Bereits angelegte Tage behalten ihren Titel, umbenannte Tage bleiben umbenannt.",
+                  "What new days are called automatically. Existing days keep their title, renamed days stay renamed.",
+                )}
+              </small>
+              <ChoiceCards
+                compact
+                name="journal-day-title"
+                label={t("Titel des Tages", "Day title")}
+                value={dayTitleFormat}
+                disabled={busy}
+                onPick={(format) => setDayTitleFormat(format)}
+                options={DAY_TITLE_FORMATS.map((format) => ({ value: format, title: dayTitleChoices[format][0], hint: dayTitleChoices[format][1] }))}
+              />
+            </SettingsBlock>
+            {dayTitleFormat === "custom" && (
+              <SettingsBlock>
+                <div className="js-field">
+                  <strong className="js-label" id="journal-day-pattern-label">
+                    {t("Muster", "Pattern")}
+                  </strong>
+                  <div className="journal-inline-form">
+                    <input
+                      type="text"
+                      value={dayPattern}
+                      maxLength={MAX_DAY_TITLE_PATTERN}
+                      placeholder="ddd DD.MM.YYYY"
+                      spellCheck={false}
+                      autoComplete="off"
+                      aria-labelledby="journal-day-pattern-label"
+                      aria-describedby="journal-day-pattern-hint"
+                      onChange={(e) => setDayPattern(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !busy && dayPattern.trim() !== dayTitleCustom) saveDayPattern();
+                      }}
+                    />
+                    <button type="button" className="button" disabled={busy || dayPattern.trim() === dayTitleCustom} onClick={saveDayPattern}>
+                      {t("Speichern", "Save")}
+                    </button>
+                  </div>
+                  <small className="muted" aria-live="polite">
+                    {dayPatternValid
+                      ? t(`Heute: „${dayPatternPreview}“`, `Today: “${dayPatternPreview}”`)
+                      : t(`Ohne Platzhalter heißen neue Tage lang: „${dayPatternPreview}“`, `Without a placeholder, new days get the long title: “${dayPatternPreview}”`)}
+                  </small>
+                  <small className="muted" id="journal-day-pattern-hint">
+                    {t(
+                      "Platzhalter: YYYY (2026), YY (26), MMMM (November), MMM (Nov.), MM (11), M (11), DD (05), D (5), dddd (Donnerstag), ddd (Do.). Anderer Text bleibt stehen, Text in [eckigen Klammern] genau so. Änderst du das Muster, zählen Tage mit dem alten Muster als umbenannt – sie werden nicht mehr als leer aufgeräumt.",
+                      "Placeholders: YYYY (2026), YY (26), MMMM (November), MMM (Nov), MM (11), M (11), DD (05), D (5), dddd (Thursday), ddd (Thu). Other text stays as it is, text in [square brackets] exactly so. If you change the pattern, days with the old pattern count as renamed – they are no longer tidied away as empty.",
+                    )}
+                  </small>
+                </div>
+              </SettingsBlock>
             )}
-          </fieldset>
+          </SettingsGroup>
           <JournalDaysPanel
             pageId={pageId}
             mode={options.create || "auto"}
@@ -838,70 +884,77 @@ export function JournalSettingsDialog({
             onChanged={onChanged}
             onError={onError}
           />
-        </section>
+        </SettingsSection>
       )}
 
       {tab === "lock" && (
-        <section className="js-panel" role="tabpanel" aria-label={t("Sperre", "Lock||setting")}>
-          <p className="js-status">
-            <LockKey size={18} weight={current.locked ? "fill" : "regular"} />
-            {current.locked ? t("Das Journal ist mit einer PIN geschützt.", "The journal is protected with a PIN.") : t("Das Journal ist nicht gesperrt.", "The journal is not locked.")}
-          </p>
-          <p className="js-intro">
-            {t("Mit PIN zeigt das Journal seine Tage erst nach Eingabe – für alle, die es öffnen dürfen. Nach 15 Minuten sperrt es sich wieder. Nach fünf falschen Versuchen folgt eine Pause, und du bekommst eine Benachrichtigung, wenn jemand anderes rät. Das schützt vor Blicken, ist aber keine Verschlüsselung.", "With a PIN the journal shows its days only after entering it – for everyone allowed to open it. After 15 minutes it locks again. Five wrong attempts cause a pause, and you get a notification when someone else keeps guessing. This protects against prying eyes but is not encryption.")}
-          </p>
-          <p className="js-intro">
-            {t("Eine PIN macht das Journal privat: Beim Sperren werden seine Freigabelinks, Veröffentlichungen und öffentlichen Formulare widerrufen, und neue lassen sich nicht anlegen.", "A PIN makes the journal private: locking it revokes its share links, publications and public forms, and no new ones can be created.")}
-          </p>
-          <div className="js-pin">
-            {current.locked && (
-              <input
-                type="password"
-                inputMode="numeric"
-                autoComplete="off"
-                placeholder={t("Bisherige PIN", "Current PIN")}
-                aria-label={t("Bisherige PIN", "Current PIN")}
-                value={oldPin}
-                onChange={(e) => setOldPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-              />
-            )}
-            <input
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              placeholder={current.locked ? t("Neue PIN", "New PIN") : t("PIN (6–8 Ziffern)", "PIN (6–8 digits)")}
-              aria-label={t("Neue PIN", "New PIN")}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            />
-            <input
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              placeholder={t("PIN wiederholen", "Repeat PIN")}
-              aria-label={t("PIN wiederholen", "Repeat PIN")}
-              value={pinAgain}
-              onChange={(e) => setPinAgain(e.target.value.replace(/\D/g, "").slice(0, 8))}
-            />
-          </div>
-          <div className="js-footer">
-            {current.locked && (
-              <button type="button" className="button" disabled={busy || oldPin.length < 4} onClick={() => void lock(null)}>
-                {t("Sperre entfernen", "Remove lock")}
+        <SettingsSection title={t("Sperre", "Lock||setting")} hint={t("Eine PIN schützt das Journal vor Blicken.", "A PIN protects the journal from prying eyes.")}>
+          <SettingsGroup title={t("PIN", "PIN")}>
+            <SettingsBlock>
+              <p className="js-status">
+                <LockKey size={18} weight={current.locked ? "fill" : "regular"} />
+                {current.locked ? t("Das Journal ist mit einer PIN geschützt.", "The journal is protected with a PIN.") : t("Das Journal ist nicht gesperrt.", "The journal is not locked.")}
+              </p>
+              <p className="js-intro">
+                {t(
+                  "Mit PIN zeigt das Journal seine Tage erst nach Eingabe – für alle, die es öffnen dürfen. Nach 15 Minuten sperrt es sich wieder. Nach fünf falschen Versuchen folgt eine Pause, und du bekommst eine Benachrichtigung, wenn jemand anderes rät. Das schützt vor Blicken, ist aber keine Verschlüsselung.",
+                  "With a PIN the journal shows its days only after entering it – for everyone allowed to open it. After 15 minutes it locks again. Five wrong attempts cause a pause, and you get a notification when someone else keeps guessing. This protects against prying eyes but is not encryption.",
+                )}
+              </p>
+              <p className="js-intro">
+                {t(
+                  "Eine PIN macht das Journal privat: Beim Sperren werden seine Freigabelinks, Veröffentlichungen und öffentlichen Formulare widerrufen, und neue lassen sich nicht anlegen.",
+                  "A PIN makes the journal private: locking it revokes its share links, publications and public forms, and no new ones can be created.",
+                )}
+              </p>
+            </SettingsBlock>
+            <SettingsBlock>
+              <div className="js-pin">
+                {current.locked && (
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder={t("Bisherige PIN", "Current PIN")}
+                    aria-label={t("Bisherige PIN", "Current PIN")}
+                    value={oldPin}
+                    onChange={(e) => setOldPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  />
+                )}
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  placeholder={current.locked ? t("Neue PIN", "New PIN") : t("PIN (6–8 Ziffern)", "PIN (6–8 digits)")}
+                  aria-label={t("Neue PIN", "New PIN")}
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                />
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  placeholder={t("PIN wiederholen", "Repeat PIN")}
+                  aria-label={t("PIN wiederholen", "Repeat PIN")}
+                  value={pinAgain}
+                  onChange={(e) => setPinAgain(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                />
+              </div>
+            </SettingsBlock>
+            <SettingsFooter>
+              {current.locked && (
+                <button type="button" className="button" disabled={busy || oldPin.length < 4} onClick={() => void lock(null)}>
+                  {t("Sperre entfernen", "Remove lock")}
+                </button>
+              )}
+              <button type="button" className="button primary" disabled={busy || pin.length < 6 || (current.locked && oldPin.length < 4)} onClick={() => void lock(pin)}>
+                {current.locked ? t("PIN ändern", "Change PIN") : t("Sperren", "Lock")}
               </button>
-            )}
-            <button
-              type="button"
-              className="button primary"
-              disabled={busy || pin.length < 6 || (current.locked && oldPin.length < 4)}
-              onClick={() => void lock(pin)}
-            >
-              {current.locked ? t("PIN ändern", "Change PIN") : t("Sperren", "Lock")}
-            </button>
-          </div>
-        </section>
+            </SettingsFooter>
+          </SettingsGroup>
+        </SettingsSection>
       )}
-    </Modal>
+    </SettingsDialog>
   );
 }
 

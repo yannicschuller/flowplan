@@ -38,6 +38,7 @@ test("choosing properties and style for calendar events", async ({ page }, info)
   await page.goto(`/#page=${db.id}`);
   await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).first().click();
   const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
+  await settings.getByRole("tab", { name: "Datum", exact: true }).click();
   await expect(settings.getByRole("heading", { name: "Termine in Kalender-Apps" })).toBeVisible();
   const title = settings.getByRole("group", { name: "Im Termin-Titel", exact: true });
   const description = settings.getByRole("group", { name: "In der Beschreibung", exact: true });

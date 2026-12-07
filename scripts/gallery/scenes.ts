@@ -432,7 +432,7 @@ const pages: Scene[] = [
     id: "chat-channel-settings",
     group: "Dialogs",
     title: "Chat – channel settings (permissions)",
-    covers: ["components/chat/channel-settings.tsx"],
+    covers: ["components/chat/channel-settings.tsx", "components/settings-dialog.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
@@ -2357,7 +2357,7 @@ const dialogScenes: Scene[] = [
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Content upkeep …" }).click();
       await waitDialog(page, "Content upkeep");
-      await page.getByRole("dialog").last().getByRole("button", { name: "No owner" }).click();
+      await page.getByRole("dialog").last().getByRole("tab", { name: "No owner" }).click();
     },
   },
   {
