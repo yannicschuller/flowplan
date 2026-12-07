@@ -1,0 +1,40 @@
+// How a call's media travels (#952): the call screen talks to a
+// CallTransport only. Without a media server it is the WebRTC mesh
+// (components/calls/mesh-transport.ts: every browser to every other); with
+// LiveKit configured (#954) a LiveKit transport takes its place – the call
+// screen, the session (components/calls/call-session.ts) and the server's
+// rights and state stay as they are.
+import type { CallMode } from "@/lib/calls/limits";
+
+// What the others send, per person: their audio, camera and screen.
+export type RemoteMedia = { userId: string; audio: MediaStream | null; camera: MediaStream | null; screen: MediaStream | null; state: PeerState };
+export type PeerState = "new" | "connecting" | "connected" | "failed" | "closed";
+// This browser's tracks (null: not sent).
+export type LocalTracks = { audio: MediaStreamTrack | null; camera: MediaStreamTrack | null; screen: MediaStreamTrack | null };
+// Someone in the call as the server says: whether they may send, and the
+// stream ids they announced for camera and screen.
+export type TransportPeer = { id: string; speaker: boolean; camStream?: string; screenStream?: string };
+// What the mesh sends through the server's relay (lib/calls/signal.ts).
+export type MeshSignal =
+  | { kind: "offer" | "answer"; to: string; sdp: string }
+  | { kind: "ice"; to: string; candidate: RTCIceCandidateInit | null }
+  | { kind: "bye"; to: string };
+
+export interface CallTransport {
+  readonly kind: "mesh" | "livekit";
+  // The ids this browser's camera and screen streams carry (announced in
+  // its media state, so the others tell them apart).
+  readonly streamIds: { camera: string; screen: string };
+  // Who is in the call (from the server's state), and whether this browser may send.
+  setPeers(peers: TransportPeer[], selfSpeaker: boolean): void;
+  // What this browser sends now.
+  setLocal(tracks: LocalTracks): Promise<void>;
+  // The call's size: video quality (lib/calls/limits.ts).
+  setMode(mode: CallMode): void;
+  // A relayed signal from another participant (the mesh's; others ignore it).
+  receive(from: string, signal: { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null }): void;
+  remote(): RemoteMedia[];
+  // Called whenever remote media or connection states change.
+  onChange(listener: () => void): () => void;
+  close(): void;
+}

@@ -1,0 +1,108 @@
+import { test, expect, type Page } from "@playwright/test";
+import { DatabaseSync } from "node:sqlite";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { join } from "node:path";
+
+// Calls without a media server (#952): two people open the same whiteboard,
+// one starts a call, the other sees "Anruf läuft" and joins; their browsers
+// connect peer to peer (Chromium's fake microphone and camera), the call's
+// chat reaches the other side, leaving shows. These launch options replace
+// the config's, so they keep its choice of browser.
+test.use({
+  launchOptions: {
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  },
+  permissions: ["microphone", "camera"],
+});
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function open(p: Page, pageId: string) {
+  await p.goto("about:blank");
+  await p.goto(`${origin}/#page=${pageId}`);
+  await expect(p.locator(".page-top-actions")).toBeVisible({ timeout: 30_000 });
+}
+
+test("two people join a call on a whiteboard, connect and write in its chat", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "The same call screen on phones (a bottom sheet).");
+  const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
+  if (!dataDir.startsWith("/tmp/")) throw new Error("The call spec writes a second account into the server's database: it needs a throwaway data directory under /tmp.");
+  const errors: string[] = [];
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { data, headers: { origin } });
+    expect(r.ok(), await r.text()).toBe(true);
+    return r.json();
+  };
+  // Calls are off until the workspace's owners switch them on.
+  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["calls"] });
+  const board = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Anruf ${randomUUID().slice(0, 8)}`, kind: "whiteboard" });
+
+  // A colleague with a session of her own.
+  const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, "Anruf Kollegin", `${uid}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
+  db.close();
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    permissions: ["microphone", "camera"],
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+  });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
+  const other = await context.newPage();
+  for (const p of [page, other]) p.on("pageerror", (e) => errors.push(e.message));
+
+  try {
+    await open(page, board.id);
+    await page.getByRole("button", { name: "Anruf starten" }).click();
+    const panel = page.locator(".side-panel-call");
+    await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+    await panel.getByRole("button", { name: "Mikrofon an" }).click();
+    await expect(panel.getByRole("button", { name: "Stummschalten" })).toBeVisible();
+
+    // Whoever opens the page sees the running call and joins it.
+    await open(other, board.id);
+    const join = other.getByRole("button", { name: "Anruf läuft – beitreten" });
+    await expect(join).toBeVisible({ timeout: 15_000 });
+    await join.click();
+    const otherPanel = other.locator(".side-panel-call");
+    await expect(otherPanel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
+    await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
+    await otherPanel.getByRole("button", { name: "Kamera an" }).click();
+
+    // Peer to peer: the connection comes up, the other's microphone plays.
+    await expect(otherPanel.locator(".call-badge.subtle")).toHaveCount(0, { timeout: 30_000 });
+    await expect(panel.locator(".call-badge.subtle")).toHaveCount(0, { timeout: 30_000 });
+    await expect
+      .poll(() => other.locator(".call-audio audio").evaluateAll((els) => els.map((el) => ((el as HTMLAudioElement).srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
+      .toEqual(["live"]);
+    // Her camera shows as video on the first side.
+    await expect(panel.locator(".call-tile.has-video video")).toHaveCount(1, { timeout: 30_000 });
+    await expect(panel.locator(".call-tile.has-video")).toContainText("Anruf Kollegin");
+
+    // The call's chat.
+    await otherPanel.getByRole("button", { name: "Chat im Anruf" }).click();
+    await otherPanel.getByRole("textbox", { name: "Nachricht an alle im Anruf" }).fill("Hallo aus dem Anruf");
+    await other.keyboard.press("Enter");
+    await panel.getByRole("button", { name: /Chat im Anruf/ }).click();
+    await expect(panel.locator(".call-chat-list")).toContainText("Hallo aus dem Anruf");
+
+    // The whiteboard and its facilitation tools stay beside the call.
+    await expect(page.getByRole("button", { name: "Moderation", exact: true })).toBeVisible();
+
+    // Leaving: the other side sees one person again.
+    await otherPanel.getByRole("button", { name: "Auflegen" }).click();
+    await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+    await panel.getByRole("button", { name: "Auflegen" }).click();
+    await expect(page.getByRole("button", { name: "Anruf starten" })).toBeVisible({ timeout: 15_000 });
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});

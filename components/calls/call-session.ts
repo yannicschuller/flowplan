@@ -1,0 +1,416 @@
+// One call of this tab (#952): the server's state and events
+// (/api/calls/*), the local media and the transport (the WebRTC mesh now,
+// LiveKit later – components/calls/transport.ts). The call screen reads the
+// snapshot and calls the actions; it never touches the transport itself.
+// Loaded with the first call (components/calls/call-store.ts).
+import { callMode, videoAllowed, type CallMode } from "@/lib/calls/limits";
+import type { CallContext, CallRight } from "@/lib/calls/rights";
+import type { CallMedia, CallView, Joined } from "@/lib/calls/store";
+import { api } from "../ui";
+import { canvasBlur, camera, fitCamera, listDevices, microphone, nativeBlur, readDeviceChoice, screen, writeDeviceChoice, type Blurred, type Device, type DeviceChoice } from "./media";
+import { meshTransport } from "./mesh-transport";
+import type { CallTransport, MeshSignal, RemoteMedia } from "./transport";
+
+export type ChatLine = { id: string; from: string; name: string; text: string; at: number; mine: boolean };
+export type ReactionShown = { id: string; from: string; name: string; emoji: string; at: number };
+export type PointerShown = { from: string; name: string; x: number; y: number; at: number; mark: boolean };
+export type SessionStatus = "joining" | "joined" | "ended" | "replaced" | "error";
+export type SessionView = {
+  status: SessionStatus;
+  error: string | null;
+  context: CallContext;
+  self: { id: string; name: string };
+  right: CallRight;
+  speaker: boolean;
+  call: CallView | null;
+  mode: CallMode;
+  mic: boolean;
+  cam: boolean;
+  screen: boolean;
+  blur: boolean;
+  hand: boolean;
+  preview: MediaStream | null;
+  screenPreview: MediaStream | null;
+  remote: RemoteMedia[];
+  chat: ChatLine[];
+  unread: number;
+  reactions: ReactionShown[];
+  pointers: PointerShown[];
+  devices: Device[];
+  choice: DeviceChoice;
+  turn: boolean;
+};
+// What a failed action leaves for the call screen to show.
+export type Notice = { text: string; at: number };
+
+const REACTION_MS = 4000;
+const POINTER_MS = 2500;
+const CHAT_KEEP = 200;
+const rid = () => Math.random().toString(36).slice(2, 10);
+
+export type CallSession = {
+  snapshot: () => SessionView;
+  subscribe: (listener: () => void) => () => void;
+  leave: () => Promise<void>;
+  toggleMic: () => Promise<void>;
+  toggleCam: () => Promise<void>;
+  toggleScreen: () => Promise<void>;
+  toggleBlur: () => Promise<void>;
+  toggleHand: () => Promise<void>;
+  react: (emoji: string) => Promise<void>;
+  say: (text: string) => Promise<void>;
+  point: (screenOf: string, x: number, y: number, mark: boolean) => void;
+  allow: (userId: string, allow: boolean) => Promise<void>;
+  ring: (userIds: string[]) => Promise<number>;
+  choose: (kind: keyof DeviceChoice, id: string) => Promise<void>;
+  readChat: () => void;
+  // The last error of an action (null when none).
+  notice: () => Notice | null;
+};
+
+export function startCallSession(context: CallContext, self: { id: string; name: string }, onEnd: () => void): CallSession {
+  const client = crypto.randomUUID();
+  const listeners = new Set<() => void>();
+  let view: SessionView = {
+    status: "joining",
+    error: null,
+    context,
+    self,
+    right: "listen",
+    speaker: false,
+    call: null,
+    mode: "full",
+    mic: false,
+    cam: false,
+    screen: false,
+    blur: false,
+    hand: false,
+    preview: null,
+    screenPreview: null,
+    remote: [],
+    chat: [],
+    unread: 0,
+    reactions: [],
+    pointers: [],
+    devices: [],
+    choice: readDeviceChoice(),
+    turn: false,
+  };
+  let notice: Notice | null = null;
+  let transport: CallTransport | null = null;
+  let source: EventSource | null = null;
+  let callId: string | null = null;
+  let tracks: { audio: MediaStreamTrack | null; camera: MediaStreamTrack | null; screen: MediaStreamTrack | null } = { audio: null, camera: null, screen: null };
+  let rawCamera: MediaStreamTrack | null = null;
+  let blurred: Blurred | null = null;
+  let ended = false;
+  const timers = new Set<number>();
+
+  const set = (change: Partial<SessionView>) => {
+    view = { ...view, ...change };
+    for (const listener of [...listeners]) listener();
+  };
+  const fail = (error: unknown) => {
+    notice = { text: (error as Error)?.message || String(error), at: Date.now() };
+    for (const listener of [...listeners]) listener();
+  };
+  // Pointers on a shared screen: a person's latest point, and the dots of
+  // their marks (a stroke) – all fading after POINTER_MS.
+  const addPointer = (p: PointerShown) => {
+    const now = Date.now();
+    set({ pointers: [...view.pointers.filter((q) => q.at > now - POINTER_MS && (p.mark || q.mark || q.from !== p.from)), p].slice(-200) });
+    later(() => set({ pointers: view.pointers.filter((q) => q.at > Date.now() - POINTER_MS) }), POINTER_MS + 50);
+  };
+  const later = (fn: () => void, ms: number) => {
+    const timer = window.setTimeout(() => {
+      timers.delete(timer);
+      fn();
+    }, ms);
+    timers.add(timer);
+  };
+
+  // Outgoing messages one after another: an offer before its candidates.
+  let queue: Promise<unknown> = Promise.resolve();
+  const post = <T>(path: string, body: Record<string, unknown>) => {
+    const next = queue.then(() => api<T>(`/api/calls/${path}`, { call: callId, client, ...body }));
+    queue = next.catch(() => {});
+    return next;
+  };
+  const send = (signal: MeshSignal) => {
+    if (ended || !callId) return;
+    void post("signal", signal as unknown as Record<string, unknown>).catch((e) => {
+      // A peer that left meanwhile is no error worth showing.
+      if (!/nicht mehr im Anruf|no longer in the call/i.test((e as Error).message)) console.warn("Call signal", e);
+    });
+  };
+
+  const media = (): CallMedia => ({
+    mic: !!tracks.audio,
+    cam: !!tracks.camera,
+    screen: !!tracks.screen,
+    blur: view.blur,
+    ...(transport ? { camStream: transport.streamIds.camera, screenStream: transport.streamIds.screen } : {}),
+  });
+  const publishMedia = async () => {
+    set({ mic: !!tracks.audio, cam: !!tracks.camera, screen: !!tracks.screen, preview: tracks.camera ? new MediaStream([tracks.camera]) : null, screenPreview: tracks.screen ? new MediaStream([tracks.screen]) : null });
+    await transport?.setLocal(tracks);
+    if (callId && !ended) await post("media", { media: media() });
+  };
+  const stopCamera = () => {
+    blurred?.stop();
+    blurred = null;
+    rawCamera?.stop();
+    rawCamera = null;
+    tracks.camera = null;
+  };
+  const stopAll = () => {
+    tracks.audio?.stop();
+    tracks.screen?.stop();
+    stopCamera();
+    tracks = { audio: null, camera: null, screen: null };
+  };
+  // The camera track sent: the raw one, or blurred.
+  const cameraTrack = async (raw: MediaStreamTrack) => {
+    blurred?.stop();
+    blurred = null;
+    if (!view.blur) {
+      await nativeBlur(raw, false);
+      return raw;
+    }
+    if (await nativeBlur(raw, true)) return raw;
+    blurred = canvasBlur(raw);
+    return blurred?.track ?? raw;
+  };
+
+  function finish(status: SessionStatus, error: string | null = null) {
+    if (ended) return;
+    ended = true;
+    source?.close();
+    source = null;
+    transport?.close();
+    stopAll();
+    for (const timer of timers) window.clearTimeout(timer);
+    window.removeEventListener("pagehide", onPageHide);
+    set({ status, error, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false });
+    onEnd();
+  }
+  function onPageHide() {
+    if (!callId || ended) return;
+    try {
+      navigator.sendBeacon(`/api/calls/leave`, new Blob([JSON.stringify({ call: callId, client })], { type: "application/json" }));
+    } catch {}
+  }
+
+  async function applyState(call: CallView) {
+    const me = call.people.find((p) => p.id === self.id);
+    const speaker = !!me?.speaker;
+    const mode = callMode(call.people.length);
+    const lost = view.speaker && !speaker;
+    set({ call, speaker, mode, hand: !!me?.hand });
+    transport?.setPeers(
+      call.people.map((p) => ({ id: p.id, speaker: p.speaker, camStream: p.media.camStream, screenStream: p.media.screenStream })),
+      speaker,
+    );
+    if (mode !== view.mode || !transport) transport?.setMode(mode);
+    // No longer allowed to speak, or the call grew to audio only.
+    if (lost) {
+      stopAll();
+      await publishMedia().catch(() => {});
+    } else if (!videoAllowed(mode) && (tracks.camera || tracks.screen)) {
+      stopCamera();
+      tracks.screen?.stop();
+      tracks.screen = null;
+      await publishMedia().catch(() => {});
+    } else if (tracks.camera && rawCamera) await fitCamera(rawCamera, mode);
+  }
+
+  function onEvent(data: Record<string, unknown>) {
+    switch (data.type) {
+      case "state":
+        void applyState(data.call as CallView);
+        return;
+      case "signal": {
+        const from = String(data.from);
+        const kind = String(data.kind);
+        if (kind === "offer" || kind === "answer" || kind === "ice" || kind === "bye") {
+          transport?.receive(from, data as { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null });
+          return;
+        }
+        const name = String(data.name || "");
+        if (kind === "chat") {
+          const line: ChatLine = { id: rid(), from, name, text: String(data.text || ""), at: Number(data.at) || Date.now(), mine: false };
+          set({ chat: [...view.chat, line].slice(-CHAT_KEEP), unread: view.unread + 1 });
+        } else if (kind === "reaction") {
+          const shown: ReactionShown = { id: rid(), from, name, emoji: String(data.emoji), at: Date.now() };
+          set({ reactions: [...view.reactions, shown].slice(-20) });
+          later(() => set({ reactions: view.reactions.filter((r) => r.id !== shown.id) }), REACTION_MS);
+        } else if (kind === "pointer") {
+          addPointer({ from, name, x: Number(data.x), y: Number(data.y), at: Date.now(), mark: !!data.mark });
+        }
+        return;
+      }
+      case "replaced":
+        finish("replaced");
+        return;
+      case "ended":
+      case "revoked":
+        finish("ended");
+        return;
+    }
+  }
+
+  async function join() {
+    try {
+      const joined = await api<Joined>("/api/calls/join", { kind: context.kind, id: context.id, client });
+      if (ended) return;
+      callId = joined.call.id;
+      transport = meshTransport({ selfId: self.id, iceServers: joined.ice.iceServers as RTCIceServer[], send });
+      transport.onChange(() => set({ remote: transport?.remote() ?? [] }));
+      set({ status: "joined", right: joined.right, speaker: joined.me.speaker, turn: joined.ice.turn });
+      await applyState(joined.call);
+      const s = new EventSource(`/api/calls/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}`);
+      source = s;
+      s.onmessage = (e) => {
+        try {
+          onEvent(JSON.parse(e.data));
+        } catch {}
+      };
+      // Closed for good (not in the call any more): the call is over here.
+      s.onerror = () => {
+        if (s.readyState === EventSource.CLOSED && !ended) finish("ended");
+      };
+      window.addEventListener("pagehide", onPageHide);
+      void listDevices().then((devices) => set({ devices }));
+    } catch (e) {
+      finish("error", (e as Error).message);
+    }
+  }
+  void join();
+
+  const guarded = (fn: () => Promise<void>) => async () => {
+    if (ended) return;
+    try {
+      await fn();
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  return {
+    snapshot: () => view,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    async leave() {
+      const id = callId;
+      finish("ended");
+      if (id) await api("/api/calls/leave", { call: id, client }).catch(() => {});
+    },
+    toggleMic: guarded(async () => {
+      if (tracks.audio) {
+        tracks.audio.stop();
+        tracks.audio = null;
+      } else tracks.audio = await microphone(view.choice.audioinput);
+      await publishMedia();
+      void listDevices().then((devices) => set({ devices }));
+    }),
+    toggleCam: guarded(async () => {
+      if (tracks.camera) stopCamera();
+      else {
+        rawCamera = await camera(view.mode, view.choice.videoinput);
+        tracks.camera = await cameraTrack(rawCamera);
+      }
+      await publishMedia();
+      void listDevices().then((devices) => set({ devices }));
+    }),
+    toggleScreen: guarded(async () => {
+      if (tracks.screen) {
+        tracks.screen.stop();
+        tracks.screen = null;
+      } else {
+        const track = await screen(view.mode);
+        // Ended from the browser's own bar.
+        track.addEventListener("ended", () => {
+          if (tracks.screen !== track) return;
+          tracks.screen = null;
+          void publishMedia().catch(fail);
+        });
+        tracks.screen = track;
+      }
+      await publishMedia();
+    }),
+    toggleBlur: guarded(async () => {
+      set({ blur: !view.blur });
+      if (rawCamera) {
+        const next = await cameraTrack(rawCamera);
+        if (tracks.camera !== next) {
+          tracks.camera = next;
+        }
+      }
+      await publishMedia();
+    }),
+    toggleHand: guarded(async () => {
+      await post("hand", { up: !view.hand });
+    }),
+    async react(emoji) {
+      if (ended) return;
+      const shown: ReactionShown = { id: rid(), from: self.id, name: self.name, emoji, at: Date.now() };
+      set({ reactions: [...view.reactions, shown].slice(-20) });
+      later(() => set({ reactions: view.reactions.filter((r) => r.id !== shown.id) }), REACTION_MS);
+      await post("signal", { kind: "reaction", emoji }).catch(fail);
+    },
+    async say(text) {
+      const line = text.trim();
+      if (ended || !line) return;
+      await post("signal", { kind: "chat", text: line });
+      set({ chat: [...view.chat, { id: rid(), from: self.id, name: self.name, text: line, at: Date.now(), mine: true }].slice(-CHAT_KEEP) });
+    },
+    // Marks on a shared screen: at most every 80 ms (the relay's budget).
+    point: (() => {
+      let last = 0;
+      return (screenOf: string, x: number, y: number, mark: boolean) => {
+        const now = Date.now();
+        if (ended || now - last < (mark ? 50 : 80)) return;
+        last = now;
+        addPointer({ from: self.id, name: self.name, x, y, at: now, mark });
+        void post("signal", { kind: "pointer", screen: screenOf, x, y, mark }).catch(() => {});
+      };
+    })(),
+    async allow(userId, allow) {
+      await post("speak", { user: userId, allow }).catch(fail);
+    },
+    async ring(userIds) {
+      try {
+        return (await post<{ rung: number }>("ring", { users: userIds })).rung;
+      } catch (e) {
+        fail(e);
+        return 0;
+      }
+    },
+    choose: async (kind, id) => {
+      const choice = { ...view.choice, [kind]: id || undefined };
+      writeDeviceChoice(choice);
+      set({ choice });
+      try {
+        // A running microphone or camera switches at once.
+        if (kind === "audioinput" && tracks.audio) {
+          const next = await microphone(choice.audioinput);
+          tracks.audio.stop();
+          tracks.audio = next;
+          await publishMedia();
+        } else if (kind === "videoinput" && rawCamera) {
+          const raw = await camera(view.mode, choice.videoinput);
+          stopCamera();
+          rawCamera = raw;
+          tracks.camera = await cameraTrack(raw);
+          await publishMedia();
+        }
+      } catch (e) {
+        fail(e);
+      }
+    },
+    readChat: () => set({ unread: 0 }),
+    notice: () => notice,
+  };
+}

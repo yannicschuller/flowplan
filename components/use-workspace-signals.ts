@@ -23,6 +23,7 @@ export type Wanted = { boot: boolean; page: boolean };
 // What a message asks this tab to fetch (null: nothing). Exported for tests.
 export function wantedFor(event: LiveEvent, openPageId: string | null): Wanted | null {
   if (event.type === "ready") return { boot: true, page: true };
+  if (event.type === "ring") return null;
   // "profile" (#945): the person's own settings changed in another tab or
   // app – the bootstrap carries them.
   const boot = event.parts.includes("tree") || event.parts.includes("notifications") || event.parts.includes("profile");
@@ -108,6 +109,13 @@ export function useWorkspaceSignals(
           first = false;
           return;
         }
+        // Calls (#952): the page's "Anruf läuft" asks again; a ring shows.
+        if (event.type === "ring") {
+          window.dispatchEvent(new CustomEvent("flowplan:call-ring", { detail: event }));
+          return;
+        }
+        if (event.type === "ready" || event.parts.includes("calls"))
+          window.dispatchEvent(new CustomEvent("flowplan:calls-changed", { detail: event.type === "changed" ? (event.calls ?? []) : null }));
         if (event.type === "ready" || event.parts.includes("notifications")) notified?.current?.();
         // Pages or the tree changed (or a reconnect may have missed it): the
         // query blocks of the open page refresh (#808, components/query-block-view.tsx).

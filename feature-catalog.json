@@ -1038,20 +1038,20 @@
       "label": {
         "de": "Anrufe",
         "en": "Calls",
-        "fr": "Calls",
-        "pl": "Calls",
-        "pt": "Calls",
-        "zh": "Calls",
-        "ru": "Calls"
+        "fr": "Appels",
+        "pl": "Połączenia",
+        "pt": "Chamadas",
+        "zh": "通话",
+        "ru": "Звонки"
       },
       "description": {
         "de": "Mit Audio, Video und Bildschirm direkt auf Seiten und Whiteboards sprechen – Peer-to-Peer, ohne Medienserver.",
         "en": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
-        "fr": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
-        "pl": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
-        "pt": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
-        "zh": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server.",
-        "ru": "Talk with audio, video and screen sharing right on pages and whiteboards – peer to peer, without a media server."
+        "fr": "Parler avec audio, vidéo et partage d’écran directement sur les pages et tableaux blancs – en pair à pair, sans serveur média.",
+        "pl": "Rozmawiaj z dźwiękiem, wideo i udostępnianiem ekranu bezpośrednio na stronach i tablicach – peer to peer, bez serwera multimediów.",
+        "pt": "Converse com áudio, vídeo e compartilhamento de tela direto nas páginas e quadros brancos – ponto a ponto, sem servidor de mídia.",
+        "zh": "直接在页面和白板上进行音频、视频和屏幕共享通话 – 点对点，无需媒体服务器。",
+        "ru": "Разговаривайте со звуком, видео и показом экрана прямо на страницах и досках – напрямую, без медиасервера."
       },
       "media": {
         "still": "/features/en/calls.webp",

@@ -1,0 +1,445 @@
+/* The call screen (#952, components/calls/call-panel.tsx): docked in the
+   shell's right column as a side panel of kind "call" (app/side-panel.css),
+   or as a small bar at the bottom. Loaded with the first call. Pointer
+   positions on a shared screen come from script (--call-pointer-x/-y). */
+.side-panel-call .side-panel-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+.call-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px 16px;
+}
+.call-audio {
+  display: none;
+}
+.call-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--muted);
+}
+.call-status p {
+  margin: 0;
+}
+.call-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.call-hint.subtle {
+  font-size: var(--text-xs);
+}
+.call-hint.warn {
+  color: var(--warn);
+}
+.call-notice {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-sm);
+}
+
+/* A shared screen with the pointers on it. */
+.call-stage {
+  margin: 0;
+}
+.call-stage figcaption {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.call-screen {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #000;
+  touch-action: none;
+}
+.call-screen.can-mark {
+  cursor: crosshair;
+}
+.call-screen-video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.call-pointer {
+  --call-pointer-color: var(--avatar-tint-0);
+  position: absolute;
+  left: var(--call-pointer-x, 50%);
+  top: var(--call-pointer-y, 50%);
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--call-pointer-color);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 35%);
+  pointer-events: none;
+}
+.call-pointer.mark {
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 0;
+  background: var(--call-pointer-color);
+  box-shadow: none;
+  opacity: 0.85;
+}
+.call-pointer[data-avatar-tint="1"] {
+  --call-pointer-color: var(--avatar-tint-1);
+}
+.call-pointer[data-avatar-tint="2"] {
+  --call-pointer-color: var(--avatar-tint-2);
+}
+.call-pointer[data-avatar-tint="3"] {
+  --call-pointer-color: var(--avatar-tint-3);
+}
+.call-pointer-name {
+  position: absolute;
+  top: 14px;
+  left: 10px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--call-pointer-color);
+  color: var(--avatar-text);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .call-pointer.mark {
+    animation: call-fade 2.5s linear forwards;
+  }
+}
+@keyframes call-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The people of the call. */
+.call-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.call-tiles.many {
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+}
+.call-tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.call-tile .avatar {
+  transform: scale(1.6);
+}
+.call-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+.call-video.mirrored {
+  transform: scaleX(-1);
+}
+.call-tile-name {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.call-tile.has-video .call-tile-name {
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+.call-badge {
+  display: inline-flex;
+  align-items: center;
+}
+.call-badge.hand {
+  color: var(--warn);
+}
+.call-badge.subtle {
+  color: var(--muted);
+}
+
+/* Raised hands and who was let speak. */
+.call-hands {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  list-style: none;
+}
+.call-hands li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.call-hands-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The controls. */
+.call-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.call-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.call-control.small {
+  width: 32px;
+  height: 32px;
+}
+.call-control:hover:not(:disabled) {
+  background: var(--hover);
+}
+.call-control:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 2px;
+}
+.call-control:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.call-control.on {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.call-control.leave {
+  border-color: var(--danger-solid);
+  background: var(--danger-solid);
+  color: var(--on-danger);
+}
+.call-control.leave:hover:not(:disabled) {
+  background: var(--danger-solid-hover);
+}
+.call-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--blue);
+  color: var(--on-accent);
+  font-size: var(--text-2xs);
+  line-height: 16px;
+}
+.call-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.call-reaction {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 18px;
+  cursor: pointer;
+}
+.call-reaction:hover {
+  background: var(--hover);
+}
+.call-floating {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+.call-floating-item {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  font-size: var(--text-xs);
+}
+.call-floating-emoji {
+  font-size: 18px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .call-floating-item {
+    animation: call-rise 4s ease-out forwards;
+  }
+}
+@keyframes call-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  15% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+
+/* Devices. */
+.call-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.call-device {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+.call-device select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+/* The call's chat. */
+.call-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.call-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.call-chat-list li {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+}
+.call-chat-name {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.call-chat-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.call-chat-list li.mine .call-chat-name {
+  color: var(--blue);
+}
+.call-chat-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.call-chat-form textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 120px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+/* The small bar. */
+.call-bar {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--safe-bottom, 0px));
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 10px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+.call-bar-label {
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+@media (max-width: 767px) {
+  .call-bar {
+    right: 8px;
+    left: 8px;
+    bottom: calc(72px + var(--safe-bottom, 0px));
+    border-radius: var(--radius);
+  }
+  .call-bar-label {
+    flex: 1;
+  }
+}

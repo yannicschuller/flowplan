@@ -534,7 +534,7 @@ async function trafficPerHour(n: number, streamLive: boolean) {
     const stop = followWorkspace("u", "w1", {
       message: (e) => {
         if (e.type === "ready") hear?.({ type: "ready" });
-        else if (e.parts.includes("maintenance")) hear?.({ type: "changed" });
+        else if (e.type === "changed" && e.parts.includes("maintenance")) hear?.({ type: "changed" });
       },
       state: (l) => {
         live = l;
@@ -570,4 +570,22 @@ test("background traffic per hour, before and after (#515)", async () => {
     assert.ok(down.maintenance <= 6 * n + n, "every 10 minutes without the stream");
   }
   console.log(rows.join("\n"));
+});
+
+test("calls (#952): the changed calls pass on, a ring arrives on its own and fetches nothing", async () => {
+  const w = world();
+  const a = recorder();
+  const stop = followWorkspace("u", "w-calls", a.handlers, w.env(false));
+  send(w.sources[0], { type: "ready" });
+  send(w.sources[0], { type: "changed", parts: ["calls", "nonsense"], calls: ["page:p1", 3] });
+  send(w.sources[0], { type: "ring", call: "c1", context: "page:p1", by: "Mara", at: 5 });
+  // Incomplete rings are dropped.
+  send(w.sources[0], { type: "ring", call: "c1" });
+  assert.deepEqual(a.events.slice(1), [
+    { type: "changed", parts: ["calls"], calls: ["page:p1"] },
+    { type: "ring", call: "c1", context: "page:p1", by: "Mara", at: 5 },
+  ]);
+  assert.equal(wantedFor(a.events[2], "p1"), null);
+  assert.equal(wantedFor(a.events[1], "p1"), null, "a call changing does not refetch the page");
+  stop();
 });

@@ -112,6 +112,7 @@ docker compose up -d
 ```
 
 - **Lokale KI (optional):** `docker compose --profile ai up -d` startet Ollama neben Flowplan; `OLLAMA_URL=http://ollama:11434` setzen und unter **Einstellungen → Instanz → KI** ein Modell wählen ([KI](https://docs.flowplan.org/de/ai)).
+- **TURN für Anrufe (optional):** `docker compose --profile calls up -d` startet coturn; `TURN_SECRET` und `TURN_URLS` setzen, damit Anrufe auch hinter strengen Firewalls verbinden ([Anrufe](https://docs.flowplan.org/de/calls)).
 - **Kubernetes:** das Helm-Chart in [`deploy/helm/flowplan`](deploy/helm/flowplan/README.md) (ein Pod mit Volume, wie SQLite es braucht; mehrere Pods im [Cluster-Modus](https://docs.flowplan.org/de/cluster#kubernetes-helm)).
 - **Single Sign-on:** beim OIDC-Anbieter einen vertraulichen Web-Client mit der Weiterleitungsadresse `https://<deine-domain>/api/auth/callback` anlegen ([Anmeldung](https://docs.flowplan.org/de/sign-in)).
 

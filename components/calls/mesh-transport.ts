@@ -1,0 +1,252 @@
+// The WebRTC mesh (#952): every browser in a call has one RTCPeerConnection
+// to every other and sends them its microphone, camera and screen directly
+// (DTLS-SRTP – the server never sees the media). The server only relays the
+// signalling (lib/calls/signal.ts) and checks every message.
+//
+// Negotiation follows the "perfect negotiation" pattern: both sides may
+// offer at any time; on a collision the polite side (the larger user id)
+// gives way. Each sender has three fixed slots of its own – audio, camera,
+// screen – as send-only transceivers made with addTransceiver (so they
+// never get mixed up with the other side's), whose tracks are swapped with
+// replaceTrack (no renegotiation for muting or switching the camera). A
+// listener (lib/calls/rights.ts) has no slots at all: its descriptions only
+// receive, which the server checks. Let speak, it adds them; taken back,
+// they go inactive.
+import { CAMERA_QUALITY, SCREEN_QUALITY, type CallMode } from "@/lib/calls/limits";
+import type { CallTransport, LocalTracks, MeshSignal, PeerState, RemoteMedia, TransportPeer } from "./transport";
+
+type Slot = "audio" | "camera" | "screen";
+const SLOTS: readonly Slot[] = ["audio", "camera", "screen"];
+type Peer = {
+  id: string;
+  pc: RTCPeerConnection;
+  polite: boolean;
+  makingOffer: boolean;
+  ignoreOffer: boolean;
+  pendingIce: RTCIceCandidateInit[];
+  slots: Partial<Record<Slot, RTCRtpTransceiver>>;
+  audio: MediaStream | null;
+  videos: Map<string, MediaStream>;
+  announced: { camStream?: string; screenStream?: string };
+  state: PeerState;
+  queue: Promise<void>;
+};
+
+export type MeshOptions = {
+  selfId: string;
+  iceServers: RTCIceServer[];
+  send: (signal: MeshSignal) => void;
+  // Tests and other environments: how a connection is made.
+  connection?: (config: RTCConfiguration) => RTCPeerConnection;
+  stream?: () => MediaStream;
+};
+
+export function meshTransport(options: MeshOptions): CallTransport {
+  const connection = options.connection ?? ((config: RTCConfiguration) => new RTCPeerConnection(config));
+  const newStream = options.stream ?? (() => new MediaStream());
+  const peers = new Map<string, Peer>();
+  const listeners = new Set<() => void>();
+  const camStream = newStream(),
+    screenStream = newStream();
+  let local: LocalTracks = { audio: null, camera: null, screen: null };
+  let speaker = false;
+  let mode: CallMode = "full";
+  let closed = false;
+  const changed = () => {
+    for (const listener of [...listeners]) listener();
+  };
+
+  function addSlots(peer: Peer) {
+    for (const slot of SLOTS) {
+      const existing = peer.slots[slot];
+      if (existing) {
+        if (existing.direction !== "sendonly") existing.direction = "sendonly";
+        void existing.sender.replaceTrack(local[slot]).catch(() => {});
+        continue;
+      }
+      const transceiver = peer.pc.addTransceiver(slot === "audio" ? "audio" : "video", {
+        direction: "sendonly",
+        streams: [slot === "screen" ? screenStream : camStream],
+      });
+      peer.slots[slot] = transceiver;
+      void transceiver.sender.replaceTrack(local[slot]).catch(() => {});
+    }
+    applyQuality(peer);
+  }
+  function dropSlots(peer: Peer) {
+    for (const slot of SLOTS) {
+      const t = peer.slots[slot];
+      if (!t) continue;
+      void t.sender.replaceTrack(null).catch(() => {});
+      if (t.direction !== "inactive") t.direction = "inactive";
+    }
+  }
+  function applyQuality(peer: Peer) {
+    for (const [slot, table] of [
+      ["camera", CAMERA_QUALITY],
+      ["screen", SCREEN_QUALITY],
+    ] as const) {
+      const sender = peer.slots[slot]?.sender;
+      const q = table[mode];
+      if (!sender || !q || typeof sender.getParameters !== "function") continue;
+      const params = sender.getParameters();
+      if (!params.encodings?.length) continue;
+      params.encodings[0].maxBitrate = q.maxBitrate;
+      params.encodings[0].maxFramerate = q.frameRate;
+      void sender.setParameters(params).catch(() => {});
+    }
+  }
+
+  function create(id: string): Peer {
+    const pc = connection({ iceServers: options.iceServers, bundlePolicy: "max-bundle" });
+    const peer: Peer = {
+      id,
+      pc,
+      polite: options.selfId > id,
+      makingOffer: false,
+      ignoreOffer: false,
+      pendingIce: [],
+      slots: {},
+      audio: null,
+      videos: new Map(),
+      announced: {},
+      state: "new",
+      queue: Promise.resolve(),
+    };
+    peers.set(id, peer);
+    pc.onnegotiationneeded = async () => {
+      if (closed) return;
+      try {
+        peer.makingOffer = true;
+        await pc.setLocalDescription();
+        const description = pc.localDescription;
+        if (description) options.send({ kind: description.type === "answer" ? "answer" : "offer", to: id, sdp: description.sdp });
+      } catch {
+        // A newer negotiation took over; it sends its own.
+      } finally {
+        peer.makingOffer = false;
+      }
+    };
+    pc.onicecandidate = ({ candidate }) => {
+      if (!closed) options.send({ kind: "ice", to: id, candidate: candidate ? candidate.toJSON() : null });
+    };
+    pc.ontrack = ({ track, streams }) => {
+      const stream = streams[0] ?? newStream();
+      if (!streams[0]) stream.addTrack(track);
+      if (track.kind === "audio") peer.audio = stream;
+      else peer.videos.set(stream.id, stream);
+      changed();
+    };
+    pc.onconnectionstatechange = () => {
+      const state = pc.connectionState;
+      peer.state = state === "connected" ? "connected" : state === "failed" ? "failed" : state === "closed" ? "closed" : "connecting";
+      // A changed network: try other paths (a new offer follows).
+      if (state === "failed") pc.restartIce?.();
+      changed();
+    };
+    if (speaker) addSlots(peer);
+    return peer;
+  }
+  function drop(id: string) {
+    const peer = peers.get(id);
+    if (!peer) return;
+    peers.delete(id);
+    try {
+      peer.pc.close();
+    } catch {}
+    changed();
+  }
+
+  async function handle(peer: Peer, signal: { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null }) {
+    const { pc } = peer;
+    if ((signal.kind === "offer" || signal.kind === "answer") && signal.sdp) {
+      const collision = signal.kind === "offer" && (peer.makingOffer || pc.signalingState !== "stable");
+      peer.ignoreOffer = !peer.polite && collision;
+      if (peer.ignoreOffer) return;
+      await pc.setRemoteDescription({ type: signal.kind, sdp: signal.sdp });
+      for (const candidate of peer.pendingIce.splice(0)) await pc.addIceCandidate(candidate).catch(() => {});
+      if (signal.kind === "offer") {
+        await pc.setLocalDescription();
+        const description = pc.localDescription;
+        if (description) options.send({ kind: "answer", to: peer.id, sdp: description.sdp });
+      }
+      return;
+    }
+    if (signal.kind === "ice") {
+      if (!signal.candidate) return;
+      if (!pc.remoteDescription) {
+        peer.pendingIce.push(signal.candidate);
+        return;
+      }
+      try {
+        await pc.addIceCandidate(signal.candidate);
+      } catch (error) {
+        if (!peer.ignoreOffer) console.warn("Call: a candidate was not accepted", error);
+      }
+      return;
+    }
+    if (signal.kind === "bye") drop(peer.id);
+  }
+
+  return {
+    kind: "mesh",
+    streamIds: { camera: camStream.id, screen: screenStream.id },
+    setPeers(list: TransportPeer[], selfSpeaker: boolean) {
+      if (closed) return;
+      const wanted = new Map(list.filter((p) => p.id !== options.selfId).map((p) => [p.id, p]));
+      for (const id of [...peers.keys()]) if (!wanted.has(id)) drop(id);
+      const speakerChanged = selfSpeaker !== speaker;
+      speaker = selfSpeaker;
+      for (const [id, info] of wanted) {
+        const peer = peers.get(id) ?? create(id);
+        peer.announced = { camStream: info.camStream, screenStream: info.screenStream };
+        if (speakerChanged) {
+          if (speaker) addSlots(peer);
+          else dropSlots(peer);
+        }
+      }
+      changed();
+    },
+    async setLocal(tracks: LocalTracks) {
+      local = tracks;
+      if (!speaker) return;
+      const swaps: Promise<void>[] = [];
+      for (const peer of peers.values())
+        for (const slot of SLOTS) {
+          const sender = peer.slots[slot]?.sender;
+          if (sender && sender.track !== tracks[slot]) swaps.push(sender.replaceTrack(tracks[slot]).catch(() => {}));
+        }
+      await Promise.all(swaps);
+    },
+    setMode(next: CallMode) {
+      mode = next;
+      for (const peer of peers.values()) applyQuality(peer);
+    },
+    receive(from, signal) {
+      if (closed || from === options.selfId) return;
+      const peer = peers.get(from) ?? create(from);
+      peer.queue = peer.queue.then(() => handle(peer, signal)).catch((error) => console.warn("Call: signalling failed", error));
+    },
+    remote(): RemoteMedia[] {
+      return [...peers.values()].map((peer) => {
+        const videos = [...peer.videos.values()];
+        const screen = (peer.announced.screenStream && peer.videos.get(peer.announced.screenStream)) || null;
+        const camera =
+          (peer.announced.camStream && peer.videos.get(peer.announced.camStream)) || videos.find((v) => v !== screen && v.id !== peer.announced.screenStream) || null;
+        return { userId: peer.id, audio: peer.audio, camera, screen, state: peer.state };
+      });
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    close() {
+      closed = true;
+      for (const id of [...peers.keys()]) {
+        options.send({ kind: "bye", to: id });
+        drop(id);
+      }
+      listeners.clear();
+    },
+  };
+}

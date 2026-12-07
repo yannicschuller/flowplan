@@ -392,6 +392,10 @@ import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
+// Calls (#952): the header's button and the call screen's place; the call
+// itself loads with the first call (components/calls/call-host.tsx).
+import { CallButton } from "./calls/call-button";
+import { CallHost } from "./calls/call-host";
 // Shown while the parts load (they use the reader's language).
 function Loading({ what }: { what: "document" | "whiteboard" }) {
   const t = useT();
@@ -6158,6 +6162,7 @@ export default function WorkspaceApp({
                   the icon before it is the one indicator (#332). */}
               <SaveStatusBadge store={saveStatus} online={online} />
               <PresenceAvatars users={data.present.filter((u) => u.id !== boot.user.id).slice(0, 3)} />
+              {!recordFull && !signedOut && <CallButton pageId={data.page.id} self={{ id: boot.user.id, name: boot.user.name }} />}
               {/* A record as a page (#231) has its own actions above it;
                   these belong to the database. */}
               {!recordFull && (<>
@@ -7386,6 +7391,7 @@ export default function WorkspaceApp({
       </main>
       {/* The docked side panel's place (components/side-panel.tsx). */}
       <div id="side-dock-root" className="side-dock-root" />
+      {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} />}
       <AppPromo paused={onboarding} />
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once

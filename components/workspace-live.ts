@@ -20,10 +20,12 @@
 // - the activity ping (components/activity-ping.tsx, joinActivity): the tab
 //   holding the stream sends it for the browser, the others tell it over the
 //   channel when they were last used.
-export type LivePart = "tree" | "notifications" | "profile" | "pages" | "maintenance";
-export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[] };
+export type LivePart = "tree" | "notifications" | "profile" | "pages" | "maintenance" | "calls";
+// "ring" (#952): someone asks this person to join a call.
+export type LiveRing = { type: "ring"; call: string; context: string; by: string; at: number };
+export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; calls?: string[] } | LiveRing;
 export type LiveHandlers = { message: (event: LiveEvent) => void; state: (live: boolean) => void };
-const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "maintenance"] satisfies LivePart[];
+const PARTS: readonly string[] = ["tree", "notifications", "profile", "pages", "maintenance", "calls"] satisfies LivePart[];
 
 // One tab's last use, as the leading tab hears it (`tab`: a random id per tab).
 export type UseReport = { tab: string; at: number; visible: boolean };
@@ -97,7 +99,7 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
     const s = env.source(`/api/live?workspace=${encodeURIComponent(workspaceId)}`);
     source = s;
     s.onmessage = (e) => {
-      let event: { type?: string; parts?: unknown; pages?: unknown };
+      let event: { type?: string; parts?: unknown; pages?: unknown; calls?: unknown; call?: unknown; context?: unknown; by?: unknown; at?: unknown };
       try {
         event = JSON.parse(e.data);
       } catch {
@@ -115,7 +117,10 @@ export function openLiveSource(workspaceId: string, handlers: LiveHandlers, env:
           type: "changed",
           parts: event.parts.filter((p): p is LivePart => typeof p === "string" && PARTS.includes(p)),
           ...(Array.isArray(event.pages) ? { pages: event.pages.filter((p): p is string => typeof p === "string") } : {}),
+          ...(Array.isArray(event.calls) ? { calls: event.calls.filter((c): c is string => typeof c === "string") } : {}),
         });
+      if (event.type === "ring" && typeof event.call === "string" && typeof event.context === "string" && typeof event.by === "string")
+        handlers.message({ type: "ring", call: event.call, context: event.context, by: event.by, at: Number(event.at) || Date.now() });
     };
     // Reconnecting (the browser does that itself) or given up (CLOSED: an
     // error answer such as 401) – either way no signals for now.
@@ -162,7 +167,7 @@ function withNotices(follower: object, handlers: LiveHandlers): LiveHandlers {
     message: (event) => {
       handlers.message(event);
       if (event.type === "ready") tellNotices({ type: "ready" });
-      else if (event.parts.includes("maintenance")) tellNotices({ type: "changed" });
+      else if (event.type === "changed" && event.parts.includes("maintenance")) tellNotices({ type: "changed" });
     },
     state: (live) => {
       handlers.state(live);

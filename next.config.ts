@@ -272,6 +272,8 @@ const config: NextConfig = {
         "/api/whiteboards/:id/cursors",
         "/api/share/:token/live",
         "/api/share/:token/board",
+        // A call's events (#952).
+        "/api/calls/stream",
       ].map((source) => ({
         source,
         headers: [{ key: "Cache-Control", value: "private, no-store, no-transform" }],
