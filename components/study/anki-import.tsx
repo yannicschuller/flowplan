@@ -10,10 +10,11 @@
 // and the import then uses the kept upload with the mapping chosen here.
 // Optionally the person's own learning state comes along (Anki's review log
 // replayed through FSRS, for them only; suspended cards stay suspended).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { FileArrowUp, Warning } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Modal, needsConnection, offlineNotice } from "../ui";
+import { ChoiceCards, DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "../settings-dialog";
 import { Select } from "../select";
 import { sendImport, waitForJob, warningText } from "../import-client";
 import { browserZone } from "@/lib/date-values";
@@ -77,6 +78,7 @@ export function StudyAnkiImport({
   onOpenPage?: (pageId: string) => void;
 }) {
   const t = useT();
+  const ids = useId();
   const [space, setSpace] = useState(spaceId || spaces[0]?.id || ""),
     [file, setFile] = useState<File | null>(null),
     [preview, setPreview] = useState<Preview | null>(null),
@@ -200,36 +202,39 @@ export function StudyAnkiImport({
                 "In Anki, export a deck (“File → Export …”, format “Anki Deck Package (.apkg)”) or the whole collection (.colpkg). Every top-level deck becomes a flashcard database; sub-decks go into the property “Deck” or become databases of their own. Images and sounds come along.",
               )}
             </p>
-            <div className="form-row study-anki-file">
+            <SettingsGroup className="study-anki-file">
               {spaceId === undefined && spaces.length > 1 && (
-                <label>
-                  {t("Zielbereich", "Target space")}
-                  <Select value={space} onChange={(e) => setSpace(e.target.value)} disabled={busy || !!preview}>
+                <SettingsRow label={t("Zielbereich", "Target space")} htmlFor={`${ids}-space`}>
+                  <Select id={`${ids}-space`} value={space} onChange={(e) => setSpace(e.target.value)} disabled={busy || !!preview}>
                     {spaces.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name}
                       </option>
                     ))}
                   </Select>
-                </label>
+                </SettingsRow>
               )}
-              <label className={`button compact study-import-file${busy ? " disabled" : ""}${file ? "" : " primary"}`}>
-                <FileArrowUp aria-hidden /> {file ? t("Andere Datei wählen …", "Choose another file …") : t("Anki-Datei wählen …", "Choose an Anki file …")}
-                <input
-                  type="file"
-                  accept=".apkg,.colpkg"
-                  className="sr-only"
-                  disabled={busy}
-                  aria-label={t("Anki-Datei", "Anki file")}
-                  onChange={(e) => {
-                    const chosen = e.target.files?.[0];
-                    e.target.value = "";
-                    if (chosen) void check(chosen);
-                  }}
-                />
-              </label>
-              {file && <span className="muted study-anki-name">{file.name}</span>}
-            </div>
+              <SettingsRow
+                label={t("Anki-Paket", "Anki package")}
+                hint={file ? <span className="study-anki-name">{file.name}</span> : t("Eine Datei im Format .apkg oder .colpkg", "A file in the format .apkg or .colpkg")}
+              >
+                <label className={`button compact study-import-file${busy ? " disabled" : ""}${file ? "" : " primary"}`}>
+                  <FileArrowUp aria-hidden /> {file ? t("Andere Datei wählen …", "Choose another file …") : t("Anki-Datei wählen …", "Choose an Anki file …")}
+                  <input
+                    type="file"
+                    accept=".apkg,.colpkg"
+                    className="sr-only"
+                    disabled={busy}
+                    aria-label={t("Anki-Datei", "Anki file")}
+                    onChange={(e) => {
+                      const chosen = e.target.files?.[0];
+                      e.target.value = "";
+                      if (chosen) void check(chosen);
+                    }}
+                  />
+                </label>
+              </SettingsRow>
+            </SettingsGroup>
           </>
         )}
         {progress && (
@@ -243,54 +248,61 @@ export function StudyAnkiImport({
         )}
         {anki && !done && (
           <>
-            <section className="study-anki-summary" aria-label={t("Inhalt des Pakets", "Contents of the package")}>
-              <p>
-                {notes(anki.notes)} · {anki.cards === 1 ? t("1 Karte in Anki", "1 card in Anki") : t(`${anki.cards} Karten in Anki`, `${anki.cards} cards in Anki`)}
-                {anki.media.files > 0 &&
-                  ` · ${anki.media.files === 1 ? t(`1 Mediendatei\u00a0(${size(anki.media.bytes)})`, `1 media file\u00a0(${size(anki.media.bytes)})`) : t(`${anki.media.files} Mediendateien\u00a0(${size(anki.media.bytes)})`, `${anki.media.files} media files\u00a0(${size(anki.media.bytes)})`)}`}
-              </p>
-              <ul className="study-anki-decks">
-                {anki.decks.map((d) => (
-                  <li key={d.name}>
-                    <strong>{d.name}</strong>
-                    {"\u00a0· "}
-                    {notes(d.notes)}
-                    {d.subdecks.length > 0 && <span className="muted"> · {t(`Unterstapel: ${d.subdecks.join(", ")}`, `Sub-decks: ${d.subdecks.join(", ")}`)}</span>}
-                    {d.rich && <span className="muted"> · {t("Seiten mit Bildern oder Formeln kommen ins Dokument des Eintrags", "sides with images or formulas go into the record's document")}</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <SettingsGroup title={t("Inhalt des Pakets", "Contents of the package")}>
+              <SettingsBlock>
+                <section className="study-anki-summary" aria-label={t("Inhalt des Pakets", "Contents of the package")}>
+                  <p>
+                    {notes(anki.notes)} · {anki.cards === 1 ? t("1 Karte in Anki", "1 card in Anki") : t(`${anki.cards} Karten in Anki`, `${anki.cards} cards in Anki`)}
+                    {anki.media.files > 0 &&
+                      ` · ${anki.media.files === 1 ? t(`1 Mediendatei\u00a0(${size(anki.media.bytes)})`, `1 media file\u00a0(${size(anki.media.bytes)})`) : t(`${anki.media.files} Mediendateien\u00a0(${size(anki.media.bytes)})`, `${anki.media.files} media files\u00a0(${size(anki.media.bytes)})`)}`}
+                  </p>
+                  <ul className="study-anki-decks">
+                    {anki.decks.map((d) => (
+                      <li key={d.name}>
+                        <strong>{d.name}</strong>
+                        {"\u00a0· "}
+                        {notes(d.notes)}
+                        {d.subdecks.length > 0 && <span className="muted"> · {t(`Unterstapel: ${d.subdecks.join(", ")}`, `Sub-decks: ${d.subdecks.join(", ")}`)}</span>}
+                        {d.rich && <span className="muted"> · {t("Seiten mit Bildern oder Formeln kommen ins Dokument des Eintrags", "sides with images or formulas go into the record's document")}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </SettingsBlock>
+            </SettingsGroup>
             {hasSubdecks && (
-              <fieldset className="study-anki-subdecks">
-                <legend>{t("Unterstapel", "Sub-decks")}</legend>
-                <label className="checkbox-label">
-                  <input type="radio" name="anki-subdecks" checked={!separate} disabled={busy} onChange={() => setSubdecks("property")} />
-                  <span>
-                    {t("In die Eigenschaft „Deck“", "Into the property “Deck”")}
-                    <small className="muted">
-                      {t(
-                        "Eine Datenbank je oberstem Stapel; in der Lernen-Ansicht filterst du nach Unterstapeln.",
-                        "One database per top-level deck; in the study view you filter by sub-deck.",
-                      )}
-                    </small>
-                  </span>
-                </label>
-                <label className="checkbox-label">
-                  <input type="radio" name="anki-subdecks" checked={separate} disabled={busy || tooMany} onChange={() => setSubdecks("databases")} />
-                  <span>
-                    {t("Als eigene Datenbanken", "As databases of their own")}
-                    <small className="muted">
-                      {tooMany
-                        ? t(`Geht nur bis ${ANKI_MAX_DATABASES} Stapel – dieses Paket hat ${anki.databases}.`, `Only up to ${ANKI_MAX_DATABASES} decks – this package has ${anki.databases}.`)
-                        : t(
-                            `${anki.databases} Stapel, jeder Unterstapel unter der Seite des Stapels darüber – mit eigenen Grenzen und eigener Statistik.`,
-                            `${anki.databases} decks, every sub-deck below the page of the deck above it – with limits and statistics of its own.`,
-                          )}
-                    </small>
-                  </span>
-                </label>
-              </fieldset>
+              <SettingsGroup className="study-anki-subdecks" title={t("Unterstapel", "Sub-decks")} labelled>
+                <SettingsBlock>
+                  <ChoiceCards
+                    name={`${ids}-subdecks`}
+                    label={t("Unterstapel", "Sub-decks")}
+                    value={separate ? "databases" : "property"}
+                    disabled={busy}
+                    onPick={(v) => setSubdecks(v)}
+                    options={[
+                      {
+                        value: "property",
+                        title: t("In die Eigenschaft „Deck“", "Into the property “Deck”"),
+                        hint: t(
+                          "Eine Datenbank je oberstem Stapel; in der Lernen-Ansicht filterst du nach Unterstapeln.",
+                          "One database per top-level deck; in the study view you filter by sub-deck.",
+                        ),
+                      },
+                      {
+                        value: "databases",
+                        disabled: tooMany,
+                        title: t("Als eigene Datenbanken", "As databases of their own"),
+                        hint: tooMany
+                          ? t(`Geht nur bis ${ANKI_MAX_DATABASES} Stapel – dieses Paket hat ${anki.databases}.`, `Only up to ${ANKI_MAX_DATABASES} decks – this package has ${anki.databases}.`)
+                          : t(
+                              `${anki.databases} Stapel, jeder Unterstapel unter der Seite des Stapels darüber – mit eigenen Grenzen und eigener Statistik.`,
+                              `${anki.databases} decks, every sub-deck below the page of the deck above it – with limits and statistics of its own.`,
+                            ),
+                      },
+                    ]}
+                  />
+                </SettingsBlock>
+              </SettingsGroup>
             )}
             {anki.notetypes.map((nt) => {
               const m = mapping[nt.id] || nt.mapping;
@@ -304,84 +316,91 @@ export function StudyAnkiImport({
               // asks its text with gaps and reveals the same text.
               const gaps = m.type === "cloze" || m.type === "occlusion";
               return (
-                <fieldset key={nt.id} className="study-anki-notetype">
-                  <legend>
-                    {nt.name} <span className="muted">({kindNames[nt.kind] || nt.kind}{"\u00a0· "}{notes(nt.notes)})</span>
-                  </legend>
-                  <div className="form-row study-anki-type">
-                    <label>
-                      {t("Kartentyp", "Card type")}
-                      <Select value={m.type} onChange={(e) => set({ type: e.target.value as AnkiCardType })} aria-label={t(`Kartentyp für ${nt.name}`, `Card type for ${nt.name}`)}>
-                        <option value="basic">{t("Vorder-/Rückseite", "Front/back")}</option>
-                        <option value="typed">{t("Antwort eintippen", "Type the answer")}</option>
-                        <option value="cloze">{t("Lückentext", "Cloze")}</option>
-                        {nt.kind === "occlusion" && <option value="occlusion">{t("Bildverdeckung (mit Masken)", "Image occlusion (with masks)")}</option>}
-                      </Select>
-                    </label>
-                    {!gaps && (
-                      <label className="checkbox-label">
-                        <input type="checkbox" checked={m.reverse} onChange={(e) => set({ reverse: e.target.checked })} />
-                        {t("Auch umgekehrt abfragen", "Also ask in reverse")}
-                      </label>
-                    )}
-                  </div>
-                  <div className="study-import-mapping" role="group" aria-label={t(`Felder von ${nt.name}`, `Fields of ${nt.name}`)}>
-                    {nt.fields.map((f, i) => (
-                      <label key={i}>
-                        <span className="study-import-column">
-                          {f.name}
-                          {f.sample && (
-                            <small>
-                              <ClozeSample text={f.sample} reveal />
-                            </small>
+                <SettingsGroup
+                  key={nt.id}
+                  className="study-anki-notetype"
+                  title={
+                    <>
+                      {nt.name} <span className="study-anki-kind">({kindNames[nt.kind] || nt.kind}{"\u00a0· "}{notes(nt.notes)})</span>
+                    </>
+                  }
+                >
+                  <SettingsRow label={t("Kartentyp", "Card type")}>
+                    <Select value={m.type} onChange={(e) => set({ type: e.target.value as AnkiCardType })} aria-label={t(`Kartentyp für ${nt.name}`, `Card type for ${nt.name}`)}>
+                      <option value="basic">{t("Vorder-/Rückseite", "Front/back")}</option>
+                      <option value="typed">{t("Antwort eintippen", "Type the answer")}</option>
+                      <option value="cloze">{t("Lückentext", "Cloze")}</option>
+                      {nt.kind === "occlusion" && <option value="occlusion">{t("Bildverdeckung (mit Masken)", "Image occlusion (with masks)")}</option>}
+                    </Select>
+                  </SettingsRow>
+                  {!gaps && <SettingsToggle label={t("Auch umgekehrt abfragen", "Also ask in reverse")} checked={m.reverse} onChange={(on) => set({ reverse: on })} />}
+                  <SettingsBlock>
+                    <div className="study-import-mapping" role="group" aria-label={t(`Felder von ${nt.name}`, `Fields of ${nt.name}`)}>
+                      {nt.fields.map((f, i) => (
+                        <label key={i}>
+                          <span className="study-import-column">
+                            {f.name}
+                            {f.sample && (
+                              <small>
+                                <ClozeSample text={f.sample} reveal />
+                              </small>
+                            )}
+                          </span>
+                          <Select
+                            value={m.roles[i] || "skip"}
+                            aria-label={t(`Ziel für ${f.name}`, `Target for ${f.name}`)}
+                            onChange={(e) => set({ roles: nt.fields.map((_, j) => (j === i ? (e.target.value as AnkiRole) : m.roles[j] || "skip")) })}
+                          >
+                            {ANKI_ROLES.map((role) => (
+                              <option key={role} value={role}>
+                                {roleNames[role]}
+                              </option>
+                            ))}
+                          </Select>
+                        </label>
+                      ))}
+                    </div>
+                    {(sample("front") || sample("back")) && (
+                      <p className="study-anki-sample">
+                        <span>{sample("front") ? <ClozeSample text={sample("front")} reveal={false} /> : "–"}</span>
+                        <span aria-hidden> → </span>
+                        <span>
+                          {m.type === "cloze" && sample("front") ? (
+                            <>
+                              <ClozeSample text={sample("front")} reveal />
+                              {sample("back") && ` · ${sample("back")}`}
+                            </>
+                          ) : (
+                            sample("back") || "–"
                           )}
                         </span>
-                        <Select
-                          value={m.roles[i] || "skip"}
-                          aria-label={t(`Ziel für ${f.name}`, `Target for ${f.name}`)}
-                          onChange={(e) => set({ roles: nt.fields.map((_, j) => (j === i ? (e.target.value as AnkiRole) : m.roles[j] || "skip")) })}
-                        >
-                          {ANKI_ROLES.map((role) => (
-                            <option key={role} value={role}>
-                              {roleNames[role]}
-                            </option>
-                          ))}
-                        </Select>
-                      </label>
-                    ))}
-                  </div>
-                  {(sample("front") || sample("back")) && (
-                    <p className="study-anki-sample">
-                      <span>{sample("front") ? <ClozeSample text={sample("front")} reveal={false} /> : "–"}</span>
-                      <span aria-hidden> → </span>
-                      <span>
-                        {m.type === "cloze" && sample("front") ? (
-                          <>
-                            <ClozeSample text={sample("front")} reveal />
-                            {sample("back") && ` · ${sample("back")}`}
-                          </>
-                        ) : (
-                          sample("back") || "–"
-                        )}
-                      </span>
-                    </p>
-                  )}
-                  {!m.roles.includes("front") && <p className="study-error">{t("Kein Feld auf der Vorderseite: Diese Notizen ergeben keine Karten.", "No field on the front: these notes give no cards.")}</p>}
-                </fieldset>
+                      </p>
+                    )}
+                    {!m.roles.includes("front") && <p className="study-error">{t("Kein Feld auf der Vorderseite: Diese Notizen ergeben keine Karten.", "No field on the front: these notes give no cards.")}</p>}
+                  </SettingsBlock>
+                </SettingsGroup>
               );
             })}
             {(anki.reviews > 0 || anki.suspendedNew > 0) && (
-              <label className="checkbox-label">
-                <input type="checkbox" checked={state} onChange={(e) => setState(e.target.checked)} />
-                {anki.reviews > 0
-                  ? t(
-                      `Meinen Lernstand übernehmen (${anki.reviews} Wiederholungen, nur für dich – mit FSRS nachgerechnet)`,
-                      `Take over my learning state (${anki.reviews} reviews, only for you – recalculated with FSRS)`,
-                    )
-                  : t("Meinen Lernstand übernehmen (nur für dich)", "Take over my learning state (only for you)")}
-                {anki.suspended > 0 &&
-                  ` · ${anki.suspended === 1 ? t("1 ausgesetzte Karte bleibt ausgesetzt", "1 suspended card stays suspended") : t(`${anki.suspended} ausgesetzte Karten bleiben ausgesetzt`, `${anki.suspended} suspended cards stay suspended`)}`}
-              </label>
+              <SettingsGroup>
+                <SettingsToggle
+                  label={t("Meinen Lernstand übernehmen", "Take over my learning state")}
+                  hint={[
+                    anki.reviews > 0
+                      ? t(`${anki.reviews} Wiederholungen, nur für dich – mit FSRS nachgerechnet.`, `${anki.reviews} reviews, only for you – recalculated with FSRS.`)
+                      : t("Nur für dich.", "Only for you."),
+                    anki.suspended > 0
+                      ? anki.suspended === 1
+                        ? t("1 ausgesetzte Karte bleibt ausgesetzt.", "1 suspended card stays suspended.")
+                        : t(`${anki.suspended} ausgesetzte Karten bleiben ausgesetzt.`, `${anki.suspended} suspended cards stay suspended.`)
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  checked={state}
+                  onChange={setState}
+                />
+              </SettingsGroup>
             )}
             {!cards && (
               <p className="study-anki-empty" role="status">
@@ -411,7 +430,7 @@ export function StudyAnkiImport({
           </p>
         )}
       </div>
-      <div className="modal-actions">
+      <DialogFooter>
         {done ? (
           <>
             {done.rootIds[0] && onOpenPage && (
@@ -450,7 +469,7 @@ export function StudyAnkiImport({
             )}
           </>
         )}
-      </div>
+      </DialogFooter>
     </Modal>
   );
 }

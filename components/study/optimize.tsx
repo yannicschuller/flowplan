@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
 import { Modal, api } from "../ui";
+import { DialogFooter, SettingsDisclosure } from "../settings-dialog";
 import { Select } from "../select";
 import { ChartTable, LineChart } from "../charts";
 import { studyZoneNow, type StudyFit, type StudyModel, type StudyOverview } from "./focus";
@@ -354,8 +355,7 @@ export default function StudyOptimize({
               )}
             </div>
           )}
-          <details className="study-optimize-details">
-            <summary>{t("Details zur Berechnung", "Calculation details")}</summary>
+          <SettingsDisclosure className="study-optimize-details" label={t("Details zur Berechnung", "Calculation details")}>
             <table className="study-stats-table">
               <caption>
                 {t(
@@ -388,10 +388,10 @@ export default function StudyOptimize({
                 </tr>
               </tbody>
             </table>
-          </details>
+          </SettingsDisclosure>
         </section>
       )}
-      <div className="modal-actions study-optimize-actions">
+      <DialogFooter className="study-optimize-actions">
         {storedHere?.at && (
           <button type="button" className="button" disabled={busy || progress !== null} onClick={reset}>
             {scope === "group" ? t("Parameter des Stapels nutzen", "Use the deck's parameters") : t("Auf Vorgabe zurücksetzen", "Reset to defaults")}
@@ -419,7 +419,7 @@ export default function StudyOptimize({
             {t("Optimieren", "Optimise")}
           </button>
         )}
-      </div>
+      </DialogFooter>
     </Modal>
   );
 }

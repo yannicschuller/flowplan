@@ -989,33 +989,25 @@
   padding-left: 20px;
 }
 
-/* ---- Anki import (components/study/anki-import.tsx) ---- */
-.study-anki-file,
-.study-anki-type,
+/* ---- Anki import (components/study/anki-import.tsx) ----
+   Groups as in the settings dialogs (components/settings-dialog.tsx). */
 .study-ai-options {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px 16px;
 }
-.study-anki-file > label:not(.button),
-.study-anki-type > label:not(.checkbox-label),
 .study-ai-options > label {
   display: grid;
   gap: 4px;
   flex: 0 1 260px;
   min-width: 0;
 }
-.study-anki-file .study-import-file {
-  align-self: flex-end;
-}
-.study-anki-type .checkbox-label {
-  padding-bottom: 8px;
+.study-anki-import .sd-row:not(.wide) > .sd-row-control > .fp-select {
+  min-width: 220px;
 }
 .study-anki-name {
   overflow-wrap: anywhere;
-  font-size: var(--text-md);
-  align-self: center;
 }
 .study-anki-summary p {
   margin: 0 0 6px;
@@ -1028,48 +1020,17 @@
   font-size: var(--text-base);
   overflow-wrap: anywhere;
 }
-.study-anki-notetype {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 12px 12px;
-  margin: 0;
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-}
-.study-anki-notetype legend {
-  padding: 0 4px;
-  font-weight: 600;
+/* A note type: its name as the group's heading, not a small label. */
+.study-anki-notetype .sd-group-title {
+  color: var(--text);
+  font-size: var(--text-md-plus);
+  letter-spacing: normal;
+  text-transform: none;
   overflow-wrap: anywhere;
 }
-.study-anki-notetype legend .muted {
+.study-anki-kind {
+  color: var(--muted);
   font-weight: 400;
-}
-.study-anki-subdecks {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.study-anki-subdecks legend {
-  padding: 0;
-  margin-bottom: 4px;
-  font-weight: 600;
-}
-.study-anki-subdecks .checkbox-label {
-  margin: 0;
-  align-items: flex-start;
-}
-.study-anki-subdecks .checkbox-label > span {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-.study-anki-subdecks small {
-  font-size: var(--text-md);
-  overflow-wrap: anywhere;
 }
 .study-anki-sample {
   margin: 0;
@@ -1505,7 +1466,7 @@
 
 /* Three buttons in the AI review and the Anki wizard: they wrap on phones. */
 .study-ai-cards .modal-actions,
-.study-anki-import .modal-actions {
+.study-anki-import .sd-footer {
   flex-wrap: wrap;
 }
 
@@ -2018,15 +1979,6 @@ polyline.occlusion-draft {
 .study-optimize-verdict strong.better {
   color: var(--study-good);
 }
-.study-optimize-details summary {
-  cursor: pointer;
-  color: var(--secondary);
-  font-size: var(--text-md);
-  width: fit-content;
-}
-.study-optimize-details[open] summary {
-  margin-bottom: 8px;
-}
 .study-optimize-details .study-stats-table {
   font-size: var(--text-sm);
 }
@@ -2064,7 +2016,7 @@ polyline.occlusion-draft {
 .study-optimize-budget input {
   width: 9em;
 }
-.study-optimize-actions {
+.study-optimize-actions .sd-footer {
   flex-wrap: wrap;
 }
 .study-stats-model {
