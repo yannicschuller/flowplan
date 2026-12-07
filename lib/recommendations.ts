@@ -23,6 +23,7 @@ export const RECOMMENDATION_IDS = [
   "update",
   "https",
   "metrics-token",
+  "calls-turn",
   "slow-endpoints",
   "documents-per-person",
   "ai-latency",
@@ -43,6 +44,7 @@ export const RECOMMENDATION_GROUP: Record<RecommendationId, RecommendationGroup>
   update: "setup",
   https: "setup",
   "metrics-token": "setup",
+  "calls-turn": "setup",
   "slow-endpoints": "performance",
   "documents-per-person": "performance",
   "ai-latency": "performance",
@@ -157,6 +159,11 @@ export type RecommendationInput = {
     plainHttp: boolean;
     metricsToken: string | null;
   };
+  // Calls without a media server (#952): whether a TURN server is set
+  // (TURN_URLS and TURN_SECRET) and how many connections of calls did not
+  // come about in the last 7 days (lib/calls/failures.ts). Optional: older
+  // snapshots have none.
+  calls?: { turn: boolean; failed: number };
   routes: RouteStat[];
   searchBacklog: number;
   live: { documents: number; connections: number; activeNow: number };
@@ -408,6 +415,22 @@ export const metricsToken: Rule = (x) =>
     ? make("metrics-token", "warn", ["Schwacher Token für /api/metrics", "Weak token for /api/metrics"], say(["FLOWPLAN_METRICS_TOKEN hat nur ", n(x.setup.metricsToken.length), " Zeichen."], ["FLOWPLAN_METRICS_TOKEN has only ", n(x.setup.metricsToken.length), " characters."]), ["Nimm einen zufälligen Token mit mindestens 32 Zeichen.", "Use a random token of at least 32 characters."], docs("monitoring"))
     : null;
 
+// Calls that could not connect, and no TURN server to relay: people
+// behind strict firewalls cannot take part (#952). Flowplan itself never
+// relays media.
+export const callsTurn: Rule = (x) =>
+  x.calls && !x.calls.turn && x.calls.failed > 0
+    ? make(
+        "calls-turn",
+        "warn",
+        ["Anrufe ohne TURN-Server", "Calls without a TURN server"],
+        say(`In den letzten 7 Tagen kamen ${x.calls.failed} Verbindungen in Anrufen nicht zustande – meist hinter strengen Firewalls, die nur ein TURN-Server überbrückt.`, `In the last 7 days, ${x.calls.failed} connections in calls did not come about – mostly behind strict firewalls that only a TURN server bridges.`),
+        ["Richte einen TURN-Server ein (coturn im Compose-Profil „calls“) und setz TURN_URLS und TURN_SECRET.", "Set up a TURN server (coturn in the Compose profile “calls”) and set TURN_URLS and TURN_SECRET."],
+        docs("calls"),
+        { failed: x.calls.failed },
+      )
+    : null;
+
 // A known cause per kind of route, for the reason.
 function routeCause(route: string, backlog: number): [string, string] {
   if (/\/search|search\./.test(route) && backlog >= 500) return say([" – der Suchindex wird gerade neu aufgebaut (", n(backlog), " Einträge warten)"], [" – the search index is being rebuilt (", n(backlog), " entries waiting)"]);
@@ -571,6 +594,7 @@ export const RULES: Record<RecommendationId, Rule> = {
   update,
   https,
   "metrics-token": metricsToken,
+  "calls-turn": callsTurn,
   "slow-endpoints": slowEndpoints,
   "documents-per-person": documentsPerPerson,
   "ai-latency": aiLatency,

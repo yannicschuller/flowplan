@@ -6916,6 +6916,7 @@
   "In the Keychain (iCloud)": "Dans le trousseau (iCloud)",
   "in the last": "au cours des derniers",
   "In the last … days": "Au cours des … derniers jours",
+  "In the last 7 days, {0} connections in calls did not come about – mostly behind strict firewalls that only a TURN server bridges.": "Au cours des 7 derniers jours, {0} connexions d’appels n’ont pas pu s’établir – le plus souvent derrière des pare-feu stricts que seul un serveur TURN permet de franchir.",
   "In the margin": "Dans la marge",
   "In the print dialog choose “Actual size” (100 %) and turn headers and footers off so the labels line up exactly.": "Dans la boîte de dialogue d’impression, choisissez « Taille réelle » (100 %) et désactivez les en-têtes et pieds de page pour que les étiquettes tombent juste.",
   "In the rails": "Dans les rails",

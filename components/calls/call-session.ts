@@ -266,7 +266,19 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       if (ended) return;
       callId = joined.call.id;
       transport = meshTransport({ selfId: self.id, iceServers: joined.ice.iceServers as RTCIceServer[], send });
-      transport.onChange(() => set({ remote: transport?.remote() ?? [] }));
+      // A connection that fails is reported once per person: without TURN,
+      // the administrators get a recommendation to set one up
+      // (lib/calls/failures.ts). The person sees the hint in the call.
+      const reported = new Set<string>();
+      transport.onChange(() => {
+        const remote = transport?.remote() ?? [];
+        for (const r of remote)
+          if (r.state === "failed" && !reported.has(r.userId)) {
+            reported.add(r.userId);
+            void post("failed", { peer: r.userId }).catch(() => {});
+          }
+        set({ remote });
+      });
       set({ status: "joined", right: joined.right, speaker: joined.me.speaker, turn: joined.ice.turn });
       await applyState(joined.call);
       const s = new EventSource(`/api/calls/stream?call=${encodeURIComponent(callId)}&client=${encodeURIComponent(client)}`);

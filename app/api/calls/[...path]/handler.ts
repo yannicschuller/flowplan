@@ -14,6 +14,9 @@
 //   POST /api/calls/hand    { call, client, up }
 //   POST /api/calls/speak   { call, client, user, allow }   let someone speak
 //   POST /api/calls/ring    { call, client, users }   ring people (#951 uses it)
+//   POST /api/calls/failed  { call, client, peer }    a connection did not come
+//                                            about (counted per day for the
+//                                            administrators' TURN hint)
 //
 // Browser sessions only – API tokens are refused; changes also need the
 // origin check. The feature switch "calls" (off by default) is checked
@@ -29,6 +32,7 @@ import { serverError } from "@/lib/request-context";
 import { onShutdown } from "@/lib/cluster/runtime";
 import { watchCall } from "@/lib/calls/hub";
 import { SDP_MAX } from "@/lib/calls/signal";
+import { noteCallFailure } from "@/lib/calls/failures";
 import {
   KEEPALIVE_MS,
   allowSpeaking,
@@ -171,6 +175,10 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "speak": {
         const b = callBody.extend({ user: uuid, allow: z.boolean() }).parse(body);
         return NextResponse.json(await allowSpeaking(user, b.call, b.client, b.user, b.allow), noStore);
+      }
+      case "failed": {
+        const b = callBody.extend({ peer: z.string() }).parse(body);
+        return NextResponse.json({ counted: await noteCallFailure(user, b.call, b.client, b.peer) }, noStore);
       }
       case "ring": {
         const b = callBody.extend({ users: z.array(z.string()).max(20) }).parse(body);

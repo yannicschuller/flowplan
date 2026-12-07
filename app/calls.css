@@ -432,7 +432,7 @@
   white-space: nowrap;
   font-size: var(--text-sm);
 }
-@media (max-width: 767px) {
+@media (max-width: 767.98px) {
   .call-bar {
     right: 8px;
     left: 8px;

@@ -6916,6 +6916,7 @@
   "In the Keychain (iCloud)": "В связке ключей (iCloud)",
   "in the last": "за последние",
   "In the last … days": "За последние … дней",
+  "In the last 7 days, {0} connections in calls did not come about – mostly behind strict firewalls that only a TURN server bridges.": "За последние 7 дней {0} соединений в звонках не удалось установить – чаще всего за строгими межсетевыми экранами, которые преодолевает только TURN-сервер.",
   "In the margin": "На полях",
   "In the print dialog choose “Actual size” (100 %) and turn headers and footers off so the labels line up exactly.": "В диалоге печати выберите «Фактический размер» (100 %) и отключите колонтитулы, чтобы этикетки легли точно.",
   "In the rails": "В направляющих",

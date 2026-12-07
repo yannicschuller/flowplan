@@ -6916,6 +6916,7 @@
   "In the Keychain (iCloud)": "存入钥匙串（iCloud）",
   "in the last": "在过去",
   "In the last … days": "最近 … 天内",
+  "In the last 7 days, {0} connections in calls did not come about – mostly behind strict firewalls that only a TURN server bridges.": "过去 7 天内，通话中有 {0} 个连接未能建立 – 大多是在只有 TURN 服务器才能穿透的严格防火墙之后。",
   "In the margin": "在边栏中",
   "In the print dialog choose “Actual size” (100 %) and turn headers and footers off so the labels line up exactly.": "请在打印对话框中选择“实际大小”（100%）并关闭页眉和页脚，以便标签准确对齐。",
   "In the rails": "装在导轨上",

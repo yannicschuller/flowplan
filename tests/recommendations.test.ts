@@ -122,6 +122,18 @@ test("setup: mail, update, https, weak metrics token", () => {
   assert.equal(r.metricsToken(input({ setup: { ...setup, metricsToken: "x".repeat(40) } }), T), null);
 });
 
+test("calls (#952): failed connections without TURN recommend a TURN server", () => {
+  assert.equal(r.callsTurn(input(), T), null, "an older snapshot without calls");
+  assert.equal(r.callsTurn(input({ calls: { turn: false, failed: 0 } }), T), null);
+  assert.equal(r.callsTurn(input({ calls: { turn: true, failed: 9 } }), T), null, "TURN is there: nothing to set up");
+  const rec = r.callsTurn(input({ calls: { turn: false, failed: 3 } }), T)!;
+  assert.equal(rec.level, "warn");
+  assert.equal(rec.group, "setup");
+  assert.match(rec.reason[0], /3 Verbindungen/);
+  assert.match(rec.action[1], /TURN_URLS and TURN_SECRET/);
+  assert.deepEqual(rec.docs, ["https://docs.flowplan.org/calls", "https://docs.flowplan.org/en/calls"]);
+});
+
 test("slow endpoints name the route, its numbers and a known cause", () => {
   const route = (name: string, p95: number, requests = 50) => ({ route: name, requests, errors: 0, totalMs: p95 * requests, avgMs: p95 / 2, p95 });
   const rec = r.slowEndpoints(input({ routes: [route("GET /api/databases/:id/rows", 5000), route("GET /api/pages/:id", 2500)] }), T)!;

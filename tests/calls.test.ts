@@ -298,6 +298,31 @@ test("a full call, audio only from 7, and ringing only people with access", asyn
   forget();
 });
 
+test("failed connections are counted per day, once per pair, only by participants – nothing personal", async () => {
+  const { noteCallFailure, callFailures } = await import("../lib/calls/failures");
+  const a = await user("Fa"),
+    b = await user("Fb");
+  for (const p of [a, b]) await run("INSERT INTO members VALUES(?,?,?)", wid, p.id, "editor");
+  const other = ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: boot.spaces[0].id, title: "Failures" })) as { id: string }).id;
+  const ac = client(),
+    bc = client();
+  const { call } = await store.joinCall(a, { kind: "page", id: other }, ac);
+  await store.joinCall(b, { kind: "page", id: other }, bc);
+  const before = await callFailures();
+  assert.equal(await noteCallFailure(a, call.id, ac, b.id), true);
+  // The other side of the same pair, and again: counted once.
+  assert.equal(await noteCallFailure(b, call.id, bc, a.id), false);
+  assert.equal(await noteCallFailure(a, call.id, ac, b.id), false);
+  // Not in the call, or a peer who is not: nothing.
+  await fails(() => noteCallFailure(vera, call.id, client(), a.id), 409);
+  assert.equal(await noteCallFailure(a, call.id, ac, vera.id), false);
+  assert.equal(await callFailures(), before + 1);
+  const stored = (await one<{ value: string }>("SELECT value FROM instance_settings WHERE key='calls-failures'"))!.value;
+  assert.match(stored, /^\{"\d{4}-\d{2}-\d{2}":\d+\}$/, "only a count per day");
+  // Older than the window: not counted.
+  assert.equal(await callFailures(Date.now() + 8 * 86_400_000), 0);
+});
+
 test("camera, microphone and screen are allowed for Flowplan itself only, never for frames", async () => {
   const { readFileSync } = await import("node:fs");
   const config = readFileSync("next.config.ts", "utf8");
