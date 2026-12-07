@@ -10,13 +10,14 @@
 // is shown, not offered (the server decides the same, lib/chat-rules.ts).
 // Single choices save at once with a "Gespeichert" next to the section's
 // heading; the name, topic and description save together.
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Archive, Bell, ClockCounterClockwise, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar, Modal, PageIcon, api, reportError } from "../ui";
 import { confirmDanger } from "../confirm-dialog";
-import { SaveState, Switch, useSaveState, type SaveStatus } from "../settings-ui";
+import { Switch, useSaveState, type SaveStatus } from "../settings-ui";
+import { ChoiceCards, Segmented, SettingsDialog, SettingsFooter, SettingsGroup, SettingsNote as Note, SettingsRow as Row, SettingsSection as Section, type SettingsSectionItem } from "../settings-dialog";
 import { patchChatList, useChatList } from "./chat-store";
 import { NAME_PART, useChatWords } from "./chat-names";
 import { encryptChat } from "../e2ee-store";
@@ -37,99 +38,6 @@ const RETENTION_CHOICES = [1, 7, 30, 90, 180, 365, 730] as const;
 
 export type SettingsSection = "general" | "members" | "rights" | "notify" | "history";
 
-// The choice shown at once, before the server answered (and back to the
-// stored one if it refused).
-function usePending<V>(value: V, onPick: (value: V) => unknown): [V, (value: V) => void] {
-  const [pending, setPending] = useState<{ value: V } | null>(null);
-  const pick = (next: V) => {
-    setPending({ value: next });
-    void Promise.resolve(onPick(next)).finally(() => setPending(null));
-  };
-  return [pending ? pending.value : value, pick];
-}
-
-// A choice as a card: a radio with its title and one line of explanation.
-function ChoiceCards<V extends string>({
-  name,
-  label,
-  value,
-  options,
-  onPick,
-  disabled,
-}: {
-  name: string;
-  label: string;
-  value: V;
-  options: { value: V; title: string; hint: string }[];
-  onPick: (value: V) => unknown;
-  disabled?: boolean;
-}) {
-  const [shown, pick] = usePending(value, onPick);
-  return (
-    <div className="cs-choices" role="radiogroup" aria-label={label} data-disabled={disabled || undefined}>
-      {options.map((o) => (
-        <label key={o.value} className="cs-choice" data-active={shown === o.value}>
-          <input type="radio" name={name} value={o.value} checked={shown === o.value} disabled={disabled} onChange={() => pick(o.value)} />
-          <span className="cs-choice-mark" aria-hidden="true" />
-          <span className="cs-choice-text">
-            <strong>{o.title}</strong>
-            <small>{o.hint}</small>
-          </span>
-        </label>
-      ))}
-    </div>
-  );
-}
-
-// A segmented choice (the settings' look, app/globals.css .segmented).
-function Segmented<V extends string>({ name, label, value, options, onPick, disabled }: { name: string; label: string; value: V; options: { value: V; title: string }[]; onPick: (value: V) => unknown; disabled?: boolean }) {
-  const [shown, pick] = usePending(value, onPick);
-  return (
-    <span className="segmented cs-segmented" role="radiogroup" aria-label={label} data-disabled={disabled || undefined}>
-      {options.map((o) => (
-        <label key={o.value} data-active={shown === o.value}>
-          <input type="radio" name={name} value={o.value} checked={shown === o.value} disabled={disabled} onChange={() => pick(o.value)} />
-          {o.title}
-        </label>
-      ))}
-    </span>
-  );
-}
-
-// One row: label and explanation left, the control right (stacked on phones).
-// `inline`: a small control (a switch, a button) stays beside the text on phones.
-function Row({ label, hint, children, wide = false, inline = false, htmlFor }: { label: string; hint?: ReactNode; children?: ReactNode; wide?: boolean; inline?: boolean; htmlFor?: string }) {
-  return (
-    <div className={`cs-row${wide ? " wide" : ""}${inline ? " inline" : ""}`}>
-      <div className="cs-row-text">
-        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span className="cs-row-label">{label}</span>}
-        {hint && <small>{hint}</small>}
-      </div>
-      {children !== undefined && <div className="cs-row-control">{children}</div>}
-    </div>
-  );
-}
-
-// A section's heading with its explanation and the saving state.
-function SectionHead({ title, hint, status }: { title: string; hint?: string; status?: SaveStatus }) {
-  return (
-    <header className="cs-head">
-      <div>
-        <h3>{title}</h3>
-        {hint && <p>{hint}</p>}
-      </div>
-      {status && <SaveState status={status} />}
-    </header>
-  );
-}
-
-// A quiet note above a section's rows: why something is read-only.
-const Note = ({ children }: { children: ReactNode }) => (
-  <p className="cs-note" role="note">
-    {children}
-  </p>
-);
-
 export function ChannelSettingsDialog({
   ctx,
   channel: initial,
@@ -146,7 +54,6 @@ export function ChannelSettingsDialog({
   section?: SettingsSection;
 }) {
   const t = useT();
-  const id = useId();
   const [channel, setChannel] = useState(initial);
   const [status, run] = useSaveState();
   const list = useChatList(ctx.workspaceId).list;
@@ -163,16 +70,10 @@ export function ChannelSettingsDialog({
           { id: "notify", label: t("Benachrichtigungen", "Notifications"), icon: Bell },
           { id: "history", label: t("Verlauf", "History"), icon: ClockCounterClockwise },
         ] as const
-      ).filter(Boolean) as readonly { id: SettingsSection; label: string; icon: typeof GearSix }[],
+      ).filter(Boolean) as readonly SettingsSectionItem<SettingsSection>[],
     [isChannel, t],
   );
   const [section, setSection] = useState<SettingsSection>(firstSection && sections.some((s) => s.id === firstSection) ? firstSection : sections[0].id);
-  const tabs = useRef<HTMLDivElement>(null);
-  // A section starts at its top.
-  useEffect(() => {
-    const scroller = tabs.current?.closest(".modal");
-    if (scroller) scroller.scrollTop = 0;
-  }, [section]);
 
   // The conversation as the server sees it now, after a change.
   const refresh = useCallback(async () => {
@@ -196,50 +97,22 @@ export function ChannelSettingsDialog({
   );
   const update = (fields: Record<string, unknown>) => save({ action: "chat.channel.update", channelId: channel.id, ...fields });
 
-  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"];
-    if (!keys.includes(e.key)) return;
-    e.preventDefault();
-    const index = sections.findIndex((s) => s.id === section);
-    const next =
-      e.key === "Home" ? 0 : e.key === "End" ? sections.length - 1 : (index + (e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1) + sections.length) % sections.length;
-    setSection(sections[next].id);
-    tabs.current?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
-  };
-
   return (
-    <Modal open onClose={onClose} title={isChannel ? t("Kanaleinstellungen", "Channel settings") : t("Einstellungen der Unterhaltung", "Conversation settings")} subtitle={isChannel ? `#${title}` : title} sheet wide className="chat-settings-dialog">
-      <div className="cs-layout">
-        <div className="cs-nav" role="tablist" aria-orientation="vertical" aria-label={t("Bereiche der Einstellungen", "Settings sections")} ref={tabs} onKeyDown={onTabKey}>
-          {sections.map((s) => {
-            const Icon = s.icon;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                id={`${id}-tab-${s.id}`}
-                aria-selected={section === s.id}
-                aria-controls={`${id}-panel`}
-                tabIndex={section === s.id ? 0 : -1}
-                className="cs-tab"
-                onClick={() => setSection(s.id)}
-              >
-                <Icon size={16} aria-hidden="true" />
-                <span>{s.label}</span>
-              </button>
-            );
-          })}
-        </div>
-        <div className="cs-panel" role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${section}`}>
-          {section === "general" && <GeneralSection ctx={ctx} channel={channel} title={title} status={status} update={update} onLeft={onLeft} onClose={onClose} />}
-          {section === "members" && <MembersSection ctx={ctx} channel={channel} status={status} save={save} refresh={refresh} onLeft={onLeft} />}
-          {section === "rights" && <RightsSection channel={channel} status={status} update={update} />}
-          {section === "notify" && <NotifySection ctx={ctx} channel={channel} status={status} save={save} showTyping={list?.showTyping !== false} />}
-          {section === "history" && <HistorySection channel={channel} status={status} update={update} workspaceDays={list?.retentionDays ?? null} />}
-        </div>
-      </div>
-    </Modal>
+    <SettingsDialog
+      title={isChannel ? t("Kanaleinstellungen", "Channel settings") : t("Einstellungen der Unterhaltung", "Conversation settings")}
+      subtitle={isChannel ? `#${title}` : title}
+      onClose={onClose}
+      sections={sections}
+      section={section}
+      onSection={setSection}
+      className="chat-settings-dialog"
+    >
+      {section === "general" && <GeneralSection ctx={ctx} channel={channel} title={title} status={status} update={update} onLeft={onLeft} onClose={onClose} />}
+      {section === "members" && <MembersSection ctx={ctx} channel={channel} status={status} save={save} refresh={refresh} onLeft={onLeft} />}
+      {section === "rights" && <RightsSection channel={channel} status={status} update={update} />}
+      {section === "notify" && <NotifySection ctx={ctx} channel={channel} status={status} save={save} showTyping={list?.showTyping !== false} />}
+      {section === "history" && <HistorySection channel={channel} status={status} update={update} workspaceDays={list?.retentionDays ?? null} />}
+    </SettingsDialog>
   );
 }
 
@@ -299,19 +172,15 @@ function GeneralSection({
     }
   };
   return (
-    <section className="cs-section">
-      <SectionHead title={t("Allgemein", "General")} hint={t("Wie der Kanal heißt und worum es geht.", "What the channel is called and what it's about.")} status={status} />
+    <Section title={t("Allgemein", "General")} hint={t("Wie der Kanal heißt und worum es geht.", "What the channel is called and what it's about.")} status={status}>
       {!manage && <Note>{t("Diese Angaben ändert, wer den Bereich bearbeiten darf, und die Kanal-Admins.", "These details are changed by people who may edit the space and by channel admins.")}</Note>}
-      <form
-        className="cs-group"
+      <SettingsGroup
+        title={t("Name und Beschreibung", "Name and description")}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <h4 className="cs-group-title">
-          {t("Name und Beschreibung", "Name and description")}
-        </h4>
         <Row label={t("Name", "Name")} htmlFor={`${id}-name`} hint={channel.general ? t("„Allgemein“ hat jeder Bereich – sein Name bleibt.", "Every space has “General” – its name stays.") : undefined} wide>
           <div className="cs-name">
             <button
@@ -348,20 +217,18 @@ function GeneralSection({
           <Row label={t("Thema und Beschreibung", "Topic and description")} hint={t("In Ende-zu-Ende verschlüsselten Bereichen nicht möglich: Der Server könnte sie lesen.", "Not possible in end-to-end encrypted spaces: the server could read them.")} />
         )}
         {manage && dirty && (
-          <div className="cs-footer">
-            <span className="cs-footer-text">{t("Ungespeicherte Änderungen", "Unsaved changes")}</span>
+          <SettingsFooter text={t("Ungespeicherte Änderungen", "Unsaved changes")}>
             <button type="button" className="button" onClick={reset} disabled={busy}>
               {t("Abbrechen", "Cancel")}
             </button>
             <button type="submit" className="button primary" disabled={busy || (!channel.general && !name.trim())}>
               {t("Speichern", "Save")}
             </button>
-          </div>
+          </SettingsFooter>
         )}
-      </form>
+      </SettingsGroup>
 
-      <div className="cs-group">
-        <h4 className="cs-group-title">{t("Sichtbarkeit", "Visibility")}</h4>
+      <SettingsGroup title={t("Sichtbarkeit", "Visibility")}>
         <Row
           label={t("Wer den Kanal sieht", "Who sees the channel")}
           hint={
@@ -391,13 +258,12 @@ function GeneralSection({
             }
           />
         </Row>
-      </div>
+      </SettingsGroup>
 
       <LinkedPage ctx={ctx} channel={channel} update={update} />
 
       {(manage && !channel.general) || channel.mayDelete ? (
-        <div className="cs-group cs-danger">
-          <h4 className="cs-group-title">{t("Gefahrenzone", "Danger zone")}</h4>
+        <SettingsGroup title={t("Gefahrenzone", "Danger zone")} danger>
           {manage && !channel.general && (
             <Row
               label={channel.archived ? t("Kanal wiederherstellen", "Restore channel") : t("Kanal archivieren", "Archive channel")}
@@ -405,7 +271,7 @@ function GeneralSection({
             >
               <button
                 type="button"
-                className="button cs-danger-button"
+                className="button sd-danger-button"
                 onClick={() =>
                   void (channel.archived ? Promise.resolve(true) : confirmDanger(t("Diesen Kanal archivieren?", "Archive this channel?"), t("Archivieren", "Archive"))).then(async (ok) => {
                     if (ok && (await update({ archived: !channel.archived })) && !channel.archived) onClose();
@@ -421,7 +287,7 @@ function GeneralSection({
             <Row label={t("Kanal löschen", "Delete channel")} hint={t("Mit allen Nachrichten und Dateien – das lässt sich nicht rückgängig machen.", "With all messages and files – this can't be undone.")}>
               <button
                 type="button"
-                className="button cs-danger-button"
+                className="button sd-danger-button"
                 onClick={() =>
                   void confirmDanger(t("Diesen Kanal mit allen Nachrichten löschen?", "Delete this channel with all its messages?"), t("Löschen", "Delete")).then(async (ok) => {
                     if (!ok) return;
@@ -439,7 +305,7 @@ function GeneralSection({
               </button>
             </Row>
           )}
-        </div>
+        </SettingsGroup>
       ) : null}
       {picking && (
         <Modal open sheet title={t("Symbol des Kanals", "Channel icon")} onClose={() => setPicking(false)} className="cs-emoji-dialog">
@@ -465,7 +331,7 @@ function GeneralSection({
           />
         </Modal>
       )}
-    </section>
+    </Section>
   );
 }
 
@@ -485,8 +351,7 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
     return ctx.pages.filter((p) => p.title.toLocaleLowerCase().includes(q) && p.id !== linked?.id).slice(0, 8);
   }, [ctx.pages, query, linked?.id]);
   return (
-    <div className="cs-group">
-      <h4 className="cs-group-title">{t("Verknüpfte Seite", "Linked page")}</h4>
+    <SettingsGroup title={t("Verknüpfte Seite", "Linked page")}>
       <Row
         label={t("Seite im Kanal", "Page in the channel")}
         hint={t("Erscheint oben im Kanal als Lesezeichen – nur für alle, die die Seite lesen dürfen.", "Shows at the top of the channel as a bookmark – only for people who may read the page.")}
@@ -550,7 +415,7 @@ function LinkedPage({ ctx, channel, update }: { ctx: ChatContext; channel: Chann
           )}
         </div>
       </Row>
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -596,10 +461,18 @@ function MembersSection({
     return result;
   };
   const reason = (p: ChannelPerson) =>
-    p.admin === "space" ? t("Verwaltet den Bereich", "Manages the space") : p.admin === "creator" ? t("Hat den Kanal angelegt", "Created the channel") : p.admin === "promoted" ? t("Kanal-Admin", "Channel admin") : null;
+    p.admin === "space"
+      ? t("Verwaltet den Bereich", "Manages the space")
+      : p.admin === "creator"
+        ? t("Hat den Kanal angelegt", "Created the channel")
+        : p.admin === "promoted"
+          ? t("Kanal-Admin", "Channel admin")
+          : null;
   const leave = () =>
     void confirmDanger(
-      channel.kind === "direct" || channel.private ? t("Diese Unterhaltung verlassen?", "Leave this conversation?") : t("Diesen Kanal verlassen? Du kannst ihm jederzeit wieder beitreten.", "Leave this channel? You can join it again at any time."),
+      channel.kind === "direct" || channel.private
+        ? t("Diese Unterhaltung verlassen?", "Leave this conversation?")
+        : t("Diesen Kanal verlassen? Du kannst ihm jederzeit wieder beitreten.", "Leave this channel? You can join it again at any time."),
       t("Verlassen", "Leave"),
     ).then(async (ok) => {
       if (!ok) return;
@@ -611,19 +484,18 @@ function MembersSection({
       }
     });
   return (
-    <section className="cs-section">
-      <SectionHead
-        title={t("Mitglieder", "Members")}
-        hint={
-          !isChannel
-            ? t("Wer in dieser Direktnachricht ist.", "Who is in this direct message.")
-            : channel.private
-              ? t("Nur Mitglieder sehen diesen privaten Kanal.", "Only members see this private channel.")
-              : t("Öffentlich: Alle, die den Bereich lesen dürfen, sehen den Kanal und können ihm beitreten.", "Public: everyone who may read the space sees the channel and can join it.")
-        }
-        status={status}
-      />
-      <div className="cs-group">
+    <Section
+      title={t("Mitglieder", "Members")}
+      hint={
+        !isChannel
+          ? t("Wer in dieser Direktnachricht ist.", "Who is in this direct message.")
+          : channel.private
+            ? t("Nur Mitglieder sehen diesen privaten Kanal.", "Only members see this private channel.")
+            : t("Öffentlich: Alle, die den Bereich lesen dürfen, sehen den Kanal und können ihm beitreten.", "Public: everyone who may read the space sees the channel and can join it.")
+      }
+      status={status}
+    >
+      <SettingsGroup>
         <Row
           inline
           label={channel.joined ? t("Du bist dabei", "You're in") : t("Du bist nicht beigetreten", "You haven't joined")}
@@ -632,7 +504,10 @@ function MembersSection({
               ? channel.general
                 ? t("„Allgemein“ verlässt niemand.", "Nobody leaves “General”.")
                 : undefined
-              : t("Der Kanal steht nicht in deiner Liste und meldet nur, wenn dich jemand persönlich erwähnt.", "The channel isn't in your list and only notifies you when someone mentions you personally.")
+              : t(
+                  "Der Kanal steht nicht in deiner Liste und meldet nur, wenn dich jemand persönlich erwähnt.",
+                  "The channel isn't in your list and only notifies you when someone mentions you personally.",
+                )
           }
         >
           {channel.joined ? (
@@ -648,9 +523,9 @@ function MembersSection({
             </button>
           )}
         </Row>
-      </div>
+      </SettingsGroup>
       {membersEditable && channel.mayPost && (
-        <div className="cs-group cs-add">
+        <SettingsGroup className="cs-add">
           <PeoplePicker
             people={candidates}
             chosen={adding}
@@ -674,12 +549,19 @@ function MembersSection({
               {adding.length > 1 ? t(`${adding.length} hinzufügen`, `Add ${adding.length}`) : t("Hinzufügen", "Add")}
             </button>
           </div>
-        </div>
+        </SettingsGroup>
       )}
-      <div className="cs-group">
-        <h4 className="cs-group-title">
-          {people ? (more ? t(`Mehr als ${people.length} Personen`, `More than ${people.length} people`) : people.length === 1 ? t("1 Person", "1 person") : t(`${people.length} Personen`, `${people.length} people`)) : t("Lädt …", "Loading…")}
-        </h4>
+      <SettingsGroup
+        title={
+          people
+            ? more
+              ? t(`Mehr als ${people.length} Personen`, `More than ${people.length} people`)
+              : people.length === 1
+                ? t("1 Person", "1 person")
+                : t(`${people.length} Personen`, `${people.length} people`)
+            : t("Lädt …", "Loading…")
+        }
+      >
         <ul className="cs-people" aria-label={t("Mitglieder", "Members")}>
           {(people ?? []).map((p) => {
             const why = reason(p);
@@ -714,8 +596,8 @@ function MembersSection({
                       className="button compact"
                       aria-label={t(`${p.name} aus dem Kanal entfernen`, `Remove ${p.name} from the channel`)}
                       onClick={() =>
-                        void confirmDanger(t(`${p.name} aus dem Kanal entfernen?`, `Remove ${p.name} from the channel?`), t("Entfernen", "Remove")).then(
-                          (ok) => (ok ? act({ action: "chat.channel.members", channelId: channel.id, remove: [p.id] }) : null),
+                        void confirmDanger(t(`${p.name} aus dem Kanal entfernen?`, `Remove ${p.name} from the channel?`), t("Entfernen", "Remove")).then((ok) =>
+                          ok ? act({ action: "chat.channel.members", channelId: channel.id, remove: [p.id] }) : null,
                         )
                       }
                     >
@@ -735,8 +617,8 @@ function MembersSection({
             )}
           </p>
         )}
-      </div>
-    </section>
+      </SettingsGroup>
+    </Section>
   );
 }
 
@@ -758,11 +640,9 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
           : t(`${s / 60} Minuten`, `${s / 60} minutes`)
         : t(`${s} Sekunden`, `${s} seconds`);
   return (
-    <section className="cs-section">
-      <SectionHead title={t("Rechte", "Permissions")} hint={t("Wer in diesem Kanal was darf. Kanal-Admins dürfen immer alles.", "Who may do what in this channel. Channel admins may always do everything.")} status={status} />
+    <Section title={t("Rechte", "Permissions")} hint={t("Wer in diesem Kanal was darf. Kanal-Admins dürfen immer alles.", "Who may do what in this channel. Channel admins may always do everything.")} status={status}>
       {locked && <Note>{t("Diese Rechte ändern die Kanal-Admins.", "Channel admins change these permissions.")}</Note>}
-      <div className="cs-group">
-        <h4 className="cs-group-title">{t("Schreiben", "Posting")}</h4>
+      <SettingsGroup title={t("Schreiben", "Posting")}>
         <Row label={t("Wer neue Beiträge schreibt", "Who writes new posts")} wide>
           <ChoiceCards<PostRule>
             name={`${id}-post`}
@@ -795,9 +675,8 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
               ))}
           </select>
         </Row>
-      </div>
-      <div className="cs-group">
-        <h4 className="cs-group-title">{t("Erwähnungen und Anrufe", "Mentions and calls")}</h4>
+      </SettingsGroup>
+      <SettingsGroup title={t("Erwähnungen und Anrufe", "Mentions and calls")}>
         <Row label={t("@channel verwenden", "Use @channel")} hint={t("Benachrichtigt alle im Kanal auf einmal.", "Notifies everyone in the channel at once.")}>
           <Segmented<MentionRule>
             name={`${id}-mention`}
@@ -825,8 +704,8 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
             ]}
           />
         </Row>
-      </div>
-    </section>
+      </SettingsGroup>
+    </Section>
   );
 }
 
@@ -839,10 +718,8 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
   const until = channel.mutedUntil ? new Date(channel.mutedUntil) : null;
   const untilText = until ? until.toLocaleString(LOCALE_TAG, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
   return (
-    <section className="cs-section">
-      <SectionHead title={t("Benachrichtigungen", "Notifications")} hint={t("Nur für dich – die anderen merken davon nichts.", "Just for you – nobody else notices.")} status={status} />
-      <div className="cs-group">
-        <h4 className="cs-group-title">{t("Benachrichtige mich bei", "Notify me about")}</h4>
+    <Section title={t("Benachrichtigungen", "Notifications")} hint={t("Nur für dich – die anderen merken davon nichts.", "Just for you – nobody else notices.")} status={status}>
+      <SettingsGroup title={t("Benachrichtige mich bei", "Notify me about")}>
         <div className="cs-block">
           <ChoiceCards<NotifyLevel>
             name={`${id}-level`}
@@ -882,9 +759,8 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
             </span>
           )}
         </Row>
-      </div>
-      <div className="cs-group">
-        <h4 className="cs-group-title">{t("Für alle deine Unterhaltungen", "For all your conversations")}</h4>
+      </SettingsGroup>
+      <SettingsGroup title={t("Für alle deine Unterhaltungen", "For all your conversations")}>
         <Row inline label={t("Anzeigen, wenn ich schreibe", "Show when I'm typing")} hint={t("Aus, sehen die anderen nicht, dass du gerade schreibst.", "Off, the others don't see that you're typing.")}>
           <Switch
             checked={showTyping}
@@ -897,8 +773,8 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
             <Switch checked={channel.receipts !== undefined} label={t("Lesebestätigungen", "Read receipts")} onChange={(on) => void save({ action: "chat.receipts", on })} />
           </Row>
         )}
-      </div>
-    </section>
+      </SettingsGroup>
+    </Section>
   );
 }
 
@@ -912,11 +788,9 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
   const choices = [...new Set([...RETENTION_CHOICES, ...(channel.rules.retentionDays ? [channel.rules.retentionDays] : [])])].filter((d) => workspaceDays === null || d <= workspaceDays).sort((a, b) => a - b);
   const exportHref = (format: "md" | "json") => `/api/chat/export?channel=${channel.id}&format=${format}`;
   return (
-    <section className="cs-section">
-      <SectionHead title={t("Verlauf", "History")} hint={t("Wie lange Nachrichten bleiben, und der Verlauf als Datei.", "How long messages stay, and the history as a file.")} status={status} />
+    <Section title={t("Verlauf", "History")} hint={t("Wie lange Nachrichten bleiben, und der Verlauf als Datei.", "How long messages stay, and the history as a file.")} status={status}>
       {channel.kind === "channel" && (
-        <div className="cs-group">
-          <h4 className="cs-group-title">{t("Aufbewahrung", "Retention")}</h4>
+        <SettingsGroup title={t("Aufbewahrung", "Retention")}>
           <Row
             label={t("Nachrichten aufbewahren", "Keep messages")}
             htmlFor={`${id}-retention`}
@@ -941,10 +815,9 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
               ))}
             </select>
           </Row>
-        </div>
+        </SettingsGroup>
       )}
-      <div className="cs-group">
-        <h4 className="cs-group-title">{t("Exportieren", "Export")}</h4>
+      <SettingsGroup title={t("Exportieren", "Export")}>
         <Row
           label={t("Verlauf herunterladen", "Download the history")}
           hint={
@@ -966,7 +839,7 @@ function HistorySection({ channel, status, update, workspaceDays }: { channel: C
             </span>
           )}
         </Row>
-      </div>
-    </section>
+      </SettingsGroup>
+    </Section>
   );
 }
