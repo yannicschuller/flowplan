@@ -1058,6 +1058,12 @@ kbd,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Locked and protected marks (#1007): the title gives way, not the lock. */
+.favorite-nav > .favorite-mark {
+  flex: none;
+  overflow: visible;
+  color: var(--muted);
+}
 /* A journal's "Heute" link (#537): the calendar in the icon's place. */
 .favorite-nav.today-favorite > svg {
   flex: none;

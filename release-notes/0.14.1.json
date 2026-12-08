@@ -1,0 +1,28 @@
+{
+  "improvements": [
+    {
+      "de": "Favoriten zeigen gesperrte und geschützte Seiten mit ihrem Schloss, wie der Seitenbaum.",
+      "en": "Favourites show locked and protected pages with their lock, like the page tree.",
+      "fr": "Les favoris affichent les pages verrouillées et protégées avec leur cadenas, comme l’arborescence des pages.",
+      "zh": "收藏夹像页面树一样，为已锁定和受保护的页面显示锁图标。",
+      "issues": [
+        1007
+      ]
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Startseite: Ein Widget „Meine Aufgaben“, „Journal“ oder „Lernen“ bleibt sichtbar, auch wenn der Arbeitsbereich diesen Ort in der Seitenleiste ausblendet – vorher war es nur beim Bearbeiten zu sehen.",
+      "en": "Home page: a “My tasks”, “Journal” or “Study” widget stays visible even when the workspace hides that place in the sidebar – before, it only showed while editing.",
+      "fr": "Page d’accueil : un widget « Mes tâches », « Journal » ou « Réviser » reste visible même si l’espace de travail masque cet emplacement dans la barre latérale – auparavant, il n’apparaissait qu’en mode édition.",
+      "zh": "主页：即使工作区在侧边栏中隐藏了该位置，“我的任务”、“日记”或“学习”小组件也会保持可见——此前只在编辑时显示。",
+      "issues": [
+        1005
+      ]
+    },
+    {
+      "de": "Anrufe: Gäste sehen eine im Anruf freigegebene Seite wieder neben dem Anruf statt einer leeren weißen Fläche – auch auf Instanzen mit einer eigenen Adresse für öffentliche Seiten.",
+      "en": "Calls: guests see a page shared in the call beside the call again instead of an empty white panel – on instances with their own address for public pages too."
+    }
+  ]
+}

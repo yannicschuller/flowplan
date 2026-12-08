@@ -5824,6 +5824,14 @@ export default function WorkspaceApp({
                 >
                   <PageIcon name={shownPageIcon(p.icon, p.kind)} emojiSize={SIDEBAR_EMOJI} />
                   <span>{p.title}</span>
+                  {/* Locked and protected as in the page tree (#1007). */}
+                  {p.locked === 1 && <Lock className="favorite-mark" size={12} role="img" aria-label={t("Gesperrt", "Locked")} />}
+                  {!!p.protected_at && (
+                    <span className="favorite-mark tree-protected" title={t("Geschützt", "Protected")}>
+                      <LockKey size={12} weight="fill" aria-hidden />
+                      <span className="sr-only">{t("Geschützt", "Protected")}</span>
+                    </span>
+                  )}
                 </button>
               ))}
               {/* Favourite records open as pages of their own (#231), by
