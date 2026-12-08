@@ -54,7 +54,7 @@ test("a clip is recorded, re-recorded and sent in the chat, and plays at 1.5×",
   await expect(dialog).toHaveCount(0, { timeout: 30_000 });
   const chip = page.locator(".chat-composer-files .chip").filter({ hasText: /^Clip .*\.webm/ });
   await expect(chip).toBeVisible();
-  await page.getByRole("button", { name: "Senden" }).click();
+  await page.getByRole("button", { name: "Senden", exact: true }).click();
 
   const message = page.locator("[data-chat-message]").filter({ has: page.locator(".clip-player") }).last();
   await expect(message).toBeVisible({ timeout: 30_000 });

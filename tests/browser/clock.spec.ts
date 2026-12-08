@@ -112,6 +112,9 @@ test("automatic follows the clock the app reports, also when it changes", async 
       configurable: true,
     });
   });
+  // The bridge is there only in a new document: going from the document to
+  // the day changes only the hash and keeps the page that has no app.
+  await page.goto("about:blank");
   await open(page, `page=${dayId}`);
   await expect(completedTime(page, stamp)).toHaveText(H12, { timeout: 30_000 });
   // Back in the foreground with the phone switched to 24 hours.

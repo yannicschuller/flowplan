@@ -114,9 +114,15 @@ const corner = (p: Page) =>
     return Array.from(ctx.getImageData(8, 8, 1, 1).data.slice(0, 3));
   });
 
+// The device check before joining (components/calls/pre-join.tsx): straight in.
+async function skipCheck(p: Page) {
+  await p.locator(".side-panel-call").getByRole("button", { name: "Direkt beitreten" }).click({ timeout: 15_000 });
+}
+
 async function startCall(page: Page, boardId: string) {
   await open(page, boardId);
   await page.getByRole("button", { name: "Anruf starten" }).click();
+  await skipCheck(page);
   const panel = page.locator(".side-panel-call");
   await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
   return panel;
@@ -224,6 +230,7 @@ test("screens are shared with their sound, two at once, and each side hears the 
     const panel = await startCall(page, board.id);
     await open(other, board.id);
     await other.getByRole("button", { name: "Anruf läuft – beitreten" }).click();
+    await skipCheck(other);
     const otherPanel = other.locator(".side-panel-call");
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
     await expect(otherPanel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });

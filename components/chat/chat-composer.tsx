@@ -6,7 +6,7 @@
 // selection, files of the media library (and, where the conversation takes
 // them, from the device), and video clips recorded right here (lib/clips.ts,
 // components/clip-recorder.tsx). Used for new messages, replies and edits.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { At, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -95,6 +95,18 @@ export function ChatComposer({
   const [later, setLater] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const deviceInput = useRef<HTMLInputElement>(null);
+  // Where the caret goes once the text changed by a choice, an insert or a
+  // wrap is in the field: right after React writes it, before the next key
+  // (a frame later, keys typed meanwhile would land behind the caret).
+  const caret = useRef<{ start: number; end: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = field.current,
+      want = caret.current;
+    if (!el || !want) return;
+    caret.current = null;
+    el.focus();
+    el.setSelectionRange(want.start, want.end);
+  });
   const listId = useId();
   useEffect(() => {
     if (!draftKey) return;
@@ -141,10 +153,7 @@ export function ChatComposer({
     setText(next.text);
     setRefs((r) => [...r.filter((x) => x.label !== option.label), { label: option.label, token: option.token }]);
     setTrigger(null);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(next.caret, next.caret);
-    });
+    caret.current = { start: next.caret, end: next.caret };
   };
   const insert = (what: string) => {
     const el = field.current;
@@ -152,23 +161,17 @@ export function ChatComposer({
     const at = el.selectionStart;
     const before = at > 0 && !/\s/.test(text[at - 1]) ? " " : "";
     const value = `${text.slice(0, at)}${before}${what}${text.slice(el.selectionEnd)}`;
-    const caret = at + before.length + what.length;
+    const end = at + before.length + what.length;
     setText(value);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(caret, caret);
-      look(value, caret);
-    });
+    caret.current = { start: end, end };
+    look(value, end);
   };
   const wrap = (marker: string) => {
     const el = field.current;
     if (!el) return;
     const next = wrapSelection(text, el.selectionStart, el.selectionEnd, marker);
     setText(next.text);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(next.start, next.end);
-    });
+    caret.current = { start: next.start, end: next.end };
   };
   const send = async () => {
     const body = toTokens(text.trim(), refsIn(text, refs));

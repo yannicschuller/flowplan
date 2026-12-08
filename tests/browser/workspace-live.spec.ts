@@ -42,7 +42,7 @@ test("a change by one person shows up for another without waiting for the timed 
     if (path === "/api/live") following = true;
   });
   await b.page.goto(`/#page=${db.id}`);
-  const table = b.page.locator(".data-table, .record-card, .record-list").first();
+  const table = b.page.locator(".data-table, .record-card, .record-list, .phone-card").first();
   await expect(table).toContainText("Erster Eintrag");
   // B's tab follows the workspace (the stream is open).
   await expect.poll(() => following, { timeout: 10_000 }).toBe(true);

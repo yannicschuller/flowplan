@@ -139,8 +139,13 @@ test("a record dragged across a 200-row table: once per frame, boxes measured on
   // Row 3 by its handle, onto row 6 (above its middle).
   const handle = `tr[data-row-id="${ids[2]}"] .row-order-handle`;
   // From the top of the table, so the target is on screen (not under the
-  // phone's tab bar, where the page would scroll).
-  await page.locator(".main-scroll").evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
+  // phone's tab bar, where the page would scroll): on a phone the table
+  // starts below "Karten | Tabelle" and the view's tools.
+  await page.locator(".main-scroll").evaluate((el) => {
+    const table = el.querySelector(".data-table")!;
+    const top = table.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+    el.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+  });
   await page.waitForTimeout(200);
   const h = (await page.locator(handle).boundingBox())!;
   const start = { x: h.x + h.width / 2, y: h.y + h.height / 2 };

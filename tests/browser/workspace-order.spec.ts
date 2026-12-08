@@ -8,6 +8,15 @@ import { test, expect, type Page } from "@playwright/test";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const sidebar = (page: Page) => page.locator("aside.sidebar");
 
+// The bootstrap opens the first workspace of the order: the demo account,
+// which other specs sign in as, gets its order back and loses the two
+// workspaces made here.
+let restore: (() => Promise<void>) | null = null;
+test.afterEach(async () => {
+  await restore?.();
+  restore = null;
+});
+
 async function setUp(page: Page, label: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const command = async (data: Record<string, unknown>) => {
@@ -22,6 +31,7 @@ async function setUp(page: Page, label: string) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
+  const before = (boot.workspaces as { id: string }[]).map((w) => w.id);
   const stamp = Date.now();
   const first = boot.workspace.name as string;
   const second = `Zweiter ${label} ${stamp}`;
@@ -33,6 +43,10 @@ async function setUp(page: Page, label: string) {
   const ids = async () => ((await (await page.request.get("/api/bootstrap")).json()).workspaces as { id: string; name: string }[]);
   const all = await ids();
   const id = (name: string) => all.find((w) => w.name === name)!.id;
+  restore = async () => {
+    for (const name of [second, third]) await command({ action: "workspace.delete", workspaceId: id(name), confirmName: name });
+    await command({ action: "profile.workspaceOrder", workspaceIds: before });
+  };
   await command({ action: "profile.workspaceOrder", workspaceIds: [id(first), id(second), id(third)] });
   const names = async () => (await ids()).map((w) => w.name).slice(0, 3);
   return { first, second, third, names };
