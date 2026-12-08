@@ -48,7 +48,7 @@ import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionLi
 import type { RemoteMedia } from "./transport";
 import { CallGuestLinkTool, CallWaitingGuests, CallWaitingNotice, useCallWaitingRoom } from "./call-guests";
 import { PreJoinPanel } from "./pre-join";
-import { CallFeatures, CallFeatureTools } from "./call-features";
+import { CallFeatures, CallFeatureTools, CaptionSender } from "./call-features";
 import "@/app/calls.css";
 import dynamic from "next/dynamic";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -74,6 +74,7 @@ export function CallScreen({ self }: { self: Self }) {
   return (
     <>
       {view && <RemoteAudio view={view} />}
+      {view && session && <CaptionSender view={view} session={session} />}
       <CallWaitingNotice room={room} />
       {active.docked ? (
         <CallPanel session={session} view={view} self={self} pageId={active.context.kind === "page" ? active.context.id : null} room={room} />

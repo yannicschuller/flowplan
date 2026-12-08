@@ -80,8 +80,6 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
     return () => window.clearTimeout(timer);
   }, [captions]);
   const on = !!call?.captions;
-  // This device speaks for its person: its microphone goes to the captions.
-  useCaptionRecorder(session, on && view.mic && view.speaker && !view.added);
   // Already on (switched on meanwhile): the request is answered.
   const answered = ask && ((ask.what === "mic" && view.mic) || (ask.what === "cam" && view.cam));
   return (
@@ -143,6 +141,14 @@ export function CallFeatures({ view, session }: { view: SessionView; session: Ca
       <SharedPage view={view} session={session} />
     </>
   );
+}
+
+// Mounted with the call screen whether docked or a small bar: while
+// captions are on, this device's microphone (it speaks for its person)
+// goes to the captions.
+export function CaptionSender({ view, session }: { view: SessionView; session: CallSession }) {
+  useCaptionRecorder(session, view.status === "joined" && !!view.call?.captions && view.mic && view.speaker && !view.added);
+  return null;
 }
 
 // While captions are on and the microphone runs: short chunks with speech
