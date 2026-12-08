@@ -119,7 +119,7 @@ test("record → document: a task item from the record, the record in the trash;
   const there = await html(target);
   assert.match(there, /Rechnung/);
   assert.match(there, /data-due="2027-04-01"/);
-  assert.match(there, new RegExp(`data-mention="${anna.id}"`));
+  assert.match(there, new RegExp(`data-assignees="[^"]*${anna.id}`));
   await command(anna, { action: "task.move.undo", ...moved.undo });
   assert.ok(await one("SELECT 1 FROM rows WHERE id=?", created.id));
   assert.ok(!(await html(target)).includes("Rechnung"));

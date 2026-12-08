@@ -14,7 +14,8 @@ import { DateChipDialog } from "./date-chip-dialog";
 import { DATE_CHIP, DateChip, chipValue } from "@/lib/date-chip-node";
 import type { DateChipValue } from "@/lib/date-chip";
 import { localDate as todayLocal } from "@/lib/journal-links";
-import { TaskDue, pickTaskDue } from "@/lib/task-due-plugin";
+import { TaskDue, pickTaskDue, taskLineAt } from "@/lib/task-due-plugin";
+import { withTaskAssignee } from "@/lib/task-assignee";
 import { CalcHint, calcHintShown } from "@/lib/calc-hint-plugin";
 import { atOpensMention, typedMenu } from "@/lib/mention-trigger";
 import type { AnnotationResult } from "./image-annotator";
@@ -172,6 +173,7 @@ import { Extension } from "@tiptap/core";
 import type { Editor as TiptapEditor, JSONContent } from "@tiptap/core";
 import { SlashMenu, type SlashItem } from "./slash-menu";
 import { EmojiSuggest, useEmojiSuggest } from "./emoji-suggest";
+import { TaskDateSuggest, useTaskDateSuggest } from "./task-date-suggest";
 import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
 import { TagMentionView, useMentionTags } from "./tag-mention-view";
 import { tagsForPage } from "@/lib/tag-mention";
@@ -261,7 +263,7 @@ import { useSoftKeyboard } from "./mobile-tab-bar";
 import { followKeyboard, keepCaretAboveKeyboard } from "./keep-caret";
 import { PluginBlockView, pagePlugins, type PluginInfo } from "./plugin-block";
 import { WorkflowButtonView } from "./workflow-button";
-import { api, ApiError, apiIfChanged, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
+import { api, ApiError, apiIfChanged, avatarPicture, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, PageIcon, requireConnection, sessionEnded, showNotice } from "./ui";
 import { hasPendingUploads, isPendingPage, offlineUploader, onPendingChange } from "@/lib/offline-pending";
 import { calloutDescriptions, calloutLabels } from "@/lib/callout-types";
 import { pageLocationHash } from "@/lib/page-location";
@@ -580,6 +582,9 @@ export default function DocumentEditor({
   // The mention dialog was opened by typing "@" (not from the "/" menu):
   // Escape, or Enter without a hit, types the "@" and the search instead.
   const referenceByAt = useRef(false);
+  // …in a task's line (#997, #998): people first, a person picked is who
+  // the task is given to (lib/task-assignee.ts), not a mention in its text.
+  const [referenceTask, setReferenceTask] = useState(false);
   // The key of the last keydown: Android's on-screen keyboards report
   // "Unidentified", so "@" and "/" open their menus from the text (#207).
   const lastKey = useRef("");
@@ -903,6 +908,7 @@ export default function DocumentEditor({
   const [statusMenu, setStatusMenu] = useState<TaskStatusTarget | null>(null);
   // Emoji suggestions after ":" (#388).
   const emojiSuggest = useEmojiSuggest();
+  const taskDateSuggest = useTaskDateSuggest();
   // Tag suggestions after "#" (#984): the tags the open page may use.
   const tagSuggest = useTagSuggest();
   // Those of this editor's own page's space (the split view may show a
@@ -1014,7 +1020,15 @@ export default function DocumentEditor({
         ListTidy,
         // Last of the Tab handlers: Tab never leaves the text (#254).
         TabStaysInText,
-        TaskDue,
+        // The people a task is given to (#998) by their current name and picture.
+        TaskDue.configure({
+          person: (id) => {
+            const name = memberNames.current.get(id);
+            return name ? { name, picture: avatarPicture(id) } : null;
+          },
+        }),
+        // A date typed at the end of a task's line, offered as its due date (#996).
+        taskDateSuggest.extension,
         CalcHint.configure({ locale }),
         TicketRefs.configure({ pageId }),
         // The workspace's automatic links (#202) while typing and pasting.
@@ -1279,6 +1293,7 @@ export default function DocumentEditor({
             setSlashRecents(readSlashRecents());
           } else if (menu === "mention") {
             referenceByAt.current = true;
+            setReferenceTask(!!taskLineAt(view.state));
             setReferences(true);
             const drop = (attempt: number) =>
               window.setTimeout(() => {
@@ -1311,6 +1326,11 @@ export default function DocumentEditor({
           }
           // So does the tag list after "#" (#984).
           if (tagSuggest.controller.keyDown(_view, event)) {
+            event.preventDefault();
+            return true;
+          }
+          // And the date suggestion of a task line (#996).
+          if (taskDateSuggest.controller.keyDown(_view, event)) {
             event.preventDefault();
             return true;
           }
@@ -1354,6 +1374,7 @@ export default function DocumentEditor({
           // address, it is typed.
           if (event.key === "@" && editable && atOpensMention(_view.state)) {
             referenceByAt.current = true;
+            setReferenceTask(!!taskLineAt(_view.state));
             setReferences(true);
             return true;
           }
@@ -2720,6 +2741,7 @@ export default function DocumentEditor({
       icon: LinkIcon,
       run: () => {
         referenceByAt.current = false;
+        setReferenceTask(false);
         setReferences(true);
       },
     },
@@ -3376,6 +3398,17 @@ export default function DocumentEditor({
             .run(),
         )
         .catch((e) => onError(serverMessage((e as Error).message) || t("Die Datei konnte nicht eingefügt werden.", "The file could not be inserted.")));
+      return;
+    }
+    // A person picked with "@" in a task's line (#998): the task is given
+    // to them – an avatar next to its date, no name in its text.
+    const task = choice.kind === "person" && referenceTask && editor ? taskLineAt(editor.state) : null;
+    if (task && editor && choice.kind === "person") {
+      const { pos, node } = task;
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, assignees: withTaskAssignee(node.attrs.assignees, { id: choice.member.id, name: choice.member.name }) }));
+      editor.commands.focus();
+      setReferences(false);
+      setReferenceQuery("");
       return;
     }
     const chain = editor?.chain().focus();
@@ -4297,6 +4330,7 @@ export default function DocumentEditor({
         />
       )}
       <EmojiSuggest suggest={emojiSuggest} />
+      <TaskDateSuggest suggest={taskDateSuggest} />
       {editable && <TagSuggest suggest={tagSuggest} tags={mentionTagChoices} createTags={createTags} create={createMentionTag} />}
       {!embedded && (
         <TextMenu
@@ -4681,6 +4715,8 @@ export default function DocumentEditor({
         excludeRowId={rowId}
         files
         dates
+        peopleFirst={referenceTask}
+        selfId={userId}
         extra={{
           items: referenceBlockItems,
           render: (option) => <BlockReferences hits={referenceBlocks} labelId={`${blocksLabelId}-blocks`} option={option} />,

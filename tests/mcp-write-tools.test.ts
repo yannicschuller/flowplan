@@ -302,7 +302,10 @@ test("set_task ticks, dates and assigns one task without replacing the text", as
   assert.equal(events.some((e) => e.includes('"type":"update"')), true);
   const after = await read(benWrite, page);
   assert.equal(after.tasks[0].done, true);
-  assert.equal(after.tasks[0].text, "Angebot schicken @Ana");
+  // The person is the task's assignee (#998): not in its text, after 👤 in the Markdown.
+  assert.equal(after.tasks[0].text, "Angebot schicken");
+  assert.deepEqual(after.tasks[0].assignees, ["Ana"]);
+  assert.match(after.markdown, /- \[x\] Angebot schicken 👤 :mention\[Ana\]\{user=[0-9a-f-]+\} 📅 2026-12-01/);
   assert.match(after.markdown, /Vorher \*\*fett\*\*/);
   // my_tasks of Ana names it with the same reference.
   const mine = JSON.parse((await call(anaWrite, "my_tasks", { workspaceId: wid, includeDone: true })).text).tasks as { pageId: string; index: number; key: string; done: boolean }[];
@@ -318,8 +321,8 @@ test("set_task ticks, dates and assigns one task without replacing the text", as
   assert.match(twice.text, /2 tasks match/);
   await ok(benWrite, "set_task", { pageId: page, index: 2, text: "Rechnung prüfen", status: "progress" });
   assert.deepEqual((await read(benWrite, page)).tasks.map((t) => t.done), [false, false, false]);
-  // A key that no longer fits the position (the task changed): refused.
-  const stale = await call(benWrite, "set_task", { pageId: page, index: 0, key: listed.key, done: true });
+  // A key that does not fit the position (another task's, or the task changed): refused.
+  const stale = await call(benWrite, "set_task", { pageId: page, index: 0, key: after.tasks[1].key, done: true });
   assert.equal(stale.error, true);
   assert.match(stale.text, /no longer the one/);
   // Unknown people, readers and locked pages are refused.

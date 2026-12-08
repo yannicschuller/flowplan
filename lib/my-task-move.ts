@@ -15,7 +15,7 @@
 //     first "done" option or its checkbox); notes and subtasks become the
 //     record's document. Then the task leaves its document.
 //   database → document: a task item made of the record – title, due date,
-//     person (as @mention), done – at the end of the document; the record
+//     person (its assignee, #998), done – at the end of the document; the record
 //     goes to the database's trash (row.delete).
 //
 // Everything runs in the command's one transaction with the checks of the

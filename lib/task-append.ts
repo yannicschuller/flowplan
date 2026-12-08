@@ -5,16 +5,19 @@
 // (made at the end when there is none) – instead of starting a list of its
 // own each time. Plain functions on ProseMirror nodes, no database.
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
+import { taskAssigneesValue } from "./task-assignee";
 
 type Json = { type: string; attrs?: Record<string, unknown>; content?: Json[]; text?: string; marks?: unknown[] };
 
 // The task item: its line (text nodes, links), a person and a due date.
+// The person is the task's assignee (#998, lib/task-assignee.ts), not a
+// mention in its text.
 export function taskItemJson(line: Json[], options: { due?: string | null; assignee?: { id: string; name: string } | null; repeat?: string | null } = {}): Json {
   const content: Json[] = [...line];
-  if (options.assignee) content.push({ type: "text", text: " " }, { type: "mention", attrs: { userId: options.assignee.id, label: options.assignee.name } });
+  const assignees = options.assignee ? taskAssigneesValue([options.assignee]) : null;
   return {
     type: "taskItem",
-    attrs: { checked: false, ...(options.due ? { due: options.due } : {}), ...(options.repeat ? { repeat: options.repeat } : {}) },
+    attrs: { checked: false, ...(options.due ? { due: options.due } : {}), ...(options.repeat ? { repeat: options.repeat } : {}), ...(assignees ? { assignees } : {}) },
     content: [{ type: "paragraph", ...(content.length ? { content } : {}) }],
   };
 }

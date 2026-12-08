@@ -104,7 +104,7 @@ test("a task with placeholders, a person and a due date below a heading; dry run
   assert.equal(live.status, "succeeded", live.error || "");
   const body = await html(target);
   assert.match(body, /<h2>Offen<\/h2><ul data-type="taskList"><li[^>]*data-due="2026-12-01"/);
-  assert.match(body, new RegExp(`Bericht: Q3 <span data-mention="${editor.id}"`));
+  assert.match(body, new RegExp(`data-assignees="[^"]*${editor.id}[^>]*>.*<p>Bericht: Q3</p>`));
   // A second run joins the same list under the heading.
   await act({ action: "workflow.run", pageId, inputs: { Was: "Q4" } });
   await drainWorkflows();
@@ -113,7 +113,7 @@ test("a task with placeholders, a person and a due date below a heading; dry run
   assert.equal((again.match(/<h2>Offen<\/h2>/g) || []).length, 1);
   // Emil has it in My tasks, given by Olga (the person it runs as): new for him.
   const mine = (await myTasks(editor, wid)).filter((t) => t.pageId === target).map((t) => [t.text, t.due, t.fresh]);
-  assert.deepEqual(mine, [["Bericht: Q3 @Emil", "2026-12-01", true], ["Bericht: Q4 @Emil", null, true]]);
+  assert.deepEqual(mine, [["Bericht: Q3", "2026-12-01", true], ["Bericht: Q4", null, true]]);
   assert.ok(await one("SELECT 1 FROM notifications WHERE user_id=? AND body LIKE '%Aufgabe%Bericht: Q3%'", editor.id));
 });
 

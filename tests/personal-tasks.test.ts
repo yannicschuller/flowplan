@@ -99,7 +99,7 @@ test("@name: only for someone who may open the page, else it stays text and the 
   const shared = await add("Ben fragen @ben morgen");
   assert.equal(shared.unassigned, null);
   assert.equal(shared.task.assignee, ben.id);
-  assert.ok((await myTasks(ben, wid)).some((t) => t.text === "Ben fragen @Ben" && t.assigned && t.due === shift(1)));
+  assert.ok((await myTasks(ben, wid)).some((t) => t.text === "Ben fragen" && t.assigned && t.due === shift(1)));
   await run("DELETE FROM grants WHERE resource_id=?", result.pageId);
 });
 

@@ -15,6 +15,7 @@ import { taskList } from "./task-list-html";
 import { attrsOfSymbol, statusHtml } from "./task-status";
 import { formatTaskRepeat } from "./task-repeat";
 import { findRepeatPhrase } from "./task-repeat-parse";
+import { taskAssigneesValue } from "./task-assignee";
 import { splitTabs } from "./tabs-markdown";
 import { PAGE_BREAK_HTML } from "./page-break-node";
 import { BLOCK_COLOR_COMMENT, CELL_COLORS_COMMENT, blockColor, parseCellColors } from "./block-colors";
@@ -194,6 +195,10 @@ function attachCaptions(tokens: Token[]) {
   return tokens;
 }
 
+// "👤" and the mentions after it, at the end of a task's text (#998); a
+// colour marker (#238) and a block marker (#88) may follow.
+const TASK_PEOPLE = /\s*👤((?:\s*<span\b[^>]*\bdata-mention="[\w-]{1,64}"[^>]*>[^<]*<\/span>)+)(?=(?:\s*<!--flowplan-color:[a-z-]+-->)?(?:\s+\^[A-Za-z0-9-]{1,64})?\s*$)/u;
+const MENTION_SPAN = /<span\b[^>]*\bdata-mention="([\w-]{1,64})"[^>]*>@?([^<]*)<\/span>/g;
 // "📅 2026-05-04" (Obsidian Tasks) at the end of a task's rendered text
 // becomes its due date (a block marker " ^id" may follow, #88).
 function dueDate(html: string) {
@@ -207,6 +212,16 @@ function dueDate(html: string) {
     const found = findRepeatPhrase(phrase);
     if (!found || phrase.trim().length !== found.raw.trim().length) return whole;
     attrs += ` data-repeat="${formatTaskRepeat(found.rule)}"`;
+    return "";
+  });
+  // "👤 @Anna" (#998) before them – as mentions (a directive or the source
+  // view's HTML): the people the task is given to. A plain "@Anna" names
+  // nobody and stays text.
+  html = html.replace(TASK_PEOPLE, (whole: string, spans: string) => {
+    const people = [...spans.matchAll(MENTION_SPAN)].map((m) => ({ id: m[1], name: decode(m[2]) }));
+    const value = taskAssigneesValue(people);
+    if (!value) return whole;
+    attrs += ` data-assignees="${escaped(value)}"`;
     return "";
   });
   return { html, attrs };

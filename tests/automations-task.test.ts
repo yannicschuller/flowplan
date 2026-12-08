@@ -72,7 +72,8 @@ test("into the record's document: task item with person, due date and heading; o
   assert.match(doc, /data-type="taskItem"/);
   assert.match(doc, new RegExp(`data-due="${plusDays(3)}"`));
   assert.match(doc, /Follow up: Printer \(Done\)/);
-  assert.match(doc, new RegExp(`data-mention="${editor.id}"`));
+  // The person as the task's assignee (#998), not a mention in its text.
+  assert.match(doc, new RegExp(`data-assignees="[^"]*${editor.id}`));
   // It is in the task index ("Meine Aufgaben") for its person.
   const indexed = await all<{ text: string; due: string; assignee: string }>("SELECT text,due,assignee FROM doc_tasks WHERE page_id=? AND row_id=?", tickets, rid);
   assert.equal(indexed.length, 1);

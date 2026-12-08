@@ -31,6 +31,7 @@ import { exportUrl } from "./export-docx";
 import type { Identity } from "./types";
 import { exportImageSource } from "./image-view";
 import { TAG_MENTION, tagMentionText } from "./tag-mention";
+import { taskAssigneesText } from "./task-assignee";
 
 export type TextExportContext = {
   // The address a link keeps (absolute), null to keep only its text.
@@ -269,6 +270,9 @@ export function documentJira(html: string, context: TextExportContext): string {
           after.push(block(child));
         }
       });
+      // The people it is given to (#998), then its due date.
+      const people = item.type.name === "taskItem" ? taskAssigneesText(item.attrs.assignees) : "";
+      if (people) text += ` ${jiraText(people)}`;
       if (item.type.name === "taskItem" && /^\d{4}-\d{2}-\d{2}$/.test(String(item.attrs.due || ""))) text += ` (📅 ${item.attrs.due})`;
       if (item.type.name === "taskItem") text += continuedSuffix(item.attrs);
       lines.push(`${own} ${text.trim()}`.trimEnd(), ...after);

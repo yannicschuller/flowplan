@@ -15,6 +15,10 @@
 // "Link zum Journal-Tag", with today's date chip right below. A word still
 // being typed ("übermo") offers its date after the pages
 // (dateChipPlace()).
+//
+// In a task's line (#997, peopleFirst): the people come first, the person
+// writing first among them – picking one gives the task to them (#998,
+// components/editor.tsx).
 import { useEffect, useId, useState, type ComponentProps, type ReactNode } from "react";
 import { CalendarBlank, CalendarDots } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
@@ -26,6 +30,7 @@ import { shownPageIcon } from "@/lib/page-link-icons";
 import { chipIso, type DateChipValue } from "@/lib/date-chip";
 import { dateChipPlace, dateChipSuggestions } from "@/lib/date-chip-parse";
 import { readerZone, shownDateChip } from "@/lib/date-chip-show";
+import { mentionPeople } from "@/lib/mention-people";
 
 // A page as the dialog needs it (the person's page list: only what they may read).
 export type MentionPage = {
@@ -84,6 +89,8 @@ export function MentionPicker({
   extra,
   files = false,
   dates = false,
+  peopleFirst = false,
+  selfId,
 }: {
   open: boolean;
   query: string;
@@ -106,6 +113,10 @@ export function MentionPicker({
   files?: boolean;
   // Dates as date chips too (#983).
   dates?: boolean;
+  // People first, the person writing first among them (#997: "@" in a
+  // task line, where a person is who the task is given to).
+  peopleFirst?: boolean;
+  selfId?: string;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -132,13 +143,16 @@ export function MentionPicker({
   const dayOpen = !!day && (day.date === todayLocal() || journalDays.has(day.date));
   const records = useRecordReferences(workspaceId, open ? query : "", excludeRowId);
   const fileHits = useFileReferences(files ? workspaceId : undefined, open ? query : "");
-  const people = open ? members.filter((u) => !term || u.name.toLowerCase().includes(term)) : [];
+  // In a task line (#997): yourself first.
+  const people = open ? mentionPeople(members, term, peopleFirst ? selfId : null) : [];
+  const peopleItems = people.map((member) => ({ key: `member:${member.id}`, pick: () => onPick({ kind: "person", member }) }));
   const untitled = t("Ohne Titel", "Untitled");
   // The text is a date: first; a word being typed: after the pages.
   const dateHits = dates && open ? dateChipSuggestions(query, { today: todayLocal(), locale, zone: readerZone() }) : { exact: false, dates: [] };
   const dateItems = dateHits.dates.map((value) => ({ key: `date:${chipIso(value)}`, pick: () => onPick({ kind: "date", value }) }));
   const place = dateChipPlace({ exact: dateHits.exact, journalToday: !!day && dayOpen && day.label === "today" });
   const items: Item[] = [
+    ...(peopleFirst ? peopleItems : []),
     ...(place === "first" ? dateItems : []),
     ...(day && dayOpen ? [{ key: "day", pick: () => onPick({ kind: "day", date: day.date }) }] : []),
     ...(place === "after-journal" ? dateItems : []),
@@ -153,7 +167,7 @@ export function MentionPicker({
       key: `record:${record.rowId}`,
       pick: () => onPick({ kind: "record", record, title: record.alias || record.title || untitled }),
     })),
-    ...people.map((member) => ({ key: `member:${member.id}`, pick: () => onPick({ kind: "person", member }) })),
+    ...(peopleFirst ? [] : peopleItems),
     ...fileHits.map((file) => ({ key: `file:${file.id}`, pick: () => onPick({ kind: "file", file }) })),
   ];
   // The highlight follows its hit, not its place: records and blocks that
@@ -205,6 +219,17 @@ export function MentionPicker({
       })}
     </div>
   );
+  const peopleGroup = people.length > 0 && (
+    <div role="group" aria-labelledby={`${listId}-people`}>
+      <h3 id={`${listId}-people`} role="presentation">{peopleFirst ? t("Aufgabe zuweisen", "Assign task") : t("Personen", "People")}</h3>
+      {people.map((u) => (
+        <button key={u.id} {...option(`member:${u.id}`)}>
+          @{u.name}
+          {u.id === selfId && peopleFirst && <small className="muted"> · {t("du", "you")}</small>}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <Modal sheet
       onCloseAutoFocus={onCloseAutoFocus}
@@ -242,6 +267,7 @@ export function MentionPicker({
           aria-label={t("Seiten, Einträge und Personen suchen", "Search pages, records and people")}
         />
         <div id={`${listId}-list`} role="listbox" aria-label={t("Seite, Eintrag oder Person erwähnen", "Mention a page, record or person")}>
+          {peopleFirst && peopleGroup}
           {place === "first" && dateGroup}
           {day && (
             <div role="group" aria-labelledby={`${listId}-day`}>
@@ -276,16 +302,7 @@ export function MentionPicker({
           {place === "after-pages" && dateGroup}
           {extra?.render(option)}
           <RecordReferences hits={records} query={query} labelId={`${listId}-records`} option={option} />
-          {people.length > 0 && (
-            <div role="group" aria-labelledby={`${listId}-people`}>
-              <h3 id={`${listId}-people`} role="presentation">{t("Personen", "People")}</h3>
-              {people.map((u) => (
-                <button key={u.id} {...option(`member:${u.id}`)}>
-                  @{u.name}
-                </button>
-              ))}
-            </div>
-          )}
+          {!peopleFirst && peopleGroup}
           {fileHits.length > 0 && (
             <div role="group" aria-labelledby={`${listId}-files`}>
               <h3 id={`${listId}-files`} role="presentation">{t("Dateien", "Files")}</h3>

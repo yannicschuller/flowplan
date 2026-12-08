@@ -51,6 +51,7 @@ import { captureSuggestMode } from "./ai/capture-suggest";
 import { captureImproveMode } from "./ai/capture-improve";
 import type { Field, Identity, Page, View } from "./types";
 import { mapAsync } from "./each-async";
+import { taskAssigneesValue } from "./task-assignee";
 
 const url = (pageId: string, rowId?: string | null) => `/${pageLocationHash({ pageId, ...(rowId ? { rowId } : {}) })}`;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -285,10 +286,11 @@ export const desktopSaveSchema = z.object({
 });
 
 const isHttps = (value: string | undefined) => !!value && /^https:\/\/\S+$/i.test(value);
-const taskHtml = (title: string, due: string, mention: { id: string; name: string } | null) =>
-  `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${due}"><p>${escaped(title)}${
-    mention ? ` <span data-mention="${mention.id}" class="mention">@${escaped(mention.name)}</span>` : ""
-  }</p></li></ul>`;
+// The person as the task's assignee (#998, lib/task-assignee.ts), not a name in its text.
+const taskHtml = (title: string, due: string, person: { id: string; name: string } | null) => {
+  const people = person ? taskAssigneesValue([person]) : null;
+  return `<ul data-type="taskList"><li data-type="taskItem" data-checked="false" data-due="${due}"${people ? ` data-assignees="${escaped(people)}"` : ""}><p>${escaped(title)}</p></li></ul>`;
+};
 const paragraphs = (text: string) =>
   text
     .split(/\n{2,}/)
