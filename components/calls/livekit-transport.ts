@@ -11,7 +11,7 @@
 // (the account's id for a person's main device).
 import { ConnectionQuality, LocalVideoTrack, Room, RoomEvent, Track, VideoQuality, type RemoteParticipant, type RemoteTrackPublication } from "livekit-client";
 import type { LinkQuality } from "@/lib/calls/quality";
-import { sampleOf } from "./call-stats";
+import { relayOf, sampleOf } from "./call-stats";
 import { peerOfIdentity } from "@/lib/calls/identity";
 import type { CallTransport, LocalTracks, RemoteMedia, TransportPeer, TransportStats } from "./transport";
 
@@ -186,6 +186,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       const local = room.localParticipant;
       const sent = await Promise.all([...local.trackPublications.values()].map((pub) => pub.track?.getRTCStatsReport().catch(() => undefined)));
       const own = sampleOf(sent, at);
+      out.relay = relayOf(sent);
       out.own = { ...(own ?? { at, packetsReceived: 0, packetsLost: 0, bytesReceived: 0, outLoss: null, rtt: null }), packetsReceived: 0, packetsLost: 0, bytesReceived: 0, server: serverQuality(local.connectionQuality) };
       return out;
     },

@@ -778,6 +778,20 @@ const pages: Scene[] = [
       await waitDialog(page, "GitHub issue: preview");
     },
   },
+  // Überwachung → Chat & Anrufe (monitoring-comms.tsx, lib/comms-stats.ts):
+  // the health of media server, TURN and Whisper, the live numbers and a
+  // year of example days (comms-seed.ts; real time, the server keeps 365).
+  {
+    id: "admin-monitoring-chat-calls",
+    group: "Admin",
+    title: "Monitoring: chat & calls",
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.open("#settings/instance/monitoring/chat-calls");
+      await page.locator("#chat-calls .mon-comms-charts").waitFor();
+      await page.locator("#chat-calls").scrollIntoViewIfNeeded();
+    },
+  },
   // Administration → Meldungen: one report on its own page with the
   // decision (lib/content-reports.ts) – reported through the public API.
   {

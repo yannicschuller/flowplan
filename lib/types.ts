@@ -524,6 +524,10 @@ export type Bootstrap = {
     transcriptionMinutes?: number;
     recordingMaxMinutes?: number;
     liveTranscription?: boolean;
+    // Calls this person starts run over the media server (lib/calls/route.ts);
+    // `mediaServerConfigured`: the instance has one (LiveKit).
+    mediaServer?: boolean;
+    mediaServerConfigured?: boolean;
     // The largest file an import takes, in MB (lib/importers/upload.ts,
     // #855); `importMbFixed`: set for the instance by FLOWPLAN_IMPORT_MAX_MB.
     importMb?: number;

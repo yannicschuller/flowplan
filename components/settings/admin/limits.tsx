@@ -347,6 +347,26 @@ function GroupLimits() {
                     },
                   ]
                 : []),
+              // The media server for calls the group's members start (lib/calls/route.ts) – only where the instance has one.
+              ...(view.mediaServerConfigured
+                ? [
+                    {
+                      key: "mediaServer",
+                      header: t("Medienserver für Anrufe", "Media server for calls"),
+                      render: (r: GroupLimitRule) => (
+                        <Select
+                          aria-label={t(`${name(r.target)}: Medienserver für Anrufe`, `${name(r.target)}: media server for calls`)}
+                          value={r.limits.mediaServer === true ? "on" : r.limits.mediaServer === false ? "off" : ""}
+                          onChange={(e) => set(r, "mediaServer", e.target.value === "on" ? true : e.target.value === "off" ? false : null)}
+                        >
+                          <option value="">{view.mediaServerDefault === false ? t("Standard (aus)", "Default (off)") : t("Standard (an)", "Default (on)")}</option>
+                          <option value="on">{t("An", "On")}</option>
+                          <option value="off">{t("Aus", "Off")}</option>
+                        </Select>
+                      ),
+                    },
+                  ]
+                : []),
               // Who may share publicly (#819, lib/public-sharing.ts).
               {
                 key: "publicAge",

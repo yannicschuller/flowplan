@@ -71,6 +71,7 @@ import { confirmAddress } from "./local-auth";
 import { cancelUnconfirmed, markUnconfirmed, pendingDeletionOf, resendKeepLink, unconfirmedPlan } from "./unconfirmed-deletion";
 import { addToDirectoryGroup, directoryGroupMembers, directoryGroupNames, personDirectoryGroups, removeFromDirectoryGroup } from "./directory-groups";
 import { transcriptionQuota } from "./transcription-quota";
+import { mediaServerConfigured } from "./calls/media-config";
 import { importEnvMb, importLimitMb } from "./importers/upload";
 import { assertMayCreateWorkspace, MAX_RECORDING_MINUTES, limitGroupNames, ownedWorkspaces, setGroupLimits, setUserLimits, userBytes, userLimitDetails, userStorageCheckpoint } from "./user-limits";
 import { exportLimitsFile, importLimitsFile } from "./limits-file";
@@ -434,12 +435,14 @@ async function myLimits(user: Identity, memberOf: { id: string; name: string }[]
     byWorkspace: await bytesPerWorkspace(user.id, memberOf),
     // Transcription minutes this month (#817); null without a service.
     transcription: transcriptionEnabled() ? await transcriptionQuota(user) : null,
+    // The media server for calls (lib/calls/route.ts): only shown where the instance has one.
+    mediaServerConfigured: mediaServerConfigured(),
   };
   // The largest import (lib/importers/upload.ts, #855): the import page
   // refuses a larger file before uploading it.
   const imports = (uploadMb: number) => ({ importMb: importLimitMb(uploadMb), importMbFixed: importEnvMb() !== null });
   if (user.isAdmin)
-    return { storageMb: 0, workspaces: 0, uploadMb: settings.maxUploadMb, transcriptionMinutes: 0, recordingMaxMinutes: MAX_RECORDING_MINUTES, liveTranscription: true, publicMinAgeDays: 0, publicDaily: 0, admin: true, groupNames: {}, ...imports(settings.maxUploadMb), ...usage };
+    return { storageMb: 0, workspaces: 0, uploadMb: settings.maxUploadMb, transcriptionMinutes: 0, recordingMaxMinutes: MAX_RECORDING_MINUTES, liveTranscription: true, mediaServer: true, publicMinAgeDays: 0, publicDaily: 0, admin: true, groupNames: {}, ...imports(settings.maxUploadMb), ...usage };
   const { values, sources } = await userLimitDetails(user.id);
   const groups = Object.values(sources).flatMap((s) => [...(s.group ? [s.group] : []), ...(s.addons || []).map((a) => a.group)]);
   return { ...values, sources, groupNames: groups.length ? await limitGroupNames(groups) : {}, ...imports(values.uploadMb), ...usage };

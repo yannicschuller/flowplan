@@ -7,7 +7,8 @@
 // (/api/admin/operations) and the switch of the usage statistics. The
 // maintenance notice has its own section (#settings/instance/maintenance).
 // Anchors: #settings/instance/monitoring/<health|recommendations|traffic|errors|server|restarts|people|signins|refused|storage|
-// deliveries|ai|queues|events|actions|system|workers|instance|alerts|metrics>.
+// deliveries|ai|queues|events|actions|chat-calls|system|workers|instance|alerts|metrics>.
+// Chat & Anrufe (chat-calls) is monitoring-comms.tsx, loaded when near.
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -128,6 +129,7 @@ export default function MonitoringSection() {
               <Actions d={d} ops={ops} reload={() => void live.reload()} />
             </div>
           </div>
+          <CommsWhenVisible />
         </>
       )}
       {d && <System s={d.system} />}
@@ -1017,6 +1019,38 @@ function RestartsWhenVisible() {
     return () => io.disconnect();
   }, [shown]);
   return shown ? <RestartsCard /> : <RestartsPlaceholder ref={ref} />;
+}
+
+// Chat & Anrufe (monitoring-comms.tsx): like the restarts, its code and
+// data load once the card is near the screen or its anchor is opened.
+const CommsCard = dynamic(() => import("./monitoring-comms").then((m) => m.CommsCard), { ssr: false, loading: () => <CommsPlaceholder /> });
+function CommsPlaceholder({ ref }: { ref?: Ref<HTMLElement> }) {
+  const t = useT();
+  return (
+    <section className="setting-group mon-card" id="chat-calls" aria-labelledby="chat-calls-title" ref={ref}>
+      <header>
+        <div>
+          <h2 id="chat-calls-title">{t("Chat & Anrufe", "Chat & calls")}</h2>
+        </div>
+      </header>
+      <div className="mon-card-body">
+        <p className="muted">{t("Lädt …", "Loading …")}</p>
+      </div>
+    </section>
+  );
+}
+function CommsWhenVisible() {
+  const ref = useRef<HTMLElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (shown || !element) return;
+    if (typeof IntersectionObserver === "undefined") return setShown(true);
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setShown(true), { rootMargin: "300px" });
+    io.observe(element);
+    return () => io.disconnect();
+  }, [shown]);
+  return shown ? <CommsCard /> : <CommsPlaceholder ref={ref} />;
 }
 
 function SecondInstanceWarning({ s }: { s: SystemOverview }) {

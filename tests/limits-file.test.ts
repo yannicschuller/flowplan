@@ -525,3 +525,34 @@ test("transcription (#817) and public sharing (#819): per plan and group, null r
   await assert.rejects(importFile(bad, false), /Fehler/);
   assert.deepEqual(await rows(), removed);
 });
+
+test("the media server for calls: callsMediaServer per plan (boolean or string), null removes, validation, round trip", async () => {
+  const rows = async () => Object.fromEntries((await all<{ target: string; limits: string }>("SELECT target,limits FROM group_limits")).map((r) => [r.target, JSON.parse(r.limits)]));
+  const start = await rows();
+  // Creem's metadata holds strings: "true"/"false" are read as booleans, like transcribeLive.
+  const file = { version: 1, plans: [{ group: "Flowplan Plus", kind: "plan", callsMediaServer: "true" }, { group: "Flowplan Pro", kind: "plan", callsMediaServer: false }] };
+  const dry = await importFile(file, true);
+  assert.equal(dry.ok, true, JSON.stringify(dry.errors));
+  assert.deepEqual(dry.changes.map((c) => (c.area === "limits" ? `${c.name} ${c.field} ${c.before} → ${c.after}` : c.area)).sort(), ["Flowplan Plus mediaServer null → true", "Flowplan Pro mediaServer null → false"]);
+  assert.equal((await importFile(file, false)).applied, true);
+  const after = await rows();
+  assert.deepEqual(after["dir:Flowplan Plus"], { ...start["dir:Flowplan Plus"], mediaServer: true });
+  assert.deepEqual(after["dir:Flowplan Pro"], { ...start["dir:Flowplan Pro"], mediaServer: false });
+  // Mara (Flowplan Plus) may start calls over the media server.
+  const details = await userLimitDetails(member.id);
+  assert.equal(details.values.mediaServer, true);
+  assert.deepEqual(details.sources.mediaServer, { from: "group", group: "dir:Flowplan Plus" });
+  // The export writes it; its round trip has no changes.
+  const exported = (await command(admin, { action: "admin.limitsExport" })) as Json;
+  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Plus").callsMediaServer, true);
+  assert.equal(exported.plans.find((p: Json) => p.group === "Flowplan Pro").callsMediaServer, false);
+  assert.deepEqual((await importFile(JSON.stringify(exported), true)).changes, []);
+  // Anything but a boolean or "true"/"false" is refused with its path.
+  const refused = await importFile({ version: 1, plans: [{ group: "Flowplan Plus", kind: "plan", callsMediaServer: "yes" }] }, true);
+  assert.deepEqual(refused.errors.map((e) => `${e.path} ${e.code}`), ["plans[0].callsMediaServer invalid"]);
+  assert.deepEqual(refused.errors[0].allowed, ["true", "false"]);
+  // null removes the group's value.
+  const cleared = await importFile({ version: 1, plans: [{ group: "Flowplan Plus", kind: "plan", callsMediaServer: null }, { group: "Flowplan Pro", kind: "plan", callsMediaServer: null }] }, false);
+  assert.equal(cleared.applied, true);
+  assert.deepEqual(await rows(), start);
+});

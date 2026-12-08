@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 190;
+export const SCHEMA_VERSION = 192;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1887,6 +1887,13 @@ function migrate(d: DatabaseSync) {
   // spotlight.ts): a new nullable column an older version leaves alone, so
   // the schema number stays.
   migrateCallSpotlight(d);
+  // Schema 191 – the media server per call (lib/calls/route.ts):
+  // calls.media_route.
+  migrateCallMediaRoute(d);
+  // Schema 192 – statistics of chat and calls for the monitoring
+  // (lib/comms-stats.ts): metrics_comms_day, metrics_calls_open and an
+  // index of chat messages by time.
+  migrateCommsStats(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3468,11 +3475,40 @@ export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS video_clips(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,seconds INTEGER NOT NULL,source TEXT NOT NULL,transcript TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,tried_at INTEGER);
     CREATE INDEX IF NOT EXISTS video_clips_pending ON video_clips(transcript) WHERE transcript='pending';`);
 }
+// Schema 192 – statistics of chat and calls (Administration → Überwachung →
+// Chat & Anrufe, lib/comms-stats.ts). Counts only – no person, call,
+// conversation, workspace or content:
+// metrics_comms_day – one row per local day, kept COMMS_KEEP_DAYS (365):
+//   calls that ended, their seconds, the sum of each call's largest size
+//   (people and guests), calls through the media server, with captions,
+//   with an ICE report and over a TURN relay, the most calls and people at
+//   once (sampled), recordings and their bytes, transcription seconds,
+//   chat messages and conversations with a message that day, and the last
+//   time a browser reported a relayed connection.
+// metrics_calls_open – per running call what its statistics need until it
+//   ends (its largest size, media server, captions, relay); removed when
+//   the call is counted.
+// chat_messages_created – the messages of the last hour, counted live.
+export function migrateCommsStats(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS metrics_comms_day(day TEXT PRIMARY KEY,calls INTEGER NOT NULL DEFAULT 0,call_seconds INTEGER NOT NULL DEFAULT 0,call_people INTEGER NOT NULL DEFAULT 0,call_guests INTEGER NOT NULL DEFAULT 0,calls_media_server INTEGER NOT NULL DEFAULT 0,calls_captions INTEGER NOT NULL DEFAULT 0,calls_ice INTEGER NOT NULL DEFAULT 0,calls_relay INTEGER NOT NULL DEFAULT 0,peak_calls INTEGER NOT NULL DEFAULT 0,peak_people INTEGER NOT NULL DEFAULT 0,recordings INTEGER NOT NULL DEFAULT 0,recording_bytes INTEGER NOT NULL DEFAULT 0,transcribed_seconds INTEGER NOT NULL DEFAULT 0,chat_messages INTEGER NOT NULL DEFAULT 0,active_channels INTEGER NOT NULL DEFAULT 0,last_relay_at INTEGER);
+    CREATE TABLE IF NOT EXISTS metrics_calls_open(call_id TEXT PRIMARY KEY,started_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,peak_people INTEGER NOT NULL DEFAULT 0,peak_guests INTEGER NOT NULL DEFAULT 0,media_server INTEGER,captions INTEGER NOT NULL DEFAULT 0,ice INTEGER NOT NULL DEFAULT 0,relay INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS chat_messages_created ON chat_messages(created_at);`);
+}
 // calls.spotlight: the tile a moderator put large for everyone – a
 // person's id or "screen:<peer>" (NULL: none).
 export function migrateCallSpotlight(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).some((c) => c.name === "spotlight"))
     d.exec("ALTER TABLE calls ADD COLUMN spotlight TEXT");
+}
+// Schema 191 – calls.media_route: how a call's media travels, decided when
+// it starts by the starter's limit `mediaServer` (lib/calls/route.ts):
+// "livekit", "mesh" or "plan" (peer to peer although the instance has a
+// media server). NULL: a call started before – it follows the instance's
+// setup. An older version would start every call over the media server
+// again, hence the number.
+export function migrateCallMediaRoute(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).some((c) => c.name === "media_route"))
+    d.exec("ALTER TABLE calls ADD COLUMN media_route TEXT");
 }
 // Schema 190 – in-call features with server state (calls package):
 // calls.co_moderators – the people a moderator made co-moderators of this

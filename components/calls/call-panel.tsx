@@ -41,7 +41,7 @@ import { activeCall, closeCall, reclaimCall, serverActiveCall, showCall, subscri
 import { devicePeers, screensShared, type CallSession, type Notice, type SessionView } from "./call-session";
 import { CallMediaSettings } from "./call-media-settings";
 import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
-import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionList, RecordingNotice } from "./call-extras";
+import { BreakoutBar, Broadcasts, CallTools, ConsentGate, MediaPlanHint, noticeText, QuestionList, RecordingNotice } from "./call-extras";
 import { CallView } from "./call-stage";
 import { CallNetworkNotice, CallViewActions, CallViewSettings, useCallFullView, useCallKeys } from "./call-view-controls";
 import { CallPip } from "./call-pip";
@@ -327,7 +327,9 @@ function CallNotice({ notice }: { notice: Notice | null }) {
 
 function Hints({ view, self }: { view: SessionView; self: Self }) {
   const t = useT();
-  const people = view.call?.people.length ?? 0;
+  // Over the media server the call stays in full quality at any size (lib/calls/limits.ts callMode).
+  const people = view.call?.media === "livekit" ? 0 : (view.call?.people.length ?? 0);
+  const plan = view.call?.features.plan;
   const failed = view.remote.filter((r) => r.state === "failed");
   const names = new Map(devicePeers(view.call?.people ?? [], view.peer).map((d) => [d.id, d.person.name]));
   return (
@@ -340,7 +342,14 @@ function Hints({ view, self }: { view: SessionView; self: Self }) {
       {people >= CALL_AUDIO_ONLY_FROM ? (
         <p className="call-hint">
           {t(`Ab ${CALL_AUDIO_ONLY_FROM} Personen ist der Anruf nur Audio.`, `From ${CALL_AUDIO_ONLY_FROM} people on, the call is audio only.`)}
-          {self.admin && <> {t("Für größere Anrufe mit Video kann die Instanz einen Medienserver (LiveKit) bekommen.", "For larger calls with video, the instance can get a media server (LiveKit).")}</>}
+          {plan ? (
+            <>
+              {" "}
+              <MediaPlanHint url={plan.url} />
+            </>
+          ) : (
+            self.admin && <> {t("Für größere Anrufe mit Video kann die Instanz einen Medienserver (LiveKit) bekommen.", "For larger calls with video, the instance can get a media server (LiveKit).")}</>
+          )}
         </p>
       ) : people >= CALL_REDUCED_FROM ? (
         <p className="call-hint">{t(`Ab ${CALL_REDUCED_FROM} Personen wird Video kleiner gesendet, damit alle verbunden bleiben.`, `From ${CALL_REDUCED_FROM} people on, video is sent smaller so everyone stays connected.`)}</p>

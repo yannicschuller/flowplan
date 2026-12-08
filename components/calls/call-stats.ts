@@ -12,6 +12,32 @@ type Entry = Record<string, unknown> & {
 };
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
+// Whether the connection runs over a TURN relay: the selected candidate
+// pair (a transport's selectedCandidatePairId, else a pair marked selected
+// or nominated and succeeded) with a relay candidate on either side. null:
+// no selected pair yet. Only this boolean leaves the browser (POST
+// /api/calls/ice, lib/comms-stats.ts) – never a candidate or an address.
+export function relayOf(reports: Iterable<RTCStatsReport | undefined | null>): boolean | null {
+  let found = false;
+  for (const report of reports) {
+    if (!report) continue;
+    const pairs: Entry[] = [];
+    report.forEach((value) => {
+      const s = value as Entry;
+      if (s.type === "transport" && typeof s.selectedCandidatePairId === "string") {
+        const pair = report.get(s.selectedCandidatePairId) as Entry | undefined;
+        if (pair) pairs.push(pair);
+      } else if (s.type === "candidate-pair" && (s.selected || s.nominated) && s.state === "succeeded") pairs.push(s);
+    });
+    for (const pair of pairs) {
+      found = true;
+      const side = (id: unknown) => (typeof id === "string" ? (report.get(id) as Entry | undefined)?.candidateType : undefined);
+      if (side(pair.localCandidateId) === "relay" || side(pair.remoteCandidateId) === "relay") return true;
+    }
+  }
+  return found ? false : null;
+}
+
 export function sampleOf(reports: Iterable<RTCStatsReport | undefined | null>, at = Date.now()): StatsSample | null {
   let packetsReceived = 0,
     packetsLost = 0,
