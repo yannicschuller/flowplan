@@ -7,7 +7,8 @@ import { nestSelection } from "./toggle-nesting";
 import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import { Extension, Mark, Node, mergeAttributes, getSchema, getMarkRange, getAttributesFromExtensions, getRenderedAttributes } from "@tiptap/core";
 import { NodeSelection, Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
-import { PAGE_CHIP, chipFromElement, chipTitle, isPageChipHref } from "./page-chip";
+import { PAGE_CHIP, chipDisplay, chipFromElement, chipTitle, isPageChipHref } from "./page-chip";
+import { fileBlockDisplay } from "./file-blocks";
 import { TagMention } from "./tag-mention";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
@@ -1119,6 +1120,8 @@ export const PageLink = Node.create({
     return {
       href: { default: "", parseHTML: (el) => chipFromElement(el)?.href ?? null, rendered: false },
       title: { default: "", parseHTML: (el) => chipFromElement(el)?.title ?? null, rendered: false },
+      // A chip in the text or a card over the full width (#1000).
+      display: { default: "chip", parseHTML: (el) => chipDisplay(el.getAttribute("data-display")), rendered: false },
     };
   },
   // Before the link mark's "a[href]": page links with plain text are chips.
@@ -1127,7 +1130,13 @@ export const PageLink = Node.create({
     "a",
     // target and rel as the link mark writes them: read-only views open
     // the page in place (components/link-preview.tsx), exports keep them.
-    { href: isPageChipHref(node.attrs.href) ? node.attrs.href : "#", "data-page-link": "", target: "_blank", rel: "noopener noreferrer" },
+    {
+      href: isPageChipHref(node.attrs.href) ? node.attrs.href : "#",
+      "data-page-link": "",
+      ...(chipDisplay(node.attrs.display) === "card" ? { "data-display": "card" } : {}),
+      target: "_blank",
+      rel: "noopener noreferrer",
+    },
     chipTitle(String(node.attrs.title || "")) || "\u200b",
   ],
   renderText: ({ node }) => String(node.attrs.title || ""),
@@ -1220,6 +1229,8 @@ export const widthStyle = (width: unknown) =>
   Number(width) !== 100
     ? { style: `width: ${Number(width)}%` }
     : {};
+// data-display="full" on a file card shown at full width (#1000).
+const fullDisplay = (display: unknown) => (fileBlockDisplay(display) === "full" ? { "data-display": "full" } : {});
 export const Media = Node.create({
   name: "media",
   group: "block",
@@ -1233,6 +1244,13 @@ export const Media = Node.create({
       width: {
         default: 100,
         parseHTML: (el: HTMLElement) => mediaWidth(el.getAttribute("style")),
+      },
+      // A file card (PDF, 3D/CAD, HTML, spreadsheet, Office) at the
+      // content's full width or compact (#1000, lib/file-blocks.ts): blocks
+      // without it stay compact, new ones start at full width.
+      display: {
+        default: "compact",
+        parseHTML: (el: HTMLElement) => fileBlockDisplay(el.getAttribute("data-display")),
       },
     };
   },
@@ -1380,6 +1398,7 @@ export const Media = Node.create({
           "data-pdf": src,
           "data-title": title || "PDF",
           class: "pdf-block",
+          ...fullDisplay(node.attrs.display),
           ...widthStyle(node.attrs.width),
         },
         ["a", { href: src }, title || "PDF"],
@@ -1391,6 +1410,7 @@ export const Media = Node.create({
           "data-model": src,
           "data-title": title || "3D",
           class: "model-block",
+          ...fullDisplay(node.attrs.display),
         },
         ["a", { href: src }, title || "3D"],
       ];
@@ -1401,6 +1421,7 @@ export const Media = Node.create({
           "data-html-file": "true",
           "data-title": title || "HTML",
           class: "html-block",
+          ...fullDisplay(node.attrs.display),
         },
         ["a", { href: src }, title || "HTML"],
       ];
@@ -1411,6 +1432,7 @@ export const Media = Node.create({
           "data-sheet-file": "true",
           "data-title": title || "CSV",
           class: "sheet-block",
+          ...fullDisplay(node.attrs.display),
         },
         ["a", { href: src }, title || "CSV"],
       ];
@@ -1421,6 +1443,7 @@ export const Media = Node.create({
           "data-office-file": "true",
           "data-title": title || "Office",
           class: "office-block",
+          ...fullDisplay(node.attrs.display),
         },
         ["a", { href: src }, title || "Office"],
       ];

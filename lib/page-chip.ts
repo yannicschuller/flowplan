@@ -126,8 +126,41 @@ export function chipsFromLinks(doc: PMNode): PMNode | null {
 }
 const sameMarks = (a: readonly Mark[], b: readonly Mark[]) => a.length === b.length && a.every((m, i) => m.eq(b[i]));
 
+// How a page link shows (#1000): as a chip in the text (the default, and
+// every link stored before) or as a card over the content's full width
+// with the page's icon and title, like a chapter list. Stored as
+// data-display="card" on the <a>; everything that reads links (exports,
+// backlinks, search) reads it as before.
+export type ChipDisplay = "chip" | "card";
+export const chipDisplay = (value: unknown): ChipDisplay => (value === "card" ? "card" : "chip");
+
 // The JSON content of a chip, for insertContent and the like.
-export const pageChipContent = (href: string, title: string) => ({ type: PAGE_CHIP, attrs: { href, title: chipTitle(title) || title } });
+export const pageChipContent = (href: string, title: string, display: ChipDisplay = "chip") => ({
+  type: PAGE_CHIP,
+  attrs: { href, title: chipTitle(title) || title, ...(display === "card" ? { display } : {}) },
+});
+
+// The page links in the ranges, with their place.
+export function chipsIn(doc: PMNode, ranges: { from: number; to: number }[]) {
+  const found: { pos: number; node: PMNode }[] = [];
+  for (const { from, to } of ranges)
+    doc.nodesBetween(Math.max(0, from), Math.min(to, doc.content.size), (node, pos) => {
+      if (node.type.name === PAGE_CHIP && !found.some((f) => f.pos === pos)) found.push({ pos, node });
+      return !node.isLeaf;
+    });
+  return found;
+}
+// Every page link in the ranges shown as `display`; false when there was
+// none to change. Attribute changes keep all positions.
+export function setChipDisplay(tr: Transform, ranges: { from: number; to: number }[], display: ChipDisplay) {
+  let changed = false;
+  for (const { pos, node } of chipsIn(tr.doc, ranges)) {
+    if (chipDisplay(node.attrs.display) === display) continue;
+    tr.setNodeMarkup(pos, undefined, { ...node.attrs, display });
+    changed = true;
+  }
+  return changed;
+}
 
 // Stored HTML that still has page links as link marks: <a> to a page
 // without data-page-link. Cheap enough to check on every open.

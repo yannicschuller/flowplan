@@ -343,6 +343,13 @@
       "issues": [
         994
       ]
+    },
+    {
+      "de": "Seiten ruhiger gestalten: Neue Dateien wie PDFs, Präsentationen oder Tabellen nehmen die ganze Breite ein – ein PDF mit seinen Seiten und „3 von 12“ zum Blättern; im Blockmenü geht es mit „Kompakt“ zurück zur kleinen Karte. Seitenlinks lassen sich als Karte über die ganze Breite zeigen.",
+      "en": "Calmer pages: new files such as PDFs, presentations or spreadsheets take the full width – a PDF with its pages and “3 of 12” to page through; “Compact” in the block menu brings back the small card. Page links can show as a full-width card.",
+      "issues": [
+        1000
+      ]
     }
   ]
 }

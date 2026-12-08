@@ -21,6 +21,7 @@ import {
   Code,
   Columns,
   Tabs as TabsIcon,
+  Rectangle,
   Copy,
   CopySimple,
   DotsThree,
@@ -39,6 +40,7 @@ import {
   Subtitles,
   SubtitlesSlash,
   Table,
+  TagSimple,
   ListNumbers,
   MagnifyingGlass,
   Rows,
@@ -106,6 +108,8 @@ import {
 } from "@/lib/callout-types";
 import { Modal, deviceOffline, offlineNotice } from "./ui";
 import { isPreviewableSheet } from "@/lib/sheet-files";
+import { fileBlockDisplay, isFileCardKind } from "@/lib/file-blocks";
+import { PAGE_CHIP, chipDisplay, chipsIn, setChipDisplay, type ChipDisplay } from "@/lib/page-chip";
 import EmojiPicker from "./emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/lib/text-direction";
 import { BlockMenu, usePhone, type BlockMenuClose, type BlockMenuItem, type BlockMenuView } from "./block-menu";
@@ -996,6 +1000,7 @@ export function DocumentBlockControls({
   // (#264): the choice ends with the menu, unless Esc closed it.
   const menuChose = useRef(false);
   function openMenu(handle: HTMLElement, block?: DocumentBlock, view = "main", at?: DOMRect) {
+    menuChip.current = null;
     if (menu?.handle === handle && !at) return closeMenu();
     // A handle of chosen blocks (#237): the menu for all of them. Another
     // handle chooses its block, like Notion (#264): the keys (⇧↑/↓, ⌘A,
@@ -1012,9 +1017,31 @@ export function DocumentBlockControls({
   // A right click on a file card (#796: a spreadsheet's, an HTML, Office or
   // 3D file's – a PDF's has a menu of its own, images and videos keep the
   // browser's): the menu of its handle, at the pointer.
+  // A right click on a page link (#1000): "Als Karte" / "Als Chip" for
+  // that link, in the menu of the block it is in.
   const cardMenu = useRef<(event: MouseEvent) => void>(() => {});
+  const menuChip = useRef<number | null>(null);
   cardMenu.current = (event) => {
     const target = event.target instanceof Element ? event.target : null;
+    const chip = target?.closest<HTMLElement>("a[data-page-link]");
+    if (chip && editor?.isEditable && !picking && !event.shiftKey && editor.view.dom.contains(chip)) {
+      // The innermost block with a handle that holds the link.
+      const block = all.filter((b) => editor.view.nodeDOM(b.pos)?.contains(chip)).sort((a, b) => b.pos - a.pos)[0];
+      const handle = block && surface.current?.querySelector<HTMLElement>(`.document-block-handle[data-block-pos="${block.pos}"]`);
+      const pos = block && chipsIn(editor.state.doc, [{ from: block.pos, to: block.pos + block.node.nodeSize }]).find((c) => editor.view.nodeDOM(c.pos) === chip)?.pos;
+      if (!block || !handle || pos === undefined) return;
+      event.preventDefault();
+      const at = new DOMRect(event.clientX, event.clientY, 0, 0);
+      const open = () =>
+        requestAnimationFrame(() => {
+          if (!handle.isConnected) return;
+          openMenu(handle, block, "pageLinks", at);
+          menuChip.current = pos;
+        });
+      if (event.buttons) window.addEventListener("mouseup", open, { once: true, capture: true });
+      else open();
+      return;
+    }
     const card = target?.closest<HTMLElement>(".sheet-block, .html-block, .office-block, .model-block");
     if (!editor?.isEditable || picking || event.shiftKey || !card || !editor.view.dom.contains(card)) return;
     if (target!.closest("img, video, audio, canvas, iframe, object, embed")) return;
@@ -1036,6 +1063,7 @@ export function DocumentBlockControls({
     return () => document.removeEventListener("contextmenu", context, true);
   }, []);
   function closeMenu(reason?: BlockMenuClose) {
+    menuChip.current = null;
     const handle = menu?.handle;
     const chose = menuChose.current;
     menuChose.current = false;
@@ -2048,6 +2076,44 @@ export function DocumentBlockControls({
           checked: Number(only.node.attrs.width || 100) === w,
           run: () => setAttribute(only, { width: w }),
         })),
+      };
+    }
+    // A file block at the content's full width or as the small card (#1000).
+    if (only?.node.type.name === "media" && isFileCardKind(only.node.attrs.kind) && editor.isEditable) {
+      const compact = fileBlockDisplay(only.node.attrs.display) === "compact";
+      items.push({
+        icon: <Rows />,
+        label: t("Kompakt", "Compact"),
+        keywords: "compact small card full width kompakt klein karte volle breite",
+        checked: compact,
+        stay: true,
+        run: () => setAttribute(only, { display: compact ? "full" : "compact" }),
+      });
+    }
+    // Page links as cards or chips (#1000): the one right-clicked, or all in
+    // the chosen blocks.
+    const chipAt = menuChip.current !== null ? editor.state.doc.nodeAt(menuChip.current) : null;
+    const chipRanges =
+      chipAt?.type.name === PAGE_CHIP
+        ? [{ from: menuChip.current!, to: menuChip.current! + chipAt.nodeSize }]
+        : chosenBlocks.map((b) => ({ from: b.pos, to: b.pos + b.node.nodeSize }));
+    const chips = editor.isEditable ? chipsIn(editor.state.doc, chipRanges) : [];
+    if (chips.length) {
+      const shown = new Set(chips.map((c) => chipDisplay(c.node.attrs.display)));
+      const label = chips.length > 1 ? t("Seitenlinks anzeigen", "Show page links") : t("Seitenlink anzeigen", "Show page link");
+      const show = (display: ChipDisplay) => {
+        const tr = editor.state.tr;
+        if (!setChipDisplay(tr, chipRanges, display)) return;
+        editor.view.dispatch(tr.setMeta(BLOCK_SELECTION_META, [...selected.current]));
+        setTick((n) => n + 1);
+      };
+      items.push({ icon: <Rectangle />, label, keywords: "page link card chip karte seitenlink anzeigen display", view: "pageLinks" });
+      views.pageLinks = {
+        title: label,
+        items: [
+          { icon: <Rectangle />, label: t("Als Karte", "Show as card"), checked: shown.size === 1 && shown.has("card"), run: () => show("card") },
+          { icon: <TagSimple />, label: t("Als Chip", "Show as chip"), checked: shown.size === 1 && shown.has("chip"), run: () => show("chip") },
+        ],
       };
     }
     // A linked database's block options (#852): compact (no header and no

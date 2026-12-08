@@ -99,7 +99,7 @@ test("names: .numbers is a spreadsheet the viewer shows, with its own kind; an u
   const url = "/api/files/0b8e2a52-4d3c-4f7e-9a51-3f0c1b2d4e5f";
   assert.deepEqual(fileBlock({ url, name: "Haushalt.numbers", type: "application/vnd.apple.numbers" }), {
     type: "media",
-    attrs: { src: url, kind: "sheet", title: "Haushalt.numbers" },
+    attrs: { src: url, kind: "sheet", title: "Haushalt.numbers", display: "full" },
   });
   assert.equal(fileBlock({ url, name: "Haushalt.numbers", type: "application/x-iwork-numbers-sffnumbers" }).attrs?.kind, "sheet");
 });
