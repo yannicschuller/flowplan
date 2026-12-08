@@ -196,6 +196,9 @@ export const view = z
     // (text wraps, chips wrap), each row as tall as its tallest cell; unset
     // is one line with an ellipsis.
     wrapCells: z.boolean().optional(),
+    // Table on phones (#992, lib/database-phone.ts): the properties of its
+    // cards ("Auf dem Handy zeigen"); unset: chosen automatically.
+    phoneFields: z.array(z.string().min(1).max(500)).max(4).optional(),
     // Table, list, board and gallery: "Zeiterfassung-Knopf zeigen" (#963) –
     // the time property whose timer each record starts and stops with ▶️/⏹️
     // (lib/time-tracking.ts); unset shows no button.

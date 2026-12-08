@@ -342,6 +342,9 @@ export type View = {
   sidePanel?: import("./side-panel").SidePanelPlace;
   // Table: cells wrap to show their whole content (#638); unset is one line.
   wrapCells?: boolean;
+  // Table on phones (#992, lib/database-phone.ts): the properties its cards
+  // show ("Auf dem Handy zeigen", at most four); unset: chosen automatically.
+  phoneFields?: string[];
   // Table, list, board, gallery: the time property started and stopped
   // with ▶️/⏹️ on each record (#963); unset: no button.
   timerField?: string;

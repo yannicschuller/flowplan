@@ -66,10 +66,14 @@ import {
   type RecordOpenMode,
 } from "@/lib/record-layout";
 import { sortByColumn } from "@/lib/column-fit";
-import { canHideField, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
+import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleViewTabs, viewHiddenFields, viewRecordOpenMode } from "@/lib/view-toolbar";
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
-import { DatabaseToolbarChips, SearchChip } from "./database-toolbar";
+import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SortChipBody } from "./database-toolbar";
+import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneLayoutSwitch, PhoneQuickAdd, PhoneRecordPager, PhoneSelectBar, PhoneTools, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet } from "./database-phone";
+import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
+import { PHONE_MEDIA } from "@/lib/phone-media";
+import { useMedia } from "./use-media";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
@@ -1629,6 +1633,32 @@ function DatabaseViewBody({
   );
   const subCollapsed = (group: string, subgroup: string) =>
     collapsed(subgroupCollapseKey(group, subgroup));
+  // Databases on phones (#992, components/database-phone.tsx): a table view
+  // of the database opened as the page shows its records as cards, unless
+  // "Tabelle" was chosen for it on this device. Desktop: never.
+  const phoneLayout = useMedia(PHONE_MEDIA);
+  const [phoneTables, setPhoneTable] = usePhoneTables();
+  const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
+  const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
+  const [phoneSheet, setPhoneSheet] = useState<PhoneSheet>(null);
+  // The title first, then the view's order: the properties of the cards.
+  const phoneFields = useMemo(
+    () => (phoneCards ? phoneCardFields(view, [fields[0], ...orderedFields.filter((f) => f.id !== fields[0]?.id)], hiddenFields, shown, data.database.settings) : []),
+    [phoneCards, view, fields, shown, data.database.settings],
+  );
+  const phoneFolds = usePhoneGroupFolds(page.id, view.id, data.feedFolds, collapsed);
+  // A record opened from the cards fills the screen: "3 von 24", and a
+  // swipe sideways (or the arrows) opens the one before or after it in the
+  // view's order and filter.
+  const [phoneRecordEl, setPhoneRecordEl] = useState<HTMLDivElement | null>(null);
+  const phoneRecordRef = useCallback((el: HTMLDivElement | null) => {
+    watchRecordWidth(el);
+    setPhoneRecordEl(el);
+  }, []);
+  const phoneRecord = phoneCards && !!selected && !record;
+  const phonePosition = phoneRecord && selected ? pagerPosition(viewOrder().map((r) => r.id), selected.id) : null;
+  const phoneGo = (id: string | null | undefined) => (id ? () => setRowId(id) : null);
+  useRecordSwipe(phoneRecord ? phoneRecordEl : null, phoneGo(phonePosition?.previous), phoneGo(phonePosition?.next));
   const deeperFields = subField
     ? deeperGroupingFields(fields, view, [groupField, subField])
     : [];
@@ -4108,6 +4138,355 @@ function DatabaseViewBody({
     );
   }
 
+  // ---- Databases on phones (#992) ----
+  const phoneLocked = !!page.locked;
+  const phoneReadOnly = data.readOnlyFields || [];
+  const phoneTitleFirst = [fields[0], ...orderedFields.filter((f) => f.id !== fields[0]?.id)];
+  // A swipe to the right (and its ⋯ entry): complete, reopen, next status.
+  function phonePrimary(r: Row) {
+    if (!rowEditable(r) || phoneLocked) return null;
+    const change = swipeRightChange(fields, phoneFields, r, data.database.settings, phoneReadOnly);
+    if (!change || fieldLocked(r, change.field)) return null;
+    const label =
+      change.kind === "complete"
+        ? t("Erledigt", "Done")
+        : change.kind === "reopen"
+          ? t("Wieder öffnen", "Reopen")
+          : `${change.field.name}: ${String(change.value)}`;
+    return { label, done: change.kind !== "reopen", run: () => void phoneSwipe(r, change) };
+  }
+  async function phoneSwipe(r: Row, change: SwipeChange) {
+    const before = r.cells[change.field.id];
+    const title = recordTitleText(r) || t("Ohne Titel", "Untitled");
+    const result = await updateCell(r, change.field, change.value);
+    if (!result) return;
+    const message =
+      change.kind === "complete"
+        ? t(`„${title}“ erledigt`, `“${title}” done`)
+        : change.kind === "reopen"
+          ? t(`„${title}“ wieder offen`, `“${title}” reopened`)
+          : t(`„${title}“: ${change.field.name} ist jetzt „${String(change.value)}“`, `“${title}”: ${change.field.name} is now “${String(change.value)}”`);
+    showUndo(message, () =>
+      act({
+        action: "row.update",
+        rowId: r.id,
+        version: rowsNow.current.find((x) => x.id === r.id)?.version ?? r.version + 1,
+        cells: { [change.field.id]: before ?? (change.field.type === "checkbox" ? false : null) },
+      }),
+    );
+  }
+  function phoneChips(r: Row) {
+    const cells = phoneFields.some((f) => computedTypes.includes(f.type)) ? computedCells(r, fields, related, data.relatedSchemas) : r.cells;
+    return phoneFields
+      .filter((f) => !isEmptyValue(cells[f.id], f.type))
+      .map((f) => (
+        <span key={f.id} className="phone-card-chip" data-type={f.type}>
+          {display({ ...r, cells }, f, "button")}
+        </span>
+      ));
+  }
+  function phoneCard(r: Row, groupKey?: string) {
+    const canChange = rowEditable(r) && !phoneLocked;
+    return (
+      <PhoneCard
+        key={r.id}
+        id={r.id}
+        groupKey={groupKey}
+        title={recordTitleText(r) || t("Ohne Titel", "Untitled")}
+        icon={r.icon ? <PageIcon name={r.icon} size={16} className="row-icon" /> : undefined}
+        chips={phoneChips(r)}
+        selected={selection.has(r.id)}
+        selecting={selection.size > 0}
+        docked={dockedId === r.id}
+        primary={phonePrimary(r)}
+        actions={cardActions(t, {
+          move: canChange ? () => setTransfer({ rowIds: [r.id], mode: "move" }) : undefined,
+          duplicate: editable && !phoneLocked ? () => void recordsAction([r.id], "duplicate") : undefined,
+          remove: canChange ? () => void act({ action: "row.delete", rowId: r.id }) : undefined,
+        })}
+        onOpen={() => setRowId(r.id)}
+        onSelect={(on) => selectRow(r, on)}
+      />
+    );
+  }
+  // The selection's bar: status, person and date, each with its editor.
+  const phoneBulkFields: BulkField[] = (() => {
+    if (!phoneCards || !editable || phoneLocked) return [];
+    const open = (f: Field | undefined) => !!f && !computedTypes.includes(f.type) && !lockedFields.has(f.id);
+    const rule = doneRule(fields, data.database.settings)?.field;
+    const status = [rule, ...phoneFields, ...fields].find((f) => f?.type === "select" && open(f));
+    const person = [...phoneFields, ...fields].find((f) => f?.type === "person" && open(f));
+    const date = [dateField, ...phoneFields, ...fields].find((f) => f?.type === "date" && open(f));
+    return [
+      ...(status ? [{ kind: "status" as const, fieldId: status.id, name: status.name }] : []),
+      ...(person ? [{ kind: "person" as const, fieldId: person.id, name: person.name }] : []),
+      ...(date ? [{ kind: "date" as const, fieldId: date.id, name: date.name }] : []),
+    ];
+  })();
+  async function phoneBulkUpdate(fieldId: string, value: unknown) {
+    if (tooManyRows) return null;
+    setBulkBusy(true);
+    const count = selectionRows.length;
+    const since = toastSerial();
+    const result = await act({
+      action: "rows.bulk",
+      operation: "update",
+      rows: selectionRows.map((r) => ({ id: r.id, version: selection.get(r.id) })),
+      cells: { [fieldId]: value },
+    });
+    setBulkBusy(false);
+    if (!result) return null;
+    setSelection(new Map());
+    if (!undoShownSince(since))
+      showToast({ text: count === 1 ? t("1 Eintrag aktualisiert.", "1 record updated.") : t(`${count} Einträge aktualisiert.`, `${count} records updated.`) });
+    return result;
+  }
+  // A property's editor in the quick-add and selection sheets.
+  const phoneEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void) => {
+    const f = fields.find((x) => x.id === fieldId);
+    if (!f) return null;
+    return (
+      <CellInput
+        key={f.id}
+        field={f}
+        value={value}
+        members={members}
+        related={related}
+        onChange={onChange}
+        optionPicker={optionPicker(f)}
+        upload={uploadFile}
+        files={data.files}
+        formatted={isFormattedText(f, fields)}
+        commit="change"
+      />
+    );
+  };
+  function phoneList() {
+    const quick = editable && !phoneLocked ? quickAddFields(view, phoneTitleFirst, hiddenFields, phoneReadOnly, data.database.settings) : [];
+    const groupedCards = grouped && !treeParent;
+    const all = groupedCards ? [] : viewOrder();
+    return (
+      <section className="phone-cards" aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
+        {!shown.length && (
+          <p className="phone-cards-empty">
+            {query || activeFilterCount ? t("Keine Einträge passen zur Suche oder zu den Filtern.", "No records match the search or the filters.") : t("Noch keine Einträge.", "No records yet.")}
+          </p>
+        )}
+        {groupedCards
+          ? groups
+              .filter((g) => g.rows.length || !groupSettings.hideEmpty)
+              .map((g) => {
+                const folded = phoneFolds.folded(g.key);
+                const limit = groupLimits[g.key] ?? ROW_STEP;
+                const value = g.value === null || g.value === undefined ? "" : String(g.value);
+                return (
+                  <section key={g.key} className={`phone-group${folded ? " folded" : ""}`} aria-label={g.label}>
+                    <PhoneGroupHeader
+                      label={g.label}
+                      count={g.rows.length}
+                      folded={folded}
+                      onFold={(next) => phoneFolds.setFolded(g.key, next)}
+                      chip={groupField && value && (groupField.type === "select" || groupField.type === "multiselect") ? <span className={chipClass(groupField, value)}>{g.label}</span> : undefined}
+                    />
+                    {!folded && (
+                      <div className="phone-group-cards">
+                        {g.rows.slice(0, limit).map((r) => phoneCard(r, g.key))}
+                        {g.rows.length > limit && (
+                          <MoreRows auto remaining={g.rows.length - limit} onMore={() => setGroupLimits((l) => ({ ...l, [g.key]: limit + ROW_STEP }))} />
+                        )}
+                      </div>
+                    )}
+                  </section>
+                );
+              })
+          : (
+            <>
+              {all.slice(0, rowLimit).map((r) => phoneCard(r))}
+              {all.length > rowLimit && <MoreRows auto remaining={all.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />}
+            </>
+          )}
+        {editable && !phoneLocked && selection.size === 0 && (
+          <PhoneQuickAdd
+            titleName={fields[0]?.name || t("Titel", "Title")}
+            fields={quick.map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
+            editor={phoneEditor}
+            onSave={(title, values) => createRow(quickAddCells(fields, title, values), false)}
+          />
+        )}
+        {selection.size > 0 && (
+          <PhoneSelectBar
+            count={selection.size}
+            fields={phoneBulkFields}
+            editor={phoneEditor}
+            busy={bulkBusy}
+            tooMany={tooManyRows}
+            onApply={phoneBulkUpdate}
+            onMove={editable && !phoneLocked ? () => setTransfer({ rowIds: [...selection.keys()], mode: "move" }) : undefined}
+            onDelete={editable && !phoneLocked ? () => void recordsAction([...selection.keys()], "delete") : undefined}
+            onClear={() => setSelection(new Map())}
+          />
+        )}
+      </section>
+    );
+  }
+  // The toolbar's actions on the right (AI summary, export, import, new,
+  // tools); on phones with cards in the tools row.
+  function toolbarRightItems() {
+    return (
+      <>
+          {aiSummarize !== "hidden" && (
+            <button
+              aria-disabled={aiSummarize === "blocked" || undefined}
+              aria-label={t("Mit KI zusammenfassen", "Summarise with AI")}
+              title={
+                aiSummarize === "blocked"
+                  ? aiBlockedHint
+                  : t(`Mit KI zusammenfassen – die ${shown.length} Einträge dieser Ansicht (mit Filtern)`, `Summarise with AI – the ${shown.length} records of this view (with filters)`)
+              }
+              onClick={() => {
+                if (aiSummarize !== "ok") return;
+                setAiSummary({ pageId: page.id, rowIds: shown.map((r) => r.id), title: `${page.title} · ${view.name}`, kind: "database" });
+              }}
+            >
+              <Sparkle size={17} />
+            </button>
+          )}
+          <DatabaseExportMenu
+            pageId={page.id}
+            title={page.title}
+            onError={onError}
+            onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
+            onCsv={() =>
+              download(
+                `${page.title}.csv`,
+                // The view's columns, people and records by name (lib/database-csv.ts).
+                databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
+                "text/csv",
+              )
+            }
+          />
+          {recordLayout.card === "contact" && (
+            <ContactsMenu
+              pageId={page.id}
+              title={page.title}
+              editable={editable}
+              selected={[...selection.keys()]}
+              onChanged={onRefresh}
+              onError={onError}
+            />
+          )}
+          {editable && onSortInbox && (
+            <button className="button compact database-sort-inbox" onClick={onSortInbox} aria-label={t("Eingang sortieren", "Sort the inbox")}>
+              <TrayArrowDown size={16} aria-hidden="true" />
+              <span className="database-sort-label">{t("Sortieren", "Sort")}</span>
+            </button>
+          )}
+          {editable && (
+            <>
+              <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
+              {/* Phones with cards: the round "+" (quick add) instead. */}
+              {!phoneCards && (
+                <button
+                  className="button primary compact"
+                  onClick={() => createRow()}
+                >
+                  <Plus size={16} />
+                  {t("Neu", "New")}
+                </button>
+              )}{" "}
+              <DatabaseTools
+                onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
+                page={page}
+                database={data.database}
+                members={members}
+                editable={editable}
+                act={act}
+                onTemplates={() => setManageTemplates(true)}
+                templates={data.rowTemplates}
+                databases={pages.filter((p) => p.kind === "database" && !p.deleted_at && p.workspace_id === page.workspace_id).map((p) => ({ id: p.id, title: p.title, space_id: p.space_id, parent_id: p.parent_id }))}
+              />
+            </>
+          )}
+      </>
+    );
+  }
+  function phoneTools() {
+    const filterGroup = effectiveFilterGroup(view);
+    const sort = sortChipLabel(view, fields, t),
+      group = groupChipLabel(view, fields, t),
+      filter = filterChipLabel(view, t);
+    return (
+      <PhoneTools
+        views={views.map((v) => {
+          const Icon = viewIcons[v.type];
+          return { id: v.id, name: v.name, icon: <Icon size={15} aria-hidden /> };
+        })}
+        current={view.id}
+        onView={(id) => {
+          if (id === view.id) return;
+          if (prefersReducedMotion()) setViewId(id);
+          else startTransition(() => setViewId(id));
+        }}
+        onAddView={
+          viewEditable
+            ? () => {
+                const type = moduleShownIn(hiddenModules, VIEW_MODULE[viewType]) ? viewType : "table";
+                setViewType(type);
+                setViewName(t(...viewTypeNames[type]));
+                setNewView(true);
+              }
+            : undefined
+        }
+        sheet={phoneSheet}
+        onSheet={setPhoneSheet}
+        active={{ filter: filter.active, sort: sort.active, group: group.active }}
+        filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
+        onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
+        query={query}
+        onQuery={setQuery}
+        onConfigure={() => setConfig(true)}
+        onTable={() => setPhoneTable(view.id, true)}
+        extra={<span className="phone-tool-extra">{toolbarRightItems()}</span>}
+        sheetBody={(sheet) =>
+          sheet === "search" ? (
+            <p className="phone-search-count muted" role="status">
+              {shown.length === 1 ? t("1 Eintrag", "1 record") : t(`${shown.length} Einträge`, `${shown.length} records`)}
+            </p>
+          ) : sheet === "filter" ? (
+            <FilterChipBody
+              view={view}
+              fields={fields}
+              rows={data.rows}
+              related={related}
+              relatedSchemas={data.relatedSchemas}
+              members={members}
+              editable={viewEditable}
+              save={(filterGroup) => updateView({ filters: [], filterGroup })}
+              onAdvanced={() => {
+                setPhoneSheet(null);
+                setFilterOpen(true);
+              }}
+            />
+          ) : sheet === "sort" ? (
+            <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
+          ) : (
+            <GroupChipBody
+              view={view}
+              fields={fields}
+              editable={viewEditable}
+              groupSettings={groupSettings}
+              updateView={updateView}
+              onConfigure={() => {
+                setPhoneSheet(null);
+                setConfig(true);
+              }}
+            />
+          )
+        }
+      />
+    );
+  }
+
   return (
     <SprintContext.Provider value={data.database.settings?.sprints || []}>
     <div
@@ -4176,7 +4555,9 @@ function DatabaseViewBody({
           <SearchChip key={searchRequest} query={query} onQuery={setQuery} startOpen onFold={() => setCompactSearch(false)} />
         </div>
       )}
-      {!compact && (<>
+      {phoneCards && phoneTools()}
+      {phoneTableView && !phoneCards && <PhoneLayoutSwitch table onChange={(table) => setPhoneTable(view.id, table)} />}
+      {!compact && !phoneCards && (<>
       <ScrollFade className="database-tabs" role="group" aria-label={t("Ansichten", "Views")}>
         {viewTabs.shown.map((v) => {
           const Icon = viewIcons[v.type];
@@ -4307,80 +4688,11 @@ function DatabaseViewBody({
           />
         </div>
         <div className="toolbar-right">
-          {aiSummarize !== "hidden" && (
-            <button
-              aria-disabled={aiSummarize === "blocked" || undefined}
-              aria-label={t("Mit KI zusammenfassen", "Summarise with AI")}
-              title={
-                aiSummarize === "blocked"
-                  ? aiBlockedHint
-                  : t(`Mit KI zusammenfassen – die ${shown.length} Einträge dieser Ansicht (mit Filtern)`, `Summarise with AI – the ${shown.length} records of this view (with filters)`)
-              }
-              onClick={() => {
-                if (aiSummarize !== "ok") return;
-                setAiSummary({ pageId: page.id, rowIds: shown.map((r) => r.id), title: `${page.title} · ${view.name}`, kind: "database" });
-              }}
-            >
-              <Sparkle size={17} />
-            </button>
-          )}
-          <DatabaseExportMenu
-            pageId={page.id}
-            title={page.title}
-            onError={onError}
-            onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
-            onCsv={() =>
-              download(
-                `${page.title}.csv`,
-                // The view's columns, people and records by name (lib/database-csv.ts).
-                databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
-                "text/csv",
-              )
-            }
-          />
-          {recordLayout.card === "contact" && (
-            <ContactsMenu
-              pageId={page.id}
-              title={page.title}
-              editable={editable}
-              selected={[...selection.keys()]}
-              onChanged={onRefresh}
-              onError={onError}
-            />
-          )}
-          {editable && onSortInbox && (
-            <button className="button compact database-sort-inbox" onClick={onSortInbox} aria-label={t("Eingang sortieren", "Sort the inbox")}>
-              <TrayArrowDown size={16} aria-hidden="true" />
-              <span className="database-sort-label">{t("Sortieren", "Sort")}</span>
-            </button>
-          )}
-          {editable && (
-            <>
-              <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
-              <button
-                className="button primary compact"
-                onClick={() => createRow()}
-              >
-                <Plus size={16} />
-                {t("Neu", "New")}
-              </button>{" "}
-              <DatabaseTools
-                onAddProperty={allowFieldChanges ? () => openPropertiesRef.current() : undefined}
-                page={page}
-                database={data.database}
-                members={members}
-                editable={editable}
-                act={act}
-                onTemplates={() => setManageTemplates(true)}
-                templates={data.rowTemplates}
-                databases={pages.filter((p) => p.kind === "database" && !p.deleted_at && p.workspace_id === page.workspace_id).map((p) => ({ id: p.id, title: p.title, space_id: p.space_id, parent_id: p.parent_id }))}
-              />
-            </>
-          )}
+          {toolbarRightItems()}
         </div>
       </div>
       </>)}
-      {editable && view.type === "table" && selectionRows.length > 0 && (
+      {editable && view.type === "table" && !phoneCards && selectionRows.length > 0 && (
         <div
           className="bulk-toolbar"
           role="toolbar"
@@ -4463,7 +4775,7 @@ function DatabaseViewBody({
         }}
         onError={onError}
       />
-      {grouped && !compact && (
+      {grouped && !compact && !phoneCards && (
         <div className="group-view-toolbar">
           <span>
             {groups.length} {t("Gruppen ·", "Groups ·")}{" "}{shown.length} {t("Einträge", "records")}
@@ -4502,7 +4814,8 @@ function DatabaseViewBody({
           taps of its first 100–200 ms to the .database around it (#338). */}
       <ViewTransition key={view.id} enter="none" exit="db-view-out" default="none">
       <>
-      {view.type === "table" && (
+      {phoneCards && phoneList()}
+      {view.type === "table" && !phoneCards && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"
           onScroll={(e) => {
@@ -5726,6 +6039,19 @@ function DatabaseViewBody({
                         checked={!!view.wrapCells}
                         onChange={(checked) => updateView({ wrapCells: checked || undefined })}
                       />
+                    )}
+                    {view.type === "table" && (
+                      // Databases on phones (#992): the cards' properties.
+                      <SettingsRow wide label={t("Auf dem Handy zeigen", "Show on phones")}>
+                        <PhoneFieldsSetting
+                          fields={phoneTitleFirst.slice(1).map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
+                          chosen={view.phoneFields}
+                          automatic={phoneCardFields({}, phoneTitleFirst, hiddenFields, shown, data.database.settings).map((f) => f.id)}
+                          max={PHONE_CARD_MAX}
+                          disabled={!viewEditable}
+                          onChange={(phoneFields) => void updateView({ phoneFields })}
+                        />
+                      </SettingsRow>
                     )}
                     {TIMER_VIEWS.includes(view.type) && timeFields.length > 0 && (
                       <SettingsToggle
@@ -7268,7 +7594,15 @@ function DatabaseViewBody({
             <RecordSkeleton />
           </div>
         ) : selected && (
-          <div className="row-detail" ref={watchRecordWidth}>
+          <div className={`row-detail${phoneRecord ? " phone-record" : ""}`} ref={phoneRecord ? phoneRecordRef : watchRecordWidth}>
+            {phonePosition && phonePosition.total > 1 && (
+              <PhoneRecordPager
+                index={phonePosition.index}
+                total={phonePosition.total}
+                onPrevious={phoneGo(phonePosition.previous)}
+                onNext={phoneGo(phonePosition.next)}
+              />
+            )}
             {record && (
               // Opened from a relation in another view (#192): where the
               // record lives, and the way there.
@@ -7489,6 +7823,7 @@ function DatabaseViewBody({
                   choice={data.recordPropertiesCollapsed}
                   device={recordDevice}
                   fresh={freshRowId === selected.id}
+                  defaultOpen={phoneRecord}
                   summary={(recordSummary?.shown || []).map((f) => summaryChip(selected, f)).filter((x) => x !== null)}
                 >
                   <RecordPropertyList
@@ -7754,10 +8089,12 @@ function DatabaseViewBody({
         title={t("Eintrag", "Record")}
         wide
         // Centred records are bottom sheets on phones.
-        sheet={recordMode !== "full" && recordMode !== "side"}
+        sheet={!phoneRecord && recordMode !== "full" && recordMode !== "side"}
         actions={selected && recordActions(selected)}
         className={`record-dialog ${
-          recordMode === "full"
+          phoneRecord
+            ? "modal-full record-dialog-phone"
+            : recordMode === "full"
             ? `modal-full${recordFullWidth ? " modal-full-wide" : ""}`
             : recordMode === "side"
               ? "modal-side"

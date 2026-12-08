@@ -1,0 +1,234 @@
+import { test, expect, type CDPSession, type Page } from "@playwright/test";
+
+// #992 Databases on phones: a table view shows cards (title and up to four
+// properties); a tap opens the record full screen with "1 von 3", a swipe
+// goes to the next record; a swipe to the right completes a card (undo in
+// the toast); quick add; a long press selects; groups fold and stay folded;
+// filters in a sheet and as removable chips. Desktop keeps its table.
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+
+async function fixture(page: Page) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  // The cards, not the table the other specs see (playwright.config.ts).
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("flowplan-app-promo", "1");
+      localStorage.removeItem("flowplan-phone-table");
+    } catch {}
+  });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const read = async (id: string) => (await page.request.get(`/api/pages/${id}`)).json();
+  const database = async (view: Record<string, unknown> = {}) => {
+    const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Aufgaben ${Date.now()}`, kind: "database" });
+    const { database } = await read(p.id);
+    await command({
+      action: "database.update",
+      pageId: p.id,
+      version: database.version,
+      fields: [
+        { id: "title", name: "Name", type: "text" },
+        { id: "status", name: "Status", type: "select", options: ["Offen", "In Arbeit", "Erledigt"] },
+        { id: "due", name: "Fällig", type: "date" },
+        { id: "done", name: "Erledigt", type: "checkbox" },
+        { id: "notes", name: "Notiz", type: "text" },
+      ],
+      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], ...view }],
+    });
+    const ids: string[] = [];
+    for (const [title, status] of [
+      ["Angebot schreiben", "Offen"],
+      ["Rechnung prüfen", "In Arbeit"],
+      ["Team einladen", "Offen"],
+    ])
+      ids.push((await command({ action: "row.create", pageId: p.id, cells: { title, status, due: "2026-12-10", notes: "lang" } })).id);
+    return { id: p.id as string, rows: ids };
+  };
+  const cells = async (db: string, row: string) => ((await read(db)).rows as { id: string; cells: Record<string, unknown> }[]).find((r) => r.id === row)?.cells;
+  return { command, database, read, cells };
+}
+
+// A one-finger swipe, as the touch screen sends it.
+async function swipe(cdp: CDPSession, page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(300);
+}
+async function longPress(cdp: CDPSession, page: Page, at: { x: number; y: number }) {
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  await page.waitForTimeout(800);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(200);
+}
+const card = (page: Page, title: string) => page.locator(".phone-card-wrap").filter({ has: page.locator(".phone-card-title", { hasText: title }) });
+async function middle(page: Page, title: string) {
+  const box = (await card(page, title).locator(".phone-card").boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+test("desktop keeps the table", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Desktop only.");
+  const { database } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.getByRole("grid")).toBeVisible();
+  await expect(page.locator(".phone-cards, .phone-tools, .phone-fab")).toHaveCount(0);
+});
+
+test("cards with their chips; 'Tabelle' shows the real table and back", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { database } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  await expect(page.getByRole("grid")).toHaveCount(0);
+  // Status and due date as chips (the checkbox is empty everywhere, the note is not a chip kind).
+  const first = card(page, "Angebot schreiben");
+  await expect(first.locator(".phone-card-chip")).toHaveCount(2);
+  await expect(first.locator(".phone-card-chips")).toContainText("Offen");
+  await page.getByRole("button", { name: "Als Tabelle zeigen" }).tap();
+  await expect(page.getByRole("grid")).toBeVisible();
+  await page.getByRole("button", { name: "Karten" }).tap();
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  expect(errors).toEqual([]);
+});
+
+test("a tap opens the record full screen; a swipe and the arrows go to the next one", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await card(page, "Angebot schreiben").locator(".phone-card-main").tap();
+  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator(".phone-record-position")).toHaveText("1 von 3");
+  // Full screen, not a sheet.
+  const box = (await dialog.boundingBox())!;
+  expect(box.width).toBeGreaterThan(380);
+  const cdp = await page.context().newCDPSession(page);
+  const pager = (await dialog.locator(".phone-record-pager").boundingBox())!;
+  await swipe(cdp, page, { x: 330, y: pager.y + 200 }, { x: 40, y: pager.y + 205 });
+  await expect(dialog.locator(".phone-record-position")).toHaveText("2 von 3");
+  await expect(dialog.locator(".row-detail > h2")).toContainText("Rechnung prüfen");
+  await dialog.getByRole("button", { name: "Nächster Eintrag" }).tap();
+  await expect(dialog.locator(".phone-record-position")).toHaveText("3 von 3");
+  await expect(dialog.getByRole("button", { name: "Nächster Eintrag" })).toBeDisabled();
+  // A property opens its editor as a bottom sheet.
+  await dialog.getByRole("button", { name: /^Notiz: lang, ändern/ }).tap();
+  await expect(page.getByRole("dialog", { name: "Notiz" })).toBeVisible();
+});
+
+test("a swipe to the right completes a card; undo takes it back", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, cells } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  const cdp = await page.context().newCDPSession(page);
+  const before = await middle(page, "Rechnung prüfen");
+  // Up and down scroll, never complete.
+  await swipe(cdp, page, before, { x: before.x + 30, y: before.y - 120 });
+  for (const row of db.rows) expect((await cells(db.id, row))?.done ?? false).toBe(false);
+  const at = await middle(page, "Rechnung prüfen");
+  // From beyond the left edge, which opens the sidebar (lib/edge-swipe.ts).
+  await swipe(cdp, page, { x: 90, y: at.y }, { x: 360, y: at.y + 4 });
+  await expect.poll(async () => (await cells(db.id, db.rows[1]))?.done).toBe(true);
+  await page.getByRole("button", { name: "Rückgängig" }).tap();
+  await expect.poll(async () => (await cells(db.id, db.rows[1]))?.done ?? false).toBe(false);
+  // A swipe to the left reveals More.
+  await swipe(cdp, page, { x: 330, y: at.y }, { x: 60, y: at.y + 4 });
+  await expect(card(page, "Rechnung prüfen").getByRole("button", { name: "Duplizieren" })).toBeVisible();
+});
+
+test("quick add: save and next, with the view's filter", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, read } = await fixture(page);
+  const db = await database({ filters: [{ field: "status", op: "eq", value: "Offen" }] });
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(2);
+  await expect(page.locator(".phone-filter-chip")).toContainText("Status: Offen");
+  await page.getByRole("button", { name: "Schnell hinzufügen" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Neuer Eintrag" });
+  await sheet.getByLabel("Name", { exact: true }).fill("Brot kaufen");
+  await sheet.getByRole("button", { name: "Speichern & nächster" }).tap();
+  await expect(sheet.getByRole("status")).toHaveText("1 Eintrag gespeichert");
+  await expect(sheet.getByLabel("Name", { exact: true })).toHaveValue("");
+  await sheet.getByLabel("Name", { exact: true }).fill("Milch holen");
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".phone-card")).toHaveCount(4);
+  const rows = (await read(db.id)).rows as { cells: Record<string, unknown> }[];
+  expect(rows.filter((r) => ["Brot kaufen", "Milch holen"].includes(String(r.cells.title))).map((r) => r.cells.status)).toEqual(["Offen", "Offen"]);
+});
+
+test("a long press selects; the bar sets the status of all", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, cells } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  const cdp = await page.context().newCDPSession(page);
+  await longPress(cdp, page, await middle(page, "Angebot schreiben"));
+  const bar = page.getByRole("toolbar", { name: "Ausgewählte Einträge" });
+  await expect(bar).toContainText("1 ausgewählt");
+  // While selecting, a tap selects instead of opening.
+  await card(page, "Team einladen").locator(".phone-card-main").tap();
+  await expect(bar).toContainText("2 ausgewählt");
+  await expect(page.getByRole("dialog", { name: "Eintrag", exact: true })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Status" }).tap();
+  const sheet = page.getByRole("dialog", { name: /^Status für 2 Einträge/ });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("combobox").or(sheet.getByRole("button", { name: /Status/ })).first().tap();
+  await page.getByRole("option", { name: "Erledigt" }).first().tap();
+  await sheet.getByRole("button", { name: "Übernehmen" }).tap();
+  await expect(bar).toHaveCount(0);
+  await expect.poll(async () => (await cells(db.id, db.rows[0]))?.status).toBe("Erledigt");
+  expect((await cells(db.id, db.rows[2]))?.status).toBe("Erledigt");
+  expect((await cells(db.id, db.rows[1]))?.status).toBe("In Arbeit");
+});
+
+test("groups fold with their count and stay folded", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database } = await fixture(page);
+  const db = await database({ groupBy: "status" });
+  await page.goto(`/#page=${db.id}`);
+  const open = page.locator(".phone-group-head button").filter({ hasText: "Offen" });
+  await expect(open).toHaveAttribute("aria-expanded", "true");
+  await expect(open.locator(".phone-group-count")).toHaveText("2");
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  await open.tap();
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".phone-card")).toHaveCount(1);
+  // Kept for this person on the server.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.locator(".phone-group-head button").filter({ hasText: "Offen" })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator(".phone-card")).toHaveCount(1);
+});
+
+test("the filter sheet, and an active filter removed by its chip", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database } = await fixture(page);
+  const db = await database({ filters: [{ field: "status", op: "eq", value: "Offen" }] });
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(2);
+  await page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" }).getByRole("button", { name: "Filter" }).tap();
+  await expect(page.getByRole("dialog", { name: "Filter" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Filter" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Filter „Status: Offen“ entfernen" }).tap();
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  await expect(page.locator(".phone-filter-chip")).toHaveCount(0);
+});

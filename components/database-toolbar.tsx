@@ -198,7 +198,7 @@ export function DatabaseToolbarChips({
 
 // Filters: one flat list of conditions, saved shortly after each change.
 // Nested groups (AND inside OR) belong to the full editor.
-function FilterChipBody({
+export function FilterChipBody({
   view,
   fields,
   rows,
@@ -382,7 +382,7 @@ function FilterChipBody({
 }
 
 // Sorting: property and direction per rule, several rules in order.
-function SortChipBody({
+export function SortChipBody({
   view,
   fields,
   editable,
@@ -468,7 +468,7 @@ function SortChipBody({
 
 // Grouping: the property, sub-groups, empty groups and their order. Deeper
 // levels live in the view settings.
-function GroupChipBody({
+export function GroupChipBody({
   view,
   fields,
   editable,
