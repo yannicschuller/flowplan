@@ -322,7 +322,7 @@ const kindLabel = (kind: SimpleKind, t: T) =>
     creator: t("Erstellt von", "Created by"),
   })[kind];
 const QUICK_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal"];
-const QUICK_DATES = ["today", "-7d", "-30d", "this-week", "this-month", "this-year"];
+const QUICK_DATES = ["today", "-7d", "-30d", "this-week", "this-month", "this-year"] as const;
 
 // A condition in words: "Tag ist Projekt", "Geändert in den letzten 7 Tagen".
 export function simpleLabel(c: SimpleCond, t: T): string {
@@ -467,8 +467,18 @@ function QuickPicker({ id, kind, boot, t, onPick, onClose }: { id: string; kind:
         return [...new Set(boot.spaces.map((s) => s.name))].map((n) => ({ value: n, label: n }));
       case "type":
         return QUICK_TYPES.map((x) => ({ value: x, label: typeName(x, t) }));
-      case "updated":
-        return QUICK_DATES.map((x) => ({ value: x, label: changedLabel(x, t) }));
+      case "updated": {
+        // Short in the picker; the chip says "Geändert …".
+        const short: Record<(typeof QUICK_DATES)[number], string> = {
+          today: t("Heute", "Today"),
+          "-7d": t("Letzte 7 Tage", "Last 7 days"),
+          "-30d": t("Letzte 30 Tage", "Last 30 days"),
+          "this-week": t("Diese Woche", "This week"),
+          "this-month": t("Dieser Monat", "This month"),
+          "this-year": t("Dieses Jahr", "This year"),
+        };
+        return QUICK_DATES.map((x) => ({ value: x, label: short[x] }));
+      }
       default: {
         const people = [...new Set([boot.user, ...boot.members].map((m) => m.name))].filter((n) => n && n !== boot.user.name);
         return [{ value: "me", label: t("Mir", "Me") }, ...people.map((n) => ({ value: n, label: n }))];
