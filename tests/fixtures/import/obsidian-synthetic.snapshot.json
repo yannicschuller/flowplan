@@ -18,7 +18,7 @@
    ],
    "properties": {},
    "html": "84f8f72834916961",
-   "state": "c9aab43ae5151b24"
+   "state": "02c09e8d6854db30"
   },
   {
    "path": "Bereich 0",
@@ -36,7 +36,7 @@
    ],
    "properties": {},
    "html": "47969aac754d5890",
-   "state": "5931a85f609c39ad"
+   "state": "29b18a92efea4910"
   },
   {
    "path": "Bereich 0/Aufgabe 64",
@@ -51,7 +51,7 @@
    ],
    "properties": {},
    "html": "70ef44f1b32e008f",
-   "state": "9d98e060278edd34"
+   "state": "93dce4ae8aecbf96"
   },
   {
    "path": "Bereich 0/Termin 127",
@@ -70,7 +70,7 @@
    ],
    "properties": {},
    "html": "5bb132506de0ac89",
-   "state": "24629ba4c013bf1b"
+   "state": "cfdf74c1698cd230"
   },
   {
    "path": "Bereich 0/Thema 0",
@@ -101,7 +101,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "6adf587ee981b2c8",
-   "state": "1be928d216bbd5ee"
+   "state": "7680cf65e95d7d6d"
   },
   {
    "path": "Bereich 0/Thema 0/Plan 65",
@@ -119,7 +119,7 @@
    ],
    "properties": {},
    "html": "b105dfb2636184a2",
-   "state": "593f2d183b46e351"
+   "state": "852d60efef354f9e"
   },
   {
    "path": "Bereich 0/Thema 0/Teil 0",
@@ -150,7 +150,7 @@
    ],
    "properties": {},
    "html": "de0577734b18ffc2",
-   "state": "fa7a98ea1b627ce8"
+   "state": "077a0beae4ab5f91"
   },
   {
    "path": "Bereich 0/Thema 0/Teil 0/Frage 66",
@@ -171,7 +171,7 @@
     "status:select": "\"fertig\""
    },
    "html": "5844f77e1e99d6a9",
-   "state": "7df85dbfd4c981ad"
+   "state": "cb5ea1122f2e2ee5"
   },
   {
    "path": "Bereich 0/Thema 0/Teil 0/Projekt 129",
@@ -187,7 +187,7 @@
    ],
    "properties": {},
    "html": "7b1eeb0852120391",
-   "state": "bbe58a0e105ebb86"
+   "state": "8a44df3269a04340"
   },
   {
    "path": "Bereich 0/Thema 0/Teil 1",
@@ -214,7 +214,7 @@
    ],
    "properties": {},
    "html": "713d3d303967036c",
-   "state": "366a678ffa073e3a"
+   "state": "766dae87b3c6da50"
   },
   {
    "path": "Bereich 0/Thema 0/Teil 1/Termin 67",
@@ -233,7 +233,7 @@
    ],
    "properties": {},
    "html": "8810def90a42f155",
-   "state": "f0b9f647bf298edd"
+   "state": "11eb22e9faab5f51"
   },
   {
    "path": "Bereich 0/Thema 0/Teil 1/Thema 130",
@@ -254,7 +254,7 @@
     "status:select": "\"fertig\""
    },
    "html": "77cb9c7f5e679613",
-   "state": "e474e6747f9a4ddc"
+   "state": "cc8d011a0f501359"
   },
   {
    "path": "Bereich 0/Thema 0/Thema 2",
@@ -275,7 +275,7 @@
     "status:select": "\"fertig\""
    },
    "html": "8697441419a8331d",
-   "state": "626fff5cc171c04f"
+   "state": "6ad1b94c024f616e"
   },
   {
    "path": "Bereich 0/Thema 1",
@@ -293,7 +293,7 @@
    ],
    "properties": {},
    "html": "045f55556899daa6",
-   "state": "1302bec248450ae1"
+   "state": "68e6940a3c6c2acf"
   },
   {
    "path": "Bereich 0/Thema 1/Termin 68",
@@ -312,7 +312,7 @@
     "status:select": "\"offen\""
    },
    "html": "d1bc601f2782aec0",
-   "state": "0380bc95cedd6734"
+   "state": "ec2ee5df72379f4b"
   },
   {
    "path": "Bereich 0/Thema 1/Ziel 131",
@@ -332,7 +332,7 @@
    ],
    "properties": {},
    "html": "783fa66fa1c3ae94",
-   "state": "77b0780e04595562"
+   "state": "682e9c3e6f7b7241"
   },
   {
    "path": "Bereich 0/Thema 2",
@@ -360,7 +360,7 @@
    ],
    "properties": {},
    "html": "0be739d52d50608d",
-   "state": "bb4f4fca673ea5e3"
+   "state": "8806586d77ce747a"
   },
   {
    "path": "Bereich 0/Thema 2/Thema 6",
@@ -382,7 +382,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "6f2ec7c71b2c18eb",
-   "state": "d364d38f1f96b485"
+   "state": "4f25a34ded39f781"
   },
   {
    "path": "Bereich 0/Thema 2/Ziel 132",
@@ -403,7 +403,7 @@
     "status:select": "\"offen\""
    },
    "html": "b88ad6d298e98f16",
-   "state": "9e5998179fe91d5d"
+   "state": "63130fa0888601d7"
   },
   {
    "path": "Bereich 0/Thema 3",
@@ -433,7 +433,7 @@
    ],
    "properties": {},
    "html": "5b6deab3a6ceb8ba",
-   "state": "0f50fd6871c98578"
+   "state": "f292ca91ff983c69"
   },
   {
    "path": "Bereich 0/Thema 3/Notiz 7",
@@ -452,7 +452,7 @@
    ],
    "properties": {},
    "html": "81477e2f2c92433b",
-   "state": "37703f31464965e8"
+   "state": "27cf0a535736d465"
   },
   {
    "path": "Bereich 0/Thema 3/Teil 0",
@@ -483,7 +483,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "4d26463d7359937d",
-   "state": "5a3d2c986aea9aea"
+   "state": "88e9a4d0351f2792"
   },
   {
    "path": "Bereich 0/Thema 3/Teil 0/Idee 134",
@@ -500,7 +500,7 @@
    ],
    "properties": {},
    "html": "ba79d0e16f94e128",
-   "state": "8050b3f20b5c4ceb"
+   "state": "a0886cd0a702f147"
   },
   {
    "path": "Bereich 0/Thema 3/Teil 0/Quelle 71",
@@ -520,7 +520,7 @@
    ],
    "properties": {},
    "html": "a54d6806f2bc85d8",
-   "state": "557f5f83e2499087"
+   "state": "032d5b5eb9546450"
   },
   {
    "path": "Bereich 0/Thema 3/Teil 1",
@@ -536,7 +536,7 @@
    ],
    "properties": {},
    "html": "1aba6b4645a1d031",
-   "state": "cbb5405f6db40202"
+   "state": "478be63e552517a0"
   },
   {
    "path": "Bereich 0/Thema 3/Teil 1/Entwurf 72",
@@ -557,7 +557,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "75fb39d771644854",
-   "state": "6476128b1367d595"
+   "state": "996b3bf1164dda9e"
   },
   {
    "path": "Bereich 0/Thema 3/Teil 1/Notiz 135",
@@ -576,7 +576,7 @@
    ],
    "properties": {},
    "html": "7fdc4c246d19ec9c",
-   "state": "ad7785b7487b6cc9"
+   "state": "8aeb416a4b8c4f69"
   },
   {
    "path": "Bereich 0/Thema 3/Übersicht 70",
@@ -596,7 +596,7 @@
     "status:select": "\"offen\""
    },
    "html": "567acb2c426748a1",
-   "state": "85325f8ebd99b42e"
+   "state": "bf81d57853c09e8a"
   },
   {
    "path": "Bereich 1",
@@ -626,7 +626,7 @@
    ],
    "properties": {},
    "html": "b6ca04b77dbdb51b",
-   "state": "953c04ff97736798"
+   "state": "33dba03de9e12a8d"
   },
   {
    "path": "Bereich 1/Idee 10",
@@ -647,7 +647,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "687e9f53cc6ce2b7",
-   "state": "9c2910ce72eecbbd"
+   "state": "ecd1324bad175bf1"
   },
   {
    "path": "Bereich 1/Thema 0",
@@ -676,7 +676,7 @@
    ],
    "properties": {},
    "html": "b419ce49038a2906",
-   "state": "f6ccbbc07c371b3b"
+   "state": "4455f3e686d75645"
   },
   {
    "path": "Bereich 1/Thema 0/Notiz 137",
@@ -694,7 +694,7 @@
    ],
    "properties": {},
    "html": "b1defcd6f0368e29",
-   "state": "81bf1ace378a71f0"
+   "state": "3c1e9dcf7fe96749"
   },
   {
    "path": "Bereich 1/Thema 0/Ziel 11",
@@ -713,7 +713,7 @@
    ],
    "properties": {},
    "html": "3b34e8634aba741e",
-   "state": "a2a831c96bc31a90"
+   "state": "d429a6ed9403ad75"
   },
   {
    "path": "Bereich 1/Thema 1",
@@ -745,7 +745,7 @@
    ],
    "properties": {},
    "html": "54727d8220da0eed",
-   "state": "34ee975c22615418"
+   "state": "cf61560fa899fe69"
   },
   {
    "path": "Bereich 1/Thema 1/Notiz 12",
@@ -766,7 +766,7 @@
     "status:select": "\"fertig\""
    },
    "html": "f519b47850f5c4e2",
-   "state": "2011e505a40cbaed"
+   "state": "73ca5c58aaf1130f"
   },
   {
    "path": "Bereich 1/Thema 1/Projekt 138",
@@ -788,7 +788,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "84b36592d72bdedc",
-   "state": "cf1a45a52a25fac0"
+   "state": "d6ffe9b3abc99082"
   },
   {
    "path": "Bereich 1/Thema 136",
@@ -806,7 +806,7 @@
     "status:select": "\"offen\""
    },
    "html": "f4f2d37de48c9eb2",
-   "state": "29becab736c7e412"
+   "state": "af85126711f4643f"
   },
   {
    "path": "Bereich 1/Thema 2",
@@ -824,7 +824,7 @@
    ],
    "properties": {},
    "html": "5f4cab716e073022",
-   "state": "06bc4afb5ebb399c"
+   "state": "d4ea1237da78d461"
   },
   {
    "path": "Bereich 1/Thema 2/Antwort 76",
@@ -844,7 +844,7 @@
     "status:select": "\"offen\""
    },
    "html": "b8601c84ca333d1d",
-   "state": "196da457035358e2"
+   "state": "cc408bb8576f5ee1"
   },
   {
    "path": "Bereich 1/Thema 2/Projekt 139",
@@ -862,7 +862,7 @@
    ],
    "properties": {},
    "html": "bf665fe388a9d87f",
-   "state": "25914cd0615f4590"
+   "state": "cc81f88646e2e54d"
   },
   {
    "path": "Bereich 1/Thema 2/Teil 0",
@@ -891,7 +891,7 @@
    ],
    "properties": {},
    "html": "9aa10a53c9db8366",
-   "state": "7416425d77759214"
+   "state": "4098c11a077f8c8b"
   },
   {
    "path": "Bereich 1/Thema 2/Teil 0/Kapitel 77",
@@ -909,7 +909,7 @@
    ],
    "properties": {},
    "html": "ca88e5c1cb876167",
-   "state": "59e71eb3b6cee4b0"
+   "state": "ae10a497d2c9dd9e"
   },
   {
    "path": "Bereich 1/Thema 2/Teil 0/Liste 140",
@@ -929,7 +929,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "9dbacd3a9cc84b76",
-   "state": "c10fe31c09ec9fdd"
+   "state": "8eb962232d220e71"
   },
   {
    "path": "Bereich 1/Thema 2/Teil 1",
@@ -962,7 +962,7 @@
     "status:select": "\"offen\""
    },
    "html": "c912aed7ebf81039",
-   "state": "ab3cb7b06c4317e4"
+   "state": "1952d075c5cf3c65"
   },
   {
    "path": "Bereich 1/Thema 2/Teil 1/Quelle 141",
@@ -980,7 +980,7 @@
    ],
    "properties": {},
    "html": "d91f3757548cfd3e",
-   "state": "a70ed2b9d78a28c2"
+   "state": "dd86650fb62e6b6a"
   },
   {
    "path": "Bereich 1/Thema 2/Teil 1/Termin 15",
@@ -1000,7 +1000,7 @@
    ],
    "properties": {},
    "html": "0c1fbb1e5264caca",
-   "state": "a157fef98206a68c"
+   "state": "74c4f6946c2da4f6"
   },
   {
    "path": "Bereich 1/Thema 3",
@@ -1031,7 +1031,7 @@
     "status:select": "\"offen\""
    },
    "html": "629c65370f4621e9",
-   "state": "17e55fc2df5b79af"
+   "state": "f1b9df49878adbbd"
   },
   {
    "path": "Bereich 1/Thema 3/Kapitel 142",
@@ -1052,7 +1052,7 @@
     "status:select": "\"offen\""
    },
    "html": "3912113ac10c3ee7",
-   "state": "1f3ec64ba6b330e3"
+   "state": "67aa9801f3cd94b8"
   },
   {
    "path": "Bereich 1/Thema 3/Liste 79",
@@ -1070,7 +1070,7 @@
    ],
    "properties": {},
    "html": "6cedc32676ced5ab",
-   "state": "43e3ac07fa8fd59c"
+   "state": "fd0d7fa99686a68d"
   },
   {
    "path": "Bereich 2",
@@ -1088,7 +1088,7 @@
    ],
    "properties": {},
    "html": "3fcf08e6b16f9a64",
-   "state": "891c385378610e1d"
+   "state": "d8038afa3af54133"
   },
   {
    "path": "Bereich 2/Frage 80",
@@ -1107,8 +1107,8 @@
     "rating:number": "1",
     "status:select": "\"fertig\""
    },
-   "html": "d15ff57cffd3eb51",
-   "state": "817254c9e6b4057a"
+   "html": "47dbfe65b8d05ba8",
+   "state": "3723b7f7524b71e0"
   },
   {
    "path": "Bereich 2/Quelle 143",
@@ -1127,7 +1127,7 @@
    ],
    "properties": {},
    "html": "a9b0f76ea8df1f3c",
-   "state": "26c19ecaa01ba6ed"
+   "state": "c90dfc8f883c849f"
   },
   {
    "path": "Bereich 2/Thema 0",
@@ -1154,7 +1154,7 @@
    ],
    "properties": {},
    "html": "558e20764c22f6a6",
-   "state": "75db0894a96839a9"
+   "state": "5f063a180680a8b5"
   },
   {
    "path": "Bereich 2/Thema 0/Bericht 18",
@@ -1175,7 +1175,7 @@
     "status:select": "\"offen\""
    },
    "html": "34727053705aa399",
-   "state": "2b7199790254bf37"
+   "state": "c744bfe635bc9b14"
   },
   {
    "path": "Bereich 2/Thema 0/Übersicht 81",
@@ -1192,7 +1192,7 @@
    ],
    "properties": {},
    "html": "3197f338330b53a1",
-   "state": "43eb9783f8508705"
+   "state": "eec10dacca42c916"
   },
   {
    "path": "Bereich 2/Thema 1",
@@ -1222,7 +1222,7 @@
    ],
    "properties": {},
    "html": "fb6fdec9fa16570f",
-   "state": "b73c4fce45ad9293"
+   "state": "04ecacd9e4fd38c2"
   },
   {
    "path": "Bereich 2/Thema 1/Aufgabe 82",
@@ -1242,7 +1242,7 @@
     "status:select": "\"offen\""
    },
    "html": "99a2cb626062d682",
-   "state": "47d4e342ead627f2"
+   "state": "c545ed4f174e830c"
   },
   {
    "path": "Bereich 2/Thema 1/Bericht 19",
@@ -1260,7 +1260,7 @@
    ],
    "properties": {},
    "html": "0ea868750906af9b",
-   "state": "7294cdeda0481b9b"
+   "state": "75227fb4fc00763a"
   },
   {
    "path": "Bereich 2/Thema 1/Teil 0",
@@ -1292,7 +1292,7 @@
    ],
    "properties": {},
    "html": "fec7ba78295fb6ef",
-   "state": "5e1bbe9807c995ed"
+   "state": "58eb7461aa6e5ef8"
   },
   {
    "path": "Bereich 2/Thema 1/Teil 0/Bericht 146",
@@ -1312,7 +1312,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "c684a7cc021947b7",
-   "state": "3955612c19a019f9"
+   "state": "81c69e6501212bff"
   },
   {
    "path": "Bereich 2/Thema 1/Teil 0/Plan 20",
@@ -1331,7 +1331,7 @@
     "status:select": "\"fertig\""
    },
    "html": "03d664661ba6ec08",
-   "state": "687c2e1e16377c65"
+   "state": "758af8ff255c16c0"
   },
   {
    "path": "Bereich 2/Thema 1/Teil 1",
@@ -1349,7 +1349,7 @@
    ],
    "properties": {},
    "html": "8edf224ac4ca5385",
-   "state": "385d3c8a0f022c50"
+   "state": "195b1d921cbde4e3"
   },
   {
    "path": "Bereich 2/Thema 1/Teil 1/Antwort 84",
@@ -1364,7 +1364,7 @@
    ],
    "properties": {},
    "html": "1f8bd9a901b9cf64",
-   "state": "0f4ed2f8a5065269"
+   "state": "630ca0dd26423649"
   },
   {
    "path": "Bereich 2/Thema 1/Teil 1/Idee 147",
@@ -1383,7 +1383,7 @@
    ],
    "properties": {},
    "html": "3ead007c79eecc80",
-   "state": "43c53b2e7217579c"
+   "state": "f3c2127b9e238d96"
   },
   {
    "path": "Bereich 2/Thema 2",
@@ -1416,7 +1416,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "824b3b1ff702c01b",
-   "state": "0eba588e9fc60668"
+   "state": "881914c1154c4f29"
   },
   {
    "path": "Bereich 2/Thema 2/Liste 148",
@@ -1436,7 +1436,7 @@
     "status:select": "\"fertig\""
    },
    "html": "f4ca9fbbbfa79244",
-   "state": "c62630bd63f71950"
+   "state": "a869c6df8c5f55a7"
   },
   {
    "path": "Bereich 2/Thema 2/Quelle 85",
@@ -1453,7 +1453,7 @@
    ],
    "properties": {},
    "html": "9d7823abfcc0985a",
-   "state": "c031149e2442ce63"
+   "state": "d2a21b7700622815"
   },
   {
    "path": "Bereich 2/Thema 3",
@@ -1481,7 +1481,7 @@
    ],
    "properties": {},
    "html": "fa67464ce732f35f",
-   "state": "589223fd5d20a849"
+   "state": "6ec7dbe8a19bf359"
   },
   {
    "path": "Bereich 2/Thema 3/Frage 86",
@@ -1501,7 +1501,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "d24b836b5023f11e",
-   "state": "0ce6e1f07d1edb4e"
+   "state": "ee178f805b92af47"
   },
   {
    "path": "Bereich 2/Thema 3/Kapitel 23",
@@ -1520,7 +1520,7 @@
    ],
    "properties": {},
    "html": "7166ba5cd4ce67dc",
-   "state": "7590a367432eef53"
+   "state": "140e45b91774acf8"
   },
   {
    "path": "Bereich 3",
@@ -1550,7 +1550,7 @@
    ],
    "properties": {},
    "html": "36cf7bdd84aae2fe",
-   "state": "579022d34d348582"
+   "state": "62c8bac5360073fd"
   },
   {
    "path": "Bereich 3/Plan 150",
@@ -1571,7 +1571,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "078d9c8881ec1bce",
-   "state": "3087aadbcd913268"
+   "state": "da0c703dc0d924f7"
   },
   {
    "path": "Bereich 3/Termin 24",
@@ -1586,7 +1586,7 @@
    ],
    "properties": {},
    "html": "6ddf4ac25ffd7b70",
-   "state": "b83df0f524591202"
+   "state": "5578e9a8f5080bb5"
   },
   {
    "path": "Bereich 3/Thema 0",
@@ -1604,7 +1604,7 @@
    ],
    "properties": {},
    "html": "a90c9828024c42ca",
-   "state": "e14056591a1bc948"
+   "state": "142dab1090135d8c"
   },
   {
    "path": "Bereich 3/Thema 0/Bericht 151",
@@ -1622,7 +1622,7 @@
    ],
    "properties": {},
    "html": "e398f2ed20611d0f",
-   "state": "5459a46309697afd"
+   "state": "4b2d3c13c5172dff"
   },
   {
    "path": "Bereich 3/Thema 0/Projekt 88",
@@ -1642,7 +1642,7 @@
     "status:select": "\"fertig\""
    },
    "html": "3a500d224fe2b1db",
-   "state": "c55c67079122643b"
+   "state": "fd3fc57ae0b4d3d9"
   },
   {
    "path": "Bereich 3/Thema 0/Teil 0",
@@ -1669,7 +1669,7 @@
    ],
    "properties": {},
    "html": "4897cf49760f4f7a",
-   "state": "09c07e356eb282f5"
+   "state": "7890038fb5137b20"
   },
   {
    "path": "Bereich 3/Thema 0/Teil 0/Kapitel 26",
@@ -1689,7 +1689,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "025e9d9190761c49",
-   "state": "ce1745c4517c23c2"
+   "state": "1c86d2ddc3518441"
   },
   {
    "path": "Bereich 3/Thema 0/Teil 0/Thema 152",
@@ -1709,7 +1709,7 @@
     "status:select": "\"fertig\""
    },
    "html": "3a2e41aa2a4229ef",
-   "state": "2a16cf0db16a5e24"
+   "state": "bafaca27bf4a9674"
   },
   {
    "path": "Bereich 3/Thema 0/Teil 1",
@@ -1739,7 +1739,7 @@
    ],
    "properties": {},
    "html": "730f8dd75bbca387",
-   "state": "fc9b63bf71c60aed"
+   "state": "3a231ef5f2ab5989"
   },
   {
    "path": "Bereich 3/Thema 0/Teil 1/Quelle 90",
@@ -1760,7 +1760,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "df2fcf13f5d29daa",
-   "state": "e765eff93fa2232e"
+   "state": "ab7cb6d112edca0c"
   },
   {
    "path": "Bereich 3/Thema 0/Teil 1/Thema 27",
@@ -1779,7 +1779,7 @@
    ],
    "properties": {},
    "html": "175798e5f89d5bae",
-   "state": "53255edab4338f53"
+   "state": "b7444d4b34724dfc"
   },
   {
    "path": "Bereich 3/Thema 1",
@@ -1811,7 +1811,7 @@
     "status:select": "\"fertig\""
    },
    "html": "093b3d950672bfb1",
-   "state": "5920f0b906a7835d"
+   "state": "03f0d7bb5334d22d"
   },
   {
    "path": "Bereich 3/Thema 1/Plan 154",
@@ -1828,7 +1828,7 @@
    ],
    "properties": {},
    "html": "7965c1794c7e747c",
-   "state": "3dcf0f0c4b596e9c"
+   "state": "5f4bf10c79ecc245"
   },
   {
    "path": "Bereich 3/Thema 1/Thema 91",
@@ -1848,7 +1848,7 @@
    ],
    "properties": {},
    "html": "32444afbc46e0d8a",
-   "state": "09980b18a927ea97"
+   "state": "e8ee00bd3ee52cb2"
   },
   {
    "path": "Bereich 3/Thema 2",
@@ -1864,7 +1864,7 @@
    ],
    "properties": {},
    "html": "ea8a8065584fc267",
-   "state": "3983e53bf66f085f"
+   "state": "6e1e9210abd284df"
   },
   {
    "path": "Bereich 3/Thema 2/Frage 155",
@@ -1883,7 +1883,7 @@
    ],
    "properties": {},
    "html": "79049580bd237472",
-   "state": "314096613a561524"
+   "state": "11cde8b582f8cba2"
   },
   {
    "path": "Bereich 3/Thema 2/Projekt 92",
@@ -1902,7 +1902,7 @@
     "status:select": "\"fertig\""
    },
    "html": "1329c9248799cbe6",
-   "state": "530c61f00ad94e77"
+   "state": "d3f642a957b1bbf1"
   },
   {
    "path": "Bereich 3/Thema 3",
@@ -1932,7 +1932,7 @@
    ],
    "properties": {},
    "html": "5c4c1562c29063ad",
-   "state": "a3e74fe2d40fb2af"
+   "state": "ce89287f7e767fc4"
   },
   {
    "path": "Bereich 3/Thema 3/Liste 30",
@@ -1954,7 +1954,7 @@
     "status:select": "\"fertig\""
    },
    "html": "8e35c0097f43f094",
-   "state": "e4cdbf7681ab6ce6"
+   "state": "2f2a4434e5f28b9a"
   },
   {
    "path": "Bereich 3/Thema 3/Plan 156",
@@ -1974,7 +1974,7 @@
     "status:select": "\"fertig\""
    },
    "html": "ab6abc62c0483fc3",
-   "state": "14acf2c26f5955c5"
+   "state": "0296adb7baccc962"
   },
   {
    "path": "Bereich 3/Thema 3/Teil 0",
@@ -2004,7 +2004,7 @@
    ],
    "properties": {},
    "html": "7778a359e4ffb739",
-   "state": "70fa83a9be71b948"
+   "state": "115fa1379b1c097b"
   },
   {
    "path": "Bereich 3/Thema 3/Teil 0/Quelle 94",
@@ -2021,7 +2021,7 @@
    ],
    "properties": {},
    "html": "940f6b66763748ee",
-   "state": "9021a0907876bb4c"
+   "state": "2e3dd5cebcaaf92f"
   },
   {
    "path": "Bereich 3/Thema 3/Teil 0/Übersicht 31",
@@ -2041,7 +2041,7 @@
    ],
    "properties": {},
    "html": "29c18de3dbad3022",
-   "state": "c296aafcbffd96f2"
+   "state": "5a6092c36bb6f733"
   },
   {
    "path": "Bereich 3/Thema 3/Teil 1",
@@ -2073,7 +2073,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "0068726ae0ecb62a",
-   "state": "478f111d07cb9238"
+   "state": "7d06d13a847d6bb6"
   },
   {
    "path": "Bereich 3/Thema 3/Teil 1/Plan 95",
@@ -2093,7 +2093,7 @@
    ],
    "properties": {},
    "html": "ef48f2ce2c9e02f5",
-   "state": "506b82b44f8d4dc4"
+   "state": "08933471f118f4f1"
   },
   {
    "path": "Bereich 3/Thema 3/Teil 1/Übersicht 158",
@@ -2114,7 +2114,7 @@
     "status:select": "\"fertig\""
    },
    "html": "082c2514a5dc99a1",
-   "state": "38659c8f538569e9"
+   "state": "c550bcf2a054f1ab"
   },
   {
    "path": "Bereich 4",
@@ -2132,7 +2132,7 @@
    ],
    "properties": {},
    "html": "aedbf6dc77e2e32d",
-   "state": "762cc40efbafbe43"
+   "state": "d78370641eeb2674"
   },
   {
    "path": "Bereich 4/Plan 159",
@@ -2149,7 +2149,7 @@
    ],
    "properties": {},
    "html": "efcf5b33897040c5",
-   "state": "1b4cc573261e7bd5"
+   "state": "3b786d31fc7ec231"
   },
   {
    "path": "Bereich 4/Termin 96",
@@ -2170,7 +2170,7 @@
     "status:select": "\"fertig\""
    },
    "html": "6550f2c5699b8508",
-   "state": "ab0fda11ba85d9ee"
+   "state": "87c4e04255b42ecf"
   },
   {
    "path": "Bereich 4/Thema 0",
@@ -2199,7 +2199,7 @@
    ],
    "properties": {},
    "html": "2b62ee24a592adeb",
-   "state": "27f62e9c2bfedc9e"
+   "state": "8c882bd23b1047ef"
   },
   {
    "path": "Bereich 4/Thema 0/Ziel 97",
@@ -2217,7 +2217,7 @@
    ],
    "properties": {},
    "html": "d4f63b5d7f716a1f",
-   "state": "7054af34be2329b4"
+   "state": "c82232e0e9aae933"
   },
   {
    "path": "Bereich 4/Thema 1",
@@ -2249,7 +2249,7 @@
    ],
    "properties": {},
    "html": "165a74927e1b7c0f",
-   "state": "c531556a33b1366a"
+   "state": "003e90ac5cad62a0"
   },
   {
    "path": "Bereich 4/Thema 1/Thema 98",
@@ -2269,7 +2269,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "89966b806ea8da7d",
-   "state": "e7885a7b999ab82e"
+   "state": "755639fa62319304"
   },
   {
    "path": "Bereich 4/Thema 2",
@@ -2302,7 +2302,7 @@
     "status:select": "\"offen\""
    },
    "html": "a9c9760508cbf08e",
-   "state": "95851b8c26998799"
+   "state": "1694b885c9ef5add"
   },
   {
    "path": "Bereich 4/Thema 2/Bericht 99",
@@ -2320,7 +2320,7 @@
    ],
    "properties": {},
    "html": "4c76f83b90f0676f",
-   "state": "5914ff1e72de748b"
+   "state": "6b5b2c08b0aa2b5b"
   },
   {
    "path": "Bereich 4/Thema 2/Teil 0",
@@ -2338,7 +2338,7 @@
    ],
    "properties": {},
    "html": "4aa4b7191678624b",
-   "state": "dd8260b0b9abe21d"
+   "state": "874e2a5747bb0a18"
   },
   {
    "path": "Bereich 4/Thema 2/Teil 0/Plan 100",
@@ -2358,7 +2358,7 @@
     "status:select": "\"fertig\""
    },
    "html": "60dab4a8a36f3116",
-   "state": "72651a131b77091f"
+   "state": "b6637d803e846379"
   },
   {
    "path": "Bereich 4/Thema 2/Teil 1",
@@ -2390,7 +2390,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "6941a23b476915c7",
-   "state": "3576db7febafab50"
+   "state": "ca9cc45ce9e6366c"
   },
   {
    "path": "Bereich 4/Thema 2/Teil 1/Ziel 101",
@@ -2408,7 +2408,7 @@
    ],
    "properties": {},
    "html": "08422c448ee981e5",
-   "state": "305b5900185a6a07"
+   "state": "4cc634dc747d2e6f"
   },
   {
    "path": "Bereich 4/Thema 3",
@@ -2438,7 +2438,7 @@
    ],
    "properties": {},
    "html": "3f770e2f1c5e3edd",
-   "state": "1efd19baa7c847fc"
+   "state": "a390e6ae7e888c79"
   },
   {
    "path": "Bereich 4/Thema 3/Termin 102",
@@ -2460,7 +2460,7 @@
     "status:select": "\"offen\""
    },
    "html": "6ed8dc44f89b5794",
-   "state": "f04bc2fdd87b442a"
+   "state": "51670a3acece0310"
   },
   {
    "path": "Bereich 5",
@@ -2492,7 +2492,7 @@
    ],
    "properties": {},
    "html": "09c2d8c74144192e",
-   "state": "ae285c70d2fa4b17"
+   "state": "73e2d5f328cc52c8"
   },
   {
    "path": "Bereich 5/Aufgabe 40",
@@ -2512,7 +2512,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "7c5cfdfb22f940ee",
-   "state": "1560f3e889e8436d"
+   "state": "e86656b77910e859"
   },
   {
    "path": "Bereich 5/Thema 0",
@@ -2530,7 +2530,7 @@
    ],
    "properties": {},
    "html": "342ed165a664fd89",
-   "state": "dac5b52c9dead46d"
+   "state": "67174f375cdea505"
   },
   {
    "path": "Bereich 5/Thema 0/Thema 104",
@@ -2545,7 +2545,7 @@
    ],
    "properties": {},
    "html": "fc385c782473c9e5",
-   "state": "fdf756b984e8f38a"
+   "state": "5c532b7e7a73576e"
   },
   {
    "path": "Bereich 5/Thema 1",
@@ -2579,7 +2579,7 @@
     "status:select": "\"offen\""
    },
    "html": "3a5a7cb482765e2a",
-   "state": "61f38e957b6ae1bb"
+   "state": "da538b8c7ac7f39b"
   },
   {
    "path": "Bereich 5/Thema 1/Teil 0",
@@ -2611,7 +2611,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "a82f10d91a6633c7",
-   "state": "74bfa6040cf9ed6e"
+   "state": "6cf3bf441e93a796"
   },
   {
    "path": "Bereich 5/Thema 1/Teil 0/Übersicht 43",
@@ -2630,7 +2630,7 @@
    ],
    "properties": {},
    "html": "60d7023467988126",
-   "state": "b7ccba30ade684ee"
+   "state": "a377a0d8d73317aa"
   },
   {
    "path": "Bereich 5/Thema 1/Teil 1",
@@ -2657,7 +2657,7 @@
    ],
    "properties": {},
    "html": "b772a593081a2082",
-   "state": "d3b2327b7ed63514"
+   "state": "e98ee42d1336d473"
   },
   {
    "path": "Bereich 5/Thema 1/Teil 1/Übersicht 107",
@@ -2677,7 +2677,7 @@
    ],
    "properties": {},
    "html": "f003929fa472210f",
-   "state": "794eac775f6ad5d1"
+   "state": "543f094c0061992a"
   },
   {
    "path": "Bereich 5/Thema 1/Termin 105",
@@ -2695,7 +2695,7 @@
    ],
    "properties": {},
    "html": "92bd09daa6a9d6d1",
-   "state": "f8a36e142824d9a5"
+   "state": "b80033acf8e35343"
   },
   {
    "path": "Bereich 5/Thema 2",
@@ -2713,7 +2713,7 @@
    ],
    "properties": {},
    "html": "fdef1fbcc03e71e9",
-   "state": "2851af1801865470"
+   "state": "3cde298750ab41b4"
   },
   {
    "path": "Bereich 5/Thema 2/Aufgabe 108",
@@ -2734,7 +2734,7 @@
     "status:select": "\"offen\""
    },
    "html": "5a5a89da4228f10b",
-   "state": "718ed1ca2ae51ef7"
+   "state": "6a6268e8f7fef27a"
   },
   {
    "path": "Bereich 5/Thema 3",
@@ -2766,7 +2766,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "edf4502ac24d703f",
-   "state": "2628615d836c6883"
+   "state": "6cec718580eb0bd3"
   },
   {
    "path": "Bereich 5/Thema 3/Kapitel 109",
@@ -2781,7 +2781,7 @@
    ],
    "properties": {},
    "html": "94880ddbb7d9cb40",
-   "state": "8a11f5bc76cd77bb"
+   "state": "3f240880a32b1fca"
   },
   {
    "path": "Bereich 6",
@@ -2814,7 +2814,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "f305c4c9f513fdc9",
-   "state": "4a28ee93619726e7"
+   "state": "cea7c8765282b88e"
   },
   {
    "path": "Bereich 6/Plan 47",
@@ -2834,7 +2834,7 @@
    ],
    "properties": {},
    "html": "262cacfc1de1d245",
-   "state": "9ecaeb8eec431b6a"
+   "state": "720e72f5e519dcbd"
   },
   {
    "path": "Bereich 6/Thema 0",
@@ -2866,7 +2866,7 @@
    ],
    "properties": {},
    "html": "73c0fe01b8bff385",
-   "state": "7bfbc5e8a283ae1f"
+   "state": "56258e8c30a35883"
   },
   {
    "path": "Bereich 6/Thema 0/Notiz 48",
@@ -2886,7 +2886,7 @@
     "status:select": "\"fertig\""
    },
    "html": "7c7d2b5be3fdeb2d",
-   "state": "63dfd4d0374cf0a2"
+   "state": "c861b00c400ce686"
   },
   {
    "path": "Bereich 6/Thema 0/Teil 0",
@@ -2902,7 +2902,7 @@
    ],
    "properties": {},
    "html": "694af97075ce646d",
-   "state": "50c13f5d554f0c0d"
+   "state": "4f89c13b698c9803"
   },
   {
    "path": "Bereich 6/Thema 0/Teil 0/Termin 112",
@@ -2922,7 +2922,7 @@
     "status:select": "\"fertig\""
    },
    "html": "07f95b26622fde5e",
-   "state": "f9555b36a3681765"
+   "state": "7112e84cbb9cb421"
   },
   {
    "path": "Bereich 6/Thema 0/Teil 1",
@@ -2951,7 +2951,7 @@
    ],
    "properties": {},
    "html": "b890d7da88e63220",
-   "state": "a8d7fa758783ce25"
+   "state": "c76199f6f98aed4a"
   },
   {
    "path": "Bereich 6/Thema 0/Teil 1/Thema 50",
@@ -2971,7 +2971,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "8344e44362c51227",
-   "state": "d9a803d71c9130a6"
+   "state": "24d2d103e9970380"
   },
   {
    "path": "Bereich 6/Thema 1",
@@ -3003,7 +3003,7 @@
    ],
    "properties": {},
    "html": "7d6ced94dad27c47",
-   "state": "5b6b85a38565e4a1"
+   "state": "071a9ffe5faba081"
   },
   {
    "path": "Bereich 6/Thema 1/Thema 114",
@@ -3020,7 +3020,7 @@
    ],
    "properties": {},
    "html": "90b5fad623f75034",
-   "state": "4ca840f9c1c6c1a6"
+   "state": "8366a380c7af9932"
   },
   {
    "path": "Bereich 6/Thema 2",
@@ -3051,7 +3051,7 @@
    ],
    "properties": {},
    "html": "b7cea00454698577",
-   "state": "b4c14489ee512ed2"
+   "state": "f5a0ebbac1955170"
   },
   {
    "path": "Bereich 6/Thema 2/Plan 52",
@@ -3071,7 +3071,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "18800fcaa7ba4e96",
-   "state": "32e39e81497d953b"
+   "state": "f6967a6392b5a574"
   },
   {
    "path": "Bereich 6/Thema 3",
@@ -3089,7 +3089,7 @@
    ],
    "properties": {},
    "html": "79d1daa6efb5796c",
-   "state": "6d9b936d5c9b2129"
+   "state": "bb3a6408a1dc0d8e"
   },
   {
    "path": "Bereich 6/Thema 3/Kapitel 116",
@@ -3109,7 +3109,7 @@
     "status:select": "\"fertig\""
    },
    "html": "5d19b1a188d7f4a1",
-   "state": "8f67689863c14bc7"
+   "state": "d2d20df669d78af0"
   },
   {
    "path": "Bereich 6/Thema 3/Teil 0",
@@ -3138,7 +3138,7 @@
    ],
    "properties": {},
    "html": "5ad61fc565f1e0a0",
-   "state": "17a080cf1279a9c2"
+   "state": "58289d254672f740"
   },
   {
    "path": "Bereich 6/Thema 3/Teil 0/Thema 117",
@@ -3155,7 +3155,7 @@
    ],
    "properties": {},
    "html": "19b7468dd1c4674e",
-   "state": "c440289c27880162"
+   "state": "3c9120e505d47a6d"
   },
   {
    "path": "Bereich 6/Thema 3/Teil 1",
@@ -3187,7 +3187,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "775bba45444781f1",
-   "state": "20d8f45fa7d3074b"
+   "state": "bd55e6fcb354ee88"
   },
   {
    "path": "Bereich 6/Thema 3/Teil 1/Ziel 55",
@@ -3207,7 +3207,7 @@
    ],
    "properties": {},
    "html": "a7c0bf833094e01d",
-   "state": "a6bfb1713dc87af0"
+   "state": "234155e7de5997fa"
   },
   {
    "path": "Bereich 7",
@@ -3237,7 +3237,7 @@
    ],
    "properties": {},
    "html": "d075269d3e26ae7a",
-   "state": "41a2d31bf992a9fb"
+   "state": "e9f780928d879d6c"
   },
   {
    "path": "Bereich 7/Liste 56",
@@ -3257,7 +3257,7 @@
     "status:select": "\"in Arbeit\""
    },
    "html": "e1726530935b30d6",
-   "state": "51bc2f94fa64d966"
+   "state": "f351a807d23f23db"
   },
   {
    "path": "Bereich 7/Thema 0",
@@ -3275,7 +3275,7 @@
    ],
    "properties": {},
    "html": "d06c44e6a9add3b5",
-   "state": "04abd2b70b4d6600"
+   "state": "e35815a88e7102c4"
   },
   {
    "path": "Bereich 7/Thema 0/Thema 120",
@@ -3295,7 +3295,7 @@
     "status:select": "\"offen\""
    },
    "html": "368a40d51bb267b0",
-   "state": "bb4a6ad8e59444c6"
+   "state": "65930684ca9d9411"
   },
   {
    "path": "Bereich 7/Thema 1",
@@ -3325,7 +3325,7 @@
    ],
    "properties": {},
    "html": "35c7b7c44ab71617",
-   "state": "72aa6342bcc69a82"
+   "state": "eab1fa5538310499"
   },
   {
    "path": "Bereich 7/Thema 1/Plan 58",
@@ -3345,7 +3345,7 @@
     "status:select": "\"fertig\""
    },
    "html": "cf3cfde87033f183",
-   "state": "4ef921e809a10b4e"
+   "state": "fbee909722fc0a18"
   },
   {
    "path": "Bereich 7/Thema 2",
@@ -3375,7 +3375,7 @@
    ],
    "properties": {},
    "html": "5b3cb0dd3fd99eae",
-   "state": "6b20aae42fa9edde"
+   "state": "54537864dfe6c1bc"
   },
   {
    "path": "Bereich 7/Thema 2/Teil 0",
@@ -3408,7 +3408,7 @@
     "status:select": "\"fertig\""
    },
    "html": "5cd3a9c07df4ba61",
-   "state": "208be26a514bc672"
+   "state": "69306df8b9ec6bf3"
   },
   {
    "path": "Bereich 7/Thema 2/Teil 0/Thema 123",
@@ -3427,7 +3427,7 @@
    ],
    "properties": {},
    "html": "5267fdb2ea6ca2fd",
-   "state": "5713ea704bdca081"
+   "state": "0d8e423bb18d8889"
   },
   {
    "path": "Bereich 7/Thema 2/Teil 1",
@@ -3445,7 +3445,7 @@
    ],
    "properties": {},
    "html": "8865f1c6e8edf3fb",
-   "state": "379f540ec521c329"
+   "state": "04790cf34af40305"
   },
   {
    "path": "Bereich 7/Thema 2/Teil 1/Idee 124",
@@ -3460,7 +3460,7 @@
    ],
    "properties": {},
    "html": "24e1874d08e8b571",
-   "state": "5eb12d4ce33c6197"
+   "state": "206dc31e38e0ab93"
   },
   {
    "path": "Bereich 7/Thema 2/Ziel 122",
@@ -3481,7 +3481,7 @@
     "status:select": "\"offen\""
    },
    "html": "d61fcaf0af4012d1",
-   "state": "91b67ba7540d8ca8"
+   "state": "3ae7373fef4ace62"
   },
   {
    "path": "Bereich 7/Thema 3",
@@ -3514,7 +3514,7 @@
     "status:select": "\"fertig\""
    },
    "html": "0ee4dcd7185469cc",
-   "state": "df206dd316bee5ea"
+   "state": "03c426c5c4efab26"
   },
   {
    "path": "Bereich 7/Thema 3/Kapitel 125",
@@ -3531,7 +3531,7 @@
    ],
    "properties": {},
    "html": "890e0bbf246bd450",
-   "state": "e226da52a88cceb9"
+   "state": "cc3bed4a1f8a85fe"
   },
   {
    "path": "Plan 0",
@@ -3551,8 +3551,8 @@
     "rating:number": "1",
     "status:select": "\"offen\""
    },
-   "html": "9b278e23670ced2e",
-   "state": "f874deb427bb8dfa"
+   "html": "8d13fad9a60183d9",
+   "state": "55cba30d142b870d"
   },
   {
    "path": "Quelle 126",
@@ -3574,7 +3574,7 @@
     "status:select": "\"offen\""
    },
    "html": "4fdbae89a0ffd8d7",
-   "state": "2a0b622dc356b9f8"
+   "state": "2e840b1de2c4f4f7"
   }
  ],
  "files": [

@@ -945,7 +945,7 @@ const embeddedBlock = (mime: string) => mime === "application/pdf" || /^(?:audio
 export function attachmentHtml(file: { url: string; mime: string } | undefined, title: string) {
   if (!file) return `<p>${title}</p>`;
   const url = esc(file.url);
-  if (file.mime === "application/pdf") return `<div data-pdf="${url}" data-title="${title}"><a href="${url}">${title}</a></div>`;
+  if (file.mime === "application/pdf") return `<div data-pdf="${url}" data-title="${title}" data-display="full"><a href="${url}">${title}</a></div>`;
   if (/^audio\//.test(file.mime)) return `<audio src="${url}" controls></audio>`;
   if (/^video\//.test(file.mime)) return `<video src="${url}" controls></video>`;
   return `<p><a href="${url}">${title}</a></p>`;

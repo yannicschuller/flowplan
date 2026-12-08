@@ -158,7 +158,7 @@ export const mediaHtml = (files: Prepared[]) =>
       f.audio
         ? `<audio src="${f.url}" controls></audio>`
         : f.pdf
-          ? `<div data-pdf="${f.url}" data-title="${escaped(f.name)}"></div>`
+          ? `<div data-pdf="${f.url}" data-title="${escaped(f.name)}" data-display="full"></div>`
           : `<p><img src="${f.url}" alt="${escaped(f.name)}"></p>`,
     )
     .join("");

@@ -250,7 +250,7 @@ async function captureShare(user: Identity, input: z.infer<(typeof actionSchemas
   const media = stored
     .map((file) =>
       file.mime === "application/pdf"
-        ? `<div data-pdf="${file.url}" data-title="${escaped(file.name)}"><a href="${file.url}">${escaped(file.name)}</a></div>`
+        ? `<div data-pdf="${file.url}" data-title="${escaped(file.name)}" data-display="full"><a href="${file.url}">${escaped(file.name)}</a></div>`
         : `<p><img src="${file.url}" alt="${escaped(file.name)}"></p>`,
     )
     .join("");

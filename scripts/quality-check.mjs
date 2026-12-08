@@ -132,6 +132,11 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // stayed within theirs.
 // 2026-12-05: pages of every kind and dropped files into a database (#905, its dialogs load when they open: components/page-to-record.tsx) and the upload limit message (#907) leave in the shell the drop and undo handling of files on a database, the upload panel's record texts and the English of the new server messages (lib/i18n-errors.ts, loaded while idle after the start of a page not in German): document 1387.2, database 1035.4, workflow 1123.4, home 875.1, settings 909.2, settings section 997.7, instance 908.7, monitoring 942.4, push status 917.6 KB (before #905: 1385.2, 1033.0, 1121.1, 873.1, 907.2, 995.7, 906.7, 940.5, 915.7); each budget about 1 KB above.
 // 2026-12-07: chat, calls and meetings (#956: the chat and call entries in the sidebar, presence, the incoming-call banner and the call panel's shell part) on every signed-in page: database 1061.5, workflow 1152.0, home 895.6, settings 929.7, settings section 1018.3, instance 929.2, monitoring 963.6, push status 938.2 KB (from 1035.4, 1123.4, 875.1, 909.2, 997.7, 908.7, 942.4, 917.6).
+// 2026-12-08: databases on phones (#992: cards, the full-screen record,
+// swipes, quick add, the date sheet – components/database-phone*.tsx, part of
+// the database view) and the calls package's shell parts: database 1090.7 KB
+// (from 1061.5); the other pages grew about 14 KB and stay within budget.
+// The phone parts are a candidate for loading only on phones.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -179,7 +184,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1061.5 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1090.7 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and

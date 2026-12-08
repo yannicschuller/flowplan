@@ -145,6 +145,12 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "call_recordings.requested_by": "move",
   // Who created a call's guest link (#974).
   "call_guest_links.created_by": "move",
+  // The call features (calls package): who started a call in the log, who
+  // was rung, who shared a page in a call and who asked a poll.
+  "call_history.started_by": "move",
+  "call_history_rings.user_id": "move",
+  "call_page_shares.by_id": "move",
+  "call_polls.created_by": "move",
   // Who created an invitation link (#320).
   "invite_links.created_by": "move",
   "group_members.user_id": "move",
