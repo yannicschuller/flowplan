@@ -4,6 +4,7 @@
 // reports, and one quiet way to support Flowplan. What may be shown is
 // decided on the server (lib/about.ts): FLOWPLAN_SOURCE_URL, and no sponsor
 // link with FLOWPLAN_HIDE_SPONSOR or inside the mobile apps.
+import { formatDateTime } from "@/lib/clock";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { ArrowCircleUp, ArrowSquareOut, Gift, Heart } from "@phosphor-icons/react";
 import { openWhatsNew } from "@/lib/update-notes-client";
@@ -46,7 +47,7 @@ export default function AboutSection() {
       <SettingGroup id="version" title={t("Version", "Version")}>
         <SettingRow
           label={t("Laufende Version", "Running version")}
-          description={about?.builtAt ? t(`Gebaut am ${new Date(about.builtAt).toLocaleString(LOCALE_TAG)}`, `Built on ${new Date(about.builtAt).toLocaleString(LOCALE_TAG)}`) : undefined}
+          description={about?.builtAt ? t(`Gebaut am ${formatDateTime(new Date(about.builtAt), LOCALE_TAG)}`, `Built on ${formatDateTime(new Date(about.builtAt), LOCALE_TAG)}`) : undefined}
         >
           <span className="about-version">
             <strong>{about?.version ? `Flowplan ${about.version}` : t("Version unbekannt", "Version unknown")}</strong>

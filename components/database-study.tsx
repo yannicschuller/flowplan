@@ -15,6 +15,7 @@
 // (components/study/deck-options.tsx). "Benutzerdefiniert lernen" (#814):
 // forgotten cards, reviewing ahead, previewing, cramming
 // (components/study/custom-study.tsx).
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -238,7 +239,7 @@ export default function DatabaseStudy({
         {overview && left === 0 && overview.total > 0 && (
           <p className="muted study-done-line">
             {overview.nextDue
-              ? t(`Für jetzt geschafft – die nächste Karte ist um ${new Date(overview.nextDue).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} dran.`, `Done for now – the next card is up at ${new Date(overview.nextDue).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`)
+              ? t(`Für jetzt geschafft – die nächste Karte ist um ${new Date(overview.nextDue).toLocaleTimeString([], clockOptions({ hour: "2-digit", minute: "2-digit" }))} dran.`, `Done for now – the next card is up at ${new Date(overview.nextDue).toLocaleTimeString([], clockOptions({ hour: "2-digit", minute: "2-digit" }))}.`)
               : t("Für heute geschafft.", "Done for today.")}
           </p>
         )}

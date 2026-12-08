@@ -2,6 +2,7 @@
 // Who may share publicly (#819, lib/public-sharing.ts): the share dialogs
 // ask once when opened and, when it is not allowed yet, say why and from
 // when instead of letting the switch fail.
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useState } from "react";
 import type { PublicSharingStatus } from "@/lib/public-sharing";
 import { localeTag } from "@/lib/i18n";
@@ -39,7 +40,7 @@ export function PublicSharingNote({ status }: { status: PublicSharingStatus | nu
   } else if (status.reason === "email")
     text = t("Bestätige zuerst deine E-Mail-Adresse – danach kannst du öffentlich teilen.", "Confirm your e-mail address first – then you can share publicly.");
   else {
-    const time = new Date(status.until).toLocaleString(tag, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+    const time = new Date(status.until).toLocaleString(tag, clockOptions({ day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }));
     text = t(
       `Du hast heute schon ${status.daily} öffentliche Links oder Veröffentlichungen angelegt. Der nächste ist ab ${time} möglich.`,
       `You have already created ${status.daily} public links or publications today. The next one is possible from ${time}.`,

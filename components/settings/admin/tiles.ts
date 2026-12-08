@@ -3,6 +3,7 @@
 // badge, in the reader's language. "ok" shows no badge (nothing to say) –
 // except for push, whose badge is the relay's reachability (green, amber,
 // red).
+import { clockOptions } from "@/lib/clock";
 import type { AdminSummary } from "@/lib/admin-summary";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import type { TileSummary } from "../shell";
@@ -16,7 +17,7 @@ const size = (bytes: number) =>
     : `${(bytes / 1024 ** 2).toLocaleString(LOCALE_TAG, { maximumFractionDigits: bytes < 10 * 1024 ** 2 ? 1 : 0 })} MB`;
 const time = (at: number) => {
   const d = new Date(at);
-  return Date.now() - at < 86_400_000 ? d.toLocaleTimeString(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short" });
+  return Date.now() - at < 86_400_000 ? d.toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" })) : d.toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short" });
 };
 const join = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 

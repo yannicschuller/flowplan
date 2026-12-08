@@ -10,6 +10,7 @@
 // is shown, not offered (the server decides the same, lib/chat-rules.ts).
 // Single choices save at once with a "Gespeichert" next to the section's
 // heading; the name, topic and description save together.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Archive, Bell, ClockCounterClockwise, FileText, GearSix, Hash, LinkSimple, Lock, ShieldCheck, SignOut, Trash, UsersThree, X } from "@phosphor-icons/react";
@@ -716,7 +717,7 @@ function NotifySection({ ctx, channel, status, save, showTyping }: { ctx: ChatCo
   const id = useId();
   const notify = (fields: Record<string, unknown>) => save({ action: "chat.notify", channelId: channel.id, ...fields });
   const until = channel.mutedUntil ? new Date(channel.mutedUntil) : null;
-  const untilText = until ? until.toLocaleString(LOCALE_TAG, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const untilText = until ? until.toLocaleString(LOCALE_TAG, clockOptions({ weekday: "short", hour: "2-digit", minute: "2-digit" })) : "";
   return (
     <Section title={t("Benachrichtigungen", "Notifications")} hint={t("Nur für dich – die anderen merken davon nichts.", "Just for you – nobody else notices.")} status={status}>
       <SettingsGroup title={t("Benachrichtige mich bei", "Notify me about")}>

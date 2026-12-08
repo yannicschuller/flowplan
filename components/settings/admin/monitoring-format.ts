@@ -1,4 +1,5 @@
 // Numbers, sizes and times as the monitoring shows them (reader's locale).
+import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 
 type T = (de: string, en: string) => string;
@@ -15,9 +16,9 @@ export const bytes = (n: number) => {
 };
 export const percent = (share: number) => `${num(share * 100, share > 0 && share < 0.1 ? 1 : 0)} %`;
 export const ms = (n: number | null) => (n === null ? "–" : n >= 1000 ? `${num(n / 1000, 1)} s` : `${num(n)} ms`);
-export const clock = (at: number) => new Date(at).toLocaleTimeString(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" });
+export const clock = (at: number) => new Date(at).toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" }));
 export const weekday = (at: number) => new Date(at).toLocaleDateString(LOCALE_TAG, { weekday: "short" });
-export const dateTime = (at: number) => new Date(at).toLocaleString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export const dateTime = (at: number) => new Date(at).toLocaleString(LOCALE_TAG, clockOptions({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
 // "2026-10-22" (a local day) → a time at its noon.
 export const dayAt = (day: string) => new Date(`${day}T12:00:00`).getTime();
 export const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "numeric" });

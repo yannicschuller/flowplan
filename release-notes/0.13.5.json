@@ -69,6 +69,13 @@
       "issues": [
         988
       ]
+    },
+    {
+      "de": "Uhrzeiten in 24 oder 12 Stunden: Unter Einstellungen → Darstellung & Sprache wählst du bei „Uhrzeit“ Automatisch, 24 Stunden oder 12 Stunden. Automatisch folgt in der App für iPhone, iPad und Android der Einstellung des Telefons – „An diesem Tag erledigt“ im Journal zeigt dort kein AM/PM mehr.",
+      "en": "Times in 24 or 12 hours: under Settings → Appearance & language, “Time format” offers Automatic, 24 hours or 12 hours. Automatic follows your phone's setting in the iPhone, iPad and Android app – “Completed this day” in the journal no longer shows AM/PM there.",
+      "issues": [
+        986
+      ]
     }
   ],
   "improvements": [

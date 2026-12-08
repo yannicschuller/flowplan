@@ -4,6 +4,7 @@
 // per connection, whether messages carry the text or only a hint, and – for
 // administrators – operations alerts. Tokens are written, never read back:
 // a stored one shows as "…abcd"; an empty field keeps it.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowSquareOut, PaperPlaneTilt, Plus, Trash } from "@phosphor-icons/react";
 import {
@@ -471,8 +472,8 @@ function TelegramBotLink({ onLinked, onCancel }: { onLinked: (next: MessengerOve
           </small>
           <small className="muted" role="status">
             {t(
-              `Wartet auf Telegram … gültig bis ${new Date(link.expires).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`,
-              `Waiting for Telegram … valid until ${new Date(link.expires).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`,
+              `Wartet auf Telegram … gültig bis ${new Date(link.expires).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" }))}`,
+              `Waiting for Telegram … valid until ${new Date(link.expires).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" }))}`,
             )}
           </small>
         </div>

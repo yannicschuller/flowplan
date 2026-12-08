@@ -3,6 +3,7 @@
 // Microsoft 365 and CalDAV accounts for the two-way calendar sync
 // (lib/calendar-sync.ts) and the database views synced with them. CalDAV
 // connects with server address, username and app password (no sign-in page).
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarBlank, CalendarCheck } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -17,7 +18,7 @@ export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
 export const providerName = (provider: string) => (provider === "google" ? "Google Calendar" : provider === "caldav" ? "CalDAV" : "Microsoft Outlook / 365");
 export const syncedAt = (ms: number | null) =>
-  ms ? new Date(ms).toLocaleString(LOCALE_TAG, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
+  ms ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) : "–";
 
 // Where a sync stands (#964): paused while its database is in the trash or
 // its view is gone, the error of the last run with the next try, or fine.

@@ -3,6 +3,7 @@
 // pages and records (lib/page-reminders.ts), soonest first – to open the
 // page, change the time or note (components/page-reminder.tsx) or delete
 // one. Only shown when there are some.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { BellRinging, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
@@ -12,7 +13,7 @@ import { PAGE_REMINDERS_CHANGED, openPageReminder } from "./page-reminder-open";
 import type { PageReminder } from "@/lib/page-reminders";
 
 const when = (at: string, tag: string) =>
-  new Date(at).toLocaleString(tag, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(at).toLocaleString(tag, clockOptions({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
 
 export function MyReminders({ workspaceId, onOpen, onError }: { workspaceId: string; onOpen: (pageId: string, rowId: string | null) => void; onError: (message: string) => void }) {
   const t = useT();

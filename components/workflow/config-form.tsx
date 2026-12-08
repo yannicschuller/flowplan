@@ -5,6 +5,7 @@
 // yes/no, a choice, a list, a group – and the properties that name
 // something in the workspace get the matching picker (database, property,
 // page, space, person, record template), conditions their own editor.
+import { formatDateTime } from "@/lib/clock";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Plus, Trash, Copy, ArrowsClockwise, Warning } from "@phosphor-icons/react";
 import { z } from "zod";
@@ -1286,7 +1287,7 @@ function HookBox({ ctx, t, mode }: { ctx: FormContext; t: T; mode: "signed" | "t
             </div>
           )}
           <p className="muted small">
-            {hook.lastUsedAt ? t(`Zuletzt aufgerufen: ${new Date(hook.lastUsedAt).toLocaleString()}`, `Last called: ${new Date(hook.lastUsedAt).toLocaleString()}`) : t("Noch nicht aufgerufen.", "Not called yet.")}
+            {hook.lastUsedAt ? t(`Zuletzt aufgerufen: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`, `Last called: ${formatDateTime(new Date(hook.lastUsedAt), undefined)}`) : t("Noch nicht aufgerufen.", "Not called yet.")}
             {hook.lastError ? ` · ${hook.lastError}` : ""}
           </p>
           <button type="button" className="button compact" disabled={busy} onClick={() => void call(true)}>

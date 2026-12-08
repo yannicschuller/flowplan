@@ -13,6 +13,7 @@
 // what search, plain-text copies and the Markdown export read.
 //
 // Client- and server-safe, no editor or DOM needed.
+import { withClock, type ClockHours } from "./clock-pref";
 
 export type DateChipValue = { date: string; time: string; zone: string };
 
@@ -159,6 +160,9 @@ export type ChipFormat = {
   // The reader's language tag ("de-DE", "en-US": 12 hours) and zone.
   tag: string;
   zone: string;
+  // The reader's clock (#986, lib/clock-pref.ts): 24 or 12 hours; none or null:
+  // the language's.
+  hours?: ClockHours;
   // Today for the reader ("2026-12-07"): the year is left out in the
   // current one.
   today?: string;
@@ -181,20 +185,27 @@ export function formatDateChip(value: DateChipValue, format: ChipFormat) {
   const zone = zoneOr(format.zone);
   const shownDay = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
   const year = !format.today || format.today.slice(0, 4) !== shownDay.slice(0, 4);
-  const label = new Intl.DateTimeFormat(format.tag, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(year ? { year: "numeric" } : {}),
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: zone,
-  }).format(at);
-  let title = new Intl.DateTimeFormat(format.tag, { dateStyle: "full", timeStyle: "short", timeZone: zone }).format(at);
+  const hours = format.hours ?? null;
+  const label = new Intl.DateTimeFormat(
+    format.tag,
+    withClock(
+      {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        ...(year ? { year: "numeric" } : {}),
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: zone,
+      },
+      hours,
+    ),
+  ).format(at);
+  let title = new Intl.DateTimeFormat(format.tag, withClock({ dateStyle: "full", timeStyle: "short", timeZone: zone }, hours)).format(at);
   // Written elsewhere: also the day and time as written, with its zone.
   if (sameOffset(value, at, zone) === false) {
     const wall = Date.parse(`${value.date}T${value.time}:00Z`);
-    const written = new Intl.DateTimeFormat(format.tag, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(wall);
+    const written = new Intl.DateTimeFormat(format.tag, withClock({ dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }, hours)).format(wall);
     title += ` · ${written} (${OFFSET.test(value.zone) ? `UTC${value.zone}` : value.zone})`;
   }
   return { label, title };

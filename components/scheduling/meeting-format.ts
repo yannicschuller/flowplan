@@ -1,6 +1,7 @@
 // Small helpers of the meetings' interface (#953): times in a zone, the
 // zones to choose from, the address of a meeting. No server imports.
 import type { Recurrence } from "@/lib/recurrence";
+import { clockOptions } from "@/lib/clock";
 
 export type MeetingResponse = "needs" | "accepted" | "declined" | "tentative";
 export type MeetingListItem = { id: string; title: string; start: number; end: number; timeZone: string; status: "scheduled" | "poll"; series: boolean; response: MeetingResponse | null; organizer: boolean; people: number; call: boolean };
@@ -64,9 +65,9 @@ export function localOf(ms: number, zone: string) {
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 export function formatWhen(ms: number, minutes: number, zone: string, tag: string) {
-  const day = new Intl.DateTimeFormat(tag, { dateStyle: "medium", timeStyle: "short", timeZone: zone }).format(ms);
-  const end = new Intl.DateTimeFormat(tag, { timeStyle: "short", timeZone: zone }).format(ms + minutes * 60_000);
+  const day = new Intl.DateTimeFormat(tag, clockOptions({ dateStyle: "medium", timeStyle: "short", timeZone: zone })).format(ms);
+  const end = new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short", timeZone: zone })).format(ms + minutes * 60_000);
   return `${day} – ${end}`;
 }
 export const formatDay = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { weekday: "long", day: "numeric", month: "long" }).format(ms);
-export const formatTime = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, { timeStyle: "short" }).format(ms);
+export const formatTime = (ms: number, tag: string) => new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short" })).format(ms);

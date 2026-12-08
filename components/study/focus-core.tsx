@@ -43,6 +43,7 @@
 //   beside the day's queue; with `practice` its ratings reschedule nothing,
 //   so the buttons say what happens in the session (again soon / done)
 //   instead of an interval.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -1006,7 +1007,7 @@ export function FocusSession({
           <h2 id="study-wait-title">
             {(() => {
               const minutes = Math.max(1, Math.ceil((deck.nextDue - clockNow) / 60_000));
-              const at = new Date(deck.nextDue).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+              const at = new Date(deck.nextDue).toLocaleTimeString([], clockOptions({ hour: "2-digit", minute: "2-digit" }));
               const wait = minutesText(minutes, format, t);
               return minutes >= 60 ? t(`Nächste Karte um ${at}`, `Next card at ${at}`) : t(`Nächste Karte in ${wait}`, `Next card in ${wait}`);
             })()}
@@ -1080,8 +1081,8 @@ export function FocusSession({
           {deck?.nextDue && (
             <p className="muted">
               {t(
-                `Die nächste Karte in der Lernphase ist um ${new Date(deck.nextDue).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} dran.`,
-                `The next card in the learning phase is up at ${new Date(deck.nextDue).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`,
+                `Die nächste Karte in der Lernphase ist um ${new Date(deck.nextDue).toLocaleTimeString([], clockOptions({ hour: "2-digit", minute: "2-digit" }))} dran.`,
+                `The next card in the learning phase is up at ${new Date(deck.nextDue).toLocaleTimeString([], clockOptions({ hour: "2-digit", minute: "2-digit" }))}.`,
               )}
             </p>
           )}

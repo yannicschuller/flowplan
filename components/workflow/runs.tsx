@@ -5,6 +5,7 @@
 // durations and errors, and their input and output where the person may
 // see them (§9.3). Open runs can be cancelled, failed ones retried from the
 // failed node (on the run's own version).
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowClockwise, ArrowLeft, Check, Clock, MagnifyingGlass, MinusCircle, X } from "@phosphor-icons/react";
 import { useLocale } from "../i18n";
@@ -88,7 +89,7 @@ export function RunList({ pageId, graph, onOpen, onError }: { pageId: string; gr
     return () => clearInterval(timer);
   }, [load]);
   const labels = new Map((graph?.nodes || []).map((n) => [n.id, n.label]));
-  const time = new Intl.DateTimeFormat(LOCALE_TAG, { dateStyle: "short", timeStyle: "short" });
+  const time = new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ dateStyle: "short", timeStyle: "short" }));
   return (
     <section className="wf-runs" aria-label={t("Läufe", "Runs")}>
       <div className="wf-run-tools">
@@ -164,7 +165,7 @@ export function RunView({
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const statuses = useMemo(() => stepStatuses(run?.timeline || [], locale), [run, locale]);
-  const time = new Intl.DateTimeFormat(LOCALE_TAG, { dateStyle: "medium", timeStyle: "medium" });
+  const time = new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "medium" }));
   if (!run) return <p className="muted">{t("Lauf wird geladen …", "Loading the run …")}</p>;
   const labels = new Map(run.graph.nodes.map((n) => [n.id, n.label]));
   const steps = selected ? run.timeline.filter((s) => s.nodeId === selected) : run.timeline;

@@ -2,6 +2,7 @@
 // Password and end date of a share link or a publication
 // (lib/share-access.ts): the state as small badges, changes in two editors
 // the share dialog unfolds (components/share-dialog.tsx).
+import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CalendarBlank, LockSimple } from "@phosphor-icons/react";
 import { useState } from "react";
@@ -18,7 +19,7 @@ export function localInputValue(ms: number | null | undefined) {
 }
 export const fromLocalInput = (value: string) => (value ? new Date(value).getTime() : null);
 export const formatExpiry = (ms: number) =>
-  new Date(ms).toLocaleString(LOCALE_TAG, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }));
 
 export function ProtectionChips({ password, expiresAt }: { password: boolean; expiresAt: number | null }) {
   const t = useT();

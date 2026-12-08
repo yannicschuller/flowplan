@@ -4,6 +4,7 @@
 // to" banner); on the new one "Von anderer Instanz übernehmen" – first
 // copy with progress, pre-flight check, last state with the source
 // read-only, and the hand-over to the restore on the next start.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowsClockwise, Truck } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -31,7 +32,7 @@ type TargetStatus = {
 };
 type Status = { source: SourceStatus; target: TargetStatus; stepUp: "password" | "recent-sign-in" };
 
-const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, { dateStyle: "short", timeStyle: "short" });
+const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "short", timeStyle: "short" }));
 
 export function InstanceMove({ onChange, onError }: { onChange: () => Promise<void>; onError: (message: string) => void }) {
   const t = useT();

@@ -5,6 +5,7 @@
 // quick actions per row, and one account's details and every action in a
 // side panel (a bottom sheet on phones). Registration is set under
 // Anmeldung & SSO.
+import { formatDateTime } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
@@ -1053,7 +1054,7 @@ function SsoGroups({ report: r, now }: { report?: SsoGroupReport; now: number })
     <section className="ux-block ux-sso-groups" aria-label={t("Gruppen vom Anbieter (letzte Anmeldung)", "Groups from the provider (last sign-in)")}>
       <div className="ux-usage">
         <span>{t("Gruppen vom Anbieter (letzte Anmeldung)", "Groups from the provider (last sign-in)")}</span>
-        {r && <strong title={new Date(r.at).toLocaleString(LOCALE_TAG)}>{ago(r.at, t, now)}</strong>}
+        {r && <strong title={formatDateTime(new Date(r.at), LOCALE_TAG)}>{ago(r.at, t, now)}</strong>}
       </div>
       {!r ? (
         <p className="ux-more-note muted">{t("Noch keine SSO-Anmeldung aufgezeichnet. Sie erscheint nach der nächsten Anmeldung.", "No SSO sign-in recorded yet. It appears after the next sign-in.")}</p>

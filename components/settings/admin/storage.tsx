@@ -4,6 +4,7 @@
 // the scheduled backup with its settings and a run right now, its SFTP
 // target (#128), the download
 // of the whole instance, and the restore at the end.
+import { formatDateTime } from "@/lib/clock";
 import { useState } from "react";
 import { DownloadSimple, UploadSimple } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
@@ -236,8 +237,8 @@ function Backups({ data, storage, onChange }: { data: AdminData; storage: Awaite
         description={
           backup.last
             ? backup.last.error
-              ? `${new Date(backup.last.at).toLocaleString(LOCALE_TAG)}: ${backup.last.error}`
-              : `${new Date(backup.last.at).toLocaleString(LOCALE_TAG)} · ${backup.last.name} (${(backup.last.bytes / 1048576).toFixed(1)} MB) · ${t(`die neuesten ${backup.keep} bleiben erhalten`, `the latest ${backup.keep} are kept`)}`
+              ? `${formatDateTime(new Date(backup.last.at), LOCALE_TAG)}: ${backup.last.error}`
+              : `${formatDateTime(new Date(backup.last.at), LOCALE_TAG)} · ${backup.last.name} (${(backup.last.bytes / 1048576).toFixed(1)} MB) · ${t(`die neuesten ${backup.keep} bleiben erhalten`, `the latest ${backup.keep} are kept`)}`
             : t("Noch keine.", "None yet.")
         }
       >
@@ -284,7 +285,7 @@ function Restore({ pending, onChange, onError }: { pending: AdminData["restorePe
           label={t("Bereit zur Übernahme beim Neustart", "Ready to apply on restart")}
           description={
             <span role="status">
-              {t("Sicherung vom", "Backup from")} {pending.createdAt ? new Date(pending.createdAt).toLocaleString(LOCALE_TAG) : t("unbekannten Datum", "an unknown date")} {t("mit", "with")}{" "}
+              {t("Sicherung vom", "Backup from")} {pending.createdAt ? formatDateTime(new Date(pending.createdAt), LOCALE_TAG) : t("unbekannten Datum", "an unknown date")} {t("mit", "with")}{" "}
               {pending.workspaces} {t("Arbeitsbereichen,", "workspaces,")} {pending.pages} {t("Seiten,", "pages,")} {pending.users} {t("Konten und", "accounts and")} {pending.files}{" "}
               {t("Dateien.", "files.")}
             </span>

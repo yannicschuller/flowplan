@@ -3,6 +3,7 @@
 // Markdown export into a Git repository, daily or weekly. Only shown when
 // the administrator switched it on and the person owns the space; the
 // access token is never sent back, only whether one is stored.
+import { formatDateTime } from "@/lib/clock";
 import { useEffect, useState } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -72,7 +73,7 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
     act(() =>
       api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: true, url: url.trim(), branch: branch.trim(), username: username.trim(), ...(token.trim() ? { token: token.trim() } : {}), frequency, history }),
     );
-  const when = (at: number) => new Date(at).toLocaleString(LOCALE_TAG);
+  const when = (at: number) => formatDateTime(new Date(at), LOCALE_TAG);
   const last = status.last;
   return (
     <details className="space-git-export" open={status.configured || undefined}>

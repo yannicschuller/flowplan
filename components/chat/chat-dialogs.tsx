@@ -3,6 +3,7 @@
 // task or page of a message where one click is not enough, "Später
 // erinnern" and one's own status. A conversation's settings:
 // components/chat/channel-settings.tsx.
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState } from "react";
 import { UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -257,7 +258,7 @@ export function RemindDialog({ message, onClose }: { message: ChatMessage; onClo
     try {
       await api("/api/command", { action: "chat.remind", messageId: message.id, at });
       onClose();
-      showToast({ text: t(`Erinnerung am ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`, `Reminder on ${new Date(at).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`) });
+      showToast({ text: t(`Erinnerung am ${new Date(at).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))}.`, `Reminder on ${new Date(at).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))}.`) });
     } catch (e) {
       reportError(e);
     } finally {
@@ -388,7 +389,7 @@ export function StatusDialog({ workspaceId, onClose }: { workspaceId: string; on
     { value: "4h", label: t("4 Stunden", "4 hours") },
     { value: "tomorrow", label: t("Bis morgen 8 Uhr", "Until 8:00 tomorrow") },
   ];
-  const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   return (
     <Modal open onClose={onClose} title={t("Status", "Status")} sheet className="chat-dialog chat-status-dialog">
       <div className="chat-status-form">

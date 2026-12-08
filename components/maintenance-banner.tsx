@@ -1,4 +1,5 @@
 "use client";
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useState } from "react";
 import { Wrench, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -34,7 +35,7 @@ export function MaintenanceBanner({ initial }: { initial: MaintenanceNotice | nu
     return () => timers.forEach(clearTimeout);
   }, [notice]);
   if (!mounted || !notice || dismissed || notice.end <= now) return null;
-  const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }));
   const running = notice.start <= now;
   return (
     <div className="maintenance-banner" role="status">

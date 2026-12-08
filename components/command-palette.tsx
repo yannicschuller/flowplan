@@ -6,6 +6,7 @@
 // (#610). The workspace opens it through a handle (`open`, `close`, `hide`)
 // and hands in what the palette shows and does: the commands of the moment
 // as a function of the query, and what choosing a hit or command means.
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   BookmarkSimple,
@@ -786,7 +787,7 @@ function PaletteBody({
                   <span>
                     {hit.kind === "direct" ? t("Direktnachricht", "Direct message") : `#${hit.general ? t("Allgemein", "General") : hit.channelName}`}
                     <small className="palette-path">
-                      {[hit.author, new Date(hit.createdAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })].filter(Boolean).join(" · ")}
+                      {[hit.author, new Date(hit.createdAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))].filter(Boolean).join(" · ")}
                     </small>
                     {hit.snippet && <small className="search-snippet">{hit.snippet}</small>}
                   </span>

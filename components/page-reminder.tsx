@@ -4,6 +4,7 @@
 // next Monday at 9, or a time of one's own – counted in this device's time
 // zone. Below, the person's own reminders of it, to delete. Loaded when
 // opened (components/page-reminder-open.ts).
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState } from "react";
 import { BellRinging, Trash } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
@@ -34,7 +35,7 @@ export function reminderChoice(choice: Exclude<Choice, "custom">, now = new Date
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 9, 0, 0, 0);
 }
 export const reminderWhen = (at: string | Date, tag: string) =>
-  new Date(at).toLocaleString(tag, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(at).toLocaleString(tag, clockOptions({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
 
 export default function PageReminderDialog({ target, onClose }: { target: PageReminderTarget; onClose: () => void }) {
   const t = useT();

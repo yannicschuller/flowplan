@@ -6,6 +6,7 @@
 // message's link (#chat/<conversation>/<message>) scrolls to it, or opens
 // its thread when it is a reply. In end-to-end encrypted spaces the
 // messages are encrypted and decrypted here with the space key.
+import { clockOptions } from "@/lib/clock";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import dynamic from "next/dynamic";
@@ -212,7 +213,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
       try {
         await api("/api/command", { action: "chat.schedule", channelId, ...(await contentOf(id, text)), ...(threadId ? { threadId, alsoChannel } : {}), attachments: files.map((f) => f.id), sendAt });
         loadScheduled();
-        showToast({ text: t(`Wird am ${new Date(sendAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })} gesendet.`, `Will be sent on ${new Date(sendAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}.`) });
+        showToast({ text: t(`Wird am ${new Date(sendAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))} gesendet.`, `Will be sent on ${new Date(sendAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))}.`) });
         return true;
       } catch (e) {
         reportError(e);
@@ -559,7 +560,7 @@ export function ChatConversation({ ctx, channelId, messageId, pane, onBack }: { 
             <ul>
               {scheduled.map((s) => (
                 <li key={s.id}>
-                  <time>{new Date(s.sendAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" })}</time>
+                  <time>{new Date(s.sendAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }))}</time>
                   <span>{s.text ?? t("Verschlüsselte Nachricht", "Encrypted message")}</span>
                   <button
                     type="button"
