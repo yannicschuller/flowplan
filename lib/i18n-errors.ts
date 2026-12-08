@@ -66,6 +66,7 @@ const exact: Record<string, string> = {
   "Diese Person ist gerade in einem anderen Raum.": "This person is in another room right now.",
   "Das kann, wer diesen Anruf moderiert.": "Only the call's moderators can do this.",
   "Dafür braucht die Instanz einen Medienserver (LiveKit).": "This needs a media server (LiveKit) for the instance.",
+  "Das gibt es im Abo mit Medienserver – für Anrufe, die jemand damit startet.": "This comes with a plan that includes the media server – for calls started by someone who has one.",
   "Dich selbst kannst du so nicht entfernen.": "You cannot remove yourself this way.",
   "Gerade sind keine Breakout-Räume offen.": "No breakout rooms are open right now.",
   // Breakout rooms on a whiteboard (lib/calls/breakout-board.ts).
@@ -76,6 +77,7 @@ const exact: Record<string, string> = {
   "Es sind schon sehr viele Fragen offen.": "There are already very many questions.",
   "Das gibt es nur in einem Webinar.": "This is only available in a webinar.",
   "Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress.": "Recordings need a media server with LiveKit Egress.",
+  "Aufzeichnungen gibt es im Abo mit Medienserver – für Anrufe, die jemand damit startet.": "Recordings come with a plan that includes the media server – for calls started by someone who has one.",
   "In diesem Anruf läuft schon eine Aufzeichnung.": "A recording is already running in this call.",
   "Hier lässt sich nicht aufzeichnen.": "Nothing can be recorded here.",
   "Diese Aufzeichnung ist beendet.": "This recording has ended.",

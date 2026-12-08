@@ -47,12 +47,14 @@ import type { Identity, Page } from "../types";
 import { deliver } from "./hub";
 import { identityOwner, mediaServerApi, parseRoomName, roomName, type MediaEvent } from "./livekit";
 import { mediaServerConfig } from "./media-config";
+import { routeOfRow, usesMediaServer } from "./route";
 import { consentOutcome, recordingDeleteAt, type RecordingStatus } from "./media-rules";
 import { announce, callRow, contextOf, participant, registerCallTick, type CallRow } from "./store";
 import { callTranscriber } from "./transcription";
 
 export const RECORDING_TEXTS = {
   noEgress: "Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress.",
+  needsPlan: "Aufzeichnungen gibt es im Abo mit Medienserver – für Anrufe, die jemand damit startet.",
   running: "In diesem Anruf läuft schon eine Aufzeichnung.",
   notHere: "Hier lässt sich nicht aufzeichnen.",
   gone: "Diese Aufzeichnung ist beendet.",
@@ -299,6 +301,8 @@ export async function requestRecording(user: Identity, callId: string, clientId:
   // rights on every keepalive, lib/calls/store.ts).
   if (!member.moderator || right !== "speak") throw new HttpError(403, RECORDING_TEXTS.moderators);
   if (!mediaServerConfig()?.egress || !mediaServerApi()) throw new HttpError(409, RECORDING_TEXTS.noEgress);
+  // A call peer to peer (who started it has no plan with the media server, lib/calls/route.ts).
+  if (!usesMediaServer(routeOfRow(row))) throw new HttpError(409, RECORDING_TEXTS.needsPlan);
   if (await activeRecording(callId)) throw new HttpError(409, RECORDING_TEXTS.running);
   await targetFor(row.context_kind).check(user, row.context_id);
   const { contextAccess } = await import("./rights");

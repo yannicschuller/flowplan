@@ -1172,6 +1172,8 @@ function UserDrawer({
     transcription: td?.transcriptionMinutes ? t(`${td.transcriptionMinutes} Min.`, `${td.transcriptionMinutes} min`) : t("unbegrenzt", "unlimited"),
     recording: t(`${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} Min.`, `${td?.recordingMaxMinutes || MAX_RECORDING_MINUTES} min`),
     live: td?.liveTranscription === false ? t("aus", "off") : t("an", "on"),
+    // The media server for calls (lib/calls/route.ts): CALLS_DEFAULT_MEDIA_SERVER.
+    mediaServer: data.groupLimits?.mediaServerDefault === false ? t("aus", "off") : t("an", "on"),
     // Public sharing (#819).
     publicAge: data.settings.publicMinAgeDays ? t(`${data.settings.publicMinAgeDays} Tage`, `${data.settings.publicMinAgeDays} days`) : t("sofort", "right away"),
     publicDaily: data.settings.publicDailyLimit ? String(data.settings.publicDailyLimit) : t("unbegrenzt", "unlimited"),
@@ -1182,7 +1184,7 @@ function UserDrawer({
     const g = key ? data.groupLimits?.groups.find((x) => x.id === key) : null;
     return g ? groupLabel(g, t) : t("Gelöschte Gruppe", "Deleted group");
   };
-  type Field = "storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription" | "publicMinAgeDays" | "publicDaily";
+  type Field = "storageMb" | "workspaces" | "uploadMb" | "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription" | "mediaServer" | "publicMinAgeDays" | "publicDaily";
   const fieldText = (field: Field, value: number | boolean | undefined) =>
     typeof value === "boolean" || value === undefined
       ? value
@@ -1653,6 +1655,25 @@ function UserDrawer({
                 </Select>
               </PanelRow>
             </>
+          )}
+          {/* The media server for calls this person starts (lib/calls/route.ts) – only where the instance has one. */}
+          {data.groupLimits?.mediaServerConfigured && (
+            <PanelRow
+              label={t("Medienserver für Anrufe", "Media server for calls")}
+              htmlFor={`limit-media-server-${u.id}`}
+              hint={inheritedHint("mediaServer", defaults.mediaServer) ?? t(`Standard: ${defaults.mediaServer}`, `Default: ${defaults.mediaServer}`)}
+            >
+              <Select
+                id={`limit-media-server-${u.id}`}
+                className="ux-select"
+                value={limits.mediaServer === true ? "on" : limits.mediaServer === false ? "off" : ""}
+                onChange={(e) => setLimits({ ...limits, mediaServer: e.target.value === "on" ? true : e.target.value === "off" ? false : null })}
+              >
+                <option value="">{t(`Gruppe oder Standard (${defaults.mediaServer})`, `Group or default (${defaults.mediaServer})`)}</option>
+                <option value="on">{t("An", "On")}</option>
+                <option value="off">{t("Aus", "Off")}</option>
+              </Select>
+            </PanelRow>
           )}
           {/* Who may share publicly (#819, lib/public-sharing.ts). */}
           <PanelRow label={t("Öffentlich teilen ab", "Public sharing after")} htmlFor={`limit-public-age-${u.id}`} hint={inheritedHint("publicMinAgeDays", defaults.publicAge) ?? t(`Standard: ${defaults.publicAge}`, `Default: ${defaults.publicAge}`)}>

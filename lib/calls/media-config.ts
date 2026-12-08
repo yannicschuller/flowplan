@@ -109,6 +109,10 @@ export type CallFeatures = {
   // Breakout rooms also work peer to peer (each room a small mesh).
   breakouts: true;
   webinar: boolean;
+  // The instance has a media server, but this call runs peer to peer: who
+  // started it has no plan with it (lib/calls/route.ts). `url`: the
+  // instance's plans page (moreLimitsUrl), if it has one.
+  plan?: { url: string | null };
 };
 export function callFeatures(env: Env = process.env): CallFeatures {
   const config = mediaServerConfig(env);

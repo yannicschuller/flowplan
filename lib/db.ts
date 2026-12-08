@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 190;
+export const SCHEMA_VERSION = 191;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1887,6 +1887,9 @@ function migrate(d: DatabaseSync) {
   // spotlight.ts): a new nullable column an older version leaves alone, so
   // the schema number stays.
   migrateCallSpotlight(d);
+  // Schema 191 – the media server per call (lib/calls/route.ts):
+  // calls.media_route.
+  migrateCallMediaRoute(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3473,6 +3476,16 @@ export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
 export function migrateCallSpotlight(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).some((c) => c.name === "spotlight"))
     d.exec("ALTER TABLE calls ADD COLUMN spotlight TEXT");
+}
+// Schema 191 – calls.media_route: how a call's media travels, decided when
+// it starts by the starter's limit `mediaServer` (lib/calls/route.ts):
+// "livekit", "mesh" or "plan" (peer to peer although the instance has a
+// media server). NULL: a call started before – it follows the instance's
+// setup. An older version would start every call over the media server
+// again, hence the number.
+export function migrateCallMediaRoute(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).some((c) => c.name === "media_route"))
+    d.exec("ALTER TABLE calls ADD COLUMN media_route TEXT");
 }
 // Schema 190 – in-call features with server state (calls package):
 // calls.co_moderators – the people a moderator made co-moderators of this

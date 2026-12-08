@@ -30,6 +30,13 @@
 // TRANSCRIBE_DEFAULT_LIVE (default on). MEETING_LIVE_TRANSCRIPTION=off
 // still switches live transcription off for everyone. No add-on mode.
 //
+// The media server for calls (lib/calls/route.ts), with the same
+// precedence: `mediaServer` (true wins among the groups) – whether a call
+// this person starts runs over the instance's LiveKit (everyone in it,
+// guests too) or peer to peer with the mesh limits. Instance default from
+// the environment: CALLS_DEFAULT_MEDIA_SERVER (default on, so nothing
+// changes for an instance without plans). No add-on mode.
+//
 // Public sharing (#819, lib/public-sharing.ts), with the same precedence:
 // `publicMinAgeDays` – days after an account was created before it may make
 // anything public, with a confirmed address (0 = no wait; fewer days are
@@ -46,6 +53,7 @@ import { allGroupKeys, groupChoices, personGroupKeys, validGroupKey } from "./pe
 import { MAX_DIRECTORY_NAME } from "./group-keys";
 import { MAX_UPLOAD_MB } from "./upload-limit";
 import { MAX_RECORDING_MINUTES } from "./transcription-quota-text";
+import { mediaServerConfigured } from "./calls/media-config";
 export { MAX_RECORDING_MINUTES };
 
 export const userLimitsSchema = z.object({
@@ -55,6 +63,7 @@ export const userLimitsSchema = z.object({
   transcriptionMinutes: z.number().int().min(0).max(1_000_000).nullable().optional(),
   recordingMaxMinutes: z.number().int().min(0).max(MAX_RECORDING_MINUTES).nullable().optional(),
   liveTranscription: z.boolean().nullable().optional(),
+  mediaServer: z.boolean().nullable().optional(),
   publicMinAgeDays: z.number().int().min(0).max(3650).nullable().optional(),
   publicDaily: z.number().int().min(0).max(10_000).nullable().optional(),
 });
@@ -75,9 +84,9 @@ export async function storedUserLimits(userId: string): Promise<UserLimits> {
     return {};
   }
 }
-export const USER_LIMIT_FIELDS = ["storageMb", "workspaces", "uploadMb", "transcriptionMinutes", "recordingMaxMinutes", "liveTranscription", "publicMinAgeDays", "publicDaily"] as const;
+export const USER_LIMIT_FIELDS = ["storageMb", "workspaces", "uploadMb", "transcriptionMinutes", "recordingMaxMinutes", "liveTranscription", "mediaServer", "publicMinAgeDays", "publicDaily"] as const;
 export type UserLimitField = (typeof USER_LIMIT_FIELDS)[number];
-export type EffectiveLimits = Record<Exclude<UserLimitField, "liveTranscription">, number> & { liveTranscription: boolean };
+export type EffectiveLimits = Record<Exclude<UserLimitField, "liveTranscription" | "mediaServer">, number> & { liveTranscription: boolean; mediaServer: boolean };
 export type TranscriptionDefaults = Pick<EffectiveLimits, "transcriptionMinutes" | "recordingMaxMinutes" | "liveTranscription">;
 const envCount = (value: string | undefined, max: number) => {
   const n = Math.floor(Number(value?.trim() || 0));
@@ -91,6 +100,10 @@ export function transcriptionDefaults(): TranscriptionDefaults {
     liveTranscription: !/^(0|off|false|no)$/i.test(process.env.TRANSCRIBE_DEFAULT_LIVE?.trim() || ""),
   };
 }
+// The instance's default for the media server in calls (environment):
+// CALLS_DEFAULT_MEDIA_SERVER=off gives it only to whom a group or their own
+// value gives it (e.g. the hosted service's plans); unset: everyone.
+export const mediaServerDefault = (env: Record<string, string | undefined> = process.env) => !/^(0|off|false|no)$/i.test(env.CALLS_DEFAULT_MEDIA_SERVER?.trim() || "");
 // Where a value comes from: the account, a group (its key) or the default.
 // For storage also the add-on groups added on top (`addons`, only when
 // there are any; `base` is then the value before them) and, with an own
@@ -129,8 +142,9 @@ export async function groupLimitRules(): Promise<GroupLimitRule[]> {
   }
 }
 // More is more generous; 0 (storage, workspaces, transcription, public
-// links per day) is unlimited; for live transcription "on" is more
-// generous; for the wait before sharing publicly fewer days are.
+// links per day) is unlimited; for live transcription and the media
+// server "on" is more generous; for the wait before sharing publicly fewer
+// days are.
 const generous = (a: number, b: number) => (a === 0 || b === 0 ? 0 : Math.max(a, b));
 const moreGenerous = (best: number | boolean, v: number | boolean, field?: UserLimitField) =>
   typeof best === "boolean" || typeof v === "boolean"
@@ -145,8 +159,9 @@ export function resolveUserLimits(
   groups: string[],
   settings: Pick<InstanceSettings, "defaultUserStorageMb" | "defaultUserWorkspaces" | "maxUploadMb"> & Partial<Pick<InstanceSettings, "publicMinAgeDays" | "publicDailyLimit">>,
   transcription: TranscriptionDefaults = transcriptionDefaults(),
+  mediaServer: boolean = mediaServerDefault(),
 ) {
-  const fallback: EffectiveLimits = { storageMb: settings.defaultUserStorageMb ?? 0, workspaces: settings.defaultUserWorkspaces ?? 0, uploadMb: settings.maxUploadMb, ...transcription, publicMinAgeDays: settings.publicMinAgeDays ?? 0, publicDaily: settings.publicDailyLimit ?? 0 };
+  const fallback: EffectiveLimits = { storageMb: settings.defaultUserStorageMb ?? 0, workspaces: settings.defaultUserWorkspaces ?? 0, uploadMb: settings.maxUploadMb, ...transcription, mediaServer, publicMinAgeDays: settings.publicMinAgeDays ?? 0, publicDaily: settings.publicDailyLimit ?? 0 };
   // In a fixed order: among equal values the first key decides.
   const mine = rules.filter((r) => groups.includes(r.target)).sort((a, b) => a.target.localeCompare(b.target));
   const addons: LimitAddon[] = mine.filter((r) => isAddon(r.limits)).map((r) => ({ group: r.target, mb: r.limits.storageMb! }));
@@ -321,6 +336,10 @@ export async function groupLimitsView() {
     // a transcription service is set up (WHISPER_URL).
     transcriptionDefaults: transcriptionDefaults(),
     transcription: !!process.env.WHISPER_URL?.trim(),
+    // The media server's default (CALLS_DEFAULT_MEDIA_SERVER) and whether
+    // the instance has one (LiveKit) – without it the limit changes nothing.
+    mediaServerDefault: mediaServerDefault(),
+    mediaServerConfigured: mediaServerConfigured(),
   };
 }
 export type GroupLimitsView = Awaited<ReturnType<typeof groupLimitsView>>;

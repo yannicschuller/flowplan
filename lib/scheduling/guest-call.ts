@@ -19,7 +19,7 @@ import { registerCallExtras } from "../calls/extras";
 import { callHasRoom, callMode, SCREENS_FULL, screensFull, videoAllowed } from "../calls/limits";
 import { delivered, isDirect, overBudget, signalSchema } from "../calls/signal";
 import { iceConfig } from "../calls/turn";
-import { announceCall, callOf, peerTarget, callViewOf, mediaSchema, RECORDING_CONSENT, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
+import { announceCall, callOf, callRow, peerTarget, callViewOf, mediaSchema, RECORDING_CONSENT, STALE_MS, SEEN_EVERY_MS } from "../calls/store";
 import { joinNeedsConsent, type RecordingStatus } from "../calls/media-rules";
 import { all } from "../db";
 import { hostCall, requireGuest, type GuestRow } from "./guests";
@@ -66,7 +66,7 @@ export async function guestJoin(auth: Auth, clientId: string, now = Date.now(), 
   const call = (await callOf(running!.id))!;
   const { extraParticipants } = await import("../calls/extras");
   const guests = (await extraParticipants(call.id)).filter((g) => g.id !== guest.id);
-  if (!callHasRoom(call.members + call.added + guests.length, (await import("../calls/media-config")).callMaxPeople())) fail(409, "Der Anruf ist voll.");
+  if (!callHasRoom(call.members + call.added + guests.length, (await import("../calls/route")).routeMaxPeople((await callRow(call.id)) ?? {}))) fail(409, "Der Anruf ist voll.");
   // A recording asked for or running (#954): only a guest who agrees joins.
   const recording = await one<{ id: string; status: RecordingStatus }>(
     "SELECT id,status FROM call_recordings WHERE call_id=? AND status IN ('consent','recording') ORDER BY requested_at DESC LIMIT 1",
@@ -156,7 +156,10 @@ export async function guestMedia(auth: Auth, callId: string, clientId: string, b
   const { guest, call } = await inCall(auth, callId, clientId);
   const { extraParticipants } = await import("../calls/extras");
   const guests = await extraParticipants(callId);
-  if ((media.cam || media.screen) && !videoAllowed(callMode(call.members + guests.length))) fail(409, "Ab 7 Personen ist der Anruf nur Audio.");
+  // Over the media server the call stays "full" at any size (lib/calls/route.ts).
+  const { routeOfRow, usesMediaServer } = await import("../calls/route");
+  const overServer = usesMediaServer(routeOfRow((await callRow(callId)) ?? {}));
+  if ((media.cam || media.screen) && !videoAllowed(callMode(call.members + guests.length, overServer))) fail(409, "Ab 7 Personen ist der Anruf nur Audio.");
   if (media.screen) {
     const sharing = await all<{ media: string | null }>("SELECT media FROM call_members WHERE call_id=? UNION ALL SELECT media FROM call_devices WHERE call_id=?", callId, callId);
     // A few shared screens at a time (lib/calls/limits.ts CALL_MAX_SCREENS).
@@ -175,7 +178,6 @@ export const guestCallBody = z.object({ call: z.uuid(), client: z.uuid() });
 // no name, lib/calls/polls.ts).
 export async function guestVote(auth: Auth, callId: string, clientId: string, pollId: unknown, choices: unknown) {
   const { guest } = await inCall(auth, callId, clientId);
-  const { callRow } = await import("../calls/store");
   const { castVote } = await import("../calls/polls");
   return await castVote((await callRow(callId))!, { id: guest.id, name: guest.name }, pollId, choices);
 }
@@ -183,13 +185,11 @@ export async function guestVote(auth: Auth, callId: string, clientId: string, po
 // microphone (lib/calls/captions.ts).
 export async function guestCaptions(auth: Auth, callId: string, clientId: string, on: boolean) {
   const { guest } = await inCall(auth, callId, clientId);
-  const { callRow } = await import("../calls/store");
   const { switchCaptions } = await import("../calls/captions");
   return await switchCaptions((await callRow(callId))!, { id: null, name: guest.name }, on);
 }
 export async function guestCaptionChunk(auth: Auth, callId: string, clientId: string, body: unknown) {
   const { guest } = await inCall(auth, callId, clientId);
-  const { callRow } = await import("../calls/store");
   const { guestCaption } = await import("../calls/captions");
   return await guestCaption((await callRow(callId))!, { id: guest.id, name: guest.name }, body);
 }
