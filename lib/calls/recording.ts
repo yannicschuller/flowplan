@@ -109,7 +109,7 @@ function targetFor(kind: string): RecordingTarget {
   return target;
 }
 
-const dataDir = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data");
+const dataDir = () => resolve(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data");
 // A copy of the egress's file next to the uploads (the same file system:
 // storing it links instead of copying again).
 async function localCopy(file: RecordingFile): Promise<RecordingFile> {
