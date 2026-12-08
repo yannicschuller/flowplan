@@ -134,7 +134,8 @@ async function chatScene(page, lang, dark) {
     await sleep(300);
     await clickOn(page, jonas.getByRole("button", { name: exact("Im Thread antworten", "Reply in thread") }), 450);
     await sleep(900);
-    const reply = page.getByRole("textbox", { name: exact("Antworten", "Reply") }).first();
+    // The composer is a combobox (its @ and # suggestions).
+    const reply = page.getByRole("combobox", { name: exact("Antworten", "Reply") }).first();
     await clickOn(page, reply, 500);
     await typeText(page, t("Sieht richtig gut aus – zwei Kleinigkeiten notiere ich dir hier.", "Looks really good – I'll note two small things here."), 1500);
     await sleep(300);
