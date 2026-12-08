@@ -114,6 +114,7 @@ const labels: Record<string, string> = {
   "Wöchentliche Fehlerübersicht": "Weekly error summary",
   "Meldungen zu öffentlichen Inhalten": "Reports of public content",
   Lernerinnerungen: "Study reminders",
+  Chatnachrichten: "Chat messages",
   // charts
   Standard: "Default",
   Warm: "Warm",
