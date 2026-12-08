@@ -1879,6 +1879,10 @@ function migrate(d: DatabaseSync) {
   // nullable column an older version leaves alone, so the schema number
   // stays.
   migratePageOpenPref(d);
+  // A spotlight for everyone in a call (calls package, lib/calls/
+  // spotlight.ts): a new nullable column an older version leaves alone, so
+  // the schema number stays.
+  migrateCallSpotlight(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3459,6 +3463,12 @@ export function migrateVoiceRoomsAndClips(d: DatabaseSync) {
     d.exec("ALTER TABLE chat_channels ADD COLUMN voice INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS video_clips(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,seconds INTEGER NOT NULL,source TEXT NOT NULL,transcript TEXT NOT NULL,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,tried_at INTEGER);
     CREATE INDEX IF NOT EXISTS video_clips_pending ON video_clips(transcript) WHERE transcript='pending';`);
+}
+// calls.spotlight: the tile a moderator put large for everyone – a
+// person's id or "screen:<peer>" (NULL: none).
+export function migrateCallSpotlight(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(calls)").all() as { name: string }[]).some((c) => c.name === "spotlight"))
+    d.exec("ALTER TABLE calls ADD COLUMN spotlight TEXT");
 }
 export function migrateRelatedPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(page_view_prefs)").all() as { name: string }[]).some((c) => c.name === "related_collapsed"))

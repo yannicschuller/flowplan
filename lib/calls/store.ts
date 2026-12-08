@@ -71,7 +71,9 @@ export const SEEN_EVERY_MS = 30_000;
 export const STALE_MS = 70_000;
 
 // `screenAudio`: the shared screen sends its sound too.
-export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; camStream?: string; screenStream?: string };
+// `pointers`: the sharer lets the others point and draw on the shared
+// screen ("Andere dürfen zeigen", off unless switched on).
+export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAudio?: boolean; blur?: boolean; pointers?: boolean; camStream?: string; screenStream?: string };
 // A device a person added beside their main one: `peer` is the id the
 // others' browsers address it by (signalling, LiveKit "<account>:<peer>").
 export type DeviceView = { peer: string; media: CallMedia; hand: number | null; joinedAt: number };
@@ -116,6 +118,9 @@ export type CallView = {
   recording: RecordingView | null;
   // A webinar's Q&A list (empty otherwise).
   questions: QuestionView[];
+  // A tile a moderator put large for everyone (lib/calls/spotlight.ts):
+  // a person's id or "screen:<peer>"; null: none.
+  spotlight?: string | null;
 };
 export type CallState = { right: CallRight; call: CallView | null };
 
@@ -127,6 +132,7 @@ export const mediaSchema = z.object({
   screen: z.boolean(),
   screenAudio: z.boolean().optional(),
   blur: z.boolean().optional(),
+  pointers: z.boolean().optional(),
   camStream: streamId.optional(),
   screenStream: streamId.optional(),
 });
@@ -144,6 +150,9 @@ export type CallRow = {
   webinar: number;
   breakout: string | null;
   removed: string | null;
+  // What a moderator spotlit for everyone (lib/calls/spotlight.ts; absent
+  // on an older database until its migration ran).
+  spotlight?: string | null;
 };
 type MemberRow = { user_id: string; client_id: string; joined_at: number; seen_at: number; speaker: number; hand_at: number | null; media: string | null; name: string; room: number; moderator: number };
 // speaker: 0 listens, 1 speaks by right, 2 let speak in this call
@@ -277,6 +286,7 @@ export async function view(row: CallRow): Promise<CallView> {
     breakout: breakoutOf(row),
     recording: await recordingView(row.id),
     questions: row.webinar ? await questionsView(row.id) : [],
+    spotlight: row.spotlight ?? null,
   };
 }
 
@@ -743,6 +753,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
   });
 }
 
+export const POINTERS_OFF = "Auf diesen Bildschirm darf gerade niemand zeigen.";
 // Signalling and the call's extras, passed on as lib/calls/signal.ts allows.
 const budgets = new Map<string, number[]>();
 export async function relaySignal(user: Identity, callId: string, clientId: string, body: unknown, now = Date.now()) {
@@ -754,6 +765,8 @@ export async function relaySignal(user: Identity, callId: string, clientId: stri
     // Only on a screen that is shared right now (by a main or an added device).
     const sharer = await peerTarget(callId, signal.screen);
     if (!sharer || !sharer.media.screen) throw new HttpError(409, "Dieser Bildschirm wird nicht mehr geteilt.");
+    // The others only once the sharer lets them ("Andere dürfen zeigen").
+    if (signal.screen !== peer && !sharer.media.pointers) throw new HttpError(403, POINTERS_OFF);
   }
   const key = `${callId}:${user.id}`;
   const times = budgets.get(key) ?? [];

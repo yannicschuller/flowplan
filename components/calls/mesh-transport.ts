@@ -13,7 +13,8 @@
 // receive, which the server checks. Let speak, it adds them; taken back,
 // they go inactive.
 import { CAMERA_QUALITY, SCREEN_QUALITY, type CallMode } from "@/lib/calls/limits";
-import type { CallTransport, LocalTracks, MeshSignal, PeerState, RemoteMedia, TransportPeer } from "./transport";
+import type { CallTransport, LocalTracks, MeshSignal, PeerState, RemoteMedia, TransportPeer, TransportStats } from "./transport";
+import { sampleOf } from "./call-stats";
 
 // A shared screen's sound has a fourth slot (audio, in the screen's
 // stream), added only once someone shares a screen with sound: until then
@@ -69,6 +70,10 @@ export function meshTransport(options: MeshOptions): CallTransport {
   let local: LocalTracks = { audio: null, camera: null, screen: null };
   let speaker = false;
   let mode: CallMode = "full";
+  // A bad network: the camera and screen sent as in a larger call.
+  let lowered = false;
+  // "Nur Ton": the others' video is not received.
+  let receiveVideo = true;
   let closed = false;
   const changed = () => {
     for (const listener of [...listeners]) listener();
@@ -108,13 +113,24 @@ export function meshTransport(options: MeshOptions): CallTransport {
       ["screen", SCREEN_QUALITY],
     ] as const) {
       const sender = peer.slots[slot]?.sender;
-      const q = table[mode];
+      const q = lowered && mode === "full" ? table.reduced : table[mode];
       if (!sender || !q || typeof sender.getParameters !== "function") continue;
       const params = sender.getParameters();
       if (!params.encodings?.length) continue;
       params.encodings[0].maxBitrate = q.maxBitrate;
       params.encodings[0].maxFramerate = q.frameRate;
       void sender.setParameters(params).catch(() => {});
+    }
+  }
+
+  // The video sections the other side sends (not this browser's own
+  // slots): received, or – "Nur Ton" – switched off (a renegotiation).
+  function applyReceive(peer: Peer) {
+    const own = new Set(Object.values(peer.slots));
+    for (const t of peer.pc.getTransceivers?.() ?? []) {
+      if (own.has(t) || t.receiver?.track?.kind !== "video" || t.direction === "stopped") continue;
+      const want: RTCRtpTransceiverDirection = receiveVideo ? "recvonly" : "inactive";
+      if (t.direction !== want) t.direction = want;
     }
   }
 
@@ -197,6 +213,8 @@ export function meshTransport(options: MeshOptions): CallTransport {
       peer.ignoreOffer = !peer.polite && collision;
       if (peer.ignoreOffer) return;
       await pc.setRemoteDescription({ type: signal.kind, sdp: signal.sdp });
+      // New video from them stays off in "Nur Ton".
+      if (signal.kind === "offer" && !receiveVideo) applyReceive(peer);
       for (const candidate of peer.pendingIce.splice(0)) await pc.addIceCandidate(candidate).catch(() => {});
       if (signal.kind === "offer") {
         await pc.setLocalDescription();
@@ -280,6 +298,36 @@ export function meshTransport(options: MeshOptions): CallTransport {
     },
     forget(id) {
       drop(id);
+    },
+    async stats(): Promise<TransportStats> {
+      const out: TransportStats = { peers: {}, own: null };
+      const at = Date.now();
+      let ownLoss: number | null = null,
+        ownRtt: number | null = null;
+      await Promise.all(
+        [...peers.values()].map(async (peer) => {
+          if (peer.state !== "connected" || typeof peer.pc.getStats !== "function") return;
+          const sample = sampleOf([await peer.pc.getStats().catch(() => null)], at);
+          if (!sample) return;
+          // What arrives from them; video only while it may (not "Nur Ton").
+          out.peers[peer.id] = { ...sample, video: sample.video && receiveVideo };
+          if (sample.outLoss != null) ownLoss = Math.max(ownLoss ?? 0, sample.outLoss);
+          if (sample.rtt != null) ownRtt = Math.max(ownRtt ?? 0, sample.rtt);
+        }),
+      );
+      // This browser's link: the worst of what the others report back.
+      if (ownLoss != null || ownRtt != null) out.own = { at, packetsReceived: 0, packetsLost: 0, bytesReceived: 0, outLoss: ownLoss, rtt: ownRtt };
+      return out;
+    },
+    setReceiveVideo(on) {
+      if (receiveVideo === on) return;
+      receiveVideo = on;
+      for (const peer of peers.values()) applyReceive(peer);
+    },
+    setLowered(on) {
+      if (lowered === on) return;
+      lowered = on;
+      for (const peer of peers.values()) applyQuality(peer);
     },
     onChange(listener) {
       listeners.add(listener);

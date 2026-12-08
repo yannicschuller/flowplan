@@ -267,6 +267,18 @@
       "en": "Video clips: record your camera, screen or both (up to 5 minutes) in the chat or with “/Clip” on a page, with a preview. Play at 1×–2×; with a local Whisper the clip gets a searchable transcript."
     },
     {
+      "de": "Anrufe: Sprecher- oder Galerieansicht, eine Kachel für dich anheften oder als Moderation für alle hervorheben. Geteilte Bildschirme groß, die Personen daneben; Vollbild per Doppelklick, auf dem Handy zoomen und quer halten. „Groß anzeigen“ legt den Anruf über alles, F geht ins Vollbild.",
+      "en": "Calls: speaker or gallery view, pin a tile for yourself or, as a moderator, spotlight it for everyone. Shared screens large with the people beside them; full screen by double-click, zoom and landscape on phones. “Show large” lays the call over everything, F goes full screen."
+    },
+    {
+      "de": "Anrufe: Bild im Bild, wenn du den Tab wechselst. Jede Person zeigt, wie gut die Verbindung ist; bei schwachem Netz wird dein Video kleiner, dann schlägt Flowplan „Nur Ton“ vor. ⌘/Strg+D Mikrofon, ⌘/Strg+E Kamera, Leertaste halten zum Sprechen.",
+      "en": "Calls: picture-in-picture when you switch tabs. Each person shows how good the connection is; on a weak network your video gets smaller, then Flowplan suggests “Audio only”. ⌘/Ctrl+D microphone, ⌘/Ctrl+E camera, hold Space to talk."
+    },
+    {
+      "de": "Anrufe: Auf einen geteilten Bildschirm zeigen die anderen jetzt erst, wenn du „Andere dürfen zeigen“ einschaltest – dann zeigen und zeichnen sie, die Striche verblassen nach ein paar Sekunden, und du siehst sie in deiner Vorschau.",
+      "en": "Calls: others now point at your shared screen only once you switch on “Others may point” – then they point and draw, the strokes fade after a few seconds, and you see them in your preview."
+    },
+    {
       "de": "Geteilte Ansicht: Bis zu vier Ansichten – zieh einen Tab an den Rand einer Ansicht, um genau diese links, rechts, oben oder unten zu teilen, etwa die rechte Ansicht oben und unten. Die Trenner verschiebst du mit Maus oder Pfeiltasten, ein Doppelklick macht alle gleich groß.",
       "en": "Split view: up to four views – drag a tab to an edge of a view to split just that view left, right, top or bottom, for example the right view top and bottom. Move the dividers with the mouse or the arrow keys; a double-click makes them the same size.",
       "issues": [

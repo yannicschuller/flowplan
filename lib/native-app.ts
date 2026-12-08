@@ -164,6 +164,11 @@ type FlowplanDesktop = {
   // comes back as the window event "flowplan:call-answer" with the detail
   // JSON text { call, accept } (text, so it crosses the app's isolated world).
   callRing?: (ring: string) => void;
+  // A call runs in this page (true) or ended (false): the app's own global
+  // shortcut "Stummschalten im Anruf" is active only meanwhile; pressed, it
+  // sends the window event "flowplan:call-mute" (components/calls/
+  // call-view-controls.tsx).
+  callActive?: (on: boolean) => void;
 };
 export function desktopApp(): FlowplanDesktop | undefined {
   if (typeof window === "undefined") return undefined;

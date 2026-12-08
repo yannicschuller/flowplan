@@ -268,6 +268,18 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean): ShortcutGr
       ],
     },
     {
+      // A call (lib/calls/shortcuts.ts). ⌘/Ctrl+E stays inline code while
+      // writing; a global shortcut set to the same keys wins.
+      title: t("Anruf", "Call"),
+      items: [
+        { label: t("Mikrofon an oder aus", "Microphone on or off"), keys: [k("Mod+D")] },
+        { label: t("Kamera an oder aus (nicht beim Schreiben)", "Camera on or off (not while writing)"), keys: [k("Mod+E")] },
+        { label: t("Sprechen, solange du stumm bist (halten)", "Talk while muted (hold)"), keys: [t("Leertaste", "Space")] },
+        { label: t("Vollbild (in „Groß anzeigen“)", "Full screen (in “Show large”)"), keys: ["F"] },
+        { label: t("Zurück neben die Seite", "Back beside the page"), keys: ["Esc"] },
+      ],
+    },
+    {
       title: t("Geteilte Ansicht", "Split view"),
       items: [
         { label: t("Trennlinie verschieben (fokussiert)", "Move the divider (focused)"), keys: ["←", "→"] },

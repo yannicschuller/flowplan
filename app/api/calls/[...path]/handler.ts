@@ -47,6 +47,10 @@
 //   POST /api/calls/question { call, client, text }   a webinar's Q&A
 //   POST /api/calls/question-vote | question-answer { call, client, question, on }
 //   POST /api/calls/question-remove { call, client, question }
+//   POST /api/calls/spotlight { call, client, tile }  moderators: one tile
+//                                            large for everyone (a person's id,
+//                                            "screen:<peer>"; null ends it,
+//                                            lib/calls/spotlight.ts)
 //
 // A guest link for this call (#974, lib/scheduling/call-guest-link.ts),
 // for its moderators – browser sessions only:
@@ -402,6 +406,11 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
         const b = z.object({ call: uuid, guest: uuid, allow: z.boolean() }).parse(body);
         const { admitCallGuest } = await import("@/lib/scheduling/call-guest-link");
         return NextResponse.json(await admitCallGuest(user, b.call, b.guest, b.allow), noStore);
+      }
+      case "spotlight": {
+        const b = callBody.extend({ tile: z.string().max(80).nullable() }).parse(body);
+        const { setSpotlight } = await import("@/lib/calls/spotlight");
+        return NextResponse.json(await setSpotlight(user, b.call, b.client, b.tile), noStore);
       }
       case "question-remove": {
         const b = callBody.extend({ question: z.string() }).parse(body);

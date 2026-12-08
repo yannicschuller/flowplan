@@ -249,7 +249,8 @@ test("between devices: signals reach only the addressed device, the chat reaches
   assert.deepEqual(devicePeers(view.people, "nobody").filter((d) => d.media.screen).map((d) => d.id).sort(), [mara.id, ben.id, peer].sort());
   await store.setMedia(ben, call.id, b1, { mic: true, cam: false, screen: false });
   await store.setMedia(mara, call.id, m1, { mic: true, cam: false, screen: false });
-  // Pointers on the added device's screen.
+  // Pointers on the added device's screen (once it lets the others point).
+  await store.setMedia(mara, call.id, m2, { mic: false, cam: false, screen: true, pointers: true });
   await store.relaySignal(ben, call.id, b1, { kind: "pointer", screen: peer, x: 0.5, y: 0.5 });
   assert.equal(second.events.filter((e) => e.kind === "pointer").length, 1);
   // The transport sees every device but its own.

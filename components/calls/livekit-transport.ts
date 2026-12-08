@@ -9,9 +9,11 @@
 // livekit.ts): a listener's token cannot publish at all. Identities are per
 // device (lib/calls/identity.ts): the call screen knows each by its peer id
 // (the account's id for a person's main device).
-import { Room, RoomEvent, Track, VideoQuality, type RemoteParticipant, type RemoteTrackPublication } from "livekit-client";
+import { ConnectionQuality, LocalVideoTrack, Room, RoomEvent, Track, VideoQuality, type RemoteParticipant, type RemoteTrackPublication } from "livekit-client";
+import type { LinkQuality } from "@/lib/calls/quality";
+import { sampleOf } from "./call-stats";
 import { peerOfIdentity } from "@/lib/calls/identity";
-import type { CallTransport, LocalTracks, RemoteMedia, TransportPeer } from "./transport";
+import type { CallTransport, LocalTracks, RemoteMedia, TransportPeer, TransportStats } from "./transport";
 
 export type LiveKitOptions = {
   // This device's peer id (the account's id on the main device).
@@ -40,6 +42,9 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
   // Who is shown (null: nothing said yet – the first few cameras are taken).
   let visible: Set<string> | null = null;
   let large: string | null = null;
+  // "Nur Ton": no video received at all; a bad network: the camera's top layer off.
+  let receiveVideo = true;
+  let lowered = false;
   // Streams per track, kept so the screen's <video> elements keep theirs.
   const streams = new WeakMap<MediaStreamTrack, MediaStream>();
   const streamOf = (track: MediaStreamTrack | undefined | null) => {
@@ -52,6 +57,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
   // What to receive of one publication.
   const decide = (participant: RemoteParticipant, publication: RemoteTrackPublication) => {
     if (publication.kind === Track.Kind.Audio) return publication.setSubscribed(true);
+    if (!receiveVideo) return publication.setSubscribed(false);
     if (publication.source === Track.Source.ScreenShare) {
       publication.setSubscribed(true);
       return publication.setVideoQuality(VideoQuality.HIGH);
@@ -103,6 +109,7 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
           // A screen's sound is music or a video's: no pauses cut out (DTX).
           await room.localParticipant.publishTrack(want, { source: SLOTS[slot], simulcast: slot === "camera", ...(slot === "screenAudio" ? { dtx: false } : {}) });
           published[slot] = want;
+          if (slot === "camera") lowerCamera();
         } catch (error) {
           // Not (yet) allowed: the server's permission follows the call's state.
           console.warn("LiveKit publish", (error as Error)?.message || error);
@@ -110,6 +117,14 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       }
     }
   }
+
+  // The camera's layers: at most the middle one while the network is bad.
+  function lowerCamera() {
+    const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+    if (track instanceof LocalVideoTrack) track.setPublishingQuality(lowered ? VideoQuality.MEDIUM : VideoQuality.HIGH);
+  }
+  const serverQuality = (q: ConnectionQuality): LinkQuality =>
+    q === ConnectionQuality.Excellent || q === ConnectionQuality.Good ? "good" : q === ConnectionQuality.Poor || q === ConnectionQuality.Lost ? "poor" : "unknown";
 
   await connect(options.url, options.token);
 
@@ -159,6 +174,31 @@ export async function livekitTransport(options: LiveKitOptions): Promise<CallTra
       visible = next;
       large = largeId;
       decideAll();
+    },
+    async stats(): Promise<TransportStats> {
+      const at = Date.now();
+      const out: TransportStats = { peers: {}, own: null };
+      for (const p of room.remoteParticipants.values()) {
+        const reports = await Promise.all([...p.trackPublications.values()].map((pub) => (pub.isSubscribed && pub.track ? pub.track.getRTCStatsReport().catch(() => undefined) : undefined)));
+        const sample = sampleOf(reports, at) ?? { at, packetsReceived: 0, packetsLost: 0, bytesReceived: 0, outLoss: null, rtt: null };
+        out.peers[peerOfIdentity(p.identity)] = { ...sample, video: !!sample.video && receiveVideo, server: serverQuality(p.connectionQuality) };
+      }
+      const local = room.localParticipant;
+      const sent = await Promise.all([...local.trackPublications.values()].map((pub) => pub.track?.getRTCStatsReport().catch(() => undefined)));
+      const own = sampleOf(sent, at);
+      out.own = { ...(own ?? { at, packetsReceived: 0, packetsLost: 0, bytesReceived: 0, outLoss: null, rtt: null }), packetsReceived: 0, packetsLost: 0, bytesReceived: 0, server: serverQuality(local.connectionQuality) };
+      return out;
+    },
+    setReceiveVideo(on) {
+      if (receiveVideo === on) return;
+      receiveVideo = on;
+      decideAll();
+      emit();
+    },
+    setLowered(on) {
+      if (lowered === on) return;
+      lowered = on;
+      lowerCamera();
     },
     speaking: () => room.activeSpeakers.map((p) => peerOfIdentity(p.identity)).filter((id) => id !== options.selfId),
     async move(access) {

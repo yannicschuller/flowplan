@@ -44,6 +44,7 @@ import { releaseSegmenter, segmentationState, startEffects, type EffectRenderer 
 import type { Denoised } from "./noise";
 import { meshTransport } from "./mesh-transport";
 import type { CallTransport, MeshSignal, RemoteMedia } from "./transport";
+import { ADAPT_START, adapt, linkStats, qualityOf, type AdaptState, type LinkQuality, type StatsSample } from "@/lib/calls/quality";
 
 export type ChatLine = { id: string; from: string; name: string; text: string; at: number; mine: boolean };
 export type ReactionShown = { id: string; from: string; name: string; emoji: string; at: number };
@@ -122,6 +123,18 @@ export type SessionView = {
   promoted: boolean;
   // It took over at some point: its sound switch stays on the screen.
   handedOver: boolean;
+  // B1 – the connections' quality per device (lib/calls/quality.ts) and
+  // this browser's own; the own video sent smaller on a bad network;
+  // "Nur Ton" (no video sent or received) and its suggestion; talking
+  // while Space is held (push to talk); the others may point on this
+  // tab's shared screen ("Andere dürfen zeigen").
+  quality: Record<string, LinkQuality>;
+  ownQuality: LinkQuality;
+  lowered: boolean;
+  audioOnly: boolean;
+  suggestAudioOnly: boolean;
+  talking: boolean;
+  pointersAllowed: boolean;
 };
 // What a failed action leaves for the call screen to show.
 export type Notice = { text: string; at: number };
@@ -140,6 +153,8 @@ async function acquire<R>(kind: MediaKind, start: () => Promise<R>): Promise<R> 
 
 const REACTION_MS = 4000;
 const POINTER_MS = 2500;
+// A stroke drawn on a shared screen stays a little longer, fading.
+const MARK_MS = 4000;
 const CHAT_KEEP = 200;
 const rid = () => Math.random().toString(36).slice(2, 10);
 
@@ -193,6 +208,14 @@ export type CallSession = {
   toggleSound: () => void;
   // The answer to "Du bist jetzt hier im Anruf – Ton an?" (true: sound on).
   answerPromoted: (soundOn: boolean) => void;
+  // B1: a tile large for everyone (moderators; null ends it), "Nur Ton"
+  // on or off (and the suggestion dismissed), push to talk (Space held
+  // down / let go), the others may point on this tab's shared screen.
+  spotlight: (tile: string | null) => Promise<void>;
+  setAudioOnly: (on: boolean) => Promise<void>;
+  dismissAudioOnly: () => void;
+  talk: (down: boolean) => Promise<void>;
+  allowPointers: (on: boolean) => Promise<void>;
 };
 // The screens shared in this tab's room – several at once (at most
 // CALL_MAX_SCREENS, lib/calls/limits.ts): this tab's own first, then the
@@ -292,6 +315,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     deviceChoice: null,
     promoted: false,
     handedOver: false,
+    quality: {},
+    ownQuality: "unknown",
+    lowered: false,
+    audioOnly: false,
+    suggestAudioOnly: false,
+    talking: false,
+    pointersAllowed: false,
   };
   let notice: Notice | null = null;
   // Peer id → the person (an added device speaks for its person).
@@ -321,11 +351,13 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     for (const listener of [...listeners]) listener();
   };
   // Pointers on a shared screen: a person's latest point, and the dots of
-  // their marks (a stroke) – all fading after POINTER_MS.
+  // their marks (a stroke) – points fading after POINTER_MS, strokes after
+  // MARK_MS.
+  const shownFor = (q: PointerShown, now: number) => q.at > now - (q.mark ? MARK_MS : POINTER_MS);
   const addPointer = (p: PointerShown) => {
     const now = Date.now();
-    set({ pointers: [...view.pointers.filter((q) => q.at > now - POINTER_MS && (p.mark || q.mark || q.from !== p.from)), p].slice(-200) });
-    later(() => set({ pointers: view.pointers.filter((q) => q.at > Date.now() - POINTER_MS) }), POINTER_MS + 50);
+    set({ pointers: [...view.pointers.filter((q) => shownFor(q, now) && (p.mark || q.mark || q.from !== p.from)), p].slice(-300) });
+    later(() => set({ pointers: view.pointers.filter((q) => shownFor(q, Date.now())) }), (p.mark ? MARK_MS : POINTER_MS) + 50);
   };
   const later = (fn: () => void, ms: number) => {
     const timer = window.setTimeout(() => {
@@ -359,6 +391,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     screen: !!tracks.screen,
     blur: view.blur,
     ...(tracks.screen && tracks.screenAudio ? { screenAudio: true } : {}),
+    ...(tracks.screen && view.pointersAllowed ? { pointers: true } : {}),
     ...(transport ? { camStream: transport.streamIds.camera, screenStream: transport.streamIds.screen } : {}),
   });
   const publishMedia = async () => {
@@ -393,6 +426,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     tracks.audio = null;
   };
   const stopScreen = () => {
+    // The next share starts without the others' pointers again.
+    if (view.pointersAllowed) view = { ...view, pointersAllowed: false };
     tracks.screen?.stop();
     tracks.screenAudio?.stop();
     tracks.screen = null;
@@ -486,6 +521,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     stopAll();
     releaseSegmenter();
     for (const timer of timers) window.clearTimeout(timer);
+    if (statsTimer) window.clearInterval(statsTimer);
+    statsTimer = 0;
     window.removeEventListener("pagehide", onPageHide);
     set({ status, error, remote: [], preview: null, screenPreview: null, mic: false, cam: false, screen: false, screenAudio: false, noiseActive: false, effectPipeline: null });
     onEnd();
@@ -691,6 +728,41 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     }
   }
 
+  // The connections' quality, every few seconds (lib/calls/quality.ts):
+  // shown per person; on a bad network of this browser its video goes
+  // smaller first, then "Nur Ton" is suggested.
+  let statsTimer = 0;
+  let samples = new Map<string, StatsSample>();
+  let adaptState: AdaptState = ADAPT_START;
+  const STATS_MS = 2000;
+  async function measure() {
+    const current = transport;
+    if (ended || !current?.stats || view.status !== "joined" || document.visibilityState === "hidden") return;
+    const stats = await current.stats().catch(() => null);
+    if (!stats || ended || transport !== current) return;
+    const quality: Record<string, LinkQuality> = {};
+    const next = new Map<string, StatsSample>();
+    for (const [peer, sample] of Object.entries(stats.peers)) {
+      quality[peer] = qualityOf(sample.packetsReceived || sample.rtt != null ? linkStats(samples.get(peer), sample) : null, sample);
+      next.set(peer, sample);
+    }
+    const own = stats.own ? qualityOf(linkStats(null, stats.own), stats.own) : "unknown";
+    samples = next;
+    const step = adapt(adaptState, own, Date.now());
+    adaptState = step.state;
+    if (step.action === "lower") {
+      transport?.setLowered?.(true);
+      if (rawCamera) await fitCamera(rawCamera, "reduced");
+      set({ lowered: true });
+    } else if (step.action === "restore" && view.lowered) {
+      transport?.setLowered?.(false);
+      if (rawCamera) await fitCamera(rawCamera, view.mode);
+      set({ lowered: false });
+    }
+    if (step.action === "suggest" && !view.audioOnly) set({ suggestAudioOnly: true });
+    set({ quality, ownQuality: own });
+  }
+
   async function join(consent = false) {
     try {
       let joined: Joined;
@@ -744,6 +816,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
         if (s.readyState === EventSource.CLOSED && !ended) finish("ended");
       };
       window.addEventListener("pagehide", onPageHide);
+      if (!statsTimer) statsTimer = window.setInterval(() => void measure().catch(() => {}), STATS_MS);
       void listDevices().then((devices) => set({ devices }));
       void readOwnBackground().then((own) => !ended && set({ ownBackground: !!own }));
       // The device check's choice: once, after the first join (an added
@@ -760,6 +833,19 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   }
   // Set before the join answers (it is asynchronous).
   let session: CallSession | null = null;
+  // Push to talk: Space is held (the microphone goes off when let go).
+  let talkWanted = false;
+  // "Nur Ton": no video sent (camera and screen stop) or received.
+  async function setAudioOnly(on: boolean) {
+    if (view.audioOnly === on) return;
+    set({ audioOnly: on, suggestAudioOnly: false });
+    transport?.setReceiveVideo?.(!on);
+    if (on && (tracks.camera || tracks.screen)) {
+      stopCamera();
+      stopScreen();
+      await publishMedia();
+    }
+  }
   void join();
 
   const guarded = (fn: () => Promise<void>) => async () => {
@@ -806,6 +892,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     toggleCam: guarded(async () => {
       if (tracks.camera) stopCamera();
       else {
+        // "Nur Ton" ends with the camera switched on.
+        if (view.audioOnly) await setAudioOnly(false);
         rawCamera = await acquire("camera", () => camera(view.mode, view.choice.videoinput));
         tracks.camera = await cameraTrack(rawCamera);
       }
@@ -815,6 +903,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     toggleScreen: guarded(async () => {
       if (tracks.screen) stopScreen();
       else {
+        if (view.audioOnly) await setAudioOnly(false);
         const captured = await acquire("screen", () => screen(view.mode, view.shareAudio));
         const track = captured.video;
         // Ended from the browser's own bar.
@@ -987,6 +1076,38 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     },
     toggleSound: () => set({ sound: !view.sound, promoted: false }),
     answerPromoted: (soundOn) => set({ promoted: false, ...(soundOn ? { sound: true } : {}) }),
+    spotlight: guarded2(async (tile: string | null) => void (await post("spotlight", { tile }))),
+    setAudioOnly: guarded2(async (on: boolean) => setAudioOnly(on)),
+    dismissAudioOnly: () => set({ suggestAudioOnly: false }),
+    talk: guarded2(async (down: boolean) => {
+      if (!view.speaker) return;
+      if (down) {
+        if (tracks.audio || talkWanted) return;
+        talkWanted = true;
+        set({ talking: true });
+        const raw = await acquire("microphone", () => microphone(view.choice.audioinput));
+        // Let go while the microphone was starting: it ends at once.
+        if (!talkWanted || ended || tracks.audio) {
+          raw.stop();
+          return;
+        }
+        rawMic = raw;
+        tracks.audio = await micTrack(raw);
+        await publishMedia();
+        return;
+      }
+      if (!talkWanted) return;
+      talkWanted = false;
+      set({ talking: false });
+      if (tracks.audio) {
+        stopMic();
+        await publishMedia();
+      }
+    }),
+    allowPointers: guarded2(async (on: boolean) => {
+      set({ pointersAllowed: on && !!tracks.screen });
+      await publishMedia();
+    }),
   };
   return session;
 }

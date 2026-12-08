@@ -237,7 +237,7 @@ test("screens are shared with their sound, two at once, and each side hears the 
 
     // "Ton teilen" is on by default: the screen is asked for with its sound.
     await panel.getByRole("button", { name: "Bildschirm teilen" }).click();
-    await expect(panel.locator(".call-stage figcaption")).toHaveText("Du teilst deinen Bildschirm mit Ton. Die anderen können darauf zeigen.");
+    await expect(panel.locator(".call-stage figcaption")).toContainText("Du teilst deinen Bildschirm mit Ton.");
     const asked = (await page.evaluate(() => (window as unknown as { __display: { audio?: unknown; systemAudio?: string }[] }).__display)) ?? [];
     expect(asked.at(-1)?.audio).toBeTruthy();
     expect(asked.at(-1)?.systemAudio).toBe("include");
@@ -255,7 +255,7 @@ test("screens are shared with their sound, two at once, and each side hears the 
     expect(herAsk.at(-1)?.audio).toBeFalsy();
     await expect(otherPanel.locator(".call-stage")).toHaveCount(2, { timeout: 30_000 });
     await expect(panel.locator(".call-stage")).toHaveCount(2, { timeout: 30_000 });
-    await expect(panel.locator(".call-stage figcaption").nth(1)).toHaveText("Anruf Kollegin teilt den Bildschirm – zeige darauf mit der Maus.");
+    await expect(panel.locator(".call-stage figcaption").nth(1)).toHaveText("Anruf Kollegin teilt den Bildschirm.");
 
     // Stopping one leaves the other.
     await panel.getByRole("button", { name: "Teilen beenden" }).click();

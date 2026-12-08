@@ -8,11 +8,9 @@
 // both. Everything it shows comes from the session (components/calls/
 // call-session.ts); no inline styles: positions go through CSS custom
 // properties set from script (app/calls.css).
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import {
   Aperture,
-  CaretLeft,
-  CaretRight,
   ChatText,
   Devices,
   DotsThree,
@@ -36,16 +34,17 @@ import {
 } from "@phosphor-icons/react";
 import { REACTIONS } from "@/lib/calls/signal";
 import { CALL_AUDIO_ONLY_FROM, CALL_MAX_SCREENS, CALL_REDUCED_FROM, videoAllowed } from "@/lib/calls/limits";
-import type { Participant } from "@/lib/calls/store";
 import { useT } from "../i18n";
 import { Avatar } from "../ui";
 import { SidePanel } from "../side-panel";
 import { activeCall, closeCall, reclaimCall, serverActiveCall, showCall, subscribeActiveCall } from "./call-store";
-import { devicePeers, screenShares, screensShared, type CallSession, type Notice, type PointerShown, type SessionView } from "./call-session";
+import { devicePeers, screensShared, type CallSession, type Notice, type SessionView } from "./call-session";
 import { CallMediaSettings } from "./call-media-settings";
 import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
 import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionList, RecordingNotice } from "./call-extras";
-import type { RemoteMedia } from "./transport";
+import { CallView } from "./call-stage";
+import { CallNetworkNotice, CallViewActions, CallViewSettings, useCallFullView, useCallKeys } from "./call-view-controls";
+import { CallPip } from "./call-pip";
 import { CallGuestLinkTool, CallWaitingGuests, CallWaitingNotice, useCallWaitingRoom } from "./call-guests";
 import { PreJoinPanel } from "./pre-join";
 import "@/app/calls.css";
@@ -67,12 +66,15 @@ export function CallScreen({ self }: { self: Self }) {
   const view = useSyncExternalStore(session?.subscribe ?? noop, session?.snapshot ?? none, none);
   // Who waits to be let in (moderators): a banner in the call, a notice.
   const room = useCallWaitingRoom(view);
+  // The call's keyboard shortcuts, docked or as the small bar (B1).
+  useCallKeys(session, view);
   if (!active) return null;
   // The device check before joining (components/calls/pre-join.tsx).
   if (active.prepare) return <PreJoinPanel self={active.prepare.self} />;
   return (
     <>
       {view && <RemoteAudio view={view} />}
+      {view?.status === "joined" && session && <CallPip view={view} session={session} />}
       <CallWaitingNotice room={room} />
       {active.docked ? (
         <CallPanel session={session} view={view} self={self} pageId={active.context.kind === "page" ? active.context.id : null} room={room} />
@@ -121,17 +123,6 @@ function Audio({ stream, sink }: { stream: MediaStream; sink?: string }) {
   }, [sink]);
   return <audio ref={ref} autoPlay />;
 }
-function Video({ stream, mirrored = false, className = "" }: { stream: MediaStream; mirrored?: boolean; className?: string }) {
-  const ref = useRef<HTMLVideoElement | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (el.srcObject !== stream) el.srcObject = stream;
-    void el.play().catch(() => {});
-  }, [stream]);
-  return <video ref={ref} className={`call-video${mirrored ? " mirrored" : ""} ${className}`.trim()} autoPlay playsInline muted />;
-}
-
 function statusText(t: ReturnType<typeof useT>, view: SessionView | null) {
   if (!view || view.status === "joining") return t("Verbinde …", "Connecting …");
   if (view.status === "replaced") return t("Auf ein anderes Gerät übertragen.", "Transferred to another device.");
@@ -152,9 +143,12 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
   const status = statusText(t, view);
   const joined = view?.status === "joined" && session;
   const notice = session?.notice();
+  // "Groß anzeigen": the call over the whole workspace (B1).
+  const full = useCallFullView(!!joined);
   return (
     <SidePanel
       kind="call"
+      className={full ? "call-full" : ""}
       owner="call"
       label={t("Anruf", "Call")}
       title={people.length ? t(`Anruf · ${people.length}`, `Call · ${people.length}`) : t("Anruf", "Call")}
@@ -162,9 +156,12 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
       autoFocus={false}
       actions={
         joined ? (
-          <button type="button" className="icon-button" title={t("Als kleine Leiste zeigen", "Show as a small bar")} aria-label={t("Als kleine Leiste zeigen", "Show as a small bar")} onClick={() => showCall(false)}>
-            <SidebarSimple size={18} />
-          </button>
+          <>
+            <CallViewActions />
+            <button type="button" className="icon-button" title={t("Als kleine Leiste zeigen", "Show as a small bar")} aria-label={t("Als kleine Leiste zeigen", "Show as a small bar")} onClick={() => showCall(false)}>
+              <SidebarSimple size={18} />
+            </button>
+          </>
         ) : null
       }
       // Closing the column keeps the call: it goes on as the small bar.
@@ -196,12 +193,12 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
             <RecordingNotice view={view} session={session} />
             <BreakoutBar view={view} />
             <Broadcasts view={view} session={session} />
-            <Stage view={view} session={session} />
-            <Tiles view={view} self={self} session={session} />
+            <CallView view={view} session={session} self={self} />
             <Hands view={view} session={session} />
             <QuestionList view={view} session={session} />
             <div className="call-controls-area">
               <CallNotice notice={notice ?? null} />
+              <CallNetworkNotice view={view} session={session} />
               <Controls
                 view={view}
                 session={session}
@@ -355,201 +352,6 @@ function Hints({ view, self }: { view: SessionView; self: Self }) {
         </p>
       )}
     </>
-  );
-}
-
-// The shared screens (several at once, components/calls/call-session.ts
-// screenShares), each large with the pointers of everyone on it.
-function Stage({ view, session }: { view: SessionView; session: CallSession }) {
-  const t = useT();
-  const shares = screenShares(view);
-  if (!shares.length || !videoAllowed(view.mode)) return null;
-  const pointers = view.pointers.filter((p) => p.at > Date.now() - 3000);
-  return (
-    <>
-      {shares.map((share) => (
-        <figure key={share.peer} className="call-stage" data-screen={share.peer}>
-          <ScreenWithPointers stream={share.stream} sharer={share.peer} pointers={pointers.filter((p) => !p.screen || p.screen === share.peer)} canMark={view.speaker} onPoint={session.point} label={t(`Bildschirm von ${share.name}`, `${share.name}'s screen`)} />
-          <figcaption>
-            {share.mine
-              ? share.audio
-                ? t("Du teilst deinen Bildschirm mit Ton. Die anderen können darauf zeigen.", "You are sharing your screen with sound. The others can point at it.")
-                : t("Du teilst deinen Bildschirm. Die anderen können darauf zeigen.", "You are sharing your screen. The others can point at it.")
-              : share.audio
-                ? t(`${share.name} teilt den Bildschirm mit Ton – zeige darauf mit der Maus.`, `${share.name} is sharing their screen with sound – point at it with the mouse.`)
-                : t(`${share.name} teilt den Bildschirm – zeige darauf mit der Maus.`, `${share.name} is sharing their screen – point at it with the mouse.`)}
-          </figcaption>
-        </figure>
-      ))}
-    </>
-  );
-}
-function ScreenWithPointers({
-  stream,
-  sharer,
-  pointers,
-  canMark,
-  onPoint,
-  label,
-}: {
-  stream: MediaStream;
-  sharer: string;
-  pointers: PointerShown[];
-  canMark: boolean;
-  onPoint: CallSession["point"];
-  label: string;
-}) {
-  const box = useRef<HTMLDivElement | null>(null);
-  const held = useRef(false);
-  const at = (e: PointerEvent<HTMLDivElement>) => {
-    const rect = box.current!.getBoundingClientRect();
-    return { x: Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)), y: Math.min(1, Math.max(0, (e.clientY - rect.top) / rect.height)) };
-  };
-  return (
-    <div
-      ref={box}
-      className={`call-screen${canMark ? " can-mark" : ""}`}
-      role="img"
-      aria-label={label}
-      onPointerMove={(e) => {
-        if (!canMark) return;
-        const p = at(e);
-        onPoint(sharer, p.x, p.y, held.current);
-      }}
-      onPointerDown={(e) => {
-        if (!canMark) return;
-        held.current = true;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        const p = at(e);
-        onPoint(sharer, p.x, p.y, true);
-      }}
-      onPointerUp={() => (held.current = false)}
-      onPointerCancel={() => (held.current = false)}
-    >
-      <Video stream={stream} className="call-screen-video" />
-      {pointers.map((p, i) => (
-        <PointerDot key={`${p.from}-${p.at}-${i}`} pointer={p} />
-      ))}
-    </div>
-  );
-}
-function PointerDot({ pointer }: { pointer: PointerShown }) {
-  const ref = useCallback(
-    (el: HTMLSpanElement | null) => {
-      if (!el) return;
-      el.style.setProperty("--call-pointer-x", `${(pointer.x * 100).toFixed(2)}%`);
-      el.style.setProperty("--call-pointer-y", `${(pointer.y * 100).toFixed(2)}%`);
-    },
-    [pointer.x, pointer.y],
-  );
-  return (
-    <span ref={ref} className={`call-pointer${pointer.mark ? " mark" : ""}`} data-avatar-tint={(pointer.name.charCodeAt(0) || 0) % 4}>
-      {!pointer.mark && <span className="call-pointer-name">{pointer.name}</span>}
-    </span>
-  );
-}
-
-// The people of the call (of this breakout room), a page of tiles at a
-// time. With the media server the one speaking shows large, and only the
-// cameras on screen are received (#954); a webinar shows its stage, the
-// audience as a number.
-export const TILES_PER_PAGE = 12;
-function Tiles({ view, self, session }: { view: SessionView; self: Self; session: CallSession }) {
-  const t = useT();
-  const all = (view.call?.people ?? []).filter((p) => (p.room ?? 0) === view.room);
-  const webinar = !!view.call?.webinar;
-  const people = webinar ? all.filter((p) => p.speaker || p.id === self.id) : all;
-  const audience = webinar ? all.filter((p) => !p.speaker).length : 0;
-  const remote = new Map(view.remote.map((r) => [r.userId, r]));
-  // The one speaking stays large until someone else speaks.
-  const lastSpeaker = useRef<string | null>(null);
-  const speaking = view.speaking.find((id) => people.some((p) => p.id === id));
-  if (speaking) lastSpeaker.current = speaking;
-  const large = view.call?.media === "livekit" && people.length > 2 ? (people.find((p) => p.id === lastSpeaker.current) ?? null) : null;
-  const rest = large ? people.filter((p) => p.id !== large.id) : people;
-  const [page, setPage] = useState(0);
-  const pages = Math.max(1, Math.ceil(rest.length / TILES_PER_PAGE));
-  const at = Math.min(page, pages - 1);
-  const current = rest.slice(at * TILES_PER_PAGE, (at + 1) * TILES_PER_PAGE);
-  const visible = [...(large ? [large] : []), ...current].filter((p) => (p.id !== self.id || view.added) && p.media.cam).map((p) => p.id);
-  const visibleKey = visible.join(",");
-  useEffect(() => {
-    session.setVisible(visibleKey ? visibleKey.split(",") : [], large?.id ?? null);
-  }, [session, visibleKey, large?.id]);
-  return (
-    <>
-      {large && (
-        <ul className="call-tiles large" aria-label={t("Spricht gerade", "Speaking now")}>
-          <Tile person={large} me={large.id === self.id} remote={remote.get(large.id)} view={view} speaking />
-        </ul>
-      )}
-      <ul className={`call-tiles${current.length > 4 ? " many" : ""}`} aria-label={t("Im Anruf", "In the call")}>
-        {current.map((p) => (
-          <Tile key={p.id} person={p} me={p.id === self.id} remote={remote.get(p.id)} view={view} speaking={view.speaking.includes(p.id)} />
-        ))}
-      </ul>
-      {pages > 1 && (
-        <div className="call-pages" role="group" aria-label={t("Seiten", "Pages")}>
-          <button type="button" className="icon-button" disabled={at === 0} aria-label={t("Vorherige Seite", "Previous page")} title={t("Vorherige Seite", "Previous page")} onClick={() => setPage(at - 1)}>
-            <CaretLeft size={16} />
-          </button>
-          <span>{t(`Seite ${at + 1} von ${pages}`, `Page ${at + 1} of ${pages}`)}</span>
-          <button type="button" className="icon-button" disabled={at >= pages - 1} aria-label={t("Nächste Seite", "Next page")} title={t("Nächste Seite", "Next page")} onClick={() => setPage(at + 1)}>
-            <CaretRight size={16} />
-          </button>
-        </div>
-      )}
-      {audience > 0 && <p className="call-hint subtle">{t(`${audience} im Publikum`, `${audience} in the audience`)}</p>}
-    </>
-  );
-}
-// A person once, however many devices they are on ("Yannic (2 Geräte)"):
-// their main device's camera, muted only when no device sends sound, a hand
-// raised on any of them.
-function Tile({ person, me, remote, view, speaking = false }: { person: Participant; me: boolean; remote?: RemoteMedia; view: SessionView; speaking?: boolean }) {
-  const t = useT();
-  // This tab's own camera when it is the main device (or an added one that shows its camera).
-  const own = me && (!view.added || view.cam);
-  const camera = own ? (view.cam ? view.preview : null) : person.media.cam && person.speaker ? (remote?.camera ?? null) : null;
-  const connecting = !me && person.speaker && remote && remote.state !== "connected";
-  const devices = 1 + (person.devices?.length ?? 0);
-  const mic = person.media.mic || !!person.devices?.some((d) => d.media.mic);
-  const hand = !!person.hand || !!person.devices?.some((d) => d.hand);
-  const name = me
-    ? devices > 1
-      ? t(`${person.name} (du, ${devices} Geräte)`, `${person.name} (you, ${devices} devices)`)
-      : t(`${person.name} (du)`, `${person.name} (you)`)
-    : devices > 1
-      ? t(`${person.name} (${devices} Geräte)`, `${person.name} (${devices} devices)`)
-      : person.name;
-  return (
-    <li className={`call-tile${camera ? " has-video" : ""}${me ? " me" : ""}${speaking ? " speaking" : ""}`} data-devices={devices}>
-      {camera && videoAllowed(view.mode) ? <Video stream={camera} mirrored={own} /> : <Avatar name={person.name} userId={person.id} />}
-      <span className="call-tile-name">
-        {name}
-        {devices > 1 && (
-          <span className="call-badge" title={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)}>
-            <Devices size={12} aria-label={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)} />
-          </span>
-        )}
-        {!person.speaker && (
-          <span className="call-badge" title={t("Hört zu", "Listening")}>
-            <Ear size={12} aria-label={t("Hört zu", "Listening")} />
-          </span>
-        )}
-        {person.speaker && !mic && (
-          <span className="call-badge" title={t("Stummgeschaltet", "Muted")}>
-            <MicrophoneSlash size={12} aria-label={t("Stummgeschaltet", "Muted")} />
-          </span>
-        )}
-        {hand && (
-          <span className="call-badge hand" title={t("Hand gehoben", "Hand raised")}>
-            <HandPalm size={12} weight="fill" aria-label={t("Hand gehoben", "Hand raised")} />
-          </span>
-        )}
-        {connecting && <span className="call-badge subtle">{t("verbindet …", "connecting …")}</span>}
-      </span>
-    </li>
   );
 }
 
@@ -726,6 +528,7 @@ function Settings({ view, session }: { view: SessionView; session: CallSession }
       {outputSelectable() && choose("audiooutput", t("Lautsprecher", "Speaker"), of("audiooutput"))}
       {!view.devices.length && <p className="call-hint">{t("Die Geräte zeigen sich, sobald du Mikrofon oder Kamera einmal erlaubt hast.", "The devices show once you have allowed the microphone or camera.")}</p>}
       {view.speaker && mediaSupported() && <CallMediaSettings view={view} session={session} />}
+      <CallViewSettings view={view} session={session} />
       {view.googleStun && <p className="call-hint subtle">{t("Verbindungsaufbau über Googles STUN-Server – dabei sieht Google deine IP-Adresse.", "Connections are set up through Google's STUN server – Google sees your IP address.")}</p>}
       <p className="call-hint subtle">
         {view.context.kind === "page"

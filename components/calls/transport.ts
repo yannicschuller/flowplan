@@ -5,6 +5,7 @@
 // screen, the session (components/calls/call-session.ts) and the server's
 // rights and state stay as they are.
 import type { CallMode } from "@/lib/calls/limits";
+import type { StatsSample } from "@/lib/calls/quality";
 
 // What the others send, per person: their audio, camera and screen, and the
 // screen's sound when they share it.
@@ -49,4 +50,12 @@ export interface CallTransport {
   forget?(id: string): void;
   // Into another room of the call (a breakout room and back), with a new token.
   move?(access: { url: string; token: string }): Promise<void>;
+  // The connection's statistics (cumulative, lib/calls/quality.ts): per
+  // peer what arrives from them, and this browser's own link.
+  stats?(): Promise<TransportStats>;
+  // "Nur Ton": no video received (false) – or again (true).
+  setReceiveVideo?(on: boolean): void;
+  // A bad network: the own video sent smaller (true), or as the call allows.
+  setLowered?(on: boolean): void;
 }
+export type TransportStats = { peers: Record<string, StatsSample>; own: StatsSample | null };

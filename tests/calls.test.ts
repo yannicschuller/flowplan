@@ -267,6 +267,10 @@ test("joining: who may start, who listens, who is let speak, and the relay betwe
   await run("DELETE FROM call_members WHERE call_id=? AND user_id=?", callId, vera.id);
   await run("UPDATE call_members SET media=NULL WHERE call_id=? AND user_id=?", callId, gus.id);
   await store.setMedia(ben, callId, bc, { mic: true, cam: false, screen: false });
+  // The others point only once the sharer lets them ("Andere dürfen zeigen"); the sharer always.
+  await fails(() => store.relaySignal(ben, callId, bc, { kind: "pointer", screen: mara.id, x: 0.2, y: 0.3, mark: true }), 403);
+  await store.relaySignal(mara, callId, mc, { kind: "pointer", screen: mara.id, x: 0.4, y: 0.4 });
+  await store.setMedia(mara, callId, mc, { mic: true, cam: true, screen: true, screenAudio: true, screenStream: "screen-1", pointers: true });
   await store.relaySignal(ben, callId, bc, { kind: "pointer", screen: mara.id, x: 0.2, y: 0.3, mark: true });
   assert.deepEqual([mTab.of("signal").at(-1)!.x, mTab.of("signal").at(-1)!.name], [0.2, "Ben"]);
 

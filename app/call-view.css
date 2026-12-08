@@ -1,0 +1,433 @@
+/* The call's own view and controls (calls package, B1; components/calls/
+   call-stage.tsx, call-view-controls.tsx, call-pip.tsx): the speaker view
+   (one large, the others as a strip) and the gallery (an even grid, its
+   columns from script: --call-cols), tiles with their actions (pin,
+   spotlight, full screen), a shared screen's zoom (--call-zoom,
+   --call-pan-x/-y) with pointers and fading strokes, the full view over
+   the whole workspace, the network's notice, picture-in-picture. Loaded
+   with the call screen. */
+.call-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.call-view-stage,
+.call-view-strip,
+.call-view-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.call-view-stage {
+  display: grid;
+  gap: 8px;
+}
+.call-view-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+}
+.call-view-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--call-cols, 2), minmax(0, 1fr));
+  gap: 8px;
+}
+.call-view-why {
+  align-items: center;
+}
+
+/* One tile: a person or a screen, with its actions. */
+.call-frame {
+  position: relative;
+  min-width: 0;
+}
+.call-frame > .call-tile {
+  width: 100%;
+}
+.call-frame.stage > .call-tile,
+.call-frame.grid > .call-tile {
+  aspect-ratio: 16 / 9;
+}
+.call-frame.small > .call-tile {
+  aspect-ratio: 4 / 3;
+}
+.call-frame.small .call-tile .avatar {
+  transform: none;
+}
+.call-frame.stage > .call-tile .avatar {
+  transform: scale(2.2);
+}
+.call-frame.small .call-tile-name {
+  font-size: var(--text-2xs);
+}
+.call-frame.pinned > .call-tile,
+.call-frame.pinned .call-screen {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+.call-frame.spotlit > .call-tile,
+.call-frame.spotlit .call-screen {
+  outline: 2px solid var(--warn);
+  outline-offset: -2px;
+}
+.call-tile-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.call-tile-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity var(--motion-fast, 120ms) ease;
+}
+.call-frame:hover > .call-tile-actions,
+.call-frame:focus-within > .call-tile-actions,
+.call-frame.pinned > .call-tile-actions,
+.call-frame.spotlit > .call-tile-actions {
+  opacity: 1;
+}
+@media (hover: none) {
+  .call-tile-actions {
+    opacity: 1;
+  }
+}
+.call-frame.small .call-tile-actions {
+  top: 3px;
+  right: 3px;
+  gap: 2px;
+}
+.call-tile-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 55%);
+  color: #fff;
+  cursor: pointer;
+}
+.call-frame.small .call-tile-action {
+  width: 22px;
+  height: 22px;
+}
+.call-tile-action:hover {
+  background: rgb(0 0 0 / 75%);
+}
+.call-tile-action:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: 1px;
+}
+.call-tile-action[aria-pressed="true"] {
+  background: var(--accent-strong);
+}
+/* A small screen in the strip. */
+.call-frame.small .call-stage {
+  margin: 0;
+}
+.call-frame.small .call-screen {
+  aspect-ratio: 4 / 3;
+}
+.call-frame.small .call-screen-video {
+  height: 100%;
+  object-fit: contain;
+}
+.call-frame-name {
+  overflow: hidden;
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.call-stage figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.call-pointers-switch {
+  font-size: var(--text-xs);
+}
+
+/* The connection's quality on a tile. */
+.call-quality.good {
+  opacity: 0.75;
+}
+.call-quality.fair {
+  color: var(--warn);
+}
+.call-quality.poor {
+  color: var(--danger);
+}
+.call-tile.has-video .call-quality.fair,
+.call-tile.has-video .call-quality.poor {
+  filter: drop-shadow(0 0 1px #000);
+}
+
+/* A shared screen: zoom (pinch) and strokes. */
+.call-screen-inner {
+  position: relative;
+  transform: translate(var(--call-pan-x, 0), var(--call-pan-y, 0)) scale(var(--call-zoom, 1));
+  transform-origin: 50% 50%;
+}
+.call-zoom-reset {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 2;
+}
+.call-strokes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.call-stroke {
+  --call-pointer-color: var(--avatar-tint-0);
+  stroke: var(--call-pointer-color);
+  stroke-width: 4px;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.call-stroke[data-avatar-tint="1"] {
+  --call-pointer-color: var(--avatar-tint-1);
+}
+.call-stroke[data-avatar-tint="2"] {
+  --call-pointer-color: var(--avatar-tint-2);
+}
+.call-stroke[data-avatar-tint="3"] {
+  --call-pointer-color: var(--avatar-tint-3);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .call-stroke {
+    animation: call-stroke-fade 4s ease-in forwards;
+  }
+}
+@keyframes call-stroke-fade {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* One tile in the browser's full screen. */
+.call-frame:fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #000;
+}
+.call-frame:fullscreen > .call-tile,
+.call-frame:fullscreen .call-stage,
+.call-frame:fullscreen .call-screen {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+.call-frame:fullscreen .call-video,
+.call-frame:fullscreen .call-screen-video {
+  height: 100%;
+  object-fit: contain;
+}
+.call-frame:fullscreen .call-stage figcaption {
+  display: none;
+}
+
+/* The network's notice over the controls; push to talk. */
+.call-network {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.call-network.warn {
+  border-color: var(--warn);
+}
+.call-network p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+.call-network-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.call-talking {
+  margin-bottom: 8px;
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* "Groß anzeigen": the call over the whole workspace (sidebar and page
+   hidden), then the browser's full screen (F). */
+.side-panel.side-panel-call.call-full {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer);
+  width: auto;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  translate: none;
+  animation: none;
+}
+.side-panel-call.call-full > .sheet-handle,
+.side-panel-call.call-full .sidebar-resize {
+  display: none;
+}
+.side-panel-call.call-full .side-panel-body {
+  overflow: hidden;
+}
+.side-panel-call.call-full .call-panel {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  padding: 12px max(16px, var(--safe-right, 0px)) calc(12px + var(--safe-bottom, 0px)) max(16px, var(--safe-left, 0px));
+}
+.call-full .call-view {
+  flex: 1 1 auto;
+  overflow: auto;
+}
+.call-full .call-view[data-stage="none"] {
+  justify-content: center;
+}
+.call-full .call-view-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+}
+.call-full .call-view-stage[data-count="2"],
+.call-full .call-view-stage[data-count="3"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+}
+.call-full .call-view-stage > .call-frame {
+  display: flex;
+  min-height: 0;
+}
+.call-full .call-frame.stage > .call-tile {
+  height: 100%;
+  aspect-ratio: auto;
+}
+.call-full .call-frame.stage .call-stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.call-full .call-frame.stage .call-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.call-full .call-frame.stage .call-screen-inner {
+  max-height: 100%;
+}
+.call-full .call-frame.stage .call-screen-video {
+  max-height: calc(100dvh - 220px);
+  object-fit: contain;
+}
+.call-full .call-frame.stage .call-video {
+  object-fit: contain;
+}
+.call-full .call-view-strip {
+  flex: none;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 180px));
+  justify-content: center;
+}
+.call-full .call-view-grid {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.call-full .call-controls {
+  justify-content: center;
+}
+.side-panel-call.call-full:fullscreen {
+  width: 100vw;
+  height: 100vh;
+}
+/* Phones turned sideways: the stage beside a column of people. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .call-full .call-view[data-stage="screen"],
+  .call-full .call-view[data-stage="person"] {
+    flex-direction: row;
+  }
+  .call-full .call-view-strip {
+    grid-template-columns: 1fr;
+    width: 120px;
+    align-content: start;
+    overflow: auto;
+  }
+  .call-full .call-frame.stage .call-screen-video {
+    max-height: calc(100dvh - 140px);
+  }
+  .side-panel-call.call-full .side-panel-head {
+    height: 44px;
+    min-height: 44px;
+  }
+}
+
+/* Picture-in-picture (a window of its own, components/calls/call-pip.tsx). */
+.call-pip-body {
+  margin: 0;
+  background: #000;
+}
+.call-pip {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: #fff;
+}
+.call-pip-picture {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+.call-pip-picture .call-video {
+  object-fit: contain;
+}
+.call-pip-picture .avatar {
+  transform: scale(2);
+}
+.call-pip-name {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font-size: var(--text-xs);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 70%);
+}
+.call-pip-controls {
+  justify-content: center;
+  padding: 6px;
+  background: rgb(255 255 255 / 8%);
+}
