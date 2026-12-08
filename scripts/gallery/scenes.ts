@@ -2558,10 +2558,20 @@ const dialogScenes: Scene[] = [
     title: "New collection",
     path: "#home",
     covers: ["components/collection-editor.tsx"],
+    // The quick conditions: a name, one tag chip, the picker of "Last
+    // changed" open below the chips; "Advanced" folded.
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
       await button(page, "New collection").click();
-      await page.getByRole("dialog").last().waitFor();
+      const editor = page.getByRole("dialog").last();
+      await editor.waitFor();
+      await editor.getByLabel("Name", { exact: true }).fill("Projects");
+      const quick = editor.getByRole("group", { name: "Add a condition" });
+      await quick.getByRole("button", { name: "Tag", exact: true }).click();
+      const first = editor.getByRole("group", { name: "Tag", exact: true }).getByRole("button").first();
+      if (await first.count()) await first.click();
+      await quick.getByRole("button", { name: "Last changed", exact: true }).click();
+      await editor.getByRole("group", { name: "Last changed", exact: true }).waitFor();
     },
   },
   {

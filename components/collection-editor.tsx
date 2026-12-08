@@ -1,16 +1,23 @@
 "use client";
-// Creating and changing a collection (#86): its name, an emoji, whether it
-// is shared with the workspace, and its query – with the visual filter
-// builder (groups with ALL/ANY, negation, conditions by kind) or as text in
-// the search language (lib/collection-query.ts). Both show the same query:
-// the builder writes the text, the text is read into the builder again
-// (when the builder cannot show it, the text stays). Loaded on demand.
-import { useEffect, useState } from "react";
-import { Plus, Trash, X } from "@phosphor-icons/react";
+// Creating and changing a collection (#86): its name and emoji in one row,
+// then what it contains – simple by default: quick conditions (tag, space,
+// type, last changed, created by, all required) as chips, each chosen from
+// a small picker (lib/collection-simple.ts). Everything else sits under
+// "Erweitert": the visual filter builder (groups with ALL/ANY, negation,
+// conditions by kind) and the query as text in the search language
+// (lib/collection-query.ts). All three show the same query: the chips and
+// the builder write the text, the text is read into the builder again (when
+// the builder cannot show it, the text stays). A stored query the chips
+// cannot show opens with "Erweitert" and is never rewritten by opening it.
+// Sharing is one switch row; the live count sits in the footer. Loaded on
+// demand.
+import { useEffect, useId, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { Funnel, Plus, Smiley, Trash, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { Select } from "./select";
-import { SettingsGroup, SettingsToggle } from "./settings-dialog";
+import { DialogFooter, Segmented, SettingsDisclosure, SettingsGroup, SettingsToggle } from "./settings-dialog";
 import {
   builderCanShow,
   DATE_PRESETS,
@@ -30,6 +37,7 @@ import {
   type PropOp,
   type QueryNode,
 } from "@/lib/collection-query";
+import { addSimple, editorStart, removeSimple, simpleConditions, simpleQuery, SIMPLE_KINDS, type SimpleCond, type SimpleKind } from "@/lib/collection-simple";
 import type { Bootstrap } from "@/lib/types";
 import type { PagePropertyDef, PageTag } from "@/lib/page-properties";
 // What the filter builder needs of the bootstrap (also the query block's
@@ -42,6 +50,8 @@ export type FilterBoot = {
 };
 import type { CollectionItem } from "@/lib/collections";
 import { typeName } from "./collection-view";
+
+const EmojiPicker = dynamic(() => import("./emoji-picker"), { ssr: false });
 
 export type CollectionDraft = { id?: string; name: string; icon: string; query: string; shared: boolean; mine?: boolean };
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
@@ -70,20 +80,34 @@ export default function CollectionEditor({
   act: Act;
 }) {
   const t = useT();
+  // The stored text as it is; "Erweitert" opens when the chips cannot show it.
+  const [start] = useState(() => editorStart(draft.query));
   const [name, setName] = useState(draft.name),
     [icon, setIcon] = useState(draft.icon),
+    [picking, setPicking] = useState(false),
     [shared, setShared] = useState(draft.shared),
-    [text, setText] = useState(() => queryText(parseQuery(draft.query).node) || draft.query),
+    [text, setText] = useState(start.text),
     [mode, setMode] = useState<"builder" | "text">(() => (builderCanShow(draft.query) ? "builder" : "text")),
     [tree, setTree] = useState<BuilderGroup>(() => toBuilder(parseQuery(draft.query).node)),
     [note, setNote] = useState(""),
     [busy, setBusy] = useState(false);
+  const nameId = useId(),
+    whatId = useId(),
+    modeName = useId();
   const guest = !!boot.workspace.guest;
   // Only its creator shares a collection; guests do not share.
   const mayShare = !guest && (draft.mine ?? true);
+  // The chips' view of the query as it stands (null: only "Erweitert").
+  const simple = simpleConditions(text);
   const editTree = (next: BuilderGroup) => {
     setTree(next);
     setText(queryText(fromBuilder(next)));
+  };
+  const editSimple = (next: SimpleCond[]) => {
+    const nextText = simpleQuery(next);
+    setText(nextText);
+    setTree(toBuilder(parseQuery(nextText).node));
+    setNote("");
   };
   const toBuilderMode = () => {
     if (!builderCanShow(text)) {
@@ -129,6 +153,15 @@ export default function CollectionEditor({
     setBusy(false);
     if (result?.id) onSaved(result.id);
   };
+  const count = !text.trim()
+    ? t("Wähle mindestens eine Bedingung.", "Choose at least one condition.")
+    : !preview
+      ? ""
+      : preview.total === 0
+        ? t("Passt noch auf nichts", "Matches nothing yet")
+        : preview.total === 1
+          ? t("1 Seite oder Eintrag passt", "1 page or record matches")
+          : t(`${preview.total} Seiten und Einträge passen`, `${preview.total} pages and records match`);
   return (
     <Modal open onClose={onClose} title={draft.id ? t("Sammlung bearbeiten", "Edit collection") : t("Neue Sammlung", "New collection")} wide sheet className="collection-editor">
       <form
@@ -139,93 +172,363 @@ export default function CollectionEditor({
         }}
       >
         <div className="collection-editor-head">
-          <label className="collection-icon-field">
-            <span>{t("Symbol", "Icon")}</span>
-            <input value={icon} maxLength={8} placeholder="📁" onChange={(e) => setIcon(e.target.value)} aria-label={t("Emoji der Sammlung (optional)", "Emoji of the collection (optional)")} />
+          <button
+            type="button"
+            className="collection-icon-button"
+            aria-label={icon ? t(`Symbol ${icon} ändern`, `Change icon ${icon}`) : t("Symbol wählen (optional)", "Choose an icon (optional)")}
+            onClick={() => setPicking(true)}
+          >
+            {icon ? <span aria-hidden="true">{icon}</span> : <Smiley size={22} aria-hidden="true" />}
+          </button>
+          <label htmlFor={nameId} className="sr-only">
+            {t("Name", "Name")}
           </label>
-          <label className="collection-name-field">
-            <span>{t("Name", "Name")}</span>
-            <input value={name} maxLength={120} required autoFocus onChange={(e) => setName(e.target.value)} />
-          </label>
+          <input
+            id={nameId}
+            className="collection-name-input"
+            value={name}
+            maxLength={120}
+            required
+            autoFocus
+            placeholder={t("Name der Sammlung", "Name of the collection")}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
+        <section className="collection-what" aria-labelledby={whatId}>
+          <h3 id={whatId} className="collection-what-title">
+            {t("Was soll drin sein?", "What should it contain?")}
+          </h3>
+          {simple ? (
+            <QuickConditions boot={boot} conds={simple} onChange={editSimple} t={t} />
+          ) : (
+            <p className="collection-note collection-advanced-note">
+              {t(
+                "Diese Sammlung nutzt erweiterte Bedingungen – du bearbeitest sie unter „Erweitert“.",
+                "This collection uses advanced conditions – edit them under “Advanced”.",
+              )}
+            </p>
+          )}
+        </section>
+        <SettingsDisclosure label={t("Erweitert", "Advanced")} defaultOpen={start.advanced} className="collection-advanced">
+          <div className="collection-advanced-body">
+            <Segmented
+              name={modeName}
+              label={t("Abfrage bearbeiten als", "Edit the query as")}
+              value={mode}
+              options={[
+                { value: "builder", title: t("Filter", "Filters") },
+                { value: "text", title: t("Text", "Text") },
+              ]}
+              onPick={(next) => {
+                if (next === "builder") toBuilderMode();
+                else {
+                  setNote("");
+                  setMode("text");
+                }
+              }}
+            />
+            {note && (
+              <p className="collection-note" role="status">
+                {note}
+              </p>
+            )}
+            {mode === "builder" ? (
+              <>
+                <GroupEditor boot={boot} group={tree} depth={0} onChange={editTree} t={t} />
+                {text && (
+                  <p className="collection-text-echo">
+                    <span>{t("Als Text:", "As text:")}</span> <code>{text}</code>
+                  </p>
+                )}
+              </>
+            ) : (
+              <label className="collection-text">
+                <span>{t("Abfrage", "Query")}</span>
+                <textarea value={text} rows={3} maxLength={1000} spellCheck={false} onChange={(e) => setText(e.target.value)} placeholder={'created_by:me #Projekt -#Erledigt updated:-7d'} />
+                <small>
+                  {t(
+                    "Wörter, #Tag, -#Tag, Eigenschaft:Wert, OR, NOT, Klammern, created_by:, updated_by:, created:, updated: (-7d, this-week, 2026-03 …), type:, in:\"Bereich\", title:",
+                    "Words, #tag, -#tag, Property:value, OR, NOT, parentheses, created_by:, updated_by:, created:, updated: (-7d, this-week, 2026-03 …), type:, in:\"Space\", title:",
+                  )}
+                </small>
+              </label>
+            )}
+          </div>
+        </SettingsDisclosure>
         {mayShare && (
           <SettingsGroup className="collection-share">
             <SettingsToggle
               label={t("Mit dem Arbeitsbereich teilen", "Share with the workspace")}
-              hint={t(
-                "Alle Mitglieder (keine Gäste) sehen die Sammlung – jede Person nur die Ergebnisse, die sie lesen darf.",
-                "All members (not guests) see the collection – each person only the results they may read.",
-              )}
+              hint={t("Alle Mitglieder sehen sie – jede Person nur, was sie lesen darf.", "All members see it – each person only what they may read.")}
               checked={shared}
               onChange={setShared}
             />
           </SettingsGroup>
         )}
-        <div className="collection-mode" role="tablist" aria-label={t("Abfrage bearbeiten als", "Edit the query as")}>
-          <button type="button" role="tab" aria-selected={mode === "builder"} className={mode === "builder" ? "selected" : ""} onClick={toBuilderMode}>
-            {t("Filter", "Filters")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "text"}
-            className={mode === "text" ? "selected" : ""}
-            onClick={() => {
-              setNote("");
-              setMode("text");
-            }}
-          >
-            {t("Text", "Text")}
-          </button>
-        </div>
-        {note && (
-          <p className="collection-note" role="status">
-            {note}
-          </p>
-        )}
-        {mode === "builder" ? (
-          <>
-            <GroupEditor boot={boot} group={tree} depth={0} onChange={editTree} t={t} />
-            {text && (
-              <p className="collection-text-echo">
-                <span>{t("Als Text:", "As text:")}</span> <code>{text}</code>
-              </p>
-            )}
-          </>
-        ) : (
-          <label className="collection-text">
-            <span>{t("Abfrage", "Query")}</span>
-            <textarea value={text} rows={3} maxLength={1000} spellCheck={false} onChange={(e) => setText(e.target.value)} placeholder={'created_by:me #Projekt -#Erledigt updated:-7d'} />
-            <small>
-              {t(
-                "Wörter, #Tag, -#Tag, Eigenschaft:Wert, OR, NOT, Klammern, created_by:, updated_by:, created:, updated: (-7d, this-week, 2026-03 …), type:, in:\"Bereich\", title:",
-                "Words, #tag, -#tag, Property:value, OR, NOT, parentheses, created_by:, updated_by:, created:, updated: (-7d, this-week, 2026-03 …), type:, in:\"Space\", title:",
-              )}
-            </small>
-          </label>
-        )}
-        <div className="collection-preview" aria-live="polite">
-          {preview && (preview.total === 1 ? t("1 Treffer", "1 match") : t(`${preview.total} Treffer`, `${preview.total} matches`))}
-          {preview && preview.total > 0 && ` – ${t("zum Beispiel:", "for example:")}`}
-          {preview && preview.items.length > 0 && (
-            <ul>
-              {preview.items.slice(0, 5).map((i) => (
-                <li key={i.rowId ?? i.pageId}>{i.title || t("Ohne Titel", "Untitled")}</li>
-              ))}
-            </ul>
-          )}
-          {preview?.encryptedLeftOut && <small>{t("Ende-zu-Ende-verschlüsselte Bereiche werden nicht durchsucht.", "End-to-end encrypted spaces are not searched.")}</small>}
-        </div>
-        <div className="modal-actions">
+        <DialogFooter
+          text={
+            <span className="collection-count" aria-live="polite">
+              {count}
+              {preview?.encryptedLeftOut && <small>{t("Ende-zu-Ende-verschlüsselte Bereiche werden nicht durchsucht.", "End-to-end encrypted spaces are not searched.")}</small>}
+            </span>
+          }
+        >
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
           <button className="button primary" disabled={busy || !name.trim() || !text.trim()}>
             {t("Speichern", "Save")}
           </button>
-        </div>
+        </DialogFooter>
       </form>
+      {picking && (
+        <Modal open sheet title={t("Symbol der Sammlung", "Collection icon")} onClose={() => setPicking(false)} className="collection-emoji-dialog">
+          {icon && (
+            <div className="collection-emoji-remove">
+              <button
+                type="button"
+                className="button compact"
+                onClick={() => {
+                  setIcon("");
+                  setPicking(false);
+                }}
+              >
+                <X size={14} aria-hidden="true" />
+                {t("Symbol entfernen", "Remove icon")}
+              </button>
+            </div>
+          )}
+          <EmojiPicker
+            selected={icon || undefined}
+            onSelect={async (emoji) => {
+              setIcon(emoji);
+              setPicking(false);
+            }}
+          />
+        </Modal>
+      )}
     </Modal>
+  );
+}
+
+// ---- The quick conditions ----
+
+const kindLabel = (kind: SimpleKind, t: T) =>
+  ({
+    tag: t("Tag", "Tag"),
+    in: t("Bereich", "Space"),
+    type: t("Typ", "Type"),
+    updated: t("Zuletzt geändert", "Last changed"),
+    creator: t("Erstellt von", "Created by"),
+  })[kind];
+const QUICK_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal"];
+const QUICK_DATES = ["today", "-7d", "-30d", "this-week", "this-month", "this-year"];
+
+// A condition in words: "Tag ist Projekt", "Geändert in den letzten 7 Tagen".
+export function simpleLabel(c: SimpleCond, t: T): string {
+  switch (c.type) {
+    case "tag":
+      return t(`Tag ist ${c.value}`, `Tag is ${c.value}`);
+    case "in":
+      return t(`Bereich ist ${c.value}`, `Space is ${c.value}`);
+    case "type": {
+      const kind = typeName(c.value, t);
+      return t(`Typ ist ${kind}`, `Type is ${kind}`);
+    }
+    case "creator":
+      return c.value.toLowerCase() === "me" ? t("Erstellt von mir", "Created by me") : t(`Erstellt von ${c.value}`, `Created by ${c.value}`);
+    default:
+      return changedLabel(c.value, t);
+  }
+}
+function changedLabel(value: string, t: T): string {
+  const parts = splitDate(value);
+  switch (parts.mode) {
+    case "last": {
+      const n = parts.n;
+      if (n === 1)
+        return {
+          d: t("Geändert heute", "Changed today"),
+          w: t("Geändert in der letzten Woche", "Changed in the last week"),
+          m: t("Geändert im letzten Monat", "Changed in the last month"),
+          y: t("Geändert im letzten Jahr", "Changed in the last year"),
+        }[parts.unit];
+      return {
+        d: t(`Geändert in den letzten ${n} Tagen`, `Changed in the last ${n} days`),
+        w: t(`Geändert in den letzten ${n} Wochen`, `Changed in the last ${n} weeks`),
+        m: t(`Geändert in den letzten ${n} Monaten`, `Changed in the last ${n} months`),
+        y: t(`Geändert in den letzten ${n} Jahren`, `Changed in the last ${n} years`),
+      }[parts.unit];
+    }
+    case "preset":
+      return {
+        today: t("Geändert heute", "Changed today"),
+        yesterday: t("Geändert gestern", "Changed yesterday"),
+        "this-week": t("Geändert diese Woche", "Changed this week"),
+        "last-week": t("Geändert letzte Woche", "Changed last week"),
+        "this-month": t("Geändert diesen Monat", "Changed this month"),
+        "last-month": t("Geändert letzten Monat", "Changed last month"),
+        "this-year": t("Geändert dieses Jahr", "Changed this year"),
+        "last-year": t("Geändert letztes Jahr", "Changed last year"),
+      }[parts.preset];
+    case "on":
+      return t(`Geändert am ${parts.date}`, `Changed on ${parts.date}`);
+    case "before":
+      return t(`Geändert vor dem ${parts.date}`, `Changed before ${parts.date}`);
+    case "after":
+      return t(`Geändert nach dem ${parts.date}`, `Changed after ${parts.date}`);
+    case "between":
+      return t(`Geändert zwischen ${parts.from} und ${parts.to}`, `Changed between ${parts.from} and ${parts.to}`);
+    default:
+      return t(`Geändert: ${parts.value}`, `Changed: ${parts.value}`);
+  }
+}
+
+function QuickConditions({ boot, conds, onChange, t }: { boot: FilterBoot; conds: SimpleCond[]; onChange: (next: SimpleCond[]) => void; t: T }) {
+  const [picker, setPicker] = useState<SimpleKind | null>(null);
+  const pickerId = useId();
+  const chips = useRef<HTMLDivElement>(null);
+  const close = (focusKind?: SimpleKind) => {
+    setPicker(null);
+    if (focusKind) chips.current?.querySelector<HTMLElement>(`[data-kind="${focusKind}"]`)?.focus();
+  };
+  return (
+    <>
+      {conds.length ? (
+        <ul className="collection-chips" aria-label={t("Bedingungen", "Conditions")}>
+          {conds.map((c, i) => {
+            const label = simpleLabel(c, t);
+            return (
+              <li key={`${c.type}:${c.value}:${i}`} className="collection-chip">
+                <span>{label}</span>
+                <button type="button" aria-label={t(`„${label}“ entfernen`, `Remove “${label}”`)} onClick={() => onChange(removeSimple(conds, i))}>
+                  <X size={12} weight="bold" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="sd-empty collection-empty-state">
+          <Funnel size={22} aria-hidden="true" />
+          <p>
+            {t(
+              "Noch keine Bedingung. Ohne Bedingung würde die Sammlung alles zeigen, was du lesen darfst – wähle unten, was hinein soll.",
+              "No condition yet. Without one, the collection would show everything you can read – choose below what belongs in it.",
+            )}
+          </p>
+        </div>
+      )}
+      {conds.length > 1 && <p className="collection-all-hint">{t("Alle Bedingungen müssen zutreffen.", "All conditions must apply.")}</p>}
+      <div ref={chips} className="collection-quick" role="group" aria-label={t("Bedingung hinzufügen", "Add a condition")}>
+        {SIMPLE_KINDS.map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            data-kind={kind}
+            className={`toolbar-chip${picker === kind ? " open" : ""}`}
+            aria-expanded={picker === kind}
+            aria-controls={picker === kind ? pickerId : undefined}
+            onClick={() => setPicker(picker === kind ? null : kind)}
+          >
+            <Plus size={12} weight="bold" aria-hidden="true" />
+            <span className="toolbar-chip-text">{kindLabel(kind, t)}</span>
+          </button>
+        ))}
+      </div>
+      {picker && (
+        <QuickPicker
+          id={pickerId}
+          kind={picker}
+          boot={boot}
+          t={t}
+          onPick={(value) => {
+            onChange(addSimple(conds, { type: picker, value }));
+            close(picker);
+          }}
+          onClose={() => close(picker)}
+        />
+      )}
+    </>
+  );
+}
+
+// The small picker of one quick condition: its choices as buttons, with a
+// filter field when there are many. Escape closes it (data-layer: not the
+// dialog, components/layer-host.ts).
+function QuickPicker({ id, kind, boot, t, onPick, onClose }: { id: string; kind: SimpleKind; boot: FilterBoot; t: T; onPick: (value: string) => void; onClose: () => void }) {
+  const [filter, setFilter] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  const options: { value: string; label: string }[] = (() => {
+    switch (kind) {
+      case "tag":
+        return [...new Set((boot.taxonomy?.tags ?? []).map((x) => x.name))].map((n) => ({ value: n, label: `#${n}` }));
+      case "in":
+        return [...new Set(boot.spaces.map((s) => s.name))].map((n) => ({ value: n, label: n }));
+      case "type":
+        return QUICK_TYPES.map((x) => ({ value: x, label: typeName(x, t) }));
+      case "updated":
+        return QUICK_DATES.map((x) => ({ value: x, label: changedLabel(x, t) }));
+      default: {
+        const people = [...new Set([boot.user, ...boot.members].map((m) => m.name))].filter((n) => n && n !== boot.user.name);
+        return [{ value: "me", label: t("Mir", "Me") }, ...people.map((n) => ({ value: n, label: n }))];
+      }
+    }
+  })();
+  const many = options.length > 8;
+  const shown = filter.trim() ? options.filter((o) => o.label.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())) : options;
+  useEffect(() => {
+    box.current?.querySelector<HTMLElement>("input, button")?.focus({ preventScroll: true });
+    box.current?.scrollIntoView?.({ block: "nearest" });
+  }, [kind]);
+  const empty =
+    kind === "tag"
+      ? t("Noch keine Tags im Arbeitsbereich.", "No tags in the workspace yet.")
+      : kind === "in"
+        ? t("Keine Bereiche.", "No spaces.")
+        : t("Nichts gefunden.", "Nothing found.");
+  return (
+    <div
+      ref={box}
+      id={id}
+      className="collection-picker"
+      role="group"
+      aria-label={kindLabel(kind, t)}
+      data-layer=""
+      onKeyDown={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      {many && (
+        <input
+          className="collection-input collection-picker-filter"
+          value={filter}
+          placeholder={t("Filtern …", "Filter …")}
+          aria-label={t("Auswahl filtern", "Filter the choices")}
+          onChange={(e) => setFilter(e.target.value)}
+          onKeyDown={(e) => {
+            // Enter takes the first choice instead of saving the dialog.
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            if (shown[0]) onPick(shown[0].value);
+          }}
+        />
+      )}
+      {shown.length ? (
+        <div className="collection-picker-options">
+          {shown.map((o) => (
+            <button key={o.value} type="button" className="collection-option" onClick={() => onPick(o.value)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="collection-picker-empty">{filter.trim() ? t("Nichts gefunden.", "Nothing found.") : empty}</p>
+      )}
+    </div>
   );
 }
 
