@@ -171,7 +171,11 @@ export async function transcribePendingClips(limit = 3, now = Date.now()) {
       continue;
     }
     // Claimed for this round (another instance's or a kicked round skips it).
-    const claimed = await run("UPDATE video_clips SET tried_at=? WHERE file_id=? AND transcript='pending' AND tried_at IS ?", now, clip.file_id, clip.tried_at);
+    // Claimed only when nobody else took it meanwhile ("IS ?" is SQLite-only).
+    const claimed =
+      clip.tried_at === null
+        ? await run("UPDATE video_clips SET tried_at=? WHERE file_id=? AND transcript='pending' AND tried_at IS NULL", now, clip.file_id)
+        : await run("UPDATE video_clips SET tried_at=? WHERE file_id=? AND transcript='pending' AND tried_at=?", now, clip.file_id, clip.tried_at);
     if (!claimed.changes) continue;
     try {
       const { transcribe } = await import("./transcribe");
