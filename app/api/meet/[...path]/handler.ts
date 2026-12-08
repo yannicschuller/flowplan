@@ -16,6 +16,12 @@
 //   …/guest/call/consent { call, client, recording, agree }   answer a
 //                                               recording request (#954)
 //   …/guest/call/record-stop { call, client }   stop a running recording
+//   …/guest/call/poll-vote { call, client, poll, choices }   vote in a poll
+//   …/guest/call/captions { call, client, on }  live captions on or off
+//   …/guest/call/caption { call, client, audio, mime }   a chunk of the
+//                                               guest's microphone (local Whisper)
+//   …/guest/call/share-open { call, client }    the unlock of the page shared
+//                                               in the call (Set-Cookie)
 // Limited per address (hashed, in memory only) and per meeting.
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -31,7 +37,7 @@ import { KEEPALIVE_MS } from "@/lib/calls/store";
 import { ipKey } from "@/lib/scheduling/tokens";
 import { publicInvitation, publicRespond, publicVote } from "@/lib/scheduling/public";
 import { guestLanding, guestLeaves, guestState, knock, requireGuest } from "@/lib/scheduling/guests";
-import { guestConsent, guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestSignal, guestStopRecording } from "@/lib/scheduling/guest-call";
+import { guestCaptionChunk, guestCaptions, guestConsent, guestJoin, guestKeepalive, guestLeaveCall, guestMedia, guestShareOpen, guestSignal, guestStopRecording, guestVote } from "@/lib/scheduling/guest-call";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -153,6 +159,25 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "guest/call/record-stop": {
         const c = call();
         return NextResponse.json(await guestStopRecording(auth, c.callId, c.clientId), noStore);
+      }
+      case "guest/call/poll-vote": {
+        const c = call();
+        return NextResponse.json(await guestVote(auth, c.callId, c.clientId, body.poll, body.choices), noStore);
+      }
+      case "guest/call/captions": {
+        const c = call();
+        return NextResponse.json(await guestCaptions(auth, c.callId, c.clientId, z.boolean().parse(body.on)), noStore);
+      }
+      case "guest/call/caption": {
+        const c = call();
+        return NextResponse.json(await guestCaptionChunk(auth, c.callId, c.clientId, { audio: body.audio, mime: body.mime }), noStore);
+      }
+      case "guest/call/share-open": {
+        const c = call();
+        const opened = await guestShareOpen(auth, c.callId, c.clientId);
+        const headers = new Headers(noStore.headers);
+        for (const cookie of opened.cookies) headers.append("Set-Cookie", cookie);
+        return NextResponse.json({ token: opened.token, rev: opened.rev }, { headers });
       }
       // Guests speak by being let in; a raised hand and the connection
       // report have nothing to do for them.

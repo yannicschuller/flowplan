@@ -137,6 +137,7 @@ export const notificationSubtypes = [
   "meeting_reminder", // a meeting starts soon
   "meeting_guest", // a guest waits in a meeting's waiting room
   "call_ring", // a call in a conversation rings (#951, #952; push only)
+  "call_missed", // a call rang and nobody answered (calls package, lib/calls/history.ts)
 ] as const;
 export type NotificationSubtype = (typeof notificationSubtypes)[number];
 export const isNotificationSubtype = (value: unknown): value is NotificationSubtype =>

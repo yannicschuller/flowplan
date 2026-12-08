@@ -3,6 +3,18 @@
     {
       "de": "Anrufe: Hintergrund weichzeichnen oder durch ein Bild ersetzen – mit echter Personenerkennung, auch auf iPhone und iPad –, verstärkte Rauschunterdrückung, den Bildschirm mit Ton teilen und bis zu drei geteilte Bildschirme gleichzeitig.",
       "en": "Calls: blur the background or replace it with a picture – with real person detection, on iPhone and iPad too –, enhanced noise suppression, sharing a screen with its sound and up to three shared screens at once."
+    },
+    {
+      "de": "Anrufe: Live-Untertitel über die eigene Spracherkennung des Servers (nichts wird gespeichert, jede Person blendet sie für sich aus), Umfragen mit Live-Ergebnis – auch anonym, auch für Gäste; das Ergebnis landet im Protokoll oder in der Unterhaltung.",
+      "en": "Calls: live captions through the server's own speech recognition (nothing is stored, each person can hide them), polls with live results – anonymous too, guests vote as well; the result goes into the minutes or the conversation."
+    },
+    {
+      "de": "Anrufe: „Seite freigeben“ gibt allen im Anruf – auch Gästen – Lesen, Kommentieren oder Bearbeiten, solange sie dabei sind; die Seite öffnet sich neben dem Anruf. Dazu Co-Moderation und die Bitte, Mikrofon oder Kamera einzuschalten.",
+      "en": "Calls: “Share a page” gives everyone in the call – guests too – read, comment or edit rights while they are in it; the page opens beside the call. Plus co-moderation and asking someone to switch on their microphone or camera."
+    },
+    {
+      "de": "Anrufe: Anwesenheitsliste nach einem Meeting für Organisation und Bearbeitende, Anrufliste im Chat mit verpassten und abgelehnten Anrufen und eine Benachrichtigung bei verpassten Anrufen.",
+      "en": "Calls: an attendance list after a meeting for its organiser and editors, a call log in the chat with missed and declined calls, and a notification for missed calls."
     }
   ],
   "fixes": [

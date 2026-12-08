@@ -1,0 +1,204 @@
+import { test, expect, type Page, type BrowserContext, type Browser } from "@playwright/test";
+import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { randomBytes, randomUUID, createHash } from "node:crypto";
+import { join } from "node:path";
+import { switchOn } from "./workspace-modules";
+
+// In-call features with server state (calls package, lib/calls/
+// call-features.ts) with Chromium's fake microphone and camera: a poll
+// with a colleague's vote and its live result, asking her to switch on
+// her microphone (she accepts – nothing is switched for her), and a page
+// shared with "Bearbeiten" that a guest without an account sees beside the
+// call on the guest page. These launch options replace the config's, so
+// they keep its choice of browser.
+test.use({
+  launchOptions: {
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+  },
+  permissions: ["microphone", "camera"],
+});
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+// Screenshots for the review, when asked for (CALLS_FEATURES_SHOTS=<dir>).
+const shots = process.env.CALLS_FEATURES_SHOTS || "";
+async function shot(p: Page, name: string) {
+  if (!shots) return;
+  mkdirSync(shots, { recursive: true });
+  await p.screenshot({ path: join(shots, `${name}.png`) });
+}
+
+let restore: (() => Promise<void>) | null = null;
+test.afterEach(async () => {
+  await restore?.();
+  restore = null;
+});
+
+async function skipCheck(p: Page) {
+  await p.locator(".side-panel-call").getByRole("button", { name: "Direkt beitreten" }).click({ timeout: 15_000 });
+}
+async function open(p: Page, pageId: string) {
+  await p.goto("about:blank");
+  await p.goto(`${origin}/#page=${pageId}`);
+  await expect(p.locator(".page-top-actions")).toBeVisible({ timeout: 30_000 });
+}
+// A colleague with a session of her own, in a browser context of her own.
+async function colleague(page: Page, browser: Browser, workspaceId: string, name: string): Promise<{ context: BrowserContext; other: Page; id: string }> {
+  const dataDir = process.env.FLOWPLAN_DATA_DIR || "";
+  if (!dataDir.startsWith("/tmp/")) throw new Error("This spec writes a second account into the server's database: it needs a throwaway data directory under /tmp.");
+  const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, name, `${uid}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO members VALUES(?,?,?)").run(workspaceId, uid, "editor");
+  db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3600000);
+  db.close();
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    permissions: ["microphone", "camera"],
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+  });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
+  return { context, other: await context.newPage(), id: uid };
+}
+
+test("a poll with a live result, and asking someone to switch on – she accepts", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "The same call screen on phones.");
+  const errors: string[] = [];
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { data, headers: { origin } });
+    expect(r.ok(), await r.text()).toBe(true);
+    return r.json();
+  };
+  restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
+  const doc = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Umfrage ${randomUUID().slice(0, 8)}` });
+  const { context, other } = await colleague(page, browser, boot.workspace.id, `Umfrage Kollegin ${randomUUID().slice(0, 6)}`);
+  for (const p of [page, other]) p.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await open(page, doc.id);
+    await page.getByRole("button", { name: "Anruf starten" }).click();
+    await skipCheck(page);
+    const panel = page.locator(".side-panel-call");
+    await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+    await open(other, doc.id);
+    await other.getByRole("button", { name: "Anruf läuft – beitreten" }).click({ timeout: 15_000 });
+    await skipCheck(other);
+    const otherPanel = other.locator(".side-panel-call");
+    await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
+
+    // The poll: started from "Weitere Werkzeuge".
+    await panel.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+    const tools = panel.locator(".call-feature-tools");
+    await tools.getByRole("textbox", { name: "Frage" }).fill("Wann treffen wir uns?");
+    await tools.getByRole("textbox", { name: "Antwort 1" }).fill("Montag");
+    await tools.getByRole("textbox", { name: "Antwort 2" }).fill("Dienstag");
+    await tools.getByRole("checkbox", { name: /Anonym/ }).check();
+    await shot(page, "poll-form-desktop-light");
+    await tools.getByRole("button", { name: "Umfrage starten" }).click();
+
+    // She votes; both see the result live.
+    const poll = otherPanel.locator(".call-poll").filter({ hasText: "Wann treffen wir uns?" });
+    await expect(poll).toBeVisible({ timeout: 15_000 });
+    await poll.getByRole("radio", { name: "Dienstag" }).check();
+    await poll.getByRole("button", { name: "Abstimmen" }).click();
+    await expect(poll.getByRole("button", { name: "Stimme ändern" })).toBeVisible();
+    await expect(poll).toContainText("1 Stimme(n)");
+    const mine = panel.locator(".call-poll").filter({ hasText: "Wann treffen wir uns?" });
+    await expect(mine).toContainText("1 Stimme(n)", { timeout: 15_000 });
+    await shot(other, "poll-vote-desktop-light");
+
+    // Asking her to switch on her microphone: she sees the request; only her
+    // click switches it on.
+    await panel.getByRole("button", { name: /bitten, das Mikrofon einzuschalten/ }).click();
+    const ask = otherPanel.getByRole("alert").filter({ hasText: "bittet dich, dein Mikrofon einzuschalten" });
+    await expect(ask).toBeVisible({ timeout: 15_000 });
+    await expect(otherPanel.getByRole("button", { name: "Mikrofon an" })).toBeVisible();
+    await shot(other, "ask-to-unmute-desktop-light");
+    await ask.getByRole("button", { name: "Einschalten" }).click();
+    await expect(otherPanel.getByRole("button", { name: "Stummschalten" })).toBeVisible({ timeout: 15_000 });
+    await expect(ask).toHaveCount(0);
+
+    // The moderator ends the poll.
+    await mine.getByRole("button", { name: "Umfrage beenden" }).click();
+    await expect(poll).toContainText("beendet", { timeout: 15_000 });
+
+    await otherPanel.getByRole("button", { name: "Auflegen" }).click();
+    await panel.getByRole("button", { name: "Auflegen" }).click();
+    expect(errors).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a page shared in the call: a guest without an account sees it beside the call", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  const errors: string[] = [];
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { data, headers: { origin } });
+    expect(r.ok(), await r.text()).toBe(true);
+    return r.json();
+  };
+  restore = await switchOn(page.request, boot.workspace.id, ["calls", "scheduling", "guestlinks"]);
+  const room = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Raum ${randomUUID().slice(0, 8)}` });
+  const title = `Agenda ${randomUUID().slice(0, 8)}`;
+  const agenda = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title });
+  page.on("pageerror", (e) => errors.push(e.message));
+  await open(page, room.id);
+  await page.getByRole("button", { name: "Anruf starten" }).click();
+  await skipCheck(page);
+  const panel = page.locator(".side-panel-call");
+  await expect(panel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
+  const state = await (await page.request.get(`/api/calls/state?kind=page&id=${room.id}`)).json();
+  const callId = state.call.id as string;
+  const link = await (await page.request.post("/api/calls/guest-link", { data: { call: callId, mode: "on" }, headers: { origin } })).json();
+  expect(link.url).toContain("/meet/");
+
+  // The guest: no account, a context of its own.
+  const guestContext = await browser.newContext({ viewport: page.viewportSize(), permissions: ["microphone", "camera"] });
+  const guest = await guestContext.newPage();
+  guest.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await guest.goto(link.url.replace(/^https?:\/\/[^/]+/, origin));
+    await guest.getByRole("textbox", { name: "Dein Name" }).fill("Gast Gerda");
+    await guest.getByRole("button", { name: "In den Warteraum" }).click();
+    await expect(guest.getByText("Du bist im Warteraum.")).toBeVisible({ timeout: 15_000 });
+    const waiting = await (await page.request.get(`/api/calls/guest-link?call=${callId}`)).json();
+    const gerda = waiting.guests.find((g: { name: string }) => g.name === "Gast Gerda");
+    await page.request.post("/api/calls/guest-admit", { data: { call: callId, guest: gerda.id, allow: true }, headers: { origin } });
+    await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 30_000 });
+
+    // "Seite freigeben" with "Bearbeiten".
+    await panel.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+    const tools = panel.locator(".call-feature-tools");
+    await tools.getByRole("textbox", { name: "Seite suchen" }).fill(title);
+    await expect(tools.getByRole("combobox", { name: "Seite" })).toContainText(title, { timeout: 15_000 });
+    await tools.getByRole("combobox", { name: "Recht für alle im Anruf" }).selectOption("editor");
+    await tools.getByRole("button", { name: "Freigeben" }).click();
+    await expect(panel.locator(".call-share-banner")).toContainText(title, { timeout: 15_000 });
+    // Folge mir: the page opens beside the call for the sharer too.
+    await expect(page).toHaveURL(new RegExp(`page=${agenda.id}`), { timeout: 15_000 });
+    await shot(page, "page-share-member-desktop-light");
+
+    // The guest sees it beside the call, through the call's own link.
+    const frame = guest.locator("iframe.meet-share-frame");
+    await expect(frame).toBeVisible({ timeout: 30_000 });
+    await expect(frame).toHaveAttribute("src", /^\/share\//);
+    await expect(guest.locator(".call-share-banner")).toContainText(title);
+    await expect(guest.frameLocator("iframe.meet-share-frame").getByText(title).first()).toBeVisible({ timeout: 30_000 });
+    await shot(guest, "page-share-guest-desktop-light");
+
+    // Stopped: the guest's frame goes.
+    await panel.getByRole("button", { name: "Freigabe beenden" }).click();
+    await expect(frame).toHaveCount(0, { timeout: 15_000 });
+    await panel.getByRole("button", { name: "Auflegen" }).click();
+    expect(errors).toEqual([]);
+  } finally {
+    await guestContext.close();
+  }
+});

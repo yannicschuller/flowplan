@@ -28,6 +28,8 @@ import { notificationOn } from "./notification-kinds";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import type { ChatChannel } from "./chat";
 import type { Identity } from "./types";
+// The call log of conversations and their missed calls (its ring hook).
+import "./calls/history";
 
 export const CHAT_CALL_TEXTS = {
   chatOff: "Der Chat ist in diesem Arbeitsbereich ausgeschaltet.",

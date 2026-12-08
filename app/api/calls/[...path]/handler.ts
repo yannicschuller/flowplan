@@ -52,6 +52,22 @@
 //                                            "screen:<peer>"; null ends it,
 //                                            lib/calls/spotlight.ts)
 //
+// In-call features with server state (calls package, lib/calls/call-features.ts):
+//   POST /api/calls/captions { call, client, on }   live captions on or off (anyone)
+//   POST /api/calls/caption  { call, client, audio, mime }   a chunk of the
+//                                            own microphone (base64) → its text
+//                                            to everyone (local Whisper only)
+//   POST /api/calls/poll     { call, client, question, options, multiple, anonymous }
+//   POST /api/calls/poll-vote { call, client, poll, choices }
+//   POST /api/calls/poll-close { call, client, poll }
+//   POST /api/calls/co-moderator { call, client, user, on }   moderators
+//   POST /api/calls/ask      { call, client, user, what: mic|cam }   moderators
+//   POST /api/calls/page-share { call, client, page, role }   share a page
+//   POST /api/calls/page-share-stop { call, client }
+//   POST /api/calls/share-pages { call, client, q, current }   pages to share
+//   GET  /api/calls/call-log?workspace=&channel=   past calls of conversations
+//   GET  /api/calls/attendance?meeting=      a meeting's attendance (its moderators)
+//
 // A guest link for this call (#974, lib/scheduling/call-guest-link.ts),
 // for its moderators – browser sessions only:
 //   GET  /api/calls/guest-link?call=          { available, url, share, guests }
@@ -186,6 +202,12 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
       const context = parseContext({ kind: url.searchParams.get("kind"), id: url.searchParams.get("id") });
       if (app) checkCallTokenScope(app.token, "state", { context });
       return NextResponse.json(await callState(user, context), noStore);
+    }
+    if (path.length === 1 && (path[0] === "call-log" || path[0] === "attendance")) {
+      if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+      const history = await import("@/lib/calls/history");
+      if (path[0] === "attendance") return NextResponse.json({ calls: await history.meetingAttendance(user, url.searchParams.get("meeting")) }, noStore);
+      return NextResponse.json(await history.callLog(user, { workspaceId: url.searchParams.get("workspace"), ...(url.searchParams.get("channel") ? { channelId: url.searchParams.get("channel") } : {}) }), noStore);
     }
     if (path.length === 1 && path[0] === "guest-link") {
       if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
@@ -411,6 +433,58 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
         const b = callBody.extend({ tile: z.string().max(80).nullable() }).parse(body);
         const { setSpotlight } = await import("@/lib/calls/spotlight");
         return NextResponse.json(await setSpotlight(user, b.call, b.client, b.tile), noStore);
+      }
+      case "captions": {
+        const b = callBody.extend({ on: z.boolean() }).parse(body);
+        const { setCaptions } = await import("@/lib/calls/captions");
+        return NextResponse.json(await setCaptions(user, b.call, b.client, b.on), noStore);
+      }
+      case "caption": {
+        const { call, client, ...rest } = callBody.passthrough().parse(body);
+        const { memberCaption } = await import("@/lib/calls/captions");
+        return NextResponse.json(await memberCaption(user, call, client, rest), noStore);
+      }
+      case "poll": {
+        const { call, client, ...rest } = callBody.passthrough().parse(body);
+        const { startPoll } = await import("@/lib/calls/polls");
+        return NextResponse.json(await startPoll(user, call, client, rest), noStore);
+      }
+      case "poll-vote": {
+        const b = callBody.extend({ poll: z.string(), choices: z.unknown() }).parse(body);
+        const { votePoll } = await import("@/lib/calls/polls");
+        return NextResponse.json(await votePoll(user, b.call, b.client, b.poll, b.choices), noStore);
+      }
+      case "poll-close": {
+        const b = callBody.extend({ poll: z.string() }).parse(body);
+        const { closePoll } = await import("@/lib/calls/polls");
+        return NextResponse.json(await closePoll(user, b.call, b.client, b.poll), noStore);
+      }
+      case "co-moderator": {
+        const b = callBody.extend({ user: z.string(), on: z.boolean() }).parse(body);
+        const { setCoModerator } = await import("@/lib/calls/roles");
+        return NextResponse.json(await setCoModerator(user, b.call, b.client, b.user, b.on), noStore);
+      }
+      case "ask": {
+        const b = callBody.extend({ user: z.string(), what: z.string() }).parse(body);
+        const { askToSwitchOn } = await import("@/lib/calls/roles");
+        return NextResponse.json(await askToSwitchOn(user, b.call, b.client, b.user, b.what), noStore);
+      }
+      case "page-share": {
+        if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+        const { call, client, ...rest } = callBody.passthrough().parse(body);
+        const { startPageShare } = await import("@/lib/calls/page-share");
+        return NextResponse.json(await startPageShare(user, call, client, rest), noStore);
+      }
+      case "share-pages": {
+        if (app) throw new HttpError(403, "Nur im Browser verfügbar.");
+        const b = callBody.extend({ q: z.string().max(100).optional(), current: z.string().max(40).optional() }).parse(body);
+        const { shareCandidates } = await import("@/lib/calls/page-share");
+        return NextResponse.json({ pages: await shareCandidates(user, b.call, b.client, b.q, b.current) }, noStore);
+      }
+      case "page-share-stop": {
+        const b = callBody.parse(body);
+        const { stopPageShare } = await import("@/lib/calls/page-share");
+        return NextResponse.json(await stopPageShare(user, b.call, b.client), noStore);
       }
       case "question-remove": {
         const b = callBody.extend({ question: z.string() }).parse(body);

@@ -368,6 +368,7 @@ import {
   workspaceRoles,
   canJoinGroup,
   writableSpaceIds,
+  callShareOnly,
 } from "./permissions";
 import {
   createPage,
@@ -4065,6 +4066,8 @@ async function runCommand(
       case "comment.create": {
         const p = await requirePage(user, pid());
         await requireUnlocked(user, p);
+        // Shared in a call with "Lesen" only (lib/calls/page-share.ts): no comments.
+        if ((await callShareOnly(user, p)) === "viewer") throw new HttpError(403, "In diesem Anruf darfst du diese Seite nur lesen.");
         if (b.rowId) await requireRow(user, p.id, uuid.parse(b.rowId));
         // Plain text, or formatted like text comments (#450): people and
         // pages mentioned, attachments, link previews (lib/comment-extras.ts).

@@ -25,6 +25,8 @@ import type { MeetingDialogContext } from "./meeting-dialog";
 import "@/app/scheduling.css";
 
 const MeetingDialog = dynamic(() => import("./meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
+// Who was in the meeting's calls, for its moderators (lib/calls/history.ts).
+const MeetingAttendance = dynamic(() => import("../calls/call-history-views").then((m) => ({ default: m.MeetingAttendance })), { ssr: false });
 
 export type MeetingScreenProps = {
   ctx: MeetingDialogContext;
@@ -540,6 +542,7 @@ function MeetingDetailView({
           </SettingsRow>
         </SettingsGroup>
       )}
+      {m.me.moderator && callsShown && <MeetingAttendance meetingId={m.id} />}
       {m.me.moderator && (
         <footer className="mv-footer">
           <button type="button" className="button" onClick={() => setEditing(true)}>

@@ -216,6 +216,13 @@ export type CallSession = {
   dismissAudioOnly: () => void;
   talk: (down: boolean) => Promise<void>;
   allowPointers: (on: boolean) => Promise<void>;
+  // The in-call features (components/calls/call-features.tsx): whether this
+  // is a guest's call screen, a request to the call's API (/api/calls/… or
+  // the guest's), the call's other events, and the microphone sent now.
+  guest: boolean;
+  request: <T>(path: string, body: Record<string, unknown>) => Promise<T>;
+  onEvent: (listener: (data: Record<string, unknown>) => void) => () => void;
+  micTrack: () => MediaStreamTrack | null;
 };
 // The screens shared in this tab's room – several at once (at most
 // CALL_MAX_SCREENS, lib/calls/limits.ts): this tab's own first, then the
@@ -324,6 +331,8 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     pointersAllowed: false,
   };
   let notice: Notice | null = null;
+  // Listeners of the events this module leaves to others (captions, requests).
+  const eventListeners = new Set<(data: Record<string, unknown>) => void>();
   // Peer id → the person (an added device speaks for its person).
   let owners = new Map<string, string>();
   let transport: CallTransport | null = null;
@@ -585,6 +594,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   }
 
   function onEvent(data: Record<string, unknown>) {
+    for (const listener of [...eventListeners])
+      try {
+        listener(data);
+      } catch {}
     switch (data.type) {
       case "state":
         void applyState(data.call as CallView);
@@ -1108,6 +1121,17 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       set({ pointersAllowed: on && !!tracks.screen });
       await publishMedia();
     }),
+    guest: base !== MEMBERS.base,
+    request: <T>(path: string, body: Record<string, unknown>) => {
+      if (ended || !callId) return Promise.reject(new Error("ended"));
+      // Beside the signalling's queue: a caption's transcription takes seconds.
+      return api<T>(`${base}/${path}`, { call: callId, client, ...extra, ...body });
+    },
+    onEvent(listener) {
+      eventListeners.add(listener);
+      return () => void eventListeners.delete(listener);
+    },
+    micTrack: () => (ended ? null : rawMic),
   };
   return session;
 }

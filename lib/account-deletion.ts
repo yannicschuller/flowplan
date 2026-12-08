@@ -130,6 +130,8 @@ const PERSONAL = [
   "call_app_tokens",
   "call_answer_tickets",
   "call_rings",
+  // Rings of the call log (schema 190, lib/calls/history.ts).
+  "call_history_rings",
   // Devices added beside the main one (schema 175): gone with call_members.
   "call_devices",
   // Scheduled meetings (#953): the invitations and answers; meetings the
@@ -363,6 +365,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
     try {
       await inSavepoint(async () => await run(`DELETE FROM ${table} WHERE user_id=?`, userId));
     } catch {}
+  // Their stays in calls (attendance, the call log – schema 190).
+  await run("DELETE FROM call_attendance WHERE person_id=?", userId);
   // Own collections (#86), shared ones too: they are queries of this person.
   await run("DELETE FROM collections WHERE owner_id=?", userId);
   await run("DELETE FROM grants WHERE user_id=?", userId);

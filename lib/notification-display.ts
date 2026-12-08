@@ -87,6 +87,9 @@ export function notificationLine(
       return { category, subtype, title: t(`Gast wartet: ${p.guest || "Gast"}`, `Guest waiting: ${p.guest || "Guest"}`), detail: p.meeting || undefined, plain: false };
     case "call_ring":
       return by(t("ruft dich an", "is calling you"));
+    // A ring nobody answered (lib/calls/history.ts).
+    case "call_missed":
+      return actor ? by(t("Verpasster Anruf", "Missed call")) : { category, subtype, title: t("Verpasster Anruf", "Missed call"), plain: false };
     case "comment":
       return by(t("hat kommentiert", "commented"), { detail: excerpt });
     case "comment_text":
@@ -196,6 +199,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "chat_mention":
     case "chat_message":
       return t("Antworten", "Reply");
+    case "call_missed":
+      return t("Zur Unterhaltung", "Open conversation");
     default:
       return null;
   }

@@ -47,6 +47,7 @@ import { CallNetworkNotice, CallViewActions, CallViewSettings, useCallFullView, 
 import { CallPip } from "./call-pip";
 import { CallGuestLinkTool, CallWaitingGuests, CallWaitingNotice, useCallWaitingRoom } from "./call-guests";
 import { PreJoinPanel } from "./pre-join";
+import { CallFeatures, CallFeatureTools, CaptionSender } from "./call-features";
 import "@/app/calls.css";
 import dynamic from "next/dynamic";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -75,6 +76,7 @@ export function CallScreen({ self }: { self: Self }) {
     <>
       {view && <RemoteAudio view={view} />}
       {view?.status === "joined" && session && <CallPip view={view} session={session} />}
+      {view && session && <CaptionSender view={view} session={session} />}
       <CallWaitingNotice room={room} />
       {active.docked ? (
         <CallPanel session={session} view={view} self={self} pageId={active.context.kind === "page" ? active.context.id : null} room={room} />
@@ -193,6 +195,7 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
             <RecordingNotice view={view} session={session} />
             <BreakoutBar view={view} />
             <Broadcasts view={view} session={session} />
+            <CallFeatures view={view} session={session} />
             <CallView view={view} session={session} self={self} />
             <Hands view={view} session={session} />
             <QuestionList view={view} session={session} />
@@ -218,6 +221,7 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
             {reactions && <ReactionPicker session={session} onDone={() => setReactions(false)} />}
             {tools && <CallGuestLinkTool view={view} />}
             {tools && <CallTools view={view} session={session} admin={!!self.admin} />}
+            {tools && <CallFeatureTools view={view} session={session} />}
             {settings && <Settings view={view} session={session} />}
             {chatOpen && <CallChat view={view} session={session} />}
             <Floating view={view} />

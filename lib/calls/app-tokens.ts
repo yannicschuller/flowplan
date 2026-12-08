@@ -254,6 +254,13 @@ export const CALL_TOKEN_ACTIONS = new Set([
   "question-answer",
   "question-remove",
   "spotlight",
+  // In-call features (calls package, lib/calls/call-features.ts).
+  "captions",
+  "poll",
+  "poll-vote",
+  "poll-close",
+  "co-moderator",
+  "ask",
 ]);
 export function checkCallTokenScope(token: CallTokenRow, action: string, request: { call?: unknown; client?: unknown; context?: CallContext | null }) {
   if (!CALL_TOKEN_ACTIONS.has(action)) throw new HttpError(403, CALL_TOKEN_TEXTS.scope);
