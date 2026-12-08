@@ -1,0 +1,259 @@
+/* A whiteboard page (#994): the board fills the whole area below the app's
+   top bar – in the main frame, in a split view frame and in the window of
+   a page in the middle – without a frame around it and without a page
+   that scrolls. Title, icon, tags and properties float in the title card
+   at the board's top left (components/whiteboard/title-card.tsx). The
+   board keeps its tools clear of the card through --wb-head-h, the room
+   the card takes from the top (0 without a card). */
+
+/* The scroll box of the frame does not scroll: the board takes all of it. */
+:is(.main-scroll, .split-pane-scroll, .center-pane-scroll):has(> .page-layout.board-full) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.main-scroll:has(> .page-layout.board-full)::after {
+  display: none;
+}
+.page-layout.board-full {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.page-layout.board-full > .comments-panel {
+  overflow: auto;
+}
+.page-content.board-full {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+}
+/* Notices that stay with the page (a template draft, a library's book,
+   "Seit deinem letzten Besuch") above the board. */
+.page-content.board-full > :not(.whiteboard, .wb-title-card) {
+  margin: 12px 16px 0;
+}
+.page-content.board-full .whiteboard:not(.wb-fullscreen) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+/* The window of a page in the middle (#859), otherwise the scroll box
+   itself: the board to its edges below the window's heading. */
+.modal.center-page:has(.page-layout.board-full) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.modal.center-page:has(.page-layout.board-full) > .center-pane,
+.center-pane:has(.page-layout.board-full) > .center-pane-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.center-pane .page-content.board-full {
+  padding: 0;
+}
+/* Focus mode on phones hides the tab bar: the controls keep clear of the
+   home indicator. */
+.app-shell.focus-mode .page-content.board-full .whiteboard:not(.wb-fullscreen) {
+  --wb-inset-bottom: var(--safe-bottom, 0px);
+}
+
+/* ---- the card ---- */
+/* The board's sibling, placed over its top left (--wb-board-top: where the
+   board starts in the page). */
+.wb-title-card {
+  position: absolute;
+  top: calc(var(--wb-board-top, 0px) + 12px);
+  left: 12px;
+  /* Over the board and its tool bar (3), below the style bar, the text
+     editor, the cursors and the panels and menus of the board (4–6). */
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 200px;
+  /* Clear of "Moderation" and the board's actions at the top right. */
+  max-width: min(440px, calc(100% - 24px - 180px));
+  max-height: min(70%, 560px);
+  padding: 6px 6px 6px 10px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.wb-title-card.collapsed {
+  max-width: min(360px, calc(100% - 24px - 180px));
+}
+.wb-title-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.wb-title-card-toggle {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--secondary);
+}
+/* The page's head (components/page-chrome.tsx PageHeader) on one line:
+   a small icon, then the title. */
+.wb-title-card .document-header {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.wb-title-card .large-page-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  justify-content: center;
+  align-items: center;
+  border-radius: 7px;
+}
+.wb-title-card .large-page-icon :is(svg, img) {
+  width: 20px;
+  height: 20px;
+}
+.wb-title-card .large-page-icon :is(span, .page-icon-emoji) {
+  font-size: 18px;
+  line-height: 1;
+}
+.wb-title-card .add-cover {
+  display: none;
+}
+.wb-title-card .page-title {
+  /* !important as the title's own size (see .page-title in globals.css),
+     which narrower windows and phones set larger. */
+  font-size: 16px !important;
+  flex: 1 1 0;
+  min-width: 8ch;
+  margin: 0;
+  padding: 4px 0;
+  letter-spacing: -0.01em;
+  font-weight: 650;
+  line-height: 1.35;
+}
+.wb-title-card.collapsed .page-title {
+  /* Collapsed: one line, the rest of a long title cut off. */
+  max-height: calc(1.35em + 8px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wb-title-card .document-header > :is(.locked-notice, .hidden-feature-hint) {
+  flex-basis: 100%;
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+.wb-title-card.collapsed .document-header > :is(.locked-notice, .hidden-feature-hint) {
+  display: none;
+}
+/* Tags and properties, related pages and sub-pages: scroll inside the card. */
+.wb-title-card-more {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  font-size: 13px;
+}
+/* While a tag is picked, its suggestions may reach below the card. */
+.wb-title-card-more:has(.tag-picker) {
+  overflow: visible;
+}
+.wb-title-card-more:not([hidden]) {
+  margin-top: 2px;
+}
+.wb-title-card-more:empty {
+  display: none;
+}
+.wb-title-card-more > * {
+  margin-top: 4px;
+  margin-bottom: 4px;
+}
+.wb-title-card-more :is(.backlinks, .related-pages) {
+  margin-top: 8px;
+  padding-top: 0;
+}
+.wb-title-card .page-properties {
+  margin: 0;
+}
+/* "Verwandte Seiten und Unterseiten": what is below a page, folded away. */
+.wb-title-card-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+.wb-title-card-more .subpages {
+  margin: 2px 0 0;
+}
+.wb-title-card .subpages > .text-button {
+  justify-content: flex-start;
+  width: auto;
+  padding: 6px 4px;
+}
+.wb-title-card .subpages > .text-button > svg {
+  margin-left: 0;
+}
+
+/* ---- the board's tools beside it ---- */
+/* The tool bar on the left: centred in the room below the card. */
+.whiteboard:not(.wb-layout-dock) .wb-toolbar {
+  top: calc(50% + var(--wb-head-h, 0px) / 2);
+  max-height: calc(100% - 136px - var(--wb-head-h, 0px));
+}
+.whiteboard:not(.wb-layout-dock) .wb-shape-menu {
+  top: calc(50% + var(--wb-head-h, 0px) / 2);
+}
+/* The compact layout (phones, narrow frames): undo and redo below the card,
+   the card beside the actions at the top right. */
+.page-content.board-full:has(> .whiteboard.wb-layout-dock) > .wb-title-card {
+  top: calc(var(--wb-board-top, 0px) + 8px);
+  left: 8px;
+  min-width: 0;
+  max-width: calc(100% - 16px - 112px);
+  max-height: min(60%, 420px);
+}
+.whiteboard.wb-layout-dock .wb-corner-start {
+  top: calc(8px + var(--wb-inset-top) + var(--wb-head-h, 0px));
+}
+/* …and the selection's one-row style bar below them (globals.css places it
+   below the top row: !important as there). */
+.whiteboard.wb-layout-dock .wb-style-bar {
+  top: calc(56px + var(--wb-inset-top) + var(--wb-head-h, 0px)) !important;
+}
+/* Full screen covers the card; presenting shows the board alone. */
+.whiteboard.wb-fullscreen,
+.whiteboard:has(.wb-present) {
+  --wb-head-h: 0px;
+}
+.page-content.board-full:has(> .whiteboard .wb-present) > .wb-title-card {
+  display: none;
+}
+@media print {
+  .page-layout.board-full,
+  .page-content.board-full {
+    display: block;
+  }
+  .page-content.board-full .whiteboard:not(.wb-fullscreen) {
+    height: 90vh;
+  }
+}

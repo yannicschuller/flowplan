@@ -93,6 +93,13 @@
       "issues": [
         986
       ]
+    },
+    {
+      "de": "Timeline: Die Griffe zum Ziehen und Verlängern eines Balkens liegen nicht mehr über der Spalte mit den Titeln, wenn die Timeline seitlich gescrollt ist.",
+      "en": "Timeline: the handles to drag and resize a bar no longer show on top of the title column when the timeline is scrolled sideways.",
+      "issues": [
+        995
+      ]
     }
   ],
   "improvements": [
@@ -276,6 +283,13 @@
     {
       "de": "Neue Sammlung: Name und Emoji in einer Zeile, darunter „Was soll drin sein?“ mit Schnellfiltern für Tag, Bereich, Typ, Zuletzt geändert und Erstellt von als Chips. Der volle Filter (UND/ODER, NICHT, Gruppen) und die Abfrage als Text stehen unter „Erweitert“; die Fußzeile zählt die Treffer.",
       "en": "New collection: name and emoji in one row, then “What should it contain?” with quick filters for tag, space, type, last changed and created by as chips. The full filter (AND/OR, NOT, groups) and the query as text sit under “Advanced”; the footer counts the matches."
+    },
+    {
+      "de": "Whiteboard-Seiten: Das Board füllt die ganze Fläche unter der oberen Leiste – ohne Rahmen und ohne Scrollen. Titel, Symbol, Tags und Eigenschaften stehen in einer kleinen Karte oben links auf dem Board, die du auf den Titel einklappen kannst; auf dem Handy ist sie anfangs eingeklappt.",
+      "en": "Whiteboard pages: the board fills the whole area below the top bar – no frame, no scrolling. Title, icon, tags and properties sit in a small card at the board's top left that you can collapse to the title; on phones it starts collapsed.",
+      "issues": [
+        994
+      ]
     }
   ]
 }

@@ -89,11 +89,18 @@ async function expectClear(wb: Locator, label: string, element: Locator) {
 // A connector near the board's top and a text near its right edge, selected
 // and (the text) edited, at the given zoom.
 async function checkBoard(page: Page, boardId: string, url: string, zoom: number, label: string, wide: () => Promise<number>) {
-  // The connector 24 px below the board's top edge.
+  // The connector 24 px below the board's top edge – right of the page's
+  // title card at the top left (#994).
   let wb = await openAt(page, boardId, url, { x: -40 / zoom, y: -24 / zoom, zoom });
+  let left = 40;
+  const card = await page.locator(".wb-title-card").boundingBox();
+  if (card) {
+    left = Math.ceil(card.x + card.width - (await wb.boundingBox())!.x) + 16;
+    wb = await openAt(page, boardId, url, { x: -left / zoom, y: -24 / zoom, zoom });
+  }
   const width = await wide();
   const canvas = (await wb.locator(".wb-canvas").boundingBox())!;
-  await page.mouse.click(canvas.x + 40 + ((CONNECTOR.x2 - CONNECTOR.x1) / 2) * zoom, canvas.y + 24);
+  await page.mouse.click(canvas.x + left + ((CONNECTOR.x2 - CONNECTOR.x1) / 2) * zoom, canvas.y + 24);
   const selection = wb.locator(".wb-selection");
   await expect(selection).toBeVisible();
   const bar = await expectClear(wb, `${label} connector`, selection);

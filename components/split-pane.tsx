@@ -28,6 +28,8 @@ import { useOpenMode } from "@/lib/page-mode-client";
 import { featureModules } from "@/lib/feature-modules-client";
 import { PAGE_KIND_MODULE } from "@/lib/feature-modules";
 import { OfflinePending, PageCover, PageDiscovery, PageHeader, PageMetaBar, SubPages, pageContentClass, type Backlink } from "./page-chrome";
+import { WhiteboardTitleCard } from "./whiteboard/title-card";
+import { boardFillsPage } from "@/lib/whiteboard-title-card";
 import { PageIconPicker } from "./page-icon-picker";
 import { appCache, pageKey, type CachePolicy } from "@/lib/swr-cache";
 import { useUnlockWatch } from "./use-unlock-watch";
@@ -324,6 +326,58 @@ export function SplitPane({
     if (rowId) location.hash = pageLocationHash({ pageId: id, rowId });
     else onOpenPage(id);
   };
+  // A whiteboard fills the frame, its head in a card over the board (#994).
+  const boardFull = !!data && boardFillsPage(data.page, data);
+  // The page's head, tags and properties, and the panels and sub-pages
+  // below it: around the page's view, on a whiteboard in its title card.
+  // The same actions as in the main frame: with "Cover hinzufügen" the
+  // head has the same height there (#652).
+  const pageHead = data && (
+    <PageHeader
+      key={data.page.id}
+      page={data.page}
+      readOnly={!editable}
+      kindOff={kindOff}
+      onIcon={editable ? () => setIconPicker(true) : undefined}
+      onAddCover={editable && !data.encrypted ? () => setCoverPicker(true) : undefined}
+      onTitle={(title) => void act({ action: "page.update", pageId: data.page.id, patch: { title } })}
+    />
+  );
+  const pageMeta = data && !data.locked && (
+    <PageMetaBar
+      page={data.page}
+      taxonomy={taxonomy}
+      meta={data.properties}
+      collapsedChoice={data.propertiesCollapsed}
+      members={members}
+      editable={editable}
+      act={act}
+      spaces={spaces}
+      userId={userId}
+    />
+  );
+  const pageFoot = data && (
+    <>
+      <PageDiscovery
+        page={data.page}
+        closed={!!data.locked || !!data.encrypted}
+        editable={editable}
+        backlinks={data.backlinks}
+        onOpenRelated={openHere}
+        onOpenMention={openHere}
+        onOpenBacklink={(p) => openHere(p.id, p.rowId)}
+        onLinked={() => void reload().then(() => changed.current(), () => {})}
+        onError={onError}
+      />
+      <SubPages
+        page={data.page}
+        pages={pages}
+        recordParents={recordParents}
+        onOpen={(id) => onOpenPage(id)}
+        onAdd={editable ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
+      />
+    </>
+  );
   let body: React.ReactNode;
   if (failed) body = <div className="loading-content">{t("Seite nicht verfügbar.", "Page not available.")}</div>;
   else if (!data) body = <PageSkeleton kind={page?.kind === "database" ? "database" : "document"} />;
@@ -429,57 +483,20 @@ export function SplitPane({
       {tabBar}
       <div className={center ? "center-pane-scroll" : "split-pane-scroll"} {...(center ? {} : { id: panelId, role: "tabpanel" })}>
         {/* The same layout and classes as the main frame's page (#652). */}
-        <div className="page-layout">
+        <div className={`page-layout${boardFull ? " board-full" : ""}`}>
           {!data ? (
             <article className="page-content">
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
             </article>
           ) : (
-            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom })}>
-              <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />
-              {/* The same actions as in the main frame: with "Cover
-                  hinzufügen" the head has the same height there (#652). */}
-              <PageHeader
-                key={data.page.id}
-                page={data.page}
-                readOnly={!editable}
-                kindOff={kindOff}
-                onIcon={editable ? () => setIconPicker(true) : undefined}
-                onAddCover={editable && !data.encrypted ? () => setCoverPicker(true) : undefined}
-                onTitle={(title) => void act({ action: "page.update", pageId: data.page.id, patch: { title } })}
-              />
-              {!data.locked && (
-                <PageMetaBar
-                  page={data.page}
-                  taxonomy={taxonomy}
-                  meta={data.properties}
-                  collapsedChoice={data.propertiesCollapsed}
-                  members={members}
-                  editable={editable}
-                  act={act}
-                  spaces={spaces}
-                  userId={userId}
-                />
-              )}
+            <article className={pageContentClass(data.page, { fullWidth: showsFullWidth(data.page.full_width, allPagesWide), blockRoom: !!blockRoom, extra: boardFull ? "board-full" : "" })}>
+              {!boardFull && <PageCover page={data.page} images={data.images} onChange={editable ? () => setCoverPicker(true) : undefined} />}
+              {!boardFull && pageHead}
+              {!boardFull && pageMeta}
               <ViewBoundary key={pageId}>{body}</ViewBoundary>
-              <PageDiscovery
-                page={data.page}
-                closed={!!data.locked || !!data.encrypted}
-                editable={editable}
-                backlinks={data.backlinks}
-                onOpenRelated={openHere}
-                onOpenMention={openHere}
-                onOpenBacklink={(p) => openHere(p.id, p.rowId)}
-                onLinked={() => void reload().then(() => changed.current(), () => {})}
-                onError={onError}
-              />
-              <SubPages
-                page={data.page}
-                pages={pages}
-                recordParents={recordParents}
-                onOpen={(id) => onOpenPage(id)}
-                onAdd={editable ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
-              />
+              {!boardFull && pageFoot}
+              {/* A whiteboard's head floats over the board (#994). */}
+              {boardFull && <WhiteboardTitleCard head={pageHead} more={pageMeta} links={pageFoot} />}
             </article>
           )}
         </div>

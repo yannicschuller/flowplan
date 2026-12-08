@@ -90,7 +90,7 @@ async function typeInCell(page: Page, table: Locator, cell: string, text: string
 const background = (el: Locator) => el.evaluate((node) => getComputedStyle(node).backgroundColor);
 // A paste as Ctrl+V sends it.
 async function paste(wb: Locator, text: string) {
-  await wb.locator(".wb-canvas").click({ position: { x: 30, y: 30 } });
+  await wb.locator(".wb-canvas").click({ position: { x: 600, y: 120 } });
   await wb.evaluate((el, value) => {
     const data = new DataTransfer();
     data.setData("text/plain", value);
@@ -129,7 +129,7 @@ test("table colours: rows, columns, header column, undo, export", async ({ page 
   await expect(table.locator("[data-cell='2:0']")).toHaveClass(/head/);
   await expect(table.locator("[data-cell='2:1']")).not.toHaveClass(/head/);
   // Undo takes back the last step only.
-  await wb.locator(".wb-canvas").click({ position: { x: 30, y: 30 } });
+  await wb.locator(".wb-canvas").click({ position: { x: 600, y: 120 } });
   await page.keyboard.press("ControlOrMeta+z");
   await expect(table.locator("[data-cell='2:0']")).not.toHaveClass(/head/);
   await page.keyboard.press("ControlOrMeta+z");
@@ -224,7 +224,7 @@ test("links and previews in table cells, link cards for any web page", async ({ 
   await expect(dialog).toHaveCount(0);
   await expect(wb.locator(".wb-linkcard-title[href='https://example.org/dialog']")).toBeVisible();
   // Undo removes the last card at once.
-  await wb.locator(".wb-canvas").click({ position: { x: 30, y: 30 } });
+  await wb.locator(".wb-canvas").click({ position: { x: 600, y: 120 } });
   await page.keyboard.press("ControlOrMeta+z");
   await expect(wb.locator(".wb-linkcard-title[href='https://example.org/dialog']")).toHaveCount(0);
   // (The player's frame loaded only after the click on play.)
