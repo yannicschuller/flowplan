@@ -272,6 +272,10 @@
       "issues": [
         993
       ]
+    },
+    {
+      "de": "Neue Sammlung: Name und Emoji in einer Zeile, darunter „Was soll drin sein?“ mit Schnellfiltern für Tag, Bereich, Typ, Zuletzt geändert und Erstellt von als Chips. Der volle Filter (UND/ODER, NICHT, Gruppen) und die Abfrage als Text stehen unter „Erweitert“; die Fußzeile zählt die Treffer.",
+      "en": "New collection: name and emoji in one row, then “What should it contain?” with quick filters for tag, space, type, last changed and created by as chips. The full filter (AND/OR, NOT, groups) and the query as text sit under “Advanced”; the footer counts the matches."
     }
   ]
 }
