@@ -165,12 +165,13 @@ export default function SharedEditor({
             ? Media.extend({
                 renderHTML: ({ node }) => {
                   const { src, kind } = node.attrs;
+                  // A clip (lib/clips.ts) plays as a video here.
                   if (
-                    ["audio", "video"].includes(kind) &&
+                    ["audio", "video", "clip"].includes(kind) &&
                     /^\/api\/share\/[\w-]+\/files\/[\w-]+$/.test(src)
                   )
                     return [
-                      kind,
+                      kind === "clip" ? "video" : kind,
                       {
                         src,
                         controls: true,

@@ -5796,6 +5796,7 @@ export default function WorkspaceApp({
             <ChatNav
               workspaceId={boot.workspace.id}
               userId={boot.user.id}
+              userName={boot.user.name}
               spaces={boot.spaces}
               current={screen === "chat" ? (chatPlace?.channelId ?? "") : null}
               folded={groupFolded("chat")}

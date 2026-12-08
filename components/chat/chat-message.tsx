@@ -11,6 +11,7 @@ import { useLocale, useT } from "../i18n";
 import { Avatar } from "../ui";
 import { Reactions, quickReactions } from "../reactions";
 import { fileSizeText, attachmentKind } from "../comment-body";
+import { ClipPlayer } from "../clip-player";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { pageLocationHash } from "@/lib/page-location";
 import { ChatText, type ChatRefs } from "./chat-text";
@@ -139,7 +140,12 @@ export function ChatMessageItem({
         {m.attachments.length > 0 && (
           <ul className="chat-files">
             {m.attachments.map((f) =>
-              attachmentKind(f) === "image" ? (
+              f.clip ? (
+                // A video clip (lib/clips.ts): the player with speeds and transcript.
+                <li key={f.id} className="chat-file-clip">
+                  <ClipPlayer src={f.url} name={f.name} />
+                </li>
+              ) : attachmentKind(f) === "image" ? (
                 <li key={f.id}>
                   <a href={f.url} target="_blank" rel="noopener noreferrer" className="chat-file-image">
                     {/* eslint-disable-next-line @next/next/no-img-element */}

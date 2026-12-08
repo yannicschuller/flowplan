@@ -64,7 +64,7 @@ import { moduleOffWhere, requireModuleIn } from "./workspace-modules";
 import { notificationOn } from "./notification-kinds";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationExcerpt, notificationFields } from "./notification-fields";
 import { chatsChanged } from "./workspace-live";
-import { channelRules, effectiveRetention, mayAlsoChannel, mayMentionChannel, mayPostTop, mayReply, mayStartCall, retentionAllowed, slowWait, SNOOZE_MAX_MS, CALL_RULES, MENTION_RULES, POST_RULES, SLOW_MODE_MAX, SLOW_MODE_MIN, type ChannelRules, type Standing } from "./chat-rules";
+import { announcesCall, channelRules, effectiveRetention, mayAlsoChannel, mayMentionChannel, mayPostTop, mayReply, mayStartCall, retentionAllowed, slowWait, SNOOZE_MAX_MS, CALL_RULES, MENTION_RULES, POST_RULES, SLOW_MODE_MAX, SLOW_MODE_MIN, type ChannelRules, type Standing } from "./chat-rules";
 import type { Identity, Page, Role, Space } from "./types";
 
 // ---- Limits ----
@@ -137,6 +137,8 @@ export const CHAT_TEXTS = {
   encryptedDetails: "In verschlüsselten Bereichen haben Kanäle kein Thema, keine Beschreibung und kein Symbol.",
   exportEncrypted: "Unterhaltungen verschlüsselter Bereiche lassen sich nicht exportieren: Der Server kann sie nicht lesen.",
   snooze: "Wähle ein Ende zwischen jetzt und acht Tagen.",
+  // Voice rooms (schema 187).
+  voiceAnnounce: "In einem Sprachraum wird ein Anruf nicht angekündigt.",
 } as const;
 // "Langsamer Modus" (English in lib/i18n-errors.ts patterns).
 export const slowModeText = (seconds: number) => `Langsamer Modus: Du kannst in ${seconds} Sekunden wieder schreiben.`;
@@ -173,6 +175,8 @@ export type ChatChannel = {
   threads_only?: number | null;
   slow_mode?: number | null;
   retention_days?: number | null;
+  // Schema 187: a voice room (lib/chat-rules.ts mayEnterVoiceRoom).
+  voice?: number | null;
 };
 export type ChatMessageRow = {
   id: string;
@@ -384,6 +388,8 @@ export async function createChannel(user: Identity, input: unknown) {
       topic: topic.optional(),
       private: z.boolean().optional(),
       members: userIds(CHAT_LIMITS.members).optional(),
+      // A voice room (schema 187, lib/chat-rules.ts).
+      voice: z.boolean().optional(),
     })
     .parse(input);
   const space = await spaceRow(b.spaceId);
@@ -401,7 +407,7 @@ export async function createChannel(user: Identity, input: unknown) {
   if (b.id && (await channelRow(b.id))) fail(409, "Diese Kennung ist bereits vergeben.");
   const channelId = b.id ?? id();
   await run(
-    "INSERT INTO chat_channels(id,workspace_id,space_id,kind,name,name_cipher,topic,private,created_by,created_at) VALUES(?,?,?,'channel',?,?,?,?,?,?)",
+    "INSERT INTO chat_channels(id,workspace_id,space_id,kind,name,name_cipher,topic,private,created_by,created_at,voice) VALUES(?,?,?,'channel',?,?,?,?,?,?,?)",
     channelId,
     space!.workspace_id,
     space!.id,
@@ -411,6 +417,7 @@ export async function createChannel(user: Identity, input: unknown) {
     b.private ? 1 : 0,
     user.id,
     Date.now(),
+    b.voice ? 1 : 0,
   );
   const channel = (await channelRow(channelId))!;
   if (b.private) await addMembers(user, channel, [user.id, ...(b.members || [])]);
@@ -440,6 +447,7 @@ const updateInput = z.object({
   threadsOnly: z.boolean().optional(),
   slowMode: z.number().int().min(SLOW_MODE_MIN).max(SLOW_MODE_MAX).nullable().optional(),
   retentionDays: z.number().int().min(1).max(CHAT_LIMITS.retentionMax).nullable().optional(),
+  voice: z.boolean().optional(),
 });
 export async function updateChannel(user: Identity, input: unknown) {
   const b = updateInput.parse(input);
@@ -452,7 +460,7 @@ export async function updateChannel(user: Identity, input: unknown) {
   if (channel.general && b.private !== undefined) fail(409, CHAT_TEXTS.generalPublic);
   if (access.encrypted ? b.name !== undefined || !!b.topic : b.nameCipher !== undefined) fail(400, access.encrypted ? CHAT_TEXTS.cipherNeeded : CHAT_TEXTS.plainNeeded);
   if (access.encrypted && (!!b.icon || !!b.description)) fail(400, CHAT_TEXTS.encryptedDetails);
-  const rules = b.private !== undefined || b.postRule !== undefined || b.mentionRule !== undefined || b.callRule !== undefined || b.threadsOnly !== undefined || b.slowMode !== undefined || b.retentionDays !== undefined;
+  const rules = b.private !== undefined || b.postRule !== undefined || b.mentionRule !== undefined || b.callRule !== undefined || b.threadsOnly !== undefined || b.slowMode !== undefined || b.retentionDays !== undefined || b.voice !== undefined;
   if (rules && !access.channelAdmin) fail(403, CHAT_TEXTS.channelAdmins);
   if (b.retentionDays !== undefined) {
     const workspaceDays = (await one<{ chat_retention_days: number | null }>("SELECT chat_retention_days FROM workspaces WHERE id=?", channel.workspace_id))?.chat_retention_days ?? null;
@@ -480,6 +488,7 @@ export async function updateChannel(user: Identity, input: unknown) {
   if (b.threadsOnly !== undefined) await run("UPDATE chat_channels SET threads_only=? WHERE id=?", b.threadsOnly ? 1 : 0, channel.id);
   if (b.slowMode !== undefined) await run("UPDATE chat_channels SET slow_mode=? WHERE id=?", b.slowMode, channel.id);
   if (b.retentionDays !== undefined) await run("UPDATE chat_channels SET retention_days=? WHERE id=?", b.retentionDays, channel.id);
+  if (b.voice !== undefined) await run("UPDATE chat_channels SET voice=? WHERE id=?", b.voice ? 1 : 0, channel.id);
   if (b.private !== undefined && b.private !== !!channel.private) await setPrivate(user, channel, b.private);
   chatsChanged([channel.id]);
   return { ok: true };
@@ -761,6 +770,8 @@ export async function sendMessage(user: Identity, input: unknown, options: { sch
     if (!parent || parent.deleted_at) fail(404, CHAT_TEXTS.messageNotFound);
     if (parent!.thread_id) fail(400, CHAT_TEXTS.threadDepth);
   }
+  // A voice room's call is never announced (lib/chat-rules.ts announcesCall).
+  if (b.call && !announcesCall(channelRules(channel))) fail(409, CHAT_TEXTS.voiceAnnounce);
   const callId = b.call ? await (await import("./chat-calls")).callToAnnounce(user, channel) : null;
   const stored = storedContent(access, b, (b.attachments?.length || 0) + (callId ? 1 : 0));
   await requireRules(user, channel, access, b, stored.mentions.channel, options);
@@ -1051,7 +1062,8 @@ export type ChatMessageView = {
   editedAt: number | null;
   deleted: boolean;
   reactions: { emoji: string; count: number; mine: boolean }[];
-  attachments: { id: string; name: string; mime: string; size: number; url: string }[];
+  // clip: a video clip (lib/clips.ts) – the player with its transcript.
+  attachments: { id: string; name: string; mime: string; size: number; url: string; clip?: true }[];
   links: { pageId: string; rowId: string | null }[];
   mayEdit: boolean;
   mayDelete: boolean;
@@ -1085,6 +1097,7 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
         JSON.stringify(ids),
       )
     : [];
+  const clips = await (await import("./clips")).clipIds(files.filter((f) => (f.mime || "").startsWith("video/")).map((f) => f.id));
   const links = ids.length
     ? await all<{ message_id: string; page_id: string; row_id: string | null }>(`SELECT message_id,page_id,row_id FROM chat_links WHERE message_id IN ${sql.jsonValues()} ORDER BY created_at`, JSON.stringify(ids))
     : [];
@@ -1123,7 +1136,7 @@ async function messageViews(user: Identity, channel: ChatChannel, access: ChatAc
       reactions: reactions.get(m.id) || [],
       attachments: files
         .filter((f) => f.message_id === m.id && !f.deleted_at)
-        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}` })),
+        .map((f) => ({ id: f.id, name: f.name || "Datei", mime: f.mime || "application/octet-stream", size: Number(f.size || 0), url: `/api/files/${f.id}`, ...(clips.has(f.id) ? { clip: true as const } : {}) })),
       links: shownLinks,
       mayEdit: mine && !m.deleted_at && access.post,
       mayDelete: !m.deleted_at && ((mine && user.apiScope !== "read") || access.admin),
@@ -1205,6 +1218,10 @@ export type ChannelSummary = {
   mayCall: boolean;
   // A channel admin: changes the rules (rules, private, retention, admins).
   mayAdmin: boolean;
+  // Schema 187: a voice room (rules.voice) and who is in its call now
+  // (the call's people, lib/chat-calls.ts voiceRoomPeople; empty when
+  // nobody is). Only for voice rooms.
+  voicePeople?: { id: string; name: string }[];
 };
 // The channel's linked page as this reader may see it (lib/chat-settings.ts).
 async function linkedPageFor(user: Identity, channel: ChatChannel): Promise<ChannelSummary["linkedPage"]> {
@@ -1256,6 +1273,7 @@ async function summary(user: Identity, channel: ChatChannel, access: ChatAccess)
     mayMentionChannel: access.channelMention,
     mayCall: access.call && !channel.archived_at,
     mayAdmin: access.channelAdmin && channel.kind === "channel",
+    ...(channel.kind === "channel" && channel.voice ? { voicePeople: await (await import("./chat-calls")).voiceRoomPeople(channel.id) } : {}),
   };
 }
 
@@ -1346,8 +1364,10 @@ export async function searchChat(user: Identity, workspaceId: string, query: str
   }
   if (!conversations.length) return { results: [] };
   const rows = await all<ChatMessageRow>(
-    `SELECT m.* FROM chat_messages m WHERE m.channel_id IN ${sql.jsonValues()} AND m.deleted_at IS NULL AND m.text IS NOT NULL AND ${words.map(() => `${sql.instr("lower(m.text)", "lower(?)")}>0`).join(" AND ")} ORDER BY m.created_at DESC,m.id LIMIT ?`,
+    // The text, or the transcript of a video clip it carries (lib/clips.ts).
+    `SELECT m.* FROM chat_messages m WHERE m.channel_id IN ${sql.jsonValues()} AND m.deleted_at IS NULL AND m.text IS NOT NULL AND ((${words.map(() => `${sql.instr("lower(m.text)", "lower(?)")}>0`).join(" AND ")}) OR EXISTS(SELECT 1 FROM chat_attachments a JOIN video_clips v ON v.file_id=a.file_id JOIN file_texts t ON t.file_id=a.file_id WHERE a.message_id=m.id AND ${words.map(() => `${sql.instr("lower(t.text)", "lower(?)")}>0`).join(" AND ")})) ORDER BY m.created_at DESC,m.id LIMIT ?`,
     JSON.stringify(conversations.map((c) => c.id)),
+    ...words,
     ...words,
     Math.min(Math.max(1, limit), 100),
   );

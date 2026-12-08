@@ -31,6 +31,9 @@ export type ChannelRules = {
   slowMode: number | null;
   // Days the channel keeps its messages; null: as the workspace.
   retentionDays: number | null;
+  // A "Sprachraum" (schema 187): the channel's call is always open (see
+  // voiceRoom below).
+  voice: boolean;
 };
 
 // The stored columns as rules (NULL: the open default).
@@ -41,6 +44,7 @@ export function channelRules(row: {
   threads_only?: number | null;
   slow_mode?: number | null;
   retention_days?: number | null;
+  voice?: number | null;
 }): ChannelRules {
   const pick = <T extends string>(value: string | null | undefined, list: readonly T[], fallback: T) => (list.includes(value as T) ? (value as T) : fallback);
   return {
@@ -50,6 +54,7 @@ export function channelRules(row: {
     threadsOnly: !!Number(row.threads_only ?? 0),
     slowMode: row.slow_mode ? Number(row.slow_mode) : null,
     retentionDays: row.retention_days ? Number(row.retention_days) : null,
+    voice: !!Number(row.voice ?? 0),
   };
 }
 
@@ -80,6 +85,24 @@ export function mayMentionChannel(rules: ChannelRules, s: Standing) {
 // rights, lib/chat-calls.ts). "none": nobody, channel admins included.
 export function mayStartCall(rules: ChannelRules, s: Standing) {
   return s.base && rules.call !== "none" && byRule(rules.call, s);
+}
+
+// A voice room ("Sprachraum", schema 187) – like a Discord voice channel:
+// its call is always open. One click joins (starting the call when nobody
+// is in it, which follows the call rule like any channel call – joining a
+// running one follows the reading and writing rights, lib/chat-calls.ts);
+// there is no announcement message and nobody is rung; the people in it
+// are listed under the channel in the sidebar; the text chat stays. When
+// the last person leaves, the call ends and the room stays joinable.
+// Only channels (not direct conversations), never archived ones.
+export function mayEnterVoiceRoom(rules: ChannelRules, s: Standing, running: boolean) {
+  if (!rules.voice) return false;
+  return running ? true : mayStartCall(rules, s);
+}
+// Whether starting the channel's call posts an announcement (and may ring
+// the people it mentions): never in a voice room.
+export function announcesCall(rules: Pick<ChannelRules, "voice">) {
+  return !rules.voice;
 }
 // Seconds the person still has to wait before their next message (0: now).
 // Channel admins are never slowed down; the last message is any of theirs

@@ -1224,6 +1224,17 @@ export const Media = Node.create({
     };
   },
   parseHTML: () => [
+    // A video clip (lib/clips.ts): a video marked as one; the editor shows
+    // it with speeds and its transcript (components/clip-player.tsx).
+    {
+      tag: "video[data-clip]",
+      priority: 60,
+      getAttrs: (el) => ({
+        src: (el as HTMLElement).getAttribute("src"),
+        kind: "clip",
+        title: (el as HTMLElement).getAttribute("data-title") || "",
+      }),
+    },
     {
       tag: "video",
       getAttrs: (el) => ({
@@ -1333,6 +1344,19 @@ export const Media = Node.create({
           controls: "true",
           preload: "metadata",
           class: "media-block",
+          ...widthStyle(node.attrs.width),
+        },
+      ];
+    if (kind === "clip" && /^\/api\/files\/[a-f0-9-]+$/.test(src))
+      return [
+        "video",
+        {
+          src,
+          controls: "true",
+          preload: "metadata",
+          class: "media-block clip-block",
+          "data-clip": "true",
+          "data-title": title || "",
           ...widthStyle(node.attrs.width),
         },
       ];

@@ -3054,7 +3054,7 @@ CommandHomeSaveResult = TypedDict("CommandHomeSaveResult", {
     "updatedAt": Required[Optional[float]],
 }, total=False)
 
-# Create a chat channel in a space. Who may edit the space creates channels (every space also has its channel “General”, made when chat is listed). `private`: only its members see it (`members`: people who may read the space; the creator is one). Names are unique per space (409). In an end-to-end encrypted space send `nameCipher` (encrypted with the space key, bound to `id`, a client-chosen id) instead of `name`, and no topic.
+# Create a chat channel in a space. Who may edit the space creates channels (every space also has its channel “General”, made when chat is listed). `private`: only its members see it (`members`: people who may read the space; the creator is one). Names are unique per space (409). In an end-to-end encrypted space send `nameCipher` (encrypted with the space key, bound to `id`, a client-chosen id) instead of `name`, and no topic. `voice`: a voice room – its call is always open, joined with one click, never announced or rung (see `chat.channel.update`).
 CommandChatChannelCreate = TypedDict("CommandChatChannelCreate", {
     "action": Required[Literal["chat.channel.create"]],
     "id": str,
@@ -3064,13 +3064,14 @@ CommandChatChannelCreate = TypedDict("CommandChatChannelCreate", {
     "topic": str,
     "private": bool,
     "members": list[str],
+    "voice": bool,
 }, total=False)
 
 CommandChatChannelCreateResult = TypedDict("CommandChatChannelCreateResult", {
     "id": Required[str],
 }, total=False)
 
-# Change a chat channel's settings. Who may edit the space or is a channel admin changes `name` (not of “General”; `nameCipher` in end-to-end encrypted spaces), `topic`, `description` (up to 1000 characters), `icon` (one emoji; null removes it), `linkedPageId` (a page or database of the workspace you may read, shown in the channel's header only to people who may read it; null removes it) and `archived` (not “General”). Channel admins – who manages the space, who created the channel and people promoted with `chat.channel.admins` – also change `private` (public → private: who has opened the channel and not left it becomes a member; “General” stays public), the rules `postRule` (`all`, `editors`: editors of the space and channel admins, `admins`: an announcement channel), `mentionRule` (`all`, `admins`: who may use `<!channel>`), `callRule` (`all`, `editors`, `none`: who starts calls – joining a running one stays open), `threadsOnly` (replies only in threads, never also to the channel; then everyone who may write there replies, while `postRule` limits new messages), `slowMode` (5 to 21600 seconds between two messages of one person, channel admins exempt; null: off) and `retentionDays` (shorter than or as long as the workspace's retention; null: as the workspace). Topic, description and icon are not possible in end-to-end encrypted spaces.
+# Change a chat channel's settings. Who may edit the space or is a channel admin changes `name` (not of “General”; `nameCipher` in end-to-end encrypted spaces), `topic`, `description` (up to 1000 characters), `icon` (one emoji; null removes it), `linkedPageId` (a page or database of the workspace you may read, shown in the channel's header only to people who may read it; null removes it) and `archived` (not “General”). Channel admins – who manages the space, who created the channel and people promoted with `chat.channel.admins` – also change `private` (public → private: who has opened the channel and not left it becomes a member; “General” stays public), the rules `postRule` (`all`, `editors`: editors of the space and channel admins, `admins`: an announcement channel), `mentionRule` (`all`, `admins`: who may use `<!channel>`), `callRule` (`all`, `editors`, `none`: who starts calls – joining a running one stays open), `threadsOnly` (replies only in threads, never also to the channel; then everyone who may write there replies, while `postRule` limits new messages), `slowMode` (5 to 21600 seconds between two messages of one person, channel admins exempt; null: off) `retentionDays` (shorter than or as long as the workspace's retention; null: as the workspace) and `voice` (a voice room: the channel's call is always open – no announcement message, `chat.send` with `call` answers 409 – and the channel's `voicePeople` lists who is in it). Topic, description and icon are not possible in end-to-end encrypted spaces.
 CommandChatChannelUpdate = TypedDict("CommandChatChannelUpdate", {
     "action": Required[Literal["chat.channel.update"]],
     "channelId": Required[str],
@@ -3088,6 +3089,7 @@ CommandChatChannelUpdate = TypedDict("CommandChatChannelUpdate", {
     "threadsOnly": bool,
     "slowMode": Optional[int],
     "retentionDays": Optional[int],
+    "voice": bool,
 }, total=False)
 
 CommandChatChannelUpdateResult = TypedDict("CommandChatChannelUpdateResult", {

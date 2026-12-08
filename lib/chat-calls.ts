@@ -53,6 +53,27 @@ const readers = async (user: Identity, ids: string[], workspaceId: string) => aw
 registerCallReaders("channel", readers);
 registerCallReaders("direct", readers);
 
+// Who is in a voice room's call now (schema 187, lib/chat-rules.ts): the
+// sidebar lists them under the channel – accounts and guests, ordered by
+// when they joined. Empty when nobody is (the call then has ended; the
+// room stays joinable). At most 50.
+export const VOICE_PEOPLE_MAX = 50;
+export async function voiceRoomPeople(channelId: string): Promise<{ id: string; name: string }[]> {
+  const call = await one<{ id: string }>("SELECT id FROM calls WHERE context_kind='channel' AND context_id=?", channelId);
+  if (!call) return [];
+  const members = await all<{ id: string; name: string; joined_at: number }>(
+    "SELECT u.id,u.name,m.joined_at FROM call_members m JOIN users u ON u.id=m.user_id WHERE m.call_id=? ORDER BY m.joined_at,u.id LIMIT ?",
+    call.id,
+    VOICE_PEOPLE_MAX,
+  );
+  const { extraParticipants } = await import("./calls/extras");
+  const guests = (await extraParticipants(call.id).catch(() => [])).map((g) => ({ id: g.id, name: g.name, joined_at: g.joinedAt }));
+  return [...members, ...guests]
+    .sort((a, b) => Number(a.joined_at) - Number(b.joined_at))
+    .slice(0, VOICE_PEOPLE_MAX)
+    .map((p) => ({ id: p.id, name: p.name }));
+}
+
 // The running call of the conversation `user` is in (the one a message
 // announces), or a 409.
 export async function callToAnnounce(user: Identity, channel: Pick<ChatChannel, "id" | "kind">) {

@@ -110,6 +110,9 @@ export async function register() {
     startSearchWorker();
     const { startFileTextWorker } = await import("./lib/file-text");
     startFileTextWorker();
+    // Transcripts of video clips with the local Whisper (lib/clips.ts).
+    const { startClipWorker } = await import("./lib/clips");
+    startClipWorker();
     // Content hashes of older uploads (#947, lib/file-hashes.ts).
     const { startFileHashWorker } = await import("./lib/file-hashes");
     startFileHashWorker();

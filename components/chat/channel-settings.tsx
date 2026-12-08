@@ -704,6 +704,13 @@ function RightsSection({ channel, status, update }: { channel: ChannelSummary; s
             ]}
           />
         </Row>
+        {/* A voice room (schema 187, lib/chat-rules.ts). */}
+        <Row inline
+          label={t("Sprachraum", "Voice room")}
+          hint={t("Der Anruf des Kanals ist immer offen: Ein Klick, und du bist drin – ohne Klingeln und ohne Ankündigung. Wer drin ist, steht in der Seitenleiste unter dem Kanal. Der Chat bleibt.", "The channel's call is always open: one click and you're in – no ringing, no announcement. Who is in it shows under the channel in the sidebar. The chat stays.")}
+        >
+          <Switch checked={r.voice} disabled={locked} label={t("Sprachraum", "Voice room")} onChange={(on) => void update({ voice: on })} />
+        </Row>
       </SettingsGroup>
     </Section>
   );
