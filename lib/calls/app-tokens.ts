@@ -238,6 +238,7 @@ export const CALL_TOKEN_ACTIONS = new Set([
   "failed",
   "token",
   "server-info",
+  "ice",
   "record",
   "consent",
   "record-stop",

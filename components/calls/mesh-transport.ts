@@ -14,7 +14,7 @@
 // they go inactive.
 import { CAMERA_QUALITY, SCREEN_QUALITY, type CallMode } from "@/lib/calls/limits";
 import type { CallTransport, LocalTracks, MeshSignal, PeerState, RemoteMedia, TransportPeer, TransportStats } from "./transport";
-import { sampleOf } from "./call-stats";
+import { relayOf, sampleOf } from "./call-stats";
 
 // A shared screen's sound has a fourth slot (audio, in the screen's
 // stream), added only once someone shares a screen with sound: until then
@@ -304,10 +304,13 @@ export function meshTransport(options: MeshOptions): CallTransport {
       const at = Date.now();
       let ownLoss: number | null = null,
         ownRtt: number | null = null;
+      const reports: (RTCStatsReport | null)[] = [];
       await Promise.all(
         [...peers.values()].map(async (peer) => {
           if (peer.state !== "connected" || typeof peer.pc.getStats !== "function") return;
-          const sample = sampleOf([await peer.pc.getStats().catch(() => null)], at);
+          const report = await peer.pc.getStats().catch(() => null);
+          reports.push(report);
+          const sample = sampleOf([report], at);
           if (!sample) return;
           // What arrives from them; video only while it may (not "Nur Ton").
           out.peers[peer.id] = { ...sample, video: sample.video && receiveVideo };
@@ -317,6 +320,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
       );
       // This browser's link: the worst of what the others report back.
       if (ownLoss != null || ownRtt != null) out.own = { at, packetsReceived: 0, packetsLost: 0, bytesReceived: 0, outLoss: ownLoss, rtt: ownRtt };
+      out.relay = relayOf(reports);
       return out;
     },
     setReceiveVideo(on) {

@@ -15,6 +15,10 @@
     {
       "de": "Anrufe: Anwesenheitsliste nach einem Meeting für Organisation und Bearbeitende, Anrufliste im Chat mit verpassten und abgelehnten Anrufen und eine Benachrichtigung bei verpassten Anrufen.",
       "en": "Calls: an attendance list after a meeting for its organiser and editors, a call log in the chat with missed and declined calls, and a notification for missed calls."
+    },
+    {
+      "de": "Überwachung: neuer Bereich „Chat & Anrufe“ – laufende Anrufe, Personen und Gäste, Peer-to-Peer oder Medienserver, Aufzeichnungen, Untertitel und Nachrichten live, dazu der Zustand von LiveKit, TURN und Whisper und ein Jahr Verlauf je Tag, Woche oder Monat. Nur Zahlen, nie Namen.",
+      "en": "Monitoring: a new “Chat & calls” section – running calls, people and guests, peer to peer or media server, recordings, captions and messages live, plus the health of LiveKit, TURN and Whisper and a year of history per day, week or month. Numbers only, never names."
     }
   ],
   "fixes": [
