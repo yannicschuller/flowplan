@@ -32,6 +32,7 @@ import {
   MAX_FILTER_NODES,
 } from "@/lib/database-filters";
 import { canGroupField } from "@/lib/database-groups";
+import { filterSentence } from "@/lib/database-phone";
 import {
   filterChipLabel,
   groupChipLabel,
@@ -208,6 +209,7 @@ export function FilterChipBody({
   editable,
   save,
   onAdvanced,
+  phone,
 }: {
   view: View;
   fields: Field[];
@@ -218,6 +220,9 @@ export function FilterChipBody({
   editable: boolean;
   save: (group: FilterGroup) => Promise<unknown>;
   onAdvanced: () => void;
+  // The bottom sheet on phones (#992): each condition as a card headed by
+  // its sentence, "Zurücksetzen" and "Fertig" at the sheet's foot.
+  phone?: { onDone: () => void };
 }) {
   const t = useT();
   const remote = JSON.stringify(effectiveFilterGroup(view));
@@ -276,6 +281,37 @@ export function FilterChipBody({
     (rule): rule is Filter & { kind: "condition" } => rule.kind === "condition",
   );
   const valid = filterGroupSchema.safeParse(draft).success;
+  const clear = () => change({ kind: "group", join: "and", rules: [] });
+  const status = t(`${preview} von ${rows.length} Einträgen`, `${preview} of ${rows.length} records`);
+  const footer = phone && (
+    <div className="phone-sheet-footer">
+      <span className="phone-sheet-footer-text" role="status">
+        {status}
+      </span>
+      {editable && draft.rules.length > 0 && (
+        <button type="button" className="button" onClick={clear}>
+          {t("Zurücksetzen", "Reset")}
+        </button>
+      )}
+      <button type="button" className="button primary" onClick={phone.onDone}>
+        {t("Fertig", "Done")}
+      </button>
+    </div>
+  );
+  if (hasNestedFilterGroups(draft) && phone)
+    return (
+      <>
+        <div className="chip-panel">
+          <p className="muted">
+            {t(`${filterCount(draft)} Bedingungen in verschachtelten Gruppen – diese Ansicht wird im erweiterten Editor gefiltert.`, `${filterCount(draft)} conditions in nested groups – this view is filtered in the advanced editor.`)}
+          </p>
+          <button type="button" className="button" onClick={onAdvanced}>
+            {t("Erweitert …", "Advanced …")}
+          </button>
+        </div>
+        {footer}
+      </>
+    );
   if (hasNestedFilterGroups(draft))
     return (
       <div className="chip-panel">
@@ -316,6 +352,43 @@ export function FilterChipBody({
       )}
       {conditions.map((node, index) => {
         const label = t(`Bedingung ${index + 1}`, `Condition ${index + 1}`);
+        const removeButton = (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t(`${label} entfernen`, `Remove ${label}`)}
+            onClick={() => change({ ...draft, rules: draft.rules.filter((_, i) => i !== index) })}
+          >
+            <Trash size={phone ? 18 : 16} />
+          </button>
+        );
+        if (phone)
+          return (
+            <div key={index} role="group" aria-label={label} className="phone-condition">
+              <div className="phone-condition-head">
+                <strong>{filterSentence({ index, field: node.field, condition: node }, fields, t, members)}</strong>
+                {removeButton}
+              </div>
+              <div className="chip-condition">
+                <FilterConditionFields
+                  compact
+                  node={node}
+                  fields={fields}
+                  related={related}
+                  members={members}
+                  zones={zones}
+                  filterNow={filterNow}
+                  patch={(values) =>
+                    change({
+                      ...draft,
+                      rules: draft.rules.map((rule, i) => (i === index ? { ...rule, ...values } : rule)),
+                    })
+                  }
+                  remove={null}
+                />
+              </div>
+            </div>
+          );
         return (
           <div key={index} role="group" aria-label={label} className="chip-condition">
             <FilterConditionFields
@@ -351,6 +424,24 @@ export function FilterChipBody({
           {t("Bitte einen gültigen Zeitraum, eine Zeitzone und 1 bis 36.600 ganze Tage angeben.", "Please enter a valid period, a time zone and 1 to 36,600 whole days.")}
         </p>
       )}
+      {phone && (
+        <>
+          <button
+            type="button"
+            className="phone-add-condition"
+            disabled={!editable || draft.rules.length + 1 >= MAX_FILTER_NODES}
+            onClick={() => change({ ...draft, rules: [...draft.rules, newFilterCondition(fields)] })}
+          >
+            <Plus size={16} />
+            {t("Bedingung hinzufügen", "Add condition")}
+          </button>
+          <button type="button" className="text-button phone-filter-advanced" onClick={onAdvanced}>
+            {t("Erweiterter Filter mit Gruppen …", "Advanced filter with groups …")}
+          </button>
+          {footer}
+        </>
+      )}
+      {!phone && (<>
       <div className="chip-panel-actions">
         <button
           type="button"
@@ -375,8 +466,9 @@ export function FilterChipBody({
         )}
       </div>
       <p className="chip-panel-status muted" role="status">
-        {t(`${preview} von ${rows.length} Einträgen`, `${preview} of ${rows.length} records`)}
+        {status}
       </p>
+      </>)}
     </fieldset>
   );
 }

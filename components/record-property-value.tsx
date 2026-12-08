@@ -8,7 +8,7 @@
 // closes it as well (in the panel's own dialog: the sheet, its ✕). Plain fields save as they did, on leaving them.
 // Links (a web address, a file) stay links beside the button.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { PencilSimple } from "@phosphor-icons/react";
+import { CaretRight, PencilSimple } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { AnchoredPopover } from "./meeting-popover";
 
@@ -124,7 +124,7 @@ export function RecordPropertyValue({
   const shown = text || emptyText || t("leer", "empty");
   const label = t(`${name}: ${shown}, ändern`, `${name}: ${shown}, change`);
   return (
-    <span ref={wrap} className={`record-value-wrap${links && !empty ? " with-links" : ""}`}>
+    <span ref={wrap} className={`record-value-wrap${links && !empty ? " with-links" : ""}`} data-wide={wide || undefined}>
       {!empty && links}
       <button
         ref={button}
@@ -142,6 +142,9 @@ export function RecordPropertyValue({
         ) : (
           display
         )}
+        {/* Only the full-screen record on phones shows it (#992,
+            app/database-phone.css): the row opens a sheet. */}
+        <CaretRight size={14} className="record-value-chevron" aria-hidden />
       </button>
       {open && (
         <AnchoredPopover

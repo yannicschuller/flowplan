@@ -3147,7 +3147,7 @@ const mobileScenes: Scene[] = [
   {
     id: "phone-database-property-sheet",
     group: "Mobile-only",
-    title: "Property editor sheet",
+    title: "Date sheet (quick choices, month, time, reminder)",
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
@@ -3155,6 +3155,20 @@ const mobileScenes: Scene[] = [
       await waitDialog(page, "Record");
       await button(page, /^Due: .*, change$/).click();
       await waitDialog(page, /Due/);
+      await page.locator(".phone-date-day[aria-pressed=true]").waitFor();
+    },
+  },
+  {
+    id: "phone-database-record-menu",
+    group: "Mobile-only",
+    title: "Record ⋯ sheet (full screen)",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.locator(".phone-card-main").nth(1).click();
+      await waitDialog(page, "Record");
+      await button(page, "More actions").click();
+      await waitDialog(page, "Final check of the landing page");
     },
   },
   {
@@ -3182,6 +3196,20 @@ const mobileScenes: Scene[] = [
     },
   },
   {
+    id: "phone-database-quick-add-date",
+    group: "Mobile-only",
+    title: "Quick add: a property's own sheet (date)",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await button(page, "Quick add").click();
+      await waitDialog(page, "New record");
+      await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
+      await dialog(page, "New record").getByRole("button", { name: /^Due/ }).click();
+      await page.locator(".phone-date").waitFor();
+    },
+  },
+  {
     id: "phone-database-select",
     group: "Mobile-only",
     title: "Multi-select bar",
@@ -3203,6 +3231,17 @@ const mobileScenes: Scene[] = [
       await phoneDatabase(page, ctx, { filters: [{ field: "status", op: "neq", value: "Done" }] });
       await page.getByRole("toolbar", { name: "View tools" }).getByRole("button", { name: "Filter" }).click();
       await waitDialog(page, "Filters");
+    },
+  },
+  {
+    id: "phone-database-group-sheet",
+    group: "Mobile-only",
+    title: "Group sheet",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx, { groupBy: "status" });
+      await page.getByRole("toolbar", { name: "View tools" }).getByRole("button", { name: "Group" }).click();
+      await waitDialog(page, "Grouping");
     },
   },
 ];

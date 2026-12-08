@@ -71,7 +71,8 @@ import { canHideField, filterChipLabel, groupChipLabel, sortChipLabel, visibleVi
 import { recordOpenFor } from "@/lib/page-open-pref";
 import { usePageOpen } from "@/lib/page-open-pref-client";
 import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SortChipBody } from "./database-toolbar";
-import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneLayoutSwitch, PhoneQuickAdd, PhoneRecordPager, PhoneSelectBar, PhoneTools, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet } from "./database-phone";
+import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneLayoutSwitch, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, cardActions, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
+import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
 import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useMedia } from "./use-media";
@@ -253,6 +254,9 @@ import {
   TrayArrowDown,
   GearSix,
   Columns,
+  ArrowsDownUp,
+  MagnifyingGlass,
+  Repeat,
 } from "@phosphor-icons/react";
 import { RecordShareDialog } from "./record-share-dialog";
 import { RecordSubPages } from "./record-sub-pages";
@@ -1515,6 +1519,146 @@ function DatabaseViewBody({
             <SlidersHorizontal size={17} />
           </button>
         )}
+      </>
+    );
+  };
+  // The full-screen record on phones (#992): a compact top bar – ✕, "2 von
+  // 7" with the arrows as one pill, and ⋯ with everything else as a sheet.
+  const [phoneArrange, setPhoneArrange] = useState(false);
+  const phoneRecordBar = (row: Row) => {
+    const starred = favoriteRows.some((f) => f.rowId === row.id);
+    const title = cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled");
+    const changes = editable && row.role !== "viewer";
+    const pageHash = pageLocationHash({ pageId: page.id, rowId: row.id, full: true });
+    const quick: SheetAction[] = [
+      {
+        id: "favorite",
+        icon: <Star size={22} weight={starred ? "fill" : "regular"} />,
+        label: starred ? t("Favorit", "Favourite") : t("Zu Favoriten", "Add to favourites"),
+        active: starred,
+        run: () => void act({ action: "favorite.row", rowId: row.id, value: !starred }),
+      },
+      {
+        id: "link",
+        icon: <LinkIcon size={22} />,
+        label: t("Link kopieren", "Copy link"),
+        run: async () => {
+          try {
+            await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: page.id, rowId: row.id })}`);
+            showToast({ text: t("Link kopiert", "Link copied") });
+          } catch {
+            onError(t("Link konnte nicht kopiert werden.", "The link could not be copied."));
+          }
+        },
+      },
+      ...(changes
+        ? [{ id: "share", icon: <ShareNetwork size={22} />, label: t("Teilen", "Share"), run: () => setShareRecord({ id: row.id, title }) }]
+        : []),
+    ];
+    const open: SheetAction[] = [
+      {
+        id: "page",
+        icon: <ArrowsOut size={18} />,
+        label: t("Als Seite öffnen", "Open as page"),
+        run: () => {
+          if (record) return record.onOpenInDatabase(true);
+          if (!routeNavigation) setLocalRowId(null);
+          location.hash = pageHash;
+        },
+      },
+      ...(changes
+        ? [{ id: "reading", icon: <BookOpen size={18} />, label: t("Lesemodus", "Reading mode"), active: rowReading(row), run: () => toggleRecordReading(row) }]
+        : []),
+      ...(aiSummarize !== "hidden"
+        ? [
+            {
+              id: "summary",
+              icon: <Sparkle size={18} />,
+              label: t("Mit KI zusammenfassen", "Summarise with AI"),
+              disabled: aiSummarize !== "ok",
+              run: () => setAiSummary({ pageId: page.id, rowId: row.id, title, kind: "record" }),
+            },
+          ]
+        : []),
+    ];
+    const look: SheetAction[] = changes
+      ? [
+          { id: "icon", icon: <Smiley size={18} />, label: row.icon ? t("Symbol ändern", "Change icon") : t("Symbol hinzufügen", "Add icon"), run: () => setRowIconPicker(true) },
+          { id: "cover", icon: <ImageIcon size={18} />, label: row.cover ? t("Cover ändern", "Change cover") : t("Cover hinzufügen", "Add cover"), run: () => setRowCoverPicker(true) },
+          ...(allowFieldChanges
+            ? [
+                { id: "arrange", icon: <ArrowsDownUp size={18} />, label: t("Eigenschaften anordnen", "Arrange properties"), active: phoneArrange, run: () => setPhoneArrange((v) => !v) },
+                {
+                  id: "layout",
+                  icon: <SlidersHorizontal size={18} />,
+                  label: t("Layout anpassen", "Adjust layout"),
+                  active: layoutOpen,
+                  run: () => {
+                    setLayoutOpen((v) => !v);
+                    setAccessOpen(false);
+                  },
+                },
+              ]
+            : []),
+          ...(canManageAccess(row)
+            ? [
+                {
+                  id: "access",
+                  icon: <UsersThree size={18} />,
+                  label: t("Rechte des Eintrags", "Record permissions"),
+                  active: accessOpen,
+                  run: () => {
+                    setAccessOpen((v) => !v);
+                    setLayoutOpen(false);
+                  },
+                },
+              ]
+            : []),
+        ]
+      : [];
+    return (
+      <>
+        {phonePosition && phonePosition.total > 1 && (
+          <PhoneRecordPager
+            index={phonePosition.index}
+            total={phonePosition.total}
+            onPrevious={phoneGo(phonePosition.previous)}
+            onNext={phoneGo(phonePosition.next)}
+          />
+        )}
+        <PhoneRecordMenu
+          title={title}
+          quick={quick}
+          groups={[open, look]}
+          exportProps={{
+            pageId: page.id,
+            rowId: row.id,
+            title,
+            printRoot: () => document.querySelector<HTMLElement>(".modal .row-detail"),
+            onError,
+            onToPage: changes ? () => setToPage(row.id) : undefined,
+            onApplyTemplate: changes && data.rowTemplates?.length ? () => setApplyTo(row.id) : undefined,
+            onQr: () => setRecordQr({ id: row.id, title }),
+            onSuggestTitle:
+              changes && aiTitles.availability === "ok" && fields[0] && titleMode(fields[0]) === "text" && !fieldLocked(row, fields[0])
+                ? () => setTitleSuggest(row.id)
+                : undefined,
+          }}
+          danger={
+            rowEditable(row)
+              ? {
+                  id: "delete",
+                  icon: <Trash size={18} />,
+                  label: t("Eintrag löschen", "Delete record"),
+                  run: () => {
+                    // Gone at once; "Rückgängig" in the toast brings it back.
+                    setRowId(null);
+                    void act({ action: "row.delete", rowId: row.id });
+                  },
+                }
+              : null
+          }
+        />
       </>
     );
   };
@@ -3131,6 +3275,83 @@ function DatabaseViewBody({
           )}
         </span>
       );
+    // The full-screen record on phones (#992): its own date sheet – quick
+    // choices, a month, the time and the reminder in one place; the
+    // reminder shows as a second line under the date.
+    if (phoneRecord && f.type === "date") {
+      const reminder = phoneReminder(r, f);
+      const offset = reminder?.value ? reminder.options.find((o) => o.value === reminder.value)?.label : null;
+      const shown = recordValueDisplay(r, f);
+      const more = f.id === firstDateId && r.id === selected?.id && dateExtras && (dateExtras.canAddRecurrence || dateExtras.canAddRepeat) ? dateExtras : null;
+      return (
+        <RecordPropertyValue
+          name={f.name}
+          text={offset ? t(`${recordValueText(r, f)}, Erinnerung ${offset}`, `${recordValueText(r, f)}, reminder ${offset}`) : recordValueText(r, f)}
+          display={
+            shown && (
+              <span className="phone-date-value">
+                <span>{shown}</span>
+                {offset && (
+                  <small>
+                    <BellIcon size={12} aria-hidden />
+                    {offset}
+                  </small>
+                )}
+              </span>
+            )
+          }
+          editor={(done, leave) => (
+            <PhoneDatePanel
+              name={f.name}
+              value={v}
+              allowTime={!f.noTime}
+              timeFormat={f.timeFormat}
+              onChange={(next) => updateCell(r, f, next)}
+              reminder={reminder}
+              onDone={done}
+              extras={
+                more && (
+                  <>
+                    {more.canAddRecurrence && (
+                      <button
+                        type="button"
+                        className="phone-row phone-row-button"
+                        onClick={() => {
+                          setAddedExtras((x) => ({ ...(x?.rowId === r.id ? x : {}), rowId: r.id, recurrence: true, open: "recurrence" }));
+                          leave();
+                        }}
+                      >
+                        <span className="phone-row-label">
+                          <RecurrenceIcon size={18} aria-hidden />
+                          <span>{t("Wiederholung", "Recurrence")}</span>
+                        </span>
+                        <Plus size={16} className="phone-row-chevron" aria-hidden />
+                      </button>
+                    )}
+                    {more.canAddRepeat && (
+                      <button
+                        type="button"
+                        className="phone-row phone-row-button"
+                        onClick={() => {
+                          setAddedExtras((x) => ({ ...(x?.rowId === r.id ? x : {}), rowId: r.id, repeat: true, open: "repeat" }));
+                          leave();
+                        }}
+                      >
+                        <span className="phone-row-label">
+                          <Repeat size={18} aria-hidden />
+                          <span>{t("Wiederkehrende Aufgabe", "Repeating task")}</span>
+                        </span>
+                        <Plus size={16} className="phone-row-chevron" aria-hidden />
+                      </button>
+                    )}
+                  </>
+                )
+              }
+            />
+          )}
+        />
+      );
+    }
     // Values of one choice or one line: the panel closes once it is saved.
     const closes =
       ["sprint", "number", "aliases", "url", "email", "phone"].includes(f.type) ||
@@ -3395,16 +3616,14 @@ function DatabaseViewBody({
       </div>
     );
   }
-  function reminderControl(row: Row, field: Field) {
+  // A date's reminder (#521): what it is set to, the offsets that fit the
+  // date, a hint, and how to change it; null without a date or reminder.
+  function reminderModel(row: Row, field: Field) {
     const value = row.cells[field.id];
     const reminder = data.reminders?.find(
       (r) => r.rowId === row.id && r.fieldId === field.id,
     );
     if (!validDateValue(value) && !reminder) return null;
-    // Several dates with a reminder row: each says which one (#521).
-    const rows = recordFields.filter(
-      (d) => d.type === "date" && (validDateValue(row.cells[d.id]) || data.reminders?.some((x) => x.rowId === row.id && x.fieldId === d.id)),
-    ).length;
     const offsets = reminderOffsets(value);
     const target =
       reminder && reminderTarget(value, reminder.offset, reminder.timeZone);
@@ -3422,6 +3641,49 @@ function DatabaseViewBody({
                 timeStyle: "short",
               }),
             )}`, `Reminder on ${new Date(target.epochMilliseconds).toLocaleString(LOCALE_TAG, clockOptions({ timeZone: reminder.timeZone, dateStyle: "medium", timeStyle: "short" }))}`);
+    const options: { value: string; label: string; disabled?: boolean }[] = [
+      { value: "", label: t("Keine Erinnerung", "No reminder") },
+      ...(reminder && !offsets.includes(reminder.offset)
+        ? [{ value: String(reminder.offset), label: reminderLabel(reminder.offset, !isTimed(value)), disabled: true }]
+        : []),
+      ...offsets.map((o) => ({ value: String(o), label: reminderLabel(o, isTimed(value)) })),
+    ];
+    const change = async (next: string) => {
+      setReminderBusy(true);
+      try {
+        await act({
+          action: "reminder.set",
+          rowId: row.id,
+          fieldId: field.id,
+          offset: next === "" ? null : Number(next),
+          timeZone: reminder?.timeZone || browserZone(),
+        });
+      } finally {
+        setReminderBusy(false);
+      }
+    };
+    return { reminder, value, options, hint, change };
+  }
+  // In the date sheet of the full-screen record on phones (#992).
+  function phoneReminder(row: Row, field: Field): PhoneReminder | null {
+    const model = reminderModel(row, field);
+    if (!model) return null;
+    return {
+      value: model.reminder ? String(model.reminder.offset) : "",
+      options: model.options,
+      hint: model.hint,
+      disabled: reminderBusy || !validDateValue(model.value),
+      onChange: (next) => void model.change(next),
+    };
+  }
+  function reminderControl(row: Row, field: Field) {
+    const model = reminderModel(row, field);
+    if (!model) return null;
+    const { reminder, value, options, hint, change } = model;
+    // Several dates with a reminder row: each says which one (#521).
+    const rows = recordFields.filter(
+      (d) => d.type === "date" && (validDateValue(row.cells[d.id]) || data.reminders?.some((x) => x.rowId === row.id && x.fieldId === d.id)),
+    ).length;
     return (
       <label className="row-property reminder-property">
         <span className="row-property-name">
@@ -3433,30 +3695,11 @@ function DatabaseViewBody({
             aria-label={t(`Erinnerung für ${field.name}`, `Reminder for ${field.name}`)}
             disabled={reminderBusy || !validDateValue(value)}
             value={reminder ? String(reminder.offset) : ""}
-            onChange={async (e) => {
-              setReminderBusy(true);
-              try {
-                await act({
-                  action: "reminder.set",
-                  rowId: row.id,
-                  fieldId: field.id,
-                  offset: e.target.value === "" ? null : Number(e.target.value),
-                  timeZone: reminder?.timeZone || browserZone(),
-                });
-              } finally {
-                setReminderBusy(false);
-              }
-            }}
+            onChange={(e) => void change(e.target.value)}
           >
-            <option value="">{t("Keine Erinnerung", "No reminder")}</option>
-            {reminder && !offsets.includes(reminder.offset) && (
-              <option value={reminder.offset} disabled>
-                {reminderLabel(reminder.offset, !isTimed(value))}
-              </option>
-            )}
-            {offsets.map((o) => (
-              <option key={o} value={o}>
-                {reminderLabel(o, isTimed(value))}
+            {options.map((o) => (
+              <option key={o.value} value={o.value} disabled={o.disabled}>
+                {o.label}
               </option>
             ))}
           </Select>
@@ -4262,6 +4505,34 @@ function DatabaseViewBody({
       />
     );
   };
+  // Quick add (#992): each property in a sheet of its own – the date sheet
+  // for dates; one choice (a status, a person) closes it at once.
+  const phoneQuickEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void, done: () => void) => {
+    const f = fields.find((x) => x.id === fieldId);
+    if (!f) return null;
+    if (f.type === "date")
+      return <PhoneDatePanel name={f.name} value={value} allowTime={!f.noTime} timeFormat={f.timeFormat} onChange={(next) => onChange(next || undefined)} onDone={done} />;
+    const once = f.type === "select" || (f.type === "person" && !isMultiPerson(f)) || f.type === "checkbox";
+    return (
+      <>
+        {phoneEditor(fieldId, value, (next) => {
+          onChange(next);
+          if (once) done();
+        })}
+        <div className="phone-sheet-footer">
+          <button type="button" className="button primary" onClick={done}>
+            {t("Fertig", "Done")}
+          </button>
+        </div>
+      </>
+    );
+  };
+  // A value chosen in quick add, as the row shows it.
+  const phoneQuickPreview = (fieldId: string, value: unknown) => {
+    const f = fields.find((x) => x.id === fieldId);
+    if (!f || isEmptyValue(value, f.type)) return null;
+    return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, "button");
+  };
   function phoneList() {
     const quick = editable && !phoneLocked ? quickAddFields(view, phoneTitleFirst, hiddenFields, phoneReadOnly, data.database.settings) : [];
     const groupedCards = grouped && !treeParent;
@@ -4269,9 +4540,21 @@ function DatabaseViewBody({
     return (
       <section className="phone-cards" aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
         {!shown.length && (
-          <p className="phone-cards-empty">
-            {query || activeFilterCount ? t("Keine Einträge passen zur Suche oder zu den Filtern.", "No records match the search or the filters.") : t("Noch keine Einträge.", "No records yet.")}
-          </p>
+          <div className="phone-cards-empty">
+            {query || activeFilterCount ? <MagnifyingGlass size={28} aria-hidden /> : <Rows size={28} aria-hidden />}
+            <p>{query || activeFilterCount ? t("Keine Einträge passen zur Suche oder zu den Filtern.", "No records match the search or the filters.") : t("Noch keine Einträge.", "No records yet.")}</p>
+            {query ? (
+              <button type="button" className="button" onClick={() => setQuery("")}>
+                {t("Suche leeren", "Clear search")}
+              </button>
+            ) : activeFilterCount && viewEditable ? (
+              <button type="button" className="button" onClick={() => void updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } })}>
+                {t("Filter entfernen", "Remove filters")}
+              </button>
+            ) : editable && !phoneLocked ? (
+              <small>{t("Tippe auf +, um den ersten Eintrag anzulegen.", "Tap + to add the first record.")}</small>
+            ) : null}
+          </div>
         )}
         {groupedCards
           ? groups
@@ -4310,7 +4593,8 @@ function DatabaseViewBody({
           <PhoneQuickAdd
             titleName={fields[0]?.name || t("Titel", "Title")}
             fields={quick.map((f) => ({ id: f.id, name: f.name, icon: <FieldTypeIcon field={f} /> }))}
-            editor={phoneEditor}
+            editor={phoneQuickEditor}
+            preview={phoneQuickPreview}
             onSave={(title, values) => createRow(quickAddCells(fields, title, values), false)}
           />
         )}
@@ -4447,6 +4731,14 @@ function DatabaseViewBody({
         onQuery={setQuery}
         onConfigure={() => setConfig(true)}
         onTable={() => setPhoneTable(view.id, true)}
+        onReset={
+          viewEditable
+            ? {
+                sort: () => void updateView({ sorts: [] }),
+                group: () => void updateView({ groupBy: undefined, subGroupBy: undefined, groupLevels: undefined, groupSettings: { ...groupSettings, collapsed: [], order: [] } }),
+              }
+            : undefined
+        }
         extra={<span className="phone-tool-extra">{toolbarRightItems()}</span>}
         sheetBody={(sheet) =>
           sheet === "search" ? (
@@ -4467,6 +4759,7 @@ function DatabaseViewBody({
                 setPhoneSheet(null);
                 setFilterOpen(true);
               }}
+              phone={{ onDone: () => setPhoneSheet(null) }}
             />
           ) : sheet === "sort" ? (
             <SortChipBody view={view} fields={fields} editable={viewEditable} updateView={updateView} />
@@ -7596,13 +7889,13 @@ function DatabaseViewBody({
           </div>
         ) : selected && (
           <div className={`row-detail${phoneRecord ? " phone-record" : ""}`} ref={phoneRecord ? phoneRecordRef : watchRecordWidth}>
-            {phonePosition && phonePosition.total > 1 && (
-              <PhoneRecordPager
-                index={phonePosition.index}
-                total={phonePosition.total}
-                onPrevious={phoneGo(phonePosition.previous)}
-                onNext={phoneGo(phonePosition.next)}
-              />
+            {phoneRecord && phoneArrange && (
+              <div className="phone-arrange-bar" role="status">
+                <span>{t("Tippe auf einen Griff, um die Eigenschaft zu verschieben.", "Tap a handle to move the property.")}</span>
+                <button type="button" className="button primary compact" onClick={() => setPhoneArrange(false)}>
+                  {t("Fertig", "Done")}
+                </button>
+              </div>
             )}
             {record && (
               // Opened from a relation in another view (#192): where the
@@ -7717,7 +8010,7 @@ function DatabaseViewBody({
                   act={act}
                 />
               )}
-            {selectedEditable && (
+            {selectedEditable && !phoneRecord && (
               <div className="row-title-tools">
                 <button
                   className="text-button"
@@ -7834,7 +8127,9 @@ function DatabaseViewBody({
                     allFields={fields}
                     order={recordLayout.order}
                     sections={recordLayout.sections}
-                    arrange={!!editable && allowFieldChanges}
+                    // Phones arrange in a mode of their own ("Eigenschaften
+                    // anordnen" in the ⋯ sheet), no handles otherwise.
+                    arrange={!!editable && allowFieldChanges && (!phoneRecord || phoneArrange)}
                     editSections={layoutOpen}
                     save={(arrangement) => act({ action: "database.recordLayout", layout: { ...recordLayout, ...arrangement } })}
                     render={(f) => (
@@ -7883,7 +8178,7 @@ function DatabaseViewBody({
                           onError={onError}
                         />
                       )}
-                      {f.type === "date" && reminderControl(selected, f)}
+                      {f.type === "date" && !phoneRecord && reminderControl(selected, f)}
                       {f.id === firstDateId && dateExtras?.recurrence && recurrenceControl(selected)}
                       {f.id === firstDateId && dateExtras?.repeat && (
                         <RecordRepeat row={selected} fields={fields} editable={!!rowEditable(selected)} act={act} autoOpen={openExtra === "repeat"} />
@@ -8026,7 +8321,7 @@ function DatabaseViewBody({
                 </div>}
               </div>
             </div>
-            {selectedEditable && (
+            {selectedEditable && !phoneRecord && (
               <button
                 className="button danger"
                 onClick={() => {
@@ -8091,7 +8386,7 @@ function DatabaseViewBody({
         wide
         // Centred records are bottom sheets on phones.
         sheet={!phoneRecord && recordMode !== "full" && recordMode !== "side"}
-        actions={selected && recordActions(selected)}
+        actions={selected && (phoneRecord ? phoneRecordBar(selected) : recordActions(selected))}
         className={`record-dialog ${
           phoneRecord
             ? "modal-full record-dialog-phone"

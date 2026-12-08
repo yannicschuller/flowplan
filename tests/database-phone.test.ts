@@ -7,7 +7,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PHONE_CARD_MAX,
+  addDays,
+  draftTime,
   filterChipText,
+  filterSentence,
+  minuteChoices,
+  quickDates,
+  twelveHours,
+  withDay,
+  withTime,
   filterChips,
   groupFoldKey,
   groupFoldsView,
@@ -169,4 +177,61 @@ test("the view schema takes 'Auf dem Handy zeigen' as an optional list of at mos
   assert.equal(viewSchema.safeParse({ ...base, phoneFields: ["a", "b"] }).success, true);
   assert.equal(viewSchema.safeParse({ ...base, phoneFields: ["a", "b", "c", "d", "e"] }).success, false);
   assert.equal(viewSchema.safeParse({ ...base, phoneFields: [""] }).success, false);
+});
+
+test("filter conditions as sentences for the phone's filter sheet", () => {
+  const group: FilterGroup = {
+    kind: "group",
+    join: "and",
+    rules: [
+      { kind: "condition", field: "status", op: "neq", value: "Erledigt" },
+      { kind: "condition", field: "owner", op: "any_of", value: "", values: ["u1", "u2"] },
+      { kind: "condition", field: "due", op: "empty", value: "" },
+      { kind: "condition", field: "due", op: "in_relative", value: "this_week" },
+    ],
+  };
+  const chips = filterChips(group);
+  const de = (d: string) => d;
+  const en = (_: string, e: string) => e;
+  const people = [{ id: "u1", name: "Ana" }, { id: "u2", name: "Ben" }];
+  assert.deepEqual(
+    chips.map((c) => filterSentence(c, fields, de, people)),
+    ["Status ist nicht Erledigt", "Person ist eines von Ana, Ben", "Fällig ist leer", filterChipText(chips[3], fields, de, people)],
+  );
+  assert.equal(filterSentence(chips[0], fields, en), "Status is not Erledigt");
+  // A condition still without a value reads as unfinished, not as "is ".
+  assert.equal(filterSentence({ index: 0, field: "status", condition: { kind: "condition", field: "status", op: "eq", value: "" } }, fields, de), "Status ist …");
+});
+
+test("the date sheet: quick choices, days across months, the time kept", () => {
+  // Tuesday, 8 December 2026.
+  assert.deepEqual(quickDates("2026-12-08"), { today: "2026-12-08", tomorrow: "2026-12-09", nextWeek: "2026-12-14" });
+  assert.equal(quickDates("2026-12-08", "sunday").nextWeek, "2026-12-13");
+  // On the first day of a week, "next week" is a week later, not today.
+  assert.equal(quickDates("2026-12-14").nextWeek, "2026-12-21");
+  assert.equal(quickDates("2026-12-13", "sunday").nextWeek, "2026-12-20");
+  assert.equal(quickDates("2026-12-31").tomorrow, "2027-01-01");
+  assert.equal(addDays("2028-02-28", 1), "2028-02-29");
+  assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+  assert.equal(withDay("2026-12-08T14:30", "2026-12-24"), "2026-12-24T14:30");
+  assert.equal(withDay("2026-12-08", "2026-12-24"), "2026-12-24");
+  assert.equal(withDay("", "2026-12-24"), "2026-12-24");
+  assert.deepEqual(draftTime("2026-12-08T09:05"), { hour: 9, minute: 5 });
+  assert.equal(draftTime("2026-12-08"), null);
+  assert.equal(withTime("2026-12-08", "2026-01-01", 9, 0), "2026-12-08T09:00");
+  assert.equal(withTime("2026-12-08T09:00", "2026-01-01", 21, 7), "2026-12-08T21:07");
+  // Without a date yet: today's.
+  assert.equal(withTime("", "2026-01-01", 9, 30), "2026-01-01T09:30");
+});
+
+test("the date sheet reads the property's clock, then the person's, then the language's", () => {
+  assert.equal(twelveHours("24", 12, true), false);
+  assert.equal(twelveHours("12", 24, false), true);
+  assert.equal(twelveHours(undefined, 12, false), true);
+  assert.equal(twelveHours(undefined, 24, true), false);
+  assert.equal(twelveHours(undefined, null, true), true);
+  assert.equal(twelveHours(undefined, null, false), false);
+  assert.deepEqual(minuteChoices(), [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]);
+  assert.deepEqual(minuteChoices(7).slice(0, 4), [0, 5, 7, 10]);
+  assert.equal(minuteChoices(15).length, 12);
 });

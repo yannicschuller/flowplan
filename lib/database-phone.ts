@@ -306,5 +306,142 @@ export function filterChipText(
   return `${name}${sign}${shown}`.slice(0, 80);
 }
 
+// The verb of a condition as words (literal calls, so the catalogues
+// collect them); null: the chip's sign.
+function verb(op: string, t: (de: string, en: string) => string): string | null {
+  switch (op) {
+    case "eq":
+      return t("ist", "is");
+    case "neq":
+      return t("ist nicht", "is not");
+    case "contains":
+      return t("enthält", "contains");
+    case "not_contains":
+      return t("enthält nicht", "does not contain");
+    case "starts_with":
+      return t("beginnt mit", "starts with");
+    case "ends_with":
+      return t("endet mit", "ends with");
+    case "before":
+      return t("ist vor", "is before");
+    case "after":
+      return t("ist nach", "is after");
+    case "on_or_before":
+      return t("ist am oder vor", "is on or before");
+    case "on_or_after":
+      return t("ist am oder nach", "is on or after");
+    case "gt":
+      return t("ist größer als", "is greater than");
+    case "gte":
+      return t("ist mindestens", "is at least");
+    case "lt":
+      return t("ist kleiner als", "is less than");
+    case "lte":
+      return t("ist höchstens", "is at most");
+    case "any_of":
+      return t("ist eines von", "is any of");
+    case "none_of":
+      return t("ist keines von", "is none of");
+    case "all_of":
+      return t("enthält alle von", "has all of");
+    case "between":
+      return t("liegt zwischen", "is between");
+    case "empty":
+      return t("ist leer", "is empty");
+    case "notempty":
+      return t("ist nicht leer", "is not empty");
+    case "checked":
+      return t("ist abgehakt", "is checked");
+    case "unchecked":
+      return t("ist nicht abgehakt", "is not checked");
+    case "complete":
+      return t("ist vollständig", "is complete");
+    case "incomplete":
+      return t("ist unvollständig", "is incomplete");
+    default:
+      return null;
+  }
+}
+
+/**
+ * A condition as a sentence for the filter sheet on phones: "Status ist
+ * nicht Erledigt", "Fällig ist leer". Conditions without words of their
+ * own (relative periods) read as their chip.
+ */
+export function filterSentence(
+  chip: FilterChip,
+  fields: Pick<Field, "id" | "name" | "type">[],
+  t: (de: string, en: string) => string,
+  people: Pick<{ id: string; name: string }, "id" | "name">[] = [],
+): string {
+  const c = chip.condition;
+  const words = verb(c.op, t);
+  if (!words) return filterChipText(chip, fields, t, people);
+  const field = fields.find((f) => f.id === chip.field);
+  const name = field?.name || t("gelöschte Eigenschaft", "deleted property");
+  if (valueless(c.op, t)) return `${name} ${words}`;
+  const person = (v: string) => (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
+  const values = (c.values?.length ? c.values : [c.value]).filter((v) => v !== undefined && v !== "").map(person);
+  const shown = c.op === "between" && c.to ? t(`${person(c.value)} und ${person(c.to)}`, `${person(c.value)} and ${person(c.to)}`) : values.join(", ");
+  return (shown ? `${name} ${words} ${shown}` : `${name} ${words} …`).slice(0, 120);
+}
+
 /** Whether a person property takes several people (the bulk bar's picker). */
 export const takesSeveralPeople = (field: Field) => isMultiPerson(field);
+
+// ---- The date sheet of the full-screen record and quick add ----
+// Quick choices as chips, a month to tap a day in, the time of day as two
+// choices (hour, minute) in the person's clock (#986) and the reminder.
+// Days are plain "YYYY-MM-DD" texts; a draft with a time is
+// "YYYY-MM-DDTHH:MM" (components/date-input.tsx, lib/date-values.ts).
+
+/** The day `n` days after `day` (before, for a negative `n`). */
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+export type QuickDate = "today" | "tomorrow" | "nextWeek";
+
+/** "Heute", "Morgen", "Nächste Woche" (the first day of next week). */
+export function quickDates(today: string, weekStart: "monday" | "sunday" = "monday"): Record<QuickDate, string> {
+  const [y, m, d] = today.split("-").map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const first = weekStart === "sunday" ? 0 : 1;
+  return { today, tomorrow: addDays(today, 1), nextWeek: addDays(today, (first - weekday + 7) % 7 || 7) };
+}
+
+/** A draft on another day; a time of day stays. */
+export function withDay(draft: string, day: string): string {
+  return draft.includes("T") ? `${day}${draft.slice(10)}` : day;
+}
+
+/** Hour and minute of a draft with a time (null without one). */
+export function draftTime(draft: string): { hour: number; minute: number } | null {
+  const match = /T(\d{2}):(\d{2})/.exec(draft);
+  return match ? { hour: Number(match[1]), minute: Number(match[2]) } : null;
+}
+
+/** A draft at this time of day (on `day` while it has no date yet). */
+export function withTime(draft: string, day: string, hour: number, minute: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${draft.slice(0, 10) || day}T${pad(hour)}:${pad(minute)}`;
+}
+
+/**
+ * Whether the time choices read 12 hours: the property's own format
+ * (#327) first, then the person's clock (#986: 24, 12 or null for the
+ * language), then the language (`languageTwelve`).
+ */
+export function twelveHours(own: "24" | "12" | undefined, clock: 24 | 12 | null, languageTwelve: boolean): boolean {
+  if (own) return own === "12";
+  if (clock) return clock === 12;
+  return languageTwelve;
+}
+
+/** The minutes to choose from: every five, and the current one. */
+export function minuteChoices(current?: number): number[] {
+  const list = Array.from({ length: 12 }, (_, i) => i * 5);
+  if (current !== undefined && Number.isInteger(current) && current >= 0 && current < 60 && !list.includes(current)) list.push(current);
+  return list.sort((a, b) => a - b);
+}
