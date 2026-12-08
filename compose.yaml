@@ -175,7 +175,7 @@ services:
   # LiveKit and its egress talk through Redis (Valkey, BSD-licensed). Not
   # published; keeps nothing worth a backup.
   livekit-redis:
-    image: valkey/valkey:8.1.11-alpine
+    image: valkey/valkey:8.1.12-alpine
     profiles: ["calls"]
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
