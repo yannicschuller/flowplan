@@ -130,6 +130,72 @@ test("a tap opens the record full screen; a swipe and the arrows go to the next 
   await expect(page.getByRole("dialog", { name: "Notiz" })).toBeVisible();
 });
 
+test("the date sheet: quick choices as chips, the time and the reminder in one sheet", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, cells } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await card(page, "Angebot schreiben").locator(".phone-card-main").tap();
+  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  // No separate reminder row any more: it lives in the date's sheet.
+  await expect(dialog.locator(".reminder-property")).toHaveCount(0);
+  await dialog.getByRole("button", { name: /^Fällig: .*, ändern$/ }).tap();
+  const sheet = page.getByRole("dialog", { name: "Fällig ändern" });
+  await expect(sheet).toBeVisible();
+  const chips = sheet.getByRole("group", { name: "Schnellauswahl" });
+  await expect(chips.getByRole("button")).toHaveText(["Heute", "Morgen", "Nächste Woche", "Kein Datum"]);
+  const tomorrow = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  await chips.getByRole("button", { name: "Morgen" }).tap();
+  await expect.poll(async () => (await cells(db.id, db.rows[0]))?.due).toBe(tomorrow);
+  await expect(chips.getByRole("button", { name: "Morgen" })).toHaveAttribute("aria-pressed", "true");
+  // The time of day: a switch, then hour and minute.
+  await sheet.getByRole("switch", { name: "Uhrzeit" }).tap();
+  await expect.poll(async () => String((await cells(db.id, db.rows[0]))?.due)).toContain(`${tomorrow}T09:00`);
+  await expect(sheet.getByRole("combobox", { name: "Fällig: Stunde" }).or(sheet.getByRole("button", { name: /Fällig: Stunde/ })).first()).toBeVisible();
+  await expect(sheet.getByRole("combobox", { name: "Erinnerung für Fällig" }).or(sheet.getByRole("button", { name: /Erinnerung für Fällig/ })).first()).toBeVisible();
+  // A day of the month, then no date at all.
+  await chips.getByRole("button", { name: "Kein Datum" }).tap();
+  await expect.poll(async () => (await cells(db.id, db.rows[0]))?.due ?? "").toBe("");
+  await sheet.getByRole("button", { name: "Fertig" }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /^Fällig: leer, ändern$/ })).toBeVisible();
+});
+
+test("the record's ⋯ holds the rarer actions as one sheet", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, read } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await card(page, "Rechnung prüfen").locator(".phone-card-main").tap();
+  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  await expect(dialog.locator(".phone-record-position")).toHaveText("2 von 3");
+  // A compact bar: close, the pager and ⋯ – no row of icon buttons, no handles.
+  await expect(dialog.locator(".modal-heading .icon-button:visible")).toHaveCount(4);
+  await expect(dialog.locator(".record-property-handle")).toHaveCount(0);
+  await expect(dialog.locator(".row-title-tools")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Weitere Aktionen" }).tap();
+  const menu = page.getByRole("dialog", { name: "Rechnung prüfen" });
+  await expect(menu).toBeVisible();
+  for (const name of ["Zu Favoriten", "Link kopieren", "Teilen", "Als Seite öffnen", "Symbol hinzufügen", "Cover hinzufügen", "Eigenschaften anordnen", "Als Markdown exportieren (.md)", "Eintrag löschen"])
+    await expect(menu.getByRole("button", { name })).toBeVisible();
+  // Arranging the properties shows their handles, until "Fertig".
+  await menu.getByRole("button", { name: "Eigenschaften anordnen" }).tap();
+  await expect(menu).toHaveCount(0);
+  await expect(dialog.locator(".record-property-handle").first()).toBeVisible();
+  await dialog.locator(".phone-arrange-bar").getByRole("button", { name: "Fertig" }).tap();
+  await expect(dialog.locator(".record-property-handle")).toHaveCount(0);
+  // Deleting from the sheet closes the record.
+  await dialog.getByRole("button", { name: "Weitere Aktionen" }).tap();
+  await menu.getByRole("button", { name: "Eintrag löschen" }).tap();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".phone-card")).toHaveCount(2);
+  await expect.poll(async () => ((await read(db.id)).rows as { id: string }[]).some((r) => r.id === db.rows[1])).toBe(false);
+});
+
 test("a swipe to the right completes a card; undo takes it back", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Phones only.");
   const { database, cells } = await fixture(page);
@@ -161,6 +227,9 @@ test("quick add: save and next, with the view's filter", async ({ page }, info) 
   await expect(page.locator(".phone-filter-chip")).toContainText("Status: Offen");
   await page.getByRole("button", { name: "Schnell hinzufügen" }).tap();
   const sheet = page.getByRole("dialog", { name: "Neuer Eintrag" });
+  // The title first and focused; the properties as rows with their own sheet.
+  await expect(sheet.getByLabel("Name", { exact: true })).toBeFocused();
+  await expect(sheet.getByRole("group", { name: "Eigenschaften" }).getByRole("button")).not.toHaveCount(0);
   await sheet.getByLabel("Name", { exact: true }).fill("Brot kaufen");
   await sheet.getByRole("button", { name: "Speichern & nächster" }).tap();
   await expect(sheet.getByRole("status")).toHaveText("1 Eintrag gespeichert");

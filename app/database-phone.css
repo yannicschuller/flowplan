@@ -90,18 +90,21 @@
   display: inline-flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 2px;
   min-width: 52px;
-  max-width: 84px;
-  padding: 4px 6px;
+  min-height: 48px;
+  padding: 4px 7px;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--secondary);
-  font-size: var(--text-xs, 11px);
+  font-size: 11.5px;
+  line-height: 1.2;
 }
+/* The whole word ("Gruppieren"); only a long search is cut. */
 .phone-tool span {
-  max-width: 100%;
+  max-width: 96px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -114,15 +117,15 @@
   flex: 1 0 4px;
 }
 .phone-tool-icon {
-  width: 38px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
 }
 .phone-filter-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 30px;
-  padding: 0 4px 0 10px;
+  min-height: 32px;
+  padding: 0 2px 0 10px;
   border-radius: 999px;
   background: var(--blue-light);
   color: var(--accent-strong);
@@ -130,10 +133,11 @@
   white-space: nowrap;
 }
 .phone-filter-chip button {
+  position: relative;
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: 999px;
   background: transparent;
@@ -202,9 +206,26 @@
   padding-bottom: 96px;
 }
 .phone-cards-empty {
-  margin: 32px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin: 40px 16px;
   color: var(--muted);
   text-align: center;
+}
+.phone-cards-empty p {
+  margin: 0;
+  max-width: 28ch;
+  color: var(--secondary);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.phone-cards-empty small {
+  font-size: 13px;
+}
+.phone-cards-empty .button {
+  min-height: 44px;
 }
 .phone-card-wrap {
   position: relative;
@@ -275,7 +296,8 @@
 .phone-card-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 6px;
+  align-items: center;
+  gap: 6px 8px;
   font-size: var(--text-sm-plus, 12.5px);
   color: var(--secondary);
 }
@@ -339,27 +361,33 @@
   gap: 4px;
   padding: 0 6px;
   background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 70%, transparent);
 }
 .phone-card-reveal-action {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   width: 84px;
+  align-self: stretch;
   min-height: 56px;
+  margin: 6px 0;
   padding: 4px 2px;
   border: 0;
   border-radius: 10px;
   background: var(--hover);
   color: var(--text);
-  font-size: var(--text-2xs, 10.5px);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.15;
 }
+/* "Verschieben", "Duplizieren": the whole word, a second line if needed. */
 .phone-card-reveal-action span {
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  text-align: center;
 }
 .phone-card-reveal-action.phone-card-reveal-delete {
   background: var(--danger-solid);
@@ -443,61 +471,6 @@
 .phone-fab:active {
   background: var(--accent-strong);
 }
-.phone-quick-add form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.phone-quick-title input {
-  width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 17px;
-  font-weight: 600;
-}
-.phone-quick-fields {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-.phone-quick-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 48px;
-  padding: 4px 12px;
-}
-.phone-quick-field + .phone-quick-field {
-  border-top: 1px solid var(--border);
-}
-.phone-quick-name {
-  flex: 0 0 38%;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--secondary);
-  font-size: var(--text-md, 13px);
-}
-.phone-quick-value {
-  flex: 1;
-  min-width: 0;
-}
-.phone-quick-value input:not([type="checkbox"]),
-.phone-quick-value select {
-  width: 100%;
-}
-.phone-quick-saved {
-  margin: 0;
-  color: var(--ok);
-  font-size: var(--text-md, 13px);
-}
-
 /* ---- Selection ---- */
 .phone-select-bar {
   position: fixed;
@@ -545,59 +518,6 @@
   opacity: 0.45;
 }
 
-/* ---- The full-screen record ---- */
-.phone-record {
-  /* Sideways swipes go to the next record; up and down scroll. */
-  touch-action: pan-y pinch-zoom;
-}
-.phone-record-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: -4px 0 8px;
-}
-.phone-record-position {
-  min-width: 72px;
-  color: var(--muted);
-  font-size: var(--text-md, 13px);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-.phone-record-pager .icon-button {
-  width: 40px;
-  height: 40px;
-}
-/* Properties as large rows: the whole row is the value's button, which
-   opens its editor as a bottom sheet. */
-.record-dialog-phone .row-property {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 4px 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-}
-.record-dialog-phone .row-property-name {
-  flex: 0 0 40%;
-  min-width: 0;
-  font-size: var(--text-md-plus, 13.5px);
-}
-.record-dialog-phone .row-property-value,
-.record-dialog-phone .record-value.readonly {
-  flex: 1;
-  min-width: 0;
-}
-.record-dialog-phone .record-value-wrap,
-.record-dialog-phone .record-value-wrap > .record-value {
-  width: 100%;
-  min-height: 44px;
-}
-.record-dialog-phone .record-value-wrap > .record-value {
-  justify-content: flex-start;
-  font-size: 15px;
-}
-
 /* ---- "Auf dem Handy zeigen" ---- */
 .phone-fields-setting {
   margin: 0;
@@ -623,4 +543,815 @@
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
+}
+
+/* ---- Sheets: grouped rows and a footer that stays ----
+   The settings dialog's language (app/settings-dialog.css): rows in a
+   rounded group, the label with its icon on the left, the value or a
+   switch on the right; the sheet's buttons at its foot while it scrolls. */
+.phone-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.phone-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  margin: 0;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+}
+.phone-rows > * + * {
+  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+.phone-row-button:active {
+  background: var(--hover);
+}
+.phone-row-button:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.phone-row-button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+.phone-row-button.danger {
+  color: var(--danger);
+}
+.phone-row-label {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.phone-row-label > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.phone-row-button.danger .phone-row-label > svg {
+  color: inherit;
+}
+.phone-row-sub {
+  color: var(--secondary);
+  font-size: 14px;
+}
+.phone-row-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--text);
+  font-size: 14px;
+  text-align: right;
+}
+.phone-row-value.empty {
+  color: var(--muted);
+}
+.phone-row-chevron,
+.phone-row-check {
+  flex: none;
+  color: var(--muted);
+}
+.phone-row-check {
+  color: var(--blue);
+}
+.phone-row-note {
+  margin: 0;
+  padding: 0 14px 12px 44px;
+  border: 0 !important;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.phone-row .fp-select,
+.phone-row select {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 62%;
+  min-height: 40px;
+}
+.phone-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.phone-sheet-footer {
+  position: sticky;
+  bottom: calc(-20px - var(--safe-bottom, 0px));
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 16px calc(-20px - var(--safe-right, 0px)) calc(-20px - var(--safe-bottom, 0px)) calc(-20px - var(--safe-left, 0px));
+  padding: 12px calc(20px + var(--safe-right, 0px)) calc(12px + var(--safe-bottom, 0px)) calc(20px + var(--safe-left, 0px));
+  border-top: 1px solid var(--border);
+  background: var(--modal-bg, var(--bg));
+}
+.phone-sheet-footer .button {
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.phone-sheet-footer .button.primary:only-child,
+.phone-sheet-footer .phone-sheet-footer-text + .button.primary:last-child {
+  min-width: 120px;
+}
+.phone-sheet-footer > .button.primary:only-child {
+  flex: 1;
+}
+.phone-sheet-footer-text {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+/* Sheets with grouped rows: the page colour behind the groups. */
+.modal.modal-sheet:is(.phone-action-sheet, .phone-quick-add, .phone-tool-sheet, .phone-quick-field-sheet, .meeting-popover-sheet:has(.phone-date)) {
+  --modal-bg: var(--surface);
+}
+.modal.modal-sheet:is(.phone-action-sheet, .phone-quick-add, .phone-tool-sheet, .phone-quick-field-sheet, .meeting-popover-sheet:has(.phone-date)) > .sheet-handle {
+  background: var(--modal-bg);
+}
+.modal.modal-sheet:is(.phone-action-sheet, .phone-quick-add, .phone-tool-sheet, .phone-quick-field-sheet, .meeting-popover-sheet:has(.phone-date)) .modal-heading h2 {
+  font-size: 17px;
+}
+
+/* ---- The full-screen record ---- */
+.phone-record {
+  /* Sideways swipes go to the next record; up and down scroll. */
+  touch-action: pan-y pinch-zoom;
+}
+.record-dialog-phone {
+  --modal-bg: var(--bg);
+}
+/* The top bar: ✕ on the left, "2 von 7" as a pill in the middle, ⋯ on
+   the right. The dialog's name ("Eintrag") stays for screen readers. */
+.record-dialog-phone > .modal-heading {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  margin-left: -10px;
+  margin-right: -10px;
+}
+.record-dialog-phone > .modal-heading h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.record-dialog-phone > .modal-heading > .icon-button {
+  grid-column: 1;
+  grid-row: 1;
+  order: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  justify-self: start;
+}
+.record-dialog-phone .modal-heading-actions {
+  display: contents;
+}
+.phone-record-pager {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
+}
+.record-dialog-phone .phone-record-pager .icon-button {
+  width: 44px;
+  height: 40px;
+  border-radius: 999px;
+  color: var(--text);
+}
+.record-dialog-phone .phone-record-pager .icon-button:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+}
+.phone-record-position {
+  min-width: 56px;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.record-dialog-phone .phone-record-more {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  width: 44px;
+  height: 44px;
+}
+/* A large title first. */
+.record-dialog-phone .row-detail > h2 {
+  margin: 6px 0 18px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.record-dialog-phone .row-detail > h2 :is(input, textarea, [contenteditable]) {
+  font: inherit;
+  letter-spacing: inherit;
+}
+.record-dialog-phone .row-cover {
+  margin: 0 -20px 16px;
+  border-radius: 0;
+}
+/* "Eigenschaften anordnen": the handles show, a note with "Fertig" above. */
+.phone-arrange-bar {
+  position: sticky;
+  top: var(--modal-heading-bottom, 0px);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--blue-light);
+  color: var(--accent-strong);
+  font-size: 13.5px;
+}
+.phone-arrange-bar > span {
+  flex: 1;
+}
+.phone-arrange-bar .button {
+  min-height: 36px;
+}
+/* The properties as one group of rows: the name with its icon on the
+   left, the value on the right with a chevron where a tap changes it. */
+.record-dialog-phone .record-properties-toggle {
+  min-height: 32px;
+  margin: 0 0 4px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.record-dialog-phone .record-properties:not(.collapsed) .record-properties-inner {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.record-dialog-phone .record-properties-inner > :is(.row-property, .row-property-sortable, .record-section, .ai-cell-control) + :is(.row-property, .row-property-sortable, .record-section, .ai-cell-control),
+.record-dialog-phone .record-properties-inner > .text-button {
+  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+.record-dialog-phone .row-property {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin: 0;
+  padding: 4px 6px 4px 14px;
+  font-size: 15px;
+}
+.record-dialog-phone .row-property-name {
+  flex: 0 1 auto;
+  max-width: 46%;
+  min-height: 44px;
+  gap: 10px;
+  color: var(--secondary);
+  font-size: 14.5px;
+}
+.record-dialog-phone .row-property-name > svg {
+  width: 17px;
+  height: 17px;
+}
+.record-dialog-phone .row-property-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.record-dialog-phone :is(.row-property-value, .record-value.readonly, .record-value-direct, .reminder-choice) {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  text-align: right;
+}
+.record-dialog-phone .record-value-wrap {
+  flex: 1;
+  justify-content: flex-end;
+  width: 100%;
+  min-height: 44px;
+}
+.record-dialog-phone .record-value-wrap > .record-value {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 4px 4px 8px;
+  font-size: 15px;
+  text-align: right;
+}
+.record-dialog-phone .record-value-wrap > .record-value > :not(.record-value-chevron) {
+  min-width: 0;
+}
+.record-value-chevron {
+  display: none;
+}
+.record-dialog-phone .record-value-wrap > .record-value > .record-value-chevron {
+  display: block;
+  flex: none;
+  color: var(--muted);
+}
+.record-dialog-phone .record-value-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.record-dialog-phone .record-value-empty {
+  color: var(--muted);
+}
+/* Long values (relations, files, formatted text) below their name. */
+.record-dialog-phone .row-property:has(.record-value-wrap[data-wide]) {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-top: 8px;
+  padding-bottom: 6px;
+}
+.record-dialog-phone .row-property:has(.record-value-wrap[data-wide]) > .row-property-name {
+  max-width: none;
+  min-height: 28px;
+}
+.record-dialog-phone .row-property:has(.record-value-wrap[data-wide]) > .row-property-value {
+  flex-basis: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.record-dialog-phone .record-value-wrap[data-wide] > .record-value {
+  justify-content: space-between;
+  padding-left: 0;
+  text-align: left;
+}
+/* The date with its reminder as a second, quieter line. */
+.phone-date-value {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+.phone-date-value > small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+/* Arranging: the handle in the middle of its row, inside the group. */
+.record-dialog-phone .row-property-sortable {
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 0;
+  align-items: center;
+}
+.record-dialog-phone .row-property-sortable > .record-property-handle {
+  align-self: center;
+  width: 36px;
+  height: 44px;
+  margin: 0 0 0 4px;
+  opacity: 1;
+}
+.record-dialog-phone .row-property-sortable > .row-property {
+  padding-left: 4px;
+}
+/* The rows added below the date (recurrence, repeating task, AI) keep
+   the rhythm. */
+.record-dialog-phone :is(.recurrence-property, .record-repeat) .row-property-value {
+  justify-content: flex-end;
+}
+.record-dialog-phone .record-properties-inner > .text-button {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  justify-content: flex-start;
+  color: var(--blue);
+}
+/* "Verwandte Seiten", "Verknüpft von": quiet disclosures below. */
+.record-dialog-phone .row-properties > :is(section, div):not(.record-properties) {
+  margin-top: 16px;
+}
+.record-dialog-phone .related-pages-toggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+}
+/* The text's toolbar only while one writes in it (above the keyboard). */
+.record-dialog-phone .editor-wrapper:not(.focus-inside) .editor-toolbar.record-toolbar {
+  display: none;
+}
+.modal.record-dialog-phone:has(.record-toolbar)::after {
+  height: 24px;
+}
+
+/* ---- The ⋯ sheet of the record ---- */
+.phone-action-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.phone-action-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 10px 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+.phone-action-tile > svg {
+  color: var(--secondary);
+}
+.phone-action-tile[aria-pressed="true"] > svg {
+  color: var(--warn);
+}
+.phone-action-tile:active {
+  background: var(--hover);
+}
+.phone-action-tile span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.phone-action-sheet .phone-rows:last-child {
+  margin-bottom: 0;
+}
+.phone-action-sheet .phone-row-label > svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- The date sheet ---- */
+.phone-date {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.phone-date-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.phone-date-chip {
+  flex: 1 1 auto;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.phone-date-chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--blue);
+  color: var(--on-accent);
+}
+.phone-date-month {
+  margin: 0 0 14px;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.phone-date-month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.phone-date-month-head strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.phone-date-month-head .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.phone-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+  row-gap: 2px;
+}
+.phone-date-weekday {
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.phone-date-day {
+  width: 44px;
+  max-width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.phone-date-day[aria-current="date"] {
+  color: var(--blue);
+  font-weight: 700;
+}
+.phone-date-day[aria-pressed="true"] {
+  background: var(--blue);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.phone-date-day:active {
+  background: var(--hover);
+}
+.phone-date-day:focus-visible,
+.phone-date-chip:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.phone-date-time-fields {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.phone-date-time-fields .fp-select,
+.phone-date-time-fields select {
+  max-width: none;
+  min-width: 76px;
+}
+.phone-date-zone {
+  margin: -6px 0 0;
+  font-size: 12.5px;
+  text-align: center;
+}
+.phone-date .error {
+  margin: 8px 0 0;
+}
+.meeting-popover-sheet .record-value-editor:has(.phone-date) {
+  padding-bottom: 0;
+}
+
+/* ---- Quick add ---- */
+.phone-quick-add form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+input.phone-quick-title {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+}
+input.phone-quick-title:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--blue-light);
+  outline: none;
+}
+.phone-quick-add .phone-rows {
+  margin: 0;
+}
+.phone-quick-add .phone-row-value .chip,
+.phone-quick-add .phone-row-value [class*="chip"] {
+  max-width: 100%;
+}
+.phone-quick-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ok);
+  font-size: 13.5px;
+}
+.phone-quick-add .phone-sheet-footer {
+  margin-top: 0;
+}
+.phone-quick-add .phone-sheet-footer .button.primary {
+  min-width: 120px;
+}
+.phone-quick-field-sheet .phone-sheet-body > :is(.fp-select, .option-picker, input, textarea) {
+  width: 100%;
+}
+/* Over the keyboard: the sheet ends at its top edge, so the title and the
+   buttons stay in sight (as the option sheets, app/globals.css #625). */
+@media (max-width: 600px) {
+  html.keyboard-docked .modal.modal-sheet.phone-quick-add {
+    top: var(--keyboard-visible-end);
+    bottom: auto;
+    translate: 0 -100%;
+    max-height: max(200px, calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 12px));
+  }
+  html.keyboard-docked .modal.modal-sheet.phone-quick-add .phone-sheet-footer {
+    bottom: -20px;
+    margin-bottom: -20px;
+    padding-bottom: 12px;
+  }
+}
+
+/* ---- Filter, sort and group sheets ---- */
+.phone-tool-sheet .phone-sheet-body > .chip-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.phone-condition {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.phone-condition-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 2px 4px 2px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+.phone-condition-head strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.phone-condition-head .icon-button {
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+}
+.phone-condition .chip-condition {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 14px 14px;
+}
+.phone-condition .chip-condition > * {
+  min-width: 0;
+}
+.phone-condition .chip-condition > :is(.fp-select, select, input):last-child:nth-child(odd),
+.phone-condition .chip-condition > :not(.fp-select, select):not(:first-child):not(:nth-child(2)) {
+  grid-column: 1 / -1;
+}
+.phone-condition :is(.fp-select, select, input) {
+  width: 100%;
+  min-height: 44px;
+}
+.phone-add-condition {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  border: 1.5px dashed color-mix(in srgb, var(--blue) 45%, var(--border));
+  border-radius: 14px;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+.phone-add-condition:disabled {
+  opacity: 0.5;
+}
+.phone-filter-advanced {
+  align-self: center;
+  min-height: 44px;
+  color: var(--secondary);
+}
+.phone-tool-sheet .chip-join {
+  width: 100%;
+  min-height: 44px;
+}
+.phone-tool-sheet .chip-condition:not(.phone-condition .chip-condition) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+  gap: 8px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+.phone-tool-sheet .chip-condition :is(.fp-select, select) {
+  width: 100%;
+  min-height: 44px;
+}
+.phone-tool-sheet .chip-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.phone-tool-sheet .chip-panel-actions .button {
+  min-height: 44px;
+}
+/* Grouping: the properties as one group of choices. */
+.phone-tool-sheet .group-chip-panel > label[data-active] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-bottom-width: 0;
+  background: var(--bg);
+  font-size: 15px;
+}
+.phone-tool-sheet .group-chip-panel > .chip-options-heading + label[data-active] {
+  border-radius: 14px 14px 0 0;
+}
+.phone-tool-sheet .group-chip-panel > label[data-active]:not(:has(+ label[data-active])) {
+  border-bottom-width: 1px;
+  border-radius: 0 0 14px 14px;
+}
+.phone-tool-sheet .group-chip-panel > .chip-options-heading + label[data-active]:not(:has(+ label[data-active])) {
+  border-radius: 14px;
+}
+.phone-tool-sheet .group-chip-panel {
+  gap: 0 !important;
+}
+.phone-tool-sheet .group-chip-panel > label[data-active="true"] {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.phone-tool-sheet .chip-options-heading {
+  margin: 0 0 6px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.phone-tool-sheet .group-chip-more {
+  margin-top: 14px;
+}
+.phone-tool-sheet .group-chip-more > label:not(.checkbox-label) {
+  display: grid;
+  gap: 6px;
 }

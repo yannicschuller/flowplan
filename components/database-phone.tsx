@@ -18,6 +18,7 @@ import {
   Check,
   CheckCircle,
   Copy,
+  DotsThree,
   DotsThreeVertical,
   Funnel,
   MagnifyingGlass,
@@ -32,6 +33,7 @@ import {
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, api } from "./ui";
+import { useRecordExportItems, type RecordExportProps } from "./record-export";
 import { ScrollFade } from "./scroll-fade";
 import { safeCollisionPadding } from "./safe-area";
 import { nativeHaptic } from "@/lib/native-app";
@@ -212,8 +214,8 @@ export type CardAction = { id: string; label: string; icon: ReactNode; danger?: 
 
 /** How long a finger rests on a card before it is selected. */
 export const LONG_PRESS_MS = 480;
-/** How far a card slides open to reveal its More actions. */
-const REVEAL_PX = 266;
+/** How wide one of a card's More actions is behind it. */
+const REVEAL_ACTION_PX = 88;
 
 /**
  * One record as a card: the title and its chips. A tap opens it (or, while
@@ -252,6 +254,8 @@ export function PhoneCard({
   const t = useT();
   const wrap = useRef<HTMLDivElement>(null),
     card = useRef<HTMLDivElement>(null);
+  // How far the card slides open: as wide as its actions.
+  const REVEAL_PX = actions.length * REVEAL_ACTION_PX + 12;
   const [revealed, setRevealed] = useState(false);
   const [sliding, setSliding] = useState<"right" | "left" | null>(null);
   // The ⋯ menu opens on a tap (click), not when a finger comes down on it:
@@ -583,6 +587,7 @@ export function PhoneTools({
   onQuery,
   onConfigure,
   onTable,
+  onReset,
   extra,
 }: {
   views: { id: string; name: string; icon: ReactNode }[];
@@ -600,6 +605,9 @@ export function PhoneTools({
   onQuery: (query: string) => void;
   onConfigure: () => void;
   onTable: () => void;
+  // "Zurücksetzen" at the foot of the sort and group sheets (the filter
+  // sheet has its own, components/database-toolbar.tsx).
+  onReset?: { sort?: () => void; group?: () => void };
   extra?: ReactNode;
 }) {
   const t = useT();
@@ -693,7 +701,7 @@ export function PhoneTools({
                 enterKeyHint="search"
               />
               {sheetBody("search")}
-              <div className="phone-sheet-actions">
+              <div className="phone-sheet-footer">
                 {query && (
                   <button type="button" className="button" onClick={() => onQuery("")}>
                     {t("Leeren", "Clear")}
@@ -705,7 +713,21 @@ export function PhoneTools({
               </div>
             </form>
           ) : (
-            <div className="phone-sheet-body">{sheetBody(sheet)}</div>
+            <>
+              <div className="phone-sheet-body">{sheetBody(sheet)}</div>
+              {sheet !== "filter" && (
+                <div className="phone-sheet-footer">
+                  {onReset?.[sheet] && active[sheet] && (
+                    <button type="button" className="button" onClick={onReset[sheet]}>
+                      {t("Zurücksetzen", "Reset")}
+                    </button>
+                  )}
+                  <button type="button" className="button primary" onClick={() => onSheet(null)}>
+                    {t("Fertig", "Done")}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </Modal>
       )}
@@ -717,20 +739,25 @@ export function PhoneTools({
 // ---- Quick add ----
 
 /**
- * The round "+" above the tab bar and its sheet: the title and the most
- * important properties; "Speichern" closes, "Speichern & nächster" empties
- * it for the next record.
+ * The round "+" above the tab bar and its sheet: the title, large and
+ * focused, then the most important properties as rows that open their own
+ * sheet; "Speichern" closes, "Speichern & nächster" empties it for the next
+ * record. Both stay at the sheet's foot, above the keyboard.
  */
 export function PhoneQuickAdd({
   fields,
   titleName,
   editor,
+  preview,
   onSave,
 }: {
   fields: { id: string; name: string; icon: ReactNode }[];
   titleName: string;
-  // The property's own editor, as in the record.
-  editor: (fieldId: string, value: unknown, onChange: (value: unknown) => void) => ReactNode;
+  // The property's own editor, as in the record; `done` closes its sheet
+  // (after one choice, or "Fertig" in the date sheet).
+  editor: (fieldId: string, value: unknown, onChange: (value: unknown) => void, done: () => void) => ReactNode;
+  // A chosen value as the row shows it (null: none yet).
+  preview: (fieldId: string, value: unknown) => ReactNode | null;
   onSave: (title: string, values: Record<string, unknown>) => Promise<unknown>;
 }) {
   const t = useT();
@@ -738,13 +765,12 @@ export function PhoneQuickAdd({
   const [title, setTitle] = useState("");
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
-  const [round, setRound] = useState(0);
   const [saved, setSaved] = useState(0);
+  const [editing, setEditing] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const reset = () => {
     setTitle("");
     setValues({});
-    setRound((n) => n + 1);
   };
   const save = async (next: boolean) => {
     if (!title.trim() || busy) return;
@@ -757,6 +783,7 @@ export function PhoneQuickAdd({
     if (next) requestAnimationFrame(() => input.current?.focus());
     else setOpen(false);
   };
+  const field = fields.find((f) => f.id === editing);
   return (
     <>
       <button
@@ -772,47 +799,54 @@ export function PhoneQuickAdd({
         <Plus size={24} weight="bold" />
       </button>
       {open && (
-        <Modal sheet open title={t("Neuer Eintrag", "New record")} onClose={() => setOpen(false)} className="phone-quick-add">
+        <Modal sheet open title={t("Neuer Eintrag", "New record")} onClose={() => setOpen(false)} className="phone-quick-add"
+          // The title takes the focus, not the sheet: one types it first.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            input.current?.focus({ preventScroll: true });
+          }}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void save(false);
             }}
           >
-            <label className="phone-quick-title">
-              <span className="sr-only">{titleName}</span>
-              <input
-                ref={input}
-                autoFocus
-                value={title}
-                placeholder={titleName}
-                aria-label={titleName}
-                maxLength={2000}
-                onChange={(e) => setTitle(e.target.value)}
-                enterKeyHint="done"
-              />
-            </label>
+            <input
+              ref={input}
+              className="phone-quick-title"
+              autoFocus
+              value={title}
+              placeholder={titleName}
+              aria-label={titleName}
+              maxLength={2000}
+              onChange={(e) => setTitle(e.target.value)}
+              enterKeyHint="done"
+            />
             {fields.length > 0 && (
-              <div className="phone-quick-fields" key={round}>
-                {fields.map((f) => (
-                  <div key={f.id} className="phone-quick-field">
-                    <span className="phone-quick-name">
-                      {f.icon}
-                      {f.name}
-                    </span>
-                    <span className="phone-quick-value">
-                      {editor(f.id, values[f.id], (value) => setValues((v) => ({ ...v, [f.id]: value })))}
-                    </span>
-                  </div>
-                ))}
+              <div className="phone-rows" role="group" aria-label={t("Eigenschaften", "Properties")}>
+                {fields.map((f) => {
+                  const shown = values[f.id] === undefined ? null : preview(f.id, values[f.id]);
+                  return (
+                    <button key={f.id} type="button" className="phone-row phone-row-button" aria-haspopup="dialog" onClick={() => setEditing(f.id)}>
+                      <span className="phone-row-label">
+                        {f.icon}
+                        <span>{f.name}</span>
+                      </span>
+                      <span className={`phone-row-value${shown ? "" : " empty"}`}>{shown ?? t("Hinzufügen", "Add")}</span>
+                      <CaretRight size={15} className="phone-row-chevron" aria-hidden />
+                    </button>
+                  );
+                })}
               </div>
             )}
             {saved > 0 && (
               <p className="phone-quick-saved" role="status">
+                <CheckCircle size={16} weight="fill" aria-hidden />
                 {saved === 1 ? t("1 Eintrag gespeichert", "1 record saved") : t(`${saved} Einträge gespeichert`, `${saved} records saved`)}
               </p>
             )}
-            <div className="phone-sheet-actions">
+            <div className="phone-sheet-footer">
               <button type="button" className="button" disabled={!title.trim() || busy} onClick={() => void save(true)}>
                 {t("Speichern & nächster", "Save & next")}
               </button>
@@ -821,6 +855,13 @@ export function PhoneQuickAdd({
               </button>
             </div>
           </form>
+        </Modal>
+      )}
+      {open && field && (
+        <Modal sheet open title={field.name} onClose={() => setEditing(null)} className="phone-quick-field-sheet">
+          <div className="phone-sheet-body">
+            {editor(field.id, values[field.id], (value) => setValues((v) => ({ ...v, [field.id]: value })), () => setEditing(null))}
+          </div>
         </Modal>
       )}
     </>
@@ -953,6 +994,95 @@ export function PhoneRecordPager({
         <CaretRight size={18} />
       </button>
     </nav>
+  );
+}
+
+export type SheetAction = {
+  id: string;
+  icon: ReactNode;
+  label: string;
+  run: () => void;
+  // A state that is on (favourite, reading mode): a check at the end.
+  active?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+};
+
+/**
+ * The ⋯ of the full-screen record: one sheet with the rarer actions –
+ * favourite, link and share as large buttons on top, then the record's
+ * page, reading mode, icon, cover and layout, the export and AI entries
+ * of "Weitere Aktionen" (components/record-export.tsx), and deleting.
+ */
+export function PhoneRecordMenu({
+  title,
+  quick,
+  groups,
+  exportProps,
+  danger,
+}: {
+  title: string;
+  quick: SheetAction[];
+  groups: SheetAction[][];
+  exportProps: RecordExportProps;
+  danger?: SheetAction | null;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const { items } = useRecordExportItems(exportProps);
+  // The sheet closes first; what the action opens (a dialog, the share
+  // sheet) comes after it.
+  const choose = (action: { run: () => void; disabled?: boolean }) => {
+    if (action.disabled) return;
+    setOpen(false);
+    setTimeout(action.run, 0);
+  };
+  const row = (a: SheetAction) => (
+    <button
+      key={a.id}
+      type="button"
+      className={`phone-row phone-row-button${a.danger ? " danger" : ""}`}
+      aria-pressed={a.active === undefined ? undefined : a.active}
+      aria-disabled={a.disabled || undefined}
+      data-action={a.id}
+      onClick={() => choose(a)}
+    >
+      <span className="phone-row-label">
+        {a.icon}
+        <span>{a.label}</span>
+      </span>
+      {a.active && <Check size={16} weight="bold" className="phone-row-check" aria-hidden />}
+    </button>
+  );
+  return (
+    <>
+      <button type="button" className="icon-button phone-record-more" aria-label={t("Weitere Aktionen", "More actions")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        <DotsThree size={22} weight="bold" />
+      </button>
+      {open && (
+        <Modal sheet open title={title} onClose={() => setOpen(false)} className="phone-action-sheet">
+          {quick.length > 0 && (
+            <div className="phone-action-tiles">
+              {quick.map((a) => (
+                <button key={a.id} type="button" className="phone-action-tile" aria-pressed={a.active === undefined ? undefined : a.active} data-action={a.id} disabled={a.disabled} onClick={() => choose(a)}>
+                  {a.icon}
+                  <span>{a.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {groups
+            .filter((g) => g.length)
+            .map((g) => (
+              <div key={g[0].id} className="phone-rows">
+                {g.map(row)}
+              </div>
+            ))}
+          <div className="phone-rows">{items.map((item) => row({ id: item.id, icon: item.icon, label: item.label, disabled: item.disabled, run: item.run }))}</div>
+          {danger && <div className="phone-rows">{row({ ...danger, danger: true })}</div>}
+        </Modal>
+      )}
+    </>
   );
 }
 

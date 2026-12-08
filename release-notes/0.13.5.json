@@ -109,8 +109,8 @@
   ],
   "improvements": [
     {
-      "de": "Datenbanken auf dem Handy: Tabellen zeigen Karten mit bis zu vier Eigenschaften. Einträge öffnen bildschirmfüllend und lassen sich zum nächsten wischen; Wischen auf Karten erledigt oder zeigt mehr, + legt schnell an, langes Drücken wählt mehrere aus, Gruppen klappen ein.",
-      "en": "Databases on phones: tables show cards with up to four properties. Records open full screen and swipe to the next; swiping a card completes it or shows more, + adds quickly, a long press selects several, groups fold.",
+      "de": "Datenbanken auf dem Handy: Tabellen zeigen Karten. Einträge öffnen bildschirmfüllend mit schlanker Leiste, ⋯-Menü und Eigenschaften als ruhige Zeilen; das Datum hat ein eigenes Blatt mit Heute, Morgen, Kalender, Uhrzeit und Erinnerung. Wischen erledigt, + legt schnell an, Filter als Sätze.",
+      "en": "Databases on phones: tables show cards. Records open full screen with a slim bar, a ⋯ menu and the properties as calm rows; the date has a sheet of its own with Today, Tomorrow, a calendar, the time and the reminder. Swiping completes, + adds quickly, filters read as sentences.",
       "issues": [
         992
       ]

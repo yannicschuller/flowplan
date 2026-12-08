@@ -6,7 +6,7 @@ import { safeCollisionPadding } from "./safe-area";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { BellRinging, DotsThree, DownloadSimple, FileCsv, FileDoc, FileText, FileZip, NotePencil, Printer, QrCode, Sparkle, SquaresFour } from "@phosphor-icons/react";
 import { openPageReminder } from "./page-reminder-open";
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { serverMessage } from "@/lib/server-message";
 import { flushOpenDocuments } from "@/lib/document-flush";
 import { exportName } from "@/lib/export-name";
@@ -92,18 +92,7 @@ export function DatabaseExportMenu({
   );
 }
 
-// The record header: export one record or print it, or turn it into a page.
-export function RecordExportMenu({
-  pageId,
-  rowId,
-  title,
-  printRoot,
-  onError,
-  onToPage,
-  onApplyTemplate,
-  onQr,
-  onSuggestTitle,
-}: {
+export type RecordExportProps = {
   pageId: string;
   rowId: string;
   title: string;
@@ -116,7 +105,13 @@ export function RecordExportMenu({
   onQr?: () => void;
   // "Titel mit KI vorschlagen" (#805, components/ai-title-suggest.tsx).
   onSuggestTitle?: () => void;
-}) {
+};
+export type RecordMenuItem = { id: string; icon: ReactNode; label: string; run: () => void; disabled?: boolean; separator?: boolean };
+
+// The entries of the record's "Weitere Aktionen": the menu below, and the
+// ⋯ sheet of the full-screen record on phones (components/database-phone.tsx).
+// `separator`: a line before the entry.
+export function useRecordExportItems({ pageId, rowId, title, printRoot, onError, onToPage, onApplyTemplate, onQr, onSuggestTitle }: RecordExportProps) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const run = (format: "markdown" | "zip") => () =>
@@ -127,6 +122,28 @@ export function RecordExportMenu({
       .catch((e) => onError((e as Error).message))
       .finally(() => setBusy(false));
   };
+  const items: RecordMenuItem[] = [
+    { id: "markdown", icon: <FileText />, label: t("Als Markdown exportieren (.md)", "Export as Markdown (.md)"), run: run("markdown") },
+    { id: "zip", icon: <FileZip />, label: t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)"), run: run("zip") },
+    { id: "word", icon: <FileDoc />, label: busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word exportieren (DOCX)", "Export as Word (DOCX)"), run: word, disabled: busy },
+    { id: "print", icon: <Printer />, label: t("Drucken / PDF", "Print / PDF"), run: () => requestPrint({ kind: "page", run: (options) => printPage(printRoot() || undefined, options) }) },
+    ...(onQr ? [{ id: "qr", icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr }] : []),
+    // A reminder of this record for oneself (#810).
+    { id: "remind", icon: <BellRinging />, label: t("Erinnern …", "Remind me …"), run: () => openPageReminder({ pageId, rowId, title }) },
+  ];
+  const more: RecordMenuItem[] = [
+    ...(onSuggestTitle ? [{ id: "suggest-title", icon: <Sparkle />, label: t("Titel mit KI vorschlagen", "Suggest a title with AI"), run: onSuggestTitle }] : []),
+    ...(onApplyTemplate ? [{ id: "template", icon: <SquaresFour />, label: t("Vorlage anwenden …", "Apply template …"), run: onApplyTemplate }] : []),
+    ...(onToPage ? [{ id: "to-page", icon: <NotePencil />, label: t("In Seite umwandeln …", "Turn into page …"), run: onToPage }] : []),
+  ];
+  if (more.length) more[0] = { ...more[0], separator: true };
+  return { items: [...items, ...more], busy };
+}
+
+// The record header: export one record or print it, or turn it into a page.
+export function RecordExportMenu(props: RecordExportProps) {
+  const t = useT();
+  const { items, busy } = useRecordExportItems(props);
   return (
     <Dropdown.Root>
       <Dropdown.Trigger asChild>
@@ -136,52 +153,15 @@ export function RecordExportMenu({
       </Dropdown.Trigger>
       <Dropdown.Portal>
         <Dropdown.Content collisionPadding={safeCollisionPadding()} className="dropdown" align="end" sideOffset={4}>
-          <Dropdown.Item className="dropdown-item" onSelect={run("markdown")}>
-            <FileText />
-            {t("Als Markdown exportieren (.md)", "Export as Markdown (.md)")}
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={run("zip")}>
-            <FileZip />
-            {t("Markdown mit Dateien (.zip)", "Markdown with files (.zip)")}
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" disabled={busy} onSelect={word}>
-            <FileDoc />
-            {busy ? t("Word wird erstellt …", "Creating Word file …") : t("Als Word exportieren (DOCX)", "Export as Word (DOCX)")}
-          </Dropdown.Item>
-          <Dropdown.Item className="dropdown-item" onSelect={() => requestPrint({ kind: "page", run: (options) => printPage(printRoot() || undefined, options) })}>
-            <Printer />
-            {t("Drucken / PDF", "Print / PDF")}
-          </Dropdown.Item>
-          {onQr && (
-            <Dropdown.Item className="dropdown-item" onSelect={onQr}>
-              <QrCode />
-              {t("QR-Code", "QR code")}
-            </Dropdown.Item>
-          )}
-          {/* A reminder of this record for oneself (#810). */}
-          <Dropdown.Item className="dropdown-item" onSelect={() => openPageReminder({ pageId, rowId, title })}>
-            <BellRinging />
-            {t("Erinnern …", "Remind me …")}
-          </Dropdown.Item>
-          {(onToPage || onApplyTemplate || onSuggestTitle) && <Dropdown.Separator className="dropdown-separator" />}
-          {onSuggestTitle && (
-            <Dropdown.Item className="dropdown-item" onSelect={onSuggestTitle}>
-              <Sparkle />
-              {t("Titel mit KI vorschlagen", "Suggest a title with AI")}
-            </Dropdown.Item>
-          )}
-          {onApplyTemplate && (
-            <Dropdown.Item className="dropdown-item" onSelect={onApplyTemplate}>
-              <SquaresFour />
-              {t("Vorlage anwenden …", "Apply template …")}
-            </Dropdown.Item>
-          )}
-          {onToPage && (
-            <Dropdown.Item className="dropdown-item" onSelect={onToPage}>
-              <NotePencil />
-              {t("In Seite umwandeln …", "Turn into page …")}
-            </Dropdown.Item>
-          )}
+          {items.map((item) => (
+            <Fragment key={item.id}>
+              {item.separator && <Dropdown.Separator className="dropdown-separator" />}
+              <Dropdown.Item className="dropdown-item" disabled={item.disabled} onSelect={item.run}>
+                {item.icon}
+                {item.label}
+              </Dropdown.Item>
+            </Fragment>
+          ))}
         </Dropdown.Content>
       </Dropdown.Portal>
     </Dropdown.Root>
