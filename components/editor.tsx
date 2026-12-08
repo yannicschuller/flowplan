@@ -1002,7 +1002,9 @@ export default function DocumentEditor({
           undoRedo: false,
           link: {
             openOnClick: false,
-            HTMLAttributes: { rel: "noopener noreferrer" },
+            // Links are left out of the spellchecker (#1001): its red squiggle over
+            // the link underline made link colours look inconsistent.
+            HTMLAttributes: { rel: "noopener noreferrer", spellcheck: "false" },
           },
         }),
         FlowCode,

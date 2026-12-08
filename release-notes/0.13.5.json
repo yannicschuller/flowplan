@@ -105,6 +105,13 @@
       "issues": [
         986
       ]
+    },
+    {
+      "de": "Links im Text sind von der Rechtschreibprüfung ausgenommen: Die rote Wellenlinie ließ Links uneinheitlich gefärbt wirken.",
+      "en": "Links in text are left out of the spellchecker: its red squiggle made links look inconsistently coloured.",
+      "issues": [
+        1001
+      ]
     }
   ],
   "improvements": [

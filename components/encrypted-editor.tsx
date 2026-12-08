@@ -177,7 +177,7 @@ export default function EncryptedEditor({
       immediatelyRender: false,
       editable,
       extensions: [
-        StarterKit.configure({ code: false, undoRedo: false, link: { openOnClick: false, HTMLAttributes: { rel: "noopener noreferrer" } } }),
+        StarterKit.configure({ code: false, undoRedo: false, link: { openOnClick: false, HTMLAttributes: { rel: "noopener noreferrer", spellcheck: "false" } } }),
         FlowCode,
         TaskList,
         // The states of a task and Ctrl/Cmd+L (#201), as in other documents.

@@ -486,7 +486,7 @@ export default function RichTextEditor({
           defaultProtocol: "https",
           isAllowedUri: (url) => !!safeHref(url),
           shouldAutoLink: (url) => !!safeHref(/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`),
-          HTMLAttributes: { target: "_blank", rel: "noopener noreferrer", class: null },
+          HTMLAttributes: { target: "_blank", rel: "noopener noreferrer", class: null, spellcheck: "false" },
         },
       }),
       ...(form ? [InlineColor] : []),
