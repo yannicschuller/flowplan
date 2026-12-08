@@ -47,7 +47,7 @@ test("cells are written as the table shows them", () => {
   assert.equal(clipboardCell({ id: "c", name: "C", type: "created_by" }, "u1", ctx), "Ada");
   assert.equal(clipboardCell({ id: "f", name: "F", type: "files" }, ["/api/files/00000000-0000-4000-8000-000000000001", "https://x.org/a/plan.png"], ctx), "Beleg.pdf, plan.png");
   assert.equal(clipboardCell({ id: "s", name: "S", type: "sprint" }, "s1", ctx), "Sprint 4");
-  assert.equal(clipboardCell({ id: "t", name: "T", type: "time" }, 5400, ctx), "1 h 30 min");
+  assert.equal(clipboardCell({ id: "t", name: "T", type: "time" }, 5400, ctx), "1h 30m");
   assert.equal(nbsp(clipboardCell({ id: "p", name: "P", type: "progress" }, 0.5, ctx)), "50 %");
   assert.equal(clipboardCell({ id: "l", name: "L", type: "checklist" }, [{ text: "A", done: true }, { text: "B" }], ctx), "[x] A; [ ] B");
   assert.equal(nbsp(clipboardCell({ id: "x", name: "X", type: "formula", format: "percent" }, 0.25, ctx)), "25 %");

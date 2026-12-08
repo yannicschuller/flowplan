@@ -34,7 +34,7 @@ test("time tracking in the record and the report", async ({ page }, info) => {
   await time.getByRole("button", { name: /Stopp/ }).click();
   await time.getByLabel(/Dauer/).fill("1:30");
   await time.getByRole("button", { name: "Nachtragen" }).click();
-  await expect(time.locator(".record-time-head strong")).toHaveText(/1 h 30 min/);
+  await expect(time.locator(".record-time-head strong")).toHaveText(/1h 30m/);
   await expect(time.locator(".record-time-head strong")).toHaveClass(/over/);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Weitere Werkzeuge" }).click();

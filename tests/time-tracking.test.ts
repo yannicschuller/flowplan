@@ -72,5 +72,10 @@ test("durations", () => {
   assert.equal(parseMinutes("1:30"), 90);
   assert.equal(parseMinutes("1,5h"), 90);
   assert.equal(parseMinutes("45"), 45);
-  assert.equal(formatDuration(5400), "1 h 30 min");
+  assert.equal(formatDuration(5400), "1h 30m");
+  assert.equal(formatDuration(1800), "30m");
+  assert.equal(formatDuration(10800), "3h");
+  assert.equal(parseMinutes("45m"), 45);
+  assert.equal(parseMinutes("45 min"), 45);
+  assert.equal(parseMinutes("1h 30m"), 90);
 });

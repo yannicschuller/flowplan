@@ -362,6 +362,13 @@
       "issues": [
         1000
       ]
+    },
+    {
+      "de": "Zeiterfassung: Dauern stehen einheitlich kurz als „1h 30m“, „30m“ oder „3h“ (vorher „1 h 30 min“). Beim Nachtragen gehen auch „45m“ und „1h 30m“.",
+      "en": "Time tracking: durations read the same short way, “1h 30m”, “30m” or “3h” (was “1 h 30 min”). Adding time also takes “45m” and “1h 30m”.",
+      "issues": [
+        1004
+      ]
     }
   ]
 }

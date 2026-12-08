@@ -1,19 +1,22 @@
-// "3 h 20 min" for time tracking. Client-safe.
+// "3h 20m" for time tracking: hours and minutes both as one letter, like
+// most time trackers (#1004; it was "3 h 20 min"). Client-safe.
 export function formatDuration(seconds: number) {
   const minutes = Math.round(seconds / 60);
   const h = Math.floor(minutes / 60),
     m = minutes % 60;
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  if (!h) return `${m}m`;
+  return m ? `${h}h ${m}m` : `${h}h`;
 }
-// "90", "1:30" or "1,5h" → minutes.
+// "90", "1:30", "1,5h", "45m", "45 min" or "1h 30m" → minutes.
 export function parseMinutes(text: string) {
   const s = text.trim().toLowerCase().replace(",", ".");
   const clock = /^(\d+):(\d{1,2})$/.exec(s);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
   const inHours = /^(\d+(?:\.\d+)?)\s*h$/.exec(s);
   if (inHours) return Math.round(Number(inHours[1]) * 60);
-  const plain = Number(s.replace(/\s*min$/, ""));
+  const both = /^(\d+(?:\.\d+)?)\s*h\s*(\d+)\s*(?:m|min)$/.exec(s);
+  if (both) return Math.round(Number(both[1]) * 60) + Number(both[2]);
+  const plain = Number(s.replace(/\s*(?:min|m)$/, ""));
   return Number.isFinite(plain) ? Math.round(plain) : 0;
 }
 // Decimal hours, e.g. 3.25 (reports, CSV).
