@@ -1,5 +1,6 @@
 "use client";
-// Settings → Darstellung & Sprache: language (profile, all devices),
+// Settings → Darstellung & Sprache: language (profile, all devices), "Uhrzeit"
+// (#986, lib/clock.ts: automatic, 24 or 12 hours; profile, all devices),
 // light or dark (this device), the workspace's look, Flowplan's own (#196) or
 // the person's own accent and background (#796; profile, all devices), the page icon above or next to the title (#214,
 // profile, all devices), the arrow after links to the web (#217, profile,
@@ -67,6 +68,10 @@ import type { Bootstrap } from "@/lib/types";
 import type { LookChoice, PersonalLook } from "@/lib/workspace-theme";
 import { pendingPatch, type PendingPatch } from "@/lib/pending-patch";
 import { AccentPicker, BackgroundPicker, SWATCHES } from "./look-pickers";
+import { clockPref, formatTimeOfDay, setClockPrefLocal } from "@/lib/clock";
+import { useClockPref, useClockVersion } from "@/lib/use-clock";
+import type { ClockPref } from "@/lib/clock-pref";
+import { LOCALE_TAG } from "@/lib/locale-tag";
 
 export default function AppearanceSection() {
   const t = useT();
@@ -225,6 +230,23 @@ export default function AppearanceSection() {
       }
     });
   };
+  // "Uhrzeit" (#986, lib/clock.ts), with an example in the clock it gives.
+  const clock = useClockPref();
+  useClockVersion();
+  const [clockStatus, runClock] = useSaveState();
+  const chooseClock = (value: ClockPref) => {
+    const before = clockPref();
+    setClockPrefLocal(value);
+    void runClock(async () => {
+      try {
+        await mutate({ action: "profile.clock", clock: value });
+      } catch (e) {
+        setClockPrefLocal(before);
+        throw e;
+      }
+    });
+  };
+  const clockExample = formatTimeOfDay(new Date(2026, 0, 1, 21, 5), LOCALE_TAG);
   const canvas = useWhiteboardCanvas();
   const [canvasStatus, runCanvas] = useSaveState();
   const chooseCanvas = (value: WhiteboardCanvasPref) => {
@@ -322,6 +344,30 @@ export default function AppearanceSection() {
               <option key={l} value={l} lang={l}>{`${LANGUAGES[l].flag} ${LANGUAGES[l].name}`}</option>
             ))}
           </Select>
+        </SettingRow>
+        <SettingRow
+          anchor="clock"
+          label={t("Uhrzeit", "Time format")}
+          description={t(
+            "Automatisch folgt in der App für iPhone, iPad und Android der 24-Stunden-Einstellung des Geräts, sonst der Sprache. Datumseigenschaften in Datenbanken behalten ihr eigenes Format. Gilt auf allen Geräten.",
+            "Automatic follows the device's 24-hour setting in the iPhone, iPad and Android app, otherwise the language. Date properties in databases keep their own format. Applies on all devices.",
+          )}
+        >
+          <SaveState status={clockStatus} />
+          <small className="muted clock-example" aria-live="polite">{clockExample}</small>
+          <div className="segmented" role="radiogroup" aria-label={t("Uhrzeit", "Time format")}>
+            {(
+              [
+                ["auto", t("Automatisch", "Automatic")],
+                ["24", t("24 Stunden", "24 hours")],
+                ["12", t("12 Stunden", "12 hours")],
+              ] as const
+            ).map(([value, label]) => (
+              <label key={value} data-active={clock === value}>
+                <input type="radio" name="clock" checked={clock === value} onChange={() => chooseClock(value)} /> {label}
+              </label>
+            ))}
+          </div>
         </SettingRow>
         <SettingRow
           anchor="color-theme"

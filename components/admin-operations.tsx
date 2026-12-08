@@ -1,6 +1,7 @@
 "use client";
 // Health alerts to a webhook of the operator (lib/admin-ops.ts), a card of
 // Administration → Überwachung.
+import { clockOptions } from "@/lib/clock";
 import { useId, useState } from "react";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -9,7 +10,7 @@ import type { AlertEvent, OpsOverview } from "@/lib/admin-ops";
 import { confirmAsk } from "./confirm-dialog";
 
 const when = (ms: number | null) =>
-  ms ? new Date(ms).toLocaleString(LOCALE_TAG, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "–";
+  ms ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })) : "–";
 
 export function AlertsForm({
   alerts,

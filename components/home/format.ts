@@ -1,5 +1,6 @@
 // Small formatting helpers of the start page (also used elsewhere in the
 // workspace): the greeting by time of day, edit times, dates.
+import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { translate, type Locale } from "@/lib/i18n";
 
@@ -46,7 +47,7 @@ export function dayHeading(day: string, today: string, t: (de: string, en: strin
 }
 export function clockTime(iso: string) {
   const date = new Date(iso);
-  return Number.isFinite(date.getTime()) ? date.toLocaleTimeString(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" }) : "";
+  return Number.isFinite(date.getTime()) ? date.toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" })) : "";
 }
 export function hours(value: number) {
   return `${value.toLocaleString(LOCALE_TAG, { maximumFractionDigits: 1 })} h`;

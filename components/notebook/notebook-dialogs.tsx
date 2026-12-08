@@ -2,6 +2,7 @@
 // The dialogs of the page overview: a title (rename a sheet, mark it as a
 // chapter), copy or move sheets into another notebook, a link on a sheet
 // (to another sheet or any page), and the deleted sheets.
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowCounterClockwise, FileText, FolderSimple, Notebook } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -300,7 +301,7 @@ export function TrashDialog({ open, pageId, onClose, onRestore }: { open: boolea
       .then((r) => setList(r.trash))
       .catch((e) => setError((e as Error).message));
   }, [open, pageId]);
-  const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  const when = (at: number) => new Date(at).toLocaleString(undefined, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   return (
     <Modal sheet open={open} onClose={onClose} title={t("Gelöschte Blätter", "Deleted sheets")} className="notebook-trash-dialog">
       <div className="notebook-paper-form">

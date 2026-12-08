@@ -4,6 +4,7 @@
 // its graph and what differs from the current draft (nodes added, removed,
 // changed with their settings before and after) and can become the draft –
 // never the active version directly.
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import { api } from "../ui";
@@ -69,7 +70,7 @@ export function VersionsView({
       live = false;
     };
   }, [open, pageId, onError]);
-  const time = new Intl.DateTimeFormat(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const time = new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   const entries = useMemo<Entry[]>(() => {
     if (!data) return [];
     const v: Entry[] = data.versions.map((x) => ({

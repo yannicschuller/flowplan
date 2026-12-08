@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 188;
+export const SCHEMA_VERSION = 189;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1869,6 +1869,8 @@ function migrate(d: DatabaseSync) {
   // Schema 188 – voice rooms and video clips (calls package,
   // lib/chat-rules.ts, lib/clips.ts): chat_channels.voice and video_clips.
   migrateVoiceRoomsAndClips(d);
+  // Schema 189 – "Uhrzeit" per person (#986, lib/clock-pref.ts): users.clock.
+  migrateClockPref(d);
   // "Verwandte Seiten" of records folded or open (lib/page-view-prefs.ts):
   // a new nullable column an older version leaves alone, so the schema
   // number stays.
@@ -3416,6 +3418,14 @@ export function migrateRecordPropertyPrefs(d: DatabaseSync) {
 export function migratePageOpenPref(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "page_open"))
     d.exec("ALTER TABLE users ADD COLUMN page_open TEXT");
+}
+// Schema 189 – users.clock (#986, lib/clock-pref.ts): times of day in 24 hours
+// ('24') or 12 hours ('12'); NULL = automatic (the device's setting where
+// an app reports it, else the language's). An older version would ignore
+// it, hence the number.
+export function migrateClockPref(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "clock"))
+    d.exec("ALTER TABLE users ADD COLUMN clock TEXT");
 }
 // Schema 186 – page_view_prefs.feed_folds (#981, lib/feed-folds.ts): the
 // person's folded records in the database's feed views, a JSON object per

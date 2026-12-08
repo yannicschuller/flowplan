@@ -8,6 +8,7 @@ import { useAiAvailability, useAiBlockedHint } from "./ai-context";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { Select } from "./select";
+import { formatTimeOfDay } from "@/lib/clock";
 import { LOCALE_TAG, PAGE_LOCALE, tr } from "@/lib/locale-tag";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -1287,7 +1288,6 @@ type DayEvent = {
   attendees?: { email: string; name: string }[];
   noteId?: string;
 };
-const time = new Intl.DateTimeFormat(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" });
 export function JournalDayBar({
   pageId,
   trackers,
@@ -1372,7 +1372,7 @@ export function JournalDayBar({
     );
   };
   const eventTime = (event: DayEvent) =>
-    event.timed ? time.format(new Date(event.start)) : t("Ganztägig", "All day");
+    event.timed ? formatTimeOfDay(new Date(event.start), LOCALE_TAG) : t("Ganztägig", "All day");
   // Nothing switched on and no appointments: no bar at all.
   if (!trackers.length && !options.place && !(events?.length || calendarError)) return null;
   return (

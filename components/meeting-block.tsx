@@ -14,6 +14,7 @@
 // components/meeting-popover.tsx) – nothing pushes the block down. One
 // prominent action per state: before = start, during = stop, after = none
 // (a failure: process again); "continue recording" lives in the menu.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, Fragment, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
@@ -1372,7 +1373,7 @@ function EventPicker({ events, dateLabel, onPick }: { events: DayEvent[] | null;
   }, [events]);
   if (!events) return <p className="muted meeting-picker-empty">{t("Wird geladen …", "Loading …")}</p>;
   const { calendars, others: rest } = groupEvents(events);
-  const time = (e: DayEvent) => (e.timed ? new Date(e.start).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) : t("Ganztägig", "All day"));
+  const time = (e: DayEvent) => (e.timed ? new Date(e.start).toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" })) : t("Ganztägig", "All day"));
   const row = (e: DayEvent, i: number) => (
     <button key={`${e.start}-${e.title}-${i}`} type="button" role="option" aria-selected={false} className="meeting-option meeting-event-option" onClick={() => onPick(e)}>
       <span className="meeting-event-time">{time(e)}</span>

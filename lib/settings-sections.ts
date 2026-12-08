@@ -162,6 +162,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     keywords: { de: "sprache deutsch englisch französisch design hell dunkel theme editor griffe blockgriffe code zeilennummern tastenkürzel shortcuts einführung tour", en: "language german english french theme light dark appearance editor handles block handles code line numbers keyboard shortcuts introduction tour" },
     entries: [
       { title: { de: "Sprache", en: "Language" }, anchor: "ui-language" },
+      {
+        title: { de: "Uhrzeit", en: "Time format" },
+        keywords: { de: "uhrzeit 24 stunden 12 stunden am pm zeitformat uhr", en: "time clock 24-hour 12-hour am pm time format hours" },
+        anchor: "clock",
+      },
       { title: { de: "Erscheinungsbild", en: "Appearance" }, keywords: { de: "hell dunkel", en: "light dark" }, anchor: "color-theme" },
       {
         title: { de: "Whiteboard-Fläche", en: "Whiteboard canvas" },

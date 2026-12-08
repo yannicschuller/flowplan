@@ -28,6 +28,7 @@ import { setUserTextSize, userTextSize } from "./user-text-size";
 import { setUserHiddenSidebarTools, userHiddenSidebarTools } from "./user-sidebar-tools";
 import { setUserNotificationSound, userNotificationSound } from "./user-notification-sound";
 import { setUserTaskDoneSound, userTaskDoneSound } from "./user-task-done-sound";
+import { setUserClock, userClock } from "./user-clock";
 import { setUserFoldedGroups, userFoldedGroups } from "./user-my-tasks-folded";
 import { feedFolds, setFeedFolds } from "./user-feed-folds";
 import { setUserStartScreen, userStartScreen } from "./user-start-screen";
@@ -552,6 +553,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     notificationSound: await userNotificationSound(user.id),
     // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
     taskDoneSound: await userTaskDoneSound(user.id),
+    // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
+    clock: await userClock(user.id),
     // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts).
     myTasksFolded: await userFoldedGroups(user.id),
     // "Beim Öffnen auf dem Handy" (lib/start-screen.ts).
@@ -1436,6 +1439,10 @@ async function runCommand(
         result = await setUserNotificationSound(user, b.notificationSound);
         break;
       // A chime when ticking a task off in My tasks and the task widget, or none (#960, lib/task-done-sound.ts).
+      // "Uhrzeit": automatic, 24 or 12 hours (#986, lib/clock-pref.ts).
+      case "profile.clock":
+        result = await setUserClock(user, b.clock);
+        break;
       case "profile.taskDoneSound":
         result = await setUserTaskDoneSound(user, b.taskDoneSound);
         break;

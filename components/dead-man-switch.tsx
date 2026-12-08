@@ -5,6 +5,7 @@
 // coupling to emergency access (#281) – with its state ("nächste Erinnerung
 // am …", "wird verschickt am …"), "Ich bin da" and a preview of the e-mail
 // that renders it without sending.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "./i18n";
 import { api, Modal } from "./ui";
@@ -22,7 +23,7 @@ import {
   type DeadmanWorkspace,
 } from "@/lib/dead-man-kinds";
 
-const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" }) : "");
+const when = (ms: number | null) => (ms ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" })) : "");
 type Draft = { enabled: boolean; periodDays: number; note: string; recipients: string; source: DeadmanSource; grantEmergency: boolean };
 const addresses = (text: string) =>
   text

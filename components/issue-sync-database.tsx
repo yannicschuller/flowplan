@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@/lib/clock";
 import { useEffect, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowsClockwise, GithubLogo } from "@phosphor-icons/react";
@@ -141,7 +142,7 @@ export function IssueSyncDialog({ page, database, editable }: { page: Page; data
     });
     setConfig({ ...config, status: { ...config.status, map } });
   };
-  const when = (at?: number) => (at ? new Date(at).toLocaleString(LOCALE_TAG) : "–");
+  const when = (at?: number) => (at ? formatDateTime(new Date(at), LOCALE_TAG) : "–");
   const state = status?.map?.state;
   const connection = status?.connections.find((c) => c.id === connectionId);
   return (

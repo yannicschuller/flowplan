@@ -1,4 +1,5 @@
 "use client";
+import { clockOptions } from "@/lib/clock";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "./i18n";
 import {
@@ -88,13 +89,13 @@ function FeedEntry({
           {config.showAuthor && <strong>{name}</strong>}
           {config.showDate && Number.isFinite(date.getTime()) && (
             <time dateTime={date.toISOString()}>
-              {date.toLocaleString(LOCALE_TAG, {
+              {date.toLocaleString(LOCALE_TAG, clockOptions({
                 day: "numeric",
                 month: "short",
                 year: "numeric",
                 hour: "2-digit",
                 minute: "2-digit",
-              })}
+              }))}
             </time>
           )}
         </div>

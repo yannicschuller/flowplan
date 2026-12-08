@@ -394,6 +394,8 @@ import { centerPageOf, pageClickOpen, withCenterPage, type PageOpenPref } from "
 import { OpenAsMenu, openAsLabel } from "./open-as-menu";
 import { setNotificationSoundLocal } from "@/lib/notification-sound-client";
 import { setTaskDoneSoundLocal } from "@/lib/task-done-sound-client";
+import { formatDateTime, primeClockPref, setClockPrefLocal } from "@/lib/clock";
+import { useClockVersion } from "@/lib/use-clock";
 import { setFoldedGroupsLocal } from "@/lib/my-tasks-folded-client";
 import { setStartScreenLocal } from "@/lib/start-screen-client";
 import { fullWidthPagesOf, showsFullWidth } from "@/lib/page-width-pref";
@@ -929,6 +931,12 @@ export default function WorkspaceApp({
   useEffect(() => setNotificationSoundLocal(boot.notificationSound), [boot.notificationSound]);
   // "Ton beim Abhaken von Aufgaben" (#960, lib/task-done-sound.ts).
   useEffect(() => setTaskDoneSoundLocal(boot.taskDoneSound), [boot.taskDoneSound]);
+  // "Uhrzeit" (#986, lib/clock.ts): times of day in 24 or 12 hours, from the
+  // first bootstrap before anything renders; a change (the settings, the
+  // app's device clock) renders the workspace again.
+  primeClockPref(boot.clock);
+  useEffect(() => setClockPrefLocal(boot.clock), [boot.clock]);
+  useClockVersion();
   // The due groups folded in My tasks (#961, lib/my-tasks-folded.ts); as
   // text, so an unchanged list in a new bootstrap changes nothing.
   const myTasksFolded = (boot.myTasksFolded || []).join("\n");
@@ -8221,7 +8229,7 @@ export default function WorkspaceApp({
                   <span className="version-text">
                     <strong>{s.title}</strong>
                     <small>
-                      {new Date(s.created_at + "Z").toLocaleString(LOCALE_TAG)}
+                      {formatDateTime(new Date(s.created_at + "Z"), LOCALE_TAG)}
                       {" · "}
                       {s.kind === "manual"
                         ? t("Manuell gesichert", "Saved manually")
@@ -8286,7 +8294,7 @@ export default function WorkspaceApp({
           label={versionChanges.label}
           versions={data.snapshots.map((s) => ({
             id: s.id,
-            label: new Date(s.created_at + "Z").toLocaleString(LOCALE_TAG),
+            label: formatDateTime(new Date(s.created_at + "Z"), LOCALE_TAG),
           }))}
           onClose={() => {
             setVersionChanges(null);

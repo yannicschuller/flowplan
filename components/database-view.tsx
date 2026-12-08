@@ -1,4 +1,5 @@
 "use client";
+import { clockOptions } from "@/lib/clock";
 import { postUpload } from "@/lib/upload-progress";
 import { takeDropped, type Dropped } from "@/lib/dropped-files";
 import { carriesFiles } from "@/lib/file-page-uploads";
@@ -3385,12 +3386,12 @@ function DatabaseViewBody({
           ? t("Der Erinnerungszeitpunkt liegt in der Vergangenheit.", "The reminder time is in the past.")
           : t(`Erinnerung am ${new Date(target.epochMilliseconds).toLocaleString(
               LOCALE_TAG,
-              {
+              clockOptions({
                 timeZone: reminder.timeZone,
                 dateStyle: "medium",
                 timeStyle: "short",
-              },
-            )}`, `Reminder on ${new Date(target.epochMilliseconds).toLocaleString(LOCALE_TAG, { timeZone: reminder.timeZone, dateStyle: "medium", timeStyle: "short" })}`);
+              }),
+            )}`, `Reminder on ${new Date(target.epochMilliseconds).toLocaleString(LOCALE_TAG, clockOptions({ timeZone: reminder.timeZone, dateStyle: "medium", timeStyle: "short" }))}`);
     return (
       <label className="row-property reminder-property">
         <span className="row-property-name">

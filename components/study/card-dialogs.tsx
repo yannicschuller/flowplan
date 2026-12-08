@@ -7,6 +7,7 @@
 //   every rating with its date and the manual changes (study.info).
 // - "Fälligkeit festlegen": a date or "in N days" (study.card op "due").
 // Both sit above the focus mode (class study-over, app/study.css).
+import { clockOptions } from "@/lib/clock";
 import { handwritingText } from "@/lib/study-handwriting";
 import { useEffect, useState } from "react";
 import { Flag } from "@phosphor-icons/react";
@@ -65,13 +66,13 @@ export function useFlagName() {
   return (flag: number) => (flag >= 1 && flag <= 4 ? t(FLAG_NAMES[flag as 1].de, FLAG_NAMES[flag as 1].en) : t("Keine", "None"));
 }
 const dateText = (ms: number) =>
-  new Date(ms).toLocaleString(LOCALE_TAG, {
+  new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({
     day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }));
 const dayText = (day: string) =>
   new Date(`${day}T12:00:00Z`).toLocaleDateString(LOCALE_TAG, {
     day: "numeric",

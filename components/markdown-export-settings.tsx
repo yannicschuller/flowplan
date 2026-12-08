@@ -3,6 +3,7 @@
 // Flowplan. Chosen pages and databases go as Markdown ZIPs next to the
 // backups; space owners can push their space into a Git repository; the
 // instance-wide Git export (EXPORT_GIT_*) is deprecated.
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState } from "react";
 import { FileText, MagnifyingGlass } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
@@ -53,13 +54,13 @@ type Choice = {
 };
 
 const when = (at: number) =>
-  new Date(at).toLocaleString(LOCALE_TAG, {
+  new Date(at).toLocaleString(LOCALE_TAG, clockOptions({
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }));
 const size = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 export function MarkdownExportSettings({

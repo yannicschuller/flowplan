@@ -129,6 +129,7 @@
 // repeats shows 🔁 as a task does. A repeat in "Aufgabe hinzufügen …"
 // ("jeden Montag", "every 2 weeks", lib/task-repeat-parse.ts) shows as a
 // 🔁 chip below the field before saving.
+import { clockOptions } from "@/lib/clock";
 import { useLocale, useT } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "next/dynamic";
@@ -721,7 +722,7 @@ export function MyTasks({
     if (!found) return "";
     const at = reminderLocalDate(found.wall, 0);
     if (!at) return "";
-    const time = at.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+    const time = at.toLocaleTimeString(locale, clockOptions({ hour: "2-digit", minute: "2-digit" }));
     return found.wall.slice(0, 10) === today() ? time : `${at.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })} ${time}`;
   }, [draft, locale]);
   // #978: the repeat the text names ("jeden Montag"), shown as a chip

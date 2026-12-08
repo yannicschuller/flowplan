@@ -3,6 +3,7 @@
 // pictures in public/stickers), stamps with today's date or the time (ink:
 // text in a frame), and the person's own collection in this workspace –
 // pictures and lasso selections saved as stickers (lib/notebook-library.ts).
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, Clock, PencilSimple, Trash } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -93,7 +94,7 @@ export function StickerPanel({
     const sheet = current();
     const at = insert.visibleCentre(sheet) || { x: 72, y: 72 };
     const now = new Date();
-    const text = kind === "date" ? now.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit", year: "numeric" }) : now.toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+    const text = kind === "date" ? now.toLocaleDateString(undefined, { day: "2-digit", month: "2-digit", year: "numeric" }) : now.toLocaleString(undefined, clockOptions({ dateStyle: "short", timeStyle: "short" }));
     const items = stampItems(text, { x: at.x - text.length * 4.5, y: at.y - 8 }, editor.style.color === "#1f1f1f" ? "#e03131" : editor.style.color);
     editor.change(sheet, (list) => [...list, ...items]);
     editor.setTool("lasso");

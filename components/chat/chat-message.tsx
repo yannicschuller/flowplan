@@ -4,6 +4,7 @@
 // what was made of it; tools on hover and keyboard focus – react, reply in
 // the thread, and the menu: edit, delete, as a task or page, remind me
 // later, pin, copy link.
+import { clockOptions, formatDateTime } from "@/lib/clock";
 import { useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { ArrowBendUpLeft, BellRinging, CheckSquare, DotsThree, File as FileIcon, LinkSimple, Lock, PencilSimple, PhoneCall, PushPin, Smiley, Trash } from "@phosphor-icons/react";
@@ -32,7 +33,7 @@ export type MessageActions = {
   openPage: (pageId: string, rowId: string | null) => void;
 };
 
-export const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" });
+export const timeOf = (ms: number) => new Date(ms).toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" }));
 
 export function ChatMessageItem({
   m,
@@ -71,7 +72,7 @@ export function ChatMessageItem({
   // Imported from Slack by someone without an account here (lib/chat-slack-import.ts).
   const name = m.author?.name ?? (m.importedAuthor ? t(`${m.importedAuthor} (Slack)`, `${m.importedAuthor} (Slack)`) : t("Gelöschtes Konto", "Deleted account"));
   const when = new Date(m.createdAt);
-  const full = when.toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const full = when.toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   const live = !m.deleted && !m.pending;
   const readable = text !== null;
   return (
@@ -127,7 +128,7 @@ export function ChatMessageItem({
             )}
             {text && <ChatText text={text} refs={refs} me={me} people={people} pages={pages} />}
             {m.editedAt && (
-              <span className="chat-edited" title={new Date(m.editedAt).toLocaleString(LOCALE_TAG)}>
+              <span className="chat-edited" title={formatDateTime(new Date(m.editedAt), LOCALE_TAG)}>
                 {t("(bearbeitet)", "(edited)")}
               </span>
             )}
@@ -180,7 +181,7 @@ export function ChatMessageItem({
         {m.replyCount > 0 && !m.threadId && actions.thread && (
           <button type="button" className="chat-thread-link" onClick={() => actions.thread!(m)}>
             {m.replyCount === 1 ? t("1 Antwort", "1 reply") : t(`${m.replyCount} Antworten`, `${m.replyCount} replies`)}
-            {m.lastReplyAt && <small> · {new Date(m.lastReplyAt).toLocaleString(locale === "de" ? "de-DE" : LOCALE_TAG, { dateStyle: "short", timeStyle: "short" })}</small>}
+            {m.lastReplyAt && <small> · {new Date(m.lastReplyAt).toLocaleString(locale === "de" ? "de-DE" : LOCALE_TAG, clockOptions({ dateStyle: "short", timeStyle: "short" }))}</small>}
           </button>
         )}
         {m.failed && (

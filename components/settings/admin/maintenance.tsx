@@ -4,6 +4,7 @@
 // and end (lib/admin-ops.ts, shown as a banner until it has ended) and the
 // banners each person clicks away once (./banners.tsx), and where the
 // Feedback entries lead (./feedback.tsx, #846).
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useRef, useState } from "react";
 import { Megaphone } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -19,13 +20,13 @@ import { FeedbackSettings } from "./feedback";
 
 type Notice = OpsOverview["maintenance"];
 const when = (ms: number) =>
-  new Date(ms).toLocaleString(LOCALE_TAG, {
+  new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-  });
+  }));
 // "2026-10-22T14:30" for datetime-local fields, in local time.
 const localInput = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 

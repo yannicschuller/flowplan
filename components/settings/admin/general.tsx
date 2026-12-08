@@ -8,6 +8,7 @@
 // limits under Grenzen & Aufbewahrung, backups under Speicher & Sicherung,
 // the notice under Wartung & Hinweise, extensions and domains under
 // Erweiterungen & Domains.
+import { formatDateTime } from "@/lib/clock";
 import { useState } from "react";
 import { LockSimpleOpen } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -96,7 +97,7 @@ export default function GeneralSection() {
       <SettingGroup id="version" title={t("Version", "Version")}>
         <SettingRow
           label={t("Laufende Version", "Running version")}
-          description={build?.builtAt ? t(`Gebaut am ${new Date(build.builtAt).toLocaleString(LOCALE_TAG)}`, `Built on ${new Date(build.builtAt).toLocaleString(LOCALE_TAG)}`) : undefined}
+          description={build?.builtAt ? t(`Gebaut am ${formatDateTime(new Date(build.builtAt), LOCALE_TAG)}`, `Built on ${formatDateTime(new Date(build.builtAt), LOCALE_TAG)}`) : undefined}
         >
           {build && (
             <span className="admin-build">

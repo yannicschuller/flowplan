@@ -1,7 +1,9 @@
 // Date chips (#983, lib/date-chip.ts) as the reader in the browser sees
-// them: their language (12 or 24 hours), zone and today. Without the
+// them: their language and clock (12 or 24 hours, #986 lib/clock.ts), zone
+// and today. Without the
 // editor, for read-only and published pages too.
 import { LOCALE_TAG } from "./locale-tag";
+import { currentClockHours } from "./clock";
 import { localDate } from "./journal-links";
 import { chipFromElement, formatDateChip, type DateChipValue } from "./date-chip";
 
@@ -14,7 +16,7 @@ export const readerZone = () => {
 };
 // The text and tooltip a reader sees.
 export function shownDateChip(value: DateChipValue) {
-  return formatDateChip(value, { tag: LOCALE_TAG, zone: readerZone(), today: localDate() });
+  return formatDateChip(value, { tag: LOCALE_TAG, zone: readerZone(), today: localDate(), hours: currentClockHours() });
 }
 // The chips of stored HTML shown in the reader's format (read-only views,
 // components/read-only-document.tsx); the ISO value stays in `datetime`.

@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@/lib/clock";
 import { useEffect, useState } from "react";
 import { ChatCircleText, Copy, GitBranch } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -241,8 +242,8 @@ function BackLinkSettings({
       {access && last && (
         <p className={last.error ? "error small" : "muted small"} role={last.error ? "alert" : undefined}>
           {last.error
-            ? `${t("Letzter Rückverweis fehlgeschlagen", "Last back-link failed")} (${new Date(last.at).toLocaleString(LOCALE_TAG)}): ${last.status ? `${last.status} ` : ""}${serverMessage(last.error)}`
-            : `${t("Letzter Rückverweis", "Last back-link")}: ${new Date(last.at).toLocaleString(LOCALE_TAG)}`}
+            ? `${t("Letzter Rückverweis fehlgeschlagen", "Last back-link failed")} (${formatDateTime(new Date(last.at), LOCALE_TAG)}): ${last.status ? `${last.status} ` : ""}${serverMessage(last.error)}`
+            : `${t("Letzter Rückverweis", "Last back-link")}: ${formatDateTime(new Date(last.at), LOCALE_TAG)}`}
         </p>
       )}
       {editable && !draft && (

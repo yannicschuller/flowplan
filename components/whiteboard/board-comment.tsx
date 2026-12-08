@@ -12,6 +12,7 @@
 //
 // Guests of edit links (no account) write plain text, as before; they
 // share one identity per link, so they edit and delete nothing.
+import { clockOptions } from "@/lib/clock";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Check, PencilSimple, Trash, X } from "@phosphor-icons/react";
 import { useT } from "../i18n";
@@ -296,7 +297,7 @@ export function BoardCommentPopover({
               <span>
                 <strong>{m.name}</strong>
                 <small>
-                  {new Date(m.at).toLocaleString(LOCALE_TAG, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  {new Date(m.at).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }))}
                   {m.edited && !m.deleted ? t(" · bearbeitet", " · edited") : ""}
                 </small>
                 {mine && editing?.id !== m.id && (

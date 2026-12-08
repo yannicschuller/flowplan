@@ -3,6 +3,7 @@
 // asks for something first), compact rows with the person or the type,
 // similar ones collapsed, the action that fits as a button, read/unread and
 // remove on hover (one ⋯ menu by touch), and older ones page by page.
+import { formatDateTime } from "@/lib/clock";
 import { Fragment, useMemo, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
@@ -193,7 +194,7 @@ export function Inbox(props: InboxProps) {
       </span>
     );
     const time = (
-      <time dateTime={i.date.toISOString()} title={i.date.toLocaleString()}>
+      <time dateTime={i.date.toISOString()} title={formatDateTime(i.date, undefined)}>
         {relativeTime(i.n.created_at, now, props.locale)}
       </time>
     );

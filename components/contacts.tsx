@@ -3,6 +3,7 @@
 // contact's page, the "Kontakte" menu of the database toolbar (LDAP import
 // and sync, vCard import and export, CardDAV address book) and the import
 // dialog with the directory's organizational units.
+import { formatDateTime } from "@/lib/clock";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
   AddressBook,
@@ -202,10 +203,10 @@ export function LdapMarker() {
 const syncSummary = (r: SyncResult, t: Awaited<ReturnType<typeof useT>>) =>
   r.ok
     ? t(
-        `${new Date(r.at).toLocaleString(LOCALE_TAG)} · ${r.created} neu, ${r.updated} geändert, ${r.missing} nicht mehr im Verzeichnis`,
-        `${new Date(r.at).toLocaleString(LOCALE_TAG)} · ${r.created} new, ${r.updated} changed, ${r.missing} no longer in directory`,
+        `${formatDateTime(new Date(r.at), LOCALE_TAG)} · ${r.created} neu, ${r.updated} geändert, ${r.missing} nicht mehr im Verzeichnis`,
+        `${formatDateTime(new Date(r.at), LOCALE_TAG)} · ${r.created} new, ${r.updated} changed, ${r.missing} no longer in directory`,
       )
-    : t(`${new Date(r.at).toLocaleString(LOCALE_TAG)} · Fehler: ${r.error || ""}`, `${new Date(r.at).toLocaleString(LOCALE_TAG)} · Error: ${r.error || ""}`);
+    : t(`${formatDateTime(new Date(r.at), LOCALE_TAG)} · Fehler: ${r.error || ""}`, `${formatDateTime(new Date(r.at), LOCALE_TAG)} · Error: ${r.error || ""}`);
 
 // The "Kontakte" menu of the database toolbar.
 export function ContactsMenu({

@@ -3,6 +3,7 @@
 // password and the passkeys of an account with e-mail and password, as rows of the settings
 // cards (components/settings-ui.tsx). The authenticator app is in
 // components/two-factor.tsx; SSO accounts are managed by their provider.
+import { clockOptions } from "@/lib/clock";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { appPasskeysInBrowser, desktopApp, desktopPasskeyLink, desktopPasskeysInBrowser, desktopPasskeysInWindow, nativeApp } from "@/lib/native-app";
@@ -410,7 +411,7 @@ export function EmailChangeRow() {
     postStep<EmailChangeState>("email-change-status").then(setState, () => setState(null));
   }, []);
   if (!state?.available) return null;
-  const until = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const until = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
   const cancel = async () => {
     setBusy(true);
     setNote({ text: "" });

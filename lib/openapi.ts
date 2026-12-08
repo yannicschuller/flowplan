@@ -32,6 +32,7 @@ import { textSizeSchema } from "./text-size-pref";
 import { SIDEBAR_TOOL_IDS, hiddenSidebarToolsSchema } from "./sidebar-tools-pref";
 import { notificationSoundSchema } from "./notification-sound";
 import { taskDoneSoundSchema } from "./task-done-sound";
+import { clockPrefSchema } from "./clock-pref";
 import { startScreenSchema } from "./start-screen";
 import { updateNotesLevelSchema } from "./update-notes-pref";
 import { settingsLevelSchema } from "./settings-level";
@@ -115,7 +116,7 @@ const taskTargetSchema = z.discriminatedUnion("kind", [
 export const commandActionNames = [
   "workspace.create", "workspace.update", "workspace.delete", "workspace.leave", "workspace.import",
   "workspace.look", "workspace.theme", "workspace.linkRules", "workspace.printPresets", "workspace.font.rename", "workspace.font.delete", "workspace.modules",
-  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save",
+  "profile.onboarded", "gettingStarted.start", "gettingStarted.mark", "gettingStarted.hide", "sample.create", "sample.remove", "profile.language", "profile.plainLook", "profile.personalLook", "profile.font", "profile.textSize", "profile.sidebarTools", "profile.textMenu", "profile.print", "profile.pageIcon", "profile.externalLinkIcon", "profile.quoteShortcut", "profile.formattingToolbar", "profile.toolbarLayout", "profile.toolbarLayoutState", "profile.motion", "profile.fullWidthPages", "profile.commentMargin", "profile.strikeDoneTasks", "profile.whiteboardCanvas", "profile.pageOpen", "profile.workspaceOrder", "profile.pageMode", "profile.notificationSound", "profile.taskDoneSound", "profile.startScreen", "profile.updateNotes", "profile.settingsLevel", "profile.modules", "features.counts", "profile.htmlScripts", "profile.htmlScriptsClear", "releaseNotes.list", "notification.reset", "notification.email", "notification.weekly", "shortcuts.save", "profile.clock",
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
@@ -722,6 +723,13 @@ export const commandActions: ActionDoc[] = [
     description: "For the caller, on all devices: whether the web app plays a short, quiet chime when the caller ticks a task off in My tasks (list and board) or in the start page's task widget – true (the default) or false. Never when unticking, in documents or in databases, or while the tab is hidden. The short animation of the checkbox stays either way (it follows the motion setting). Delivered with the bootstrap as `taskDoneSound`.",
     input: z.object({ action: z.literal("profile.taskDoneSound"), taskDoneSound: taskDoneSoundSchema }),
     result: z.object({ taskDoneSound: taskDoneSoundSchema }),
+  },
+  {
+    action: "profile.clock",
+    summary: "Show times of day in 24 or 12 hours",
+    description: "For the caller, on all devices: how the web app shows times of day – \"auto\" (the default: the device's 24-hour setting where the iPhone, iPad or Android app reports it, otherwise what the interface language uses), \"24\" or \"12\" in every language. Database date properties keep their own time format. Delivered with the bootstrap as `clock`.",
+    input: z.object({ action: z.literal("profile.clock"), clock: clockPrefSchema }),
+    result: z.object({ clock: clockPrefSchema }),
   },
   {
     action: "profile.startScreen",

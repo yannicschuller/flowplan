@@ -2,6 +2,7 @@
 // Settings → Konto & Sicherheit: where this person is signed in, with
 // "Sign out" per device and for all other devices – a wide row of the
 // "Anmeldung & Sicherheit" card.
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { Desktop, DeviceMobile, Globe } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
@@ -51,13 +52,13 @@ export function MySessions({ onError }: { onError: (message: string) => void }) 
   // With the year when it is not this one – a long session ends next year (#581).
   const when = (ms: number | null) =>
     ms
-      ? new Date(ms).toLocaleString(LOCALE_TAG, {
+      ? new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({
           day: "numeric",
           month: "short",
           ...(new Date(ms).getFullYear() !== new Date().getFullYear() ? { year: "numeric" as const } : {}),
           hour: "2-digit",
           minute: "2-digit",
-        })
+        }))
       : "–";
   const others = sessions ? sessions.filter((s) => !s.current).length : 0;
   const signOut = async (body: { id?: string; others?: boolean }) => {

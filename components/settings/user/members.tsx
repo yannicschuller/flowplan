@@ -3,6 +3,7 @@
 // their role and badges (guest, SSO), the invitations still open, the
 // invitation links for several people (#320) and the invitation itself in
 // a sheet. Links and invitations may bring workspace groups (#861).
+import { clockOptions } from "@/lib/clock";
 import { useState } from "react";
 import { Copy, EnvelopeSimple, LinkSimple, Plus, UserPlus, X } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -270,7 +271,7 @@ function InviteLinkItem({ link: l }: { link: InviteLinkRow }) {
   const roleName = useRoleName();
   const { act } = useUserSettings();
   const copy = useCopyLink();
-  const until = new Date(l.expiresAt).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const until = new Date(l.expiresAt).toLocaleString(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   return (
     <li className="ws-item ws-invite" data-invite-link={l.id}>
       <span className="ws-item-icon" aria-hidden>

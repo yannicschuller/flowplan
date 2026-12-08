@@ -5,6 +5,7 @@
 // components/comment-margin.tsx); the state (drafts, the open edit, the
 // requests) stays in components/inline-comments.tsx. Loaded with the first
 // thread or new comment, not with the document.
+import { formatDateTime } from "@/lib/clock";
 import { useState, type FormEvent } from "react";
 import { ArrowCounterClockwise, Check, Link, PencilSimple, Smiley, Trash } from "@phosphor-icons/react";
 import { blockColorLabels } from "@/lib/block-colors";
@@ -132,7 +133,7 @@ export default function InlineCommentThread({
           <div>
             <strong>{m.name}</strong>
             <small>
-              {new Date(m.created_at.replace(" ", "T") + "Z").toLocaleString(LOCALE_TAG)}
+              {formatDateTime(new Date(m.created_at.replace(" ", "T") + "Z"), LOCALE_TAG)}
               {m.edited_at && !m.deleted ? t(" · bearbeitet", " · edited") : ""}
               {m.author_id === null ? t(" · importiert", " · imported") : ""}
             </small>

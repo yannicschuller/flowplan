@@ -86,6 +86,13 @@
     {
       "de": "Anrufe mit coturn aus dem Compose-Profil „calls“: Nennt die .env die öffentlichen IPv4- und IPv6-Adressen des Servers, leitet coturn nur noch über diese weiter statt auch über Docker-Bridges wie 172.17.0.1, an denen Anrufe scheiterten. Fehlen sie, weist das Log beim Start darauf hin.",
       "en": "Calls with coturn from the Compose profile “calls”: when .env names the server's public IPv4 and IPv6 addresses, coturn relays only on those instead of also on Docker bridges such as 172.17.0.1, where calls failed. Without them, the log says so at startup."
+    },
+    {
+      "de": "Uhrzeiten in 24 oder 12 Stunden: Unter Einstellungen → Darstellung & Sprache wählst du bei „Uhrzeit“ Automatisch, 24 Stunden oder 12 Stunden. Automatisch folgt in der App für iPhone, iPad und Android der Einstellung des Telefons – „An diesem Tag erledigt“ im Journal zeigt dort kein AM/PM mehr.",
+      "en": "Times in 24 or 12 hours: under Settings → Appearance & language, “Time format” offers Automatic, 24 hours or 12 hours. Automatic follows your phone's setting in the iPhone, iPad and Android app – “Completed this day” in the journal no longer shows AM/PM there.",
+      "issues": [
+        986
+      ]
     }
   ],
   "improvements": [

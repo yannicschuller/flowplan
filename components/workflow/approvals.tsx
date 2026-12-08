@@ -3,6 +3,7 @@
 // asked, of whom, and the decision – the approvers decide here with a
 // comment (also on a phone; the notification opens this page). The first
 // decision wins; a cancelled run says "no longer needed".
+import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Check, X } from "@phosphor-icons/react";
 import { api } from "../ui";
@@ -62,7 +63,7 @@ function ApprovalCard({ approval: a, onDecided, onOpenRun, onError }: { approval
   const id = useId();
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
-  const time = new Intl.DateTimeFormat(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
+  const time = new Intl.DateTimeFormat(LOCALE_TAG, clockOptions({ dateStyle: "medium", timeStyle: "short" }));
   const decide = async (decision: "approved" | "rejected") => {
     setBusy(true);
     try {

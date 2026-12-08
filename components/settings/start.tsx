@@ -19,6 +19,7 @@
 // the panels' /api/admin/monitoring?view=live), a trend only where a
 // history exists. Phones stack it and the list of all sections follows
 // (components/settings/nav.tsx).
+import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import {
@@ -84,7 +85,7 @@ type StartProps = {
 
 const time = (at: number) => {
   const d = new Date(at);
-  return Date.now() - at < 86_400_000 ? d.toLocaleTimeString(LOCALE_TAG, { hour: "2-digit", minute: "2-digit" }) : d.toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short" });
+  return Date.now() - at < 86_400_000 ? d.toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" })) : d.toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short" });
 };
 
 export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level, admin, atInstance, tx }: StartProps) {
