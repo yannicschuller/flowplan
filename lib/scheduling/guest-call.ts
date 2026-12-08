@@ -168,3 +168,35 @@ export async function guestMedia(auth: Auth, callId: string, clientId: string, b
 }
 
 export const guestCallBody = z.object({ call: z.uuid(), client: z.uuid() });
+
+// ---- In-call features (calls package, lib/calls/call-features.ts) ----
+
+// A guest votes in a poll like everyone in the call (anonymous polls keep
+// no name, lib/calls/polls.ts).
+export async function guestVote(auth: Auth, callId: string, clientId: string, pollId: unknown, choices: unknown) {
+  const { guest } = await inCall(auth, callId, clientId);
+  const { callRow } = await import("../calls/store");
+  const { castVote } = await import("../calls/polls");
+  return await castVote((await callRow(callId))!, { id: guest.id, name: guest.name }, pollId, choices);
+}
+// Live captions on or off (anyone in the call), and a chunk of the guest's
+// microphone (lib/calls/captions.ts).
+export async function guestCaptions(auth: Auth, callId: string, clientId: string, on: boolean) {
+  const { guest } = await inCall(auth, callId, clientId);
+  const { callRow } = await import("../calls/store");
+  const { switchCaptions } = await import("../calls/captions");
+  return await switchCaptions((await callRow(callId))!, { id: null, name: guest.name }, on);
+}
+export async function guestCaptionChunk(auth: Auth, callId: string, clientId: string, body: unknown) {
+  const { guest } = await inCall(auth, callId, clientId);
+  const { callRow } = await import("../calls/store");
+  const { guestCaption } = await import("../calls/captions");
+  return await guestCaption((await callRow(callId))!, { id: guest.id, name: guest.name }, body);
+}
+// The page shared in the call (lib/calls/page-share.ts): the unlock of its
+// call-scoped link, as Set-Cookie headers – only while the guest is in it.
+export async function guestShareOpen(auth: Auth, callId: string, clientId: string) {
+  await inCall(auth, callId, clientId);
+  const { guestShareUnlock } = await import("../calls/page-share");
+  return await guestShareUnlock(callId);
+}

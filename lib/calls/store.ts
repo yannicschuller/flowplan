@@ -65,6 +65,7 @@ import { extraParticipants } from "./extras";
 import { silencedPeople } from "../chat-presence";
 import { endRings, noteRings, ringsOpen } from "./ring-end";
 import { revokeCallTokens } from "./app-tokens";
+import type { CallExtrasView } from "./call-features";
 
 export const KEEPALIVE_MS = 15_000;
 export const SEEN_EVERY_MS = 30_000;
@@ -116,7 +117,7 @@ export type CallView = {
   recording: RecordingView | null;
   // A webinar's Q&A list (empty otherwise).
   questions: QuestionView[];
-};
+} & CallExtrasView;
 export type CallState = { right: CallRight; call: CallView | null };
 
 const NO_MEDIA: CallMedia = { mic: false, cam: false, screen: false };
@@ -144,6 +145,9 @@ export type CallRow = {
   webinar: number;
   breakout: string | null;
   removed: string | null;
+  // Schema 190 (lib/calls/roles.ts, lib/calls/captions.ts).
+  co_moderators?: string | null;
+  captions?: string | null;
 };
 type MemberRow = { user_id: string; client_id: string; joined_at: number; seen_at: number; speaker: number; hand_at: number | null; media: string | null; name: string; room: number; moderator: number };
 // speaker: 0 listens, 1 speaks by right, 2 let speak in this call
@@ -163,6 +167,15 @@ export function breakoutOf(row: Pick<CallRow, "breakout">): Breakout | null {
 export function removedFrom(row: Pick<CallRow, "removed">): string[] {
   try {
     const list = JSON.parse(row.removed || "[]") as unknown;
+    return Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+// Who a moderator made co-moderators of this call (lib/calls/roles.ts).
+export function coModeratorsOf(row: Pick<CallRow, "co_moderators">): string[] {
+  try {
+    const list = JSON.parse(row.co_moderators || "[]") as unknown;
     return Array.isArray(list) ? list.filter((v): v is string => typeof v === "string") : [];
   } catch {
     return [];
@@ -277,6 +290,8 @@ export async function view(row: CallRow): Promise<CallView> {
     breakout: breakoutOf(row),
     recording: await recordingView(row.id),
     questions: row.webinar ? await questionsView(row.id) : [],
+    // Co-moderators, captions, polls, a shared page (lib/calls/call-features.ts).
+    ...(await (await import("./call-features")).callExtrasView(row)),
   };
 }
 
@@ -365,6 +380,9 @@ async function sweep(row: CallRow, now = Date.now()) {
 
 // Tells everyone in the call (and the readers of its context) what changed.
 export async function announce(row: CallRow, ended = false) {
+  // Attendance and the call log, the polls' results, a shared page's end
+  // (lib/calls/call-features.ts) – never failing the change itself.
+  await (await import("./call-features")).afterCallChange(row, ended).catch((error) => console.error("Call features", error));
   if (ended) {
     // Phones still ringing for it stop (#955); the apps' call tokens end.
     await endRings({ id: row.id, context: contextKey(contextOf(row)) }, {}, "ended");
@@ -526,7 +544,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     }
     const starter = row.started_by === user.id;
     const speaker = speakerLevel({ webinar: !!row.webinar, right: access.right, starter, admitted: existing?.speaker === ADMITTED });
-    const moderator = isModerator({ starter, moderate: !!access.moderate, right: access.right }) ? 1 : 0;
+    const moderator = isModerator({ starter, moderate: !!access.moderate || coModeratorsOf(row).includes(user.id), right: access.right }) ? 1 : 0;
     if (existing && (how === "add" || how === "added")) {
       // Beside the main device: muted, camera off (media NULL) – the person's
       // row (speaking, room, moderating) stays as it is.
@@ -717,7 +735,7 @@ export async function keepalive(user: Identity, callId: string, clientId: string
     // A right gained or lost since: speaking follows it (being let speak stays).
     const starter = row.started_by === user.id;
     const speaker = speakerLevel({ webinar: !!row.webinar, right, starter, admitted: member.speaker === ADMITTED });
-    const moderator = isModerator({ starter, moderate: !!access.moderate, right }) ? 1 : 0;
+    const moderator = isModerator({ starter, moderate: !!access.moderate || coModeratorsOf(row).includes(user.id), right }) ? 1 : 0;
     const changed = speaker !== member.speaker || moderator !== Number(member.moderator);
     // The person's row is renewed by the main device's keepalive only: when
     // that device vanished, an added one takes over (sweep, "Promotion").
@@ -921,6 +939,8 @@ export async function declineRing(user: Identity, callId: string, exceptDevice: 
   if (!row) return { ok: true, declined: false };
   const ended = await endRings({ id: row.id, context: contextKey(contextOf(row)) }, { users: [user.id], exceptDevice }, "declined", now);
   if (!ended) return { ok: true, declined: false };
+  // No missed call in the call log (lib/calls/history.ts).
+  await (await import("./history")).noteDeclined(row.id, user.id);
   deliver({ callId: row.id, payload: { type: "declined", user: user.id, name: user.name.slice(0, 200), everyone: !(await ringsOpen(callId)) } });
   return { ok: true, declined: true };
 }

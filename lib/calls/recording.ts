@@ -249,7 +249,7 @@ registerRecordingTarget("direct", chatTarget);
 
 // A scheduled meeting's call (#953): its minutes page – for a series, the
 // page of the occurrence that was running (made when missing).
-async function minutesPage(contextId: string, at: number, user: Identity) {
+export async function minutesPage(contextId: string, at: number, user: Identity) {
   const { meetingRow, ruleOf, timeOf, ensureOccurrencePage } = await import("../scheduling/meetings");
   const { nextOccurrence } = await import("../scheduling/time");
   const m = await meetingRow(contextId);

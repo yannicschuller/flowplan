@@ -460,6 +460,21 @@ const pages: Scene[] = [
       await page.getByRole("dialog", { name: /Anruf im Kanal starten|Start a call in the channel/ }).waitFor();
     },
   },
+  // The call log of conversations (lib/calls/history.ts): the dialog from
+  // the chat's tools in the sidebar (empty on the gallery's server).
+  {
+    id: "chat-call-log",
+    group: "Dialogs",
+    title: "Chat – call log",
+    devices: ["desktop"],
+    covers: ["components/calls/call-history-views.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat", "calls"] });
+      await ctx.open("#chat");
+      await page.locator(".call-log-button").first().click();
+      await page.getByRole("dialog", { name: /Anrufliste|Call log/ }).waitFor();
+    },
+  },
   // Scheduled meetings (#953): the meetings page without any meeting (the
   // list answered empty, whatever other scenes planned), with a few in the
   // next days, one opened, and the dialog to plan one.

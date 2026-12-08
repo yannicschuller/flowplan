@@ -48,6 +48,7 @@ import { BreakoutBar, Broadcasts, CallTools, ConsentGate, noticeText, QuestionLi
 import type { RemoteMedia } from "./transport";
 import { CallGuestLinkTool, CallWaitingGuests, CallWaitingNotice, useCallWaitingRoom } from "./call-guests";
 import { PreJoinPanel } from "./pre-join";
+import { CallFeatures, CallFeatureTools } from "./call-features";
 import "@/app/calls.css";
 import dynamic from "next/dynamic";
 import { moduleShownIn } from "@/lib/feature-modules";
@@ -196,6 +197,7 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
             <RecordingNotice view={view} session={session} />
             <BreakoutBar view={view} />
             <Broadcasts view={view} session={session} />
+            <CallFeatures view={view} session={session} />
             <Stage view={view} session={session} />
             <Tiles view={view} self={self} session={session} />
             <Hands view={view} session={session} />
@@ -221,6 +223,7 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
             {reactions && <ReactionPicker session={session} onDone={() => setReactions(false)} />}
             {tools && <CallGuestLinkTool view={view} />}
             {tools && <CallTools view={view} session={session} admin={!!self.admin} />}
+            {tools && <CallFeatureTools view={view} session={session} />}
             {settings && <Settings view={view} session={session} />}
             {chatOpen && <CallChat view={view} session={session} />}
             <Floating view={view} />

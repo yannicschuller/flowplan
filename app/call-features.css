@@ -1,0 +1,217 @@
+/* The in-call features on the call screen (components/calls/call-features.tsx):
+   captions, a request to switch on, polls, the shared page. */
+.call-captions-bar,
+.call-share-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.call-captions-bar p,
+.call-share-banner p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.call-share-banner > p:first-child {
+  flex: 1 1 100%;
+}
+.call-captions-bar .subtle,
+.call-share-banner .subtle,
+.call-poll .subtle,
+.call-people .subtle {
+  color: var(--muted);
+}
+.call-captions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--text);
+  color: var(--bg);
+  font-size: var(--text-base);
+  line-height: 1.4;
+  list-style: none;
+}
+.call-captions li {
+  overflow-wrap: anywhere;
+}
+.call-polls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.call-poll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.call-poll-question {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.call-poll ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.call-poll li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.call-poll-result {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.call-poll-result progress {
+  flex: 1;
+  min-width: 0;
+  height: 8px;
+  accent-color: var(--blue);
+}
+.call-poll-result small {
+  flex: none;
+  max-width: 60%;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.call-poll-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.call-poll-form input[type="text"],
+.call-feature-tools select {
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.call-ask {
+  border-color: var(--focus-border);
+}
+/* A meeting's attendance (components/calls/call-history-views.tsx). */
+.call-attendance {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+}
+.call-attendance-head {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.call-attendance-head .subtle,
+.call-attendance-table .subtle,
+.call-log .subtle {
+  color: var(--muted);
+}
+.call-attendance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.call-attendance-table th,
+.call-attendance-table td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+.call-attendance-table td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.call-attendance-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
+/* The call log (chat) and its badge of missed calls. */
+.call-log-button {
+  position: relative;
+}
+.call-log-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 7px;
+  background: var(--danger-solid);
+  color: var(--on-danger);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+.call-log {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.call-log li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.call-log li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.call-log .call-log-missed {
+  color: var(--danger);
+}
+.call-log-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.call-log-text .link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.call-log-text small {
+  overflow-wrap: anywhere;
+}

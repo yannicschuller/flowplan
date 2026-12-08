@@ -25,6 +25,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { JOIN_DEFAULT } from "@/lib/calls/prejoin";
 import { activeCall, joinCall, serverActiveCall, subscribeActiveCall } from "../calls/call-store";
 import type { JoinStart } from "../calls/call-session";
+import { useGuestCallShare } from "../calls/call-features";
 import { SIDE_DOCK_ROOT } from "../side-panel";
 import { formatWhen } from "./meeting-format";
 import "@/app/scheduling.css";
@@ -62,6 +63,10 @@ export function GuestMeeting({ token }: { token: string }) {
   const [wantCall, setWantCall] = useState(true);
   const joined = useRef(false);
   const active = useSyncExternalStore(subscribeActiveCall, activeCall, serverActiveCall);
+  // A page shared in the call ("Seite freigeben", lib/calls/page-share.ts):
+  // its call-scoped link, once unlocked for this guest – shown instead of
+  // the link's page while it runs.
+  const callShare = useGuestCallShare();
 
   useEffect(() => {
     ask<Landing>(`/api/meet/guest?t=${encodeURIComponent(token)}`)
@@ -144,7 +149,8 @@ export function GuestMeeting({ token }: { token: string }) {
         </div>
       </main>
     );
-  const sharing = !!landing.share && !!state && state !== "waiting" && state !== "refused" && state !== "ended";
+  const shared = callShare ?? landing.share;
+  const sharing = !!shared && !!state && state !== "waiting" && state !== "refused" && state !== "ended";
   const inCall = !!active;
   const title = landing.title || (landing.kind === "call" ? t("Anruf", "Call") : t("Meeting", "Meeting"));
   return (
@@ -244,7 +250,7 @@ export function GuestMeeting({ token }: { token: string }) {
           <div id={SIDE_DOCK_ROOT} className="meet-dock" />
           {active && <CallScreen self={{ id: me?.guest ?? "", name: me?.name ?? "" }} />}
         </section>
-        {sharing && <iframe className="meet-share-frame" src={`/share/${encodeURIComponent(landing.share!)}`} title={t("Geteilte Seite", "Shared page")} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />}
+        {sharing && <iframe key={shared!} className="meet-share-frame" src={`/share/${encodeURIComponent(shared!)}`} title={t("Geteilte Seite", "Shared page")} sandbox="allow-scripts allow-same-origin allow-forms allow-popups" />}
       </div>
     </main>
   );

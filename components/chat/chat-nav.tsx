@@ -29,6 +29,8 @@ import { activeCall, callKey, serverActiveCall, subscribeActiveCall } from "../c
 import { enterVoiceRoom } from "./voice-room";
 
 const StatusDialog = dynamic(() => import("./chat-dialogs").then((m) => ({ default: m.StatusDialog })), { ssr: false });
+// The call log with the badge of missed calls (lib/calls/history.ts).
+const CallLogButton = dynamic(() => import("../calls/call-history-views").then((m) => ({ default: m.CallLogButton })), { ssr: false });
 
 // Direct conversations shown without unread messages.
 const DIRECT_SHOWN = 8;
@@ -216,6 +218,7 @@ export default function ChatNav({
           <button type="button" className="icon-button" aria-label={t("Dein Status", "Your status")} title={t("Dein Status", "Your status")} onClick={() => setStatus(true)}>
             <Smiley size={14} />
           </button>
+          {callsShown && <CallLogButton workspaceId={workspaceId} onOpen={(id, e) => onOpen(chatHash(id), e)} />}
           <Dropdown.Root>
             <Dropdown.Trigger className="icon-button" aria-label={t("Neue Unterhaltung", "New conversation")} title={t("Neue Unterhaltung", "New conversation")}>
               <Plus size={14} />

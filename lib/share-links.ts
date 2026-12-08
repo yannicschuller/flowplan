@@ -27,7 +27,7 @@ export async function listShareLinks(user: Identity, pageId: string): Promise<Sh
   return (await all<Omit<ShareLink, "password"> & { password: number }>(
     `SELECT token,name,role,include_children,password_hash IS NOT NULL password,expires_at,
     (SELECT count(*) FROM share_link_pages p WHERE p.token=l.token) count
-    FROM share_links l WHERE root_id=? ORDER BY created_at,token`,
+    FROM share_links l WHERE root_id=? AND call_id IS NULL ORDER BY created_at,token`,
     pageId,
   )).map((link) => ({ ...link, password: !!link.password }));
 }

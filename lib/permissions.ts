@@ -140,7 +140,39 @@ export async function canJoinGroup(user: Identity, groupId: string, workspace: s
 // only by whoever opened it – no grant, space or ownership lets anyone else
 // in, and nothing below it either.
 const othersDraft = (user: Identity, page: Pick<Page, "template_draft" | "created_by">) => !!page.template_draft && page.created_by !== user.id;
+// The role a person has on a page: as stored (grants, spaces, parents –
+// storedPageRole), raised while a call they are in shares the page with
+// everyone in it ("Seite freigeben", lib/calls/page-share.ts).
 export async function pageRole(user: Identity, page: Page): Promise<Role | null> {
+  const stored = await storedPageRole(user, page);
+  if (stored === "owner" || stored === "editor" || user.apiScope) return stored;
+  const shared = await callShareRole(user, page.id);
+  if (!shared) return stored;
+  return shared === "editor" ? "editor" : (stored ?? "viewer");
+}
+// The right a running call gives this person on a page (null: none): the
+// page shared in a call they are in now – present in it, not gone stale
+// (lib/calls/store.ts STALE_MS). Ends when they leave, the share stops or
+// the call ends. "commenter" and "viewer" both read; only "commenter"
+// comments (lib/api.ts comment.create asks callShareOnly()).
+const CALL_STALE_MS = 70_000;
+export async function callShareRole(user: Pick<Identity, "id">, pageId: string): Promise<"viewer" | "commenter" | "editor" | null> {
+  const roles = await memoized(`callshare:${user.id}`, async () =>
+    await all<{ page_id: string; role: "viewer" | "commenter" | "editor" }>(
+      "SELECT s.page_id,s.role FROM call_page_shares s JOIN call_members m ON m.call_id=s.call_id WHERE m.user_id=? AND m.seen_at>=?",
+      user.id,
+      Date.now() - CALL_STALE_MS,
+    ),
+  );
+  const order = { viewer: 1, commenter: 2, editor: 3 } as const;
+  return roles.filter((r) => r.page_id === pageId).map((r) => r.role).sort((a, b) => order[b] - order[a])[0] ?? null;
+}
+// The call's share alone gives this person the page (no stored role): its right.
+export async function callShareOnly(user: Identity, page: Page) {
+  if (user.apiScope || (await storedPageRole(user, page))) return null;
+  return await callShareRole(user, page.id);
+}
+async function storedPageRole(user: Identity, page: Page): Promise<Role | null> {
   // Known from the roles of all pages of the workspace (workspaceRoles()),
   // when they were computed in this request for the page as it is stored.
   const known = knownRole(user, page) ?? knownRole(user, page, await keptRoles(user, page.workspace_id));
@@ -368,7 +400,7 @@ async function computeWorkspaceRoles(user: Identity, workspace: string, links: R
   }
   for (const p of pages) {
     const role = roleOf(p);
-    out.set(p.id, role === undefined ? await pageRole(user, p as unknown as Page) : role);
+    out.set(p.id, role === undefined ? await storedPageRole(user, p as unknown as Page) : role);
   }
   return { roles: out, links };
 }
