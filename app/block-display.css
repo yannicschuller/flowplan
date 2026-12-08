@@ -1,0 +1,191 @@
+/* ---------- Blocks at the content's width (#1000) ----------
+   File blocks (PDF, 3D/CAD, HTML, spreadsheets, Office) at full width or
+   compact (lib/file-blocks.ts), a PDF at full width as an inline viewer
+   (PdfInline, components/pdf-viewer.tsx), and page links as cards
+   (lib/page-chip.ts). All share the cards' radius, border and spacing. */
+
+/* File cards at full width: the card over the whole content width; in
+   read-only and published pages the link inside the block is the card. */
+:is(.model-block, .html-block, .sheet-block, .office-block)[data-display="full"] .model-card,
+:is(.model-block, .html-block, .sheet-block, .office-block)[data-display="full"]:not(:has(.model-card)) > a {
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 70px;
+}
+:is(.model-block, .html-block, .sheet-block, .office-block)[data-display="full"] .model-card-name {
+  max-width: none;
+}
+
+/* A PDF at full width: name and size, the page, paging. */
+.pdf-block[data-display="full"] {
+  display: block;
+}
+.pdf-block[data-display="full"]:has(.pdf-inline) > a {
+  display: none;
+}
+.pdf-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  line-height: 1.4;
+}
+.pdf-block.is-selected .pdf-inline {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.pdf-inline-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.pdf-inline-icon {
+  flex-shrink: 0;
+  color: #d92d20;
+}
+.pdf-inline-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdf-inline-size {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pdf-inline-open,
+.pdf-inline-nav button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.pdf-inline-open {
+  margin-left: auto;
+}
+.pdf-inline-open:hover,
+.pdf-inline-nav button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.pdf-inline-nav button {
+  border-color: var(--border);
+  color: var(--text);
+}
+.pdf-inline-nav button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pdf-inline-page {
+  display: flex;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: zoom-in;
+}
+/* Until the page is drawn: a calm placeholder of a page's proportions. */
+.pdf-inline[data-state="loading"] .pdf-inline-page {
+  aspect-ratio: 4 / 3;
+  background: var(--hover);
+}
+.pdf-inline[data-state="loading"] .pdf-inline-canvas {
+  display: none;
+}
+.pdf-inline-canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 75vh;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 3px #0000001f;
+}
+.pdf-inline-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 32px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pdf-inline-failed {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (pointer: coarse) {
+  .pdf-inline-open,
+  .pdf-inline-nav button {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+/* A page link as a card: the page's icon and title over the content's
+   width, all of one height; cards one below the other keep one gap. */
+:is(.document-editor, .shared-rich-editor) a[data-page-link][data-display="card"] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 14px 8px 10px;
+  border-radius: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+:is(.document-editor, .shared-rich-editor) a[data-page-link][data-display="card"] .page-link-glyph {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: 19px;
+  vertical-align: 0;
+}
+:is(.document-editor, .shared-rich-editor) a[data-page-link][data-display="card"] .page-link-glyph > :is(svg, img) {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+/* Without an icon of its own: the plain page symbol, as large. */
+:is(.document-editor, .shared-rich-editor) a[data-page-link][data-display="card"]::before {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0 8px;
+}
+/* A paragraph that holds a card: no empty line after it. */
+:is(.document-editor, .shared-rich-editor) p:has(> a[data-page-link][data-display="card"]) {
+  margin-bottom: 8px;
+}
+:is(.document-editor, .shared-rich-editor) p:has(> a[data-page-link][data-display="card"]) > :is(br.ProseMirror-trailingBreak, img.ProseMirror-separator) {
+  display: none;
+}

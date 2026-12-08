@@ -9,6 +9,7 @@ import { FileDoc, FilePpt } from "@phosphor-icons/react";
 import { isPresentationKind, officeKindOf } from "@/lib/office-files";
 import { openOffice } from "./office-viewer";
 import { useT } from "./i18n";
+import { fileBlockDisplay } from "@/lib/file-blocks";
 
 export function OfficeCard({ node, selected }: NodeViewProps) {
   const t = useT();
@@ -22,7 +23,7 @@ export function OfficeCard({ node, selected }: NodeViewProps) {
     </span>
   );
   return (
-    <NodeViewWrapper className={`office-block${selected ? " is-selected" : ""}`} data-office-file="true" data-title={title} contentEditable={false}>
+    <NodeViewWrapper className={`office-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-office-file="true" data-title={title} contentEditable={false}>
       {kind === "ppt" || kind === "doc" ? (
         <a className="model-card office-card" href={src} download={name} aria-label={t(`„${name}“ herunterladen`, `Download “${name}”`)}>
           {icon}

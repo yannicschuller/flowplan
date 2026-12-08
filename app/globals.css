@@ -1902,7 +1902,8 @@ kbd,
 .document-editor img {
   max-width: 100%;
   height: auto;
-  border-radius: 7px;
+  /* As file blocks (#1000). */
+  border-radius: 12px;
 }
 .document-editor .is-editor-empty:first-child:before {
   content: attr(data-placeholder);
@@ -15528,7 +15529,7 @@ textarea {
   height: auto !important;
   aspect-ratio: var(--fp-view-aspect, auto);
   line-height: 0;
-  border-radius: 7px;
+  border-radius: 12px;
 }
 .fp-view[data-align="center"] {
   margin-inline: auto;

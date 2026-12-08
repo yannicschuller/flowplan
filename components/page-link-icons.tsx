@@ -7,7 +7,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import type { NodeView } from "@tiptap/pm/view";
-import { PAGE_CHIP } from "@/lib/page-chip";
+import { PAGE_CHIP, chipDisplay } from "@/lib/page-chip";
 import { addImeGuards, androidKeyboard } from "@/lib/ime-guard";
 import { destroyLinkIcon, linkIconElement, linkIconFor, subscribeLinkTargets } from "./page-link-icons-store";
 
@@ -28,6 +28,9 @@ export function pageChipView(initial: PMNode): NodeView {
   const draw = () => {
     const href = String(node.attrs.href || "");
     if (dom.getAttribute("href") !== href) dom.setAttribute("href", href);
+    // As a card over the full width (#1000).
+    if (chipDisplay(node.attrs.display) === "card") dom.dataset.display = "card";
+    else delete dom.dataset.display;
     const title = String(node.attrs.title || "");
     if (text.data !== title) text.data = title;
     const name = linkIconFor(href);

@@ -198,6 +198,7 @@ import {
   Cards,
   Link as LinkIcon,
   Rows,
+  Rectangle,
   ListBullets,
   TreeView,
   ClockCounterClockwise,
@@ -582,6 +583,12 @@ export default function DocumentEditor({
   // The mention dialog was opened by typing "@" (not from the "/" menu):
   // Escape, or Enter without a hit, types the "@" and the search instead.
   const referenceByAt = useRef(false);
+  // Opened by "/Seitenlink als Karte" (#1000): a page or record picked is
+  // inserted as a card; any other opening of the dialog clears it.
+  const referenceAsCard = useRef(false);
+  useEffect(() => {
+    if (!references) referenceAsCard.current = false;
+  }, [references]);
   // …in a task's line (#997, #998): people first, a person picked is who
   // the task is given to (lib/task-assignee.ts), not a mention in its text.
   const [referenceTask, setReferenceTask] = useState(false);
@@ -2745,6 +2752,22 @@ export default function DocumentEditor({
         setReferences(true);
       },
     },
+    // A page link as a card over the full width (#1000): the same choice
+    // of a page or record, inserted as a card.
+    {
+      id: "page-link-card",
+      group: "database",
+      name: t("Seitenlink als Karte", "Page link as card"),
+      keywords: ["page link card", "seitenlink karte", "karte", "card", "kapitel", "chapter", "link", "verlinken"],
+      description: t("Eine Seite als Karte über die ganze Breite verlinken", "Link a page as a card across the full width"),
+      icon: Rectangle,
+      run: () => {
+        referenceByAt.current = false;
+        referenceAsCard.current = true;
+        setReferenceTask(false);
+        setReferences(true);
+      },
+    },
     {
       id: "draw",
       group: "media" as const,
@@ -3412,9 +3435,10 @@ export default function DocumentEditor({
       return;
     }
     const chain = editor?.chain().focus();
-    if (choice.kind === "page") chain?.insertContent(pageChipContent(`/#page=${choice.page.id}`, choice.title));
+    const display = referenceAsCard.current ? "card" : "chip";
+    if (choice.kind === "page") chain?.insertContent(pageChipContent(`/#page=${choice.page.id}`, choice.title, display));
     else if (choice.kind === "record")
-      chain?.insertContent(pageChipContent(`/${pageLocationHash({ pageId: choice.record.id, rowId: choice.record.rowId })}`, choice.title));
+      chain?.insertContent(pageChipContent(`/${pageLocationHash({ pageId: choice.record.id, rowId: choice.record.rowId })}`, choice.title, display));
     else chain?.insertContent({ type: "mention", attrs: { userId: choice.member.id, label: choice.member.name } });
     chain?.run();
     setReferences(false);

@@ -1,5 +1,5 @@
-// The block an uploaded file becomes in a document – a picture, a PDF with
-// its first page, a card for 3D/CAD files, HTML files, spreadsheets and
+// The block an uploaded file becomes in a document – a picture, a PDF
+// (its pages at full width, #1000), a card for 3D/CAD files, HTML files, spreadsheets and
 // Office files, a player for video and audio, else a link with the file's
 // name. Shared by the editor (a file dropped or pasted into a document,
 // components/editor.tsx) and the server (a page made from a file,
@@ -21,10 +21,19 @@ export type FileBlock = {
 // The cards open viewers that read the stored file (/api/files/<id>/…).
 const STORED = /^\/api\/files\/[a-f0-9-]+$/;
 
+// File blocks at the content's width (#1000): the kinds shown as a card
+// can be "full" (the whole width; a PDF as an inline viewer with its
+// pages) or "compact" (the small card). Blocks stored before carry no
+// display and stay compact; new ones (fileBlock) start at full width.
+export const FILE_CARD_KINDS = ["pdf", "model", "html", "sheet", "office"] as const;
+export type FileBlockDisplay = "full" | "compact";
+export const isFileCardKind = (kind: unknown) => FILE_CARD_KINDS.includes(kind as (typeof FILE_CARD_KINDS)[number]);
+export const fileBlockDisplay = (value: unknown): FileBlockDisplay => (value === "full" ? "full" : "compact");
+
 export function fileBlock(file: { url: string; name: string; type: string; alt?: string }): FileBlock {
   const { url, name } = file;
   const type = (file.type || "").toLowerCase();
-  const media = (kind: string) => ({ type: "media", attrs: { src: url, kind, title: name } });
+  const media = (kind: string) => ({ type: "media", attrs: { src: url, kind, title: name, ...(isFileCardKind(kind) ? { display: "full" } : {}) } });
   if (type.startsWith("image/")) return { type: "image", attrs: { src: url, alt: file.alt ?? name } };
   if (type === "application/pdf" || /\.pdf$/i.test(name)) return media("pdf");
   // A 3D or CAD file (#384): a card that opens the 3D viewer.

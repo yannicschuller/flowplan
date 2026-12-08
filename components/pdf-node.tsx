@@ -1,6 +1,8 @@
 "use client";
-// The PDF block in the editor: a card with the first page and the file name;
-// a click opens the viewer. A 3D file (#384) gets a card that opens the 3D
+// The PDF block in the editor: a card with the first page and the file name,
+// or at full width (#1000, the default for new blocks) its pages with
+// paging; a click opens the viewer. File cards at full width carry
+// data-display="full" and take the content's width (CSS). A 3D file (#384) gets a card that opens the 3D
 // viewer (components/model-viewer.tsx); three.js loads only then. A DXF or
 // DWG drawing gets the same card for the drawing viewer. Video,
 // audio and embeds keep their normal output.
@@ -8,7 +10,8 @@ import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tip
 import { DOMSerializer } from "@tiptap/pm/model";
 import type { Node as TiptapNode } from "@tiptap/core";
 import { Blueprint, Cube, FileHtml, FilePdf } from "@phosphor-icons/react";
-import { PdfThumbnail, openPdf } from "./pdf-viewer";
+import { PdfInline, PdfThumbnail, openPdf } from "./pdf-viewer";
+import { fileBlockDisplay } from "@/lib/file-blocks";
 import { openModel } from "./model-viewer";
 import { openHtml } from "./html-viewer";
 import { SheetCard } from "./sheet-card";
@@ -20,14 +23,20 @@ import { ClipPlayer } from "./clip-player";
 function PdfCard({ node, selected }: NodeViewProps) {
   const t = useT();
   const { src, title, width } = node.attrs as { src: string; title: string; width: number };
+  const display = fileBlockDisplay(node.attrs.display);
   return (
     <NodeViewWrapper
       className={`pdf-block${selected ? " is-selected" : ""}`}
       data-pdf={src}
       data-title={title}
+      data-display={display}
       style={width && width !== 100 ? { width: `${width}%` } : undefined}
       contentEditable={false}
     >
+      {display === "full" ? (
+        // At full width (#1000): the pages in the document.
+        <PdfInline src={src} title={title} />
+      ) : (
       <button
         type="button"
         className="pdf-card"
@@ -39,6 +48,7 @@ function PdfCard({ node, selected }: NodeViewProps) {
           <FilePdf size={16} /> {title || "PDF"}
         </span>
       </button>
+      )}
     </NodeViewWrapper>
   );
 }
@@ -53,6 +63,7 @@ function ModelCard({ node, selected }: NodeViewProps) {
   return (
     <NodeViewWrapper
       className={`model-block${selected ? " is-selected" : ""}`}
+      data-display={fileBlockDisplay(node.attrs.display)}
       data-model={src}
       data-title={title}
       contentEditable={false}
@@ -83,7 +94,7 @@ function HtmlCard({ node, selected }: NodeViewProps) {
   const { src, title } = node.attrs as { src: string; title: string };
   const name = title || "HTML";
   return (
-    <NodeViewWrapper className={`html-block${selected ? " is-selected" : ""}`} data-html-file="true" data-title={title} contentEditable={false}>
+    <NodeViewWrapper className={`html-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-html-file="true" data-title={title} contentEditable={false}>
       <button type="button" className="model-card html-card" onClick={() => openHtml(src, name)} aria-label={t(`Vorschau von „${name}“ öffnen`, `Open preview of “${name}”`)}>
         <span className="model-card-icon" aria-hidden>
           <FileHtml size={30} weight="duotone" />

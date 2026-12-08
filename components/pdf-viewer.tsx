@@ -3,13 +3,17 @@
 // fetched like a download and drawn onto canvases – the browser's own PDF
 // plug-in never runs). openPdf() opens the viewer from anywhere; the host is
 // mounted once in the root layout and loads the viewer (pdf-viewer-dialog.tsx)
-// when a PDF is opened. PdfThumbnail draws the first page.
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+// when a PDF is opened. PdfThumbnail draws the first page; PdfInline is a
+// PDF block at full width (#1000): one page at a time with paging.
+import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/components/view-fallback";
 import { ViewerLoading } from "@/components/viewer-state";
-import { ArrowsOut, FilePdf, SidebarSimple } from "@phosphor-icons/react";
+import { ArrowsOut, CaretLeft, CaretRight, FilePdf, SidebarSimple } from "@phosphor-icons/react";
 import { ContextMenu } from "./context-menu";
-import { useT } from "./i18n";
+import { LocaleProvider, useLocale, useT } from "./i18n";
+import type { Locale } from "@/lib/i18n";
+import { sizeText } from "@/lib/size-text";
 import { canvasSize } from "@/lib/ink/coords";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
@@ -156,14 +160,162 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
   return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} className="pdf-thumb" />;
 }
 
+// A PDF block at full width (#1000): its name and size, the current page
+// over the whole width (a click opens the viewer) and paging below it –
+// "3 von 12" with buttons, ← and → on them. The file is only fetched once
+// the block comes near the screen, and only the page shown is drawn, at
+// the block's width (again when that changes).
+export function PdfInline({ src, title }: { src: string; title: string }) {
+  const t = useT();
+  const name = title || "PDF";
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [near, setNear] = useState(false);
+  const [doc, setDoc] = useState<PdfDocument | null>(null);
+  const [bytes, setBytes] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const [page, setPage] = useState(1);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") return setNear(true);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setNear(true);
+        observer.disconnect();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // The width in steps of 50 px: resizing does not redraw on every pixel.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => el.clientWidth && setWidth(Math.max(100, Math.ceil(el.clientWidth / 50) * 50));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!near) return;
+    let alive = true;
+    loadPdf(src)
+      .then((loaded) => {
+        if (!alive) return;
+        setDoc(loaded);
+        // The size of the data pdf.js was given: known without a request.
+        loaded.getDownloadInfo().then(
+          (info) => alive && setBytes(info.length),
+          () => {},
+        );
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [near, src]);
+  const total = doc?.numPages ?? 0;
+  const current = total ? Math.min(Math.max(1, page), total) : 1;
+  useEffect(() => {
+    if (!doc || !width || !canvas.current) return;
+    let alive = true;
+    renderPage(doc, current, canvas.current, width)
+      .then(() => alive && setDrawn(true))
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [doc, current, width]);
+  const go = (to: number) => {
+    if (total) setPage(Math.min(Math.max(1, to), total));
+  };
+  const keys = (event: ReactKeyboardEvent) => {
+    if ((event.key !== "ArrowLeft" && event.key !== "ArrowRight") || !(event.target instanceof HTMLButtonElement)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    go(current + (event.key === "ArrowLeft" ? -1 : 1));
+  };
+  const open = () => openPdf(src, name, current);
+  return (
+    <div className="pdf-inline" ref={box} onKeyDown={keys} data-state={failed ? "failed" : drawn ? "ready" : "loading"}>
+      <div className="pdf-inline-head">
+        <FilePdf size={18} weight="duotone" className="pdf-inline-icon" aria-hidden />
+        <span className="pdf-inline-name">{name}</span>
+        {bytes !== null && <small className="pdf-inline-size">{sizeText(bytes)}</small>}
+        <button type="button" className="pdf-inline-open" onClick={open} aria-label={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")} title={t("Im PDF-Viewer öffnen", "Open in the PDF viewer")}>
+          <ArrowsOut size={16} />
+        </button>
+      </div>
+      {failed ? (
+        <p className="pdf-inline-failed">
+          {t("Das PDF ließ sich nicht anzeigen. Du kannst es herunterladen.", "The PDF could not be shown. You can download it.")}{" "}
+          <a href={src} download={name}>
+            {name}
+          </a>
+        </p>
+      ) : (
+        <>
+          <button type="button" className="pdf-inline-page" onClick={open} aria-label={t(`PDF „${name}“ öffnen`, `Open PDF “${name}”`)}>
+            <canvas ref={canvas} className="pdf-inline-canvas" />
+          </button>
+          <div className="pdf-inline-nav">
+            {total > 1 && (
+              <button type="button" onClick={() => go(current - 1)} disabled={current <= 1} aria-label={t("Vorherige Seite", "Previous page")} title={t("Vorherige Seite", "Previous page")}>
+                <CaretLeft size={16} />
+              </button>
+            )}
+            <span className="pdf-inline-count" aria-live="polite">
+              {total ? t(`${current} von ${total}`, `${current} of ${total}`) : " "}
+            </span>
+            {total > 1 && (
+              <button type="button" onClick={() => go(current + 1)} disabled={current >= total} aria-label={t("Nächste Seite", "Next page")} title={t("Nächste Seite", "Next page")}>
+                <CaretRight size={16} />
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export const fileLink = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)$/;
-// Static PDF blocks (read-only pages, published pages) get their preview.
-function decorate(root: ParentNode) {
+// The inline viewers of static PDF blocks at full width, by their element;
+// unmounted once the element has left the page.
+const inlineRoots = new Map<HTMLElement, Root>();
+// Static PDF blocks (read-only pages, published pages) get their preview:
+// the first page, or at full width (#1000) the inline viewer.
+function decorate(root: ParentNode, locale: Locale) {
+  for (const [host, inline] of inlineRoots)
+    if (!host.isConnected) {
+      inlineRoots.delete(host);
+      inline.unmount();
+    }
   for (const block of root.querySelectorAll<HTMLElement>(".pdf-block[data-pdf]:not([data-ready])")) {
     if (block.closest(".ProseMirror")) continue;
     block.dataset.ready = "true";
     const src = block.dataset.pdf || "";
     if (!fileLink.test(src)) continue;
+    if (block.dataset.display === "full") {
+      const host = document.createElement("div");
+      host.className = "pdf-inline-host";
+      block.prepend(host);
+      const inline = createRoot(host);
+      inline.render(
+        <LocaleProvider locale={locale}>
+          <PdfInline src={src} title={block.dataset.title || "PDF"} />
+        </LocaleProvider>,
+      );
+      inlineRoots.set(host, inline);
+      continue;
+    }
     const canvas = document.createElement("canvas");
     canvas.className = "pdf-thumb";
     block.prepend(canvas);
@@ -189,6 +341,11 @@ function pdfAt(target: EventTarget | null): { src: string; title: string; elemen
 
 export function PdfViewerHost() {
   const t = useT();
+  const locale = useLocale();
+  const localeRef = useRef(locale);
+  useEffect(() => {
+    localeRef.current = locale;
+  }, [locale]);
   // "Im Seitenfenster öffnen" (#392): right-click, the context menu key or
   // a long press on a PDF – where the side panel can open (the app).
   const [menu, setMenu] = useState<{ x: number; y: number; src: string; title: string } | null>(null);
@@ -279,13 +436,13 @@ export function PdfViewerHost() {
       openPdf(href, title);
     };
     document.addEventListener("click", click, true);
-    decorate(document);
+    decorate(document, localeRef.current);
     // Only added content that brings a PDF block along (not every edit).
     const observer = new MutationObserver((records) => {
       for (const record of records)
         for (const node of record.addedNodes)
           if (node instanceof HTMLElement && (node.matches(".pdf-block") || node.querySelector(".pdf-block"))) {
-            decorate(document);
+            decorate(document, localeRef.current);
             return;
           }
     });

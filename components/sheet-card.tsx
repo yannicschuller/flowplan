@@ -8,6 +8,7 @@ import { FileCsv, FileXls } from "@phosphor-icons/react";
 import { sheetKindOf } from "@/lib/sheet-files";
 import { openSheet } from "./sheet-viewer";
 import { useT } from "./i18n";
+import { fileBlockDisplay } from "@/lib/file-blocks";
 
 export function SheetCard({ node, selected }: NodeViewProps) {
   const t = useT();
@@ -20,7 +21,7 @@ export function SheetCard({ node, selected }: NodeViewProps) {
     </span>
   );
   return (
-    <NodeViewWrapper className={`sheet-block${selected ? " is-selected" : ""}`} data-sheet-file="true" data-title={title} contentEditable={false}>
+    <NodeViewWrapper className={`sheet-block${selected ? " is-selected" : ""}`} data-display={fileBlockDisplay(node.attrs.display)} data-sheet-file="true" data-title={title} contentEditable={false}>
       {kind === "xls" ? (
         <a className="model-card sheet-card" href={src} download={name} aria-label={t(`„${name}“ herunterladen`, `Download “${name}”`)}>
           {icon}
