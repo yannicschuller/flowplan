@@ -18889,20 +18889,6 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.mon-bars i {
-  display: block;
-  grid-column: 1 / -1;
-  height: 6px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--chart-accent) 14%, transparent);
-  overflow: hidden;
-}
-.mon-bars b {
-  display: block;
-  height: 100%;
-  border-radius: 3px;
-  background: var(--chart-accent);
-}
 .mon-filters {
   display: flex;
   flex-wrap: wrap;

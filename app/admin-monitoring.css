@@ -1,7 +1,88 @@
 /* Administration → Überwachung (components/settings/admin/monitoring.tsx):
-   even health tiles, a row of five key figures, the wide requests card and
-   two stacks of cards below that leave no holes. Sizes follow the main
-   column (container "main"), so the side panels do not break the layout. */
+   five tabs, each a grid of cards – two columns on wide main columns, one
+   on narrow ones, the cards of a row equally high, wide cards across both.
+   The overview has even health tiles and a row of five key figures. Sizes
+   follow the main column (container "main"), so the side panels do not
+   break the layout. */
+
+/* ---------- Tabs: one row; on narrow screens it scrolls by itself ---------- */
+.mon-tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  margin: 0 0 16px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.mon-tabs::-webkit-scrollbar {
+  display: none;
+}
+.mon-tabs [role="tab"] {
+  position: relative;
+  flex: none;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  background: none;
+  color: var(--secondary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.mon-tabs [role="tab"]:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.mon-tabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
+}
+.mon-tabs [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: 0;
+  left: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--blue);
+}
+.mon-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -3px;
+}
+
+/* ---------- A tab's cards ---------- */
+.mon-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.mon-grid > *,
+.mon-panel > .setting-group {
+  min-width: 0;
+  margin: 0;
+}
+.mon-panel > .setting-group {
+  margin-bottom: 14px;
+}
+/* Across both columns: the request chart, the error details and those of
+   external services, the restarts, the Litestream replica, the workers'
+   table, the alerts' form and the quick actions. */
+.mon-grid > :is(.wide, #errors, #upstream, #restarts, #workers, #litestream, #alerts) {
+  grid-column: 1 / -1;
+}
+/* Statistics and their danger zone close the operations tab. */
+.mon-panel > .danger-zone {
+  margin-top: 0;
+}
 
 /* ---------- Health: 3 × 3 tiles of one height ---------- */
 .mon-health ul {
@@ -97,21 +178,10 @@
   padding-bottom: 2px;
 }
 .mon-kpi-meter {
-  display: block;
-  height: 6px;
   margin-bottom: 4px;
-  border-radius: 999px;
-  background: var(--hover);
-  overflow: hidden;
 }
-.mon-kpi-meter b {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--chart-accent);
-}
-.mon-kpi-meter.bad b {
-  background: #d1544f;
+.mon-kpi-meter.bad .mon-share-fill {
+  fill: #d1544f;
 }
 .mon-delta {
   display: inline-flex;
@@ -132,40 +202,15 @@
 .mon-kpi-bad {
   color: var(--danger);
 }
-[data-theme="dark"] .mon-kpi-meter.bad b {
-  background: #eb6e6e;
+[data-theme="dark"] .mon-kpi-meter.bad .mon-share-fill {
+  fill: #eb6e6e;
 }
 /* An arrow up reads backwards in right-to-left text: mirror it. */
 [dir="rtl"] .mon-delta svg {
   transform: scaleX(-1);
 }
 
-/* ---------- Cards: the wide requests card, then two stacks ---------- */
-.mon .mon-card#traffic {
-  margin-bottom: 14px;
-}
-.mon-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 14px;
-  margin-bottom: 22px;
-}
-.mon-column {
-  display: grid;
-  gap: 14px;
-  min-width: 0;
-}
-.mon-column > .setting-group {
-  min-width: 0;
-  margin: 0;
-}
-
 /* ---------- Errors in detail: one row per kind, opened in place ---------- */
-.mon .mon-card#errors,
-.mon .mon-card#upstream {
-  margin-bottom: 14px;
-}
 .mon [data-pickable] {
   cursor: pointer;
 }
@@ -424,7 +469,7 @@
   }
 }
 @container main (max-width: 875px) {
-  .mon-columns,
+  .mon-grid,
   .mon-comms-charts {
     grid-template-columns: minmax(0, 1fr);
   }

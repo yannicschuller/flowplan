@@ -9,7 +9,10 @@
 // when the section opens and when a row is opened); `?view=comms&range=day|week|month`
 // the statistics of chat and calls (lib/comms-stats.ts – live numbers,
 // health of media server, TURN and Whisper, history per day, week or
-// month; numbers only); `?range=1h|24h|7d` picks the request chart's span. POST switches the usage statistics on or
+// month; numbers only); `?view=overview|usage|security|operations` one tab
+// of the dashboard with only what it shows (lib/admin-monitoring.ts
+// monitoringViewFor; without `view` the whole dashboard, which
+// flowplan-admin reads); `?range=1h|24h|7d` picks the request chart's span. POST switches the usage statistics on or
 // off (`metrics.save`), deletes them (`metrics.clear`) or the error
 // details (`errors.clear`, answers the empty list), marks an error
 // signature as reported (`errors.reported`, with the issue's address the
@@ -28,7 +31,7 @@ import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { audit } from "@/lib/db";
 import { withRequestLocale } from "@/lib/content-locale";
 import { requireOpsAdmin } from "@/lib/admin-ops";
-import { forgetMonitoringGlance, monitoringLive, monitoringOverview, monitoringStart } from "@/lib/admin-monitoring";
+import { forgetMonitoringGlance, monitoringLive, monitoringOverview, monitoringStart, monitoringViewFor, MONITORING_VIEWS, type MonitoringView } from "@/lib/admin-monitoring";
 import { aiStatistics } from "@/lib/ai-statistics";
 import { applyRecommendationAction, recommendationAction, recommendations } from "@/lib/recommendations-data";
 import { clearMetrics, metricsSetting, resetAiPing, saveMetricsSetting, REQUEST_RANGES, type RequestRange } from "@/lib/metrics";
@@ -73,6 +76,16 @@ export const GET = withRequestLocale(async (req: Request) => {
     if (url.searchParams.get("view") === "ai") {
       const days = [7, 30, 90].includes(Number(url.searchParams.get("days"))) ? Number(url.searchParams.get("days")) : 30;
       return Response.json(await aiStatistics(Date.now(), days), noStore);
+    }
+    // One tab of the page: the update status only where its texts name it,
+    // the push relay's check only for the health tiles of the overview.
+    if (MONITORING_VIEWS.includes(view as MonitoringView)) {
+      const tab = view as MonitoringView;
+      const [update] = await Promise.all([
+        tab === "overview" || tab === "security" ? updateStatus().catch(() => null) : null,
+        tab === "overview" ? warmPushChecks(1000) : null,
+      ]);
+      return Response.json(await monitoringViewFor(user, tab, Date.now(), range, update), noStore);
     }
     const [update] = await Promise.all([updateStatus().catch(() => null), warmPushChecks(1000)]);
     return Response.json(await monitoringOverview(Date.now(), range, update), noStore);

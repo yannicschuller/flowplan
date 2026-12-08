@@ -792,6 +792,28 @@ const pages: Scene[] = [
       await page.locator("#chat-calls").scrollIntoViewIfNeeded();
     },
   },
+  // Überwachung in tabs (monitoring.tsx): the overview is the section's
+  // own scene (admin-monitoring); the other tabs, each as a whole page.
+  ...(
+    [
+      ["usage", "Monitoring: usage", "#traffic"],
+      ["security", "Monitoring: errors & security", "#refused"],
+      ["operations", "Monitoring: operations", "#queues"],
+    ] as const
+  ).map(
+    ([tab, title, card]): Scene => ({
+      id: `admin-monitoring-${tab}`,
+      group: "Admin",
+      title,
+      realTime: true,
+      fullPage: true,
+      path: `#settings/instance/monitoring/${tab}`,
+      steps: async (page) => {
+        await page.locator(card).waitFor();
+        await page.locator(".live-badge.live").first().waitFor();
+      },
+    }),
+  ),
   // Administration → Meldungen: one report on its own page with the
   // decision (lib/content-reports.ts) – reported through the public API.
   {

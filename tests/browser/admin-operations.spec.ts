@@ -73,14 +73,24 @@ test("admins see operations metrics and quotas block uploads beyond the limit", 
     await expect(build.getByRole("link")).toHaveAttribute("href", /github\.com\/yannicschuller\/flowplan\/commit\/[0-9a-f]{40}$/);
     await admin.screenshot({ path: `test-results/admin-verification/${testInfo.project.name}-version.png` });
     await admin.goto(`${origin}/#settings/instance/monitoring`);
-    // The live dashboard: health of each part, charts, queues.
+    // The live dashboard in tabs: health of each part on the overview,
+    // the charts under Nutzung, the queues under Betrieb.
     const health = admin.getByRole("region", { name: "Zustand" });
     // (The dev server may compile the dashboard on first use.)
     await expect(health).toContainText("Datenbank", { timeout: 20_000 });
     await expect(health).toContainText("Hintergrunddienste");
-    await expect(admin.getByRole("region", { name: "Warteschlangen" })).toContainText("Suchindex");
-    await expect(admin.getByRole("region", { name: "Anfragen & Fehler" })).toBeVisible();
     await expect(admin.locator(".live-badge.live")).toBeVisible();
+    const tabs = admin.getByRole("tablist", { name: "Bereiche der Überwachung" });
+    await tabs.getByRole("tab", { name: "Betrieb" }).click();
+    await expect(admin).toHaveURL(/#settings\/instance\/monitoring\/operations$/);
+    await expect(admin.getByRole("region", { name: "Warteschlangen" })).toContainText("Suchindex", { timeout: 20_000 });
+    // Arrow keys move between the tabs: left of Betrieb is Chat & Anrufe.
+    await tabs.getByRole("tab", { name: "Betrieb" }).press("ArrowLeft");
+    await expect(tabs.getByRole("tab", { name: "Chat & Anrufe" })).toBeFocused();
+    await expect(tabs.getByRole("tab", { name: "Chat & Anrufe" })).toHaveAttribute("aria-selected", "true");
+    await tabs.getByRole("tab", { name: "Nutzung" }).click();
+    await expect(admin.getByRole("region", { name: "Anfragen & Fehler" })).toBeVisible({ timeout: 20_000 });
+    await expect(admin.getByRole("region", { name: "Zustand" })).toHaveCount(0);
     await admin.screenshot({
       path: `test-results/admin-verification/${testInfo.project.name}-metrics.png`,
     });

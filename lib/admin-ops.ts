@@ -306,6 +306,11 @@ async function storedAlerts(): Promise<(StoredAlerts & { plainSecret: string }) 
   if ((stored.version ?? 0) < 4 && !events.includes("unexpected_restart")) events.push("unexpected_restart");
   return { ...stored, events, plainSecret };
 }
+// Whether alerts go to a webhook at all (the monitoring overview's quick
+// actions offer "Check alerts" only then) – without opening the secret.
+export async function alertsConfigured() {
+  return !!(await readSetting<StoredAlerts>(ALERTS_KEY))?.url;
+}
 export async function alertSettingsForAdmin() {
   const stored = await storedAlerts();
   return {

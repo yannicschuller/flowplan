@@ -59,8 +59,8 @@ test("the restart history: list, a crash's log lines as text, download, phone wi
   page.on("request", (r) => {
     if (/view=restart/.test(r.url())) restartRequests.push(new URL(r.url()).search);
   });
-  await page.goto(`${origin}/#settings/instance/monitoring`);
-  // Its code loads only when the card comes into view.
+  await page.goto(`${origin}/#settings/instance/monitoring/restarts`);
+  // Its address opens the tab "Fehler & Sicherheit" (its code loads then).
   await page.locator("#restarts").first().scrollIntoViewIfNeeded();
   const card = page.getByTestId("restarts-card");
   await expect(card).toBeVisible();
@@ -130,8 +130,8 @@ test("no restarts yet: an empty state", async ({ page }) => {
   const db = database();
   db.exec("DELETE FROM restart_events");
   db.close();
-  await page.goto(`${origin}/#settings/instance/monitoring`);
-  await expect(page.locator(".mon-health").first()).toBeVisible();
+  await page.goto(`${origin}/#settings/instance/monitoring/restarts`);
+  await expect(page.getByRole("tab", { name: "Fehler & Sicherheit" })).toHaveAttribute("aria-selected", "true");
   await page.locator("#restarts").first().scrollIntoViewIfNeeded();
   const card = page.getByTestId("restarts-card");
   await expect(card).toBeVisible();
@@ -155,7 +155,7 @@ test("a long history: pages of 20, 'Weitere laden', 'Nur unerwartete'", async ({
     insert.run(`page-${i}`, now - i * 6 * 3600_000 - 60_000, now - i * 6 * 3600_000 - 61_000, "flowplan-1", "flowplan-1", now - (i + 1) * 6 * 3600_000, 6 * 3600_000 - 60_000, reason, unexpected ? null : "SIGTERM", unexpected ? 1 : 143, "0.11.6", heartbeat({ memWorkingSet: (unexpected ? 0.9 : 0.4) * GB }), unexpected ? `Error: run ${i} failed` : null, unexpected ? 1 : 0, unexpected ? JSON.stringify([`2026-11-18T13:59:59.000Z [err] run ${i}`]) : null, null);
   }
   db.close();
-  await page.goto(`${origin}/#settings/instance/monitoring`);
+  await page.goto(`${origin}/#settings/instance/monitoring/restarts`);
   await page.locator("#restarts").first().scrollIntoViewIfNeeded();
   const card = page.getByTestId("restarts-card");
   const rows = card.getByTestId("restart-row");
@@ -205,8 +205,8 @@ test("a long history: pages of 20, 'Weitere laden', 'Nur unerwartete'", async ({
       const context = await browser.newContext({ ...options, deviceScaleFactor: 2, locale: "de-DE" });
       const shot = await context.newPage();
       await signInAdmin(shot);
-      await shot.goto(`${origin}/#settings/instance/monitoring`);
-      // The placeholder is replaced by the card once its code has loaded.
+      await shot.goto(`${origin}/#settings/instance/monitoring/restarts`);
+      // The tab's code and the card's data load after the address opened it.
       const c = shot.getByTestId("restarts-card");
       await expect(async () => {
         await shot.locator("#restarts").first().scrollIntoViewIfNeeded({ timeout: 2000 });

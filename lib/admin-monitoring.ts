@@ -23,7 +23,7 @@ import { instanceAiSettings } from "./ai/settings";
 import { instanceProviderConfig } from "./ai/resolve";
 import { listModels } from "./ai/providers";
 import { pendingRestore } from "./instance-backup";
-import { activeAlerts, opsEventSummary, requireOpsAdmin, storageByWorkspace, storedMaintenance, webhookFailures, workerStatuses, LOGIN_ALERT_THRESHOLD } from "./admin-ops";
+import { activeAlerts, alertsConfigured, opsEventSummary, requireOpsAdmin, storageByWorkspace, storedMaintenance, webhookFailures, workerStatuses, LOGIN_ALERT_THRESHOLD } from "./admin-ops";
 import {
   activeSeries,
   aiProviderPing,
@@ -526,6 +526,119 @@ export async function monitoringOverview(now = Date.now(), range: RequestRange =
 }
 export type MonitoringOverview = Awaited<ReturnType<typeof monitoringOverview>>;
 export type MonitoringLive = Awaited<ReturnType<typeof monitoringLive>>;
+
+/* ---------- One tab of the dashboard (?view=overview|usage|security|operations) ---------- */
+
+// The monitoring page has tabs; each asks only for what it shows, with the
+// field names of the whole answer above (flowplan-admin keeps reading that
+// one, without `view`). Chat & calls has its own view (`comms`).
+export const MONITORING_VIEWS = ["overview", "usage", "security", "operations"] as const;
+export type MonitoringView = (typeof MONITORING_VIEWS)[number];
+
+// The figures of the live numbers the tabs use (lib/metrics.ts liveNumbers
+// plus today's sign-ins and active people) – without the start page's
+// charts, recommendations and slowest routes of monitoringLive.
+async function monitoringKpis(now: number) {
+  const setting = await metricsSetting();
+  const live = await liveNumbers(now);
+  return {
+    at: now,
+    collecting: { enabled: setting.enabled, locked: setting.locked, since: await collectingSince() },
+    kpis: {
+      ...live,
+      signinsToday: await events("login_success", midnight(now)),
+      activeToday: await activeSince(midnight(now)),
+      active24h: await activeSince(now - DAY),
+      failedSigninsToday: await events("login_failure", midnight(now)),
+    },
+  };
+}
+const collectingOnly = async (now: number) => {
+  const setting = await metricsSetting();
+  return { at: now, collecting: { enabled: setting.enabled, locked: setting.locked, since: await collectingSince() } };
+};
+
+// Übersicht: health, key figures (with the small trends they draw), the
+// recommendations, the latest events and what the warnings above need.
+export async function monitoringOverviewTab(now = Date.now(), update: UpdateStatus | null = null) {
+  return {
+    ...(await monitoringKpis(now)),
+    health: await monitoringHealth(now, update),
+    // The last 24 hours only: the key figure's trend.
+    active: await activeSeries(now, 24),
+    errorsDay: await errorsDay(now),
+    storage: await monitoringStorage(now),
+    deliveries: await deliveries(now, 7),
+    ai: await aiUsage(now, 14),
+    advice: await recommendations(now),
+    events: await monitoringEvents(now, update, 6),
+    // The second-instance and Litestream warnings (lib/cluster/system.ts).
+    system: await systemOverview(now),
+    alertsConfigured: await alertsConfigured(),
+  };
+}
+// Nutzung: requests and errors over the range, people, sign-ins, AI, storage.
+export async function monitoringUsageTab(now = Date.now(), range: RequestRange = "24h") {
+  const refusals = await opsEventSummary(now, 14);
+  let aiEnabled = false;
+  try {
+    aiEnabled = (await instanceAiSettings()).enabled;
+  } catch {}
+  return {
+    ...(await monitoringKpis(now)),
+    requests: await requestSeries(range, now),
+    active: await activeSeries(now, 168),
+    signins: refusals.days.map((d) => ({ day: d.day, ok: d.login_success, failed: d.login_failure })),
+    ai: await aiUsage(now, 14),
+    aiEnabled,
+    storage: await monitoringStorage(now),
+  };
+}
+// Fehler & Sicherheit: the error count (the details load themselves),
+// refused requests and the events of 14 days.
+export async function monitoringSecurityTab(now = Date.now(), update: UpdateStatus | null = null) {
+  const refusals = await opsEventSummary(now, 14);
+  return {
+    ...(await collectingOnly(now)),
+    errorsDay: await errorsDay(now),
+    refused: {
+      days: refusals.days.map((d) => ({ day: d.day, login_failure: d.login_failure, rate_limited: d.rate_limited, anonymous_refused: d.anonymous_refused })),
+      totals: refusals.totals,
+      anonymousBytesToday: refusals.anonymousBytesToday,
+    },
+    events: await monitoringEvents(now, update),
+  };
+}
+// Betrieb: the server over the range, the system, queues, deliveries and
+// what the statistics switch says (workers and alerts: /api/admin/operations).
+export async function monitoringOperationsTab(now = Date.now(), range: RequestRange = "24h") {
+  return {
+    ...(await collectingOnly(now)),
+    keep: { minuteHours: METRICS_KEEP.minutesMs / HOUR, hourDays: METRICS_KEEP.hoursMs / DAY, days: METRICS_KEEP.days },
+    server: await monitoringServer(now, range),
+    system: await systemOverview(now),
+    queues: await queues(),
+    deliveries: await deliveries(now, 7),
+  };
+}
+export type MonitoringOverviewTab = Awaited<ReturnType<typeof monitoringOverviewTab>>;
+export type MonitoringUsageTab = Awaited<ReturnType<typeof monitoringUsageTab>>;
+export type MonitoringSecurityTab = Awaited<ReturnType<typeof monitoringSecurityTab>>;
+export type MonitoringOperationsTab = Awaited<ReturnType<typeof monitoringOperationsTab>>;
+
+export async function monitoringViewFor(user: Identity, view: MonitoringView, now = Date.now(), range: RequestRange = "24h", update: UpdateStatus | null = null) {
+  requireOpsAdmin(user);
+  switch (view) {
+    case "overview":
+      return await monitoringOverviewTab(now, update);
+    case "usage":
+      return await monitoringUsageTab(now, range);
+    case "security":
+      return await monitoringSecurityTab(now, update);
+    case "operations":
+      return await monitoringOperationsTab(now, range);
+  }
+}
 
 export async function monitoringFor(user: Identity, now = Date.now(), range: RequestRange = "24h", update: UpdateStatus | null = null) {
   requireOpsAdmin(user);
