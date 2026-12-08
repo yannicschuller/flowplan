@@ -235,3 +235,17 @@ test("the date sheet reads the property's clock, then the person's, then the lan
   assert.deepEqual(minuteChoices(7).slice(0, 4), [0, 5, 7, 10]);
   assert.equal(minuteChoices(15).length, 12);
 });
+
+test("a condition still without a value gets no chip; valueless ones do", async () => {
+  const { filterChips } = await import("../lib/database-phone");
+  const chips = filterChips({
+    kind: "group",
+    join: "and",
+    rules: [
+      { kind: "condition", field: "title", op: "contains", value: "" },
+      { kind: "condition", field: "status", op: "is", value: "Offen" },
+      { kind: "condition", field: "due", op: "empty", value: "" },
+    ],
+  } as never);
+  assert.deepEqual(chips.map((c) => c.index), [1, 2]);
+});

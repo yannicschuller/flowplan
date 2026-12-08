@@ -253,7 +253,14 @@ export type FilterChip = { index: number; field: string; condition: Extract<Filt
 /** The top-level conditions of a view's filters, each a removable chip
  *  (nested groups stay in the filter sheet). */
 export function filterChips(group: FilterGroup): FilterChip[] {
-  return group.rules.flatMap((rule, index) => (rule.kind === "condition" ? [{ index, field: rule.field, condition: rule }] : []));
+  return group.rules.flatMap((rule, index) => (rule.kind === "condition" && !unfinished(rule) ? [{ index, field: rule.field, condition: rule }] : []));
+}
+
+// A condition still being filled in ("Name enthält …" without a value)
+// filters nothing yet, so it gets no chip.
+function unfinished(rule: Extract<FilterNode, { kind: "condition" }>): boolean {
+  if (valueless(rule.op, (de) => de) !== null) return false;
+  return !String(rule.value ?? "").trim() && !(rule.values ?? []).length;
 }
 
 /** The filters without the chip's condition. */
