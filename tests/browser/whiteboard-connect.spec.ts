@@ -42,20 +42,23 @@ async function storedItems(page: Page, boardId: string): Promise<Item[]> {
   Y.applyUpdate(ydoc, Buffer.from(data.whiteboard.state, "base64"));
   return [...ydoc.getMap<Y.Map<unknown>>("items").entries()].map(([id, value]) => ({ ...(value.toJSON() as Record<string, unknown>), id }));
 }
-// Opens the board with world (0, 0) at the canvas's top left corner.
+// Opens the board with world (0, 0) at the canvas's left edge, TOP px
+// below its top: clear of the page's title card, collapsed (#994).
+const TOP = 80;
 async function open(page: Page, boardId: string) {
   await page.addInitScript(([key, value]) => {
     try {
       localStorage.setItem(key, value);
+      localStorage.setItem("flowplan-whiteboard-title-card", "collapsed");
     } catch {}
-  }, [`flowplan-board-view:${boardId}`, JSON.stringify({ x: 0, y: 0, zoom: 1 })] as const);
+  }, [`flowplan-board-view:${boardId}`, JSON.stringify({ x: 0, y: -TOP, zoom: 1 })] as const);
   await page.goto(`/#page=${boardId}`);
   const wb = page.getByLabel("Whiteboard", { exact: true });
   const canvas = wb.locator(".wb-canvas");
   await expect(canvas).toBeVisible({ timeout: 20_000 });
   const at = async (x: number, y: number) => {
     const box = (await canvas.boundingBox())!;
-    return { x: box.x + x, y: box.y + y };
+    return { x: box.x + x, y: box.y + y + TOP };
   };
   return { wb, at };
 }

@@ -61,6 +61,10 @@ test("a new page from the board, edited beside it, live on its card", async ({ p
   await page.keyboard.type("Idee");
   await page.keyboard.press("Escape");
   await expect(wb.locator(".wb-sticky")).toContainText("Idee");
+  // Deselected: its style bar would cover the rail's lower buttons, which
+  // sit below the page's title card (#994).
+  await page.keyboard.press("Escape");
+  await expect(wb.getByRole("toolbar", { name: "Element gestalten" })).toHaveCount(0);
   await wb.getByRole("button", { name: "Verbindungslinie", exact: true }).click();
   const sticky = (await wb.locator(".wb-sticky").boundingBox())!;
   const card = (await wb.locator(".wb-card").boundingBox())!;

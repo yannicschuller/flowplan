@@ -2060,6 +2060,21 @@ const whiteboardScenes: Scene[] = [
       await waitDialog(page, "View and actions");
     },
   },
+  // The page's title card over the board (#994): the scene "whiteboard"
+  // shows it open on a computer and collapsed on a phone; this one the
+  // other way round.
+  {
+    id: "whiteboard-title-card",
+    group: "Whiteboard",
+    title: "Title card (toggled)",
+    path: (c) => `#page=${c.ids.whiteboardId}`,
+    covers: ["components/whiteboard/title-card.tsx"],
+    steps: async (page) => {
+      await page.locator(".wb-canvas").first().waitFor({ timeout: 20_000 });
+      await page.locator(".wb-title-card-toggle").click();
+      await loaded(page);
+    },
+  },
   {
     id: "whiteboard-export",
     group: "Whiteboard",

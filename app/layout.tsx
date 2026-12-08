@@ -6,6 +6,7 @@ import "./whiteboard-board.css";
 import "./whiteboard-facilitation.css";
 import "./whiteboard-racks.css";
 import "./whiteboard-draw.css";
+import "./whiteboard-title-card.css";
 import "./contacts.css";
 import "./issue-links.css";
 import "./page-properties.css";

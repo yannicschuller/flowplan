@@ -1091,15 +1091,18 @@ export default function Whiteboard({
   function fitToContent(list = read(), animate = true) {
     const rect = container.current?.getBoundingClientRect();
     const box = contentBounds(list, new Map(list.map((i) => [i.id, i])));
-    const target = !rect || !box ? { x: -80, y: -60, zoom: 1 } : (() => {
+    // On a whiteboard page the content goes below the page's title card
+    // (#994, title-card.tsx: --wb-head-h, the room it takes from the top).
+    const head = container.current ? parseFloat(getComputedStyle(container.current).getPropertyValue("--wb-head-h")) || 0 : 0;
+    const target = !rect || !box ? { x: -80, y: -60 - head, zoom: 1 } : (() => {
       const zoom = Math.max(
         0.1,
-        Math.min(2, (rect.width - 120) / box.w, (rect.height - 120) / box.h),
+        Math.min(2, (rect.width - 120) / box.w, (rect.height - head - 120) / box.h),
       );
       return {
         zoom,
         x: box.x + box.w / 2 - rect.width / zoom / 2,
-        y: box.y + box.h / 2 - rect.height / zoom / 2,
+        y: box.y + box.h / 2 - (rect.height + head) / zoom / 2,
       };
     })();
     if (animate) moveCamera(target);

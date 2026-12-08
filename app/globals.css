@@ -4397,7 +4397,8 @@ tr:hover .row-open,
 .timeline-heading > strong {
   position: sticky;
   left: 0;
-  z-index: 3;
+  /* Above everything in the lanes (#995): see .timeline-entry-label. */
+  z-index: 4;
   background: var(--surface);
   padding: 10px;
 }
@@ -4445,7 +4446,10 @@ tr:hover .row-open,
 .timeline-entry-label {
   position: sticky;
   left: 0;
-  z-index: 2;
+  /* Bars scrolled under the title column go below it with everything on
+     them: the resize grips (3), the dependency handle (2) and the ×
+     removing a link (3) painted over the titles before (#995). */
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 3px;
