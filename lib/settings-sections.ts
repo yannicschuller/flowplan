@@ -936,6 +936,15 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Fehler bei Fremddiensten", en: "Errors from external services" }, keywords: { de: "502 503 504 ki-anbieter einbettung bildsuche kalender extern", en: "502 503 504 upstream ai provider embed image search calendar external" }, anchor: "upstream" },
       { title: { de: "Neustarts", en: "Restarts" }, keywords: { de: "absturz oom speicher neustart log protokoll", en: "crash oom memory restart log" }, anchor: "restarts" },
       { title: { de: "Aktive Personen", en: "Active people" }, anchor: "people" },
+      {
+        // Live and historical numbers of chat and calls (lib/comms-stats.ts).
+        title: { de: "Chat & Anrufe", en: "Chat & calls" },
+        keywords: {
+          de: "anrufe statistik gesprächsminuten teilnehmende gäste medienserver livekit turn relay whisper untertitel aufzeichnungen transkription nachrichten kanäle",
+          en: "calls statistics call minutes participants guests media server livekit turn relay whisper captions recordings transcription messages channels",
+        },
+        anchor: "chat-calls",
+      },
       { title: { de: "Anmeldungen", en: "Sign-ins" }, anchor: "signins" },
       { title: { de: "Abgewiesene Anfragen", en: "Refused requests" }, anchor: "refused" },
       { title: { de: "KI-Nutzung", en: "AI usage" }, keywords: { de: "tokens", en: "tokens" }, anchor: "ai" },

@@ -747,6 +747,9 @@ export function startCallSession(context: CallContext, self: { id: string; name:
   let statsTimer = 0;
   let samples = new Map<string, StatsSample>();
   let adaptState: AdaptState = ADAPT_START;
+  // Once per call: whether this browser's connection runs over a TURN relay
+  // (a boolean, no address – the administrators' statistics, lib/comms-stats.ts).
+  let iceReported = false;
   const STATS_MS = 2000;
   async function measure() {
     const current = transport;
@@ -761,6 +764,10 @@ export function startCallSession(context: CallContext, self: { id: string; name:
     }
     const own = stats.own ? qualityOf(linkStats(null, stats.own), stats.own) : "unknown";
     samples = next;
+    if (!iceReported && typeof stats.relay === "boolean" && base === MEMBERS.base) {
+      iceReported = true;
+      void post("ice", { relay: stats.relay, transport: current.kind }).catch(() => {});
+    }
     const step = adapt(adaptState, own, Date.now());
     adaptState = step.state;
     if (step.action === "lower") {

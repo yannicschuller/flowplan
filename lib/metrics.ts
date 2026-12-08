@@ -121,6 +121,9 @@ export async function metricsSetting(): Promise<{ enabled: boolean; locked: bool
   } catch {}
   return { enabled, locked: false };
 }
+// The switch as this process knows it (no database read): for counters
+// outside this module (lib/comms-stats.ts).
+export const metricsEnabled = () => state().enabled;
 // Re-reads the switch (the worker does this every minute; saving at once).
 export async function refreshMetricsEnabled() {
   const s = state();
@@ -145,6 +148,9 @@ export async function clearMetrics() {
   await run("DELETE FROM metrics_ai_usage");
   await run("DELETE FROM metrics_routes");
   await run("DELETE FROM metrics_push");
+  // Chat and calls (lib/comms-stats.ts).
+  await run("DELETE FROM metrics_comms_day");
+  await run("DELETE FROM metrics_calls_open");
   await run("DELETE FROM ops_events WHERE kind='login_success'");
   forget(state());
 }

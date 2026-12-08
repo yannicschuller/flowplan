@@ -25,6 +25,11 @@
 //   POST /api/calls/failed  { call, client, peer }    a connection did not come
 //                                            about (counted per day for the
 //                                            administrators' TURN hint)
+//   POST /api/calls/ice     { call, client, relay, transport }   once per call:
+//                                            whether the selected ICE pair runs
+//                                            over a TURN relay (a boolean, no
+//                                            address) and mesh|livekit – for the
+//                                            monitoring's statistics (lib/comms-stats.ts)
 //
 // With the media server (#954, lib/calls/media.ts, lib/calls/recording.ts):
 //   POST /api/calls/join    … consent?, webinar?  agree to a running
@@ -136,6 +141,7 @@ import {
 import * as media from "@/lib/calls/media";
 import * as recording from "@/lib/calls/recording";
 import { noteMediaServerVersion } from "@/lib/calls/media-status";
+import { noteIceReport } from "@/lib/comms-stats";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -350,6 +356,11 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       case "ring": {
         const b = callBody.extend({ users: z.array(z.string()).max(20) }).parse(body);
         return NextResponse.json(await ringCall(user, b.call, b.client, b.users), noStore);
+      }
+      case "ice": {
+        const b = callBody.extend({ relay: z.boolean(), transport: z.enum(["mesh", "livekit"]) }).parse(body);
+        await participant(user, b.call, b.client);
+        return NextResponse.json({ noted: await noteIceReport(b.call, { relay: b.relay, transport: b.transport }) }, noStore);
       }
       case "server-info": {
         // The media server's version as the browser learned it (monitoring).

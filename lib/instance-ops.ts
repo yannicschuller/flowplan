@@ -322,6 +322,11 @@ export async function prometheusMetrics() {
     metric("host_process_cpu_seconds_total", "CPU time of each process of the host since it started.", "counter", table.filter((p) => p.cpuSeconds !== null).map((p) => [of(p), p.cpuSeconds!]));
     metric("host_process_restarts_total", "How often the supervisor started each process again.", "counter", rows.map((p) => [of(p), p.restarts]));
   }
+  // Chat and calls (lib/comms-stats.ts): what runs now and today's counts.
+  if (shared)
+    try {
+      for (const f of await (await import("./comms-stats")).commsPrometheus()) metric(f.name, f.help, "gauge", f.values);
+    } catch {}
   // Worker threads of this process (lib/worker-pool.ts, FLOWPLAN_WORKERS).
   const workers = workerPoolState();
   processGauge("worker_threads", "Worker threads running now (exports, reading imports).", workers.threads);

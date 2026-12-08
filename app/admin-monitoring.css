@@ -371,6 +371,45 @@
   color: #f2c27a;
 }
 
+/* ---------- Chat & calls (monitoring-comms.tsx) ---------- */
+.mon-comms-health {
+  margin-bottom: 14px;
+}
+.mon-comms-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 6px;
+}
+.mon-comms-head .mon-subhead {
+  margin: 0;
+}
+.mon-comms .mon-note {
+  margin: 10px 0 0;
+}
+.mon-comms-totals {
+  margin-top: 12px;
+}
+.mon-comms-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 28px;
+  margin: 6px 0 12px;
+}
+.mon-comms-chart {
+  min-width: 0;
+}
+.mon-comms-chart h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.mon-comms-chart > .mon-small {
+  margin: 2px 0 8px;
+}
+
 /* ---------- Narrower main columns ---------- */
 @container main (max-width: 1040px) {
   /* 3 + 2 tiles */
@@ -385,7 +424,8 @@
   }
 }
 @container main (max-width: 875px) {
-  .mon-columns {
+  .mon-columns,
+  .mon-comms-charts {
     grid-template-columns: minmax(0, 1fr);
   }
 }

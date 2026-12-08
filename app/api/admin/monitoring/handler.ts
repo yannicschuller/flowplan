@@ -6,7 +6,10 @@
 // trend), `?view=upstream` the failures of third-party services counted
 // apart from the server errors (#514, same `range`), `?view=restarts` the restart history (`&offset=&limit=&only=unexpected`, 20 a page) and `?view=restart&id=…`
 // one restart with its saved log lines (lib/restarts/history.ts, loaded
-// when the section opens and when a row is opened); `?range=1h|24h|7d` picks the request chart's span. POST switches the usage statistics on or
+// when the section opens and when a row is opened); `?view=comms&range=day|week|month`
+// the statistics of chat and calls (lib/comms-stats.ts – live numbers,
+// health of media server, TURN and Whisper, history per day, week or
+// month; numbers only); `?range=1h|24h|7d` picks the request chart's span. POST switches the usage statistics on or
 // off (`metrics.save`), deletes them (`metrics.clear`) or the error
 // details (`errors.clear`, answers the empty list), marks an error
 // signature as reported (`errors.reported`, with the issue's address the
@@ -35,6 +38,7 @@ import { clearErrorDetails, upstreamFailures } from "@/lib/error-details";
 import { applyErrorMark, errorDetailsView, errorMarkActions } from "@/lib/error-digest";
 import { litestreamActions, litestreamAdminAction } from "@/lib/litestream-health";
 import { restartsForAdmin } from "@/lib/restarts/history";
+import { commsStatsFor, COMMS_RANGES, type CommsRange } from "@/lib/comms-stats";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -56,6 +60,10 @@ export const GET = withRequestLocale(async (req: Request) => {
     if (view === "restarts") {
       const n = (key: string) => (url.searchParams.has(key) ? Number(url.searchParams.get(key)) : undefined);
       return Response.json(await restartsForAdmin(user, null, { offset: n("offset"), limit: n("limit"), only: url.searchParams.get("only") === "unexpected" ? "unexpected" : "all" }), noStore);
+    }
+    if (view === "comms") {
+      const raw = url.searchParams.get("range");
+      return Response.json(await commsStatsFor(user, COMMS_RANGES.includes(raw as CommsRange) ? (raw as CommsRange) : "day"), noStore);
     }
     const range = rangeOf(url.searchParams.get("range"));
     if (url.searchParams.get("view") === "live") return Response.json(await monitoringStart(Date.now(), range), noStore);

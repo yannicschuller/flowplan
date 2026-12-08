@@ -19,6 +19,10 @@
     {
       "de": "Anrufe: Der Medienserver lässt sich auf Gruppen oder Personen beschränken („Medienserver für Anrufe“ bei den Grenzen, z. B. für Abos). Wer einen Anruf startet, entscheidet: mit Recht über LiveKit, sonst Peer-to-Peer – Aufzeichnung und Webinar dann mit Hinweis aufs Abo.",
       "en": "Calls: the media server can be limited to groups or people (“Media server for calls” in the limits, e.g. for plans). Who starts a call decides: with the right over LiveKit, else peer to peer – recording and webinar then point to the plans."
+    },
+    {
+      "de": "Überwachung: neuer Bereich „Chat & Anrufe“ – laufende Anrufe, Personen und Gäste, Peer-to-Peer oder Medienserver, Aufzeichnungen, Untertitel und Nachrichten live, dazu der Zustand von LiveKit, TURN und Whisper und ein Jahr Verlauf je Tag, Woche oder Monat. Nur Zahlen, nie Namen.",
+      "en": "Monitoring: a new “Chat & calls” section – running calls, people and guests, peer to peer or media server, recordings, captions and messages live, plus the health of LiveKit, TURN and Whisper and a year of history per day, week or month. Numbers only, never names."
     }
   ],
   "fixes": [

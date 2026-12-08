@@ -796,6 +796,9 @@ export async function sendMessage(user: Identity, input: unknown, options: { sch
     callId,
   );
   if (parent) await run("UPDATE chat_messages SET reply_count=reply_count+1,last_reply_at=? WHERE id=?", now, parent.id);
+  // Counted for the monitoring (lib/comms-stats.ts): a message, and an
+  // active conversation with its first message of the day.
+  await (await import("./comms-stats")).noteChatMessage(channel.last_message_at, now).catch(() => {});
   if (b.attachments?.length) await attachFiles(user, channel, messageId, b.attachments);
   // One's own message is read.
   await markRead(user.id, channel.id, seq);

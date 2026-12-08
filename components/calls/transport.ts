@@ -58,4 +58,6 @@ export interface CallTransport {
   // A bad network: the own video sent smaller (true), or as the call allows.
   setLowered?(on: boolean): void;
 }
-export type TransportStats = { peers: Record<string, StatsSample>; own: StatsSample | null };
+// `relay`: the connection runs over a TURN relay (call-stats.ts relayOf;
+// null: not known yet).
+export type TransportStats = { peers: Record<string, StatsSample>; own: StatsSample | null; relay?: boolean | null };
