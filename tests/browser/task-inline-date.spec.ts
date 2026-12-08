@@ -31,7 +31,7 @@ async function setup(page: Page, title: string) {
   const other = randomUUID();
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
   db.exec("PRAGMA busy_timeout=5000;");
-  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(other, other, "Aaron Muster", `${other}@test.invalid`, Date.now());
+  db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(other, other, `Aaron ${other.slice(0, 6)}`, `${other}@test.invalid`, Date.now());
   db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, other, "editor");
   db.close();
   const html = `<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Erste Aufgabe</p></li></ul><p>Notizen</p>`;
@@ -137,7 +137,9 @@ test("@ in a task: people first, the person picked gets the task as an avatar", 
   await expect(dialog.locator("h3").first()).toHaveText("Aufgabe zuweisen");
   await expect(options.first()).toContainText(`@${boot.user.name}`);
   // Other people of the shared demo workspace may come in between.
-  await expect(options.filter({ hasText: "@Aaron Muster" }).first()).toBeVisible();
+  // Each run adds its own Aaron to the shared demo workspace: pick this one.
+  const aaron = `Aaron ${other.slice(0, 6)}`;
+  await expect(options.filter({ hasText: `@${aaron}` })).toHaveCount(1);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: `${SHOTS}/${info.project.name}-${scheme}-people-first.png` });
@@ -145,14 +147,14 @@ test("@ in a task: people first, the person picked gets the task as an avatar", 
   await page.emulateMedia({ colorScheme: "light" });
 
   // Picked: the avatar next to the date, no name in the text.
-  await options.nth(1).click();
+  await options.filter({ hasText: `@${aaron}` }).click();
   await expect(dialog).toHaveCount(0);
   await expect(task).toHaveAttribute("data-assignees", new RegExp(other));
   await expect(task.locator(":scope > div > p")).toHaveText("Erste Aufgabe");
   await expect(task.locator(".mention")).toHaveCount(0);
   const avatar = task.locator(".task-people .task-assignee");
   await expect(avatar).toHaveCount(1);
-  await expect(avatar).toHaveAttribute("aria-label", "Zugewiesen an Aaron Muster");
+  await expect(avatar).toHaveAttribute("aria-label", `Zugewiesen an ${aaron}`);
   // Before the date chip, on the same line.
   const [a, d] = [await avatar.boundingBox(), await task.locator(".task-due").boundingBox()];
   expect(a!.x + a!.width).toBeLessThanOrEqual(d!.x);
@@ -166,7 +168,7 @@ test("@ in a task: people first, the person picked gets the task as an avatar", 
   // The avatar's menu takes the person off again.
   await avatar.click();
   const menu = page.getByRole("dialog", { name: "Zugewiesene Person" });
-  await expect(menu).toContainText("Aaron Muster");
+  await expect(menu).toContainText(aaron);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-light-avatar-menu.png` });
   await menu.getByRole("button", { name: "Zuweisung entfernen" }).click();
   await expect(task).not.toHaveAttribute("data-assignees", /.+/);
