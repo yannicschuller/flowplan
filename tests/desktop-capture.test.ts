@@ -196,10 +196,10 @@ test("the due date is the end of a range (#866): a captured range fills its star
 
 test("as a task: the parsed day and person, otherwise today and the person capturing", async () => {
   const mine = await save(O, { text: "Anrufen", task: true });
-  assert.match((await row(mine.rowId!)).content || "", new RegExp(`data-due="${TODAY}"[^>]*>[\\s\\S]*data-mention="${O.id}"`));
+  assert.match((await row(mine.rowId!)).content || "", new RegExp(`data-due="${TODAY}" data-assignees="[^"]*${O.id}`));
   const page = await save(O, { targetId: notes, text: "Zurückrufen übermorgen @anna", task: true });
   assert.equal(page.kind, "append");
-  assert.match(await html(notes), new RegExp(`data-due="${shift(2)}"[\\s\\S]*Zurückrufen[\\s\\S]*data-mention="${anna.user.id}"`));
+  assert.match(await html(notes), new RegExp(`data-due="${shift(2)}" data-assignees="[^"]*${anna.user.id}[\\s\\S]*<p>Zurückrufen</p>`));
   assert.ok((await all("SELECT 1 FROM doc_tasks WHERE page_id=?", notes)).length >= 1, "counts under My tasks at once");
 });
 

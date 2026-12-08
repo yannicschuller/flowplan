@@ -1,5 +1,6 @@
-// Tasks written in documents: a task with @person is assigned to that
-// person, a due date can be set on it. They are collected per document on
+// Tasks written in documents: a task is given to the people of its
+// attribute `assignees` (#998, lib/task-assignee.ts) and to those @mentioned
+// in its line (how tasks were given before), a due date can be set on it. They are collected per document on
 // every save, so "Meine Aufgaben" lists them across the workspace; ticking
 // one off there changes the document itself (live for open editors).
 import { TASK_TEXT_MAX } from "./task-text-max";
@@ -31,6 +32,7 @@ import { firstTaskDue, parseTaskRepeat, taskRepeatValue } from "./task-repeat";
 import { nextRepeatTask } from "./task-repeat-node";
 import { removeTaskAt, restoreTask, type RemovedTask } from "./doc-task-remove";
 import { cleanTaskText, editTaskLine } from "./task-line-edit";
+import { parseTaskAssignees, taskAssigneesValue } from "./task-assignee";
 
 // The state as doc_tasks keeps it: NULL for open and done (`checked` says which).
 const storedStatus = (status: TaskStatus) => (isStoredStatus(status) ? status : null);
@@ -98,7 +100,10 @@ export function extractTasks(json: JsonNode): DocTask[] {
   const tasks: DocTask[] = [];
   const walk = (node: JsonNode) => {
     if (node.type === "taskItem") {
-      const { text, assignees } = lineOf(node);
+      const line = lineOf(node);
+      const text = line.text;
+      // The people of its attribute (#998), then those mentioned in its line.
+      const assignees = [...new Set([...parseTaskAssignees(node.attrs?.assignees).map((p) => p.id), ...line.assignees])];
       const due = typeof node.attrs?.due === "string" && /^\d{4}-\d{2}-\d{2}$/.test(node.attrs.due) ? node.attrs.due : null;
       const status = taskStatusOf(node.attrs);
       tasks.push({
@@ -404,8 +409,9 @@ export const taskChangeSchema = z
     // One of the five states (#201); wins over `checked`.
     status: z.enum(TASK_STATUSES).optional(),
     due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
-    // The person the task is given to (a member of the workspace), as the
-    // one @mention in its line; null takes every mention out of the line.
+    // The person the task is given to (a member of the workspace), its
+    // attribute `assignees` (#998); null takes the person and every mention
+    // out of the line.
     assignee: z.uuid().nullable().optional(),
     // The repeat rule (#810, lib/task-repeat.ts: "weekly/1/d=1" or
     // { freq, interval, weekdays, day, done }); null makes it a one-off.
@@ -543,12 +549,13 @@ export async function changeDocTask(user: Identity, input: unknown) {
           children[first] = edited;
         }
       }
-      // The assignee is the mention in the task's own line (its first paragraph).
+      // The assignee is the task's attribute (#998, lib/task-assignee.ts); a
+      // mention in its own line (its first paragraph – how tasks were given
+      // before) goes, so the new person is the only one.
       if (target && change.assignee !== undefined) {
         const first = children.findIndex((child) => child.type.name === "paragraph");
-        const mention = assignee ? node.type.schema.nodes.mention.create({ userId: assignee.id, label: assignee.name }) : null;
-        if (first >= 0) children[first] = withAssignee(children[first], mention);
-        else if (mention) children.unshift(node.type.schema.nodes.paragraph.create(null, mention));
+        if (first >= 0) children[first] = withAssignee(children[first], null);
+        attrs = { ...attrs, assignees: assignee ? taskAssigneesValue([assignee]) : null };
       }
       if (target && attrs.repeat && taskStatusOf(attrs) === "done" && taskStatusOf(node.attrs) !== "done") {
         following = nextRepeatTask(node.type.create(attrs, children, node.marks), today);

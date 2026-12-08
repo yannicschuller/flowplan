@@ -527,6 +527,9 @@ export function setAvatarDirectory(
   pictures.byId = byId;
   pictures.byName = byName;
 }
+// A person's picture for places drawn without React (a task's avatar in
+// the editor, #998, lib/task-due-plugin.ts).
+export const avatarPicture = (userId: string) => pictures.byId.get(userId) || null;
 export function Avatar({
   name,
   userId,

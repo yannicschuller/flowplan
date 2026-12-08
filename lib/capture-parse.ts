@@ -43,6 +43,9 @@ export type CaptureToken = {
   // # or @; priority: 1 (urgent) … 4 (low); relation: the records it may
   // mean (one: found; more: ambiguous, the preview offers them).
   value: { date: string; time?: string } | string | number | { matches: RelationMatch[] };
+  // A date token that is only a time ("15 Uhr": today at 15:00). A task
+  // line's date suggestion (#996, lib/task-date-suggest.ts) leaves it out.
+  timeOnly?: true;
 };
 export type ParseContext = {
   today: string;
@@ -519,7 +522,10 @@ export function tokens(raw: string, context: ParseContext): CaptureToken[] {
         to = Math.max(date.end, time.end);
       push("date", { start: from, end: to, raw: text.slice(from, to) }, (start = { date: date.value, time: time.value }));
     } else if (date) push("date", date, { date: date.value });
-    else if (time) push("date", time!, (start = { date: context.today, time: time!.value }));
+    else if (time) {
+      push("date", time!, (start = { date: context.today, time: time!.value }));
+      found[found.length - 1].timeOnly = true;
+    }
   }
   // Only with a start time; otherwise the range or duration stays text.
   if (start && range && endSpan) push("end", endSpan, endAt(start.date, start.time, range.to));

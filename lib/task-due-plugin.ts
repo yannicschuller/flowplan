@@ -3,12 +3,15 @@
 // today), with 🔁 on a recurring task (#810, lib/task-repeat.ts). A date
 // is set from the text menu or the toolbar (pickTaskDue); clicking the chip
 // changes or removes it, or sets the repeat. The picker loads on first use
-// (lib/task-due-picker.ts).
+// (lib/task-due-picker.ts). The people a task is given to (#998,
+// lib/task-assignee.ts) show as avatars before the date; clicking one opens
+// its menu (lib/task-assignee-menu.ts).
 import { LOCALE_TAG, tr } from "./locale-tag";
 import { dueLabel, dueState } from "./task-due";
 import { parseTaskRepeat, taskRepeatText } from "./task-repeat";
+import { parseTaskAssignees } from "./task-assignee";
 import { Extension } from "@tiptap/core";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import type { Node as PMNode } from "@tiptap/pm/model";
 
@@ -20,6 +23,14 @@ function pickDate(view: EditorView, pos: number, anchor: HTMLElement) {
   void import("./task-due-picker").then((m) => m.pickDate(view, pos, anchor));
 }
 
+// The task whose own line (its first paragraph) holds the cursor (#997, #998:
+// "@" there gives the task to a person), or null.
+export function taskLineAt(state: EditorState) {
+  const { $from } = state.selection;
+  if ($from.depth < 2 || $from.parent.type.name !== "paragraph" || $from.index(-1) !== 0) return null;
+  const item = $from.node(-1);
+  return item.type.name === "taskItem" ? { pos: $from.before(-1), node: item } : null;
+}
 // The task around the cursor, if any.
 export function taskAtSelection(view: EditorView) {
   const { $from } = view.state.selection;
@@ -75,10 +86,92 @@ function chip(view: EditorView, pos: number, node: PMNode, editable: boolean) {
   return el;
 }
 
-export const TaskDue = Extension.create({
+// What the editor knows of a person (#998): the name now and the profile
+// picture (components/ui.tsx), by user id. Without it, the name stored with
+// the task and its initials.
+export type TaskPersonLookup = (id: string) => { name: string; picture?: string | null } | null;
+
+// The avatar of a person a task is given to (#998), as the database's people
+// chips show them: the picture or the initials on the pastel of the name
+// (globals.css .avatar). Set through the element's style object (CSSOM, not
+// a style attribute – strict CSP).
+function avatar(name: string, picture: string | null | undefined) {
+  const el = document.createElement("span");
+  el.className = `avatar small task-assignee-avatar${picture ? " has-picture" : ""}`;
+  const tint = `var(--avatar-tint-${(name.charCodeAt(0) || 0) % 4})`;
+  el.style.setProperty("--avatar-tint", tint);
+  if (picture) {
+    el.style.outlineColor = tint;
+    const img = document.createElement("img");
+    img.src = picture;
+    img.alt = "";
+    img.loading = "lazy";
+    img.addEventListener("error", () => {
+      el.classList.remove("has-picture");
+      img.replaceWith(initials(name));
+    });
+    el.append(img);
+  } else el.append(initials(name));
+  return el;
+}
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .map((n) => n[0] || "")
+    .slice(0, 2)
+    .join("")
+    .toUpperCase() || "?";
+
+function people(view: EditorView, pos: number, node: PMNode, editable: boolean, lookup: TaskPersonLookup | null) {
+  const list = parseTaskAssignees(node.attrs.assignees);
+  if (!list.length) return null;
+  const box = document.createElement("span");
+  box.className = "task-people";
+  // More than three: three avatars and "+n".
+  const shown = list.slice(0, 3);
+  box.dataset.count = String(Math.min(list.length, 4));
+  for (const person of shown) {
+    const known = lookup?.(person.id) || null;
+    const name = known?.name || person.name || tr("Unbekannte Person", "Unknown person");
+    const el = document.createElement(editable ? "button" : "span");
+    el.className = "task-assignee";
+    el.contentEditable = "false";
+    el.title = editable ? tr(`Zugewiesen an ${name} – klicken zum Ändern`, `Assigned to ${name} – click to change`) : tr(`Zugewiesen an ${name}`, `Assigned to ${name}`);
+    el.setAttribute("aria-label", tr(`Zugewiesen an ${name}`, `Assigned to ${name}`));
+    el.append(avatar(name, known?.picture));
+    if (editable && el instanceof HTMLButtonElement) {
+      el.type = "button";
+      el.setAttribute("aria-haspopup", "dialog");
+      el.addEventListener("mousedown", (event) => event.preventDefault());
+      el.addEventListener("click", (event) => {
+        event.preventDefault();
+        void import("./task-assignee-menu").then((m) => m.assigneeMenu(view, pos, person.id, name, el));
+      });
+    }
+    box.append(el);
+  }
+  if (list.length > shown.length) {
+    const more = document.createElement("span");
+    more.className = "task-people-more";
+    more.textContent = `+${list.length - shown.length}`;
+    more.title = list
+      .slice(shown.length)
+      .map((p) => lookup?.(p.id)?.name || p.name)
+      .join(", ");
+    box.append(more);
+  }
+  return box;
+}
+
+type TaskDueOptions = { person: TaskPersonLookup | null };
+export const TaskDue = Extension.create<TaskDueOptions>({
   name: "taskDue",
+  addOptions() {
+    return { person: null };
+  },
   addProseMirrorPlugins() {
     const editable = () => this.editor.isEditable;
+    const lookup = () => this.options.person;
     return [
       new Plugin({
         key: taskDueKey,
@@ -88,15 +181,28 @@ export const TaskDue = Extension.create({
             state.doc.descendants((node, pos) => {
               if (node.type.name !== "taskItem") return true;
               const first = node.firstChild;
-              if (!first || !first.isTextblock || !(node.attrs.due || node.attrs.repeat)) return true;
-              // After the task's first line, not inside its text.
+              if (!first || !first.isTextblock || !(node.attrs.due || node.attrs.repeat || node.attrs.assignees)) return true;
+              // After the task's first line, not inside its text: the people
+              // it is given to (#998), then the date.
               const after = pos + 1 + first.nodeSize;
               decorations.push(
-                Decoration.widget(after, (view) => chip(view, pos, node, editable()), {
-                  side: -1,
-                  ignoreSelection: true,
-                  key: `due-${pos}-${node.attrs.due}-${node.attrs.repeat}-${node.attrs.checked}-${editable()}`,
-                }),
+                Decoration.widget(
+                  after,
+                  (view) => {
+                    const meta = document.createElement("span");
+                    meta.className = "task-meta";
+                    meta.contentEditable = "false";
+                    const who = people(view, pos, node, editable(), lookup());
+                    if (who) meta.append(who);
+                    if (node.attrs.due || node.attrs.repeat) meta.append(chip(view, pos, node, editable()));
+                    return meta;
+                  },
+                  {
+                    side: -1,
+                    ignoreSelection: true,
+                    key: `due-${pos}-${node.attrs.due}-${node.attrs.repeat}-${node.attrs.assignees}-${node.attrs.checked}-${editable()}`,
+                  },
+                ),
               );
               return true;
             });

@@ -20,6 +20,7 @@ import { subtasksPlugin } from "./task-subtasks";
 import { cycleTaskStatus, taskStatusPlugin } from "./task-status-commands";
 import { taskRepeatPlugin } from "./task-repeat-plugin";
 import { taskRepeatValue } from "./task-repeat";
+import { parseTaskAssignees, taskAssigneesValue } from "./task-assignee";
 import { LOCALE_TAG } from "./locale-tag";
 import {
   continuedOn,
@@ -787,6 +788,18 @@ export const FlowTaskItem = TaskItem.extend<FlowTaskItemOptions>({
         parseHTML: (element) => taskRepeatValue(element.getAttribute("data-repeat")),
         renderHTML: (attributes) =>
           attributes.repeat ? { "data-repeat": attributes.repeat } : {},
+      },
+      // The people the task is given to (#998, lib/task-assignee.ts), shown
+      // as avatars next to the due date. A new task made with Enter starts
+      // without them.
+      assignees: {
+        default: null,
+        keepOnSplit: false,
+        parseHTML: (element) => taskAssigneesValue(parseTaskAssignees(element.getAttribute("data-assignees"))),
+        renderHTML: (attributes) => {
+          const value = taskAssigneesValue(parseTaskAssignees(attributes.assignees));
+          return value ? { "data-assignees": value } : {};
+        },
       },
     };
   },

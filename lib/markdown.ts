@@ -16,6 +16,7 @@ import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
 import { markdownSymbol } from "./task-status";
 import { parseTaskRepeat } from "./task-repeat";
+import { parseTaskAssignees } from "./task-assignee";
 import { repeatPhrase } from "./task-repeat-parse";
 import { blockColorComment, cellColorsComment } from "./block-colors";
 import { toggleHeading } from "./document-schema";
@@ -717,6 +718,20 @@ export function htmlToMarkdown(
           // An item's colour (#238) as an inline comment after its text
           // (before a due date and an id, which have to end the line).
           const itemColor = inTable ? "" : blockColorComment(item.attrs.blockColor);
+          // The people a task is given to (#998): "👤 @Anna" after its text
+          // (before its colour); as a mention directive or the mention's
+          // HTML where they are read back (lib/markdown-html.ts).
+          const people = node.type.name === "taskList" ? parseTaskAssignees(item.attrs.assignees) : [];
+          if (people.length)
+            content[0] += ` 👤 ${people
+              .map((p) =>
+                source
+                  ? `<span data-mention="${htmlText(p.id)}" class="mention">@${htmlText(p.name)}</span>`
+                  : directives
+                    ? `:mention${label(p.name)}${formatAttributes({ user: p.id })}`
+                    : markdownText(`@${p.name}`),
+              )
+              .join(" ")}`;
           if (itemColor) content[0] += ` ${itemColor}`;
           // Recurring tasks (#810) as in Obsidian Tasks: "🔁 every week on
           // Monday", before the due date.

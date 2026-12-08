@@ -14,6 +14,7 @@ import { calloutType } from "./document-schema";
 import { continuedSuffix, shownStatusOf } from "./task-status";
 import { ct } from "./content-locale";
 import { documentXhtml, xml } from "./export-xhtml";
+import { taskAssigneesText } from "./task-assignee";
 import { noteHtml } from "./footnote-format";
 import { CALLOUT_MACROS, calloutLabel, codeLanguage, exportText, taskDone, type TextExportContext } from "./export-jira";
 import type { Identity } from "./types";
@@ -118,6 +119,9 @@ export function documentConfluence(html: string, context: TextExportContext): st
           const status = shownStatusOf(node.attrs);
           if (status === "cancelled") text = `<s>${text}</s>`;
           text += xml(continuedSuffix(node.attrs));
+          // The people it is given to (#998), by name.
+          const people = taskAssigneesText(node.attrs.assignees);
+          if (people) text += ` ${xml(people)}`;
           const due = /^\d{4}-\d{2}-\d{2}$/.test(String(node.attrs.due || "")) ? ` <time datetime="${node.attrs.due}" />` : "";
           return `<ac:task><ac:task-id>${taskId}</ac:task-id><ac:task-status>${taskDone(status) ? "complete" : "incomplete"}</ac:task-status><ac:task-body>${text}${due}${rest}</ac:task-body></ac:task>`;
         }

@@ -29,6 +29,7 @@ import { citeScope } from "./meeting-core";
 import { formatTimestamp } from "./transcript";
 import { exportImageSource } from "./image-view";
 import { TAG_MENTION, tagMentionText } from "./tag-mention";
+import { taskAssigneesText } from "./task-assignee";
 
 export type DocxSection = {
   title: string;
@@ -387,10 +388,13 @@ export async function buildDocx(options: DocxOptions): Promise<Buffer> {
             kind === "taskList" && first
               ? run({ text: `${STATUS_BOX[shownStatusOf(item.attrs)]} `, props: { fonts: "Segoe UI Symbol" } })
               : "";
+          // The people it is given to (#998) and its due date.
+          const people = kind === "taskList" && first ? taskAssigneesText(item.attrs.assignees) : "";
           const due =
-            kind === "taskList" && first && /^\d{4}-\d{2}-\d{2}$/.test(String(item.attrs.due || ""))
+            (people ? run({ text: ` ${people}`, props: { color: "666666" } }) : "") +
+            (kind === "taskList" && first && /^\d{4}-\d{2}-\d{2}$/.test(String(item.attrs.due || ""))
               ? run({ text: ` (${ct("fällig", "due")} ${item.attrs.due})`, props: { color: "666666" } })
-              : "";
+              : "");
           // A continued journal task (#536): "(→ day)" behind the state it shows.
           const continued =
             kind === "taskList" && first && continuedSuffix(item.attrs) ? run({ text: continuedSuffix(item.attrs), props: { color: "666666" } }) : "";

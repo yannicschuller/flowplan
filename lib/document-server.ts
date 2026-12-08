@@ -127,6 +127,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-due",
         // A recurring task's rule (#810, lib/task-repeat.ts).
         "data-repeat",
+        // The people a task is given to (#998, lib/task-assignee.ts).
+        "data-assignees",
         "data-reactions",
         "data-block-id",
         "data-synced-block",

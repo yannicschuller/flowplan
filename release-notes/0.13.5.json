@@ -300,6 +300,21 @@
     {
       "de": "Neue Sammlung: Name und Emoji in einer Zeile, darunter „Was soll drin sein?“ mit Schnellfiltern für Tag, Bereich, Typ, Zuletzt geändert und Erstellt von als Chips. Der volle Filter (UND/ODER, NICHT, Gruppen) und die Abfrage als Text stehen unter „Erweitert“; die Fußzeile zählt die Treffer.",
       "en": "New collection: name and emoji in one row, then “What should it contain?” with quick filters for tag, space, type, last changed and created by as chips. The full filter (AND/OR, NOT, groups) and the query as text sit under “Advanced”; the footer counts the matches."
+    },
+    {
+      "de": "Datum direkt in der Aufgabe: Tippst du in einem Dokument „Bericht morgen“, „jeden Montag“ oder „in 3 Tagen“ ans Ende einer Aufgabe, schlägt ein Chip das Datum vor – Enter, Tab oder ein Klick setzen es als Fälligkeit und nehmen die Wörter aus dem Text, Esc lässt den Text stehen.",
+      "en": "Dates right in the task: type “Report tomorrow”, “every Monday” or “in 3 days” at the end of a task in a document and a chip offers the date – Enter, Tab or a click set it as the due date and take the words out of the text, Esc keeps the text.",
+      "issues": [
+        996
+      ]
+    },
+    {
+      "de": "Aufgaben in Dokumenten zuweisen: „@“ in einer Aufgabe zeigt zuerst die Personen, dich ganz oben. Die gewählte Person bekommt die Aufgabe und erscheint wie in Datenbanken als Profilbild neben dem Datum statt als Name im Text; über das Bild entfernst du sie wieder.",
+      "en": "Assigning tasks in documents: “@” in a task lists people first, with you at the top. The person you pick gets the task and shows as a profile picture next to the date, as in databases, instead of a name in the text; remove them again from the picture.",
+      "issues": [
+        997,
+        998
+      ]
     }
   ]
 }
