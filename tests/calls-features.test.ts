@@ -12,6 +12,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../lib/types";
+import { onPostgres } from "./helpers/backend";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calls-features-"));
 process.env.APP_URL = "https://flowplan.example.test";
 for (const key of ["LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET", "WHISPER_URL", "WHISPER_API_KEY", "CALLS_WHISPER_URL", "CALLS_TRANSCRIBE_URL", "CALLS_TRANSCRIBE_API_KEY", "MEETING_LIVE_TRANSCRIPTION"]) delete process.env[key];
@@ -129,7 +130,7 @@ test("a shared page: everyone in the call gets the right – while in it and whi
   assert.equal(await roleOf(vera, plan), null);
   assert.equal(await one("SELECT 1 x FROM call_page_shares WHERE call_id=?", call.id), undefined);
   // Start and stop are in the audit log.
-  const audit = await all<{ detail: string }>("SELECT detail FROM audit WHERE action='calls.pageShare' AND resource_id=? ORDER BY rowid", plan);
+  const audit = await all<{ detail: string }>(`SELECT detail FROM audit WHERE action='calls.pageShare' AND resource_id=? ORDER BY created_at,${onPostgres ? "xmin::text::bigint,ctid" : "rowid"}`, plan);
   assert.deepEqual(
     audit.map((a) => a.detail.split(" ")[0]),
     ["start", "replaced", "start", "stop", "start", "ended"],

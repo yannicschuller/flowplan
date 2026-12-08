@@ -136,7 +136,8 @@ test("@ in a task: people first, the person picked gets the task as an avatar", 
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("h3").first()).toHaveText("Aufgabe zuweisen");
   await expect(options.first()).toContainText(`@${boot.user.name}`);
-  await expect(options.nth(1)).toContainText("@Aaron Muster");
+  // Other people of the shared demo workspace may come in between.
+  await expect(options.filter({ hasText: "@Aaron Muster" })).toHaveCount(1);
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.screenshot({ path: `${SHOTS}/${info.project.name}-${scheme}-people-first.png` });
