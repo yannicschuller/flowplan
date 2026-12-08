@@ -19,7 +19,7 @@ export async function inWorkspaceOrder<T extends { id: string }>(userId: string,
 export async function setWorkspaceOrder(user: Pick<Identity, "id">, input: unknown) {
   const { workspaceIds } = workspaceOrderInput.parse(input);
   const mine = await all<{ id: string }>(
-    "SELECT w.id FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at,w.id",
+    "SELECT w.id FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at",
     user.id,
   );
   const member = new Set(mine.map((w) => w.id));

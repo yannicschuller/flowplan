@@ -470,7 +470,7 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     print_presets?: string | null;
     navigation?: string | null;
   }>(
-    "SELECT w.*,m.role,EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=w.id AND g.user_id=m.user_id) guest FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at,w.id",
+    "SELECT w.*,m.role,EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=w.id AND g.user_id=m.user_id) guest FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at",
     user.id,
     // The look and the link rules come once, parsed, for the open
     // workspace (`look` and `linkRules` below).

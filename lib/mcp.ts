@@ -134,7 +134,7 @@ async function workspaces(user: Identity) {
   // In the person's own order (#991).
   return await mapAsync(await inWorkspaceOrder(user.id, await all<{ id: string; name: string; role: string; guest: number }>(
     `SELECT w.id,w.name,m.role,EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=w.id AND g.user_id=m.user_id) guest
-     FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at,w.id`,
+     FROM workspaces w JOIN members m ON m.workspace_id=w.id WHERE m.user_id=? ORDER BY w.created_at`,
     user.id,
   )), async (w) => {
     const visible = new Set((await readablePages(user, w.id)).map((p) => p.space_id));
