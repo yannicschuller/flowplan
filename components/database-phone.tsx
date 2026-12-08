@@ -213,7 +213,7 @@ export type CardAction = { id: string; label: string; icon: ReactNode; danger?: 
 /** How long a finger rests on a card before it is selected. */
 export const LONG_PRESS_MS = 480;
 /** How far a card slides open to reveal its More actions. */
-const REVEAL_PX = 236;
+const REVEAL_PX = 266;
 
 /**
  * One record as a card: the title and its chips. A tap opens it (or, while
