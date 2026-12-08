@@ -149,13 +149,14 @@ test("views, pin, spotlight, full view, audio only, push to talk and pointers in
     await expect(panel).toBeVisible();
 
     // "Nur Ton": no video either way, back with one click.
-    await panel.getByRole("button", { name: "Geräte" }).click();
+    await panel.getByRole("button", { name: "Mehr", exact: true }).click();
+    await panel.getByRole("menuitemcheckbox", { name: "Geräte und Einstellungen" }).click();
     await panel.getByRole("checkbox", { name: "Nur Ton" }).check();
     await expect(panel.locator(".call-network")).toContainText("Nur Ton: Video wird weder gesendet noch empfangen.");
     await expect(panel.locator(".call-tile.has-video")).toHaveCount(0);
     await panel.getByRole("button", { name: "Video wieder an" }).click();
     await expect(panel.locator(".call-view-stage .call-tile.has-video video")).toHaveCount(1, { timeout: 30_000 });
-    await panel.getByRole("button", { name: "Geräte" }).click();
+    await panel.getByRole("button", { name: "Geräte und Einstellungen schließen" }).click();
 
     // Push to talk: Space held while muted, the others see the microphone on.
     await blur(page);

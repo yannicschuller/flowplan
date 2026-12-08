@@ -23,10 +23,19 @@
   display: grid;
   gap: 8px;
 }
+/* The others below the large one: as wide as the panel allows – two or
+   three to a row, more in smaller tiles. */
 .call-view-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.call-view-strip[data-count="1"],
+.call-view-strip[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.call-view-strip[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .call-view-grid {
   display: grid;
@@ -50,7 +59,7 @@
   aspect-ratio: 16 / 9;
 }
 .call-frame.small > .call-tile {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
 }
 .call-frame.small .call-tile .avatar {
   transform: none;
@@ -134,7 +143,7 @@
   margin: 0;
 }
 .call-frame.small .call-screen {
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 10;
 }
 .call-frame.small .call-screen-video {
   height: 100%;
@@ -305,7 +314,52 @@
   flex: 1;
   height: 100%;
   min-height: 0;
-  padding: 12px max(16px, var(--safe-right, 0px)) calc(12px + var(--safe-bottom, 0px)) max(16px, var(--safe-left, 0px));
+}
+/* The stage beside a column with the tabs (put away with its button). */
+.side-panel-call.call-full .call-panel-main {
+  flex-direction: row;
+  gap: 16px;
+  padding: 12px max(16px, var(--safe-right, 0px)) 12px max(16px, var(--safe-left, 0px));
+  overflow: hidden;
+}
+.call-full .call-panel-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.call-full .call-tabs {
+  flex: 0 0 min(360px, 34%);
+  min-height: 0;
+  padding-left: 16px;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+}
+.call-full .call-tab-strip {
+  top: 0;
+}
+.call-full .call-toolbar-main {
+  justify-content: center;
+}
+.call-full .call-toolbar::before {
+  content: "";
+  flex: 0 1 56px;
+}
+@media (max-width: 900px) {
+  .side-panel-call.call-full .call-panel-main {
+    flex-direction: column;
+    overflow: auto;
+  }
+  .call-full .call-panel-stage {
+    flex: none;
+  }
+  .call-full .call-tabs {
+    flex: none;
+    padding-left: 0;
+    overflow: visible;
+    border-left: 0;
+  }
+  .call-full .call-tab-strip {
+    top: -12px;
+  }
 }
 .call-full .call-view {
   flex: 1 1 auto;
@@ -363,9 +417,6 @@
   width: 100%;
   max-width: 1600px;
   margin: 0 auto;
-}
-.call-full .call-controls {
-  justify-content: center;
 }
 .side-panel-call.call-full:fullscreen {
   width: 100vw;
