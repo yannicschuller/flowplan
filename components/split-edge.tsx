@@ -1,35 +1,13 @@
 "use client";
 // The parts of the split view (#279, #910) the workspace needs before a
-// split view shows: the share the first frame takes and the drop zones at
-// the right and bottom edges while a page is dragged. The frames themselves
+// split view shows: the drop zones at the right and bottom edges of the
+// window while a page is dragged (the frames' sizes live in the tabs'
+// layout since #993, lib/split-tree.ts). The frames themselves
 // (components/split-pane.tsx) load on demand.
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { SquareSplitHorizontal, SquareSplitVertical } from "@phosphor-icons/react";
 import { useT } from "./i18n";
-import { parseSplitRatio, splitRatioKey, type SplitDirection } from "@/lib/split-layout";
-
-// The share the first frame takes, in percent – kept per device, one for
-// each direction (lib/split-layout.ts).
-export function useSplitRatio(direction: SplitDirection) {
-  const read = (d: SplitDirection) => {
-    try {
-      return parseSplitRatio(localStorage.getItem(splitRatioKey(d)));
-    } catch {
-      return 50;
-    }
-  };
-  const [ratios, setRatios] = useState(() => ({ side: read("side"), stacked: read("stacked") }));
-  const set = useCallback(
-    (value: number) => {
-      setRatios((r) => ({ ...r, [direction]: value }));
-      try {
-        localStorage.setItem(splitRatioKey(direction), String(value));
-      } catch {}
-    },
-    [direction],
-  );
-  return [ratios[direction], set] as const;
-}
+import type { SplitDirection } from "@/lib/split-layout";
 
 // While a page from the tree is dragged: the drop zones at the right edge
 // (side by side) and, in a window high enough, the bottom edge (stacked).

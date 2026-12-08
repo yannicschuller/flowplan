@@ -211,6 +211,13 @@
       "issues": [
         983
       ]
+    },
+    {
+      "de": "Geteilte Ansicht: Bis zu vier Ansichten – zieh einen Tab an den Rand einer Ansicht, um genau diese links, rechts, oben oder unten zu teilen, etwa die rechte Ansicht oben und unten. Die Trenner verschiebst du mit Maus oder Pfeiltasten, ein Doppelklick macht alle gleich groß.",
+      "en": "Split view: up to four views – drag a tab to an edge of a view to split just that view left, right, top or bottom, for example the right view top and bottom. Move the dividers with the mouse or the arrow keys; a double-click makes them the same size.",
+      "issues": [
+        993
+      ]
     }
   ]
 }

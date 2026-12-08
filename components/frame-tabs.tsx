@@ -1,15 +1,16 @@
 "use client";
 // Tabs and frames (#279, stage 1): the places of the app open in tabs, in
-// one frame or two side by side (the right one is the former split view).
+// one frame or up to four (#993), split side by side or top and bottom as
+// a tree (lib/split-tree.ts; frame 1 is the former split view).
 // The layout model is lib/frame-tabs.ts; this hook keeps it per device,
-// keeps the address in step with the left frame's active tab, answers the
+// keeps the address in step with the main frame's active tab, answers the
 // open requests of links and the page tree (lib/open-place.ts), the tab
 // shortcuts and gives lib/history-nav.ts the active tab's own steps. Not on
 // phones: there the app stays one page at a time, as before.
 //
-// Only the active tab of a frame is mounted: switching tabs in the left
+// Only the active tab of a frame is mounted: switching tabs in the main
 // frame is a navigation of the main view (the address is replaced), the
-// right frame shows its active tab's page (components/split-pane.tsx).
+// other frames show their active tab's page (components/split-pane.tsx).
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import {
@@ -51,7 +52,15 @@ import {
   joinGroup,
   leaveGroup,
   moveGroup,
+  moveToSplit,
   newGroupId,
+  equalizeSplit,
+  flipSplit,
+  openSplit,
+  resizeSplit,
+  splitOf,
+  splitRefusal,
+  type LegacySplit,
   tabHidden,
   ungroup,
   updateGroup,
@@ -75,6 +84,7 @@ import {
   type Change,
   type Frame,
   type Layout,
+  MAX_FRAMES,
   tabsStoreKey,
 } from "@/lib/frame-tabs";
 import { browserGo, browserPlaceAt, LIST_SIZE, refreshSteps, setStepSource, stepOf, type Steps } from "@/lib/history-nav";
@@ -82,7 +92,8 @@ import { OPEN_PLACE_EVENT, type OpenRequest } from "@/lib/open-place";
 import { inAppPageHash, parsePageLocation } from "@/lib/page-location";
 import { eventKey, isMacPlatform } from "@/lib/keymap";
 import { desktopApp } from "@/lib/native-app";
-import { parseSplitDirection, SPLIT_DIRECTION_KEY, STACK_MEDIA, type SplitDirection } from "@/lib/split-layout";
+import { parseSplitDirection, parseSplitRatio, SPLIT_DIRECTION_KEY, splitRatioKey, STACK_MEDIA } from "@/lib/split-layout";
+import { dividers as treeDividers, dropZoneAt, leaves, nodeAt, parentOf, rects as treeRects, sideOf, type Rect, type Side, type SplitAxis } from "@/lib/split-tree";
 import { useMedia } from "./use-media";
 
 const storeKey = tabsStoreKey;
@@ -117,9 +128,40 @@ export const validPlaceIn =
     if (page) return pages.some((p) => p.id === page && !p.deleted_at);
     return !(place.startsWith("admin") || place.startsWith("settings/instance")) || admin;
   };
-// Which frame an element belongs to (null: neither, e.g. the sidebar).
-export const frameOfElement = (el: Element | null | undefined) =>
-  el?.closest?.(".split-pane") ? 1 : el?.closest?.(".split-primary") ? 0 : null;
+// Which frame an element belongs to (null: none, e.g. the sidebar): the
+// frame's box carries its index (data-split-frame, #993).
+export const frameOfElement = (el: Element | null | undefined) => {
+  const box = el?.closest?.<HTMLElement>("[data-split-frame]");
+  if (box) return Number(box.dataset.splitFrame) || 0;
+  return el?.closest?.(".split-pane") ? 1 : el?.closest?.(".split-primary") ? 0 : null;
+};
+// A frame needs this much room (pixels): a split that would leave less is
+// refused, a divider stops there.
+export const MIN_FRAME_WIDTH = 240,
+  MIN_FRAME_HEIGHT = 160;
+// How two frames stood before #993 (lib/split-layout.ts keys), for layouts
+// kept before it.
+const legacySplit = (): LegacySplit => {
+  try {
+    const direction = parseSplitDirection(localStorage.getItem(SPLIT_DIRECTION_KEY));
+    return { direction, ratio: parseSplitRatio(localStorage.getItem(splitRatioKey(direction))) };
+  } catch {
+    return {};
+  }
+};
+// A box of the frames' room as CSS insets (custom properties the
+// stylesheet places it with); frames keep 4 px from a divider beside them.
+export function boxVars(r: Rect, gap = 4): React.CSSProperties {
+  const pct = (v: number) => `${Math.round(v * 1e6) / 1e4}%`;
+  const edge = (v: number, inner: boolean) => (inner ? `calc(${pct(v)} + ${gap}px)` : pct(v));
+  return {
+    "--frame-left": edge(r.x, r.x > 1e-6),
+    "--frame-top": edge(r.y, r.y > 1e-6),
+    "--frame-right": edge(1 - r.x - r.w, r.x + r.w < 1 - 1e-6),
+    "--frame-bottom": edge(1 - r.y - r.h, r.y + r.h < 1 - 1e-6),
+    "--frame-share": Math.round(r.h * 1000) / 1000,
+  } as React.CSSProperties;
+}
 
 // The place an in-app link leads to (page links, records, screens), or null.
 function linkPlace(anchor: HTMLAnchorElement): string | null {
@@ -138,7 +180,10 @@ export function useFrameTabs({
   workspaceId,
   valid,
   onNewTab,
+  notify,
 }: {
+  // A short hint (a split refused).
+  notify?: (message: string) => void;
   // A new tab (#444: ⌘/Ctrl+T in the desktop app, Alt+T everywhere, the
   // "+" of the tab bar): the workspace opens the quick search, and the
   // page picked there opens in a new tab of `frame`. No empty tab is made
@@ -163,6 +208,8 @@ export function useFrameTabs({
   validRef.current = valid;
   const newTabRef = useRef(onNewTab);
   newTabRef.current = onNewTab;
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Steps of a tab taken through the browser's history (browserGo): the
   // tab has moved already; when the browser arrives, only the address is
@@ -199,10 +246,10 @@ export function useFrameTabs({
     saveTimer.current = setTimeout(flushSave, 200);
   }, [userId, workspaceId, flushSave]);
 
-  // The frame worked in, as far as it is shown (the right one only when wide).
-  const frameNow = (l: Layout) => (l.focused === 1 && l.frames[1] && wideRef.current ? 1 : 0);
+  // The frame worked in, as far as it is shown (the others only when wide).
+  const frameNow = (l: Layout) => (l.focused > 0 && l.frames[l.focused] && wideRef.current ? l.focused : 0);
 
-  // A new layout: kept, shown, and the address follows the left frame.
+  // A new layout: kept, shown, and the address follows the main frame.
   const commit = useCallback(
     (next: Layout, options: { address?: boolean; save?: boolean } = {}) => {
       const before = ref.current;
@@ -222,9 +269,10 @@ export function useFrameTabs({
   const load = useCallback(
     (workspace: string, here: string | null, check: (place: string) => boolean): Layout => {
       const key = storeKey(userId, workspace);
-      let next = restore(readStored(() => sessionStorage, key), check);
+      const legacy = legacySplit();
+      let next = restore(readStored(() => sessionStorage, key), check, legacy);
       const plain = !here || here === "home";
-      if (!next && plain) next = restore(readStored(() => localStorage, key), check);
+      if (!next && plain) next = restore(readStored(() => localStorage, key), check, legacy);
       // The page of the right frame in the address (?split=<id>, which the
       // address keeps): it shows there also when this browser tab has a
       // layout of its own already – an address opened in it (a link, a
@@ -232,16 +280,23 @@ export function useFrameTabs({
       const split = splitAtOpen.current || (typeof location === "undefined" ? null : new URLSearchParams(location.search).get("split"));
       splitAtOpen.current = null;
       const splitPlace = split && /^[0-9a-f-]{36}$/i.test(split) && check(`page=${split}`) ? `page=${split}` : null;
+      // An address from before the tabs: the page beside (or below) as the
+      // split view stood then.
+      const besideOld = (l: Layout, place: string) => {
+        const opened = focus(openSplit(l, place, 0, legacy.direction === "stacked" ? "bottom" : "right"), 0);
+        return legacy.ratio ? resizeSplit(opened, [], 0, legacy.ratio / 100) : opened;
+      };
       if (!next) {
         next = singleLayout(here || "home");
-        if (splitPlace) next = focus(open(next, splitPlace, { frame: 1 }), 0);
+        if (splitPlace) next = besideOld(next, splitPlace);
         return next;
       }
       if (here && !plain && activePlace(next, 0) !== here) {
         const same = next.frames[0].tabs.find((t) => placeOf(t) === here);
         next = same ? activate(next, 0, same.id) : navigate(next, 0, here, "push");
       }
-      if (splitPlace && (next.frames.length < 2 || activePlace(next, 1) !== splitPlace)) next = focus(open(next, splitPlace, { frame: 1 }), 0);
+      if (splitPlace && next.frames.length < 2) next = besideOld(next, splitPlace);
+      else if (splitPlace && activePlace(next, 1) !== splitPlace) next = focus(open(next, splitPlace, { frame: 1 }), 0);
       return next;
     },
     [userId],
@@ -356,11 +411,15 @@ export function useFrameTabs({
       if (!l) return false;
       const frame = from ?? frameNow(l);
       if (mode === "here") {
-        if (frame !== 1 || !l.frames[1] || !wideRef.current) return false;
-        commit(focus(navigate(l, 1, place, "push"), 1), { address: false });
+        if (frame < 1 || !l.frames[frame] || !wideRef.current) return false;
+        commit(focus(navigate(l, frame, place, "push"), frame), { address: false });
         return true;
       }
-      const target = mode === "side" && wideRef.current ? (frame === 0 ? 1 : 0) : frame;
+      // Beside: from the main frame into the first other one in reading
+      // order (a new one on the right when there is none), from the others
+      // into the main frame.
+      const other = l.frames.length > 1 ? leaves(splitOf(l)).find((i) => i !== 0)! : 1;
+      const target = mode === "side" && wideRef.current ? (frame === 0 ? other : 0) : frame;
       commit(open(l, place, { frame: target }));
       return true;
     },
@@ -386,7 +445,7 @@ export function useFrameTabs({
       if (openPlace(place, mode, origin ? frameOfElement(origin) : null)) e.preventDefault();
     };
     // In-app links everywhere: ⌘/Ctrl-click and the middle button open a
-    // tab (with Shift the other frame), a plain click in the right frame
+    // tab (with Shift the other frame), a plain click in another frame
     // stays there. Links of the editors are answered before (link-preview).
     const click = (e: MouseEvent) => {
       if (e.defaultPrevented || (e.button !== 0 && e.button !== 1)) return;
@@ -397,7 +456,7 @@ export function useFrameTabs({
       if (!place) return;
       const modified = e.button === 1 || e.metaKey || e.ctrlKey;
       const frame = frameOfElement(anchor);
-      if (!modified && frame !== 1) return;
+      if (!modified && !frame) return;
       const mode = e.shiftKey && modified ? "side" : modified ? "tab" : "here";
       if (openPlace(place, mode, frame)) e.preventDefault();
     };
@@ -513,22 +572,14 @@ export function useFrameTabs({
     };
   }, [flushSave]);
 
-  // The two frames side by side or stacked (#910), kept per device; stacked
-  // only in a window high enough for it (lib/split-layout.ts).
-  const [direction, setDirectionState] = useState<SplitDirection>(() => {
-    try {
-      return parseSplitDirection(localStorage.getItem(SPLIT_DIRECTION_KEY));
-    } catch {
-      return "side";
-    }
-  });
+  // Frames on top of each other only in a window high enough for it
+  // (lib/split-layout.ts); lower, they stand side by side.
   const canStack = useMedia(STACK_MEDIA);
-  const setDirection = useCallback((next: SplitDirection) => {
-    setDirectionState(next);
-    try {
-      localStorage.setItem(SPLIT_DIRECTION_KEY, next);
-    } catch {}
-  }, []);
+  // The frames on screen (all when wide, else the main one), their boxes
+  // and the dividers between them.
+  const shownTree = layout && wide && layout.frames.length > 1 ? splitOf(layout) : null;
+  const shown = shownTree === null ? [0] : leaves(shownTree);
+  const boxes = shownTree === null ? new Map<number, Rect>([[0, { x: 0, y: 0, w: 1, h: 1 }]]) : treeRects(shownTree, !canStack);
 
   // The tab being dragged and where it would land (set only on a change:
   // every render here renders the workspace).
@@ -539,8 +590,13 @@ export function useFrameTabs({
     layout,
     // Shown at all (not on phones).
     on: enabled && !!layout,
-    // The right frame, when there is one and the window is wide enough.
+    // The second frame, when there is one and the window is wide enough.
     side: layout && wide ? layout.frames[1] ?? null : null,
+    // The frames on screen (in reading order), their boxes as shares of the
+    // frames' room, and the dividers between them (#993).
+    shown,
+    boxes,
+    dividers: shownTree === null ? [] : treeDividers(shownTree, !canStack),
     focused: layout ? frameNow(layout) : 0,
     // For the main pane's scroll positions (lib/pane-scroll.ts): one per
     // step of every tab.
@@ -573,23 +629,52 @@ export function useFrameTabs({
     newTab: onNewTab ? (frame: number) => newTabRef.current?.(frame) : null,
     closeFrame: (frame: number) => run((l) => closeFrame(l, frame)),
     move: (from: number, id: string, to: number, index: number) => run((l) => move(l, from, id, to, index)),
+    // Splitting (#993): a tab to a new frame beside `target`, why it cannot
+    // go there, a place beside a frame (null: at the window's edge; false
+    // when there are four frames already), the dividers and the direction.
+    split: (from: number, id: string, target: number, side: Side) => run((l) => moveToSplit(l, from, id, target, side)),
+    splitRefusal: (from: number, id: string, target: number) => (ref.current ? splitRefusal(ref.current, from, id, target) : "self"),
+    openSplit: (place: string, target: number | null, side: Side) => {
+      const l = ref.current;
+      if (!l) return false;
+      const next = openSplit(l, place, target, side);
+      if (next === l) return false;
+      commit(next);
+      return true;
+    },
+    resize: (path: number[], at: number, share: number, min?: number) => run((l) => resizeSplit(l, path, at, share, min)),
+    equalize: (path: number[]) => run((l) => equalizeSplit(l, path)),
+    flip: (frame: number) => run((l) => flipSplit(l, frame)),
+    // How the frame and its siblings stand (null: a single frame).
+    directionOf: (frame: number): SplitAxis | null => {
+      if (!layout || layout.frames.length < 2) return null;
+      const tree = splitOf(layout);
+      const at = parentOf(tree, frame);
+      return (at && nodeAt(tree, at.path)?.direction) || null;
+    },
+    notify: (message: string) => notifyRef.current?.(message),
     moveBy: (frame: number, id: string, delta: number) => run((l) => moveBy(l, frame, id, delta)),
-    // The same place once more in the other frame.
-    duplicateToSide: (frame: number, id: string) =>
+    // The same place once more in another frame (`to`; else the other one
+    // of two, or a new one on the right).
+    duplicateToSide: (frame: number, id: string, to?: number) =>
       run((l) => {
         const tab = l.frames[frame]?.tabs.find((t) => t.id === id);
-        return tab ? open(l, placeOf(tab), { frame: frame === 0 ? 1 : 0, reuse: false }) : l;
+        return tab ? open(l, placeOf(tab), { frame: to ?? (frame === 0 ? 1 : 0), reuse: false }) : l;
       }),
     drag,
     setDrag,
-    // Stacked top and bottom (else side by side), and whether it can be.
-    stacked: direction === "stacked" && canStack,
+    // Whether frames may stand on top of each other (a high enough window).
     canStack,
-    setDirection,
   };
 }
 
-export type Drop = { tab: string; from: number; frame: number; index: number } | { tab: string; from: number; edge: SplitDirection };
+// Where a dragged tab would land: at a place of a tab bar (`frame`,
+// `index`; -1: nowhere), in the middle of a frame (`center`: at the end of
+// its tabs) or on an edge of a frame (`split`, `side`), maybe refused
+// (four frames already, or too little room).
+export type Drop =
+  | { tab: string; from: number; frame: number; index: number; center?: true }
+  | { tab: string; from: number; split: number; side: Side; refused?: "full" | "room" };
 
 // ---------------------------------------------------------------------------
 // The tab bar of a frame.
@@ -627,15 +712,41 @@ export function TabBar({
   const dragged = useRef(false);
   const only = frames === 1 && frame.tabs.length === 1;
   const drop = tabs.drag;
-  const dropIndex = drop && "index" in drop && drop.frame === index ? drop.index : null;
+  const dropIndex = drop && "index" in drop && !drop.center && drop.frame === index ? drop.index : null;
+  // Where the other frames stand (#993): with two, on which side of this
+  // one the other is; with more, their number in reading order.
+  const here = tabs.boxes.get(index);
+  const others = tabs.shown.filter((i) => i !== index);
+  const sideOfOther = frames === 2 && here && tabs.boxes.get(others[0]) ? sideOf(tabs.boxes.get(others[0])!, here) : null;
+  const viewName = (i: number) => {
+    const n = tabs.shown.indexOf(i) + 1;
+    const f = tabs.layout?.frames[i];
+    const title = f ? describe(placeOf(tabOf(f))).title : "";
+    return t(`Ansicht ${n}: ${title}`, `View ${n}: ${title}`);
+  };
+  const refusedText = (why: "full" | "room") =>
+    why === "full" ? t("Höchstens 4 Ansichten – schließe zuerst eine.", "At most 4 views – close one first.") : t("Zu wenig Platz für eine weitere Ansicht.", "Not enough room for another view.");
 
-  // Where a dragged tab would land under the pointer.
+  // Where a dragged tab would land under the pointer: a tab bar, else the
+  // edges or the middle of a frame (#993).
   const dropAt = (x: number, y: number, id: string): Drop | null => {
     const under = document.elementFromPoint(x, y);
-    const edge = under?.closest<HTMLElement>(".tab-edge-drop");
-    if (edge) return { tab: id, from: index, edge: edge.dataset.edge === "stacked" ? "stacked" : "side" };
     const bar = under?.closest<HTMLElement>("[data-tab-frame]");
-    if (!bar) return null;
+    if (!bar) {
+      if (!wide) return null;
+      for (const box of document.querySelectorAll<HTMLElement>(".split-row [data-split-frame]")) {
+        const rect = box.getBoundingClientRect();
+        const zone = dropZoneAt(rect, x, y, tabs.canStack);
+        if (!zone) continue;
+        const target = Number(box.dataset.splitFrame) || 0;
+        if (zone === "center") return target === index ? null : { tab: id, from: index, frame: target, index: Number.MAX_SAFE_INTEGER, center: true };
+        const why = tabs.splitRefusal(index, id, target);
+        if (why === "self") return null;
+        const roomy = zone === "left" || zone === "right" ? rect.width / 2 >= MIN_FRAME_WIDTH : rect.height / 2 >= MIN_FRAME_HEIGHT;
+        return { tab: id, from: index, split: target, side: zone, ...(why ? { refused: why } : roomy ? {} : { refused: "room" as const }) };
+      }
+      return null;
+    }
     const target = Number(bar.dataset.tabFrame);
     // The tabs shown (a collapsed group's are not): their place in the frame.
     const items = [...bar.querySelectorAll<HTMLElement>("[role=tab]")];
@@ -682,8 +793,10 @@ export function TabBar({
       role="tablist"
       aria-label={
         frames < 2 ? t("Tabs", "Tabs")
-        : tabs.stacked ? (index === 0 ? t("Tabs oben", "Tabs at the top") : t("Tabs unten", "Tabs at the bottom"))
-        : index === 0 ? t("Tabs links", "Tabs on the left")
+        : frames > 2 ? t(`Tabs der Ansicht ${tabs.shown.indexOf(index) + 1} von ${frames}`, `Tabs of view ${tabs.shown.indexOf(index) + 1} of ${frames}`)
+        : sideOfOther === "bottom" ? t("Tabs oben", "Tabs at the top")
+        : sideOfOther === "top" ? t("Tabs unten", "Tabs at the bottom")
+        : sideOfOther === "right" ? t("Tabs links", "Tabs on the left")
         : t("Tabs rechts", "Tabs on the right")
       }
       aria-orientation="horizontal"
@@ -846,11 +959,10 @@ export function TabBar({
               const target = dropAt(e.clientX, e.clientY, p.id);
               tabs.setDrag(null);
               if (!target) return;
-              if ("edge" in target) {
-                tabs.setDirection(target.edge);
-                tabs.move(index, p.id, 1, 0);
-              }
-              else if (target.frame >= 0) tabs.move(index, p.id, target.frame, target.index);
+              if ("split" in target) {
+                if (target.refused) tabs.notify(refusedText(target.refused));
+                else tabs.split(index, p.id, target.split, target.side);
+              } else if (target.frame >= 0) tabs.move(index, p.id, target.frame, target.index);
               // The click after the drag is no activation of its own.
               setTimeout(() => (dragged.current = false), 0);
             }}
@@ -901,7 +1013,10 @@ export function TabBar({
         const tab = frame.tabs.find((x) => x.id === menu.id);
         if (!tab) return null;
         const look = describe(placeOf(tab));
-        const other = index === 0 ? 1 : 0;
+        // One other frame (or a new one on the right): where it stands.
+        const other = frames === 2 ? others[0] : 1;
+        const towards: Side = sideOfOther ?? "right";
+        const direction = tabs.directionOf(index);
         return (
           <Dropdown.Root open modal={false} onOpenChange={(o) => !o && setMenu(null)}>
             <Dropdown.Trigger asChild>
@@ -920,22 +1035,72 @@ export function TabBar({
                   if (!renamingRef.current) document.getElementById(`tab-${frame.active}`)?.focus();
                 }}
               >
-                {wide && (frames > 1 || frame.tabs.length > 1) && (
+                {wide && frames <= 2 && (frames > 1 || frame.tabs.length > 1) && (
                   <Dropdown.Item className="dropdown-item" onSelect={() => tabs.move(index, tab.id, other, Number.MAX_SAFE_INTEGER)}>
-                    {tabs.stacked ? index === 0 ? <ArrowLineDown /> : <ArrowLineUp /> : index === 0 ? <ArrowLineRight /> : <ArrowLineLeft />}
-                    {tabs.stacked
-                      ? index === 0 ? t("In die untere Ansicht verschieben", "Move to the bottom view") : t("In die obere Ansicht verschieben", "Move to the top view")
-                      : index === 0 ? t("In die rechte Ansicht verschieben", "Move to the right view")
+                    {towards === "bottom" ? <ArrowLineDown /> : towards === "top" ? <ArrowLineUp /> : towards === "right" ? <ArrowLineRight /> : <ArrowLineLeft />}
+                    {towards === "bottom" ? t("In die untere Ansicht verschieben", "Move to the bottom view")
+                      : towards === "top" ? t("In die obere Ansicht verschieben", "Move to the top view")
+                      : towards === "right" ? t("In die rechte Ansicht verschieben", "Move to the right view")
                       : t("In die linke Ansicht verschieben", "Move to the left view")}
                   </Dropdown.Item>
                 )}
-                {wide && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.duplicateToSide(index, tab.id)}>
-                    {frames > 1 ? <Copy /> : tabs.stacked ? <SquareSplitVertical /> : <SquareSplitHorizontal />}
-                    {tabs.stacked
-                      ? index === 0 ? t("Unten noch einmal öffnen", "Open again at the bottom") : t("Oben noch einmal öffnen", "Open again at the top")
-                      : index === 0 ? t("Rechts daneben noch einmal öffnen", "Open again on the right")
+                {wide && frames <= 2 && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.duplicateToSide(index, tab.id, other)}>
+                    {frames > 1 ? <Copy /> : <SquareSplitHorizontal />}
+                    {towards === "bottom" ? t("Unten noch einmal öffnen", "Open again at the bottom")
+                      : towards === "top" ? t("Oben noch einmal öffnen", "Open again at the top")
+                      : towards === "right" ? t("Rechts daneben noch einmal öffnen", "Open again on the right")
                       : t("Links daneben noch einmal öffnen", "Open again on the left")}
+                  </Dropdown.Item>
+                )}
+                {/* Three or four frames (#993): the others by number and active tab. */}
+                {wide && frames > 2 && (
+                  <>
+                    <Dropdown.Sub>
+                      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                        <ArrowRight />
+                        {t("In andere Ansicht verschieben", "Move to another view")}
+                        <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                      </Dropdown.SubTrigger>
+                      <Dropdown.Portal>
+                        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                          {others.map((i) => (
+                            <Dropdown.Item key={i} className="dropdown-item" onSelect={() => tabs.move(index, tab.id, i, Number.MAX_SAFE_INTEGER)}>
+                              {viewName(i)}
+                            </Dropdown.Item>
+                          ))}
+                        </Dropdown.SubContent>
+                      </Dropdown.Portal>
+                    </Dropdown.Sub>
+                    <Dropdown.Sub>
+                      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
+                        <Copy />
+                        {t("In anderer Ansicht noch einmal öffnen", "Open again in another view")}
+                        <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+                      </Dropdown.SubTrigger>
+                      <Dropdown.Portal>
+                        <Dropdown.SubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safeCollisionPadding()}>
+                          {others.map((i) => (
+                            <Dropdown.Item key={i} className="dropdown-item" onSelect={() => tabs.duplicateToSide(index, tab.id, i)}>
+                              {viewName(i)}
+                            </Dropdown.Item>
+                          ))}
+                        </Dropdown.SubContent>
+                      </Dropdown.Portal>
+                    </Dropdown.Sub>
+                  </>
+                )}
+                {/* Splitting this frame from the keyboard too (#993). */}
+                {wide && frames > 1 && frames < MAX_FRAMES && frame.tabs.length > 1 && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.split(index, tab.id, index, "right")}>
+                    <SquareSplitHorizontal />
+                    {t("In neue Ansicht rechts daneben verschieben", "Move to a new view on the right")}
+                  </Dropdown.Item>
+                )}
+                {wide && frames > 1 && frames < MAX_FRAMES && frame.tabs.length > 1 && tabs.canStack && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.split(index, tab.id, index, "bottom")}>
+                    <SquareSplitVertical />
+                    {t("In neue Ansicht darunter verschieben", "Move to a new view below")}
                   </Dropdown.Item>
                 )}
                 <Dropdown.Item className="dropdown-item" onSelect={() => tabs.pin(index, tab.id, !tab.pinned)}>
@@ -989,10 +1154,10 @@ export function TabBar({
                   </Dropdown.Item>
                 )}
                 {/* The split's direction (#910): stacked only in a high enough window. */}
-                {frames > 1 && tabs.canStack && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.setDirection(tabs.stacked ? "side" : "stacked")}>
-                    {tabs.stacked ? <SquareSplitHorizontal /> : <SquareSplitVertical />}
-                    {tabs.stacked ? t("Nebeneinander anzeigen", "Show side by side") : t("Untereinander anzeigen", "Stack top and bottom")}
+                {frames > 1 && tabs.canStack && direction && (
+                  <Dropdown.Item className="dropdown-item" onSelect={() => tabs.flip(index)}>
+                    {direction === "column" ? <SquareSplitHorizontal /> : <SquareSplitVertical />}
+                    {direction === "column" ? t("Nebeneinander anzeigen", "Show side by side") : t("Untereinander anzeigen", "Stack top and bottom")}
                   </Dropdown.Item>
                 )}
                 {frames > 1 && (
@@ -1085,23 +1250,31 @@ export function TabBar({
   );
 }
 
-// The drop zones at the right edge (side by side) and the bottom edge
-// (stacked, #910) while a tab is dragged in a single frame.
-export function TabEdgeDrop({ tabs }: { tabs: FrameTabs }) {
+// While a tab is dragged over a frame (#993): where it would land – a new
+// frame on one of its edges (or why not), or its middle (into its tabs).
+export function FrameDrop({ tabs }: { tabs: FrameTabs }) {
   const t = useT();
-  const over = tabs.drag && "edge" in tabs.drag ? tabs.drag.edge : null;
+  const d = tabs.drag;
+  if (!d) return null;
+  const target = "split" in d ? d.split : d.center ? d.frame : -1;
+  const box = tabs.boxes.get(target);
+  if (!box) return null;
+  const side = "split" in d ? d.side : "center";
+  const refused = "split" in d ? d.refused : undefined;
+  const label =
+    refused === "full" ? t("Höchstens 4 Ansichten – schließe zuerst eine.", "At most 4 views – close one first.")
+    : refused === "room" ? t("Zu wenig Platz für eine weitere Ansicht.", "Not enough room for another view.")
+    : side === "left" ? t("Hier ablegen, um den Tab links daneben zu öffnen", "Drop here to open the tab on the left")
+    : side === "right" ? t("Hier ablegen, um den Tab daneben zu öffnen", "Drop here to open the tab beside it")
+    : side === "top" ? t("Hier ablegen, um den Tab darüber zu öffnen", "Drop here to open the tab above")
+    : side === "bottom" ? t("Hier ablegen, um den Tab darunter zu öffnen", "Drop here to open the tab below it")
+    : t("Hier ablegen, um den Tab in diese Ansicht zu verschieben", "Drop here to move the tab into this view");
   return (
-    <>
-      <div className={`split-dropzone tab-edge-drop${over === "side" ? " over" : ""}`} data-edge="side" aria-hidden="true">
-        <SquareSplitHorizontal size={24} />
-        <span>{t("Hier ablegen, um den Tab daneben zu öffnen", "Drop here to open the tab beside it")}</span>
+    <div className="frame-drop" data-frame-drop={target} style={boxVars(box, 0)} aria-hidden="true">
+      <div className={`frame-drop-zone${refused ? " refused" : ""}`} data-side={side}>
+        {side === "top" || side === "bottom" ? <SquareSplitVertical size={24} /> : <SquareSplitHorizontal size={24} />}
+        <span>{label}</span>
       </div>
-      {tabs.canStack && (
-        <div className={`split-dropzone bottom tab-edge-drop${over === "stacked" ? " over" : ""}`} data-edge="stacked" aria-hidden="true">
-          <SquareSplitVertical size={24} />
-          <span>{t("Hier ablegen, um den Tab darunter zu öffnen", "Drop here to open the tab below it")}</span>
-        </div>
-      )}
-    </>
+    </div>
   );
 }
