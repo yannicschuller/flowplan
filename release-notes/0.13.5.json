@@ -265,6 +265,13 @@
     {
       "de": "Video-Clips: Nimm im Chat oder mit „/Clip“ auf einer Seite Kamera, Bildschirm oder beides auf (bis 5 Minuten), mit Vorschau. Abspielen mit 1×–2×; mit lokalem Whisper bekommt der Clip ein durchsuchbares Transkript.",
       "en": "Video clips: record your camera, screen or both (up to 5 minutes) in the chat or with “/Clip” on a page, with a preview. Play at 1×–2×; with a local Whisper the clip gets a searchable transcript."
+    },
+    {
+      "de": "Geteilte Ansicht: Bis zu vier Ansichten – zieh einen Tab an den Rand einer Ansicht, um genau diese links, rechts, oben oder unten zu teilen, etwa die rechte Ansicht oben und unten. Die Trenner verschiebst du mit Maus oder Pfeiltasten, ein Doppelklick macht alle gleich groß.",
+      "en": "Split view: up to four views – drag a tab to an edge of a view to split just that view left, right, top or bottom, for example the right view top and bottom. Move the dividers with the mouse or the arrow keys; a double-click makes them the same size.",
+      "issues": [
+        993
+      ]
     }
   ]
 }

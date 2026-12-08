@@ -36961,8 +36961,71 @@ body:not(.print-view) .presentation-print {
   min-width: 0;
   min-height: 0;
 }
-.split-row.split-active .split-primary {
-  flex: 0 0 calc(var(--split, 50%) - 4px);
+.split-frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.split-frame > .split-pane {
+  flex: 1 1 0;
+}
+/* Split into up to four frames (#993, lib/split-tree.ts): every frame and
+   divider placed in the row by its box (--frame-left/-top/-right/-bottom, set from the
+   split tree in components/frame-tabs.tsx boxVars). */
+.split-row.split-tree > :is([data-split-frame], .split-tree-divider) {
+  position: absolute;
+  top: var(--frame-top, 0);
+  right: var(--frame-right, 0);
+  bottom: var(--frame-bottom, 0);
+  left: var(--frame-left, 0);
+}
+.split-row.split-tree > .split-tree-divider {
+  z-index: 2;
+}
+/* While a tab is dragged over a frame: where it would land – one of its
+   edges (a new frame there) or its middle (into its tabs). */
+.frame-drop {
+  position: absolute;
+  top: var(--frame-top, 0);
+  right: var(--frame-right, 0);
+  bottom: var(--frame-bottom, 0);
+  left: var(--frame-left, 0);
+  z-index: 40;
+  pointer-events: none;
+}
+.frame-drop-zone {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 2px dashed var(--blue);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--blue-light) 85%, transparent);
+  color: var(--accent-strong);
+  font-size: 12px;
+  text-align: center;
+}
+.frame-drop-zone[data-side="left"] {
+  right: 50%;
+}
+.frame-drop-zone[data-side="right"] {
+  left: 50%;
+}
+.frame-drop-zone[data-side="top"] {
+  bottom: 50%;
+}
+.frame-drop-zone[data-side="bottom"] {
+  top: 50%;
+}
+.frame-drop-zone.refused {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--text);
 }
 /* Tabs (#279, components/frame-tabs.tsx): one bar per frame, from two tabs on. */
 .frame-tabs {
@@ -37364,23 +37427,15 @@ html.split-resizing * {
   width: auto;
   height: 45%;
 }
-/* Stacked (#910, lib/split-layout.ts): the frames top and bottom, --split the
-   upper one's share of the height; each scrolls on its own. */
-.split-row.split-stacked {
-  flex-direction: column;
-}
-/* Boards and notebooks fit their frame instead of the window (the height
-   below the top bar times the frame's share, less its tab bar and the
-   page's head); the frame scrolls when the head takes more. */
-.split-row.split-stacked {
+/* Frames on top of each other (#910, #993): boards and notebooks fit
+   their frame instead of the window (the height below the top bar times
+   the frame's share of it, --frame-share, less its tab bar and the page's
+   head); the frame scrolls when the head takes more. */
+.split-row.split-tree {
   --split-room: calc(var(--shell-height, 100dvh) - 57px);
 }
-.split-row.split-stacked .split-primary :is(.whiteboard:not(.wb-fullscreen), .notebook-view) {
-  height: max(240px, calc(var(--split-room) * var(--split-share, 0.5) - 170px));
-  min-height: 240px;
-}
-.split-row.split-stacked .split-pane :is(.whiteboard:not(.wb-fullscreen), .notebook-view) {
-  height: max(240px, calc(var(--split-room) * (1 - var(--split-share, 0.5)) - 170px));
+.split-row.split-tree > .split-short :is(.whiteboard:not(.wb-fullscreen), .notebook-view) {
+  height: max(240px, calc(var(--split-room) * var(--frame-share, 1) - 170px));
   min-height: 240px;
 }
 .split-divider.stacked {
@@ -37419,11 +37474,13 @@ html.split-resizing.split-resizing-stacked * {
 @media (max-width: 1024px) {
   .split-divider,
   .split-pane,
-  .split-dropzone {
+  .split-frame,
+  .split-dropzone,
+  .frame-drop {
     display: none;
   }
-  .split-row.split-active .split-primary {
-    flex: 1 1 auto;
+  .split-row.split-tree > .split-primary {
+    position: static;
   }
 }
 @media (prefers-reduced-motion: reduce) {

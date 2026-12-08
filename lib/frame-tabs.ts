@@ -1,13 +1,30 @@
 // Tabs and frames of the workspace (#279, stage 1): every frame holds tabs,
 // every tab a place of the app (a page, a record, the start page, the inbox,
 // a section of the settings … – the hash route without "#", as stepOf() in
-// lib/history-nav.ts writes it) and its own history of places. At most two
-// frames side by side: the left one is the main view the address (#…)
-// follows, the right one the former split view (?split=<id>).
-// components/frame-tabs.tsx keeps the layout per device and draws the tab
-// bars; this file is the pure model, without the DOM (tests/frame-tabs.test.ts).
+// lib/history-nav.ts writes it) and its own history of places. Up to four
+// frames (#993), arranged by a split tree (lib/split-tree.ts): frame 0 is
+// the main view the address (#…) follows, wherever it stands; frame 1 is
+// the former split view (?split=<id>). Frame indices stay as they are while
+// their frames do; when a frame closes, the ones after it move up, and when
+// the main frame closes, the first frame in reading order becomes the main
+// one. components/frame-tabs.tsx keeps the layout per device and draws the
+// tab bars; this file is the pure model, without the DOM (tests/frame-tabs.test.ts).
 import { stepOf } from "./history-nav";
 import { parsePageLocation } from "./page-location";
+import {
+  equalize,
+  fits,
+  flip,
+  insertLeaf,
+  leaves,
+  mapLeaves,
+  parseTree,
+  removeLeaf,
+  resize,
+  rowOf,
+  type Side,
+  type SplitTree,
+} from "./split-tree";
 
 export type Tab = {
   id: string;
@@ -31,13 +48,16 @@ export type TabGroup = { id: string; name: string; color: GroupColor; collapsed?
 export const MAX_GROUP_NAME = 60;
 export type Frame = { tabs: Tab[]; active: string; groups?: TabGroup[] };
 export type Layout = {
-  // One frame, or two side by side (index 0: left, the main view).
+  // One frame or more (index 0: the main view).
   frames: Frame[];
   // The frame worked in last: opening, closing and the history act there.
   focused: number;
+  // How the frames share the room (#993); only with two frames or more.
+  // Missing (a layout from before): side by side, the same share each.
+  split?: SplitTree;
 };
 
-export const MAX_FRAMES = 2;
+export const MAX_FRAMES = 4;
 // Tabs per frame; a tab opened beyond replaces the place of the active one.
 export const MAX_TABS = 30;
 // Places kept in a tab's history.
@@ -109,7 +129,32 @@ const withFrame = (layout: Layout, index: number, frame: Frame): Layout => ({
   frames: layout.frames.map((f, i) => (i === index ? tidy(frame) : f)),
 });
 const withTab = (frame: Frame, tab: Tab): Frame => ({ ...frame, tabs: frame.tabs.map((t) => (t.id === tab.id ? tab : t)) });
-const clampFocus = (layout: Layout): Layout => ({ ...layout, focused: Math.max(0, Math.min(layout.focused, layout.frames.length - 1)) });
+
+// The split tree of a layout, always one that fits its frames.
+export const splitOf = (layout: Layout): SplitTree => (fits(layout.split, layout.frames.length) ? layout.split! : rowOf(layout.frames.length));
+const withSplit = (layout: Layout, split: SplitTree): Layout => {
+  if (layout.frames.length > 1) return { ...layout, split };
+  const { split: _none, ...rest } = layout;
+  return rest;
+};
+// The frames that are left (null: gone) with the tree and the focus
+// following: the ones after a gone frame move up; when the main frame (0)
+// goes, the first frame left in reading order becomes the main one.
+function compact(frames: (Frame | null)[], tree: SplitTree, focused: number): Layout {
+  let rest: SplitTree | null = tree;
+  for (const [i, f] of frames.entries()) if (!f && rest !== null) rest = removeLeaf(rest, i);
+  const kept = frames.flatMap((f, i) => (f ? [i] : []));
+  if (rest === null || !kept.length) return { frames: [], focused: 0 };
+  const order = frames[0] ? kept : [leaves(rest)[0], ...kept.filter((i) => i !== leaves(rest!)[0])];
+  const index = new Map(order.map((old, i) => [old, i]));
+  const layout: Layout = { frames: order.map((i) => frames[i]!), focused: index.get(focused) ?? 0 };
+  return withSplit(layout, mapLeaves(rest, (leaf) => index.get(leaf) ?? leaf));
+}
+// A new frame beside `target` (null: at the window's edge), focused.
+function addFrame(layout: Layout, frame: Frame, target: number | null, side: Side): Layout {
+  const n = layout.frames.length;
+  return withSplit({ ...layout, frames: [...layout.frames, tidy(frame)], focused: n }, insertLeaf(splitOf(layout), target, side, n));
+}
 
 // A new place in a tab: the places after the current one go (as in a
 // browser), the oldest beyond MAX_STACK as well.
@@ -251,11 +296,13 @@ export function open(
   place: string,
   options: { frame?: number; id?: string; reuse?: boolean; background?: boolean } = {},
 ): Layout {
-  const frame = Math.min(options.frame ?? layout.focused, layout.frames.length, MAX_FRAMES - 1);
+  // A new frame only beside a single one (on the right); further frames
+  // come from splitting one (openSplit, moveToSplit).
+  const frame = Math.min(options.frame ?? layout.focused, layout.frames.length > 1 ? layout.frames.length - 1 : 1);
   const id = options.id ?? newTabId();
   const tab: Tab = { id, stack: [place], index: 0 };
   const f = layout.frames[frame];
-  if (!f) return { frames: [...layout.frames, { tabs: [tab], active: id }], focused: frame };
+  if (!f) return addFrame(layout, { tabs: [tab], active: id }, null, "right");
   if (options.reuse !== false) {
     const same = f.tabs.find((t) => placeOf(t) === place);
     if (same) return options.background ? layout : activate(layout, frame, same.id);
@@ -281,9 +328,12 @@ function afterRemoval(f: Frame, at: number, removedId: string): Frame | null {
   return { ...f, tabs, active };
 }
 function dropFrame(layout: Layout, frame: number): Layout {
-  const frames = layout.frames.filter((_, i) => i !== frame);
-  const focused = layout.focused === frame ? 0 : layout.focused > frame ? layout.focused - 1 : layout.focused;
-  return clampFocus({ frames, focused });
+  const next = compact(
+    layout.frames.map((f, i) => (i === frame ? null : f)),
+    splitOf(layout),
+    layout.focused === frame ? -1 : layout.focused,
+  );
+  return next;
 }
 
 // Closes a tab. The last tab of a frame closes the frame; the last tab of
@@ -345,7 +395,8 @@ export function move(layout: Layout, from: number, tabId: string, to: number, in
     tabs.splice(place, 0, moved);
     return { ...withFrame(layout, from, { ...source, tabs: pinnedFirst(tabs), active: tabId }), focused: from };
   }
-  const target = Math.min(to, layout.frames.length, MAX_FRAMES - 1);
+  // A new frame (on the right) only beside a single one.
+  const target = Math.min(to, layout.frames.length > 1 ? layout.frames.length - 1 : 1);
   if (target === from) return layout;
   // The only tab of the only frame cannot leave it.
   if (!layout.frames[target] && source.tabs.length === 1) return layout;
@@ -354,7 +405,7 @@ export function move(layout: Layout, from: number, tabId: string, to: number, in
   const dest = next.frames[target];
   // Into the other frame without its group (groups are per frame).
   const moved = withoutGroup(tab);
-  if (!dest) next = { ...next, frames: [...next.frames, { tabs: [moved], active: tab.id }] };
+  if (!dest) next = addFrame(next, { tabs: [moved], active: tab.id }, null, "right");
   else {
     const tabs = dest.tabs.slice();
     tabs.splice(Math.max(0, Math.min(index, tabs.length)), 0, moved);
@@ -371,6 +422,59 @@ export function moveBy(layout: Layout, frame: number, tabId: string, delta: numb
   const index = Math.max(0, Math.min(f.tabs.length - 1, at + delta));
   if (index === at) return layout;
   return move(layout, frame, tabId, frame, delta > 0 ? index + 1 : index);
+}
+
+// ---------------------------------------------------------------------------
+// Splitting frames (#993).
+
+// Why a tab cannot go to a new frame beside `target`: "full" (there would
+// be more than MAX_FRAMES), "self" (the only tab of a frame beside its own
+// frame – nothing would change); null when it can.
+export function splitRefusal(layout: Layout, from: number, tabId: string, target: number): "full" | "self" | null {
+  const source = layout.frames[from];
+  if (!source?.tabs.some((t) => t.id === tabId) || !layout.frames[target]) return "self";
+  const empties = source.tabs.length === 1;
+  if (empties && target === from) return "self";
+  return layout.frames.length + 1 - (empties ? 1 : 0) > MAX_FRAMES ? "full" : null;
+}
+
+// A tab dropped on an edge of a frame: a new frame on that side of it with
+// the tab (without its group), focused; a frame left empty closes.
+export function moveToSplit(layout: Layout, from: number, tabId: string, target: number, side: Side): Layout {
+  if (splitRefusal(layout, from, tabId, target)) return layout;
+  const source = layout.frames[from];
+  const at = source.tabs.findIndex((t) => t.id === tabId);
+  const tab = source.tabs[at];
+  const rest = afterRemoval(source, at, tabId);
+  let next = rest ? withFrame(layout, from, rest) : layout;
+  next = addFrame(next, { tabs: [withoutGroup(tab)], active: tab.id }, target, side);
+  return rest ? next : dropFrame(next, from);
+}
+
+// A place in a new frame beside `target` (null: at the window's edge).
+// With MAX_FRAMES frames already, the layout stays.
+export function openSplit(layout: Layout, place: string, target: number | null, side: Side, id = newTabId()): Layout {
+  if (layout.frames.length >= MAX_FRAMES || (target !== null && !layout.frames[target])) return layout;
+  return addFrame(layout, { tabs: [{ id, stack: [place], index: 0 }], active: id }, target, side);
+}
+
+// The divider `at` of the node at `path` (lib/split-tree.ts resize).
+export function resizeSplit(layout: Layout, path: readonly number[], at: number, share: number, min?: number): Layout {
+  if (layout.frames.length < 2) return layout;
+  const tree = splitOf(layout);
+  const next = resize(tree, path, at, share, min);
+  return next === tree ? layout : withSplit(layout, next);
+}
+export function equalizeSplit(layout: Layout, path: readonly number[]): Layout {
+  if (layout.frames.length < 2) return layout;
+  const tree = splitOf(layout);
+  const next = equalize(tree, path);
+  return next === tree ? layout : withSplit(layout, next);
+}
+// The frame and its siblings: side by side ⇄ top and bottom.
+export function flipSplit(layout: Layout, frame: number): Layout {
+  if (layout.frames.length < 2 || !layout.frames[frame]) return layout;
+  return withSplit(layout, flip(splitOf(layout), frame));
 }
 
 // ---------------------------------------------------------------------------
@@ -509,16 +613,20 @@ export { TABS_STORE_PREFIX, forgetTabLayouts, tabsStoreKey } from "./tab-store";
 // (without pins and groups). A tab's `group` is the index in its frame's
 // `groups`.
 type StoredGroup = { name: string; color: GroupColor; collapsed?: true };
+// `split` (#993): the split tree over the stored frames' indices; older
+// versions of the app read the first two frames side by side.
 export type StoredLayout = {
   v: 1;
   focused: number;
   frames: { active: number; tabs: { stack: string[]; index: number; pinned?: true; group?: number }[]; groups?: StoredGroup[] }[];
+  split?: SplitTree;
 };
 
 export function serialize(layout: Layout): StoredLayout {
   return {
     v: 1,
     focused: layout.focused,
+    ...(layout.frames.length > 1 ? { split: splitOf(layout) } : {}),
     frames: layout.frames.map((f) => {
       const groups = f.groups ?? [];
       const at = (id: string | undefined) => (id ? groups.findIndex((g) => g.id === id) : -1);
@@ -536,16 +644,28 @@ export function serialize(layout: Layout): StoredLayout {
   };
 }
 
+// How two frames stood before #993, kept apart from the layout: side by
+// side or stacked, and the first one's share in percent (lib/split-layout.ts).
+export type LegacySplit = { direction?: "side" | "stacked"; ratio?: number };
+// The tree of a stored layout without one (from before #993): two frames as
+// they stood, more side by side.
+export function legacyTree(n: number, legacy: LegacySplit = {}): SplitTree {
+  if (n !== 2) return rowOf(n);
+  const ratio = legacy.ratio && Number.isFinite(legacy.ratio) ? Math.min(90, Math.max(10, legacy.ratio)) / 100 : 0.5;
+  return { direction: legacy.direction === "stacked" ? "column" : "row", sizes: [ratio, 1 - ratio], children: [0, 1] };
+}
+
 // A stored layout, checked: only places of the app (stepOf), only those
 // `valid` says still exist and may be read – a tab without any left goes,
-// a frame without tabs as well. Null when nothing remains.
-export function restore(value: unknown, valid: (place: string) => boolean): Layout | null {
+// a frame without tabs as well (its room goes to its neighbours). Null
+// when nothing remains.
+export function restore(value: unknown, valid: (place: string) => boolean, legacy?: LegacySplit): Layout | null {
   if (!value || typeof value !== "object") return null;
   const stored = value as Partial<StoredLayout>;
   if (stored.v !== 1 || !Array.isArray(stored.frames)) return null;
-  const frames: Frame[] = [];
-  const kept: number[] = [];
-  for (const [i, raw] of stored.frames.slice(0, MAX_FRAMES).entries()) {
+  const all: (Frame | null)[] = [];
+  for (const raw of stored.frames.slice(0, MAX_FRAMES)) {
+    all.push(null);
     if (!raw || !Array.isArray(raw.tabs)) continue;
     // The frame's groups, checked; a tab's index into them becomes the id.
     const groups: TabGroup[] = (Array.isArray(raw.groups) ? raw.groups.slice(0, MAX_TABS) : []).map((g: unknown) => {
@@ -592,10 +712,10 @@ export function restore(value: unknown, valid: (place: string) => boolean): Layo
       else if (active === null && j > (raw.active ?? 0)) active = tab.id;
     }
     if (!tabs.length) continue;
-    frames.push(tidy({ tabs, active: active ?? tabs[tabs.length - 1].id, groups }));
-    kept.push(i);
+    all[all.length - 1] = tidy({ tabs, active: active ?? tabs[tabs.length - 1].id, groups });
   }
-  if (!frames.length) return null;
-  const focusedAt = kept.indexOf(Number(stored.focused));
-  return { frames, focused: focusedAt < 0 ? 0 : focusedAt };
+  if (!all.some(Boolean)) return null;
+  const tree = parseTree(stored.split, all.length) ?? legacyTree(all.length, legacy);
+  const focused = Number(stored.focused);
+  return compact(all, tree, Number.isInteger(focused) && all[focused] ? focused : 0);
 }

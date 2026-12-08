@@ -57,8 +57,9 @@ import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
 import { AppPromo } from "./app-promo";
 import { OpenInApp } from "./open-in-app";
 import { actionLabel, KeyboardShortcuts } from "./keyboard-shortcuts";
-import { PageEdgeDrop, useSplitRatio } from "./split-edge";
-import { TabBar, TabEdgeDrop, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
+import { PageEdgeDrop } from "./split-edge";
+import { SPLIT_MIN, splitLimits } from "@/lib/split-layout";
+import { FrameDrop, MIN_FRAME_HEIGHT, MIN_FRAME_WIDTH, TabBar, boxVars, frameOfElement, pageOfPlace, useFrameTabs, validPlaceIn, type PlaceLook } from "./frame-tabs";
 import { setSubPageCreator, type SubPageCreator } from "./sub-page-create";
 import { placeOf, tabOf } from "@/lib/frame-tabs";
 import { openModeOf } from "@/lib/open-place";
@@ -1083,10 +1084,11 @@ export default function WorkspaceApp({
   const askNarrowWindow = useMedia(ASK_OVERLAY_MEDIA);
   // Presentation mode of the open document (components/presentation.tsx).
   const [presenting, setPresenting] = useState<{ html: string; title: string } | null>(null);
-  // Split view (components/split-pane.tsx): the right frame of the tabs
-  // (components/frame-tabs.tsx, #279) – its active page is kept in the
-  // address as ?split=<id>. Side by side or stacked (#910, tabs.stacked);
-  // only shown once the window is known to be wide, after the first render.
+  // Split view (components/split-pane.tsx): the frames beside the main one
+  // (components/frame-tabs.tsx, #279; up to four, split side by side or
+  // top and bottom as a tree, #910, #993) – the second frame's active page
+  // is kept in the address as ?split=<id>. Only shown once the window is
+  // known to be wide, after the first render.
   // Wider than 1024 px: split view is possible.
   const [wide, setWide] = useState(false),
     // A page from the tree is being dragged: the drop zones at the right and bottom edges show.
@@ -1105,6 +1107,7 @@ export default function WorkspaceApp({
   };
   const tabs = useFrameTabs({
     onNewTab: (frame) => newTabSearch.current(frame),
+    notify: (message) => notify(message),
     enabled: tabletUp,
     wide,
     userId: boot.user.id,
@@ -1112,9 +1115,6 @@ export default function WorkspaceApp({
     valid: validPlaceIn(boot.pages, !!boot.user.isAdmin),
   });
   const split = tabs.side ? pageOfPlace(placeOf(tabOf(tabs.side))) : null;
-  // The share the first frame takes, in percent (per device and direction).
-  const [splitRatio, setSplitRatio] = useSplitRatio(tabs.stacked ? "stacked" : "side");
-  const sidePlace = tabs.side ? placeOf(tabOf(tabs.side)) : null;
   // The drag of a tree entry ended (its dragend), even before pageDrag was set.
   const pageDragEnded = useRef(true);
   // The page whose row the browser drags: no drop target for itself.
@@ -1150,8 +1150,8 @@ export default function WorkspaceApp({
   const keyHints = useKeyboardHints(),
     mac = keyHints.mac;
   const splitRow = useRef<HTMLDivElement>(null),
-    // The split frame's reload while it shows a page (components/split-pane.tsx).
-    splitReload = useRef<(() => Promise<void>) | null>(null),
+    // The other frames' reloads while they show a page (components/split-pane.tsx), per frame.
+    splitReloads = useRef(new Map<number, { current: (() => Promise<void>) | null }>()),
     wideRef = useRef(false),
     presentingRef = useRef(false);
   wideRef.current = wide;
@@ -1740,7 +1740,7 @@ export default function WorkspaceApp({
         const plan = undoing.has(b) || !UNDOABLE.has(String(b.action)) ? null : (await import("@/lib/undo")).undoFor(b, before, openBefore, result);
         if (plan) showUndo(plan.message, () => undoRef.current(plan));
         // The page beside it may show the same page or database (#652).
-        void splitReload.current?.().catch(() => {});
+        for (const reload of splitReloads.current.values()) void reload.current?.().catch(() => {});
         await refresh();
         return result;
       } finally {
@@ -3636,8 +3636,9 @@ export default function WorkspaceApp({
       return { id, title };
     },
     open: (id, origin) => {
-      // In the right frame it stays there.
-      if (tabs.on && frameOfElement(origin) === 1 && tabs.openPlace(`page=${id}`, "here", 1)) return;
+      // In another frame than the main one it stays there.
+      const from = frameOfElement(origin);
+      if (tabs.on && from && tabs.openPlace(`page=${id}`, "here", from)) return;
       focusTitleOf.current = id;
       location.hash = pageLocationHash({ pageId: id });
     },
@@ -6889,19 +6890,21 @@ export default function WorkspaceApp({
             </span>
           )}
         </header>
-        {/* Split view: the open page (left or top) and a second one (right or bottom). */}
-        <div
-          className={`split-row${splitShown ? " split-active" : ""}${splitShown && tabs.stacked ? " split-stacked" : ""}`}
-          ref={splitRow}
-          style={splitShown ? ({ "--split": `${splitRatio}%`, "--split-share": splitRatio / 100 } as React.CSSProperties) : undefined}
-        >
-          <div className="split-primary">
+        {/* Split view (#993): the main frame and up to three more, each
+            placed by the split tree (tabs.boxes) – as siblings, so a frame
+            stays mounted while the tree around it changes. */}
+        <div className={`split-row${splitShown ? " split-active split-tree" : ""}`} ref={splitRow}>
+          <div
+            className={`split-primary${splitShown && (tabs.boxes.get(0)?.h ?? 1) < 0.999 ? " split-short" : ""}`}
+            data-split-frame="0"
+            style={splitShown && tabs.boxes.get(0) ? boxVars(tabs.boxes.get(0)!) : undefined}
+          >
         {tabBars && tabs.layout && (
           <TabBar
             tabs={tabs}
             frame={tabs.layout.frames[0]}
             index={0}
-            frames={splitShown ? 2 : 1}
+            frames={splitShown ? tabs.shown.length : 1}
             focused={tabs.focused === 0}
             wide={wide}
             describe={describeTab}
@@ -7552,48 +7555,56 @@ export default function WorkspaceApp({
           )}
         </div>
           </div>
-          {splitShown && tabs.side && (
-            <>
-              <SplitDivider value={splitRatio} onChange={setSplitRatio} container={() => splitRow.current} direction={tabs.stacked ? "stacked" : "side"} />
-              {(() => {
+          {splitShown &&
+            tabs.layout &&
+            tabs.shown
+              .filter((i) => i > 0)
+              .map((i) => {
+                const frame = tabs.layout!.frames[i];
+                const box = tabs.boxes.get(i);
+                if (!frame || !box) return null;
+                const place = placeOf(tabOf(frame));
+                const pageId = pageOfPlace(place);
+                const panelId = `frame-panel-${i}`;
+                let reload = splitReloads.current.get(i);
+                if (!reload) splitReloads.current.set(i, (reload = { current: null }));
+                const main = tabs.boxes.get(0);
                 const bar = (
                   <TabBar
                     tabs={tabs}
-                    frame={tabs.side}
-                    index={1}
-                    frames={2}
-                    focused={tabs.focused === 1}
+                    frame={frame}
+                    index={i}
+                    frames={tabs.shown.length}
+                    focused={tabs.focused === i}
                     wide={wide}
                     describe={describeTab}
-                    panelId="frame-panel-1"
+                    panelId={panelId}
                   />
                 );
                 // The chat (#951) shows in the split view as well.
-                const sideChat = !split && sidePlace ? parseChatHash(sidePlace) : null;
-                if (sideChat)
-                  return (
-                    <section className="split-pane chat-pane" aria-label={t(`Geteilte Ansicht: ${describeTab(sidePlace!).title}`, `Split view: ${describeTab(sidePlace!).title}`)}>
-                      {bar}
-                      <div className="split-pane-scroll" id="frame-panel-1" role="tabpanel">
-                        <ChatView key={sidePlace!} ctx={{ ...chatCtx, navigate: (hash) => void tabs.openPlace(hash, "here", 1) }} place={sideChat} pane />
-                      </div>
-                    </section>
-                  );
-                // A screen of the app (start page, inbox, settings …) shows
-                // in the left frame only.
-                if (!split)
-                  return (
-                    <SplitUnsupported
-                      tabBar={bar}
-                      title={sidePlace ? describeTab(sidePlace).title : ""}
-                      stacked={tabs.stacked}
-                      onOpenMain={() => tabs.move(1, tabs.side!.active, 0, Number.MAX_SAFE_INTEGER)}
-                    />
-                  );
-                return (
+                const sideChat = !pageId ? parseChatHash(place) : null;
+                const content = sideChat ? (
+                  <section className="split-pane chat-pane" aria-label={t(`Geteilte Ansicht: ${describeTab(place).title}`, `Split view: ${describeTab(place).title}`)}>
+                    {bar}
+                    <div className="split-pane-scroll" id={panelId} role="tabpanel">
+                      <ChatView key={place} ctx={{ ...chatCtx, navigate: (hash) => void tabs.openPlace(hash, "here", i) }} place={sideChat} pane />
+                    </div>
+                  </section>
+                ) : !pageId ? (
+                  // A screen of the app (start page, inbox, settings …) shows
+                  // in the main frame only.
+                  <SplitUnsupported
+                    tabBar={bar}
+                    title={describeTab(place).title}
+                    stacked={!!main && main.y + main.h <= box.y + 1e-6}
+                    panelId={panelId}
+                    onOpenMain={() => tabs.move(i, frame.active, 0, Number.MAX_SAFE_INTEGER)}
+                  />
+                ) : (
                   <SplitPane
-                    key={`${tabs.side.active}:${split}`}
-                    pageId={split}
+                    key={`${frame.active}:${pageId}`}
+                    pageId={pageId}
+                    panelId={panelId}
                     tabBar={bar}
                     userId={boot.user.id}
                     userName={boot.user.name}
@@ -7602,31 +7613,67 @@ export default function WorkspaceApp({
                     members={boot.members}
                     ai={uiAi}
                     transcription={!!boot.instance?.transcription}
-                    onOpenMain={() => tabs.move(1, tabs.side!.active, 0, Number.MAX_SAFE_INTEGER)}
-                    onOpenPage={(id) => tabs.openPlace(`page=${id}`, "here", 1) || void openPage(id)}
+                    onOpenMain={() => tabs.move(i, frame.active, 0, Number.MAX_SAFE_INTEGER)}
+                    onOpenPage={(id) => tabs.openPlace(`page=${id}`, "here", i) || void openPage(id)}
                     taxonomy={boot.taxonomy}
                     spaces={boot.spaces}
                     recordParents={boot.recordParents}
                     allPagesWide={allPagesWide}
                     onAddSubPage={(parentId, spaceId) => addPage("document", parentId, spaceId)}
                     onChanged={() => void refresh().catch(() => {})}
-                    reloadRef={splitReload}
+                    reloadRef={reload}
                     workspaceId={boot.workspace.id}
                     cachePolicy={cachePolicy}
                     offlineQueue={offlineQueue}
                   />
                 );
-              })()}
-            </>
-          )}
-          {tabs.drag && wide && tabs.layout?.frames.length === 1 && <TabEdgeDrop tabs={tabs} />}
+                // Keyed by the frame's active tab: the frame stays mounted
+                // when the frames before it close (its index changes).
+                return (
+                  <div key={frame.active} className={`split-frame${box.h < 0.999 ? " split-short" : ""}`} data-split-frame={i} style={boxVars(box)}>
+                    {content}
+                  </div>
+                );
+              })}
+          {/* The dividers between frames: pointer and arrow keys, a
+              double-click gives the frames of that row or column the same size. */}
+          {splitShown &&
+            tabs.dividers.map((d) => {
+              const row = d.direction === "row";
+              const pairBox = () => {
+                const room = splitRow.current?.getBoundingClientRect();
+                return room ? { left: room.left + room.width * d.pair.x, top: room.top + room.height * d.pair.y, width: room.width * d.pair.w, height: room.height * d.pair.h } : null;
+              };
+              // Each frame keeps its minimum size (measured when used: the
+              // room is not known before the first render).
+              const limits = () => {
+                const room = splitRow.current?.getBoundingClientRect();
+                const size = room ? (row ? room.width * d.pair.w : room.height * d.pair.h) : 0;
+                return size ? splitLimits(size, row ? MIN_FRAME_WIDTH : MIN_FRAME_HEIGHT) : undefined;
+              };
+              const line = row ? { x: d.position, y: d.pair.y, w: 0, h: d.pair.h } : { x: d.pair.x, y: d.position, w: d.pair.w, h: 0 };
+              return (
+                <SplitDivider
+                  key={d.key}
+                  value={Math.round(d.share * 100)}
+                  onChange={(value) => tabs.resize(d.path, d.at, value / 100, (limits()?.min ?? SPLIT_MIN) / 100)}
+                  onReset={() => tabs.equalize(d.path)}
+                  container={pairBox}
+                  direction={row ? "side" : "stacked"}
+                  limits={limits}
+                  className="split-tree-divider"
+                  style={boxVars(line, -4)}
+                />
+              );
+            })}
+          {tabs.drag && wide && <FrameDrop tabs={tabs} />}
           {pageDrag && wide && (
             <PageEdgeDrop
               canStack={tabs.canStack}
               onDrop={(id, direction) => {
                 setPageDrag(false);
-                tabs.setDirection(direction);
-                openSplit(id, 0);
+                // At the window's edge (#993); with four frames, into the other frame as before.
+                if (!tabs.openSplit(`page=${id}`, null, direction === "stacked" ? "bottom" : "right")) openSplit(id, 0);
               }}
             />
           )}

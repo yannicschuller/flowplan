@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampSplit, parseSplitDirection, parseSplitRatio, splitAtPointer, splitKeyValue, splitRatioKey, SPLIT_MAX, SPLIT_MIN } from "../lib/split-layout";
+import { clampSplit, parseSplitDirection, parseSplitRatio, splitAtPointer, splitKeyValue, splitLimits, splitRatioKey, SPLIT_MAX, SPLIT_MIN } from "../lib/split-layout";
 
 // The split view side by side or stacked (#910): the stored preferences,
 // the divider's keys and its pointer, per direction.
@@ -39,6 +39,16 @@ test("the divider's keys: ←/→ side by side, ↑/↓ stacked, clamped", () =>
     assert.equal(splitKeyValue("Enter", false, 30, direction), 50);
     assert.equal(splitKeyValue("a", false, 30, direction), null);
   }
+});
+
+test("a divider's limits from the frames' minimum size (#993)", () => {
+  assert.deepEqual(splitLimits(1600, 240), { min: SPLIT_MIN, max: SPLIT_MAX });
+  assert.deepEqual(splitLimits(800, 240), { min: 30, max: 70 });
+  assert.deepEqual(splitLimits(300, 240), { min: 50, max: 50 });
+  assert.deepEqual(splitLimits(0, 240), { min: 50, max: 50 });
+  assert.equal(splitKeyValue("Home", false, 50, "side", { min: 30, max: 70 }), 30);
+  assert.equal(splitKeyValue("ArrowRight", true, 65, "side", { min: 30, max: 70 }), 70);
+  assert.equal(splitAtPointer({ left: 0, top: 0, width: 100, height: 100 }, 5, 0, "side", { min: 30, max: 70 }), 30);
 });
 
 test("the divider's pointer: the share along the width or the height", () => {
