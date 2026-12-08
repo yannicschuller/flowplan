@@ -18,6 +18,8 @@ for n in "${names[@]}"; do
     editor*) speed=1.6; poster=$(python3 -c "print(max(0, round($dur/1.6-1.2,2)))") ;;
     db-views*) poster=3.6 ;;
     home) poster=0.5 ;;
+    # The call with its tiles, before the minutes page (team-clips.mjs).
+    meeting*) poster=$(python3 -c "print(round($dur*0.6,2))") ;;
     *) poster=$(python3 -c "print(max(0, round($dur-1.5,2)))") ;;
   esac
   vf="setpts=PTS/$speed,fps=25,scale=1280:800:flags=lanczos"
