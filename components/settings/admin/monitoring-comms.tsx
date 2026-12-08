@@ -104,7 +104,7 @@ function CommsHealth({ s }: { s: CommsStats }) {
       detail: !lk.configured
         ? t("nicht eingerichtet – Anrufe laufen Peer-to-Peer", "not set up – calls run peer to peer")
         : lk.reachable
-          ? [lk.version ? `v${lk.version}` : null, ms(lk.ms), t(`${num(lk.rooms ?? 0)} Räume`, `${num(lk.rooms ?? 0)} rooms`)].filter(Boolean).join(" · ")
+          ? [lk.version ? `v${lk.version}` : null, ms(lk.ms), (lk.rooms ?? 0) === 1 ? t("1 Raum", "1 room") : t(`${num(lk.rooms ?? 0)} Räume`, `${num(lk.rooms ?? 0)} rooms`)].filter(Boolean).join(" · ")
           : t("nicht erreichbar", "not reachable"),
       icon: VideoCamera,
     },
