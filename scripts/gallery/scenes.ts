@@ -1505,7 +1505,9 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Visible properties menu",
     path: dbPath,
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      // Phones show the table's records as cards (#992); the chip is the table's.
+      if (ctx.phone) await button(page, "Show as a table").click();
       await page.getByRole("button", { name: /^Properties/ }).first().click();
     },
   },
@@ -3100,7 +3102,153 @@ const mobileScenes: Scene[] = [
       await waitDialog(page, "Record");
     },
   },
+  // Databases on phones (#992): a table view as cards and what goes with it.
+  {
+    id: "phone-database-cards",
+    group: "Mobile-only",
+    title: "Database as cards",
+    devices: ["phone"],
+    covers: ["components/database-phone.tsx"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+    },
+  },
+  {
+    id: "phone-database-cards-grouped",
+    group: "Mobile-only",
+    title: "Database as cards, grouped",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx, { groupBy: "status" });
+      await page.locator(".phone-group-head button").filter({ hasText: "Done" }).click();
+    },
+  },
+  {
+    id: "phone-database-record-full",
+    group: "Mobile-only",
+    title: "Record from the cards (full screen)",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.locator(".phone-card-main").nth(1).click();
+      await waitDialog(page, "Record");
+      await page.locator(".phone-record-position").waitFor();
+    },
+  },
+  {
+    id: "phone-database-property-sheet",
+    group: "Mobile-only",
+    title: "Property editor sheet",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await page.locator(".phone-card-main").first().click();
+      await waitDialog(page, "Record");
+      await button(page, /^Due: .*, change$/).click();
+      await waitDialog(page, /Due/);
+    },
+  },
+  {
+    id: "phone-database-swipe",
+    group: "Mobile-only",
+    title: "Card swiped open (More)",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      const box = (await page.locator(".phone-card").nth(1).boundingBox())!;
+      await touchSwipe(page, { x: box.x + box.width - 30, y: box.y + box.height / 2 }, { x: box.x + 40, y: box.y + box.height / 2 + 3 });
+      await page.locator(".phone-card-wrap.revealed").waitFor();
+    },
+  },
+  {
+    id: "phone-database-quick-add",
+    group: "Mobile-only",
+    title: "Quick add sheet",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      await button(page, "Quick add").click();
+      await waitDialog(page, "New record");
+      await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
+    },
+  },
+  {
+    id: "phone-database-select",
+    group: "Mobile-only",
+    title: "Multi-select bar",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx);
+      const box = (await page.locator(".phone-card").first().boundingBox())!;
+      await touchHold(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
+      await page.locator(".phone-card-main").nth(2).click();
+      await page.getByRole("toolbar", { name: "Selected records" }).waitFor();
+    },
+  },
+  {
+    id: "phone-database-filter-sheet",
+    group: "Mobile-only",
+    title: "Filter sheet",
+    devices: ["phone"],
+    steps: async (page, ctx) => {
+      await phoneDatabase(page, ctx, { filters: [{ field: "status", op: "neq", value: "Done" }] });
+      await page.getByRole("toolbar", { name: "View tools" }).getByRole("button", { name: "Filter" }).click();
+      await waitDialog(page, "Filters");
+    },
+  },
 ];
+
+// A task database of its own for the phone scenes (#992), opened as cards.
+async function phoneDatabase(page: Page, ctx: SceneContext, view: Record<string, unknown> = {}) {
+  const db = await ctx.fixture({ kind: "database", title: "Launch plan" });
+  const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+  await ctx.command({
+    action: "database.update",
+    pageId: db,
+    version: database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "status", name: "Status", type: "select", options: ["To do", "In progress", "Done"], optionColors: { "To do": "gray", "In progress": "blue", Done: "green" } },
+      { id: "due", name: "Due", type: "date" },
+      { id: "tags", name: "Tags", type: "multiselect", options: ["Design", "Web", "Press"] },
+      { id: "notes", name: "Notes", type: "text" },
+    ],
+    views: [
+      { id: "table", name: "All tasks", type: "table", filters: [], sorts: [], default: true, ...view },
+      { id: "board", name: "Board", type: "board", filters: [], sorts: [], groupBy: "status" },
+      { id: "calendar", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "due" },
+    ],
+  });
+  for (const [title, status, due, tags] of [
+    ["Write the press release", "In progress", "2026-12-09", ["Press"]],
+    ["Final check of the landing page", "To do", "2026-12-11", ["Web", "Design"]],
+    ["Send invitations", "To do", "2026-12-14", []],
+    ["Order the banners", "Done", "2026-12-02", ["Design"]],
+    ["Book the photographer", "To do", "", []],
+    ["Update the FAQ", "In progress", "2026-12-12", ["Web"]],
+  ] as const)
+    await ctx.command({ action: "row.create", pageId: db, cells: { title, status, ...(due ? { due } : {}), tags, notes: "" } });
+  await ctx.open(`#page=${db}`);
+  await page.locator(".phone-card").first().waitFor();
+}
+// A one-finger swipe and a long press, as the touch screen sends them.
+async function touchSwipe(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x + ((to.x - from.x) * i) / 12, y: from.y + ((to.y - from.y) * i) / 12 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(350);
+}
+async function touchHold(page: Page, at: { x: number; y: number }) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+  await page.waitForTimeout(800);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await page.waitForTimeout(200);
+}
 
 export const SCENES: Scene[] = [
   ...pages,

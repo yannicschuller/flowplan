@@ -97,6 +97,13 @@
   ],
   "improvements": [
     {
+      "de": "Datenbanken auf dem Handy: Tabellen zeigen Karten mit bis zu vier Eigenschaften. Einträge öffnen bildschirmfüllend und lassen sich zum nächsten wischen; Wischen auf Karten erledigt oder zeigt mehr, + legt schnell an, langes Drücken wählt mehrere aus, Gruppen klappen ein.",
+      "en": "Databases on phones: tables show cards with up to four properties. Records open full screen and swipe to the next; swiping a card completes it or shows more, + adds quickly, a long press selects several, groups fold.",
+      "issues": [
+        992
+      ]
+    },
+    {
       "de": "Formenbibliothek bleibt offen: Wechselst du zu einer anderen Seite und zurück zum Whiteboard, ist die Bibliothek wieder da – mit der gewählten Kategorie und an derselben Stelle. Auf dem Handy bleibt sie zu.",
       "en": "The shape library stays open: switch to another page and back to the whiteboard and the library is there again – with the chosen category and at the same spot. On phones it stays closed.",
       "issues": [

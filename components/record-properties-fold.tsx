@@ -37,6 +37,7 @@ export function RecordPropertiesFold({
   choice,
   device,
   fresh = false,
+  defaultOpen = false,
   summary,
   children,
 }: {
@@ -50,6 +51,9 @@ export function RecordPropertiesFold({
   // A record just created opens with its properties shown: they are what
   // one fills in first.
   fresh?: boolean;
+  // Shown unless the person chose otherwise: the full-screen record of the
+  // cards on phones (#992), whose properties are its large rows.
+  defaultOpen?: boolean;
   // The chips of the folded line ("+N" for the properties they leave out).
   summary: ReactNode[];
   children: ReactNode;
@@ -61,7 +65,7 @@ export function RecordPropertiesFold({
   // never animates); `choice`: the stored choice it was decided from – a
   // fresh one (the kept copy of the data may be older) decides again unless
   // the person toggled meanwhile.
-  const decide = () => !fresh && isRecordFolded(stored, count, device);
+  const decide = () => !fresh && (defaultOpen && typeof stored !== "boolean" ? false : isRecordFolded(stored, count, device));
   const [fold, setFold] = useState(() => ({ rowId, device, collapsed: decide(), moved: false, choice: stored }));
   if (fold.rowId !== rowId || fold.device !== device) setFold({ rowId, device, collapsed: decide(), moved: false, choice: stored });
   else if (!fold.moved && fold.choice !== stored) setFold({ ...fold, collapsed: decide(), choice: stored });

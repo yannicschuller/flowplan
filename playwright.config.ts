@@ -60,7 +60,21 @@ export default defineConfig({
     // arbeiten?" (#295, components/offline-offer.tsx) over the page. The
     // specs start with it answered; onboarding-migration.spec.ts goes
     // through the question itself.
-    storageState: { cookies: [], origins: [{ origin: new URL(baseURL).origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+    // Table views on phones show cards (#992); the specs written for the
+    // table on phones see the real table, as "Tabelle" shows it for every
+    // view on this device. tests/browser/database-phone.spec.ts removes it.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: new URL(baseURL).origin,
+          localStorage: [
+            { name: "flowplan-offline-offer", value: "never" },
+            { name: "flowplan-phone-table", value: '["*"]' },
+          ],
+        },
+      ],
+    },
     headless: true,
     // The tests read German texts; English is tested explicitly. API
     // requests (request fixture, page.request) do not take the locale, so
