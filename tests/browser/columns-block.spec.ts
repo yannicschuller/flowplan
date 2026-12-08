@@ -70,7 +70,12 @@ test("columns from the slash menu with a PDF in each: resized, kept after a relo
   await expect(columns.locator(".editor-column").nth(0)).toContainText("Angebot");
   await expect(columns.locator(".editor-column").nth(1)).toContainText("Rechnung");
   const cards = ".editor-columns .pdf-block";
-  for (const i of [0, 1]) await expect.poll(() => page.locator(cards).nth(i).locator("canvas").evaluate(drawn), { timeout: 15_000 }).toBe(true);
+  // A full-width PDF draws its page only near the screen (#1000): on a phone
+  // the stacked second column starts below it.
+  for (const i of [0, 1]) {
+    await page.locator(cards).nth(i).scrollIntoViewIfNeeded();
+    await expect.poll(() => page.locator(cards).nth(i).locator("canvas").evaluate(drawn), { timeout: 15_000 }).toBe(true);
+  }
   // Every column keeps a line to write in below its PDF.
   for (const i of [0, 1]) await expect(columns.locator(".editor-column").nth(i).locator(":scope > p").last()).toBeVisible();
   const handle = columns.locator(".editor-columns-resize");

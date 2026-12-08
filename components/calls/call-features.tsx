@@ -513,7 +513,10 @@ function ShareForm({ session, run }: { session: CallSession; run: (path: string,
         .then((r) => {
           if (!live) return;
           setPages(r.pages);
-          setPage((p) => (p && r.pages.some((x) => x.id === p) ? p : (r.pages[0]?.id ?? "")));
+          // A search picks its first hit: the open page is always in the
+          // list, so keeping the choice would never follow the search.
+          if (q.trim()) setPage(r.pages.find((x) => !x.current)?.id ?? r.pages[0]?.id ?? "");
+          else setPage((p) => (p && r.pages.some((x) => x.id === p) ? p : (r.pages[0]?.id ?? "")));
         })
         .catch(() => live && setPages([]));
     }, 250);

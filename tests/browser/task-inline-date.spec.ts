@@ -92,7 +92,7 @@ test("a date at the end of a task's line becomes its due date; Escape keeps the 
 
   // A repeat, picked with a click.
   await page.keyboard.type("Müll rausbringen jeden Montag");
-  await expect(chip).toContainText("Montag");
+  await expect(chip).toContainText("Jeden Mo");
   await chip.click();
   const third = editor.locator("li[data-checked]").last();
   await expect(third).toHaveAttribute("data-repeat", "weekly/1/d=1");
@@ -130,6 +130,8 @@ test("@ in a task: people first, the person picked gets the task as an avatar", 
   await page.keyboard.type(" morgen");
   await page.keyboard.press("Enter");
   await expect(task).toHaveAttribute("data-due", localDay(1));
+  // The date went with its word: a space before the @, as one types it.
+  await page.keyboard.press(" ");
   await page.keyboard.press("@");
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("h3").first()).toHaveText("Aufgabe zuweisen");
