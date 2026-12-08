@@ -315,6 +315,13 @@
         997,
         998
       ]
+    },
+    {
+      "de": "Whiteboards: Über dem Drehgriff einer Form steht jetzt ein gebogener Doppelpfeil statt der greifenden Hand, damit klar ist, dass er die Form dreht.",
+      "en": "Whiteboards: the rotate handle of a shape now shows a curved double arrow instead of a grabbing hand, so it's clear that it turns the shape.",
+      "issues": [
+        999
+      ]
     }
   ]
 }

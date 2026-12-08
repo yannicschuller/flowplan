@@ -15903,8 +15903,10 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .wb-handle-to {
   cursor: crosshair;
 }
+/* A curved double arrow (#999): the handle turns the shape; a grab hand
+   read as "move it". Falls back to the grab hand. */
 .wb-rotate {
-  cursor: grab;
+  cursor: url("/cursors/rotate.svg") 12 12, grab;
 }
 .wb-toolbar {
   position: absolute;

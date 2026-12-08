@@ -480,3 +480,16 @@ test("embeds load only on click; template gallery and own templates; export dial
   expect(image.readUInt32BE(16)).toBeGreaterThan(900);
   expect(errors).toEqual([]);
 });
+
+test("the rotate handle shows a rotation cursor, not a grab hand (#999)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "Hover cursor");
+  const { board } = await setup(page, `Drehen ${Date.now()}`, [note("r", 0, 0, "Drehen")]);
+  await page.goto(`/#page=${board.id}`);
+  const wb = page.getByLabel("Whiteboard", { exact: true });
+  await wb.locator(".wb-sticky", { hasText: "Drehen" }).click();
+  const handle = wb.locator(".wb-rotate");
+  await expect(handle).toBeVisible();
+  expect(await handle.evaluate((el) => getComputedStyle(el).cursor)).toContain("rotate.svg");
+  const svg = await page.request.get("/cursors/rotate.svg");
+  expect(svg.ok()).toBe(true);
+});
