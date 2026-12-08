@@ -8,6 +8,10 @@
       "issues": [
         1007
       ]
+    },
+    {
+      "de": "Überwachung: in fünf Tabs mit eigener Adresse – Übersicht, Nutzung, Fehler & Sicherheit, Chat & Anrufe, Betrieb. Jeder Tab lädt nur seine eigenen Daten und seinen Code, die Übersicht öffnet dadurch deutlich schneller; Karten in zwei Spalten, Zeitraum einmal oben.",
+      "en": "Monitoring: in five tabs with their own addresses – Overview, Usage, Errors & security, Chat & calls, Operations. Each tab loads only its own data and code, so the overview opens much faster; cards in two columns, the time range once at the top."
     }
   ],
   "fixes": [
