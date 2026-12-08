@@ -53,7 +53,8 @@ import { withReadMemo } from "../read-memo";
 import { callsChanged, ringPeople, ringStopped, type CallRing } from "../workspace-live";
 import type { Identity } from "../types";
 import { CALL_MAX_DEVICES, callHasRoom, callLoad, callMode, deviceSends, SCREENS_FULL, screensFull, videoAllowed, type CallMode } from "./limits";
-import { callFeatures, callMaxPeople, mediaServerConfig, type CallFeatures } from "./media-config";
+import { mediaServerConfig, mediaServerConfigured, type CallFeatures } from "./media-config";
+import { callFeaturesOf, mayUseMediaServer, routeFeatures, routeMaxPeople, routeOfRow, startRoute, usesMediaServer } from "./route";
 import { bestEffort, deviceIdentity, identityMetadata, livekitToken, roomName } from "./livekit";
 import { ADMITTED, LISTENS, isModerator, joinNeedsConsent, orderQuestions, speakerLevel, type RecordingStatus } from "./media-rules";
 import { contextAccess, contextRight, CALL_CONTEXT_KINDS, type CallContext, type CallRight } from "./rights";
@@ -157,6 +158,9 @@ export type CallRow = {
   // Schema 190 (lib/calls/roles.ts, lib/calls/captions.ts).
   co_moderators?: string | null;
   captions?: string | null;
+  // Schema 191 (lib/calls/route.ts): "livekit", "mesh" or "plan", decided
+  // when the call starts (NULL: started before – the instance's setup).
+  media_route?: string | null;
 };
 type MemberRow = { user_id: string; client_id: string; joined_at: number; seen_at: number; speaker: number; hand_at: number | null; media: string | null; name: string; room: number; moderator: number };
 // speaker: 0 listens, 1 speaks by right, 2 let speak in this call
@@ -284,7 +288,7 @@ export async function view(row: CallRow): Promise<CallView> {
   for (const g of await extraParticipants(row.id))
     people.push({ id: g.id, name: g.name.slice(0, 200), speaker: true, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true });
   const starter = row.started_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.started_by) : undefined;
-  const features = callFeatures();
+  const features = await callFeaturesOf(row);
   return {
     id: row.id,
     context: contextKey(contextOf(row)),
@@ -486,7 +490,6 @@ export class CallJoinChoice extends HttpError {
 export async function joinCall(user: Identity, context: CallContext, clientId: string, now = Date.now(), options: JoinOptions = {}): Promise<Joined> {
   if (user.apiScope) throw new HttpError(403, "Nur im Browser verfügbar.");
   const access = await contextAccess(user, context);
-  const features = callFeatures();
   // Promotions of the sweep below: announced once the join went through.
   let promoted: Promotion[] = [];
   const result = await transaction(async () => {
@@ -500,15 +503,19 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     if (!row) {
       if (access.right !== "speak") throw new HttpError(403, "Einen Anruf starten kann, wer hier kommentieren darf.");
       if (access.start === false) throw new HttpError(403, "In dieser Unterhaltung darfst du keinen Anruf starten.");
+      // Over the media server only when who starts the call may use it
+      // (lib/calls/route.ts) – for everyone in it, as long as it runs.
+      const route = startRoute(mediaServerConfigured(), await mayUseMediaServer(user));
       await run(
-        "INSERT INTO calls(id,workspace_id,context_kind,context_id,started_by,started_at,webinar) VALUES(?,?,?,?,?,?,?) ON CONFLICT(context_kind,context_id) DO NOTHING",
+        "INSERT INTO calls(id,workspace_id,context_kind,context_id,started_by,started_at,webinar,media_route) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(context_kind,context_id) DO NOTHING",
         newId(),
         access.workspaceId,
         context.kind,
         context.id,
         user.id,
         now,
-        options.webinar && features.webinar ? 1 : 0,
+        options.webinar && routeFeatures(route).webinar ? 1 : 0,
+        route,
       );
       row = (await one<CallRow>("SELECT * FROM calls WHERE context_kind=? AND context_id=?", context.kind, context.id))!;
     }
@@ -535,7 +542,7 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
         how = choice;
       }
     }
-    if ((!existing || how === "add") && !callHasRoom(await deviceCount(row.id), callMaxPeople())) throw new HttpError(409, "Der Anruf ist voll.");
+    if ((!existing || how === "add") && !callHasRoom(await deviceCount(row.id), routeMaxPeople(row))) throw new HttpError(409, "Der Anruf ist voll.");
     // A recording asked for or running: only who agrees joins (#954).
     const recording = await one<{ id: string; status: RecordingStatus }>(
       "SELECT id,status FROM call_recordings WHERE call_id=? AND status IN ('consent','recording') ORDER BY requested_at DESC LIMIT 1",
@@ -608,17 +615,18 @@ export async function joinCall(user: Identity, context: CallContext, clientId: s
     call: await view(result.row),
     me: { speaker: result.speaker, moderator: result.moderator, id: user.id, name: user.name, device: result.device ?? user.id, added: !!result.device },
     ice: iceConfig(),
-    media: await mediaAccess(user, result.row.id, result.room, result.speaker, result.device),
+    media: await mediaAccess(user, result.row, result.room, result.speaker, result.device),
   };
 }
 
 // A token for the person's room (LiveKit), or the mesh. `device`: an added
 // device's peer id (null: the main one) – the identity is per device, the
-// grants are the person's.
-async function mediaAccess(user: Identity, callId: string, room: number, speaker: boolean, device: string | null = null): Promise<MediaAccess> {
+// grants are the person's. Peer to peer when the call runs so (lib/calls/
+// route.ts).
+async function mediaAccess(user: Identity, row: CallRow, room: number, speaker: boolean, device: string | null = null): Promise<MediaAccess> {
   const config = mediaServerConfig();
-  if (!config) return { kind: "mesh" };
-  const name = roomName(callId, room);
+  if (!config || !usesMediaServer(routeOfRow(row))) return { kind: "mesh" };
+  const name = roomName(row.id, room);
   return {
     kind: "livekit",
     url: config.url,
@@ -629,7 +637,8 @@ async function mediaAccess(user: Identity, callId: string, room: number, speaker
 // A guest of a meeting's guest link (#953): speaks in the main room.
 export async function guestMediaAccess(callId: string, guestId: string, name: string): Promise<MediaAccess> {
   const config = mediaServerConfig();
-  if (!config) return { kind: "mesh" };
+  const row = await callRow(callId);
+  if (!config || !row || !usesMediaServer(routeOfRow(row))) return { kind: "mesh" };
   const room = roomName(callId);
   return { kind: "livekit", url: config.url, room, token: await livekitToken({ room, speaker: true, identity: guestId, name }, config) };
 }
@@ -637,8 +646,8 @@ export async function guestMediaAccess(callId: string, guestId: string, name: st
 // closed, or when the connection to LiveKit has to be made again. The
 // rights are checked as on every request.
 export async function mediaToken(user: Identity, callId: string, clientId: string): Promise<MediaAccess> {
-  const { member, device } = await participant(user, callId, clientId);
-  return await mediaAccess(user, callId, Number(member.room) || 0, member.speaker > 0, device?.peer_id ?? null);
+  const { row, member, device } = await participant(user, callId, clientId);
+  return await mediaAccess(user, row, Number(member.room) || 0, member.speaker > 0, device?.peer_id ?? null);
 }
 
 // The participant `clientId` of `callId` – their main device or one they
@@ -820,7 +829,7 @@ export async function setMedia(user: Identity, callId: string, clientId: string,
   // Added devices weigh only while they send (lib/calls/limits.ts callLoad) – this one as it will.
   const others = (await devicesOf(callId)).filter((d) => d.client_id !== clientId);
   const load = Number(count?.n) + guests.length + others.filter((d) => deviceSends(mediaOf(d.media))).length + (device && deviceSends(media) ? 1 : 0);
-  if ((media.cam || media.screen) && !videoAllowed(callMode(load, callFeatures().mediaServer))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
+  if ((media.cam || media.screen) && !videoAllowed(callMode(load, usesMediaServer(routeOfRow(row))))) throw new HttpError(409, "Ab 7 Personen ist der Anruf nur Audio.");
   if (media.screen) {
     // A few shared screens at a time (per room, CALL_MAX_SCREENS) – whichever
     // devices share them; this device's own share is not counted.

@@ -7,7 +7,7 @@
 // the other's. Here: per plan `group`, `kind`, `storageMb`, `uploadMb`,
 // `workspaces`, `aiActions`, `aiModels`, `aiDefault`, `aiAfter`, `aiModel`,
 // `transcribeMinutes`, `transcribeMaxMinutes`, `transcribeLive`,
-// `publicMinAgeDays`, `publicDaily`, and the top-level `flowplan` object; Paddle's keys (prices, names, descriptions,
+// `callsMediaServer`, `publicMinAgeDays`, `publicDaily`, and the top-level `flowplan` object; Paddle's keys (prices, names, descriptions,
 // order, highlight, …) and keys starting with "_" are ignored. Any other
 // unknown key is an error, so a typo cannot pass silently.
 //
@@ -20,6 +20,7 @@
 //                 "aiModel"?: "<model id>",
 //                 "transcribeMinutes"?: 600, "transcribeMaxMinutes"?: 120,
 //                 "transcribeLive"?: true|false|"true"|"false",
+//                 "callsMediaServer"?: true|false|"true"|"false",
 //                 "publicMinAgeDays"?: 7, "publicDaily"?: 20 }],
 //     "flowplan": { "defaults": { "storageMb", "uploadMb", "workspaces"? },
 //                   "aiQuota": { "period"?, "unit"?, "tokensPerAction"?, "costPerAction"?,
@@ -41,6 +42,10 @@
 //   note), transcribeLive → liveTranscription (a boolean or "true"/
 //   "false"; flowplan-billing's Creem metadata holds strings). flowplan-
 //   billing's catalogue writes the same keys;
+// - the media server for calls, also in the group's limits:
+//   callsMediaServer → mediaServer (a boolean or "true"/"false", read like
+//   transcribeLive): calls a member starts run over the instance's LiveKit
+//   (lib/calls/route.ts). flowplan-billing's catalogue writes it too;
 // - public sharing (#819), also in the group's limits, under the field
 //   names of group_limits: publicMinAgeDays (days before an account may make
 //   anything public, 0 = no wait) and publicDaily (new public links and
@@ -131,6 +136,7 @@ const EXTRA_LIMITS = [
   { key: "transcribeMinutes", field: "transcriptionMinutes", max: 1_000_000 },
   { key: "transcribeMaxMinutes", field: "recordingMaxMinutes", max: 1_000_000 },
   { key: "transcribeLive", field: "liveTranscription", max: 0 },
+  { key: "callsMediaServer", field: "mediaServer", max: 0 },
   { key: "publicMinAgeDays", field: "publicMinAgeDays", max: 3650 },
   { key: "publicDaily", field: "publicDaily", max: 10_000 },
 ] as const;
@@ -285,7 +291,7 @@ async function parseGroup(raw: unknown, path: string, plan: boolean, errors: Fil
   // Transcription and public sharing: only what the entry gives (add-ons too).
   for (const { key, field, max } of EXTRA_LIMITS) {
     if (!has(raw, key)) continue;
-    if (field === "liveTranscription") {
+    if (field === "liveTranscription" || field === "mediaServer") {
       const v = raw[key];
       if (v === null) out.extra[field] = null;
       else if (v === true || v === "true") out.extra[field] = true;

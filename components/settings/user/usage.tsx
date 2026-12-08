@@ -20,6 +20,7 @@ import { useUserSettings } from "../user-context";
 import type { UserLimitField } from "@/lib/user-limits";
 import { minutesShare, usedMinutesText, type TranscriptionQuotaInfo } from "@/lib/transcription-quota-text";
 import { UsageOverview } from "../previews";
+import { CALL_AUDIO_ONLY_FROM, CALL_MAX_PEOPLE } from "@/lib/calls/limits";
 
 export default function UsageSection() {
   const t = useT();
@@ -32,6 +33,7 @@ export default function UsageSection() {
       <UsageOverview quota={quota} />
       {boot.myLimits && <StorageCard limits={boot.myLimits} />}
       {boot.myLimits?.transcription && <TranscriptionCard limits={boot.myLimits} quota={boot.myLimits.transcription} />}
+      {boot.myLimits?.mediaServerConfigured && <CallsCard limits={boot.myLimits} />}
       <AiCard ai={boot.ai} quota={quota} />
       {boot.myLimits?.moreUrl && (
         <div className="usage-more" id="more">
@@ -149,6 +151,32 @@ function TranscriptionCard({ limits, quota }: { limits: MyLimits; quota: Transcr
       </SettingRow>
       <SettingRow anchor="live-transcription" label={t("Live-Transkription", "Live transcription")} description={sourceText(limits, "liveTranscription", t) ?? undefined}>
         <strong className="setting-value">{quota.live ? t("an", "on") : t("aus", "off")}</strong>
+      </SettingRow>
+    </SettingGroup>
+  );
+}
+
+// Calls you start: over the instance's media server, or peer to peer
+// (lib/calls/route.ts) – only where the instance has a media server.
+function CallsCard({ limits }: { limits: MyLimits }) {
+  const t = useT();
+  const on = limits.mediaServer !== false;
+  const source = limits.admin ? t("Als Administrator hast du keine Grenzen.", "As an administrator you have no limits.") : sourceText(limits, "mediaServer", t) || t("Standard dieser Instanz", "This instance's default");
+  return (
+    <SettingGroup
+      id="calls"
+      title={t("Anrufe", "Calls")}
+      description={
+        on
+          ? t("Anrufe, die du startest, laufen über den Medienserver: große Anrufe, Aufzeichnungen und Webinare.", "Calls you start run over the media server: large calls, recordings and webinars.")
+          : t(
+              `Anrufe, die du startest, laufen direkt zwischen den Teilnehmenden – mit bis zu ${CALL_MAX_PEOPLE} Personen, ab ${CALL_AUDIO_ONLY_FROM} nur Audio. Große Anrufe, Aufzeichnungen und Webinare gibt es im Abo mit Medienserver.`,
+              `Calls you start run directly between the participants – up to ${CALL_MAX_PEOPLE} people, audio only from ${CALL_AUDIO_ONLY_FROM}. Large calls, recordings and webinars come with a plan that includes the media server.`,
+            )
+      }
+    >
+      <SettingRow anchor="media-server" label={t("Medienserver für Anrufe", "Media server for calls")} description={source}>
+        <strong className="setting-value">{on ? t("an", "on") : t("aus", "off")}</strong>
       </SettingRow>
     </SettingGroup>
   );

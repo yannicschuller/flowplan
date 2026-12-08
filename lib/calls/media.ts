@@ -29,7 +29,7 @@ import type { Identity } from "../types";
 import { deliver } from "./hub";
 import { revokeCallTokens } from "./app-tokens";
 import { bestEffort, roomName } from "./livekit";
-import { callFeatures } from "./media-config";
+import { routeFeatures, routeOfRow } from "./route";
 import { BREAKOUT_MAX_ROOMS, BREAKOUT_MESSAGE_MAX, QUESTION_MAX, QUESTIONS_MAX, assignBreakouts, breakoutEndsAt, mayRemoveQuestion, type SpeakerLevel } from "./media-rules";
 import { announce, breakoutOf, contextOf, participant, personIdentities, registerCallTick, removedFrom, type Breakout, type CallRow } from "./store";
 import { prepareBreakoutBoard } from "./breakout-board";
@@ -37,6 +37,8 @@ import { prepareBreakoutBoard } from "./breakout-board";
 export const MEDIA_TEXTS = {
   moderators: "Das kann, wer diesen Anruf moderiert.",
   noMediaServer: "Dafür braucht die Instanz einen Medienserver (LiveKit).",
+  // A call peer to peer because who started it has no plan with the media server (lib/calls/route.ts).
+  needsPlan: "Das gibt es im Abo mit Medienserver – für Anrufe, die jemand damit startet.",
   self: "Dich selbst kannst du so nicht entfernen.",
   notInCall: "Diese Person ist nicht mehr im Anruf.",
   noBreakouts: "Gerade sind keine Breakout-Räume offen.",
@@ -96,7 +98,8 @@ export async function removeParticipant(user: Identity, callId: string, clientId
 // presents; people let speak stay on stage; everyone else listens.
 export async function setWebinar(user: Identity, callId: string, clientId: string, on: boolean) {
   const { row } = await moderator(user, callId, clientId);
-  if (on && !callFeatures().webinar) throw new HttpError(409, MEDIA_TEXTS.noMediaServer);
+  const route = routeOfRow(row);
+  if (on && !routeFeatures(route).webinar) throw new HttpError(409, route === "plan" ? MEDIA_TEXTS.needsPlan : MEDIA_TEXTS.noMediaServer);
   if (!!row.webinar === on) return { ok: true };
   await run("UPDATE calls SET webinar=? WHERE id=?", on ? 1 : 0, callId);
   // Everyone's speaking follows at once (not only at their next keepalive).

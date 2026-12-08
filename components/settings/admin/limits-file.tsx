@@ -55,6 +55,7 @@ export function changeText(t: T, c: LimitsChange): string {
       if (c.field === "transcriptionMinutes") return t(`Gruppe ${c.name}: Transkriptionsminuten im Monat ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: transcription minutes a month ${minutes(c.before)} → ${minutes(c.after)}`);
       if (c.field === "recordingMaxMinutes") return t(`Gruppe ${c.name}: längste Aufnahme ${minutes(c.before)} → ${minutes(c.after)}`, `Group ${c.name}: longest recording ${minutes(c.before)} → ${minutes(c.after)}`);
       if (c.field === "liveTranscription") return t(`Gruppe ${c.name}: Live-Transkription ${onOff(c.before)} → ${onOff(c.after)}`, `Group ${c.name}: live transcription ${onOff(c.before)} → ${onOff(c.after)}`);
+      if (c.field === "mediaServer") return t(`Gruppe ${c.name}: Medienserver für Anrufe ${onOff(c.before)} → ${onOff(c.after)}`, `Group ${c.name}: media server for calls ${onOff(c.before)} → ${onOff(c.after)}`);
       if (c.field === "publicMinAgeDays") return t(`Gruppe ${c.name}: Wartezeit vor dem Veröffentlichen ${days(c.before)} → ${days(c.after)}`, `Group ${c.name}: wait before sharing publicly ${days(c.before)} → ${days(c.after)}`);
       if (c.field === "publicDaily") return t(`Gruppe ${c.name}: öffentliche Links je Tag ${count(c.before)} → ${count(c.after)}`, `Group ${c.name}: public links a day ${count(c.before)} → ${count(c.after)}`);
       return t(`Gruppe ${c.name}: Art des Speichers ${mode(c.before)} → ${mode(c.after)}`, `Group ${c.name}: kind of storage ${mode(c.before)} → ${mode(c.after)}`);

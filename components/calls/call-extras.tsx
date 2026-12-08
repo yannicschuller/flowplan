@@ -4,7 +4,9 @@
 // messages to all breakout rooms, the tools of moderators (mute all, lower
 // hands, remove, breakout rooms, webinar), and a webinar's Q&A. Without a
 // media server, what needs one is shown greyed out with a hint for the
-// administrators. No inline styles (app/calls.css).
+// administrators – or, where the instance has one but this call runs peer
+// to peer because who started it has no plan with it (lib/calls/route.ts),
+// with the plan hint (MediaPlanHint). No inline styles (app/calls.css).
 import { useEffect, useState } from "react";
 import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SpeakerSlash, SquaresFour, Stop, Trash, UserMinus, X } from "@phosphor-icons/react";
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
@@ -14,6 +16,26 @@ import type { CallSession, SessionView } from "./call-session";
 import { closeCall } from "./call-store";
 
 type T = ReturnType<typeof useT>;
+
+// This call runs peer to peer although the instance has a media server:
+// what needs it comes with a plan (lib/calls/route.ts), linked to the
+// instance's plans page when it has one.
+export function MediaPlanHint({ url }: { url: string | null }) {
+  const t = useT();
+  return (
+    <>
+      {t("Im Abo mit Medienserver – wer den Anruf startet, braucht es.", "With a plan that includes the media server – the person who starts the call needs it.")}
+      {url && (
+        <>
+          {" "}
+          <a href={url} target="_blank" rel="noopener noreferrer">
+            {t("Abos ansehen", "See plans")}
+          </a>
+        </>
+      )}
+    </>
+  );
+}
 
 // Before joining a call that is being recorded (or asked to be): agree, or
 // stay out – members and a meeting's guests alike (#953).
@@ -177,7 +199,11 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
   const boards = call.boards ?? { context: false, create: false };
   const boardChoice: "context" | "new" | undefined = boards.context ? (onBoard ? "context" : undefined) : boards.create && newBoard ? "new" : undefined;
   const features = call.features;
-  const serverHint = admin
+  // Peer to peer by the starter's plan: the plan hint instead of the administrators' one.
+  const plan = features.plan;
+  const serverHint = plan ? (
+    <MediaPlanHint url={plan.url} />
+  ) : admin
     ? t("Dafür braucht die Instanz einen Medienserver (LiveKit) – siehe die Seite „Medienserver“ der Dokumentation.", "This needs a media server (LiveKit) for the instance – see the “Media server” page of the documentation.")
     : t("Dafür braucht die Instanz einen Medienserver – die Administration kann ihn einrichten.", "This needs a media server for the instance – the administrators can set one up.");
   const others = call.people.filter((p) => p.id !== view.self.id);
@@ -189,7 +215,7 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
           <Record size={14} aria-hidden /> {t("Aufzeichnen", "Record")}
         </legend>
         {!features.recording ? (
-          <p className="call-hint subtle">{admin ? t("Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress – siehe die Seite „Medienserver“ der Dokumentation.", "Recordings need a media server with LiveKit Egress – see the “Media server” page of the documentation.") : serverHint}</p>
+          <p className="call-hint subtle">{admin && !plan ? t("Aufzeichnungen brauchen einen Medienserver mit LiveKit Egress – siehe die Seite „Medienserver“ der Dokumentation.", "Recordings need a media server with LiveKit Egress – see the “Media server” page of the documentation.") : serverHint}</p>
         ) : !view.moderator ? (
           <p className="call-hint subtle">{onlyModerators}</p>
         ) : (
@@ -304,7 +330,10 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
       )}
       {!features.mediaServer && (
         <p className="call-hint subtle">
-          {t(`Ohne Medienserver haben Anrufe bis zu ${features.maxPeople} Personen.`, `Without a media server, calls take up to ${features.maxPeople} people.`)} {serverHint}
+          {plan
+            ? t(`Dieser Anruf läuft ohne Medienserver: bis zu ${features.maxPeople} Personen, ohne Aufzeichnung und Webinar.`, `This call runs without the media server: up to ${features.maxPeople} people, no recording or webinar.`)
+            : t(`Ohne Medienserver haben Anrufe bis zu ${features.maxPeople} Personen.`, `Without a media server, calls take up to ${features.maxPeople} people.`)}{" "}
+          {serverHint}
         </p>
       )}
     </section>
