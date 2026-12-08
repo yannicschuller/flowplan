@@ -19,6 +19,10 @@
       "issues": [
         1005
       ]
+    },
+    {
+      "de": "Anrufe: Gäste sehen eine im Anruf freigegebene Seite wieder neben dem Anruf statt einer leeren weißen Fläche – auch auf Instanzen mit einer eigenen Adresse für öffentliche Seiten.",
+      "en": "Calls: guests see a page shared in the call beside the call again instead of an empty white panel – on instances with their own address for public pages too."
     }
   ]
 }

@@ -56,6 +56,11 @@ test("routes: only public pages on the public host, public pages move from the a
   assert.equal(pages.appHostRedirect(`/share/${T}`, "", "GET", { APP_URL: "https://app.example.org" }), null, "nothing moves without the setting");
   assert.equal(pages.publicHostCookies("flowplan_session=abc; flowplan_share=u1; flowplan-lang=en; other=1"), "flowplan_share=u1; flowplan-lang=en");
   assert.equal(pages.publicHostCookies("flowplan_session=abc"), "");
+  const h = (o: Record<string, string>) => new Headers(o);
+  assert.equal(pages.framedByApp(h({ "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" })), true);
+  assert.equal(pages.framedByApp(h({ "sec-fetch-dest": "iframe", "sec-fetch-site": "same-site" })), false);
+  assert.equal(pages.framedByApp(h({ "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" })), false);
+  assert.equal(pages.framedByApp(h({})), false);
 });
 
 test("the proxy: no session on the public host, redirects both ways", async () => {
@@ -89,6 +94,14 @@ test("the proxy: no session on the public host, redirects both ways", async () =
   assert.equal(moved.headers.get("location"), `https://share.example.org/share/${T}/${T}?view=v`);
   assert.equal((await on("app.example.org", "/report")).headers.get("location"), "https://share.example.org/report");
   assert.notEqual((await on("app.example.org", `/share/${T}?copy=1`)).status, 308);
+  // Framed by the app itself (the guest page of a call, 0.14.1): stays on the
+  // app's host, where the frame is allowed and the guest's unlock cookie is.
+  const framed = await on("app.example.org", `/share/${T}`, { "sec-fetch-dest": "iframe", "sec-fetch-site": "same-origin" });
+  assert.equal(framed.status, 200);
+  assert.match(framed.headers.get("Content-Security-Policy") || "", /frame-ancestors 'self'/);
+  // A frame on another site, or a link followed in the browser, still moves.
+  assert.equal((await on("app.example.org", `/share/${T}`, { "sec-fetch-dest": "iframe", "sec-fetch-site": "cross-site" })).status, 308);
+  assert.equal((await on("app.example.org", `/share/${T}`, { "sec-fetch-dest": "document", "sec-fetch-site": "same-origin" })).status, 308);
   // The marker cannot be brought along on the app's host.
   const forged = await on("app.example.org", "/", { [pages.PUBLIC_HOST_HEADER]: "1" });
   assert.equal(forged.headers.get(`x-middleware-request-${pages.PUBLIC_HOST_HEADER}`), null);
