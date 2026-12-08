@@ -28,6 +28,18 @@ async function setup(page: Page, title: string) {
   };
   return { origin, id, create, read, write };
 }
+// Screenshots in the light and the dark theme (BLOCK_DISPLAY_SCREENSHOTS).
+async function shots(page: Page, name: string) {
+  if (!SHOTS) return;
+  const project = test.info().project.name;
+  await page.screenshot({ path: `${SHOTS}/${name}-${project}-light.png` });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/${name}-${project}-dark.png` });
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+}
 const dismissWelcome = async (page: Page) => {
   const welcome = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
   await welcome.waitFor({ timeout: 3000 }).then(() => page.keyboard.press("Escape"), () => {});
@@ -68,7 +80,10 @@ test("a PDF at full width: its pages with paging, compact and back", async ({ pa
   await expect(inline.locator(".pdf-inline-count")).toHaveText("3 von 3");
   await expect(next).toBeDisabled();
   await expect.poll(() => inline.locator("canvas").evaluate((c: HTMLCanvasElement) => c.width), { timeout: 15_000 }).toBeGreaterThan(200);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/pdf-inline-${info.project.name}.png` });
+  // The heading above the block in view, the editor's focus away.
+  await page.mouse.move(0, 0);
+  await editor.locator("h2").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await shots(page, "pdf-inline");
   // The page opens the viewer at that page.
   await inline.getByRole("button", { name: "PDF „Praesentation.pdf“ öffnen" }).click();
   const viewer = page.getByRole("dialog", { name: "Praesentation.pdf" });
@@ -130,10 +145,13 @@ test("page links as cards: full width, one height, chosen with a right click", a
     await expect(page.getByRole("menuitemradio", { name: "Als Karte" })).toHaveAttribute("aria-checked", "true");
     await asChip.click();
     await expect(editor.locator('a[data-page-link][data-display="card"]')).toHaveCount(2);
+  }
+  await page.mouse.move(0, 0);
+  await shots(page, "page-link-cards");
+  if (desktop) {
     // A card still opens its page.
     await editor.locator("a[data-page-link]", { hasText: "3.0 Gameplay" }).click();
     await expect(page).toHaveURL(new RegExp(`page=${chapters[2]}`));
   }
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/page-link-cards-${info.project.name}.png` });
   expect(errors).toEqual([]);
 });

@@ -182,10 +182,17 @@
   height: 20px;
   margin: 0 8px;
 }
-/* A paragraph that holds a card: no empty line after it. */
+/* A paragraph that holds a card: a column of exactly its cards (and any
+   text), without the empty lines the editor's separators would make. */
 :is(.document-editor, .shared-rich-editor) p:has(> a[data-page-link][data-display="card"]) {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   margin-bottom: 8px;
 }
-:is(.document-editor, .shared-rich-editor) p:has(> a[data-page-link][data-display="card"]) > :is(br.ProseMirror-trailingBreak, img.ProseMirror-separator) {
+:is(.document-editor, .shared-rich-editor) p > a[data-page-link][data-display="card"] ~ a[data-page-link][data-display="card"] {
+  margin-top: 8px;
+}
+:is(.document-editor, .shared-rich-editor) p:has(> a[data-page-link][data-display="card"]) > br.ProseMirror-trailingBreak {
   display: none;
 }
