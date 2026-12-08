@@ -31,7 +31,7 @@ await new Promise<void>((resolve) => whisper.listen(0, "127.0.0.1", resolve));
 const whisperUrl = `http://127.0.0.1:${(whisper.address() as { port: number }).port}`;
 after(() => whisper.close());
 
-const { id, run, one, all } = await import("../lib/db");
+const { id, run, one, all, tableNames, tableColumns } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { setWorkspaceModules } = await import("../lib/workspace-modules");
@@ -438,10 +438,9 @@ test("captions: only through the local Whisper – shown to everyone, nothing st
   await captions.setCaptions(mara, call.id, mc, false);
   await fails(() => captions.memberCaption(mara, call.id, mc, { audio }), 409);
   // Nothing of it is kept anywhere: no table holds the text.
-  for (const t of await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table'")) {
-    const cols = await all<{ name: string }>(`PRAGMA table_info(${t.name})`);
-    const text = cols.filter((c) => /text|body|name|detail/.test(c.name)).map((c) => c.name);
-    for (const c of text) assert.equal(await one(`SELECT 1 x FROM ${t.name} WHERE ${c} LIKE '%wir fangen an%'`), undefined, `${t.name}.${c}`);
+  for (const table of await tableNames()) {
+    const text = (await tableColumns(table)).filter((c) => /text|body|name|detail/.test(c));
+    for (const c of text) assert.equal(await one(`SELECT 1 x FROM "${table}" WHERE CAST("${c}" AS TEXT) LIKE '%wir fangen an%'`), undefined, `${table}.${c}`);
   }
   // Not in an encrypted space.
   const vault = (await act(mara, { action: "space.create", workspaceId: wid, name: "Tresor2" })).id as string;
