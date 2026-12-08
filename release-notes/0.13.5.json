@@ -119,6 +119,10 @@
       "issues": [
         995
       ]
+    },
+    {
+      "de": "Ein Meeting aus einem anderen Arbeitsbereich (etwa aus einer Einladung) zeigt „Beitreten“ wieder, auch wenn im gerade offenen Arbeitsbereich Anrufe aus sind.",
+      "en": "A meeting of another workspace (say, opened from an invitation) shows “Join” again, even when calls are off in the workspace you have open."
     }
   ],
   "improvements": [

@@ -234,7 +234,6 @@ function MeetingDetailView({
   openPage: (pageId: string) => void;
 }) {
   const t = useT();
-  const hidden = useHiddenModules();
   const [m, setM] = useState<MeetingDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -282,8 +281,11 @@ function MeetingDetailView({
   if (error) return <p className="loading-content">{error}</p>;
   if (!m) return <p className="muted">{t("Lädt …", "Loading …")}</p>;
   const when = m.next ?? m.startsAt;
-  const callsShown = m.calls && moduleShownIn(hidden, "calls");
-  const guestsShown = m.guestLinks && moduleShownIn(hidden, "guestlinks");
+  // The server checks the switches of the meeting's own workspace (and the
+  // instance): the open workspace's switches don't apply to a meeting of
+  // another workspace, e.g. one opened from an invitation.
+  const callsShown = m.calls;
+  const guestsShown = m.guestLinks;
   const series = !!m.rule;
   const guest = (guestId: string, allow: boolean) => command({ action: "scheduling.guest", meetingId: m.id, guestId, allow });
   const admitAll = async () => {
