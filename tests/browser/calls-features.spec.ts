@@ -135,8 +135,12 @@ test("a poll with a live result, and asking someone to switch on – she accepts
   }
 });
 
-test("a page shared in the call: a guest without an account sees it beside the call", async ({ page, browser }, info) => {
-  test.skip(info.project.name !== "desktop", "Once is enough.");
+// A guest of the call sees the shared page in a frame on the guest page.
+// The frame stays on the app's address even where public pages have one of
+// their own (PUBLIC_PAGES_URL, #819): moved there, the frame was refused
+// and stayed blank (0.14.1).
+type GuestShare = { guestDevice: "desktop" | "phone"; kind: "document" | "database"; role: "viewer" | "editor"; shot: string };
+async function pageShareForGuest(page: Page, browser: Browser, o: GuestShare) {
   const errors: string[] = [];
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -147,8 +151,8 @@ test("a page shared in the call: a guest without an account sees it beside the c
   };
   restore = await switchOn(page.request, boot.workspace.id, ["calls", "scheduling", "guestlinks"]);
   const room = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Raum ${randomUUID().slice(0, 8)}` });
-  const title = `Agenda ${randomUUID().slice(0, 8)}`;
-  const agenda = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title });
+  const title = `${o.kind === "database" ? "Feature / Bugs" : "Agenda"} ${randomUUID().slice(0, 8)}`;
+  const agenda = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, ...(o.kind === "database" ? { kind: "database" } : {}) });
   page.on("pageerror", (e) => errors.push(e.message));
   await open(page, room.id);
   await page.getByRole("button", { name: "Anruf starten" }).click();
@@ -161,7 +165,8 @@ test("a page shared in the call: a guest without an account sees it beside the c
   expect(link.url).toContain("/meet/");
 
   // The guest: no account, a context of its own.
-  const guestContext = await browser.newContext({ viewport: page.viewportSize(), permissions: ["microphone", "camera"] });
+  const device = o.guestDevice === "phone" ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: page.viewportSize() };
+  const guestContext = await browser.newContext({ ...device, permissions: ["microphone", "camera"] });
   const guest = await guestContext.newPage();
   guest.on("pageerror", (e) => errors.push(e.message));
   try {
@@ -174,17 +179,17 @@ test("a page shared in the call: a guest without an account sees it beside the c
     await page.request.post("/api/calls/guest-admit", { data: { call: callId, guest: gerda.id, allow: true }, headers: { origin } });
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 30_000 });
 
-    // "Seite freigeben" with "Bearbeiten".
+    // "Seite freigeben" with the right of the case.
     await panel.getByRole("tab", { name: "Werkzeuge" }).click();
     const tools = panel.locator(".call-feature-tools");
     await tools.getByRole("textbox", { name: "Seite suchen" }).fill(title);
     await expect(tools.getByRole("combobox", { name: "Seite" })).toContainText(title, { timeout: 15_000 });
-    await tools.getByRole("combobox", { name: "Recht für alle im Anruf" }).selectOption("editor");
+    await tools.getByRole("combobox", { name: "Recht für alle im Anruf" }).selectOption(o.role);
     await tools.getByRole("button", { name: "Freigeben" }).click();
     await expect(panel.locator(".call-share-banner")).toContainText(title, { timeout: 15_000 });
     // Folge mir: the page opens beside the call for the sharer too.
     await expect(page).toHaveURL(new RegExp(`page=${agenda.id}`), { timeout: 15_000 });
-    await shot(page, "page-share-member-desktop-light");
+    if (o.guestDevice === "desktop") await shot(page, "page-share-member-desktop-light");
 
     // The guest sees it beside the call, through the call's own link.
     const frame = guest.locator("iframe.meet-share-frame");
@@ -192,7 +197,11 @@ test("a page shared in the call: a guest without an account sees it beside the c
     await expect(frame).toHaveAttribute("src", /^\/share\//);
     await expect(guest.locator(".call-share-banner")).toContainText(title);
     await expect(guest.frameLocator("iframe.meet-share-frame").getByText(title).first()).toBeVisible({ timeout: 30_000 });
-    await shot(guest, "page-share-guest-desktop-light");
+    // On the guest page's own address, not moved to the public pages' one.
+    const shared = guest.frames().find((f) => f.url().includes("/share/"));
+    expect(shared && new URL(shared.url()).origin).toBe(new URL(guest.url()).origin);
+    await guest.locator("iframe.meet-share-frame").scrollIntoViewIfNeeded();
+    await shot(guest, o.shot);
 
     // Stopped: the guest's frame goes.
     await panel.getByRole("button", { name: "Freigabe beenden" }).click();
@@ -202,4 +211,14 @@ test("a page shared in the call: a guest without an account sees it beside the c
   } finally {
     await guestContext.close();
   }
+}
+
+test("a page shared in the call: a guest without an account sees it beside the call", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "Once is enough.");
+  await pageShareForGuest(page, browser, { guestDevice: "desktop", kind: "document", role: "editor", shot: "page-share-guest-desktop-light" });
+});
+
+test("a database shared in the call to read: a guest on a phone sees it below the call", async ({ page, browser }, info) => {
+  test.skip(info.project.name !== "desktop", "The member on a desktop, the guest on a phone of its own.");
+  await pageShareForGuest(page, browser, { guestDevice: "phone", kind: "database", role: "viewer", shot: "page-share-guest-phone-light" });
 });

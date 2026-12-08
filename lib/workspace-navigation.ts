@@ -68,7 +68,7 @@ export function spacesAsShown<S extends NavigationSpace>(spaces: S[], nav: Pick<
 export const ownLibrary = (space: NavigationSpace) => !!(space.own_library ?? space.library);
 
 // Widgets of the start page that belong to a place: not offered in the
-// gallery and skipped where placed. A tasks widget only with "My tasks" as
+// gallery while the place is hidden; one already placed still shows (#1005). A tasks widget only with "My tasks" as
 // its source – one over a database view stays.
 export const HOME_WIDGET_PLACE: Partial<Record<HomeWidgetKind, WorkspacePlace>> = {
   tasks: "tasks",

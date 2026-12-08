@@ -73,6 +73,16 @@ export function publicHostRoute(path: string, method: string): PublicHostRoute {
   if ((method === "GET" || method === "HEAD") && !path.startsWith("/api/")) return { kind: "app" };
   return { kind: "notFound" };
 }
+// A page of the app framing a public page of its own origin (the guest
+// page of a call shows the page shared in the call through its link,
+// components/scheduling/guest-meeting.tsx): the browser's fetch metadata
+// says so. Moved to the public host, that frame would be cross-origin and
+// refused (frame-ancestors 'self', X-Frame-Options SAMEORIGIN) – a blank
+// frame – and the unlock cookie the guest got on the app host would not
+// reach it. A visitor following a link (a top-level navigation) still moves.
+type HeaderGetter = { get(name: string): string | null };
+export const framedByApp = (headers: HeaderGetter) =>
+  headers.get("sec-fetch-dest") === "iframe" && headers.get("sec-fetch-site") === "same-origin";
 // On the app host: the address on the public host a public page moved to,
 // or null. Forms are left to their page; "?copy=1" on a publication is the
 // copy into a workspace, which needs the app's session.

@@ -1,10 +1,34 @@
 {
   "improvements": [
     {
+      "de": "Favoriten zeigen gesperrte und geschützte Seiten mit ihrem Schloss, wie der Seitenbaum.",
+      "en": "Favourites show locked and protected pages with their lock, like the page tree.",
+      "fr": "Les favoris affichent les pages verrouillées et protégées avec leur cadenas, comme l’arborescence des pages.",
+      "zh": "收藏夹像页面树一样，为已锁定和受保护的页面显示锁图标。",
+      "issues": [
+        1007
+      ]
+    },
+    {
       "de": "Anrufe: Die Steuerung sitzt unten in einer Zeile – „Reagieren“ mit Hand heben, „Mehr“ für Hintergrund und Geräte, Auflegen rechts. Darunter die Tabs „Personen“, „Chat“ und „Werkzeuge“ mit Zählern für Ungelesenes, Wartende und Hände. Kacheln nutzen die Breite; nur wer spricht, hat einen Rahmen.",
       "en": "Calls: the controls sit in one row at the bottom – “React” with raise hand, “More” for background and devices, leave on the right. Below, the tabs “People”, “Chat” and “Tools” count unread messages, people waiting and raised hands. Tiles use the width; only whoever speaks gets a ring.",
       "fr": "Appels : les commandes tiennent sur une ligne en bas – « Réagir » et lever la main, « Plus » pour l’arrière-plan et les appareils, raccrocher à droite. En dessous, les onglets « Personnes », « Chat » et « Outils » comptent non-lus, attente et mains levées. Seule la personne qui parle est encadrée.",
       "zh": "通话：控制按钮在底部排成一行——带举手的“回应”、包含背景和设备的“更多”，挂断在右侧。下方的“成员”“聊天”“工具”标签页显示未读消息、等候人数和举手人数。画面块利用整个宽度；只有正在说话的人才有边框。"
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Startseite: Ein Widget „Meine Aufgaben“, „Journal“ oder „Lernen“ bleibt sichtbar, auch wenn der Arbeitsbereich diesen Ort in der Seitenleiste ausblendet – vorher war es nur beim Bearbeiten zu sehen.",
+      "en": "Home page: a “My tasks”, “Journal” or “Study” widget stays visible even when the workspace hides that place in the sidebar – before, it only showed while editing.",
+      "fr": "Page d’accueil : un widget « Mes tâches », « Journal » ou « Réviser » reste visible même si l’espace de travail masque cet emplacement dans la barre latérale – auparavant, il n’apparaissait qu’en mode édition.",
+      "zh": "主页：即使工作区在侧边栏中隐藏了该位置，“我的任务”、“日记”或“学习”小组件也会保持可见——此前只在编辑时显示。",
+      "issues": [
+        1005
+      ]
+    },
+    {
+      "de": "Anrufe: Gäste sehen eine im Anruf freigegebene Seite wieder neben dem Anruf statt einer leeren weißen Fläche – auch auf Instanzen mit einer eigenen Adresse für öffentliche Seiten.",
+      "en": "Calls: guests see a page shared in the call beside the call again instead of an empty white panel – on instances with their own address for public pages too."
     }
   ]
 }
