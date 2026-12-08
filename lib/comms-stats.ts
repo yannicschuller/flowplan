@@ -395,7 +395,7 @@ export async function commsHistory(range: CommsRange, now = Date.now()) {
   );
   const grouped = new Map<string, DayRow[]>(keys.map((k) => [k, []]));
   for (const r of rows) grouped.get(of(r.day))?.push(r);
-  const since = (await one<{ day: string | null }>("SELECT MIN(day) day FROM metrics_comms_day"))?.day ?? null;
+  const since = (await one<{ day: string | null }>("SELECT MIN(day) AS day FROM metrics_comms_day"))?.day ?? null;
   return { range, keepDays: COMMS_KEEP_DAYS, since, buckets: keys.map((k) => bucket(k, grouped.get(k)!)), total: bucket("total", rows) };
 }
 
