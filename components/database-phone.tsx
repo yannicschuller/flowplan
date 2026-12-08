@@ -799,7 +799,13 @@ export function PhoneQuickAdd({
         <Plus size={24} weight="bold" />
       </button>
       {open && (
-        <Modal sheet open title={t("Neuer Eintrag", "New record")} onClose={() => setOpen(false)} className="phone-quick-add">
+        <Modal sheet open title={t("Neuer Eintrag", "New record")} onClose={() => setOpen(false)} className="phone-quick-add"
+          // The title takes the focus, not the sheet: one types it first.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            input.current?.focus({ preventScroll: true });
+          }}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
