@@ -8,10 +8,11 @@
 //                     the person accepts – never forced), the polls with
 //                     their live results, and the page shared in the call
 //                     ("Folge mir": it opens beside the call).
-//   CallFeatureTools  behind "More": captions on or off, a poll (moderators),
-//                     "Seite freigeben" with Lesen / Kommentieren /
-//                     Bearbeiten, and per person "Bitte Mikrofon / Kamera
-//                     einschalten" and co-moderation (moderators).
+//   CallFeatureTools  in the "Werkzeuge" tab: captions on or off, a poll
+//                     (moderators), "Seite freigeben" with Lesen /
+//                     Kommentieren / Bearbeiten. Per person "Bitte Mikrofon /
+//                     Kamera einschalten" and co-moderation are in the
+//                     "Personen" tab (components/calls/call-people.tsx).
 //   useGuestCallShare the guest page's view of a shared page: the unlock of
 //                     the call-scoped link, renewed while in the call.
 //
@@ -19,7 +20,7 @@
 // microphone (only when something was said) to the own server; nothing is
 // kept here either. No inline styles (app/call-features.css).
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Check, ClosedCaptioning, Crown, Microphone, ShareFat, Stop, VideoCamera, X } from "@phosphor-icons/react";
+import { Check, ClosedCaptioning, Microphone, ShareFat, Stop, VideoCamera, X } from "@phosphor-icons/react";
 import { POLL_OPTION_MAX, POLL_OPTIONS_MAX, POLL_QUESTION_MAX, type PageShareRole } from "@/lib/calls/feature-rules";
 import { pageLocationHash } from "@/lib/page-location";
 import { useT } from "../i18n";
@@ -371,7 +372,7 @@ function SharedPage({ view, session }: { view: SessionView; session: CallSession
   );
 }
 
-// ---- Behind "More" ----
+// ---- The "Werkzeuge" tab ----
 
 type Candidate = { id: string; title: string; kind: string; icon: string | null; current: boolean };
 export function CallFeatureTools({ view, session }: { view: SessionView; session: CallSession }) {
@@ -384,7 +385,6 @@ export function CallFeatureTools({ view, session }: { view: SessionView; session
       .request(path, body)
       .then(() => setError(null))
       .catch((e) => setError((e as Error).message));
-  const others = call.people.filter((p) => p.id !== view.self.id);
   return (
     <section className="call-tools call-feature-tools" aria-label={t("Untertitel, Umfragen und Freigaben", "Captions, polls and sharing")}>
       <fieldset className="call-tool" disabled={!call.captionsAvailable && !call.captions}>
@@ -402,40 +402,6 @@ export function CallFeatureTools({ view, session }: { view: SessionView; session
       </fieldset>
       {view.moderator && !session.guest && <PollForm run={run} />}
       {!session.guest && view.speaker && <ShareForm session={session} run={run} />}
-      {view.moderator && !session.guest && others.length > 0 && (
-        <fieldset className="call-tool">
-          <legend>{t("Teilnehmende", "Participants")}</legend>
-          <ul className="call-people">
-            {others.map((p) => {
-              const co = call.coModerators.includes(p.id);
-              return (
-                <li key={p.id}>
-                  <span className="call-hands-name">
-                    {p.name}
-                    {p.moderator && <small className="subtle"> · {co ? t("Co-Moderation", "Co-moderator") : t("moderiert", "moderator")}</small>}
-                  </span>
-                  {p.speaker && !p.media.mic && (
-                    <button type="button" className="icon-button" title={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} aria-label={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} onClick={() => void run("ask", { user: p.id, what: "mic" })}>
-                      <Microphone size={16} />
-                    </button>
-                  )}
-                  {p.speaker && !p.media.cam && (
-                    <button type="button" className="icon-button" title={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} aria-label={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} onClick={() => void run("ask", { user: p.id, what: "cam" })}>
-                      <VideoCamera size={16} />
-                    </button>
-                  )}
-                  {!p.guest && p.speaker && (co || !p.moderator) && (
-                    <button type="button" className="icon-button" aria-pressed={co} title={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} aria-label={co ? t(`Co-Moderation von ${p.name} beenden`, `End ${p.name}'s co-moderation`) : t(`${p.name} zur Co-Moderation machen`, `Make ${p.name} a co-moderator`)} onClick={() => void run("co-moderator", { user: p.id, on: !co })}>
-                      <Crown size={16} weight={co ? "fill" : "regular"} />
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <p className="call-hint subtle">{t("Eine Bitte schaltet nichts ein – nur die Person selbst.", "A request switches nothing on – only the person themselves can.")}</p>
-        </fieldset>
-      )}
       {error && (
         <p className="call-hint warn" role="alert">
           {error}

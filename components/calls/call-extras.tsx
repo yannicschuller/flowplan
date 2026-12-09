@@ -8,7 +8,7 @@
 // to peer because who started it has no plan with it (lib/calls/route.ts),
 // with the plan hint (MediaPlanHint). No inline styles (app/calls.css).
 import { useEffect, useState } from "react";
-import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SpeakerSlash, SquaresFour, Stop, Trash, UserMinus, X } from "@phosphor-icons/react";
+import { ArrowUp, Check, Megaphone, Presentation, Question, Record, SquaresFour, Stop, Trash, X } from "@phosphor-icons/react";
 import { BREAKOUT_MAX_ROOMS, QUESTION_MAX } from "@/lib/calls/media-rules";
 import { mediaNoticeText } from "@/lib/calls/media-errors";
 import { useT } from "../i18n";
@@ -163,8 +163,9 @@ export function BreakoutBar({ view }: { view: SessionView }) {
   );
 }
 
-// Who is in which room: moderators move people.
-function RoomOf({ view, session, userId }: { view: SessionView; session: CallSession; userId: string }) {
+// Who is in which room: moderators move people (the "Personen" tab,
+// components/calls/call-people.tsx).
+export function RoomOf({ view, session, userId }: { view: SessionView; session: CallSession; userId: string }) {
   const t = useT();
   const b = view.call?.breakout;
   const person = view.call?.people.find((p) => p.id === userId);
@@ -181,8 +182,9 @@ function RoomOf({ view, session, userId }: { view: SessionView; session: CallSes
   );
 }
 
-// The tools behind "More", for moderators: recording (greyed out for the
-// others, with the reason), moderating, breakout rooms, webinar.
+// The call's tools in the "Werkzeuge" tab: recording (greyed out for the
+// others, with the reason), breakout rooms, webinar (moderators). Muting
+// everyone, lowering hands and removing someone are in the "Personen" tab.
 export function CallTools({ view, session, admin }: { view: SessionView; session: CallSession; admin: boolean }) {
   const t = useT();
   const call = view.call;
@@ -239,30 +241,6 @@ export function CallTools({ view, session, admin }: { view: SessionView; session
       </fieldset>
       {view.moderator && (
         <>
-          <fieldset className="call-tool">
-            <legend>{t("Moderieren", "Moderate")}</legend>
-            <div className="call-tool-row">
-              <button type="button" className="button compact" onClick={() => void session.muteAll()}>
-                <SpeakerSlash size={14} aria-hidden /> {t("Alle stummschalten", "Mute everyone")}
-              </button>
-              <button type="button" className="button compact" onClick={() => void session.lowerHands()}>
-                {t("Alle Hände senken", "Lower all hands")}
-              </button>
-            </div>
-            {others.length > 0 && (
-              <ul className="call-people">
-                {others.map((p) => (
-                  <li key={p.id}>
-                    <span className="call-hands-name">{p.name}</span>
-                    <RoomOf view={view} session={session} userId={p.id} />
-                    <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => void session.remove(p.id)}>
-                      <UserMinus size={16} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </fieldset>
           <fieldset className="call-tool">
             <legend>
               <SquaresFour size={14} aria-hidden /> {t("Breakout-Räume", "Breakout rooms")}

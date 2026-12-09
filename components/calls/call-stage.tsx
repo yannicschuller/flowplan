@@ -17,6 +17,7 @@ import {
   CellSignalFull,
   CellSignalLow,
   CellSignalMedium,
+  CircleNotch,
   CornersOut,
   Devices,
   Ear,
@@ -152,7 +153,7 @@ export function CallView({ view, session, self }: { view: SessionView; session: 
           me={me}
           remote={remote.get(person.id)}
           view={view}
-          speaking={size === "stage" ? layout.reason === "speaker" : view.speaking.includes(person.id)}
+          speaking={view.speaking.includes(person.id)}
           quality={me ? view.ownQuality : (view.quality[person.id] ?? "unknown")}
         />
       </TileFrame>
@@ -182,6 +183,7 @@ export function CallView({ view, session, self }: { view: SessionView; session: 
         <ul
           ref={layout.stage.length ? undefined : grid}
           className={layout.stage.length ? "call-view-strip" : `call-view-grid${current.length > 4 ? " many" : ""}`}
+          data-count={current.length}
           aria-label={layout.stage.length ? t("Weitere im Anruf", "Others in the call") : t("Alle im Anruf", "Everyone in the call")}
         >
           {current.map((k) => tile(k, layout.stage.length ? "small" : "grid"))}
@@ -279,7 +281,7 @@ function TileFrame({
   );
 }
 
-function QualityMark({ quality }: { quality: LinkQuality }) {
+export function QualityMark({ quality }: { quality: LinkQuality }) {
   const t = useT();
   if (quality === "unknown") return null;
   const label = quality === "good" ? t("Gute Verbindung", "Good connection") : quality === "fair" ? t("Wackelige Verbindung", "Unsteady connection") : t("Schwache Verbindung", "Weak connection");
@@ -291,9 +293,11 @@ function QualityMark({ quality }: { quality: LinkQuality }) {
   );
 }
 
-// A person once, however many devices they are on ("Yannic (2 Geräte)"):
-// their main device's camera, muted only when no device sends sound, a hand
-// raised on any of them, the quality of the connection to them.
+// A person once, however many devices they are on (a badge with the
+// number): their main device's camera, muted only when no device sends
+// sound, a hand raised on any of them, the quality of the connection to
+// them. The name keeps its line; the states are small icons with their
+// text as title, and the ring shows only while the person speaks.
 function PersonTile({ person, me, remote, view, speaking = false, quality }: { person: Participant; me: boolean; remote?: RemoteMedia; view: SessionView; speaking?: boolean; quality: LinkQuality }) {
   const t = useT();
   // This tab's own camera when it is the main device (or an added one that shows its camera).
@@ -303,22 +307,28 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
   const devices = 1 + (person.devices?.length ?? 0);
   const mic = person.media.mic || !!person.devices?.some((d) => d.media.mic);
   const hand = !!person.hand || !!person.devices?.some((d) => d.hand);
-  const name = me
-    ? devices > 1
-      ? t(`${person.name} (du, ${devices} Geräte)`, `${person.name} (you, ${devices} devices)`)
-      : t(`${person.name} (du)`, `${person.name} (you)`)
-    : devices > 1
-      ? t(`${person.name} (${devices} Geräte)`, `${person.name} (${devices} devices)`)
-      : person.name;
+  const name = me ? t(`${person.name} (du)`, `${person.name} (you)`) : person.name;
   return (
     <div className={`call-tile${camera ? " has-video" : ""}${me ? " me" : ""}${speaking ? " speaking" : ""}`} data-devices={devices}>
       {camera && videoAllowed(view.mode) ? <Video stream={camera} mirrored={own} /> : <Avatar name={person.name} userId={person.id} />}
-      <span className="call-tile-name">
+      <span className="call-tile-name" title={name}>
+        {person.speaker && !mic && (
+          <span className="call-badge muted" title={t("Stummgeschaltet", "Muted")}>
+            <MicrophoneSlash size={12} weight="bold" aria-label={t("Stummgeschaltet", "Muted")} />
+          </span>
+        )}
         <span className="call-tile-label">{name}</span>
-        <QualityMark quality={quality} />
+        {connecting ? (
+          <span className="call-badge subtle call-connecting" title={t("verbindet …", "connecting …")}>
+            <CircleNotch size={12} weight="bold" aria-label={t("verbindet …", "connecting …")} />
+          </span>
+        ) : (
+          <QualityMark quality={quality} />
+        )}
         {devices > 1 && (
-          <span className="call-badge" title={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)}>
+          <span className="call-badge call-devices" title={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)}>
             <Devices size={12} aria-label={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)} />
+            <small aria-hidden>{devices}</small>
           </span>
         )}
         {!person.speaker && (
@@ -326,17 +336,11 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
             <Ear size={12} aria-label={t("Hört zu", "Listening")} />
           </span>
         )}
-        {person.speaker && !mic && (
-          <span className="call-badge" title={t("Stummgeschaltet", "Muted")}>
-            <MicrophoneSlash size={12} aria-label={t("Stummgeschaltet", "Muted")} />
-          </span>
-        )}
         {hand && (
           <span className="call-badge hand" title={t("Hand gehoben", "Hand raised")}>
             <HandPalm size={12} weight="fill" aria-label={t("Hand gehoben", "Hand raised")} />
           </span>
         )}
-        {connecting && <span className="call-badge subtle">{t("verbindet …", "connecting …")}</span>}
       </span>
     </div>
   );

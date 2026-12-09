@@ -12,6 +12,12 @@
     {
       "de": "Überwachung: in fünf Tabs mit eigener Adresse – Übersicht, Nutzung, Fehler & Sicherheit, Chat & Anrufe, Betrieb. Jeder Tab lädt nur seine eigenen Daten und seinen Code, die Übersicht öffnet dadurch deutlich schneller; Karten in zwei Spalten, Zeitraum einmal oben.",
       "en": "Monitoring: in five tabs with their own addresses – Overview, Usage, Errors & security, Chat & calls, Operations. Each tab loads only its own data and code, so the overview opens much faster; cards in two columns, the time range once at the top."
+    },
+    {
+      "de": "Anrufe: Die Steuerung sitzt unten in einer Zeile – „Reagieren“ mit Hand heben, „Mehr“ für Hintergrund und Geräte, Auflegen rechts. Darunter die Tabs „Personen“, „Chat“ und „Werkzeuge“ mit Zählern für Ungelesenes, Wartende und Hände. Kacheln nutzen die Breite; nur wer spricht, hat einen Rahmen.",
+      "en": "Calls: the controls sit in one row at the bottom – “React” with raise hand, “More” for background and devices, leave on the right. Below, the tabs “People”, “Chat” and “Tools” count unread messages, people waiting and raised hands. Tiles use the width; only whoever speaks gets a ring.",
+      "fr": "Appels : les commandes tiennent sur une ligne en bas – « Réagir » et lever la main, « Plus » pour l’arrière-plan et les appareils, raccrocher à droite. En dessous, les onglets « Personnes », « Chat » et « Outils » comptent non-lus, attente et mains levées. Seule la personne qui parle est encadrée.",
+      "zh": "通话：控制按钮在底部排成一行——带举手的“回应”、包含背景和设备的“更多”，挂断在右侧。下方的“成员”“聊天”“工具”标签页显示未读消息、等候人数和举手人数。画面块利用整个宽度；只有正在说话的人才有边框。"
     }
   ],
   "fixes": [

@@ -90,8 +90,8 @@ test("a poll with a live result, and asking someone to switch on – she accepts
     const otherPanel = other.locator(".side-panel-call");
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 15_000 });
 
-    // The poll: started from "Weitere Werkzeuge".
-    await panel.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+    // The poll: started from the "Werkzeuge" tab.
+    await panel.getByRole("tab", { name: "Werkzeuge" }).click();
     const tools = panel.locator(".call-feature-tools");
     await tools.getByRole("textbox", { name: "Frage" }).fill("Wann treffen wir uns?");
     await tools.getByRole("textbox", { name: "Antwort 1" }).fill("Montag");
@@ -113,6 +113,7 @@ test("a poll with a live result, and asking someone to switch on – she accepts
 
     // Asking her to switch on her microphone: she sees the request; only her
     // click switches it on.
+    await panel.getByRole("tab", { name: /^Personen/ }).click();
     await panel.getByRole("button", { name: /bitten, das Mikrofon einzuschalten/ }).click();
     const ask = otherPanel.getByRole("alert").filter({ hasText: "bittet dich, dein Mikrofon einzuschalten" });
     await expect(ask).toBeVisible({ timeout: 15_000 });
@@ -179,7 +180,7 @@ async function pageShareForGuest(page: Page, browser: Browser, o: GuestShare) {
     await expect(panel.locator(".call-tile")).toHaveCount(2, { timeout: 30_000 });
 
     // "Seite freigeben" with the right of the case.
-    await panel.getByRole("button", { name: "Weitere Werkzeuge" }).click();
+    await panel.getByRole("tab", { name: "Werkzeuge" }).click();
     const tools = panel.locator(".call-feature-tools");
     await tools.getByRole("textbox", { name: "Seite suchen" }).fill(title);
     await expect(tools.getByRole("combobox", { name: "Seite" })).toContainText(title, { timeout: 15_000 });

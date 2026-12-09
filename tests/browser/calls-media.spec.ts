@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { join } from "node:path";
@@ -119,6 +119,15 @@ async function skipCheck(p: Page) {
   await p.locator(".side-panel-call").getByRole("button", { name: "Direkt beitreten" }).click({ timeout: 15_000 });
 }
 
+// An entry of "Mehr" in the call's bar (a menu above it).
+async function moreEntry(panel: Locator, name: string) {
+  await panel.getByRole("button", { name: "Mehr", exact: true }).click();
+  return panel.getByRole("menu", { name: "Mehr" }).getByRole("menuitemcheckbox", { name });
+}
+async function more(panel: Locator, name: string) {
+  await (await moreEntry(panel, name)).click();
+}
+
 async function startCall(page: Page, boardId: string) {
   await open(page, boardId);
   await page.getByRole("button", { name: "Anruf starten" }).click();
@@ -146,17 +155,19 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
   expect(loaded).toEqual([]);
 
   // Blur: drawn at once (the oval), then the person segmentation from Flowplan itself.
-  await panel.getByRole("button", { name: "Geräte" }).click();
+  await more(panel, "Geräte und Einstellungen");
   const background = panel.locator("[data-effect-pipeline]");
   await panel.getByRole("button", { name: "Leicht weichzeichnen" }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
   await expect(background).toHaveAttribute("data-effect-pipeline", "segment", { timeout: 60_000 });
   expect(loaded).toEqual(expect.arrayContaining(["200 /calls-media/vision_wasm_internal.js", "200 /calls-media/vision_wasm_internal.wasm", "200 /call-effects/selfie-segmenter-landscape.tflite"]));
-  await expect(panel.getByRole("button", { name: "Hintergrund weichzeichnen" })).toHaveAttribute("aria-pressed", "true");
+  await expect(await moreEntry(panel, "Hintergrund weichzeichnen")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
 
   // A picture: the forest behind the (fake camera's) picture – its pale sky in the corner.
   await panel.getByRole("button", { name: "Wald" }).click();
-  await expect(panel.getByRole("button", { name: "Virtueller Hintergrund" })).toHaveAttribute("aria-pressed", "true");
+  await expect(await moreEntry(panel, "Virtueller Hintergrund")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await expect
     .poll(async () => {
       const [r, g, b] = await corner(page);
@@ -165,10 +176,10 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
     .toBe(true);
 
   // Off: the camera as it comes again; on: the last effect.
-  await panel.getByRole("button", { name: "Virtueller Hintergrund" }).click();
+  await more(panel, "Virtueller Hintergrund");
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
   await expect(background).toHaveAttribute("data-effect-pipeline", "none");
-  await panel.getByRole("button", { name: "Virtueller Hintergrund" }).click();
+  await more(panel, "Virtueller Hintergrund");
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
   await panel.getByRole("button", { name: "Aus", exact: true }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
@@ -206,7 +217,7 @@ test("without the model the oval stands in, with a notice; without the canvas's 
   const { board } = await setup(page);
   const panel = await startCall(page, board.id);
   await panel.getByRole("button", { name: "Kamera an" }).click();
-  await panel.getByRole("button", { name: "Geräte" }).click();
+  await more(panel, "Geräte und Einstellungen");
   await panel.getByRole("button", { name: "Stark weichzeichnen" }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
   await expect(panel.locator("[data-effect-pipeline]")).toHaveAttribute("data-effect-pipeline", "oval");
@@ -248,7 +259,7 @@ test("screens are shared with their sound, two at once, and each side hears the 
       .toEqual(["live"]);
 
     // She shares too, without sound: two screens at once, on both sides.
-    await otherPanel.getByRole("button", { name: "Geräte" }).click();
+    await more(otherPanel, "Geräte und Einstellungen");
     await otherPanel.getByRole("checkbox", { name: "Ton teilen" }).uncheck();
     await otherPanel.getByRole("button", { name: "Bildschirm teilen" }).click();
     const herAsk = (await other.evaluate(() => (window as unknown as { __display: { audio?: unknown }[] }).__display)) ?? [];

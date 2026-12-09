@@ -104,10 +104,11 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     await expect(panel.locator(".call-tile.has-video")).toContainText("Anruf Kollegin");
 
     // The call's chat.
-    await otherPanel.getByRole("button", { name: "Chat im Anruf" }).click();
+    await otherPanel.getByRole("tab", { name: /^Chat/ }).click();
     await otherPanel.getByRole("textbox", { name: "Nachricht an alle im Anruf" }).fill("Hallo aus dem Anruf");
     await other.keyboard.press("Enter");
-    await panel.getByRole("button", { name: /Chat im Anruf/ }).click();
+    // The unread message on the "Chat" tab.
+    await panel.getByRole("tab", { name: "Chat (1 neu)" }).click();
     await expect(panel.locator(".call-chat-list")).toContainText("Hallo aus dem Anruf");
 
     // The whiteboard and its facilitation tools stay beside the call.
@@ -177,7 +178,7 @@ test("a call in a direct message rings the other person, who accepts", async ({ 
 
     // The call's chat is the conversation's.
     const otherPanel = other.locator(".side-panel-call");
-    await otherPanel.getByRole("button", { name: "Chat im Anruf" }).click();
+    await otherPanel.getByRole("tab", { name: /^Chat/ }).click();
     await otherPanel.getByRole("textbox", { name: "Nachricht an die Unterhaltung" }).fill("Aus dem Anruf");
     await other.keyboard.press("Enter");
     await expect(page.locator("[data-chat-message]").filter({ hasText: "Aus dem Anruf" })).toBeVisible({ timeout: 30_000 });
@@ -239,9 +240,9 @@ test("the same account on a second tab adds the device or transfers the call", a
     await expect(secondPanel.getByText("Du bist schon auf einem anderen Gerät in diesem Anruf.")).toBeVisible({ timeout: 15_000 });
     await secondPanel.getByRole("button", { name: "Dieses Gerät hinzufügen" }).click();
     await expect(secondPanel.locator(".call-tile")).toHaveCount(1, { timeout: 15_000 });
-    await expect(secondPanel.locator(".call-tile")).toContainText("2 Geräte");
+    await expect(secondPanel.locator(".call-tile [aria-label='Auf 2 Geräten im Anruf']")).toHaveCount(1);
     await expect(panel.locator(".call-tile")).toHaveCount(1);
-    await expect(panel.locator(".call-tile")).toContainText("2 Geräte", { timeout: 15_000 });
+    await expect(panel.locator(".call-tile [aria-label='Auf 2 Geräten im Anruf']")).toHaveCount(1, { timeout: 15_000 });
     // The added device starts muted, with the others' sound off.
     await expect(secondPanel.getByRole("button", { name: "Mikrofon an" })).toBeVisible();
     await expect(secondPanel.getByRole("button", { name: "Ton auf diesem Gerät an" })).toBeVisible();
@@ -254,14 +255,14 @@ test("the same account on a second tab adds the device or transfers the call", a
     await thirdPanel.getByRole("button", { name: "Hierher übertragen" }).click({ timeout: 15_000 });
     await expect(panel.getByText("Auf ein anderes Gerät übertragen.")).toBeVisible({ timeout: 15_000 });
     await expect(panel.getByRole("button", { name: "Hierher zurückholen" })).toBeVisible();
-    await expect(thirdPanel.locator(".call-tile")).toContainText("2 Geräte", { timeout: 15_000 });
+    await expect(thirdPanel.locator(".call-tile [aria-label='Auf 2 Geräten im Anruf']")).toHaveCount(1, { timeout: 15_000 });
 
     // Leaving on the main device hands the call to the added one: it stays
     // in, is the person's only device now, and asks about the sound.
     await thirdPanel.getByRole("button", { name: "Auflegen" }).click();
     await expect(secondPanel.getByText("Du bist jetzt hier im Anruf – Ton an?")).toBeVisible({ timeout: 15_000 });
     await expect(secondPanel.locator(".call-tile")).toHaveCount(1);
-    await expect(secondPanel.locator(".call-tile")).not.toContainText("2 Geräte", { timeout: 15_000 });
+    await expect(secondPanel.locator(".call-tile [aria-label='Auf 2 Geräten im Anruf']")).toHaveCount(0, { timeout: 15_000 });
     await expect(secondPanel.getByRole("button", { name: "Mikrofon an", exact: true })).toBeVisible();
     await secondPanel.getByRole("button", { name: "Ton an", exact: true }).click();
     await expect(secondPanel.getByText("Du bist jetzt hier im Anruf – Ton an?")).toHaveCount(0);
