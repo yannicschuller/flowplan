@@ -12,7 +12,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, CheckCircle, DownloadSimple, Info, MagnifyingGlass, ShieldCheck, ShieldWarning, WarningCircle } from "@phosphor-icons/react";
 import type { securityIncident, securityOverview, securityEvents } from "@/lib/security-admin";
-import { securityKinds, securityRules, type SecurityKind, type SecurityRule } from "@/lib/security-kinds";
+import { securityDetail, securityKinds, securityRules, type SecurityKind, type SecurityRule } from "@/lib/security-kinds";
+import { serverMessage } from "@/lib/server-message";
 import { securityPlaybooks, type PlaybookStep } from "@/lib/security-playbooks";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
@@ -228,6 +229,8 @@ const kindTitle = (kind: string, t: T) => {
   return k ? t(k.de, k.en) : kind;
 };
 const person = (p: { name: string; email: string } | null) => (p ? p.name || p.email : "");
+// An event's or incident's detail in the reader's language (#1016).
+const detailText = (detail: string, t: T, kind = "") => securityDetail(detail, t, kind, serverMessage);
 
 // A page of the incidents (#535): the first 20 come with the overview;
 // a search, a filter or "Weitere laden" ask the server for their own page,
@@ -432,7 +435,7 @@ function IncidentItem({ i, act, busy }: { i: Incident; act: Act; busy: boolean }
         {i.count > 1 && <span className="muted">× {num(i.count)}</span>}
       </div>
       <p>
-        {[i.detail, person(i.actor), i.network].filter(Boolean).join(" · ")}
+        {[detailText(i.detail, t), person(i.actor), i.network].filter(Boolean).join(" · ")}
         <br />
         <small className="muted">
           {i.count > 1 ? t(`zuerst ${dateTime(i.firstAt)}, zuletzt ${ago(i.lastAt, t)}`, `first ${dateTime(i.firstAt)}, last ${ago(i.lastAt, t)}`) : dateTime(i.firstAt)}
@@ -623,7 +626,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
         <h2 id="incident-title" tabIndex={-1}>
           {ruleTitle(i.rule, t)}
         </h2>
-        <p>{[i.detail, person(i.actor), i.network].filter(Boolean).join(" · ")}</p>
+        <p>{[detailText(i.detail, t), person(i.actor), i.network].filter(Boolean).join(" · ")}</p>
         <div className="security-actions">
           <IncidentActions i={i} act={actHere} busy={busy} />
         </div>
@@ -720,7 +723,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
                 <i className={`security-dot ${e.severity}`} role="img" aria-label={severityName(e.severity, t)} />
                 <span>
                   <b>{kindTitle(e.kind, t)}</b>
-                  <small className="muted">{[person(e.actor) || e.subject, e.network, e.country, e.device, e.detail].filter(Boolean).join(" · ")}</small>
+                  <small className="muted">{[person(e.actor) || e.subject, e.network, e.country, e.device, detailText(e.detail, t, e.kind)].filter(Boolean).join(" · ")}</small>
                 </span>
               </li>
             ))}
@@ -918,7 +921,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
           },
           { key: "who", header: t("Wer", "Who"), render: (e) => person(e.actor) || e.subject || "–" },
           { key: "where", header: t("Woher", "From"), hideOnPhone: true, render: (e) => [e.network, e.country, e.device].filter(Boolean).join(" · ") || "–" },
-          { key: "detail", header: t("Details", "Details"), hideOnPhone: true, render: (e) => <span className="security-detail">{e.detail || ""}</span> },
+          { key: "detail", header: t("Details", "Details"), hideOnPhone: true, render: (e) => <span className="security-detail">{detailText(e.detail || "", t, e.kind)}</span> },
           {
             key: "action",
             header: "",

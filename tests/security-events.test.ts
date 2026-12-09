@@ -213,7 +213,8 @@ test("probing: many different IDs still count – also with 401 and among pollin
   }
   assert.equal(recorded.length, 1);
   // 59 different files plus /api/pages/same: the 60th different request fires it.
-  assert.match(recorded[0], new RegExp(`^${SECURITY_THRESHOLDS.probes} verschiedene Anfragen mit 401/403/404 \\(\\d+ insgesamt\\), z\\. B\\. 404 /api/pages/same$`));
+  // Stored as numbers, worded when shown (#1016).
+  assert.match(recorded[0], new RegExp(`^probing ${SECURITY_THRESHOLDS.probes}/\\d+ 404 /api/pages/same$`));
   // The same path with another answer is another request.
   const other: string[] = [];
   for (let i = 0; i < SECURITY_THRESHOLDS.probes / 2; i++) {

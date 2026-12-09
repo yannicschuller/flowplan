@@ -8,7 +8,7 @@
 // Thresholds are deliberately simple and conservative; FLOWPLAN_SECURITY_*
 // variables are not needed for normal instances.
 import { id, one, run } from "./db";
-import { securityRules, type SecurityRule } from "./security-kinds";
+import { probingDetail, securityDetail, securityRules, type SecurityRule } from "./security-kinds";
 import { addressHash, type SecurityEvent } from "./security-events";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 
@@ -298,7 +298,9 @@ async function report(incident: string, rule: SecurityRule, detail: string, now:
           `INSERT INTO notifications(id,user_id,body,kind,link,${NOTIFICATION_FIELDS}) VALUES(?,?,?,'incident',?,${NOTIFICATION_FIELD_VALUES})`,
           id(),
           admin,
-          `${severity === "critical" ? "Kritischer Sicherheitsvorfall" : "Sicherheitsvorfall"}: ${title}${detail ? ` – ${detail}` : ""}. Details unter Einstellungen → Instanz → Sicherheit.`,
+          // The German source; lib/i18n-errors.ts words it in the
+          // recipient's language (rule title and detail included).
+          `${severity === "critical" ? "Kritischer Sicherheitsvorfall" : "Sicherheitsvorfall"}: ${title}${detail ? ` – ${securityDetail(detail, (de) => de)}` : ""}. Details unter Einstellungen → Instanz → Sicherheit.`,
           `#settings/instance/threats/incident/${incident}`,
           ...notificationFields({ subtype: "incident", severity: severity === "critical" ? "critical" : "warn", params: { rule, detail } }),
         );
@@ -434,5 +436,7 @@ export async function noteRefusal(address: string, status: number, path: string,
   entry.reported = true;
   if (probeEvidence.size > 1000) probeEvidence.clear();
   probeEvidence.set(await addressHash(address), evidenceOf(entry));
-  record?.(`${entry.count} verschiedene Anfragen mit 401/403/404 (${entry.requests} insgesamt), z. B. ${entry.sample}`);
+  // The numbers only: the page and the notices word them in the reader's
+  // language (lib/security-kinds.ts securityDetail, #1016).
+  record?.(probingDetail(entry.count, entry.requests, entry.sample));
 }

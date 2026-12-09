@@ -4,7 +4,7 @@
 // group, the main action and what counts as "the same" for collapsing.
 // Rows without a subtype (older ones, kinds that only carry a text) show
 // their `body` as it is (translated where the server's catalogue knows it).
-import { securityRules, type SecurityRule } from "./security-kinds";
+import { securityDetail, securityRules, type SecurityRule } from "./security-kinds";
 import { isNotificationSubtype, notificationCategory, type NotificationCategory, type NotificationSubtype } from "./notification-kinds";
 import type { Bootstrap } from "./types";
 
@@ -143,7 +143,7 @@ export function notificationLine(
     case "incident": {
       const rule = securityRules[p.rule as SecurityRule];
       if (!rule) return plain();
-      return { category, subtype, title: t(rule.de, rule.en), detail: p.detail || undefined, severity: severity ?? (rule.severity === "critical" ? "critical" : "warn"), plain: false };
+      return { category, subtype, title: t(rule.de, rule.en), detail: securityDetail(p.detail || "", t) || undefined, severity: severity ?? (rule.severity === "critical" ? "critical" : "warn"), plain: false };
     }
     // Reports of public content (lib/content-reports.ts): a new one for the
     // administrators, and a restriction for the person who published.

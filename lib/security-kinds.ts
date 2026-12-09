@@ -125,3 +125,54 @@ export const securityRules = {
   emergency_requests: { severity: "warn", de: "Mehrere Anfragen auf Notfallzugriff in kurzer Zeit", en: "Several emergency access requests in a short time" },
 } as const satisfies Record<string, Kind>;
 export type SecurityRule = keyof typeof securityRules;
+
+/* ---------- Details in the reader's language (#1016) ---------- */
+
+type T = (de: string, en: string) => string;
+// The detail of a probing event (request.probing) and of its incident, as
+// stored: the numbers and an example request only ("probing 60/73 404
+// /api/pages/:id") – worded in the reader's language when shown
+// (securityDetail), not in German at the moment it was detected.
+export const probingDetail = (distinct: number, total: number, sample: string) => `probing ${distinct}/${total} ${sample}`.trim();
+const PROBING = /^probing (\d+)\/(\d+)(?: (.*))?$/s;
+// Written in German before #1016 (lib/security-detect.ts noteRefusal):
+// "60 verschiedene Anfragen mit 401/403/404 (73 insgesamt), z. B. …" and,
+// before that, "60 × 401/403/404, z. B. …". Not anchored at the start: an
+// incident's detail may carry something before it.
+const PROBING_DE = /(\d+) verschiedene Anfragen mit 401\/403\/404 \((\d+) insgesamt\)(?:, z\. B\. (.*))?$/s;
+const PROBING_DE_OLD = /(\d+) × 401\/403\/404(?:, z\. B\. (.*))?$/s;
+// An instance move's token (lib/instance-move.ts): "prepare bis <time>" before #1016.
+const MOVE_DE = /^prepare bis /;
+// A workflow that paused itself (lib/workflows/notices.ts): "<page>: <reason>",
+// the reason a German server message.
+const WORKFLOW_PAUSED = /^([\w-]+): (.+)$/s;
+
+const probing = (distinct: string, total: string | undefined, sample: string | undefined, t: T) =>
+  total
+    ? sample
+      ? t(`${distinct} verschiedene Anfragen mit 401/403/404 (${total} insgesamt), z. B. ${sample}`, `${distinct} different requests answered with 401/403/404 (${total} in total), e.g. ${sample}`)
+      : t(`${distinct} verschiedene Anfragen mit 401/403/404 (${total} insgesamt)`, `${distinct} different requests answered with 401/403/404 (${total} in total)`)
+    : sample
+      ? t(`${distinct} × 401/403/404, z. B. ${sample}`, `${distinct} × 401/403/404, for example ${sample}`)
+      : `${distinct} × 401/403/404`;
+
+// The detail of a security event or incident as the reader sees it. Most
+// details are technical and language-neutral ("all sessions of <id>",
+// "scim.token.create", "ida@example.test: 10") and pass as they are; those
+// with words are worded here – rows written in German before as well.
+// `message` translates a German server message (lib/server-message.ts).
+export function securityDetail(detail: string, t: T, kind = "", message: (text: string) => string = (text) => text): string {
+  if (!detail) return detail;
+  const now = PROBING.exec(detail);
+  if (now) return probing(now[1], now[2], now[3], t);
+  const de = PROBING_DE.exec(detail);
+  if (de) return detail.slice(0, de.index) + probing(de[1], de[2], de[3], t);
+  const old = PROBING_DE_OLD.exec(detail);
+  if (old) return detail.slice(0, old.index) + probing(old[1], undefined, old[2], t);
+  if (MOVE_DE.test(detail)) return detail.replace(MOVE_DE, "prepare until ");
+  if (kind === "workflow.auto_paused") {
+    const paused = WORKFLOW_PAUSED.exec(detail);
+    if (paused) return `${paused[1]}: ${message(paused[2])}`;
+  }
+  return detail;
+}

@@ -141,7 +141,7 @@ export async function prepareMove(user: Identity, now = Date.now()) {
   };
   await writeSetting(MOVE_KEY, state);
   removeSnapshots();
-  await audit(user.id, "instance.move.prepare", state.id, `bis ${new Date(state.expiresAt).toISOString()}`);
+  await audit(user.id, "instance.move.prepare", state.id, `until ${new Date(state.expiresAt).toISOString()}`);
   return { token, url: appUrl().replace(/\/+$/, ""), expiresAt: state.expiresAt, id: state.id };
 }
 export async function revokeMove(user: Identity, now = Date.now()) {

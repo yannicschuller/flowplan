@@ -2,7 +2,7 @@
 // server answers in German; the browser shows the reader's language.
 import { localeTag, translate, type Locale } from "./i18n";
 import { PAGE_LOCALE } from "./locale-tag";
-import { securityRules } from "./security-kinds";
+import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
@@ -2562,13 +2562,18 @@ const patterns: [RegExp, string][] = [
 ];
 
 // An incident of the instance for the administrators (lib/security-detect.ts
-// report): with the rule's own English title.
-const incidentNotice = /^(Kritischer )?Sicherheitsvorfall: (.+?)( – .+)?\. Details unter (?:Administration|Einstellungen → Instanz) → Sicherheit\.$/s;
-function incidentEnglish(message: string) {
+// report): in the recipient's language piece by piece – the rule's own
+// title and the detail worded anew (lib/security-kinds.ts securityDetail,
+// #1016: a probing incident's detail was German).
+const incidentNotice = /^(Kritischer )?Sicherheitsvorfall: (.+?)(?: – (.+))?\. Details unter (?:Administration|Einstellungen → Instanz) → Sicherheit\.$/s;
+function incidentText(message: string, locale: Locale) {
   const m = incidentNotice.exec(message);
   if (!m) return null;
+  const tr = translate(locale);
   const rule = Object.values(securityRules).find((r) => r.de === m[2]);
-  return `${m[1] ? "Critical security incident" : "Security incident"}: ${rule ? rule.en : m[2]}${m[3] || ""}. Details under Settings → Instance → Security.`;
+  const head = m[1] ? tr("Kritischer Sicherheitsvorfall", "Critical security incident") : tr("Sicherheitsvorfall", "Security incident");
+  const detail = m[3] ? ` – ${securityDetail(m[3], tr)}` : "";
+  return `${head}: ${rule ? tr(rule.de, rule.en) : m[2]}${detail}. ${tr("Details unter Einstellungen → Instanz → Sicherheit.", "Details under Settings → Instance → Security.")}`;
 }
 
 // Reports of public content (lib/content-reports.ts): the administrators'
@@ -2631,7 +2636,7 @@ function english(message: string, locale: Locale): string {
     return `${english(message.slice(0, note.index), locale)} · 📎 ${note[1]} ${note[1] === "1" ? "attachment" : "attachments"}`;
   const task = taskFailureEnglish(message);
   if (task) return task;
-  const incident = incidentEnglish(message);
+  const incident = incidentText(message, "en");
   if (incident) return incident;
   const report = reportEnglish(message);
   if (report) return report;
@@ -2645,7 +2650,9 @@ function english(message: string, locale: Locale): string {
 }
 // A German message in another language (e-mails, push notifications).
 export function localizedMessage(message: string, locale: Locale) {
-  return locale === "de" ? message : translate(locale)(message, english(message, locale));
+  if (locale === "de") return message;
+  // An incident notice is worded piece by piece in the language itself.
+  return incidentText(message, locale) ?? translate(locale)(message, english(message, locale));
 }
 // A message from the server in the language of the page.
 export function serverMessage(message: string): string;

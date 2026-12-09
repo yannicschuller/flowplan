@@ -107,6 +107,15 @@
       "issues": [
         1013
       ]
+    },
+    {
+      "de": "Angriffe & Vorfälle: Die Details eines Vorfalls „Abtasten von Adressen und IDs“ und seiner Ereignisse und Benachrichtigungen erscheinen in der Sprache der Oberfläche statt immer auf Deutsch – auch bei schon gespeicherten Vorfällen.",
+      "en": "Threats & incidents: the details of a “Probing of addresses and IDs” incident, its events and its notifications show in the interface language instead of always in German – also for incidents already stored.",
+      "fr": "Menaces et incidents : les détails d’un incident « Sondage d’adresses et d’identifiants », de ses événements et de ses notifications s’affichent dans la langue de l’interface au lieu de toujours en allemand – aussi pour les incidents déjà enregistrés.",
+      "zh": "威胁与事件：“地址和 ID 探测”事件及其事件记录和通知的详情现在以界面语言显示，而不再总是德语——已保存的事件也是如此。",
+      "issues": [
+        1016
+      ]
     }
   ]
 }
