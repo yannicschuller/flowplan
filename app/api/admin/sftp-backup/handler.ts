@@ -1,13 +1,17 @@
 // Administration → Speicher & Sicherung → SFTP (lib/sftp-backup.ts, #128),
-// admins only. GET: settings (without secrets) and the last run.
-// POST { action }: save, remove, test, trust { fingerprint }, run.
+// admins only. GET: settings (without secrets), the last run, the run going
+// on with its progress and the space on the target – what the page polls
+// while a run is going on. POST { action }: save, remove, test,
+// trust { fingerprint }, space (read it now), run – which starts the backup
+// in the background and answers 202 at once (409 while one is going on).
 import { serverError } from "@/lib/request-context";
 import { z } from "zod";
 import { checkOrigin, HttpError, requireUser } from "@/lib/auth";
 import { requireAdmin } from "@/lib/permissions";
 import {
+  refreshSftpSpace,
   removeSftpBackup,
-  runSftpBackup,
+  startSftpBackup,
   saveSftpBackup,
   sftpBackupSettings,
   sftpBackupStatus,
@@ -43,7 +47,7 @@ export async function POST(req: Request) {
     requireAdmin(user);
     if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
-    const action = z.enum(["save", "remove", "test", "trust", "run"]).parse(body.action);
+    const action = z.enum(["save", "remove", "test", "trust", "space", "run"]).parse(body.action);
     switch (action) {
       case "save":
         await saveSftpBackup(user.id, body.settings);
@@ -56,9 +60,14 @@ export async function POST(req: Request) {
       case "trust":
         await trustSftpHostKey(user.id, body.fingerprint);
         return Response.json(await state(), { headers });
+      case "space":
+        await refreshSftpSpace();
+        return Response.json(await state(), { headers });
       case "run": {
-        const result = await runSftpBackup();
-        return Response.json({ ...(await state()), run: result }, { headers });
+        // Goes on without this request (the page may close); the outcome
+        // lands in status.last, the progress in status.run.
+        await startSftpBackup();
+        return Response.json(await state(), { status: 202, headers });
       }
     }
   } catch (e) {

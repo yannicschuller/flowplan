@@ -4,9 +4,12 @@
 // or private key, folder, how many copies stay, files along or not; the
 // host key is confirmed on "Test connection" (trust on first use) and a
 // changed key needs a confirmation again. Secrets are sent once and never
-// shown again.
+// shown again. "Back up now" runs on the server in the background; while a
+// run is going on – also after a reload or on another device – the card
+// shows its phase and progress, polling every 2 s while the tab is visible.
+// The space on the target is shown here and in the "Usage" tab.
 import { formatDateTime } from "@/lib/clock";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudArrowUp, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../../i18n";
@@ -34,9 +37,32 @@ type Settings = {
 };
 type Run = { at: number; name: string; bytes: number; files: number; removed: number; purged?: number; error: string | null };
 type Test = { state: "ok" | "unknown" | "changed"; fingerprint: string; expected: string | null; backups: number };
-type State = { settings: Settings; status: { enabled: boolean; hostKey: string | null; last: Run | null }; test?: Test; run?: Run };
+type Phase = "prepare" | "upload" | "cleanup" | "files";
+type Progress = {
+  id: string;
+  running: boolean;
+  startedAt: number;
+  finishedAt: number | null;
+  error: string | null;
+  trigger: "manual" | "scheduled";
+  phase: Phase;
+  name: string;
+  bytesDone: number;
+  bytesTotal: number;
+  filesDone: number;
+  filesTotal: number;
+  fileBytesDone: number;
+  fileBytesTotal: number | null;
+};
+type Space = { at: number; total: number | null; free: number | null; used: number | null; folder: number; error: string | null };
+type State = {
+  settings: Settings;
+  status: { enabled: boolean; hostKey: string | null; last: Run | null; run: Progress | null; space: Space | null };
+  test?: Test;
+};
+const POLL_MS = 2000;
 
-export function SftpBackup({ onError }: { onError: (message: string) => void }) {
+export function SftpBackup({ onError, onChange }: { onError: (message: string) => void; onChange?: () => void | Promise<void> }) {
   const t = useT();
   const docs = useDocs();
   const [state, setState] = useState<State | null>(null);
@@ -58,6 +84,49 @@ export function SftpBackup({ onError }: { onError: (message: string) => void }) 
     }
   }, [onError]);
   useEffect(() => void load(), [load]);
+  const running = !!state?.status.run?.running;
+  // While a run is going on: its progress every 2 s, only while the tab is
+  // visible; at its end the outcome (and the status line of the page).
+  const runId = running ? state?.status.run?.id : null;
+  const changed = useRef(onChange);
+  useEffect(() => {
+    changed.current = onChange;
+  }, [onChange]);
+  useEffect(() => {
+    if (!runId) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    const poll = async () => {
+      timer = null;
+      if (stopped || document.hidden) return;
+      try {
+        const next = await api<State>("/api/admin/sftp-backup");
+        if (stopped) return;
+        // Only the status: the form may hold what is being typed.
+        setState((before) => (before ? { ...before, status: next.status } : next));
+        if (!next.status.run?.running) {
+          void changed.current?.();
+          return;
+        }
+      } catch {
+        // A hiccup of the network: the next round tries again.
+      }
+      if (!stopped && !document.hidden) timer = setTimeout(() => void poll(), POLL_MS);
+    };
+    const visible = () => {
+      if (document.hidden) {
+        if (timer) clearTimeout(timer);
+        timer = null;
+      } else if (!timer) void poll();
+    };
+    timer = setTimeout(() => void poll(), POLL_MS);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [runId]);
   const act = async (key: string, body: Record<string, unknown>) => {
     setBusy(key);
     setNote("");
@@ -139,13 +208,10 @@ export function SftpBackup({ onError }: { onError: (message: string) => void }) 
           <button
             type="button"
             className="button primary"
-            disabled={!!busy || !state.settings.hostKey}
-            onClick={async () => {
-              const next = await act("run", { action: "run" });
-              if (next?.run) setNote(next.run.error ? "" : t("Sicherung übertragen.", "Backup transferred."));
-            }}
+            disabled={!!busy || running || !state.settings.hostKey}
+            onClick={() => void act("run", { action: "run" })}
           >
-            <CloudArrowUp size={16} aria-hidden /> {busy === "run" ? t("Sichert …", "Backing up …") : t("Jetzt sichern", "Back up now")}
+            <CloudArrowUp size={16} aria-hidden /> {busy === "run" || running ? t("Sichert …", "Backing up …") : t("Jetzt sichern", "Back up now")}
           </button>
         ) : undefined
       }
@@ -155,6 +221,7 @@ export function SftpBackup({ onError }: { onError: (message: string) => void }) 
           {note}
         </p>
       )}
+      {saved && state.status.run?.running && <RunProgress run={state.status.run} uploads={state.settings.uploads} />}
       {saved && (
         <SettingRow
           label={t("Letzte SFTP-Sicherung", "Last SFTP backup")}
@@ -177,6 +244,13 @@ export function SftpBackup({ onError }: { onError: (message: string) => void }) 
                     ? t("In Ordnung", "Fine")
                     : t("Wartet", "Waiting")}
           </StatusBadge>
+        </SettingRow>
+      )}
+      {saved && (
+        <SettingRow label={t("Platz auf dem SFTP-Ziel", "Space on the SFTP target")} description={<SpaceText space={state.status.space} />}>
+          <button type="button" className="button compact" disabled={!!busy || running || !state.settings.hostKey} onClick={() => void act("space", { action: "space" })}>
+            {busy === "space" ? t("Liest …", "Reading …") : t("Aktualisieren", "Refresh")}
+          </button>
         </SettingRow>
       )}
       {test && test.state !== "ok" && (
@@ -358,6 +432,129 @@ export function SftpBackup({ onError }: { onError: (message: string) => void }) 
           )}
         </div>
       </form>
+    </SettingGroup>
+  );
+}
+
+// The run going on: the phase in words, a bar (determinate where the totals
+// are known), the numbers and the time so far. The live region speaks the
+// phase only when it changes, not every tick.
+function RunProgress({ run, uploads }: { run: Progress; uploads: boolean }) {
+  const t = useT();
+  const bar = useRef<HTMLSpanElement>(null);
+  const phase = {
+    prepare: t("Erstellt die Kopie der Datenbank …", "Preparing the database copy …"),
+    upload: t("Lädt die Datenbank hoch …", "Uploading the database …"),
+    files: t("Spiegelt die Dateien …", "Mirroring the files …"),
+    cleanup: t("Räumt alte Sicherungen und gelöschte Dateien auf …", "Cleaning up old backups and deleted files …"),
+  }[run.phase];
+  const share =
+    run.phase === "upload" && run.bytesTotal > 0
+      ? Math.min(1, run.bytesDone / run.bytesTotal)
+      : run.phase === "files" && run.filesTotal > 0
+        ? Math.min(1, run.filesDone / run.filesTotal)
+        : null;
+  useEffect(() => {
+    bar.current?.style.setProperty("--sftp-progress", `${Math.max(2, (share ?? 0) * 100)}%`);
+  }, [share]);
+  const elapsed = Math.max(0, Math.round((Date.now() - run.startedAt) / 1000));
+  const clock = `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`;
+  const detail =
+    run.phase === "upload" && run.bytesTotal > 0
+      ? t(`${bytes(run.bytesDone)} von ${bytes(run.bytesTotal)}`, `${bytes(run.bytesDone)} of ${bytes(run.bytesTotal)}`)
+      : run.phase === "files"
+        ? [
+            t(`${run.filesDone} von ${run.filesTotal} Dateien`, `${run.filesDone} of ${run.filesTotal} files`),
+            run.fileBytesTotal !== null
+              ? t(`${bytes(run.fileBytesDone)} von ${bytes(run.fileBytesTotal)}`, `${bytes(run.fileBytesDone)} of ${bytes(run.fileBytesTotal)}`)
+              : t(`${bytes(run.fileBytesDone)} übertragen`, `${bytes(run.fileBytesDone)} transferred`),
+          ].join(" · ")
+        : "";
+  return (
+    <div className="setting-row wide sftp-progress">
+      <div className="sftp-progress-head">
+        <strong>{run.trigger === "scheduled" ? t("Geplante Sicherung läuft", "Scheduled backup running") : t("Sicherung läuft", "Backup running")}</strong>
+        <span aria-hidden="true">{phase}</span>
+        <span className="sr-only" aria-live="polite">
+          {phase}
+        </span>
+      </div>
+      <span
+        ref={bar}
+        className={`admin-usage-bar sftp-bar${share === null ? " indeterminate" : ""}`}
+        role="progressbar"
+        aria-label={t("Fortschritt der SFTP-Sicherung", "Progress of the SFTP backup")}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={share === null ? undefined : Math.round(share * 100)}
+        aria-valuetext={share === null ? phase : undefined}
+      >
+        <span />
+      </span>
+      <small>
+        {[detail, run.phase === "upload" && uploads ? t("danach die Dateien", "then the files") : "", t(`läuft seit ${clock} min`, `running for ${clock} min`)]
+          .filter(Boolean)
+          .join(" · ")}
+      </small>
+    </div>
+  );
+}
+
+// Free and total where the server says (statvfs), and what Flowplan's
+// backups take in the folder.
+function SpaceText({ space }: { space: Space | null }) {
+  const t = useT();
+  if (!space) return <>{t("Noch nicht gelesen – „Verbindung testen“ oder „Aktualisieren“.", "Not read yet – “Test connection” or “Refresh”.")}</>;
+  const parts = [
+    space.total !== null && space.free !== null
+      ? t(`${bytes(space.free)} frei von ${bytes(space.total)}`, `${bytes(space.free)} free of ${bytes(space.total)}`)
+      : t("Der Server nennt keinen freien Platz", "The server does not report free space"),
+    t(`Flowplan-Sicherungen: ${bytes(space.folder)}`, `Flowplan backups: ${bytes(space.folder)}`),
+    t(`gelesen ${ago(space.at, t)}`, `read ${ago(space.at, t)}`),
+    space.error ? t(`zuletzt nicht lesbar: ${space.error}`, `last read failed: ${space.error}`) : "",
+  ];
+  return <>{parts.filter(Boolean).join(" · ")}</>;
+}
+
+// The row of the "Usage" tab: the space on the SFTP target as last read
+// (never read here – that takes a connection).
+export function SftpSpaceRow() {
+  const t = useT();
+  const [space, setSpace] = useState<Space | null | undefined>(undefined);
+  const bar = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let gone = false;
+    api<State>("/api/admin/sftp-backup")
+      .then((next) => {
+        if (!gone) setSpace(next.settings.host ? next.status.space : undefined);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, []);
+  const share = space && space.total ? Math.min(1, Math.max(0, (space.total - (space.free ?? 0)) / space.total)) : null;
+  useEffect(() => {
+    bar.current?.style.setProperty("--sftp-progress", `${Math.max(2, (share ?? 0) * 100)}%`);
+  }, [share]);
+  if (space === undefined) return null;
+  return (
+    <SettingGroup id="sftp-space" title={t("SFTP-Ziel", "SFTP target")}>
+      <SettingRow label={t("Platz auf dem SFTP-Ziel", "Space on the SFTP target")} description={<SpaceText space={space} />}>
+        {share !== null && (
+          <span
+            ref={bar}
+            className="admin-usage-bar sftp-bar sftp-space-bar"
+            role="meter"
+            aria-label={t("Belegt auf dem SFTP-Ziel", "Used on the SFTP target")}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(share * 100)}
+          >
+            <span />
+          </span>
+        )}
+      </SettingRow>
     </SettingGroup>
   );
 }

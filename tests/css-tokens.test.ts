@@ -61,6 +61,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/new-page-dialog.tsx", ["--np-height"], "the new-page sheet's height"],
   ["components/sticky-table-head.ts", ["--sticky-head-y"], "a table head kept in view"],
   ["components/survey-results.tsx", ["--heat"], "a result's share"],
+  ["components/settings/admin/sftp-backup.tsx", ["--sftp-progress"], "the SFTP backup's progress and the space on its target"],
   ["components/image-annotator.tsx", ["--swatch"], "a colour swatch (also the ink colour pickers)"],
   ["components/ink/color-picker.tsx", ["--hue"], "the picked hue"],
   ["components/ink/draw-block-editor.tsx", ["--dot-color", "--dot-size", "--dot-x", "--dot-y"], "the pen's preview dot"],

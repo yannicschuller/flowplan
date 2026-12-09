@@ -53,7 +53,7 @@ export const SECTION_TABS = {
     section: "storage",
     tabs: [
       { id: "backups", anchors: ["backup", "sftp-backup", "instance-backup"] },
-      { id: "space", anchors: ["storage-chart", "usage", "contents"] },
+      { id: "space", anchors: ["storage-chart", "usage", "contents", "sftp-space"] },
       { id: "move-restore", anchors: ["instance-move", "move-in", "restore"] },
     ],
   }),

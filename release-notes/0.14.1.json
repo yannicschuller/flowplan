@@ -41,6 +41,12 @@
       "en": "Features: the building blocks are a compact list with icon, sentence and switch – about a third as long as before. The preview picture appears when you open a row.",
       "fr": "Fonctionnalités : les briques forment une liste compacte avec icône, phrase et interrupteur – environ un tiers de la longueur d’avant. L’image d’aperçu apparaît quand vous dépliez une ligne.",
       "zh": "功能：各功能模块以紧凑列表显示，包含图标、一句说明和开关——长度约为之前的三分之一。展开某一行时会显示预览图。"
+    },
+    {
+      "de": "SFTP-Sicherung: „Jetzt sichern“ läuft im Hintergrund weiter, auch wenn du die Seite schließt; die Karte zeigt Schritt, Fortschritt, Dateien, Megabytes und Dauer – auch nach dem Neuladen. Es läuft nur eine Sicherung zugleich, und die Karte zeigt den freien Platz auf dem Ziel.",
+      "en": "SFTP backup: “Back up now” keeps running in the background even when you close the page; the card shows the step, progress, files, megabytes and time so far – after a reload too. Only one backup runs at a time, and the card shows the free space on the target.",
+      "fr": "Sauvegarde SFTP : « Sauvegarder maintenant » continue en arrière-plan même si vous fermez la page ; la carte affiche l’étape, la progression, les fichiers, les mégaoctets et la durée – même après un rechargement. Une seule sauvegarde à la fois, et l’espace libre sur la cible.",
+      "zh": "SFTP 备份：“立即备份”会在后台继续运行，即使关闭页面也不受影响；卡片显示当前步骤、进度条、文件数、兆字节和已用时间——重新加载或在其他设备上也能看到。同一时间只运行一个备份，卡片还会显示目标上的可用空间。"
     }
   ],
   "fixes": [

@@ -9,6 +9,8 @@
 // An SFTP server (lib/sftp-backup.ts, #128) receives the same copy as well.
 // Files deleted here stay in the bucket under .deleted/uploads/ as long as a
 // kept backup may refer to them (lib/deleted-uploads.ts).
+// One run at a time, across a cluster too (lib/run-lock.ts): "Back up now"
+// while one is going on is refused (409), the worker skips its round.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { moveFile } from "./move-file";
 import { resolve } from "node:path";
@@ -24,6 +26,7 @@ import { runDueSpaceGitExports } from "./space-git-export";
 import { firstAccount } from "./local-auth";
 import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
+import { acquireRun, RunBusyError } from "./run-lock";
 
 const dataDir = () => resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data");
 const DAY_MS = 86400_000;
@@ -108,7 +111,19 @@ export function errorText(error: unknown): string {
   return detail && !message.includes(detail) ? `${message}: ${detail}` : message;
 }
 
+// The run going on (lib/run-lock.ts).
+const RUN = "scheduledBackupRun";
 export async function runScheduledBackup(now = Date.now()): Promise<BackupRun> {
+  const lock = await acquireRun(RUN, { trigger: "backup" }, "Eine Sicherung läuft schon.");
+  let result: BackupRun | null = null;
+  try {
+    result = await backupOnce(now);
+    return result;
+  } finally {
+    await lock.finish(result ? result.error : "Abgebrochen.").catch(() => {});
+  }
+}
+async function backupOnce(now: number): Promise<BackupRun> {
   const keep = Math.max(1, (await instanceSettings()).backupKeep ?? 14);
   let name = backupName(now, false);
   const copy = copyPath();
@@ -200,7 +215,14 @@ export function startBackupWorker() {
     runtime.flowplanBackupBusy = true;
     try {
       if (await backupDue()) {
-        await runScheduledBackup();
+        try {
+          await runScheduledBackup();
+        } catch (error) {
+          // "Back up now" is running right now: this round is done by it.
+          if (!(error instanceof RunBusyError)) throw error;
+          console.warn("Scheduled backup skipped: a backup is already running.");
+          return;
+        }
         // The readable copy (Markdown, optionally into Git) comes along, once
         // a day also with hourly backups.
         const exported = await lastMarkdownExport();

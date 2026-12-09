@@ -21,7 +21,7 @@ import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, InstanceNumber, InstanceSwitch, useDocs, type StatusItem } from "./parts";
 import { ago } from "./format";
 import { InstanceMove } from "./instance-move";
-import { SftpBackup } from "./sftp-backup";
+import { SftpBackup, SftpSpaceRow } from "./sftp-backup";
 import { InstanceStorageChart } from "../previews";
 import { SECTION_TABS } from "@/lib/settings-tabs";
 import { SettingsTabs } from "../settings-tabs";
@@ -114,6 +114,7 @@ export default function StorageSection() {
               />
               <StorageUsage storage={storage} />
               {storage.data && <StorageCounts data={storage.data} />}
+              <SftpSpaceRow />
             </>
           ) : tab === "move-restore" ? (
             <>
@@ -123,7 +124,7 @@ export default function StorageSection() {
           ) : (
             <>
               <Backups data={data} storage={storage} onChange={load} />
-              <SftpBackup onError={onError} />
+              <SftpBackup onError={onError} onChange={load} />
               <InstanceBackup />
             </>
           )
