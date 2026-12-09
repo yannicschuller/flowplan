@@ -129,10 +129,7 @@ export function serverFinding(s: MonitoringServer, t: T): string[] {
   );
   if (live.documents || live.connections)
     out.push(
-      t(
-        `${num(live.documents)} Dokumente sind live geöffnet, mit ${num(live.connections)} Live-Verbindungen (${num(live.streams)} offene Streams insgesamt, ≈ ${bytes(live.estimatedBytes)}).`,
-        `${num(live.documents)} documents are open live, with ${num(live.connections)} live connections (${num(live.streams)} open streams in total, ≈ ${bytes(live.estimatedBytes)}).`,
-      ),
+      `${live.documents === 1 ? t("1 Dokument ist", "1 document is") : t(`${num(live.documents)} Dokumente sind`, `${num(live.documents)} documents are`)} ${t("live geöffnet, mit", "open live, with")} ${live.connections === 1 ? t("1 Live-Verbindung", "1 live connection") : t(`${num(live.connections)} Live-Verbindungen`, `${num(live.connections)} live connections`)} (${t(`${num(live.streams)} offene Streams insgesamt`, `${num(live.streams)} open streams in total`)}, ≈ ${bytes(live.estimatedBytes)}).`,
     );
   const total = Object.values(s.areas).reduce((a, b) => a + b, 0);
   const busiest = (Object.entries(s.areas) as [Area, number][]).filter(([k]) => k !== "other").sort((a, b) => b[1] - a[1])[0];

@@ -30,6 +30,9 @@ function useWidth<T extends HTMLElement>() {
 // 0, a "nice" step and its multiples up to at least max.
 export function niceTicks(max: number, count = 3): number[] {
   if (!(max > 0)) return [0, 1];
+  // Small whole maxima (counts like 1 sign-in): whole steps, never 0 · 0.5 · 1
+  // that would read 0 · 1 · 1 once the labels are rounded.
+  if (Number.isInteger(max) && max <= count) return Array.from({ length: max + 1 }, (_, i) => i);
   const raw = max / count;
   const power = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * power).find((s) => s >= raw) || raw;
