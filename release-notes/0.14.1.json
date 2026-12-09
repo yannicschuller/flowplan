@@ -143,6 +143,15 @@
       "issues": [
         1016
       ]
+    },
+    {
+      "de": "Tags im Text: Ein mit „#“ eingefügter Tag erscheint in seiner Farbe statt immer grau.",
+      "en": "Tags in the text: a tag put in with “#” shows in its colour instead of always grey.",
+      "fr": "Tags dans le texte : un tag inséré avec « # » s’affiche dans sa couleur au lieu de toujours en gris.",
+      "zh": "文本中的标签：用“#”插入的标签现在以其颜色显示，而不再总是灰色。",
+      "issues": [
+        984
+      ]
     }
   ]
 }
