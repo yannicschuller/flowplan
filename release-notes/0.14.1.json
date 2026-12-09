@@ -95,6 +95,15 @@
       "en": "Large databases: versions are stored compressed (70,000 records: about 5 instead of 50 MB, older versions follow in the background). The search in a view filters after a short pause in typing and, like sorting by text, is several times faster.",
       "fr": "Grandes bases de données : les versions sont stockées compressées (70 000 enregistrements : environ 5 au lieu de 50 Mo, les anciennes suivent en arrière-plan). La recherche dans une vue filtre après une courte pause de frappe et, comme le tri par texte, est plusieurs fois plus rapide.",
       "zh": "大型数据库：版本以压缩方式保存（70,000 条记录：约 5 MB，而非 50 MB；旧版本在后台陆续压缩）。视图内搜索会在输入短暂停顿后再筛选，并且与按文本排序一样快了数倍。"
+    },
+    {
+      "de": "Whiteboard: Text in Formen wird nicht mehr abgeschnitten – je Element wächst die Form mit dem Text (neu Standard), der Text wird kleiner oder die Größe bleibt fest und eine Markierung zeigt, dass Text fehlt. Schriftgrößen ab 6 px.",
+      "en": "Whiteboard: text in shapes is no longer cut off – per element the shape grows with the text (the new default), the text shrinks to fit, or the size stays fixed and a mark shows that text is hidden. Font sizes from 6 px.",
+      "fr": "Tableau blanc : le texte des formes n’est plus coupé – par élément, la forme s’agrandit avec le texte (par défaut), le texte rétrécit ou la taille reste fixe et une marque signale le texte masqué. Tailles de police dès 6 px.",
+      "zh": "白板：形状中的文本不再被截断——可为每个元素选择形状随文本增大（新默认）、文本自动缩小，或保持固定大小并以标记提示有文本被隐藏。字号最小可设为 6 px。",
+      "issues": [
+        1017
+      ]
     }
   ],
   "fixes": [

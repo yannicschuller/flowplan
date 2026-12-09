@@ -2,7 +2,7 @@
 import { useT } from "../i18n";
 import { pressureOutline } from "@/lib/whiteboard-tools";
 import { LibraryIcon } from "../library-icons";
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { placeholderKey, usePlaceholder } from "../image-placeholder";
 import { safeImageSource, type WhiteboardItem } from "@/lib/whiteboard-model";
 import { connectorGeometry, contentBounds, shapePath } from "@/lib/whiteboard-geometry";
@@ -37,6 +37,8 @@ import { CaretDown, CaretRight } from "@phosphor-icons/react";
 import { strokeLook } from "@/lib/whiteboard-pen";
 import { foldView, isCollapsed } from "@/lib/whiteboard-collapse";
 import { ownColorSet, withOwnColors } from "@/lib/whiteboard-own-colors";
+// Text that fits its element (#1017).
+import { hasTextFit, shownFontSize, textFitOf } from "@/lib/whiteboard-text-fit";
 
 export type PageRef = {
   id: string;
@@ -66,31 +68,55 @@ function TextBox({
   background?: string;
   children?: ReactNode;
 }) {
+  const t = useT();
   const colors = useBoardColors();
+  // Text that does not fit is never cut silently (#1017): it starts at the
+  // top and a mark at the bottom edge shows that more follows. Measured
+  // after every render, like the board lays out the text (CSS).
+  const box = useRef<HTMLDivElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const over = el.scrollHeight > el.clientHeight + 1;
+    if (over !== cut) setCut(over);
+  });
+  const fit = hasTextFit(item) ? textFitOf(item) : null;
+  const w = Math.max(1, item.w),
+    h = Math.max(1, item.h);
+  const markW = Math.min(22, w * 0.5),
+    markH = Math.min(12, h * 0.5);
   return (
-    <foreignObject
-      x={0}
-      y={0}
-      width={Math.max(1, item.w)}
-      height={Math.max(1, item.h)}
-    >
-      <div
-        className="wb-text"
-        style={{
-          padding,
-          fontSize: item.fontSize || 16,
-          fontWeight: item.bold ? 700 : 400,
-          textAlign: item.align || "center",
-          color: colors.text(item.textColor || "#1f2937", background),
-          justifyContent: item.type === "text" ? "flex-start" : "center",
-          fontStyle: item.italic ? "italic" : undefined,
-          textDecoration: item.underline ? "underline" : undefined,
-          ...style,
-        }}
-      >
-        {children ?? (hasRichText(item.text) ? <RichText text={item.text || ""} /> : item.text)}
-      </div>
-    </foreignObject>
+    <>
+      <foreignObject x={0} y={0} width={w} height={h}>
+        <div
+          ref={box}
+          className={`wb-text${cut ? " wb-text-cut" : ""}`}
+          data-fit={fit && fit !== "fixed" ? fit : undefined}
+          data-text-cut={cut ? "" : undefined}
+          style={{
+            padding,
+            fontSize: shownFontSize(item),
+            fontWeight: item.bold ? 700 : 400,
+            textAlign: item.align || "center",
+            color: colors.text(item.textColor || "#1f2937", background),
+            justifyContent: cut ? undefined : item.type === "text" ? "flex-start" : "center",
+            fontStyle: item.italic ? "italic" : undefined,
+            textDecoration: item.underline ? "underline" : undefined,
+            ...style,
+          }}
+        >
+          {children ?? (hasRichText(item.text) ? <RichText text={item.text || ""} /> : item.text)}
+        </div>
+      </foreignObject>
+      {cut && (
+        <g data-ui className="wb-text-overflow" transform={`translate(${(w - markW) / 2} ${h - markH / 2})`}>
+          <title>{t("Der Text passt nicht in das Element", "The text does not fit the element")}</title>
+          <rect width={markW} height={markH} rx={markH / 2} />
+          <path d={`M ${markW / 2 - markH * 0.3} ${markH * 0.38} L ${markW / 2} ${markH * 0.64} L ${markW / 2 + markH * 0.3} ${markH * 0.38}`} />
+        </g>
+      )}
+    </>
   );
 }
 // A covered item shows only its outline: nothing of its content is in the

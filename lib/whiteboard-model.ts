@@ -188,6 +188,10 @@ export type WhiteboardItem = {
   // Colours picked freely with the colour wheel (#455): shown as stored on
   // the dark canvas too (lib/whiteboard-own-colors.ts).
   ownColors?: string[];
+  // Text and shapes (#1017, lib/whiteboard-text-fit.ts): how the text fits
+  // the element (absent: "fixed"), and the font size shown in "shrink".
+  textFit?: "grow" | "shrink" | "fixed";
+  fitSize?: number;
 };
 export type WhiteboardMessage = {
   id: string;

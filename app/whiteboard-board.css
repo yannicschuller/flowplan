@@ -1324,3 +1324,40 @@ p.wb-frame-notes {
 .wb-table-swatches .wb-own-color-panel {
   flex-basis: 100%;
 }
+
+/* ---------- Text that fits its element (#1017) ---------- */
+/* The hidden box the board measures texts in (text-fit-measure.ts): the
+   text box of render.tsx, as high as its text. */
+.wb-fit-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+.wb-fit-measure .wb-text {
+  height: auto;
+  padding: 0;
+  overflow: visible;
+}
+/* Text that does not fit starts at the top, so the cut is at the bottom
+   edge, where the mark shows it. */
+.wb-text.wb-text-cut {
+  justify-content: flex-start;
+}
+.wb-text-overflow {
+  pointer-events: none;
+}
+.wb-text-overflow rect {
+  fill: #e03131;
+}
+.wb-text-overflow path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

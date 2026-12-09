@@ -23,6 +23,8 @@ import { RACK_DEFS, deviceSvg, rackContext, rackSvg } from "./whiteboard-rack-sv
 // Pen opacity, highlighter and collapsed frames (#455).
 import { strokeLook } from "./whiteboard-pen";
 import { foldView, isCollapsed } from "./whiteboard-collapse";
+// Text that fits its element (#1017): the size shown in "shrink".
+import { hasTextFit, shownFontSize, textFitOf } from "./whiteboard-text-fit";
 
 export type WhiteboardSvgContext = {
   // A file or image source as used in the export (relative path, https URL),
@@ -48,7 +50,9 @@ const cellHtml = (value: string) =>
 const num = (value: unknown, fallback = 0) => (typeof value === "number" && Number.isFinite(value) ? value : fallback);
 
 const STYLE =
-  ".wb-text{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;white-space:pre-wrap;word-break:break-word;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box}" +
+  ".wb-text{width:100%;height:100%;display:flex;flex-direction:column;overflow:hidden;white-space:pre-wrap;word-break:break-word;line-height:1.3;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;box-sizing:border-box}" +
+  // Text that grows or shrinks to fit (#1017) is never cut by another font.
+  ".wb-text[data-fit=grow],.wb-text[data-fit=shrink]{overflow:visible}" +
   ".wb-frame-title{font:600 14px system-ui,sans-serif;color:#495057;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   ".wb-card-body{display:flex;flex-direction:column;justify-content:center;height:100%;font:14px system-ui,sans-serif;color:#1f2937;overflow:hidden}" +
   ".wb-card-body small{color:#868e96;font-size:12px}" +
@@ -65,7 +69,7 @@ const ALIGN = new Set(["left", "center", "right", "justify"]);
 function textBox(item: WhiteboardItem, padding = 10, align?: string) {
   const style = [
     `padding:${padding}px`,
-    `font-size:${num(item.fontSize, 16)}px`,
+    `font-size:${shownFontSize({ ...item, fontSize: num(item.fontSize, 16) })}px`,
     `font-weight:${item.bold ? 700 : 400}`,
     `text-align:${[align, item.align].find((a) => a && ALIGN.has(a)) || "center"}`,
     `color:${color(item.textColor, "#1f2937")}`,
@@ -74,7 +78,8 @@ function textBox(item: WhiteboardItem, padding = 10, align?: string) {
     ...(item.underline ? ["text-decoration:underline"] : []),
   ].join(";");
   const body = hasRichText(item.text) ? `<div style="white-space:normal">${richTextHtml(item.text || "")}</div>` : text(item.text || "");
-  return html(item.w, item.h, `<div class="wb-text" style="${attr(style)}">${body}</div>`);
+  const fit = hasTextFit(item) && textFitOf(item) !== "fixed" ? ` data-fit="${textFitOf(item)}"` : "";
+  return html(item.w, item.h, `<div class="wb-text"${fit} style="${attr(style)}">${body}</div>`);
 }
 // Tags of a note as chips along its bottom edge.
 function tagChips(item: WhiteboardItem) {

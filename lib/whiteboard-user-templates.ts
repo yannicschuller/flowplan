@@ -12,6 +12,7 @@ import type { LinkPreview } from "./whiteboard-tables";
 import { safeImageSource, whiteboardItemTypes, shapeKinds, type WhiteboardItem } from "./whiteboard-model";
 import { boardEmbed, cropSchema, withValidExtras } from "./whiteboard-embeds";
 import { cleanRackFields, type CableData, type DeviceData, type RackData } from "./whiteboard-rack";
+import { textFitModes } from "./whiteboard-text-fit";
 import type { Identity } from "./types";
 
 export const MAX_TEMPLATE_ITEMS = 1000;
@@ -79,6 +80,9 @@ export const templateDraftSchema = z
     cable: z.custom<CableData>().optional(),
     rackId: z.string().max(64).optional(),
     u: z.number().optional(),
+    // Text that fits its element (#1017), checked by withValidExtras.
+    textFit: z.enum(textFitModes).optional().catch(undefined),
+    fitSize: z.number().optional(),
   })
   .strip();
 export type TemplateDraft = z.infer<typeof templateDraftSchema>;
