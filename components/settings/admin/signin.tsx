@@ -7,7 +7,6 @@
 import { useState } from "react";
 import { MagicWand } from "@phosphor-icons/react";
 import { useT } from "../../i18n";
-import { SsoWizard } from "../../sso-wizard";
 import { SsoMappings } from "../../sso-mappings";
 import { AdminDirectory, useDirectory } from "../../admin-directory";
 import { SettingGroup, SettingRow, StatusBadge } from "../../settings-ui";
@@ -15,6 +14,9 @@ import { useAdminData } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { APP_DAY_CHOICES, REMEMBER_DAY_CHOICES, SESSION_HOUR_CHOICES } from "@/lib/session-choices";
 import { AdminStatus, FixLink, InstanceNumber, InstanceSelect, InstanceSwitch, useDocs, type StatusItem } from "./parts";
+import dynamic from "next/dynamic";
+// The setup wizard loads when it opens (the settings bundle stays small).
+const SsoWizard = dynamic(() => import("../../sso-wizard").then((m) => ({ default: m.SsoWizard })), { ssr: false });
 
 export default function SigninSection() {
   const t = useT();

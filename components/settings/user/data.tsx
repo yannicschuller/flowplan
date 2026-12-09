@@ -20,7 +20,7 @@ import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { MarketplaceLink, TemplateFileButton } from "../../marketplace";
 import { SlackImportRow } from "./slack-import";
-import { ImportWizard } from "../../import-wizard";
+const ImportWizard = dynamic(() => import("../../import-wizard").then((m) => ({ default: m.ImportWizard })), { ssr: false });
 
 const StudyAnkiImport = dynamic(() => import("../../study/anki-import").then((m) => ({ default: m.StudyAnkiImport })), { ssr: false });
 

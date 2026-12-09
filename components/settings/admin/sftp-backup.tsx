@@ -11,7 +11,6 @@
 import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
-import { BackupTargetWizard } from "../../backup-target-wizard";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
@@ -21,6 +20,9 @@ import { bytes } from "../../admin-storage";
 import { Select } from "../../select";
 import { useDocs } from "./parts";
 import { ago } from "./format";
+import dynamic from "next/dynamic";
+// The setup wizard loads when it opens (the settings bundle stays small).
+const BackupTargetWizard = dynamic(() => import("../../backup-target-wizard").then((m) => ({ default: m.BackupTargetWizard })), { ssr: false });
 
 export type SftpSettings = {
   enabled: boolean;
