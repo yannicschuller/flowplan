@@ -138,7 +138,7 @@ export function WorkspaceWizard({
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [created, setCreated] = useState<{ link: string } | null>(null);
+  const [created, setCreated] = useState<{ id: string; link: string } | null>(null);
   const [notes, setNotes] = useState<Partial<Record<string, CardNote[]>>>({});
   const nameField = useRef<HTMLInputElement>(null);
   // Changed anything: closing asks first.
@@ -173,12 +173,23 @@ export function WorkspaceWizard({
         setFailed(true);
         return;
       }
-      await onCreated(String(result.id));
-      if (result.inviteLink) setCreated({ link: result.inviteLink });
-      else onClose();
+      // With an invitation link: the link first, the new workspace opens
+      // with "Fertig" (or closing) – switching under the open dialog would
+      // repaint the app behind it meanwhile.
+      if (result.inviteLink) setCreated({ id: String(result.id), link: result.inviteLink });
+      else {
+        await onCreated(String(result.id));
+        onClose();
+      }
     } finally {
       setBusy(false);
     }
+  };
+  // After the link was shown: open the new workspace, then close.
+  const finish = async () => {
+    if (!created) return onClose();
+    onClose();
+    await onCreated(created.id);
   };
   const steps: StepDialogStep[] = [
     {
@@ -215,7 +226,7 @@ export function WorkspaceWizard({
       discardText={t("Den neuen Arbeitsbereich verwerfen? Was du eingestellt hast, geht verloren.", "Discard the new workspace? What you set up will be lost.")}
       discardLabel={t("Verwerfen", "Discard")}
       onSubmit={create}
-      onClose={onClose}
+      onClose={created ? () => void finish() : onClose}
       aside={<SidebarPreview draft={draft} instanceOff={instanceOff} />}
       note={
         failed && (
@@ -227,7 +238,7 @@ export function WorkspaceWizard({
           </p>
         )
       }
-      done={created ? <CreatedView link={created.link} onDone={onClose} /> : undefined}
+      done={created ? <CreatedView link={created.link} onDone={() => void finish()} /> : undefined}
     />
   );
 }

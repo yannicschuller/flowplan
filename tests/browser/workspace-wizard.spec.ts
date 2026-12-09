@@ -157,10 +157,10 @@ test("phones: the configurator fills the screen, one step at a time", async ({ p
     await page.emulateMedia({ colorScheme: theme });
     await signIn(page);
     const dialog = await openWizard(page, true);
-    const box = (await dialog.boundingBox())!;
+    // (Measured once the opening animation, a slight scale, is over.)
     const viewport = page.viewportSize()!;
-    expect(Math.round(box.width)).toBe(viewport.width);
-    expect(Math.round(box.height)).toBeGreaterThanOrEqual(viewport.height - 1);
+    await expect.poll(async () => Math.round((await dialog.boundingBox())!.width)).toBe(viewport.width);
+    expect(Math.round((await dialog.boundingBox())!.height)).toBeGreaterThanOrEqual(viewport.height - 1);
     await expect(dialog.locator(".wizard-preview")).toBeHidden();
     const name = `Telefon ${theme} ${Date.now()}`;
     await dialog.getByLabel("Name", { exact: true }).fill(name);
