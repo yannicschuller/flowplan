@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { viewTabs } from "./database-controls";
 
 // US English: the English texts with month-first dates and weeks from
 // Sunday. "Automatic" picks it for a US browser; British English ("en")
@@ -44,7 +45,7 @@ test("a US browser gets US English: month-first dates, weeks from Sunday", async
     await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
     // 6 November 2026, month first (British English: "6 Nov 2026").
     await expect(page.getByText("Nov 6, 2026", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
-    await page.locator(".database-tabs").getByRole("button", { name: "Calendar", exact: true }).click();
+    await viewTabs(page).getByRole("button", { name: "Calendar", exact: true }).click();
     const weekdays = page.locator(".calendar-grid .weekday");
     await expect(weekdays).toHaveText(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]);
     // Phones fold the options behind "Calendar options" (#346).

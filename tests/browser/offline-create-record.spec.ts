@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { newRecordButton } from "./database-controls";
 
 // Issue #370 (report in the iPhone app): offline, a new record of a database
 // took its properties, but its content stayed "Loading …" with "This record
@@ -31,7 +32,7 @@ async function setUp(page: Page, title: string) {
 }
 // Offline: a new record with a title and a line in its content.
 async function newRecord(page: Page, entry: ReturnType<Page["getByRole"]>, name: string, text: string) {
-  await page.getByRole("button", { name: "Neu", exact: true }).first().click();
+  await (await newRecordButton(page)).click();
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15_000 });
   await page.keyboard.type(name);

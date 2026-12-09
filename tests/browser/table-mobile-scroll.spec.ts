@@ -49,6 +49,15 @@ async function fixture(page: Page) {
   return { command, database };
 }
 
+// Scrolled down, the view's tools of a table on a phone (#1013) slide away
+// and the sticky header row follows them to the top: once both are in
+// place, a row's cell is where it is measured (not under the header).
+async function settled(page: Page) {
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.evaluate(() => Promise.all([...document.querySelectorAll(".phone-tools")].flatMap((bar) => bar.getAnimations().map((a) => a.finished.catch(() => null)))));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
 // A one-finger swipe, as the touch screen sends it.
 async function swipe(cdp: CDPSession, page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
@@ -85,6 +94,7 @@ test("a wide first column stays below 40 % of a phone and the table scrolls side
   const title = page.locator('th[data-field-id="title"]');
   await expect(page.locator("tbody tr")).toHaveCount(12);
   await page.locator("tbody tr").first().evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await settled(page);
   const viewport = page.viewportSize()!;
   // Pinned: the title column alone, at most 40 % of the screen; the
   // selection column scrolls with the rest.
@@ -122,10 +132,15 @@ test("a wide first column stays below 40 % of a phone and the table scrolls side
   expect(await main.evaluate((el) => el.scrollTop)).toBeGreaterThan(top + 100);
   expect(Math.abs((await scroller.evaluate((el) => el.scrollLeft)) - scrolled)).toBeLessThan(20);
   // A swipe to the right from near the left edge scrolls the table back;
-  // the sidebar stays closed.
-  await page.locator("tbody tr").first().evaluate((el) => el.scrollIntoView({ block: "start" }));
-  expect(await page.evaluate((y) => !!document.elementFromPoint(40, y)?.closest("tbody td"), y)).toBe(true);
-  await swipe(cdp, page, { x: 40, y }, { x: 320, y: y + 3 });
+  // the sidebar stays closed. (A row in the middle: scrolled up, the
+  // view's tools and the header row are back above the first rows.)
+  const back = page.locator("tbody tr").nth(5);
+  await back.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await settled(page);
+  const backCell = (await back.locator("td").nth(1).boundingBox())!;
+  const backY = backCell.y + backCell.height / 2;
+  expect(await page.evaluate((y) => !!document.elementFromPoint(40, y)?.closest("tbody td"), backY)).toBe(true);
+  await swipe(cdp, page, { x: 40, y: backY }, { x: 320, y: backY + 3 });
   expect(await scroller.evaluate((el) => el.scrollLeft)).toBeLessThan(scrolled);
   await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
   // A tap on the cut-short title still opens the record.

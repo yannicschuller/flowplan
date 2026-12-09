@@ -1,0 +1,60 @@
+import { expect, type Page } from "@playwright/test";
+
+// A database's controls on both screens. On phones a table view shows the
+// phone tools (#1013, components/database-phone.tsx): view chips instead of
+// the tabs, one row of tools (Suchen, Filter, Sortieren, Gruppieren) whose
+// sheets replace the toolbar's chips, and the round "+" instead of "Neu" –
+// the table's own "Neue Zeile" stays. Other views keep the desktop's tabs
+// and toolbar on phones too. The specs run with the real table on phones
+// (playwright.config.ts).
+
+// The views' tabs, or on a phone's table view its view chips: find a view
+// in it by name, as before in `.database-tabs`.
+export const viewTabs = (page: Page) => page.locator(".database-tabs, .phone-view-chips");
+
+// The phone tools' row (only on a table view on a phone).
+export const phoneToolRow = (page: Page) => page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
+
+// Whether the database shows the phone tools: waits until the database
+// shows either kind of controls.
+export async function showsPhoneTools(page: Page) {
+  await expect(page.locator(".database-tabs, .phone-tool-row").first()).toBeVisible({ timeout: 30_000 });
+  return (await page.locator(".phone-tool-row").count()) > 0;
+}
+
+// "Neu" in the toolbar; with the phone tools the table's "Neue Zeile" –
+// both create a record and open it.
+export async function newRecordButton(page: Page) {
+  return (await showsPhoneTools(page))
+    ? page.locator(".data-table").getByRole("button", { name: "Neue Zeile", exact: true })
+    : page.getByRole("button", { name: "Neu", exact: true }).first();
+}
+
+// Searches the view: the toolbar's "Suchen" chip opens the field; with the
+// phone tools the search sheet takes the text and closes with "Fertig".
+export async function searchView(page: Page, text: string) {
+  if (await showsPhoneTools(page)) {
+    await phoneToolRow(page).locator(".phone-tool").first().click();
+    const sheet = page.getByRole("dialog", { name: "Suchen" });
+    await sheet.getByPlaceholder("Suchen …", { exact: true }).fill(text);
+    await sheet.getByRole("button", { name: "Fertig", exact: true }).click();
+    await expect(sheet).toHaveCount(0);
+    return;
+  }
+  const field = page.getByPlaceholder("Suchen …", { exact: true });
+  if (!(await field.isVisible())) await page.locator("button.toolbar-chip", { hasText: "Suchen" }).first().click();
+  await expect(field).toBeVisible();
+  await field.fill(text);
+}
+
+// Opens the advanced filter ("Filter bearbeiten"): from the toolbar's
+// "Filtern" chip, with the phone tools from the filter sheet.
+export async function openAdvancedFilter(page: Page) {
+  if (await showsPhoneTools(page)) {
+    await phoneToolRow(page).getByRole("button", { name: "Filter", exact: true }).click();
+    await page.getByRole("dialog", { name: "Filter" }).getByRole("button", { name: "Erweiterter Filter mit Gruppen …", exact: true }).click();
+  } else {
+    await page.getByRole("button", { name: /^Filtern/ }).first().click();
+    await page.getByRole("button", { name: "Erweitert …", exact: true }).first().click();
+  }
+}

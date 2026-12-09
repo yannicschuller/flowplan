@@ -1,15 +1,20 @@
 import { test, expect, type Page } from "@playwright/test";
+import { showsPhoneTools } from "./database-controls";
 
 // A date property with "Mit Uhrzeit" switched off (#327): table cells and
 // forms offer no "+ Uhrzeit", a record that already has a time keeps it
 // and can lose it, and the setting counts the records with a time.
 test.use({ timezoneId: "UTC" });
 
-async function databaseSearch(page: Page) {
+// A click beside a cell's editor saves and closes it: into the view's
+// search, or with the phone tools (search in a sheet, #1013) on the page's
+// title.
+async function clickBeside(page: Page) {
+  if (await showsPhoneTools(page)) return page.locator("textarea.page-title").first().click();
   const field = page.getByLabel("Datenbank durchsuchen", { exact: true });
   if (!(await field.isVisible()))
     await page.locator("button.toolbar-chip", { hasText: "Suchen" }).first().click();
-  return field;
+  await field.click();
 }
 
 test("date property without time: cells and forms offer no time, existing times can be removed", async ({ page, browser }, info) => {
@@ -78,7 +83,7 @@ test("date property without time: cells and forms offer no time, existing times 
   await expect(editor.getByRole("button", { name: "Datum entfernen: Fällig", exact: true })).toBeVisible();
   await expect(editor.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath(`cell-${info.project.name}.png`) });
-  await (await databaseSearch(page)).click();
+  await clickBeside(page);
 
   // The record with a time: it is still shown and can be removed – then
   // there is no way back to a time.
@@ -88,13 +93,13 @@ test("date property without time: cells and forms offer no time, existing times 
   await expect(editor.getByLabel("Fällig: Uhrzeit", { exact: true })).toHaveValue("14:05");
   await editor.getByRole("button", { name: "Uhrzeit entfernen: Fällig", exact: true }).click();
   await expect(editor.getByLabel("Fällig: Uhrzeit", { exact: true })).toHaveCount(0);
-  await (await databaseSearch(page)).click();
+  await clickBeside(page);
   await expect.poll(async () => (await cells(timed.id)).due).toBe("2026-09-04");
   await expect(timedRow.locator(".date-cell").first()).not.toContainText("14:05");
   await timedRow.locator("td").nth(2).click();
   await expect(editor.getByLabel("Fällig", { exact: true })).toHaveAttribute("type", "date");
   await expect(editor.getByRole("button", { name: "Uhrzeit hinzufügen: Fällig", exact: true })).toHaveCount(0);
-  await (await databaseSearch(page)).click();
+  await clickBeside(page);
 
   // The server refuses a new time with a readable message.
   const refused = await post({ action: "row.update", pageId: db.id, rowId: allDay.id, version: (await read()).rows.find((r: { id: string }) => r.id === allDay.id).version, cells: { due: "2026-09-05T09:00:00Z" } });

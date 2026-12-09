@@ -107,14 +107,19 @@ for (const scheme of ["light", "dark"] as const) {
       await expectNoVerticalScroll(page, hash);
     }
 
-    // A database with several views: the view tabs. (The workspace exists
-    // after the first visit.)
+    // A database with several views: the view chips of its table on a
+    // phone (#1013), and the tabs of its board. (The workspace exists after
+    // the first visit.)
     const boot = await (await page.request.get("/api/bootstrap")).json();
     const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Streifen ${Date.now()}`, kind: "database" });
     await page.goto(`/#page=${db.id}`);
+    const chips = page.locator(".phone-view-chips");
+    await expect(chips).toBeVisible({ timeout: 30_000 });
+    await expectNoVerticalScroll(page, "database", ["phone-view-chip"]);
+    await chips.getByRole("button", { name: "Board", exact: true }).click();
     const tabs = page.locator(".database-tabs");
     await expect(tabs).toBeVisible({ timeout: 30_000 });
-    await expectNoVerticalScroll(page, "database", ["database-tabs"]);
+    await expectNoVerticalScroll(page, "database board", ["database-tabs"]);
 
     // The editor with the formatting toolbar on a phone, and a tabs block
     // (#272) with more tabs than fit.

@@ -55,6 +55,9 @@ test("the database search's text and placeholder sit in the middle of the field 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await openDatabase(page, info.project.name);
+  // On phones a table view searches in a sheet (#1013); the chip is in the
+  // toolbar of the other views, here the board's.
+  if (phone) await page.locator(".phone-view-chips").getByRole("button", { name: "Board", exact: true }).tap();
 
   const chip = page.locator("button.toolbar-chip", { hasText: "Suchen" }).first();
   if (phone) await chip.tap();

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { newRecordButton } from "./database-controls";
 import { openSidebarTool } from "./sidebar-tools";
 
 async function setup(page: Page, kind: string, title: string) {
@@ -35,7 +36,7 @@ test("a right click on a page in the sidebar opens its actions", async ({ page }
 test("a new record opens with its title ready for typing", async ({ page }) => {
   const { host } = await setup(page, "database", `Titel ${Date.now()}`);
   await page.goto(`/#page=${host.id}`);
-  await page.getByRole("button", { name: /^Neu$/ }).first().click();
+  await (await newRecordButton(page)).click();
   const title = page.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused();
   await page.keyboard.type("Objektive packen");

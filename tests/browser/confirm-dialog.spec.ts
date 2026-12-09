@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { showsPhoneTools, viewTabs } from "./database-controls";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -93,9 +94,14 @@ test("deleting a view from its menu asks first; a click beside the dialog cancel
   await page.goto(`/#page=${id}`);
   const tabs = page.locator(".database-tabs");
   const tab = (name: string) => tabs.getByRole("button", { name, exact: true });
-  await tab(start[0]).click({ button: "right" });
+  // The board's tab: on phones a table view shows view chips without a
+  // menu (#1013), other views keep the tabs.
+  const board = start[1];
+  expect(board).toBe("Board");
+  if (await showsPhoneTools(page)) await viewTabs(page).getByRole("button", { name: board, exact: true }).click();
+  await tab(board).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Duplizieren" }).click();
-  const copy = `${start[0]} (Kopie)`;
+  const copy = `${board} (Kopie)`;
   await expect(tab(copy)).toHaveAttribute("aria-current", "true");
   await expect.poll(viewNames).toHaveLength(start.length + 1);
 

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { showsPhoneTools } from "./database-controls";
 
 // Set up sprints, plan a record from the backlog, start and complete.
 test("sprint planning from the backlog to completion", async ({ page }, info) => {
@@ -30,9 +31,13 @@ test("sprint planning from the backlog to completion", async ({ page }, info) =>
   await command({ action: "row.create", pageId: db.id, cells: { title: "Login bauen", status: "Offen" } });
   await command({ action: "row.create", pageId: db.id, cells: { title: "Doku", status: "Erledigt" } });
   await page.goto(`/#page=${db.id}`);
-  // A new database has several views: the ones beyond the fifth are under "Weitere".
-  await page.getByRole("button", { name: /^Weitere Ansichten/ }).click();
-  await page.getByRole("menuitem", { name: "Planung" }).click();
+  // A new database has several views: the ones beyond the fifth are under
+  // "Weitere"; a phone's view chips scroll sideways and show them all.
+  if (await showsPhoneTools(page)) await page.locator(".phone-view-chips").getByRole("button", { name: "Planung", exact: true }).click();
+  else {
+    await page.getByRole("button", { name: /^Weitere Ansichten/ }).click();
+    await page.getByRole("menuitem", { name: "Planung" }).click();
+  }
   await page.getByRole("button", { name: "Sprints einrichten" }).click();
   const sprint = page.getByRole("region", { name: "Sprint 1" });
   await expect(sprint).toBeVisible({ timeout: 30_000 });

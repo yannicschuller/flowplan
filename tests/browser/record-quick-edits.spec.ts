@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
+import { newRecordButton } from "./database-controls";
 
 // Issue #104: a new record, its title typed and right away the next fields
 // changed – on a slow connection a later change carried the record's version
@@ -148,7 +149,7 @@ test("a new record: title, then status and priority right away", async ({ page }
   const server = await slowServer(page, db.id);
 
   const created = reloadedAfter(page, db.id, "row.create");
-  await page.getByRole("button", { name: "Neu", exact: true }).first().click();
+  await (await newRecordButton(page)).click();
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });
@@ -201,7 +202,7 @@ test("a new record: title, then right away the table's cells", async ({ page }, 
   const server = await slowServer(page, db.id);
 
   const created = reloadedAfter(page, db.id, "row.create");
-  await page.getByRole("button", { name: "Neu", exact: true }).first().click();
+  await (await newRecordButton(page)).click();
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });

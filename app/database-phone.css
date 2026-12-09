@@ -24,14 +24,16 @@
 [data-motion="reduced"] .phone-tools {
   transition: none;
 }
-.phone-view-chips > div,
-.phone-filter-chips > div {
+/* The scrollers themselves (ScrollFade's inner box, the fade on its
+   parent), not the row of chips inside, which is as wide as its chips. */
+.phone-view-chips,
+.phone-filter-chips {
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
-.phone-view-chips > div::-webkit-scrollbar,
-.phone-filter-chips > div::-webkit-scrollbar {
+.phone-view-chips::-webkit-scrollbar,
+.phone-filter-chips::-webkit-scrollbar {
   display: none;
 }
 .phone-view-chip-row {
@@ -39,6 +41,22 @@
   gap: 6px;
   width: max-content;
   padding: 1px 0;
+}
+/* A view chip is 34 px tall, its area for a finger 44 px: 5 px above and
+   below inside the scroller (which clips), taken back by its margin. */
+.phone-view-chips {
+  margin: -4px 0;
+}
+.phone-view-chips > .phone-view-chip-row {
+  padding: 5px 0;
+}
+.phone-view-chip {
+  position: relative;
+}
+.phone-view-chip::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0; /* from inside the 1 px border */
 }
 .phone-view-chip {
   display: inline-flex;
@@ -60,6 +78,8 @@
   color: var(--bg);
 }
 .phone-view-add {
+  justify-content: center;
+  min-width: 44px;
   padding: 0 10px;
 }
 .phone-tool-row {
@@ -85,6 +105,12 @@
 .phone-tool-extra > button {
   color: var(--secondary);
   white-space: nowrap;
+}
+/* The view's further actions (export, import, tools): 44 px for a finger,
+   as the row's own icon buttons. */
+.phone-tool-extra button {
+  min-width: 44px;
+  min-height: 44px;
 }
 .phone-tool {
   display: inline-flex;

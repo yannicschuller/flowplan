@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { viewTabs } from "./database-controls";
 
 // Colours of select options (#242): set in the property settings, shown in
 // the table and on the board; a new option gets one by itself; "Assign
@@ -46,7 +47,7 @@ test("option colours: settings, table, board, new options, automatic colours, ch
   // The table shows it …
   await expect(page.locator(".data-table .tag.opt-purple", { hasText: first }).first()).toBeVisible();
   // … and the board's column.
-  await page.locator(".database-tabs").getByText("Board", { exact: true }).click();
+  await viewTabs(page).getByText("Board", { exact: true }).click();
   await expect(page.getByRole("region", { name: `Gruppe ${first}` }).locator("header .tag")).toHaveClass(/opt-purple/);
 
   // A new column is a new option: it gets a colour by itself.
@@ -60,7 +61,7 @@ test("option colours: settings, table, board, new options, automatic colours, ch
   expect(grown.optionColors?.["Warten auf Kunde"]).toBe("orange");
 
   // Every option at once; "Undo" brings the draft back, saving stores it.
-  await page.locator(".database-tabs").getByText(/^(Alle|Tabelle|Alle Aufgaben)/).first().click();
+  await viewTabs(page).getByText(/^(Alle|Tabelle|Alle Aufgaben)/).first().click();
   await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
   await dialog.getByRole("button", { name: "Farben automatisch vergeben" }).click();
   await expect(dialog.getByRole("button", { name: `Farbe von ${first}: Blau` })).toBeVisible();

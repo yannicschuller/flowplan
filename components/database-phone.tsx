@@ -627,7 +627,7 @@ export function PhoneTools({
       <ScrollFade className="phone-view-chips" role="group" aria-label={t("Ansichten", "Views")}>
         <div ref={chipRow} className="phone-view-chip-row">
           {views.map((v) => (
-            <button key={v.id} type="button" className="phone-view-chip" aria-current={v.id === current ? "true" : undefined} onClick={() => onView(v.id)}>
+            <button key={v.id} type="button" className="phone-view-chip" data-view-id={v.id} aria-current={v.id === current ? "true" : undefined} onClick={() => onView(v.id)}>
               {v.icon}
               {v.name}
             </button>
