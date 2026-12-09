@@ -1141,6 +1141,9 @@ const exact: Record<string, string> = {
   "Änderung zu groß.": "Change too large.",
   "Datenbank ist gesperrt.": "Database is locked.",
   "Keine Datenbank.": "Not a database.",
+  // Large databases in windows (lib/row-window.ts).
+  "Verschlüsselte Datenbanken laden ihre Einträge im Browser.": "Encrypted databases load their records in the browser.",
+  "Keine Spalten.": "No columns.",
   "Doppelte Einträge in der Auswahl.": "Duplicate records in the selection.",
   "Eintrag nicht gefunden.": "Record not found.",
   // Sub-pages under records (#231, lib/record-pages.ts).

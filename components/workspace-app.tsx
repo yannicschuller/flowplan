@@ -411,6 +411,7 @@ import { openWhatsNew, setUpdateNotesLevelLocal } from "@/lib/update-notes-clien
 import { visiblePoll } from "@/lib/visible-poll";
 import { LIVE_REFRESH_MS, POLL_REFRESH_MS, PRESENCE_REFRESH_MS, useWorkspaceSignals } from "./use-workspace-signals";
 import { pageRequest, withPageRows } from "./page-rows";
+import type { RowsUpdate } from "./row-window";
 import { useNotificationSoundAlerts } from "./use-notification-sound-alerts";
 import { WhatsNew } from "./whats-new";
 // Calls (#952): the header's button and the call screen's place; the call
@@ -1455,6 +1456,16 @@ export default function WorkspaceApp({
     }
   }, []);
   refreshRef.current = refresh;
+  // A large database's records as its view loaded them (components/row-window.ts).
+  const setPageRows = useCallback(
+    (pageId: string, update: RowsUpdate) =>
+      setData((d) => {
+        if (!d || d.page.id !== pageId) return d;
+        const next = update(d.rows || [], d.rowsWindow);
+        return { ...d, rows: next.rows, rowsWindow: next.info };
+      }),
+    [],
+  );
   // The open page, when it was made offline and is not on the server yet.
   const localOpen = data?.offlineNew ? localPageChange(offlineQueue.queue, offlineQueue.failed, data.page.id) : null;
   // Flashcard ratings made offline (components/study/sync.ts): sent once
@@ -7424,6 +7435,7 @@ export default function WorkspaceApp({
                         onFilesDrop={phone ? undefined : (dropped) => dropFilesOnDatabase(dropped, data.page)}
                         onFilesPick={(files) => dropFilesOnDatabase(files.map((file) => ({ file })), data.page)}
                         onSortInbox={boot.captureInbox?.pageId === data.page.id ? () => setInboxSort(data.page.id) : undefined}
+                        onRows={(update) => setPageRows(data.page.id, update)}
                       />
                     </>
                   ) : data.page.kind === "journal" && data.journal ? (

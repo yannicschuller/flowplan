@@ -23,6 +23,9 @@
 // old cursor, a changed print, a reset (the creator of a private record
 // changed), too many changes – gets all records again.
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { demoSignInAllowed } from "./e2e-build";
 import { all, one } from "./db";
 import { pageRole } from "./permissions";
 import { canManageRow, restrictedGrants, rowGrants, visibleRows } from "./row-access";
@@ -143,12 +146,25 @@ export async function rowsDelta(user: Identity, page: Page, since: string, role?
 
 // Above this many records (visible to the person) the app loads a
 // database's records in windows of the view (lib/row-window.ts) instead of
-// all at once; FLOWPLAN_ROWS_PAGE_THRESHOLD changes it (the browser specs
-// lower it).
+// all at once; FLOWPLAN_ROWS_PAGE_THRESHOLD changes it. The browser specs
+// lower it for one test through the file THRESHOLD_HOOK in the data folder
+// – read only where the demo sign-in is allowed (`next dev`, the specs'
+// build with FLOWPLAN_E2E_DEMO=1), never by a production server.
 export const ROWS_PAGE_THRESHOLD = 10_000;
+export const THRESHOLD_HOOK = "test-rows-page-threshold";
 export function rowsPageThreshold() {
+  const valid = (n: number) => Number.isInteger(n) && n > 0;
   const raw = Number(process.env.FLOWPLAN_ROWS_PAGE_THRESHOLD);
-  return Number.isInteger(raw) && raw > 0 ? raw : ROWS_PAGE_THRESHOLD;
+  if (valid(raw)) return raw;
+  if (demoSignInAllowed()) {
+    try {
+      const hook = Number(readFileSync(join(/* turbopackIgnore: true */ process.env.FLOWPLAN_DATA_DIR || "./data", THRESHOLD_HOOK), "utf8").trim());
+      if (valid(hook)) return hook;
+    } catch {
+      // No hook: the default.
+    }
+  }
+  return ROWS_PAGE_THRESHOLD;
 }
 // The records of the database that this person sees, counted (`hidden`:
 // hiddenRowIds() of the person).

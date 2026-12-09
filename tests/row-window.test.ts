@@ -52,6 +52,9 @@ const views = [
   { id: "open", name: "Offen", type: "table", filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Offen" }] }, sorts: [{ field: "amount", direction: "desc" }] },
   { id: "big", name: "Groß", type: "list", filterGroup: { kind: "group", join: "or", rules: [{ kind: "condition", field: "total", op: "gt", value: "500" }, { kind: "condition", field: "date", op: "before", value: "2026-03-01" }] }, sorts: [{ field: "owner", direction: "asc" }, { field: "title", direction: "desc" }] },
   { id: "calc", name: "Rechnen", type: "table", calculations: { qty: "average", status: "count", amount: "none" } },
+  // Calculations of stored properties only: just their cells are read.
+  { id: "light", name: "Leicht", type: "table", calculations: { total: "none", qty: "max", status: "count", date: "earliest_date" } },
+  { id: "lightFiltered", name: "Leicht gefiltert", type: "table", calculations: { total: "none", owner: "count_values" }, filterGroup: { kind: "group", join: "and", rules: [{ kind: "condition", field: "qty", op: "gt", value: "3" }] }, sorts: [{ field: "date", direction: "desc" }] },
 ].map((v) => ({ filters: [], sorts: [], ...v })) as unknown as View[];
 await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pid);
 let seed = 11;
@@ -110,7 +113,7 @@ async function stitched(user: Identity, viewId: string, query = "", step = 17) {
 
 test("the windows of a view are what queryRows() gives over every record", async () => {
   for (const user of [ana, ben])
-    for (const viewId of ["all", "open", "big", "calc"])
+    for (const viewId of ["all", "open", "big", "calc", "lightFiltered"])
       for (const query of ["", "alpha", "zürich", "Ben"]) {
         const expected = await reference(user, viewId, query);
         const got = await stitched(user, viewId, query);
@@ -161,7 +164,7 @@ test("every record: all=1 is the page's records, slim", async () => {
 
 test("the footer, select all and the CSV cover every record of the view", async () => {
   for (const user of [ana, ben])
-    for (const viewId of ["all", "calc", "open"]) {
+    for (const viewId of ["all", "calc", "open", "light", "lightFiltered"]) {
       const expected = await reference(user, viewId);
       const view = views.find((v) => v.id === viewId)!;
       const first = (await windowRows(user, pid, { view: viewId, offset: 0, limit: 10 })) as Window;

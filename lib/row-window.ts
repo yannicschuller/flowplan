@@ -49,6 +49,8 @@ export type WindowRequest = {
   // Only the ids and versions of the view's records ("select all"), up to
   // one more than a bulk action takes.
   ids?: boolean;
+  // One record by id (a record opened outside the loaded window).
+  row?: string;
 };
 export type RowWindow = {
   total: number;
@@ -92,6 +94,10 @@ export async function windowRows(user: Identity, pageId: string, request: Window
   // Read before the records: a change after it comes again with the next window.
   const cursor = await rowsCursor(user, page, role);
   const slim = (rows: Row[]) => rows.map((r) => slimRow(r as Row & Record<string, unknown>, role));
+  if (request.row) {
+    const shown = await presentRows(user, page, await storedRows(page.id, [request.row]), { only: true });
+    return { total: shown.length, offset: 0, rows: slim(shown), cursor };
+  }
   if (request.all) {
     const shown = await presentRows(user, page, await allRows(page.id));
     return { total: shown.length, offset: 0, rows: slim(shown), cursor };
@@ -112,10 +118,12 @@ export async function windowRows(user: Identity, pageId: string, request: Window
     const found = await queryDatabaseRows(user, page, fields, view, { ...options, offset, limit, stored: true });
     return { total: found.total, offset, rows: slim(await presentRows(user, page, found.rows, { only: true })), cursor };
   }
-  // The footer needs every record of the view, computed; the window is a
-  // slice of them, sent with its stored cells.
-  const found = await queryDatabaseRows(user, page, fields, view, options);
-  const summaries = Object.fromEntries(fields.filter((f) => summarised(view, f)).map((f) => [f.id, columnSummary(f, found.rows, calculationFor(view.calculations, f.id))]));
+  // The footer needs every record of the view – only the cells it sums up
+  // where they need no computing; the window is a slice of them, sent with
+  // its stored cells.
+  const totalled = fields.filter((f) => summarised(view, f));
+  const found = await queryDatabaseRows(user, page, fields, view, { ...options, cells: totalled.map((f) => f.id) });
+  const summaries = Object.fromEntries(totalled.map((f) => [f.id, columnSummary(f, found.rows, calculationFor(view.calculations, f.id))]));
   const ids = found.rows.slice(offset, offset + limit).map((r) => r.id);
   const records = ids.length ? await storedRows(page.id, ids) : [];
   return { total: found.total, offset, rows: slim(await presentRows(user, page, records, { only: true })), cursor, summaries };

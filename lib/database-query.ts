@@ -351,6 +351,11 @@ export type DatabaseQuery = {
   // The records with their stored cells (as visibleRows() gives them), not
   // computed – the app computes them itself (lib/row-window.ts).
   stored?: boolean;
+  // Only these cells of every record of the view, in its order – no whole
+  // records, no page: the footer's calculations (lib/row-window.ts). Where
+  // the answer needs computed cells anyway (a search, a filter or sort on
+  // a formula, …, or one of these is computed) the records come whole.
+  cells?: string[];
 };
 type Light = {
   id: string;
@@ -389,6 +394,9 @@ export async function queryDatabaseRows(
   const sorts = view.sorts || [];
   const reads = filterFieldIds(group);
   for (const s of sorts) reads.add(s.field);
+  const only = options.cells?.filter((id) => byId.has(id)) ?? null;
+  const cellsOnly = !!only && !only.some((id) => COMPUTED.has(byId.get(id)!.type));
+  if (cellsOnly) for (const id of only!) reads.add(id);
   // Computed cells, a search, or a sort by the titles of related records.
   const computed =
     !!query ||
@@ -430,7 +438,7 @@ export async function queryDatabaseRows(
     return { total: shown.length, rows: slice(shown).map((r) => byId.get(r.id)!) };
   }
 
-  if (!filterCount(group) && !sorts.length && !view.rowOrder?.length) {
+  if (!cellsOnly && !filterCount(group) && !sorts.length && !view.rowOrder?.length) {
     // No filter, no order of its own: the page straight from SQL, without
     // the records hidden from this reader.
     const restricted = (await all<{ id: string; access: string; created_by: string | null }>(
@@ -482,6 +490,8 @@ export async function queryDatabaseRows(
   const matched = candidates.filter((r) => matchesFilterGroup(r.cells, group, fields, now));
   if (options.countOnly) return { total: matched.length, rows: [] };
   if (sorts.length || view.rowOrder?.length) matched.sort(rowComparator(fields, view, {}, {}, options.labels));
+  // The cells asked for (and those the filter and sorts read), of every record.
+  if (cellsOnly) return { total: matched.length, rows: matched as (Row & { role: Role })[] };
   const wanted = slice(matched).map((r) => r.id);
   if (!wanted.length) return { total: matched.length, rows: [] };
   const loaded = new Map(
