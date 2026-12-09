@@ -128,7 +128,9 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useState<SsoDraft>(initial);
   const [mapping, setMapping] = useState<Mapping>({ ssoGroup: "", workspaceId: data?.workspaces?.[0]?.id ?? "", role: "editor" });
   const [directory, setDirectory] = useState<DirectoryOverview | null>(null);
-  const [scimToken, setScimToken] = useState<{ name: string; token: string } | null>(null);
+  // afterRequest: the newest SCIM request before the token was created – the
+  // test step shows only what arrived since, not an older provider's request.
+  const [scimToken, setScimToken] = useState<{ name: string; token: string; afterRequest: number } | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
@@ -196,8 +198,9 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
           busy={busy}
           error={error}
           onCreateToken={async (name) => {
+            const afterRequest = directory?.scim.requests[0]?.id ?? 0;
             const result = await directoryAct("token", { action: "scim.token.create", name });
-            if (result?.token) setScimToken({ name, token: result.token });
+            if (result?.token) setScimToken({ name, token: result.token, afterRequest });
           }}
         />
       ),
@@ -210,6 +213,7 @@ export function SsoWizard({ onClose }: { onClose: () => void }) {
         <TestStep
           draft={draft}
           directory={directory}
+          scimAfterRequest={scimToken?.afterRequest ?? null}
           oidcConfigured={!!data?.oidcConfigured}
           report={[...(data?.ssoGroups ?? [])].sort((a, b) => b.at - a.at)[0] ?? null}
           busy={busy}
@@ -460,6 +464,7 @@ function ConnectionStep({
 function TestStep({
   draft,
   directory,
+  scimAfterRequest,
   oidcConfigured,
   report,
   busy,
@@ -469,6 +474,7 @@ function TestStep({
 }: {
   draft: SsoDraft;
   directory: DirectoryOverview | null;
+  scimAfterRequest: number | null;
   oidcConfigured: boolean;
   report: { at: number; claim: string; claimMissing: boolean | null; groupCount: number; adminGroup: string; hasAdminGroup: boolean } | null;
   busy: string;
@@ -484,7 +490,7 @@ function TestStep({
     </button>
   );
   if (draft.kind === "scim") {
-    const latest = directory?.scim.requests[0];
+    const latest = directory?.scim.requests.find((r) => scimAfterRequest === null || r.id > scimAfterRequest);
     return (
       <div className="setup-step">
         <p className="wizard-hint">

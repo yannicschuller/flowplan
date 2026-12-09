@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { adminContext, devices, shot, shots } from "./setup-wizards";
 
@@ -23,9 +23,15 @@ async function publishedPage(command: (d: Record<string, unknown>) => Promise<Re
   await command({ action: "page.publish", pageId: created.id, enabled: true });
   return created.id;
 }
+// The field's name starts with "Domain"; its hint is part of the label.
+const domainField = (dialog: Locator) => dialog.getByRole("textbox", { name: /^Domain\b/ });
 async function openWeb(page: Page, pageId: string) {
   await page.goto(`/#page=${pageId}`);
-  await page.getByRole("button", { name: "Teilen" }).first().click();
+  // Phones have "Teilen" in the page's actions menu, not in the top bar.
+  if (page.viewportSize()!.width < 600) {
+    await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await page.getByRole("menuitem", { name: "Teilen", exact: true }).click();
+  } else await page.getByRole("button", { name: "Teilen" }).first().click();
   const share = page.getByRole("dialog", { name: "Seite teilen" });
   await share.getByRole("tab", { name: /Web/ }).click();
   await share.locator(".sh-opt-block").filter({ hasText: "Eigene Domain" }).locator("button.sh-value").click();
@@ -40,9 +46,9 @@ async function fullWay(page: Page, pageId: string, title: string, host: string, 
   const dialog = page.getByRole("dialog", { name: "Eigene Domain einrichten" });
   await expect(dialog).toBeVisible();
   // 1 Domain: refused names keep "Weiter einrichten" off.
-  await dialog.getByLabel("Domain", { exact: true }).fill("localhost");
+  await domainField(dialog).fill("localhost");
   await expect(dialog.getByRole("button", { name: "Weiter einrichten" })).toBeDisabled();
-  await dialog.getByLabel("Domain", { exact: true }).fill(`https://${host}/start`);
+  await domainField(dialog).fill(`https://${host}/start`);
   await shot(page, `after-domain-1-name-${prefix}`);
   await dialog.getByRole("button", { name: "Weiter einrichten" }).click();
   // 2 DNS: TXT and CNAME, names without the zone.
@@ -59,7 +65,7 @@ async function fullWay(page: Page, pageId: string, title: string, host: string, 
   // 3 Prüfen: not there yet, then there.
   writeFileSync(dnsFile(), "{}");
   await dialog.getByRole("button", { name: "Jetzt prüfen" }).click();
-  await expect(dialog.getByText("Noch nicht bestätigt")).toBeVisible();
+  await expect(dialog.getByText("Noch nicht bestätigt", { exact: true })).toBeVisible();
   await expect(dialog.getByText(/Der TXT-Eintrag ist noch nicht zu finden/)).toBeVisible();
   await shot(page, `after-domain-3-failed-${prefix}`);
   writeFileSync(dnsFile(), JSON.stringify({ [`_flowplan-verify.${host}`]: [[value]] }));
@@ -98,11 +104,14 @@ test("the quick way adds the domain; the whole way checks it and says what it se
     await share.getByRole("button", { name: "Eigene Domain einrichten …" }).click();
     const dialog = page.getByRole("dialog", { name: "Eigene Domain einrichten" });
     const quick = `schnell-${Date.now()}.example.org`;
-    await dialog.getByLabel("Domain", { exact: true }).fill(quick);
+    await domainField(dialog).fill(quick);
     await dialog.getByRole("button", { name: "Nur eintragen" }).click();
     await expect(dialog).toBeHidden();
     await expect(share.locator(".publication-domain")).toContainText(quick);
     expect((await (await page.request.get(`/api/domains?page=${pageId}`)).json()).domain.host).toBe(quick);
+    // Close the share dialog: the whole way opens it afresh.
+    await share.getByRole("button", { name: "Fertig" }).click();
+    await expect(share).toBeHidden();
     await command({ action: "domain.remove", pageId });
     // The whole way.
     await fullWay(page, pageId, title, `docs-${Date.now()}.example.org`, "run");
@@ -122,7 +131,7 @@ test("phones: the wizard fills the screen without sideways overflow", async ({ b
     await share.getByRole("button", { name: "Eigene Domain einrichten …" }).click();
     const dialog = page.getByRole("dialog", { name: "Eigene Domain einrichten" });
     await expect.poll(async () => Math.round((await dialog.boundingBox())!.width)).toBe(390);
-    await dialog.getByLabel("Domain", { exact: true }).fill(`tel-${Date.now()}.example.org`);
+    await domainField(dialog).fill(`tel-${Date.now()}.example.org`);
     await dialog.getByRole("button", { name: "Weiter einrichten" }).click();
     await expect(dialog.locator('.setup-record[data-type="TXT"]')).toBeVisible();
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

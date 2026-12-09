@@ -28,7 +28,7 @@ async function oidcWay(page: Page, prefix: string, save: boolean) {
   const next = () => dialog.getByRole("button", { name: "Weiter", exact: true }).click();
   // 1 Art: OIDC with Keycloak.
   await expect(dialog.getByRole("radio", { name: /Single Sign-on \(OIDC\)/ })).toBeChecked();
-  await expect(dialog.getByRole("radio", { name: "Keycloak" })).toBeChecked();
+  await expect(dialog.getByRole("radio", { name: "Keycloak", exact: true })).toBeChecked();
   await shot(page, `after-sso-1-kind-${prefix}`);
   await next();
   // 2 Adresse: the callback.

@@ -128,10 +128,11 @@ test("phones: the wizard fills the screen without sideways overflow", async ({ b
     await page.getByRole("button", { name: "Backup-Ziel einrichten …" }).click();
     const dialog = page.getByRole("dialog", { name: "Backup-Ziel einrichten" });
     await expect.poll(async () => Math.round((await dialog.boundingBox())!.width)).toBe(390);
-    for (let i = 0; i < 2; i++) {
-      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-      await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
-    }
+    // Step 1, then step 2 (whose "Weiter" waits for the login).
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
+    await expect(dialog.getByLabel("Benutzer der Storage Box")).toBeVisible();
+    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     await dialog.getByLabel("Benutzer der Storage Box").fill("u123456");
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   } finally {
