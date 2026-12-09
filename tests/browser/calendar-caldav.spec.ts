@@ -4,9 +4,9 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { CalDavMock } from "../caldav-server-mock";
 
-// Connect a CalDAV account in the settings (server address, username, app
-// password) against the local mock (#460), then sync a database view with
-// its calendar through "Kalender-Sync". The test server allows 127.0.0.1
+// A CalDAV account (server address, username, app password) against the
+// local mock (#460), listed in the settings, then a database view synced
+// with its calendar through "Kalender-Sync". The test server allows 127.0.0.1
 // (FLOWPLAN_CALDAV_ALLOW_PRIVATE in scripts/e2e-server.mjs).
 test("connecting a CalDAV calendar in the settings and syncing a view with it", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
@@ -32,21 +32,16 @@ test("connecting a CalDAV calendar in the settings and syncing a view with it", 
   try {
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
-    await page.goto(`${origin}/#settings/connections`);
-    await page.getByRole("button", { name: "Mit CalDAV verbinden" }).click({ timeout: 30_000 });
-    const form = page.getByRole("form", { name: "CalDAV-Kalender verbinden" });
-    await form.getByLabel("Server-Adresse").fill(mock.origin);
-    await form.getByLabel("Benutzername").fill(username);
-    // A wrong password: the server's refusal is shown, nothing is connected.
-    await form.getByLabel("App-Passwort").fill("falsch");
-    await form.getByRole("button", { name: "Verbinden", exact: true }).click();
-    await expect(page.getByText(/Benutzername oder App-Passwort abgelehnt/).first()).toBeVisible();
-    await form.getByLabel("App-Passwort").fill(password);
-    await form.getByRole("button", { name: "Verbinden", exact: true }).click();
+    // The account (connected step by step in calendar-wizard.spec.ts), here
+    // through the wizard's own request: a wrong password is refused.
+    const connectDav = (pw: string) => context.request.post(`${origin}/api/calendar-sync/caldav`, { headers: { origin }, data: { url: mock.origin, username, password: pw } });
+    const refused = await connectDav("falsch");
+    expect(refused.ok()).toBe(false);
+    expect(await refused.text()).toMatch(/App-Passwort abgelehnt|refused the username or app password/);
+    expect((await connectDav(password)).ok()).toBe(true);
     const account = `${username}@${new URL(mock.origin).host}`;
-    await expect(page.getByRole("status").filter({ hasText: `${account} verbunden (1 Kalender)` })).toBeVisible();
-    await expect(form).toHaveCount(0);
-    await expect(page.getByText(`CalDAV · ${account}`)).toBeVisible();
+    await page.goto(`${origin}/#settings/connections`);
+    await expect(page.getByText(`CalDAV · ${account}`)).toBeVisible({ timeout: 30_000 });
 
     // A database with a calendar view, synced with the account's calendar.
     const api = context.request;

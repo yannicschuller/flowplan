@@ -554,11 +554,13 @@ const pages: Scene[] = [
       await page.locator(".pre-join").waitFor();
     },
   },
+  // "Meeting planen" as steps (components/scheduling/meeting-wizard.tsx):
+  // the first step with the quick path, then the time.
   {
     id: "meetings-plan",
     group: "Dialogs",
     title: "Meetings – plan a meeting",
-    covers: ["components/scheduling/meeting-dialog.tsx"],
+    covers: ["components/scheduling/meeting-wizard.tsx", "components/step-dialog.tsx"],
     realTime: true,
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
@@ -567,13 +569,11 @@ const pages: Scene[] = [
       await page.getByRole("dialog").waitFor();
     },
   },
-  // The invitees: the members listed on focus, an address typed in (no
-  // e-mail on the gallery's server: offered disabled, with the reason).
   {
-    id: "meetings-plan-invitees",
+    id: "meetings-plan-when",
     group: "Dialogs",
-    title: "Meetings – plan a meeting, choosing who is invited",
-    covers: ["components/scheduling/meeting-dialog.tsx", "components/people-picker.tsx"],
+    title: "Meetings – plan a meeting: when",
+    covers: ["components/scheduling/meeting-wizard.tsx"],
     realTime: true,
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
@@ -581,9 +581,43 @@ const pages: Scene[] = [
       await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
       const dialog = page.getByRole("dialog");
       await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+    },
+  },
+  // The invitees: the members listed on focus, an address typed in (no
+  // e-mail on the gallery's server: offered disabled, with the reason).
+  {
+    id: "meetings-plan-invitees",
+    group: "Dialogs",
+    title: "Meetings – plan a meeting, choosing who is invited",
+    covers: ["components/scheduling/meeting-wizard.tsx", "components/people-picker.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+      await dialog.getByRole("button", { name: "Next", exact: true }).click();
       const invitees = dialog.getByRole("combobox", { name: /^(Invited|Eingeladen)$/ });
       await invitees.click();
       await invitees.fill("ada@example.org");
+    },
+  },
+  // Editing a meeting: the compact dialog (components/scheduling/meeting-dialog.tsx).
+  {
+    id: "meetings-edit",
+    group: "Dialogs",
+    title: "Meetings – edit a meeting",
+    covers: ["components/scheduling/meeting-dialog.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("dialog").waitFor();
     },
   },
   // Similar notifications collapsed into one row, opened.
@@ -1700,6 +1734,33 @@ const databaseScenes: Scene[] = [
       await button(page, "More tools").first().click();
       await page.getByRole("menuitem", { name: "Calendar sync" }).click();
       await page.getByRole("dialog").last().waitFor();
+    },
+  },
+  // "Kalender verbinden" as steps (components/calendar-wizard.tsx), from the
+  // settings: the kinds, then a CalDAV account's access.
+  {
+    id: "calendar-connect",
+    group: "Dialogs",
+    title: "Connect a calendar",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx", "components/step-dialog.tsx"],
+    steps: async (page) => {
+      await button(page, "Connect a calendar").first().click();
+      await page.getByRole("dialog", { name: "Connect a calendar" }).waitFor();
+    },
+  },
+  {
+    id: "calendar-connect-caldav",
+    group: "Dialogs",
+    title: "Connect a calendar: CalDAV access",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx"],
+    steps: async (page) => {
+      await button(page, "Connect a calendar").first().click();
+      const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
+      await wizard.locator('label[data-kind="caldav"]').click();
+      await wizard.getByRole("button", { name: "Next", exact: true }).click();
+      await wizard.getByLabel("Server address").waitFor();
     },
   },
   {

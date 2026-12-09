@@ -3,6 +3,7 @@
 // Microsoft 365 and CalDAV accounts for the two-way calendar sync
 // (lib/calendar-sync.ts) and the database views synced with them. CalDAV
 // connects with server address, username and app password (no sign-in page).
+// A new connection is made in "Kalender verbinden" (components/calendar-wizard.tsx).
 import { clockOptions } from "@/lib/clock";
 import { useCallback, useEffect, useState } from "react";
 import { CalendarBlank, CalendarCheck } from "@phosphor-icons/react";
@@ -12,6 +13,7 @@ import { CONTROL, EmptyState, SettingGroup, SettingRow, StatusBadge } from "./se
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { api } from "./ui";
+import { CALENDAR_CHANGED_EVENT, connectCalendar } from "./calendar-wizard-event";
 import { mappingState, unsyncedCount, type CalendarSyncMapping, type CalendarSyncStatus } from "@/lib/calendar-sync-view";
 
 export type { CalendarSyncStatus } from "@/lib/calendar-sync-view";
@@ -61,9 +63,7 @@ export function MappingStatus({ mapping: m }: { mapping: CalendarSyncMapping }) 
 export function CalendarConnections({ onError }: { onError: (message: string) => void }) {
   const t = useT();
   const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
-  const [caldav, setCaldav] = useState<{ url: string; username: string; password: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [connected, setConnected] = useState("");
   const load = useCallback(
     () =>
       api<CalendarSyncStatus>("/api/calendar-sync/status")
@@ -73,31 +73,13 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
   );
   useEffect(() => {
     void load();
+    // "Kalender verbinden" (components/calendar-wizard.tsx) closed: connections may have changed.
+    const again = () => void load();
+    window.addEventListener(CALENDAR_CHANGED_EVENT, again);
+    return () => window.removeEventListener(CALENDAR_CHANGED_EVENT, again);
   }, [load]);
   if (!status) return null;
   const configured = status.providers.filter((p) => p.configured);
-  const oauth = configured.filter((p) => p.id !== "caldav");
-  const caldavOn = configured.some((p) => p.id === "caldav");
-  const connectCaldav = async () => {
-    if (!caldav) return;
-    setBusy(true);
-    setConnected("");
-    try {
-      const result = await api<{ account: string; calendars: { name: string }[] }>("/api/calendar-sync/caldav", caldav);
-      setCaldav(null);
-      setConnected(
-        t(
-          `${result.account} verbunden (${result.calendars.length} Kalender). Welche Ansicht in welchen Kalender gehört, wählst du in der Datenbank unter „Kalender-Sync“.`,
-          `${result.account} connected (${result.calendars.length} calendars). Which view goes to which calendar is chosen in the database under “Calendar sync”.`,
-        ),
-      );
-      await load();
-    } catch (e) {
-      onError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
   const act = async (body: Record<string, unknown>, path = "/api/command") => {
     setBusy(true);
     try {
@@ -176,108 +158,21 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
           </SettingRow>
         );
       })}
-      {configured.length > 0 && (
-        <SettingRow
-          label={t("Neues Konto", "New account")}
-          description={
-            caldavOn
-              ? t(
-                  "Bei Google und Microsoft meldest du dich beim Anbieter an; für CalDAV gibst du Server, Benutzernamen und ein App-Passwort ein.",
-                  "With Google and Microsoft you sign in with the provider; for CalDAV you enter the server, username and an app password.",
-                )
-              : t("Du meldest dich beim Anbieter an und erlaubst den Zugriff auf deine Kalender.", "You sign in with the provider and allow access to your calendars.")
-          }
-        >
-          {oauth.map((p) => (
-            <a key={p.id} className="button" href={`/api/calendar-sync/connect/${p.id}`}>
-              <CalendarCheck size={16} aria-hidden="true" /> {t(`Mit ${providerName(p.id)} verbinden`, `Connect ${providerName(p.id)}`)}
-            </a>
-          ))}
-          {caldavOn && !caldav && (
-            <button type="button" className="button" onClick={() => setCaldav({ url: "", username: "", password: "" })}>
-              <CalendarCheck size={16} aria-hidden="true" /> {t("Mit CalDAV verbinden", "Connect CalDAV")}
-            </button>
-          )}
-        </SettingRow>
-      )}
-      {connected && (
-        <p className="setting-note" role="status">
-          {connected}
-        </p>
-      )}
-      {caldav && (
-        <form
-          method="post"
-          action="/api/auth/no-script"
-          className="setting-row wide calendar-caldav-form"
-          aria-label={t("CalDAV-Kalender verbinden", "Connect CalDAV calendar")}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void connectCaldav();
-          }}
-        >
-          <label>
-            {t("Server-Adresse", "Server address")}
-            <input
-              className={CONTROL.lg}
-              type="text"
-              inputMode="url"
-              value={caldav.url}
-              onChange={(e) => setCaldav({ ...caldav, url: e.target.value })}
-              placeholder="https://cloud.example.org"
-              maxLength={2000}
-              disabled={busy}
-              required
-              autoComplete="url"
-            />
-            <small className="muted">
-              {t(
-                "Die Adresse des Servers genügt meist (z. B. caldav.icloud.com, caldav.fastmail.com, dav.mailbox.org oder deine Nextcloud) – die Kalender werden gesucht.",
-                "The server's address is usually enough (e.g. caldav.icloud.com, caldav.fastmail.com, dav.mailbox.org or your Nextcloud) – the calendars are looked up.",
-              )}
-            </small>
-          </label>
-          <label>
-            {t("Benutzername", "Username")}
-            <input
-              className={CONTROL.lg}
-              value={caldav.username}
-              onChange={(e) => setCaldav({ ...caldav, username: e.target.value })}
-              maxLength={300}
-              disabled={busy}
-              required
-              autoComplete="username"
-            />
-          </label>
-          <label>
-            {t("App-Passwort", "App password")}
-            <input
-              className={CONTROL.lg}
-              type="password"
-              value={caldav.password}
-              onChange={(e) => setCaldav({ ...caldav, password: e.target.value })}
-              maxLength={1000}
-              disabled={busy}
-              required
-              autoComplete="new-password"
-            />
-            <small className="muted">
-              {t(
-                "Lege dafür beim Anbieter ein eigenes App-Passwort an (bei iCloud Pflicht). Flowplan speichert es verschlüsselt und nutzt es nur für die Synchronisierung.",
-                "Create an app password of its own for this at your provider (required for iCloud). Flowplan stores it encrypted and only uses it for the sync.",
-              )}
-            </small>
-          </label>
-          <div className="account-form-actions">
-            <button type="submit" className="button primary" disabled={busy || !caldav.url.trim() || !caldav.username.trim() || !caldav.password}>
-              {busy ? t("Verbinde …", "Connecting …") : t("Verbinden", "Connect")}
-            </button>
-            <button type="button" className="button" disabled={busy} onClick={() => setCaldav(null)}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-          </div>
-        </form>
-      )}
+      <SettingRow
+        label={t("Neuer Kalender", "New calendar")}
+        description={
+          configured.length
+            ? t(
+                "Ein iCal-Link für die Tagesleiste eines Journals, ein CalDAV-Konto oder Google bzw. Microsoft – Schritt für Schritt, mit Verbindungstest.",
+                "An iCal link for a journal's day bar, a CalDAV account or Google or Microsoft – step by step, with a connection test.",
+              )
+            : t("Ein iCal-Link für die Tagesleiste eines Journals – Schritt für Schritt, mit Verbindungstest.", "An iCal link for a journal's day bar – step by step, with a connection test.")
+        }
+      >
+        <button type="button" className="button" aria-haspopup="dialog" onClick={() => connectCalendar()}>
+          <CalendarCheck size={16} aria-hidden="true" /> {t("Kalender verbinden", "Connect a calendar")}
+        </button>
+      </SettingRow>
     </SettingGroup>
   );
 }

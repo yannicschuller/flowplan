@@ -25,6 +25,8 @@ import type { MeetingDialogContext } from "./meeting-dialog";
 import "@/app/scheduling.css";
 
 const MeetingDialog = dynamic(() => import("./meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
+// "Meeting planen" (components/scheduling/meeting-wizard.tsx).
+const MeetingWizard = dynamic(() => import("./meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
 // Who was in the meeting's calls, for its moderators (lib/calls/history.ts).
 const MeetingAttendance = dynamic(() => import("../calls/call-history-views").then((m) => ({ default: m.MeetingAttendance })), { ssr: false });
 
@@ -193,9 +195,9 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
       )}
       {items === null && <p className="loading-content">{t("Lädt …", "Loading …")}</p>}
       {creating && (
-        <MeetingDialog
+        <MeetingWizard
           ctx={ctx}
-          initialPoll={creating === "poll"}
+          initialKind={creating}
           onClose={() => setCreating(null)}
           onSaved={(id) => {
             setCreating(null);

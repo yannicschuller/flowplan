@@ -1231,3 +1231,24 @@ export async function calendarEvents(journalId: string, date: string, zone: stri
   }
   return icsEventsOn(cached.events, date, validZone(zone) ? zone : "UTC");
 }
+
+// "Verbindung testen" of "Kalender verbinden" (components/calendar-wizard.tsx,
+// POST /api/calendar-sync/ics-test): loads an iCal link once, as the
+// journal's day bar would, and says how many events it holds – nothing is
+// stored but the cache the day bar reads. Each test asks a server of the
+// person's choice: not for the demo, at most 30 an hour.
+export async function testIcsCalendar(user: Identity, input: unknown, fetcher: typeof safeFetch = safeFetch) {
+  if (user.demo || user.apiScope) throw new HttpError(403, "Kalender lassen sich nur im Browser verbinden.");
+  const raw = z.object({ url: icsUrlSchema }).parse(input).url;
+  if (!raw) throw new HttpError(400, "Gib die Adresse des Kalenders ein.");
+  const { allow } = await import("./action-limits");
+  if (!allow(`ics-test:${user.id}`, 30, 60 * 60_000)) throw new HttpError(429, "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.");
+  const url = raw.replace(/^webcal:/i, "https:");
+  const fetched = await fetcher(url, { maxBytes: 3_000_000, timeout: 8000, accept: "text/calendar, text/plain;q=0.8" });
+  const body = fetched.data.toString("utf8");
+  if (!body.includes("BEGIN:VCALENDAR")) throw new HttpError(400, "Die Adresse liefert keinen Kalender.");
+  const events = parseIcs(body, "UTC");
+  icsCache.set(url, { at: Date.now(), events });
+  if (icsCache.size > 200) icsCache.delete(icsCache.keys().next().value!);
+  return { url, events: events.length };
+}

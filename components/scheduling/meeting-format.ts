@@ -64,6 +64,29 @@ export function localOf(ms: number, zone: string) {
   );
   return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
+// The instant of "2026-12-10T10:00" in a zone (NaN when it is no time):
+// the zone's offset at that moment, corrected once for a change between.
+export function zonedMs(local: string, zone: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(local);
+  if (!m) return NaN;
+  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  const asUtc = (ms: number) => {
+    const [y, mo, d, h, mi] = localOf(ms, zone).split(/[-T:]/).map(Number);
+    return Date.UTC(y, mo - 1, d, h, mi);
+  };
+  try {
+    const first = wall - (asUtc(wall) - wall);
+    return wall - (asUtc(first) - first);
+  } catch {
+    return NaN;
+  }
+}
+// The next full or half hour, at least 30 minutes ahead.
+export function nextHalfHour(now = Date.now()) {
+  const d = new Date(now + 30 * 60_000);
+  d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+  return d.getTime();
+}
 export function formatWhen(ms: number, minutes: number, zone: string, tag: string) {
   const day = new Intl.DateTimeFormat(tag, clockOptions({ dateStyle: "medium", timeStyle: "short", timeZone: zone })).format(ms);
   const end = new Intl.DateTimeFormat(tag, clockOptions({ timeStyle: "short", timeZone: zone })).format(ms + minutes * 60_000);

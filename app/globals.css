@@ -30879,14 +30879,12 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   display: grid;
   gap: 4px;
 }
-.issue-sync-form,
-.calendar-caldav-form {
+.issue-sync-form {
   display: grid;
   gap: 12px;
   background: var(--surface);
 }
-.issue-sync-form label,
-.calendar-caldav-form label {
+.issue-sync-form label {
   display: grid;
   gap: 5px;
   margin: 0;

@@ -26,6 +26,12 @@
       "en": "Wizards for admins: “Set up SSO / directory” (OIDC with presets for Keycloak, Authentik, Entra ID and Google, LDAP, SCIM), “Set up a backup target” (SFTP, Hetzner Storage Box) and “Custom domain” for publications guide you step by step, with a test and a summary.",
       "fr": "Assistants pour les admins : « Configurer SSO / annuaire » (OIDC avec modèles Keycloak, Authentik, Entra ID et Google, LDAP, SCIM), « Configurer une cible de sauvegarde » (SFTP, Hetzner Storage Box) et « Domaine personnalisé » pour les publications guident pas à pas, avec test et récapitulatif.",
       "zh": "管理员向导：“设置 SSO / 目录”（OIDC，含 Keycloak、Authentik、Entra ID 和 Google 预设，以及 LDAP、SCIM）、“设置备份目标”（SFTP、Hetzner Storage Box）和发布内容的“自定义域名”，逐步引导，并提供测试和摘要。"
+    },
+    {
+      "de": "Meeting planen und Kalender verbinden gehen jetzt Schritt für Schritt: ein Titel oder ein iCal-Link genügt weiterhin – oder du wählst Zeit bzw. Abstimmung, Eingeladene, Agenda und Erinnerung, beim Kalender Konto, Verbindungstest, Kalender und Ansicht, mit Vorschau.",
+      "en": "Plan a meeting and Connect a calendar now go step by step: a title or an iCal link is still enough – or choose the time or a poll, invitees, agenda and reminder; for a calendar the account, a connection test, the calendar and the view, with a preview.",
+      "fr": "Planifier une réunion et Connecter un calendrier se font désormais étape par étape : un titre ou un lien iCal suffit toujours – ou choisissez horaire ou sondage, invités, ordre du jour et rappel ; pour un calendrier compte, test de connexion, calendrier et vue, avec aperçu.",
+      "zh": "安排会议和连接日历现在可逐步完成：只填标题或 iCal 链接依然可以——也可以选择时间或投票、受邀者、议程和提醒；连接日历时选择帐户、测试连接、日历和视图，并附带预览。"
     }
   ],
   "improvements": [

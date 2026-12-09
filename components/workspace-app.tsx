@@ -363,6 +363,7 @@ import { chatHash, conversationTitle, isChatPlace, parseChatHash, type ChatPlace
 import { knownConversation as knownChat } from "./chat/chat-store";
 import { parseMeetingHash } from "./scheduling/meeting-format";
 import { PLAN_MEETING_EVENT, type PlanMeeting } from "./scheduling/schedule-button";
+import { CONNECT_CALENDAR_EVENT, connectCalendar, type ConnectCalendar } from "./calendar-wizard-event";
 import type { ChatContext } from "./chat/chat-view";
 import { PROTECTABLE_KINDS } from "@/lib/protected-kinds";
 import { PAGE_REMINDER_EVENT, openPageReminder, type PageReminderTarget } from "./page-reminder-open";
@@ -542,9 +543,12 @@ const ChatView = dynamic(() => loadView(() => import("./chat/chat-view")), { ssr
 const ChatNav = dynamic(() => import("./chat/chat-nav"), { ssr: false });
 const ChatNewDialogs = dynamic(() => import("./chat/chat-dialogs").then((m) => ({ default: m.NewChatDialogs })), { ssr: false });
 // Scheduled meetings (#953, components/scheduling/): the screen (#meetings,
-// #meeting/<id>) and the dialog "Meeting planen" (also from calendar views).
+// #meeting/<id>) and the steps of "Meeting planen" (also from calendar views).
 const MeetingScreen = dynamic(() => loadView(() => import("./scheduling/meeting-view")), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const MeetingDialog = dynamic(() => import("./scheduling/meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
+const MeetingWizard = dynamic(() => import("./scheduling/meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
+// "Kalender verbinden" (components/calendar-wizard.tsx): settings, the
+// database's calendar sync, the command palette.
+const CalendarWizard = dynamic(() => import("./calendar-wizard").then((m) => ({ default: m.CalendarWizard })), { ssr: false });
 const MyTasks = dynamic(() => loadView(() => import("./my-tasks").then((m) => ({ default: m.MyTasks }))), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
 type PageData = DatabaseData & {
   whiteboard?: { state: string; generation: string };
@@ -1282,6 +1286,7 @@ export default function WorkspaceApp({
   const [chatPlace, setChatPlace] = useState<ChatPlace | null>(null);
   const [meetingId, setMeetingId] = useState<string | null>(null);
   const [planning, setPlanning] = useState<PlanMeeting | null>(null);
+  const [connectingCalendar, setConnectingCalendar] = useState<ConnectCalendar | null>(null);
   const [newChat, setNewChat] = useState<"channel" | "direct" | null>(null);
   // The sub-space whose overview is shown (#818) and the one a new
   // sub-space goes into ("Unterbereich hinzufügen").
@@ -3295,16 +3300,29 @@ export default function WorkspaceApp({
       spaces: boot.spaces.filter((sp) => !sp.deleted_at && (!writableSpaces || writableSpaces.has(sp.id)) && boot.workspace.role !== "viewer").map((sp) => ({ id: sp.id, name: sp.name })),
       guestLinks: featureShown("guestlinks") && featureShown("calls"),
       mail: !!boot.instance?.mail,
+      calls: featureShown("calls"),
+      recording: !!boot.myLimits?.mediaServer,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, boot.instance?.mail, hiddenModules],
+    [boot.workspace.id, boot.workspace.role, boot.user.id, boot.user.name, boot.members, boot.spaces, writableSpaces, boot.instance?.mail, boot.myLimits?.mediaServer, hiddenModules],
   );
   const meetingDatabases = useMemo(() => activePages.filter((p) => p.kind === "database").map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") })), [activePages, t]);
   useEffect(() => {
     const plan = (e: Event) => setPlanning((e as CustomEvent<PlanMeeting>).detail ?? {});
+    const connect = (e: Event) => setConnectingCalendar((e as CustomEvent<ConnectCalendar>).detail ?? {});
     window.addEventListener(PLAN_MEETING_EVENT, plan);
-    return () => window.removeEventListener(PLAN_MEETING_EVENT, plan);
+    window.addEventListener(CONNECT_CALENDAR_EVENT, connect);
+    return () => {
+      window.removeEventListener(PLAN_MEETING_EVENT, plan);
+      window.removeEventListener(CONNECT_CALENDAR_EVENT, connect);
+    };
   }, []);
+  // "Kalender verbinden": the journals and databases one may change here.
+  const calendarTargets = useMemo(() => {
+    const writable = (p: (typeof activePages)[number]) => boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(p.space_id));
+    const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
+    return { journals: list("journal"), databases: list("database") };
+  }, [activePages, writableSpaces, boot.workspace.role, t]);
   const openChatPlace = (place: string, e?: React.MouseEvent) => {
     if (e && tabs.on && openModeOf(e) !== "here" && tabs.openPlace(place, openModeOf(e))) return;
     setMobile(false);
@@ -5274,6 +5292,17 @@ export default function WorkspaceApp({
         ? [
             { label: t("Meetings öffnen", "Open meetings"), keywords: t("meetings termine besprechung kalender", "meetings termine appointments calendar"), icon: CalendarCheck, module: "scheduling" as const, run: () => go("meetings") },
             { label: t("Meeting planen", "Plan a meeting"), keywords: t("meeting einladen termin", "meeting invite schedule"), icon: CalendarCheck, module: "scheduling" as const, run: () => setPlanning({}) },
+          ]
+        : []),
+      ...(!boot.user.demo
+        ? [
+            {
+              label: t("Kalender verbinden", "Connect a calendar"),
+              keywords: t("kalender ical ics caldav google outlook abonnieren synchronisieren", "kalender calendar ical ics caldav google outlook subscribe sync"),
+              icon: CalendarCheck,
+              module: "calendar" as const,
+              run: () => connectCalendar(),
+            },
           ]
         : []),
       { label: t("Meine Aufgaben", "My tasks"), keywords: t("tasks todo fällig", "tasks todo fällig due aufgaben"), icon: CheckSquare, run: () => go("tasks"), place: "tasks" },
@@ -7968,7 +7997,7 @@ export default function WorkspaceApp({
       </main>
       {newChat && <ChatNewDialogs ctx={chatCtx} kind={newChat} onClose={() => setNewChat(null)} />}
       {planning && meetingsShown && (
-        <MeetingDialog
+        <MeetingWizard
           ctx={meetingCtx}
           calendar={planning.calendar ?? null}
           initialStart={planning.start}
@@ -7977,6 +8006,15 @@ export default function WorkspaceApp({
             setPlanning(null);
             location.hash = `meeting/${id}`;
           }}
+        />
+      )}
+      {connectingCalendar && !boot.user.demo && (
+        <CalendarWizard
+          journals={calendarTargets.journals}
+          databases={calendarTargets.databases}
+          demo={!!boot.user.demo}
+          initial={connectingCalendar}
+          onClose={() => setConnectingCalendar(null)}
         />
       )}
       {/* The docked side panel's place (components/side-panel.tsx). */}
