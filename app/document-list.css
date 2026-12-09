@@ -1,0 +1,306 @@
+/* The document list (#1010, components/document-list.tsx): a column of
+   the app shell between the sidebar and the page, from 1024 px – below
+   that the page keeps the room and the list hides (the person's choice
+   stays). Its width as dragged (--doclist-width, kept with the layout) or
+   300 px, never more than 40 % of the window. The shell's other columns
+   (app/globals.css, app/side-panel.css) get the list's column in between;
+   the rules here carry one class more than theirs, so they win wherever
+   they are loaded. On phones it is a screen of its own over the page,
+   between the drawer and the page. */
+.doclist {
+  display: none;
+}
+.doclist-toggle {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .doclist-toggle {
+    display: flex;
+  }
+  .app-shell.doclist-open {
+    --doclist-space: clamp(220px, var(--doclist-width, 300px), 40vw);
+    grid-template-columns: var(--sidebar-width, 246px) var(--doclist-space) minmax(0, 1fr);
+  }
+  .app-shell.doclist-open.desktop-collapsed {
+    grid-template-columns: 0 var(--doclist-space) minmax(0, 1fr);
+  }
+  .app-shell.doclist-open.ask-open {
+    grid-template-columns: var(--sidebar-width, 246px) var(--doclist-space) minmax(0, 1fr) var(--ask-space);
+  }
+  .app-shell.doclist-open.ask-open.desktop-collapsed {
+    grid-template-columns: 0 var(--doclist-space) minmax(0, 1fr) var(--ask-space);
+  }
+  .app-shell.doclist-open.side-dock-open {
+    grid-template-columns: var(--sidebar-width, 246px) var(--doclist-space) minmax(0, 1fr) var(--side-dock-space);
+  }
+  .app-shell.doclist-open.side-dock-open.desktop-collapsed {
+    grid-template-columns: 0 var(--doclist-space) minmax(0, 1fr) var(--side-dock-space);
+  }
+  .app-shell.doclist-open > .doclist {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg);
+    border-right: 1px solid var(--border);
+  }
+}
+/* Focus mode: only the page (the shell leaves out "doclist-open"). */
+.app-shell.focus-mode > .doclist {
+  display: none;
+}
+@media (min-width: 1024px) and (max-width: 1200px) {
+  .app-shell.doclist-open {
+    grid-template-columns: var(--sidebar-width, 225px) var(--doclist-space) minmax(0, 1fr);
+  }
+  .app-shell.doclist-open.ask-open {
+    grid-template-columns: var(--sidebar-width, 225px) var(--doclist-space) minmax(0, 1fr) var(--ask-space);
+  }
+  .app-shell.doclist-open.side-dock-open {
+    grid-template-columns: var(--sidebar-width, 225px) var(--doclist-space) minmax(0, 1fr) var(--side-dock-space);
+  }
+}
+/* Phones: on, the top bar's button leads back to the list; the list is a
+   screen above the page and below the drawer and the tab bar. */
+@media (max-width: 767.98px) {
+  .doclist-toggle.active {
+    display: flex;
+  }
+  .doclist.doclist-screen {
+    position: fixed;
+    inset: 0 0 var(--tab-bar-space, 0px) 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+  }
+}
+
+.doclist-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 57px;
+  min-height: 57px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.doclist-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  font-size: var(--text-md);
+  color: var(--text);
+}
+button.doclist-place {
+  justify-content: flex-start;
+  height: 32px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.doclist-place:hover {
+  background: var(--hover);
+}
+.doclist-place-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.doclist-back {
+  margin-left: -6px;
+}
+.doclist-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 6px;
+}
+.doclist-filter {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+}
+.doclist-filter:focus-within {
+  border-color: var(--focus-border);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.doclist-filter input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+.doclist-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: var(--text-xs);
+  color: var(--secondary);
+}
+.doclist-sort {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+.doclist-deep {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  margin: 0;
+  font-weight: 400;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.doclist-count {
+  padding: 2px 14px 6px;
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+.doclist-items {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 12px;
+}
+.doclist-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 8px 9px;
+  border-radius: 7px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.doclist-item + .doclist-item {
+  margin-top: 1px;
+}
+.doclist-item:hover {
+  background: var(--hover);
+}
+.doclist-item:focus-visible {
+  outline: 2px solid var(--focus-border);
+  outline-offset: -2px;
+}
+.doclist-item > :first-child {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.doclist-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.doclist-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+.doclist-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 550;
+  font-size: var(--text-sm);
+}
+.doclist-mark {
+  flex-shrink: 0;
+  color: var(--muted);
+  align-self: center;
+}
+.doclist-date {
+  flex-shrink: 0;
+  font-size: var(--text-2xs);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.doclist-path,
+.doclist-preview {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-xs);
+  color: var(--secondary);
+}
+.doclist-path {
+  font-size: var(--text-2xs);
+  color: var(--muted);
+}
+.doclist-preview:empty {
+  display: none;
+}
+.doclist-item.selected .doclist-preview,
+.doclist-item.selected .doclist-path,
+.doclist-item.selected .doclist-date {
+  color: inherit;
+  opacity: 0.8;
+}
+.doclist-empty {
+  margin: 18px 10px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  text-align: center;
+}
+/* The handle on the list's right edge: as the sidebar's
+   (components/sidebar-resize.tsx). */
+.doclist > .sidebar-resize {
+  right: -4px;
+}
+@media (max-width: 767.98px) {
+  .doclist-screen .doclist-head {
+    height: 55px;
+    min-height: 55px;
+    padding: 0 8px 0 10px;
+  }
+  .doclist-screen .doclist-item {
+    padding: 10px 8px 11px;
+  }
+  .doclist-screen .doclist-filter input {
+    /* No zoom into the field on iOS. */
+    font-size: 16px;
+  }
+}

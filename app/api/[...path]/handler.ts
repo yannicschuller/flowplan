@@ -8,6 +8,7 @@ import { openDatabase } from "@/lib/page-open";
 import { bootstrapResponse } from "@/lib/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/lib/kept-answers";
 import { linkTargets } from "@/lib/link-targets";
+import { pageExcerpts } from "@/lib/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/lib/content-locale";
 import { notePresence } from "@/lib/page-presence";
 import { listPlugins, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/lib/plugins";
@@ -956,6 +957,13 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path[0] === "link-targets" && !path[1])
       return NextResponse.json(
         { targets: await linkTargets(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean)) },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    // The start of the text of documents in the document list (#1010):
+    // pages one may read, outside encrypted spaces and locks.
+    if (path[0] === "page-excerpts" && !path[1])
+      return NextResponse.json(
+        { excerpts: await pageExcerpts(user, (url.searchParams.get("ids") || "").split(",").filter(Boolean)) },
         { headers: { "Cache-Control": "no-store" } },
       );
     if (path[0] === "pages" && path[1] && path[2] === "preview") {

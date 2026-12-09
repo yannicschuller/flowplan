@@ -4791,7 +4791,7 @@ export type CommandNotificationWeeklyResult = {
   timeZone: string;
 };
 
-/** Save your own keyboard shortcuts. Replaces the whole set. Keys are actions (search, find, newPage, capture, shortcuts, readMode, sidebar, focusMode, comments, ask, theme, splitView, present, journalToday, foldAll, unfoldAll, back, forward, study, goTasks, goHome, goInbox), values up to 3 combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept. */
+/** Save your own keyboard shortcuts. Replaces the whole set. Keys are actions (search, find, newPage, capture, shortcuts, readMode, sidebar, docList, focusMode, comments, ask, theme, splitView, present, journalToday, foldAll, unfoldAll, back, forward, study, goTasks, goHome, goInbox), values up to 3 combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept. */
 export type CommandShortcutsSave = {
   action: "shortcuts.save";
   bindings?: Record<string, string[]>;
@@ -6509,6 +6509,15 @@ export class FlowplanClient {
     /** Heading level, null for other blocks */
     level: number | null;
   })[]>("GET", `/api/blocks`, { query }, options);
+  }
+
+  /** Start of the text of documents — For the document list: one line of plain text from the start of each document the caller may read. Pages of encrypted spaces, pages behind a PIN journal or a protected page and anything but documents are left out. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/page-excerpts) */
+  async pageExcerpts(query: { ids: string }, options?: RequestOptions): Promise<{
+    excerpts?: Record<string, string>;
+  }> {
+    return this.json<{
+    excerpts?: Record<string, string>;
+  }>("GET", `/api/page-excerpts`, { query }, options);
   }
 
   /** Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets) */

@@ -194,6 +194,7 @@ import {
   PencilSimple,
   GearSix,
   SidebarSimple,
+  ListDashes,
   DotsThree,
   ArrowSquareOut,
   ListNumbers,
@@ -302,6 +303,8 @@ import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
 import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
 import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
+import { DocumentList } from "./document-list";
+import { docListIndex, hasListedChildren, parsePlace, placeKey, shownPlace as docListPlace, type DocPlace } from "@/lib/document-list";
 import {
   allDaysKey,
   DEFAULT_SIDEBAR_MODE,
@@ -1035,6 +1038,10 @@ export default function WorkspaceApp({
   const [sidebarWidth, setSidebarWidth] = useState<number | null>(layout?.sidebar ?? null);
   const [askWidth, setAskWidth] = useState<number | null>(layout?.ask ?? null);
   const [askPinned, setAskPinned] = useState(layout?.askPinned ?? false);
+  // The document list beside the tree (#1010, components/document-list.tsx):
+  // on or off and its dragged width, kept with the layout.
+  const [docList, setDocList] = useState(layout?.doclist ?? false);
+  const [docListWidth, setDocListWidth] = useState<number | null>(layout?.doclistWidth ?? null);
   const layoutRead = useRef(false);
   useEffect(() => {
     if (!layoutRead.current) {
@@ -1053,6 +1060,8 @@ export default function WorkspaceApp({
         setAskPinned(update.askPinned);
         setCollapsedChoice(update.collapsed);
         setDesktopCollapsed(update.collapsed);
+        setDocList(!!update.doclist);
+        setDocListWidth(update.doclistWidth ?? null);
         return;
       }
     }
@@ -1063,11 +1072,11 @@ export default function WorkspaceApp({
     writeAskWidth(askWidth);
     writeAskPinned(askPinned);
     writeSidebarCollapsed(collapsedChoice);
-    const current = { sidebar: sidebarWidth, ask: askWidth, askPinned, collapsed: collapsedChoice };
+    const current = { sidebar: sidebarWidth, ask: askWidth, askPinned, collapsed: collapsedChoice, doclist: docList, doclistWidth: docListWidth };
     writeStoredLayout(current);
     document.cookie = layoutCookie(current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sidebarWidth, askWidth, askPinned, collapsedChoice]);
+  }, [sidebarWidth, askWidth, askPinned, collapsedChoice, docList, docListWidth]);
   // The sidebar's width while it lies over the page (phones, and tablets
   // whose sidebar is collapsed; #285): its own, dragged at its right edge
   // and kept per device apart from the docked width (lib/edge-swipe.ts).
@@ -2869,6 +2878,9 @@ export default function WorkspaceApp({
       case "sidebar":
         toggleCollapsed();
         break;
+      case "docList":
+        toggleDocList();
+        break;
       case "focusMode":
         if (screenRef.current === "page" && dataRef.current) setFocusMode((v) => !v);
         break;
@@ -4203,6 +4215,83 @@ export default function WorkspaceApp({
       }
     },
   });
+  // The document list (#1010, components/document-list.tsx): its place –
+  // a space or a page with sub-pages, chosen in the tree – kept for this
+  // window (sessionStorage), and on phones whether its screen shows.
+  const docListKey = `flowplan.doclist-place:${boot.workspace.id}`;
+  const [docPlaceChosen, setDocPlaceChosen] = useState<DocPlace | null>(null);
+  useEffect(() => {
+    try {
+      setDocPlaceChosen(parsePlace(sessionStorage.getItem(docListKey)));
+    } catch {
+      setDocPlaceChosen(null);
+    }
+  }, [docListKey]);
+  const chooseDocPlace = (place: DocPlace) => {
+    setDocPlaceChosen(place);
+    try {
+      sessionStorage.setItem(docListKey, placeKey(place));
+    } catch {}
+  };
+  const [docListScreen, setDocListScreen] = useState(false);
+  // The screen gives way to the drawer and to any other place opened
+  // meanwhile (the tab bar, a link).
+  useEffect(() => {
+    if (mobile) setDocListScreen(false);
+  }, [mobile]);
+  useEffect(() => setDocListScreen(false), [screen, pageId]);
+  const docIndex = useMemo(() => docListIndex(activePages), [activePages]);
+  const docPlace = useMemo(
+    () => docListPlace(docPlaceChosen, activePages, boot.spaces, activePages.find((p) => p.id === pageId)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [docPlaceChosen, activePages, boot.spaces, pageId],
+  );
+  const encryptedSpaces = useMemo(() => new Set(boot.spaces.filter((sp) => (sp as { encrypted?: number }).encrypted).map((sp) => sp.id)), [boot.spaces]);
+  const toggleDocList = () => {
+    // On phones the list is a screen: on, it shows at once.
+    const next = !docList;
+    setDocList(next);
+    setDocListScreen(next && phoneLayout());
+    if (next && phoneLayout()) setMobile(false);
+  };
+  // A click in the tree on a space or a page with sub-pages makes it the
+  // list's place. On phones that shows the list instead of the page.
+  // Returns true when the click is done (phones).
+  const placeFromTree = (place: DocPlace): boolean => {
+    if (!docList) return false;
+    chooseDocPlace(place);
+    if (!phoneLayout()) return false;
+    setMobile(false);
+    setDocListScreen(true);
+    return true;
+  };
+  // Beside the page on wide windows (hidden by the stylesheet below 1024 px
+  // and in focus mode); on phones only as its own screen.
+  const docListShown = docList && (phone ? docListScreen : true);
+  const docPlaceInfo = useMemo(() => {
+    if (docPlace?.kind === "page") {
+      const p = activePages.find((x) => x.id === docPlace.id);
+      return { title: p?.title || t("Ohne Titel", "Untitled"), icon: <PageIcon name={shownPageIcon(p?.icon || "", p?.kind || "document")} size={17} emojiSize={SIDEBAR_EMOJI} /> };
+    }
+    const sp = boot.spaces.find((x) => x.id === docPlace?.id);
+    return { title: sp?.name || "", icon: <SpaceIcon icon={sp?.icon || ""} color={sp?.icon_color} /> };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docPlace, activePages, boot.spaces]);
+  const openFromList = (e: React.MouseEvent | React.KeyboardEvent, id: string) => {
+    if ((e.metaKey || e.ctrlKey) && tabs.on) {
+      e.preventDefault();
+      tabs.openPlace(`page=${id}`, openModeOf(e));
+      return;
+    }
+    setDocListScreen(false);
+    if (tabs.on && tabs.openPlace(`page=${id}`, "here")) return;
+    void openPage(id);
+  };
+  const auxOpenFromList = (e: React.MouseEvent, id: string) => {
+    if (e.button !== 1 || !tabs.on) return;
+    e.preventDefault();
+    tabs.openPlace(`page=${id}`, openModeOf(e));
+  };
   // What a page's row in the tree does (components/page-tree-row.tsx): one
   // stable object, so the memoized rows skip the workspace's renders.
   const treeRowActions = useStableActions<PageTreeRowActions>({
@@ -4316,6 +4405,8 @@ export default function WorkspaceApp({
         toggleSelected(p.id, e.shiftKey);
         return;
       }
+      // A page with sub-pages becomes the document list's place (#1010).
+      if (hasListedChildren(docIndex, p.id) && placeFromTree({ kind: "page", id: p.id })) return;
       // In the frame worked in (the right one shows it there).
       if (tabs.on && tabs.openPlace(`page=${p.id}`, "here")) return;
       void openPage(p.id);
@@ -4525,7 +4616,7 @@ export default function WorkspaceApp({
                 label={sub.name}
                 open={open}
                 onToggle={(next) => folds.change({ [`so:${sub.id}`]: next })}
-                onOpen={() => openSubspace(sub.id)}
+                onOpen={() => !placeFromTree({ kind: "space", id: sub.id }) && openSubspace(sub.id)}
                 selected={screen === "subspace" && subspaceId === sub.id}
                 className="subspace-row"
                 badge={
@@ -5147,6 +5238,12 @@ export default function WorkspaceApp({
         : []),
       { label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), keywords: "theme dark light nacht farbe", icon: dark ? Sun : Moon, run: toggleTheme },
       { label: t("Seitenleiste ein- oder ausblenden", "Show or hide sidebar"), keywords: "sidebar navigation", icon: SidebarSimple, run: toggleCollapsed },
+      {
+        label: docList ? t("Dokumentliste ausblenden", "Hide the document list") : t("Dokumentliste anzeigen", "Show the document list"),
+        keywords: t("dokumentliste seitenliste notizen liste spalte", "dokumentliste seitenliste notizen liste spalte document list page list notes column"),
+        icon: ListDashes,
+        run: toggleDocList,
+      },
       ...(wide
         ? [
             splitShown
@@ -5472,11 +5569,12 @@ export default function WorkspaceApp({
     <DatabaseLabelsContext.Provider value={databaseLabels}>
     <div
       data-motion={motionAttribute(motion)}
-      className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}`}
+      className={`app-shell ${mobile ? "nav-open" : ""} ${desktopCollapsed ? "desktop-collapsed" : ""}${focusMode && screen === "page" ? " focus-mode" : ""}${keyboardOpen ? " keyboard-open" : ""}${ask && canAsk && !(focusMode && screen === "page") ? (askNarrowWindow && !askPinned ? " ask-overlay" : " ask-open") : ""}${dock?.docked ? " side-dock-open" : ""}${docList && !phone && docPlace && !(focusMode && screen === "page") ? " doclist-open" : ""}`}
       style={
-        sidebarWidth || askWidth || overlayWidth || dock
+        sidebarWidth || askWidth || overlayWidth || dock || docListWidth
           ? ({
               ...(dock ? { "--side-dock-width": `${dock.width}px` } : {}),
+              ...(docListWidth ? { "--doclist-width": `${docListWidth}px` } : {}),
               ...(sidebarWidth ? { "--sidebar-width": `${sidebarWidth}px` } : {}),
               ...(askWidth ? { "--ask-width": `${askWidth}px` } : {}),
               ...(overlayWidth ? { "--overlay-width": `${overlayWidth}px` } : {}),
@@ -6031,7 +6129,20 @@ export default function WorkspaceApp({
                   aria-expanded={!spaceClosed}
                   aria-controls={`space-tree-${space.id}`}
                   title={spaceClosed ? t(`${space.name} aufklappen`, `Expand ${space.name}`) : t(`${space.name} zuklappen`, `Collapse ${space.name}`)}
-                  onClick={() => foldSpace(space.id, !folded)}
+                  onClick={(e) => {
+                    // With the document list (#1010) the space becomes its
+                    // place: unfolded, and folded only by a second click
+                    // (on phones its list shows; the caret folds).
+                    if (docList && !(phone && (e.target as Element).closest(".space-caret"))) {
+                      const chosen = docPlaceChosen?.kind === "space" && docPlaceChosen.id === space.id;
+                      if (placeFromTree({ kind: "space", id: space.id })) return;
+                      if (!chosen) {
+                        if (spaceClosed) foldSpace(space.id, false);
+                        return;
+                      }
+                    }
+                    foldSpace(space.id, !folded);
+                  }}
                 >
                   <CaretRight size={10} className="space-caret" aria-hidden="true" />
                   <SpaceIcon icon={space.icon} color={space.icon_color} />
@@ -6269,7 +6380,33 @@ export default function WorkspaceApp({
           />
         )}
       </aside>
-      <main className="main" id="main-content" tabIndex={-1} ref={mainRef} inert={mobile}>
+      {docListShown && docPlace && (
+        <DocumentList
+          place={docPlace}
+          placeTitle={docPlaceInfo.title}
+          placeIcon={docPlaceInfo.icon}
+          index={docIndex}
+          encryptedSpaces={encryptedSpaces}
+          currentId={screen === "page" ? pageId : null}
+          clock={clock}
+          screen={phone}
+          width={docListWidth}
+          onWidth={setDocListWidth}
+          onOpen={openFromList}
+          onAuxOpen={auxOpenFromList}
+          onOpenPlace={docPlace.kind === "page" ? (e) => openFromList(e, docPlace.id) : undefined}
+          onBack={
+            phone
+              ? () => {
+                  setDocListScreen(false);
+                  setMobile(true);
+                }
+              : undefined
+          }
+          onClose={toggleDocList}
+        />
+      )}
+      <main className="main" id="main-content" tabIndex={-1} ref={mainRef} inert={mobile || (phone && docListShown)}>
         {boot.user.demo && (
           <div className="demo-banner" role="note">
             <span>
@@ -6332,6 +6469,22 @@ export default function WorkspaceApp({
               }}
             >
               <SidebarSimple size={21} />
+            </button>
+            {/* The document list (#1010): on or off; on phones, where it is a
+                screen of its own, the way back to it. */}
+            <button
+              type="button"
+              className={`icon-button doclist-toggle${docList ? " active" : ""}`}
+              aria-pressed={phone ? undefined : docList}
+              aria-label={phone && docList ? t("Zur Dokumentliste", "To the document list") : t("Dokumentliste", "Document list")}
+              title={
+                phone && docList
+                  ? t("Zur Dokumentliste", "To the document list")
+                  : (docList ? t("Dokumentliste ausblenden", "Hide the document list") : t("Dokumentliste anzeigen", "Show the document list")) + hint("docList")
+              }
+              onClick={() => (phone && docList ? setDocListScreen(true) : toggleDocList())}
+            >
+              <ListDashes size={20} />
             </button>
             <HistoryButtons
               backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
@@ -6688,6 +6841,20 @@ export default function WorkspaceApp({
                         >
                           <Crosshair />
                           {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
+                        </PageMenu.Item>
+                      )}
+                      {/* Its sub-pages in the document list (#1010), which stays on that place. */}
+                      {hasListedChildren(docIndex, data.page.id) && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          onSelect={() => {
+                            chooseDocPlace({ kind: "page", id: data.page.id });
+                            setDocList(true);
+                            if (phone) setDocListScreen(true);
+                          }}
+                        >
+                          <ListDashes />
+                          {t("Unterseiten in der Dokumentliste", "Sub-pages in the document list")}
                         </PageMenu.Item>
                       )}
                       {data.page.kind !== "database" && !data.page.journal_date && !data.encrypted && (

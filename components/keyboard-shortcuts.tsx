@@ -53,6 +53,8 @@ export function actionLabel(action: ShortcutAction, t: T): string {
       return t("Lesen oder bearbeiten umschalten", "Switch between reading and editing");
     case "sidebar":
       return t("Seitenleiste ein- oder ausblenden", "Show or hide the sidebar");
+    case "docList":
+      return t("Dokumentliste ein- oder ausblenden", "Show or hide the document list");
     case "focusMode":
       return t("Fokusmodus ein oder aus", "Focus mode on or off");
     case "comments":

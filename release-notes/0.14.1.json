@@ -1,4 +1,15 @@
 {
+  "features": [
+    {
+      "de": "Dokumentliste: eine optionale Spalte zwischen Seitenbaum und Seite zeigt die Seiten des im Baum gewählten Bereichs oder der Seite – mit Filter, Sortierung nach Titel oder Änderung und einer Zeile Text je Seite. Sie bleibt, während du Seiten daraus öffnest; auf dem Handy ein eigener Bildschirm.",
+      "en": "Document list: an optional column between the page tree and the page lists the pages of the space or page chosen in the tree – with a filter, sorting by title or last update and a line of text per page. It stays put while you open pages from it; on phones a screen of its own.",
+      "fr": "Liste des documents : une colonne facultative entre l’arborescence et la page affiche les pages de l’espace ou de la page choisis – avec filtre, tri par titre ou modification et une ligne de texte par page. Elle reste en place quand vous ouvrez une page ; sur téléphone, un écran à part.",
+      "zh": "文档列表：在页面树和页面之间新增可选栏，显示在页面树中所选空间或页面下的页面——支持筛选、按标题或最近更新排序，每页显示一行文字。从列表打开页面时列表保持不变；在手机上是独立的界面。",
+      "issues": [
+        1010
+      ]
+    }
+  ],
   "improvements": [
     {
       "de": "Favoriten zeigen gesperrte und geschützte Seiten mit ihrem Schloss, wie der Seitenbaum.",

@@ -63,6 +63,14 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     },
     {
       "cells": {
+        "title": "Dokumentliste ein- oder ausblenden",
+        "mac": "⌥ ⌘ V",
+        "pc": "Ctrl + Alt + V",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
         "title": "Fokusmodus ein oder aus",
         "mac": "⌥ ⌘ Z",
         "pc": "Ctrl + Alt + Z",
@@ -444,6 +452,14 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
         "title": "Show or hide the sidebar",
         "mac": "⌥ ⌘ B",
         "pc": "Ctrl + Alt + B",
+        "area": "App"
+      }
+    },
+    {
+      "cells": {
+        "title": "Show or hide the document list",
+        "mac": "⌥ ⌘ V",
+        "pc": "Ctrl + Alt + V",
         "area": "App"
       }
     },

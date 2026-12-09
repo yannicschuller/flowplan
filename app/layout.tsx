@@ -16,6 +16,7 @@ import "./timeline.css";
 import "./collections.css";
 import "./library.css";
 import "./subspaces.css";
+import "./document-list.css";
 import "./instance-move.css";
 import "./backup-restore.css";
 import "./admin-monitoring.css";

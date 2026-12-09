@@ -3037,7 +3037,7 @@ CommandNotificationWeeklyResult = TypedDict("CommandNotificationWeeklyResult", {
     "timeZone": Required[str],
 }, total=False)
 
-# Save your own keyboard shortcuts. Replaces the whole set. Keys are actions (search, find, newPage, capture, shortcuts, readMode, sidebar, focusMode, comments, ask, theme, splitView, present, journalToday, foldAll, unfoldAll, back, forward, study, goTasks, goHome, goInbox), values up to 3 combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.
+# Save your own keyboard shortcuts. Replaces the whole set. Keys are actions (search, find, newPage, capture, shortcuts, readMode, sidebar, docList, focusMode, comments, ask, theme, splitView, present, journalToday, foldAll, unfoldAll, back, forward, study, goTasks, goHome, goInbox), values up to 3 combinations such as `Mod+Alt+N` (`Mod` is ⌘ on Apple devices, Ctrl elsewhere) or sequences of two such as `G T` (G, then T); an empty list removes the shortcut, a missing action uses its default. `{}` resets everything. Instead of `bindings`, `set` changes only the actions it names (null: back to the default), merged into the set as stored now – a shortcut changed meanwhile on another device is kept.
 CommandShortcutsSave = TypedDict("CommandShortcutsSave", {
     "action": Required[Literal["shortcuts.save"]],
     "bindings": dict[str, list[str]],
@@ -3840,6 +3840,10 @@ BlockSearchQuery = TypedDict("BlockSearchQuery", {
     "workspace": Required[str],  # Workspace ID
     "q": Required[str],  # Search words
     "exclude": str,  # Leave out this page
+}, total=False)
+
+PageExcerptsQuery = TypedDict("PageExcerptsQuery", {
+    "ids": Required[str],  # Comma-separated page IDs
 }, total=False)
 
 LinkTargetsQuery = TypedDict("LinkTargetsQuery", {
@@ -4681,6 +4685,10 @@ class FlowplanClient:
     def block_search(self, query: "BlockSearchQuery", headers: Optional[dict[str, str]] = None) -> list[dict[str, Any]]:
         """Headings and blocks of documents — For links to a block: headings and blocks of the documents a person may read whose text matches `q` (at least two characters). `Page › Heading` (or `Page#Heading`) lists the headings of the pages whose title matches the first part. A hit without `blockId` has no id yet; `block.ids` (POST /api/command with `pageId`, `index` and `text`) gives it one. Answered with `Cache-Control: no-store`. (GET /api/blocks)"""
         return self._json("GET", "/api/blocks", query=dict(query) if query else None, headers=headers)
+
+    def page_excerpts(self, query: "PageExcerptsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Start of the text of documents — For the document list: one line of plain text from the start of each document the caller may read. Pages of encrypted spaces, pages behind a PIN journal or a protected page and anything but documents are left out. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/page-excerpts)"""
+        return self._json("GET", "/api/page-excerpts", query=dict(query) if query else None, headers=headers)
 
     def link_targets(self, query: "LinkTargetsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Icons of linked pages and records — For links in documents: the icon (emoji, `icon:<name>:<colour>`, `/api/files/<id>` or empty for the default) and kind of each page (`<pageId>`) or record (`<pageId>:<rowId>`) the caller may read; others are left out. At most 100 IDs. Answered with `Cache-Control: no-store`. (GET /api/link-targets)"""

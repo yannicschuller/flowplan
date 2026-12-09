@@ -1,6 +1,7 @@
 // The app's layout on this device – the sidebar's dragged width, the "KI
-// fragen" panel's width, whether that panel is pinned and whether the
-// person hid the sidebar (#331) – also in a cookie, so the server renders
+// fragen" panel's width, whether that panel is pinned, whether the person
+// hid the sidebar (#331) and whether the document list shows beside the
+// tree, with its dragged width (#1010) – also in a cookie, so the server renders
 // the page with them and the first paint already has the right widths and
 // the sidebar hidden or shown (no jump or flash after hydration). Only these
 // four numbers; localStorage keeps them as before and fills the cookie on
@@ -19,6 +20,12 @@ export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 480;
 export const clampSidebar = (value: number) =>
   Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, value)));
+// The document list's width bounds (#1010, components/document-list.tsx).
+export const DOCLIST_MIN = 220;
+export const DOCLIST_MAX = 560;
+export const DOCLIST_DEFAULT = 300;
+export const clampDoclist = (value: number) =>
+  Math.round(Math.min(DOCLIST_MAX, Math.max(DOCLIST_MIN, value)));
 
 export type StoredLayout = {
   /** Dragged sidebar width in px, null: the stylesheet's default. */
@@ -29,11 +36,17 @@ export type StoredLayout = {
   /** The person hid the sidebar on a wide screen (toggle button, shortcut,
    *  command palette) – not the app's own temporary collapses. */
   collapsed: boolean;
+  /** The document list beside the tree (#1010): shown, and its dragged
+   *  width (null: the default). Left out while off at the default width. */
+  doclist?: boolean;
+  doclistWidth?: number | null;
 };
 
 // "<sidebar>.<ask>.<pinned>.<collapsed>", 0 for a default width:
-// "280.0.1.0". Cookies from before #331 have no fourth field: shown.
-const format = /^(\d{1,4})\.(\d{1,4})\.([01])(?:\.([01]))?$/;
+// "280.0.1.0". Cookies from before #331 have no fourth field: shown. The
+// document list (#1010) adds ".<shown>.<width>" only once it was shown or
+// dragged: "280.0.1.0.1.320".
+const format = /^(\d{1,4})\.(\d{1,4})\.([01])(?:\.([01])(?:\.([01])\.(\d{1,4}))?)?$/;
 
 /** The layout from the cookie, or null when there is none (or it is not
  *  one of ours). */
@@ -41,12 +54,14 @@ export function parseLayout(value: string | undefined | null): StoredLayout | nu
   const match = value ? format.exec(value) : null;
   if (!match) return null;
   const sidebar = Number(match[1]),
-    ask = Number(match[2]);
+    ask = Number(match[2]),
+    doclistWidth = Number(match[6]);
   return {
     sidebar: sidebar ? clampSidebar(sidebar) : null,
     ask: ask ? Math.max(ASK_MIN, ask) : null,
     askPinned: match[3] === "1",
     collapsed: match[4] === "1",
+    ...(match[5] ? { doclist: match[5] === "1", doclistWidth: doclistWidth ? clampDoclist(doclistWidth) : null } : {}),
   };
 }
 
@@ -57,7 +72,8 @@ export function layoutCookie(layout: StoredLayout): string {
 // "<sidebar>.<ask>.<pinned>.<collapsed>", the cookie's value.
 function layoutValue(layout: StoredLayout): string {
   const width = (v: number | null) => (v && v > 0 ? Math.min(9999, Math.round(v)) : 0);
-  return `${width(layout.sidebar)}.${width(layout.ask)}.${layout.askPinned ? 1 : 0}.${layout.collapsed ? 1 : 0}`;
+  const doclist = layout.doclist || layout.doclistWidth ? `.${layout.doclist ? 1 : 0}.${width(layout.doclistWidth ?? null)}` : "";
+  return `${width(layout.sidebar)}.${width(layout.ask)}.${layout.askPinned ? 1 : 0}.${layout.collapsed ? 1 : 0}${doclist}`;
 }
 
 // The hidden sidebar in localStorage too, like the widths: the cookie is
@@ -131,7 +147,9 @@ export function layoutUpdate(rendered: StoredLayout | null | undefined, device: 
     rendered.sidebar === device.sidebar &&
     rendered.ask === device.ask &&
     rendered.askPinned === device.askPinned &&
-    rendered.collapsed === device.collapsed
+    rendered.collapsed === device.collapsed &&
+    !!rendered.doclist === !!device.doclist &&
+    (rendered.doclistWidth ?? null) === (device.doclistWidth ?? null)
   )
     return null;
   return device;

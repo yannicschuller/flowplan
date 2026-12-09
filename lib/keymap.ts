@@ -26,6 +26,8 @@ export const SHORTCUT_ACTIONS = [
   "shortcuts",
   "readMode",
   "sidebar",
+  // The document list beside the tree (#1010).
+  "docList",
   "focusMode",
   "comments",
   "ask",
@@ -59,6 +61,8 @@ export const DEFAULT_KEYMAP: Keymap = {
   shortcuts: ["?", "Mod+/"],
   readMode: ["Mod+Alt+E"],
   sidebar: ["Mod+Alt+B"],
+  // Not Mod+Alt+L: the lock screen on Linux desktops; not D: the Dock on the Mac.
+  docList: ["Mod+Alt+V"],
   focusMode: ["Mod+Alt+Z"],
   comments: ["Mod+Alt+K"],
   // "KI fragen", the panel on the right (components/ai-ask.tsx). Not

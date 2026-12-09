@@ -151,3 +151,22 @@ test("a page rendered with an older layout takes the device's (#641), an up-to-d
   assert.deepEqual(layoutUpdate(null, device), device);
   assert.deepEqual(layoutUpdate(undefined, device), device);
 });
+
+// #1010: the document list beside the tree, on or off, and its width –
+// written only once it was shown or dragged, so older layouts stay as they were.
+test("layout cookie keeps the document list and its width", () => {
+  const base = { sidebar: 280, ask: null, askPinned: false, collapsed: false };
+  assert.equal(value(layoutCookie({ ...base, doclist: false, doclistWidth: null })), "280.0.0.0");
+  assert.equal(value(layoutCookie({ ...base, doclist: true, doclistWidth: null })), "280.0.0.0.1.0");
+  assert.equal(value(layoutCookie({ ...base, doclist: false, doclistWidth: 340.6 })), "280.0.0.0.0.341");
+  assert.deepEqual(parseLayout("280.0.0.0.1.340"), { ...base, doclist: true, doclistWidth: 340 });
+  assert.deepEqual(parseLayout("280.0.0.0.1.0"), { ...base, doclist: true, doclistWidth: null });
+  // Clamped like the sidebar.
+  assert.deepEqual(parseLayout("280.0.0.0.1.9999"), { ...base, doclist: true, doclistWidth: 560 });
+  assert.deepEqual(parseLayout("280.0.0.0.1.10"), { ...base, doclist: true, doclistWidth: 220 });
+  for (const bad of ["280.0.0.0.1", "280.0.0.0.2.300", "280.0.0.1.300", "280.0.0.0.1.300.1"]) assert.equal(parseLayout(bad), null, bad);
+  // A page rendered without the list takes the device's choice.
+  assert.equal(layoutUpdate({ ...base }, { ...base, doclist: false, doclistWidth: null }), null);
+  assert.deepEqual(layoutUpdate({ ...base }, { ...base, doclist: true }), { ...base, doclist: true });
+  assert.deepEqual(layoutUpdate({ ...base, doclist: true, doclistWidth: 300 }, { ...base, doclist: true, doclistWidth: 320 }), { ...base, doclist: true, doclistWidth: 320 });
+});
