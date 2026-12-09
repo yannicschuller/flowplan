@@ -20,6 +20,12 @@
       "en": "Create workspace: a name is still enough – or set it up step by step. The purpose (team, project, knowledge base, personal, empty) fills in features, spaces and look; plus invitations, icon and colour, with a preview of the sidebar.",
       "fr": "Créer un espace de travail : un nom suffit toujours – ou configurez-le étape par étape. L’objectif (équipe, projet, base de connaissances, personnel, vide) préremplit fonctions, espaces et apparence ; plus invitations, icône et couleur, avec un aperçu de la barre latérale.",
       "zh": "创建工作区：只填名称依然可以——也可以逐步设置。选择用途（团队、项目、知识库、个人、空白）会预先填好功能、空间和外观；还可设置邀请、图标和颜色，并预览侧边栏。"
+    },
+    {
+      "de": "Assistenten für Admins: „SSO / Verzeichnis einrichten“ (OIDC mit Vorlagen für Keycloak, Authentik, Entra ID und Google, LDAP, SCIM), „Backup-Ziel einrichten“ (SFTP, Hetzner Storage Box) und „Eigene Domain“ für Veröffentlichungen führen Schritt für Schritt mit Test und Zusammenfassung.",
+      "en": "Wizards for admins: “Set up SSO / directory” (OIDC with presets for Keycloak, Authentik, Entra ID and Google, LDAP, SCIM), “Set up a backup target” (SFTP, Hetzner Storage Box) and “Custom domain” for publications guide you step by step, with a test and a summary.",
+      "fr": "Assistants pour les admins : « Configurer SSO / annuaire » (OIDC avec modèles Keycloak, Authentik, Entra ID et Google, LDAP, SCIM), « Configurer une cible de sauvegarde » (SFTP, Hetzner Storage Box) et « Domaine personnalisé » pour les publications guident pas à pas, avec test et récapitulatif.",
+      "zh": "管理员向导：“设置 SSO / 目录”（OIDC，含 Keycloak、Authentik、Entra ID 和 Google 预设，以及 LDAP、SCIM）、“设置备份目标”（SFTP、Hetzner Storage Box）和发布内容的“自定义域名”，逐步引导，并提供测试和摘要。"
     }
   ],
   "improvements": [

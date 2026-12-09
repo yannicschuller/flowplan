@@ -10,7 +10,8 @@
 // The space on the target is shown here and in the "Usage" tab.
 import { formatDateTime } from "@/lib/clock";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CloudArrowUp, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
+import { CloudArrowUp, MagicWand, PlugsConnected, ShieldCheck, Warning } from "@phosphor-icons/react";
+import { BackupTargetWizard } from "../../backup-target-wizard";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../../i18n";
 import { confirmDanger } from "../../confirm-dialog";
@@ -21,7 +22,7 @@ import { Select } from "../../select";
 import { useDocs } from "./parts";
 import { ago } from "./format";
 
-type Settings = {
+export type SftpSettings = {
   enabled: boolean;
   host: string;
   port: number;
@@ -35,10 +36,10 @@ type Settings = {
   uploads: boolean;
   hostKey: string | null;
 };
-type Run = { at: number; name: string; bytes: number; files: number; removed: number; purged?: number; error: string | null };
-type Test = { state: "ok" | "unknown" | "changed"; fingerprint: string; expected: string | null; backups: number };
+export type SftpRunResult = { at: number; name: string; bytes: number; files: number; removed: number; purged?: number; error: string | null };
+export type SftpTest = { state: "ok" | "unknown" | "changed"; fingerprint: string; expected: string | null; backups: number };
 type Phase = "prepare" | "upload" | "cleanup" | "files";
-type Progress = {
+export type SftpProgressState = {
   id: string;
   running: boolean;
   startedAt: number;
@@ -54,29 +55,31 @@ type Progress = {
   fileBytesDone: number;
   fileBytesTotal: number | null;
 };
-type Space = { at: number; total: number | null; free: number | null; used: number | null; folder: number; error: string | null };
-type State = {
-  settings: Settings;
-  status: { enabled: boolean; hostKey: string | null; last: Run | null; run: Progress | null; space: Space | null };
-  test?: Test;
+export type SftpSpaceState = { at: number; total: number | null; free: number | null; used: number | null; folder: number; error: string | null };
+export type SftpState = {
+  settings: SftpSettings;
+  status: { enabled: boolean; hostKey: string | null; last: SftpRunResult | null; run: SftpProgressState | null; space: SftpSpaceState | null };
+  test?: SftpTest;
 };
 const POLL_MS = 2000;
 
 export function SftpBackup({ onError, onChange }: { onError: (message: string) => void; onChange?: () => void | Promise<void> }) {
   const t = useT();
   const docs = useDocs();
-  const [state, setState] = useState<State | null>(null);
-  const [form, setForm] = useState<Settings | null>(null);
+  const [state, setState] = useState<SftpState | null>(null);
+  const [form, setForm] = useState<SftpSettings | null>(null);
   // Secrets: empty means "keep the stored one".
   const [password, setPassword] = useState("");
   const [privateKey, setPrivateKey] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [busy, setBusy] = useState("");
-  const [test, setTest] = useState<Test | null>(null);
+  const [test, setTest] = useState<SftpTest | null>(null);
   const [note, setNote] = useState("");
+  // "Backup-Ziel einrichten …" (components/backup-target-wizard.tsx).
+  const [wizard, setWizard] = useState(false);
   const load = useCallback(async () => {
     try {
-      const next = await api<State>("/api/admin/sftp-backup");
+      const next = await api<SftpState>("/api/admin/sftp-backup");
       setState(next);
       setForm(next.settings);
     } catch (e) {
@@ -100,7 +103,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
       timer = null;
       if (stopped || document.hidden) return;
       try {
-        const next = await api<State>("/api/admin/sftp-backup");
+        const next = await api<SftpState>("/api/admin/sftp-backup");
         if (stopped) return;
         // Only the status: the form may hold what is being typed.
         setState((before) => (before ? { ...before, status: next.status } : next));
@@ -131,7 +134,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
     setBusy(key);
     setNote("");
     try {
-      const next = await api<State>("/api/admin/sftp-backup", body);
+      const next = await api<SftpState>("/api/admin/sftp-backup", body);
       setState(next);
       return next;
     } catch (e) {
@@ -142,7 +145,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
     }
   };
   if (!state || !form) return null;
-  const set = (patch: Partial<Settings>) => setForm({ ...form, ...patch });
+  const set = (patch: Partial<SftpSettings>) => setForm({ ...form, ...patch });
   const saved = !!state.settings.host;
   const last = state.status.last;
   const save = async () => {
@@ -204,7 +207,11 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         </>
       }
       actions={
-        saved ? (
+        !saved ? (
+          <button type="button" className="button primary" onClick={() => setWizard(true)}>
+            <MagicWand size={16} aria-hidden /> {t("Backup-Ziel einrichten …", "Set up a backup target …")}
+          </button>
+        ) : saved ? (
           <button
             type="button"
             className="button primary"
@@ -216,6 +223,15 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
         ) : undefined
       }
     >
+      {wizard && (
+        <BackupTargetWizard
+          onClose={() => {
+            setWizard(false);
+            void load();
+            void changed.current?.();
+          }}
+        />
+      )}
       {note && (
         <p className="setting-row admin-note" role="status">
           {note}
@@ -318,7 +334,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
           </label>
           <label>
             {t("Anmeldung", "Sign-in")}
-            <Select value={form.auth} onChange={(e) => set({ auth: e.currentTarget.value as Settings["auth"] })}>
+            <Select value={form.auth} onChange={(e) => set({ auth: e.currentTarget.value as SftpSettings["auth"] })}>
               <option value="password">{t("Passwort", "Password")}</option>
               <option value="key">{t("Privater Schlüssel", "Private key")}</option>
             </Select>
@@ -439,7 +455,7 @@ export function SftpBackup({ onError, onChange }: { onError: (message: string) =
 // The run going on: the phase in words, a bar (determinate where the totals
 // are known), the numbers and the time so far. The live region speaks the
 // phase only when it changes, not every tick.
-function RunProgress({ run, uploads }: { run: Progress; uploads: boolean }) {
+export function RunProgress({ run, uploads }: { run: SftpProgressState; uploads: boolean }) {
   const t = useT();
   const bar = useRef<HTMLSpanElement>(null);
   const phase = {
@@ -502,7 +518,7 @@ function RunProgress({ run, uploads }: { run: Progress; uploads: boolean }) {
 
 // Free and total where the server says (statvfs), and what Flowplan's
 // backups take in the folder.
-function SpaceText({ space }: { space: Space | null }) {
+export function SpaceText({ space }: { space: SftpSpaceState | null }) {
   const t = useT();
   if (!space) return <>{t("Noch nicht gelesen – „Verbindung testen“ oder „Aktualisieren“.", "Not read yet – “Test connection” or “Refresh”.")}</>;
   const parts = [
@@ -520,11 +536,11 @@ function SpaceText({ space }: { space: Space | null }) {
 // (never read here – that takes a connection).
 export function SftpSpaceRow() {
   const t = useT();
-  const [space, setSpace] = useState<Space | null | undefined>(undefined);
+  const [space, setSpace] = useState<SftpSpaceState | null | undefined>(undefined);
   const bar = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let gone = false;
-    api<State>("/api/admin/sftp-backup")
+    api<SftpState>("/api/admin/sftp-backup")
       .then((next) => {
         if (!gone) setSpace(next.settings.host ? next.status.space : undefined);
       })

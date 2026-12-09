@@ -3,7 +3,7 @@
 // SCIM 2.0 (base address, bearer tokens shown once, the last requests) and
 // the LDAP directory (configured through the environment: status,
 // connection test, last sync).
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowsClockwise, Copy, Key, Plugs, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
@@ -26,11 +26,14 @@ export function useDirectory(onError: (message: string) => void) {
   useEffect(() => {
     report.current = onError;
   });
-  useEffect(() => {
-    api<DirectoryOverview>("/api/admin/directory")
-      .then(setData)
-      .catch((e: Error) => report.current(e.message));
+  const reload = useCallback(async () => {
+    try {
+      setData(await api<DirectoryOverview>("/api/admin/directory"));
+    } catch (e) {
+      report.current((e as Error).message);
+    }
   }, []);
+  useEffect(() => void reload(), [reload]);
   async function act(action: string, extra: Record<string, unknown> = {}) {
     setBusy(action);
     try {
@@ -43,7 +46,7 @@ export function useDirectory(onError: (message: string) => void) {
       setBusy("");
     }
   }
-  return { data, busy, act };
+  return { data, busy, act, reload };
 }
 
 export function AdminDirectory({ directory }: { directory: Awaited<ReturnType<typeof useDirectory>> }) {

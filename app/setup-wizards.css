@@ -1,0 +1,350 @@
+/* The setup wizards of the settings on the step dialog (app/step-dialog.css):
+   "SSO / Verzeichnis einrichten" (components/sso-wizard.tsx), "Backup-Ziel
+   einrichten" (components/backup-target-wizard.tsx), "Eigene Domain
+   einrichten" (components/domain-wizard.tsx) and their shared parts
+   (components/setup-wizard-parts.tsx). Light and dark through the tokens;
+   no style attributes (strict CSP). */
+.setup-wizard .step-dialog-step {
+  gap: 14px;
+}
+.setup-step {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.setup-step h4 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.setup-step section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ---- Tiles */
+.setup-tiles-group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.setup-tiles-group legend {
+  padding: 0;
+  margin-bottom: 10px;
+}
+.setup-tiles.assistant-tiles[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---- Fields */
+.setup-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.setup-fields > label,
+.setup-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 550;
+  font-size: var(--text-md);
+}
+.setup-fields > label.wide,
+.setup-field.wide {
+  grid-column: 1 / -1;
+}
+.setup-fields input,
+.setup-fields textarea,
+.setup-field input,
+.setup-field textarea {
+  width: 100%;
+  font-weight: 400;
+}
+.setup-fields small,
+.setup-field small {
+  color: var(--secondary);
+  font-weight: 400;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+.setup-field textarea,
+.setup-key {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  resize: vertical;
+}
+.setup-field-error {
+  color: var(--danger);
+}
+.setup-switch-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.setup-switch-row > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font-weight: 550;
+}
+.setup-switch-row small {
+  color: var(--secondary);
+  font-weight: 400;
+  font-size: var(--text-sm-plus);
+  line-height: 1.4;
+}
+.setup-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---- Values and lines to copy */
+.setup-copy {
+  display: grid;
+  grid-template-columns: minmax(90px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.setup-copy-label {
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.setup-copy-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  background: none;
+  color: var(--text);
+}
+.setup-block {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.setup-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-weight: 550;
+  font-size: var(--text-md);
+}
+.setup-block-text {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--code-inline-bg);
+  color: var(--code-inline-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.setup-block-text:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+
+/* ---- Notes */
+.setup-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: var(--text-sm-plus);
+  line-height: 1.45;
+}
+.setup-note > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.setup-note p {
+  margin: 0;
+}
+.setup-note > svg {
+  margin-top: 1px;
+  color: var(--blue);
+}
+.setup-note[data-tone="ok"] > svg {
+  color: var(--ok);
+}
+.setup-note[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--border));
+  background: color-mix(in srgb, var(--warn) 9%, var(--bg));
+}
+.setup-note[data-tone="warn"] > svg {
+  color: var(--warn);
+}
+.setup-note[data-tone="error"] {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+.setup-note[data-tone="error"] > svg {
+  color: var(--danger);
+}
+.setup-note code {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Lists of hints (registrars, providers) */
+.setup-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+  line-height: 1.45;
+}
+.setup-list strong {
+  color: var(--text);
+}
+
+/* ---- DNS records */
+.setup-records {
+  display: grid;
+  gap: 8px;
+}
+.setup-record {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 6px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.setup-record-type {
+  align-self: start;
+  justify-self: start;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--blue-light);
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.setup-record-rows {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.setup-record .setup-copy {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.setup-record small {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+
+/* ---- Status line of a check */
+.setup-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* ---- Summary */
+.setup-summary {
+  display: grid;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.setup-summary > div {
+  display: grid;
+  grid-template-columns: minmax(140px, 32%) minmax(0, 1fr);
+  gap: 4px 14px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--border);
+}
+.setup-summary > div:first-child {
+  border-top: 0;
+}
+.setup-summary dt {
+  color: var(--secondary);
+  font-size: var(--text-sm-plus);
+}
+.setup-summary dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+}
+.setup-summary > div[data-state="skip"] dd {
+  color: var(--muted);
+}
+.setup-summary > div[data-state="warn"] dd {
+  color: var(--warn);
+}
+.setup-summary > div[data-state="todo"] dd {
+  color: var(--secondary);
+}
+
+/* ---- After finishing: the first backup's progress */
+.setup-done {
+  display: grid;
+  gap: 14px;
+}
+.setup-done .setting-row {
+  padding: 0;
+  border: 0;
+}
+
+@media (max-width: 600px) {
+  .setup-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup-tiles.assistant-tiles,
+  .setup-tiles.assistant-tiles[data-count] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup-copy {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .setup-copy-label {
+    grid-column: 1 / -1;
+  }
+  .setup-summary > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .setup-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The wizard's button under the domain field of the share dialog. */
+.publication-domain .domain-wizard-open {
+  margin-top: 8px;
+}
+.setup-registrars summary {
+  cursor: pointer;
+  font-weight: 550;
+  font-size: var(--text-md);
+}
+.setup-registrars[open] summary {
+  margin-bottom: 8px;
+}
