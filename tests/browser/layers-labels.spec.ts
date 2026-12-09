@@ -148,9 +148,11 @@ test("the filter panel is 640 px wide and scrolls within the window (#694)", asy
     return r.top >= body.top && r.bottom <= body.bottom;
   });
   expect(visible).toBe(true);
-  // A narrow window: within it.
-  await page.setViewportSize({ width: 600, height: 640 });
-  await expect.poll(() => panel.evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(600);
+  // A narrow window, the narrowest with the toolbar (below 768 px the
+  // phone's tools take its place, #1013): within it.
+  await page.setViewportSize({ width: 780, height: 640 });
+  await expect.poll(() => panel.evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(780);
+  expect(await panel.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(0);
 });
 
 test("page break and callout labels follow the interface language, also in print (#695)", async ({ browser }, info) => {

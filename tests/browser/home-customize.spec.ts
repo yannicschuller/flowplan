@@ -67,13 +67,28 @@ test("customize the start page and tick off a task from it", async ({ page }, in
     const at = before.indexOf(notesId);
     const handleBox = page.getByRole("button", { name: "Notizzettel verschieben" });
     await handleBox.scrollIntoViewIfNeeded();
+    // Grabbed where it stays: the widgets above have their final height.
+    const settled = async () => JSON.stringify(await handleBox.boundingBox());
+    await expect
+      .poll(async () => {
+        const first = await settled();
+        await page.waitForTimeout(300);
+        return first === (await settled());
+      })
+      .toBe(true);
     const from = await handleBox.boundingBox();
-    const to = await page.locator(`[data-widget-id="${before[at - 1]}"]`).boundingBox();
+    const target = page.locator(`[data-widget-id="${before[at - 1]}"]`);
+    const to = await target.boundingBox();
     await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
     await page.mouse.down();
     await page.mouse.move(to!.x + 20, to!.y + to!.height / 2, { steps: 12 });
+    // Widgets above may still grow while they load (the tasks widget's
+    // records): aim at where the widget is now before letting go.
+    const now = await target.boundingBox();
+    await page.mouse.move(now!.x + 20, now!.y + now!.height / 2, { steps: 2 });
     await page.mouse.up();
-    expect((await kinds(page)).indexOf(notesId)).toBe(at - 1);
+    // The new order renders with the drop's frame, not with mouse.up's return.
+    await expect.poll(async () => (await kinds(page)).indexOf(notesId)).toBe(at - 1);
   }
 
   // Resize: the tasks widget takes the whole row.

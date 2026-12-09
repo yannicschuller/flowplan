@@ -52,9 +52,28 @@ export async function searchView(page: Page, text: string) {
 export async function openAdvancedFilter(page: Page) {
   if (await showsPhoneTools(page)) {
     await phoneToolRow(page).getByRole("button", { name: "Filter", exact: true }).click();
-    await page.getByRole("dialog", { name: "Filter" }).getByRole("button", { name: "Erweiterter Filter mit Gruppen …", exact: true }).click();
+    // "Erweitert …" while nested groups filter the view, else the link below the conditions.
+    await page.getByRole("dialog", { name: "Filter" }).getByRole("button", { name: /^Erweitert(er Filter mit Gruppen)? …$/ }).click();
   } else {
     await page.getByRole("button", { name: /^Filtern/ }).first().click();
     await page.getByRole("button", { name: "Erweitert …", exact: true }).first().click();
   }
 }
+
+// Opens the view `name`: its tab or chip, or the entry of "Weitere
+// Ansichten" when the tabs ran out of room (phones show every view as a
+// chip).
+export async function openView(page: Page, name: string) {
+  const shown = viewTabs(page).getByRole("button", { name, exact: true });
+  const more = viewTabs(page).getByRole("button", { name: /^(Weitere Ansichten|More views)/ });
+  await expect(shown.or(more).first()).toBeVisible({ timeout: 30_000 });
+  if (await shown.isVisible()) await shown.click();
+  else {
+    await more.click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  }
+}
+
+// "Ansicht hinzufügen": the "+" after the tabs (a title) or after the
+// phone's view chips (a label).
+export const addViewButton = (page: Page) => viewTabs(page).getByRole("button", { name: /^(Ansicht hinzufügen|Add view)$/ });

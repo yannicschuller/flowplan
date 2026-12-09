@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
+import { openView } from "./database-controls";
 
 // The QR code of a form's link (#415): next to "Formularlink kopieren", a
 // dialog with the code on a white tile, downloads as SVG and PNG (at least
@@ -22,13 +23,7 @@ test("the form's QR code opens in a dialog with SVG and PNG downloads", async ({
   const token = (await (await page.request.get(`/api/pages/${db.id}`)).json()).form.token as string;
 
   await page.goto(`/#page=${db.id}`);
-  const views = page.getByRole("group", { name: "Ansichten" });
-  const tab = views.getByRole("button", { name: "Formular", exact: true });
-  if (await tab.isVisible()) await tab.click();
-  else {
-    await views.getByRole("button", { name: /^Weitere Ansichten/ }).click();
-    await page.getByRole("menuitem", { name: "Formular", exact: true }).click();
-  }
+  await openView(page, "Formular");
   await expect(page.getByRole("button", { name: "Formularlink kopieren" })).toBeVisible();
   await page.getByRole("button", { name: "QR-Code", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "QR-Code des Formulars" });

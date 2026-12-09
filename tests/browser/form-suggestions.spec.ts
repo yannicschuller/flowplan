@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openView } from "./database-controls";
 
 // Earlier answers as suggestions in forms (#374): the switch in the form
 // designer (off for anonymous forms, with the hint) and the list while
@@ -35,8 +36,7 @@ test("a text question suggests earlier answers while typing", async ({ page }, i
   // An anonymous form: the switch is off and says why.
   await command({ action: "form.update", pageId: db.id, enabled: true, internal: true, anonymous: true });
   await page.goto(`/#page=${db.id}`);
-  await page.getByRole("button", { name: /^Weitere Ansichten/ }).click();
-  await page.getByRole("menuitem", { name: "Formular" }).click();
+  await openView(page, "Formular");
   const openDesigner = async () => {
     await page.getByRole("button", { name: "Formular gestalten", exact: true }).click();
     return page.getByRole("dialog", { name: "Formular gestalten" });

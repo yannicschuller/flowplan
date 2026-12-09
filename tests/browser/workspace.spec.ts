@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { openShare } from "./page-top-bar";
 import { formProof } from "./form-proof";
+import { addViewButton, openAdvancedFilter, openView } from "./database-controls";
 
 // The view's search: the "Suchen" chip turns into the field (and folds back
 // when it is left empty).
@@ -696,9 +697,9 @@ test("form designer publishes required questions and custom confirmation", async
     kind: "database",
   });
   await page.goto("/#page=" + database.id);
-  // Seven views: the ones beyond the fifth are under "Weitere".
-  await page.getByRole("button", { name: /^Weitere Ansichten/ }).click();
-  await page.getByRole("menuitem", { name: "Formular" }).click();
+  // Seven views: the ones beyond the fifth are under "Weitere" (on phones
+  // all of them are chips).
+  await openView(page, "Formular");
   await page
     .getByRole("button", { name: "Formular gestalten", exact: true })
     .click();
@@ -1943,8 +1944,7 @@ test("nested filters preview and persist AND/OR groups and retain drafts on conc
   ])
     await command({ action: "row.create", pageId: p.id, cells });
   await page.goto(`/#page=${p.id}`);
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   const dialog = page.getByRole("dialog", {
       name: "Filter bearbeiten",
       exact: true,
@@ -2011,16 +2011,14 @@ test("nested filters preview and persist AND/OR groups and retain drafts on conc
   await expect(page.locator(".record-card")).toHaveCount(4);
   await page.getByRole("button", { name: "Tabelle", exact: true }).click();
   await expect(page.locator("tbody .title-cell")).toHaveText(["Alpha", "Beta"]);
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   await root
     .getByLabel("Alle Filter: Verknüpfung", { exact: true })
     .selectOption("or");
   await expect(dialog.getByRole("status")).toContainText("4 von 4 Einträgen");
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
   await expect(page.locator("tbody .title-cell")).toHaveText(["Alpha", "Beta"]);
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   await nested
     .locator(":scope > .filter-group-actions")
     .getByRole("button", { name: "Gruppe hinzufügen", exact: true })
@@ -2044,8 +2042,7 @@ test("nested filters preview and persist AND/OR groups and retain drafts on conc
     false,
   );
   await dialog.getByRole("button", { name: "Abbrechen", exact: true }).click();
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   await priority.getByLabel("Filterwert", { exact: true }).fill("4");
   const current = await read();
   await command({
@@ -2146,7 +2143,7 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
   ])
     await command({ action: "row.create", pageId: p.id, cells });
   await page.goto(`/#page=${p.id}`);
-  await page.getByTitle("Ansicht hinzufügen", { exact: true }).click();
+  await addViewButton(page).click();
   const create = page.getByRole("dialog", {
     name: "Ansicht hinzufügen",
     exact: true,
@@ -2391,7 +2388,7 @@ test("feed views show rich documents, load more entries and preserve searchable 
     body: "Ein Kommentar im Feed",
   });
   await page.goto(`/#page=${p.id}`);
-  await page.getByTitle("Ansicht hinzufügen", { exact: true }).click();
+  await addViewButton(page).click();
   const create = page.getByRole("dialog", {
     name: "Ansicht hinzufügen",
     exact: true,
@@ -2621,8 +2618,7 @@ test("relative date filters persist zones and update across midnight without rel
     content:
       "*, *::before, *::after { animation: none !important; transition: none !important; }",
   });
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   const dialog = page.getByRole("dialog", {
     name: "Filter bearbeiten",
     exact: true,
@@ -2660,16 +2656,14 @@ test("relative date filters persist zones and update across midnight without rel
   await page.clock.runFor(60_000);
   await expect(page.locator("tbody .title-cell")).toHaveText(["Sonntag"]);
   expect((await read()).database.views[0].filterGroup).toEqual(stored);
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   await expect(dialog.getByText(/29.03.2026 – 29.03.2026/)).toBeVisible();
   await dialog
     .getByLabel("Filter-Zeitzone", { exact: true })
     .selectOption("UTC");
   await dialog.getByRole("button", { name: "Anwenden", exact: true }).click();
   await expect(page.locator("tbody .title-cell")).toHaveText(["Samstag"]);
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   await dialog
     .getByLabel("Filter-Zeitzone", { exact: true })
     .selectOption("Europe/Berlin");
@@ -2696,8 +2690,7 @@ test("relative date filters persist zones and update across midnight without rel
     "Samstag",
     "Sonntag",
   ]);
-  await page.getByRole("button", { name: /^Filtern/ }).click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).click();
+  await openAdvancedFilter(page);
   await expect(
     dialog.getByLabel("Filter-Zeitzone", { exact: true }),
   ).toHaveValue("Europe/Berlin");

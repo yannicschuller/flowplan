@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { formProof } from "./form-proof";
+import { openView } from "./database-controls";
 
 // Spam protection of anonymous forms (#847): the form page solves the
 // proof-of-work in the background and the answer goes through; the honeypot
@@ -81,13 +82,7 @@ test("anonymous forms: proof-of-work in the background, honeypot, minimum time a
 
   // The owner sees the blocked answers and the limits in "Formular teilen".
   await page.goto(`/#page=${db.id}`);
-  const views = page.getByRole("group", { name: "Ansichten" });
-  const tab = views.getByRole("button", { name: "Formular", exact: true });
-  if (await tab.isVisible()) await tab.click();
-  else {
-    await views.getByRole("button", { name: /^Weitere Ansichten/ }).click();
-    await page.getByRole("menuitem", { name: "Formular", exact: true }).click();
-  }
+  await openView(page, "Formular");
   const spam = page.getByRole("group", { name: "Schutz vor Spam" });
   await expect(spam).toBeVisible();
   await expect(spam.getByText("Blockierte Antworten (7 Tage): 3")).toBeVisible();

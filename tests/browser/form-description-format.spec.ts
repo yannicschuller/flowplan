@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { openView } from "./database-controls";
 
 // Formatted form descriptions (#306): the form's description and a
 // question's hint get bold, italic, a link, a colour and underline in the
@@ -85,8 +86,7 @@ test("form and question descriptions take inline formatting", async ({ page, bro
   await command({ action: "form.update", pageId: db.id, enabled: true, internal: false, anonymous: true, config: { descriptions: { notes: "Zeile eins\nZeile zwei" } } });
 
   await page.goto(`/#page=${db.id}`);
-  await page.getByRole("button", { name: /^Weitere Ansichten/ }).click();
-  await page.getByRole("menuitem", { name: "Formular" }).click();
+  await openView(page, "Formular");
   await page.getByRole("button", { name: "Formular gestalten", exact: true }).click();
   const design = page.getByRole("dialog", { name: "Formular gestalten" });
 

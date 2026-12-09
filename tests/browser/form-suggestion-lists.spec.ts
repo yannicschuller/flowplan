@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openView } from "./database-controls";
 
 // Suggestions in the form designer (#385): why earlier answers are off,
 // next to the switch, with the button that makes the form members-only;
@@ -42,8 +43,7 @@ test("the designer explains the members-only rule and a public form suggests the
   // An anonymous form: the switch is off, the reason stands next to it.
   await command({ action: "form.update", pageId: db.id, enabled: true, internal: true, anonymous: true });
   await page.goto(`/#page=${db.id}`);
-  await page.getByRole("button", { name: /^Weitere Ansichten/ }).click();
-  await page.getByRole("menuitem", { name: "Formular" }).click();
+  await openView(page, "Formular");
   await page.getByRole("button", { name: "Formular gestalten", exact: true }).click();
   const design = page.getByRole("dialog", { name: "Formular gestalten" });
   const toggle = design.getByRole("checkbox", { name: "Frühere Antworten für Ort vorschlagen" });

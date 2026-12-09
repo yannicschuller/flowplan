@@ -151,7 +151,8 @@ test("a page opened again shows its kept copy at once, then the fresh one", asyn
   const b = await doc(`Zweite ${stamp}`, `Die andere Seite ${stamp}`);
   const c = await doc(`Dritte ${stamp}`, `Noch nie geöffnet ${stamp}`);
   // Every page load takes 1.5 s on this "slow connection".
-  await page.route(/\/api\/pages\/[0-9a-f-]{36}$/, async (route) => {
+  // The app asks for a page with `?rows=window` (components/page-rows.ts).
+  await page.route(/\/api\/pages\/[0-9a-f-]{36}(\?[^/]*)?$/, async (route) => {
     await new Promise((r) => setTimeout(r, LATENCY));
     await route.continue();
   });

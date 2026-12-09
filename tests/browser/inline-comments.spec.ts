@@ -653,8 +653,9 @@ test("document thread links switch workspaces and enforce current permissions wi
     const started = new Promise<void>((r) => (entered = r));
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
+    // The page's request carries `?rows=window` (components/page-rows.ts).
     await f.other.route(
-      `**/api/pages/${f.database.id}`,
+      (url: URL) => url.pathname === `/api/pages/${f.database.id}`,
       async (route) => {
         entered();
         await gate;
