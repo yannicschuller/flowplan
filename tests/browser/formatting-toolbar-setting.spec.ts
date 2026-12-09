@@ -44,7 +44,7 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
   const { command, host } = await setup(page, "Leiste ausblenden");
   try {
     // The setting, chosen in the settings.
-    await page.goto(`/#settings/appearance`);
+    await page.goto(`/#settings/appearance/formatting-toolbar`);
     const row = page.getByRole("radiogroup", { name: "Formatierungsleiste" });
     await expect(row).toBeVisible({ timeout: 30_000 });
     await row.getByText("Ausblenden").click();

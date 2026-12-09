@@ -45,7 +45,7 @@ test("settings levels: switch the level, settings appear and disappear, the sear
   await levels.getByRole("radio", { name: "Experte" }).check();
   await expect.poll(() => levelOf(page)).toEqual({ level: "expert", own: true });
   await expect(page.getByRole("link", { name: /^API & KI-Assistenten/ })).toBeVisible();
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/toolbar-layout");
   await expect(page.locator("#toolbar-layout")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("#toolbar-layout").getByRole("img", { name: "Stufe: Experte" })).toBeVisible();
 

@@ -112,7 +112,7 @@ test("toggles from /toggle, '> ' and Enter; quotes from '\" '; the '>' setting; 
   const togglesBefore = await toggles.count();
 
   // The setting: "> " makes a quote again, as in Markdown.
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/quote-shortcut");
   const quote = page.getByRole("radiogroup", { name: "„>“ erzeugt", exact: true }).getByText("Zitat", { exact: true });
   await quote.click();
   await expect(page.locator('input[name="quote-shortcut"]').nth(1)).toBeChecked();

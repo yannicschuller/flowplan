@@ -113,7 +113,7 @@ test("Settings → Appearance: open pages for reading; a page made here opens fo
   const tag = `${Date.now()}`;
   const old = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Alt ${tag}`, kind: "document" })).id as string;
 
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/page-mode");
   const group = page.getByRole("radiogroup", { name: "Seiten öffnen zum" });
   await expect(group).toBeVisible({ timeout: 60_000 });
   await expect(group.getByRole("radio", { name: "Bearbeiten" })).toBeChecked();

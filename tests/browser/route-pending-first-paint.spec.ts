@@ -81,7 +81,7 @@ test("a reload on a page, a settings section or the administration never shows t
   await expect(page.locator(".ProseMirror").first()).toBeVisible({ timeout: 20_000 });
   await expectNoStartPage(page, "page");
 
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/block-handles");
   await page.reload();
   await expect(page.getByRole("switch", { name: "Griffe immer anzeigen", exact: true })).toBeVisible({ timeout: 20_000 });
   await expectNoStartPage(page, "settings");

@@ -3,7 +3,7 @@
    the hint on a page of a hidden feature. */
 .feature-groups {
   display: grid;
-  gap: 22px;
+  gap: 18px;
   padding: 14px 16px 16px;
 }
 .feature-group > header {
@@ -111,8 +111,12 @@
   color: var(--muted);
   font-weight: 550;
 }
-.feature-card.fixed .feature-card-reason {
+.feature-card-fixed {
+  padding: 0 4px;
   color: var(--blue);
+  font-size: var(--text-sm);
+  font-weight: 550;
+  white-space: nowrap;
 }
 /* The switch and the arrow: each at least 40 px to tap. */
 .feature-card-controls {

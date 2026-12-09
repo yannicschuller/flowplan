@@ -326,8 +326,9 @@ function FeatureCard({
   // On here: off at no level the caller resolved – this one's own list
   // (with what needs a switched-off block) and the ones above it.
   const on = state.on;
+  // Why the switch is locked; "Immer an" stands in the switch's place.
   const reason = state.fixed
-    ? t("Immer an", "Always on")
+    ? null
     : state.lockedBy === "instance"
       ? t("Von der Administration ausgeschaltet", "Switched off by the administration")
       : state.lockedBy === "workspace"
@@ -384,7 +385,9 @@ function FeatureCard({
           )}
         </div>
         <div className="feature-card-controls">
-          {state.fixed ? null : (
+          {state.fixed ? (
+            <span className="feature-card-fixed">{t("Immer an", "Always on")}</span>
+          ) : (
             <Switch
               checked={on}
               label={label}

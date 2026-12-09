@@ -52,7 +52,7 @@ test("workflows switched off for the instance: no workflow in new page, an exist
     // first page still hydrates is undone by Next.js, which writes the
     // address it was loaded with ("/") into the history when it starts.
     await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/instance/general`);
+    await page.goto(`${origin}/#settings/instance/general/modules-off`);
     const card = page.locator("#modules-off");
     await expect(card).toBeVisible({ timeout: 30_000 });
     await card.getByRole("switch", { name: "Workflows" }).click();

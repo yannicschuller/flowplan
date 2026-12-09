@@ -1511,9 +1511,11 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.settings-tabs [role="tab"]:hover {
-  background: var(--hover);
-  color: var(--text);
+@media (hover: hover) {
+  .settings-tabs [role="tab"]:not([aria-selected="true"]):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
 }
 .settings-tabs [role="tab"][aria-selected="true"] {
   color: var(--text);
@@ -1547,6 +1549,7 @@
   }
 }
 /* Angriffe & Vorfälle: a tab's cards keep the section's grid spacing. */
+.security-center .settings-tabbed,
 .security-center .settings-tab-panel {
   display: grid;
   gap: 18px;

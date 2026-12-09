@@ -85,7 +85,7 @@ test("all pages at full width for this person, without a jump; the page's switch
   expect((await (await page.request.get(`/api/pages/${doc.id}`)).json()).page.full_width).toBeFalsy();
 
   // Off again from the settings: back to the column, at once.
-  await page.goto("/#settings/appearance");
+  await page.goto("/#settings/appearance/full-width-pages");
   const toggle = page.getByRole("switch", { name: "Seiten in voller Breite anzeigen" });
   await expect(toggle).toBeChecked({ timeout: 30_000 });
   await toggle.click();

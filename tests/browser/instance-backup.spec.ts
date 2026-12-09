@@ -47,7 +47,8 @@ test("admins download an instance backup and stage or cancel a restore", async (
   const admin = await context.newPage();
   try {
     await admin.goto(`${origin}/#settings/instance/storage`);
-    // Download in "Gesamte Instanz", restore in the danger zone at the end.
+    // Download in "Gesamte Instanz" (tab "Sicherung"), restore in the danger
+    // zone of the tab "Umzug & Wiederherstellen".
     const whole = admin.getByRole("region", { name: "Gesamte Instanz" });
     const section = admin.getByRole("region", { name: "Aus Sicherung wiederherstellen" });
     const downloading = admin.waitForEvent("download");
@@ -55,6 +56,8 @@ test("admins download an instance backup and stage or cancel a restore", async (
     const download = await downloading;
     expect(download.suggestedFilename()).toMatch(/^flowplan-instanz-.*\.zip$/);
     const file = (await download.path())!;
+    // The restore is in the tab "Umzug & Wiederherstellen".
+    await admin.getByRole("tab", { name: "Umzug & Wiederherstellen" }).click();
     await section.getByLabel("Instanzsicherung hochladen").setInputFiles(file);
     await expect(section).toContainText("Bereit zur Übernahme beim Neustart");
     await expect(section.getByRole("status")).toContainText("Sicherung vom");

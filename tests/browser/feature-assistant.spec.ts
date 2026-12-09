@@ -257,7 +257,7 @@ test("skipped: nothing changes, and the introduction opened again has no such st
 
     // Opened again (Settings → Darstellung & Sprache): no "Was brauchst du?".
     await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/appearance`);
+    await page.goto(`${origin}/#settings/appearance/introduction`);
     await page.getByRole("button", { name: "Einführung starten" }).click();
     await expect(intro.getByRole("heading", { name: /^Hallo / })).toBeVisible();
     for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: "Weiter", exact: true }).click();
@@ -425,7 +425,7 @@ test("Administration → Instanz → Assistent öffnen: Für alle abschalten ask
     before = pick(await adminSettings(page));
     await command(page, { action: "admin.settings", settings: { modulesOff: [] } });
     await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/instance/general`);
+    await page.goto(`${origin}/#settings/instance/general/modules-off`);
     const group = page.locator("#modules-off");
     await expect(group).toBeVisible({ timeout: LOAD });
     await group.getByRole("button", { name: "Assistent öffnen" }).click();

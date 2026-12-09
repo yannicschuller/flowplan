@@ -148,7 +148,7 @@ test("an administrator gives one person Opus while the instance runs on Haiku", 
     await expect(row).toContainText(OPUS);
 
     // The limits table of Administration → KI → Kontingente shows the model too.
-    await page.goto("/#settings/instance/ai");
+    await page.goto("/#settings/instance/ai/quota-limits");
     const limits = page.locator("section[aria-labelledby='quota-limits-title']");
     await expect(limits.getByRole("combobox", { name: new RegExp(`^Modell für ${name}`) })).toHaveValue(`m:${OPUS}`, { timeout: 30_000 });
   } finally {

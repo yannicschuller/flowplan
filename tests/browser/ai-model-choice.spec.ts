@@ -97,7 +97,7 @@ test("a group with 'Bis Opus – frei wählbar': its member picks the model in t
     // Administration → KI → Kontingente: the group gets "Bis Opus – frei wählbar".
     await command({ action: "admin.aiRule", scope: "group", target: group, model: OPUS, choice: true });
     if (!phone) {
-      await page.goto("/#settings/instance/ai");
+      await page.goto("/#settings/instance/ai/quota-limits");
       const limits = page.locator("section[aria-labelledby='quota-limits-title']");
       const cell = limits.getByRole("combobox", { name: new RegExp(`^Modell für .*${groupName}`) });
       await expect(cell).toHaveValue(`c:${OPUS}`, { timeout: 30_000 });
@@ -201,7 +201,7 @@ test("the default of a choice: a new one starts on the smallest model, the picke
   try {
     // A quota row for the group, so the limits table lists it.
     await command({ action: "admin.aiRule", scope: "group", target: group, model: SONNET });
-    await page.goto("/#settings/instance/ai");
+    await page.goto("/#settings/instance/ai/quota-limits");
     const limits = page.locator("section[aria-labelledby='quota-limits-title']");
     const cell = limits.getByRole("combobox", { name: new RegExp(`^Modell für .*${groupName}`) });
     await expect(cell).toHaveValue(`m:${SONNET}`, { timeout: 30_000 });
@@ -225,7 +225,7 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await expect(picker.getByRole("radio", { name: /Opus 4\.5 · Standard/ })).toHaveCount(0);
 
     // Back to the most capable in the limits table: Opus is the default.
-    await page.goto("/#settings/instance/ai");
+    await page.goto("/#settings/instance/ai/quota-limits");
     await expect(defaults).toHaveValue("smallest", { timeout: 30_000 });
     await defaults.selectOption("largest");
     await expect.poll(() => stored()).toEqual({ choice: 1, default_model: null });

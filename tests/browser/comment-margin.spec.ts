@@ -215,7 +215,7 @@ test.describe("text comments in the margin (#387)", () => {
     await expect(panel.locator(".inline-comment-message")).toContainText("Note for the narrow view");
     await expect.poll(async () => (await panel.boundingBox())!.y).toBeLessThan(1000 - 100);
     // In the settings: Appearance › "Textkommentare".
-    await page.goto(`${origin}/#settings/appearance`);
+    await page.goto(`${origin}/#settings/appearance/comment-margin`);
     const group = page.getByRole("radiogroup", { name: "Textkommentare" });
     await expect(group).toBeVisible({ timeout: LOAD });
     await expect(group.getByLabel("Unter dem Dokument")).toBeChecked();
