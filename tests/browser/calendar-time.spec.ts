@@ -6,14 +6,17 @@ import {
   type APIRequestContext,
   type Route,
 } from "@playwright/test";
+import { showsPhoneTools } from "./database-controls";
 
-// The view's search: the "Suchen" chip turns into the field (and folds back
-// when it is left empty).
-async function databaseSearch(page: Page) {
+// A click beside a cell's editor saves and closes it: into the view's
+// search, or with the phone tools (search in a sheet, #1013) on the page's
+// title.
+async function clickBeside(page: Page) {
+  if (await showsPhoneTools(page)) return page.locator("textarea.page-title").first().click();
   const field = page.getByLabel("Datenbank durchsuchen", { exact: true });
   if (!(await field.isVisible()))
     await page.locator("button.toolbar-chip", { hasText: "Suchen" }).first().click();
-  return field;
+  await field.click();
 }
 test.use({ timezoneId: "UTC" });
 
@@ -424,7 +427,7 @@ test("date and time editors reject DST gaps, select fold occurrences and save bo
     const input = cellEditor.getByLabel("Beginn: Uhrzeit", { exact: true });
     await expect(input).toHaveAttribute("type", "time");
     await input.fill("01:45");
-    await (await databaseSearch(page)).click();
+    await clickBeside(page);
     await expect
       .poll(async () => (await f.row()).cells.start)
       .toBe("2026-10-25T01:45:00Z");

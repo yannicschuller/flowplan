@@ -8,6 +8,7 @@
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { searchView, viewTabs } from "./database-controls";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const dataDir = process.env.FLOWPLAN_DATA_DIR;
@@ -63,7 +64,7 @@ async function fixture(page: Page, kind: string, count: number) {
   await command({
     action: "rows.import",
     pageId: db.id,
-    rows: Array.from({ length: count }, (_, i) => ({ title: `Zeile ${String(i + 1).padStart(3, "0")}`, n: String(count - i), status: i % 2 ? "Offen" : "Fertig" })),
+    rows: Array.from({ length: count }, (_, i) => ({ title: `Zeile ${String(i + 1).padStart(3, "0")}`, n: count - i, status: i % 2 ? "Offen" : "Fertig" })),
   });
   return { id: db.id as string, name, command };
 }
@@ -95,7 +96,11 @@ test("above the threshold a table loads windows of the view from the server", as
   await expect(tableRows(page)).toHaveCount(400);
   expect(windows.some((w) => w.includes("offset=200"))).toBe(true);
   // "Select all": every record of the view, from the server.
-  await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).check();
+  // Ticked once the server has answered (a click, not check(), which wants
+  // the box ticked at once).
+  const selectAll = page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" });
+  await selectAll.click();
+  await expect(selectAll).toBeChecked();
   await expect(page.getByText("450 ausgewählt")).toBeVisible();
   expect(windows.some((w) => w.includes("select=ids"))).toBe(true);
   await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).uncheck();
@@ -108,13 +113,12 @@ test("above the threshold a table loads windows of the view from the server", as
   for await (const chunk of csv) text += chunk;
   expect(text.trim().split(/\r?\n/)).toHaveLength(451);
   // The search runs on the server.
-  const search = page.getByPlaceholder("Suchen …", { exact: true });
-  if (!(await search.isVisible())) await page.locator("button.toolbar-chip", { hasText: "Suchen" }).click();
-  await search.fill("Zeile 12");
-  await expect(tableRows(page)).toHaveCount(11);
-  await expect(page.locator(".record-count")).toHaveText("11 Einträge");
+  // "Zeile 120" to "Zeile 129" ("Zeile 012" does not contain it).
+  await searchView(page, "Zeile 12");
+  await expect(tableRows(page)).toHaveCount(10);
+  await expect(page.locator(".record-count")).toHaveText("10 Einträge");
   expect(windows.some((w) => w.includes("q=Zeile+12"))).toBe(true);
-  await search.fill("");
+  await searchView(page, "");
   await expect(tableRows(page)).toHaveCount(200);
   // A change elsewhere: the window loads anew and shows it.
   const first = (await (await page.request.get(`/api/pages/${db.id}/rows?view=table&limit=1`)).json()).rows[0];
@@ -122,7 +126,7 @@ test("above the threshold a table loads windows of the view from the server", as
   await expect(tableRows(page).first()).toContainText("Zeile 450 geändert", { timeout: 15_000 });
   // A board needs every record: loaded at once.
   const all = page.waitForResponse((r) => r.url().includes(`/api/pages/${db.id}/rows?all=1`));
-  await page.locator(".database-tabs").getByRole("button", { name: "Board", exact: true }).click();
+  await viewTabs(page).getByRole("button", { name: "Board", exact: true }).click();
   expect((await (await all).json()).rows).toHaveLength(450);
 });
 

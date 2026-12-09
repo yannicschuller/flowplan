@@ -4,6 +4,7 @@ import {
   type Page,
   type APIRequestContext,
 } from "@playwright/test";
+import { searchView, viewTabs } from "./database-controls";
 
 const pendingAreas = new Map<string, { id: string; name: string }>();
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -161,34 +162,22 @@ async function fixture(page: Page, kind: string) {
   return { source, read, command, footer, open, configure, updateView, errors };
 }
 
-// The view's search: a "Suchen" chip in the toolbar that turns into the field
-// (and folds back when it is left empty).
-async function searchField(page: Page) {
-  const field = page.getByPlaceholder("Suchen …", { exact: true });
-  if (!(await field.isVisible()))
-    await page.locator("button.toolbar-chip", { hasText: "Suchen" }).click();
-  await expect(field).toBeVisible();
-  return field;
-}
-
 test("column calculations persist per view, follow filters and groups and align with visible columns", async ({
   page,
 }, info) => {
   const f = await fixture(page, "views");
   await f.configure("Aufwand", "average", "Ø 2");
   await expect(f.footer).toContainText("Aufwand: Ø 2");
-  await (await searchField(page)).fill("Alpha");
+  await searchView(page, "Alpha");
   await expect(f.footer).toContainText("Aufwand: Ø 2");
-  await (await searchField(page)).fill("Beta");
+  await searchView(page, "Beta");
   await expect(f.footer).toContainText("Aufwand: Ø 4");
-  await (await searchField(page)).fill("");
-  await page
-    .locator(".database-tabs")
+  await searchView(page, "");
+  await viewTabs(page)
     .getByRole("button", { name: "Andere", exact: true })
     .click();
   await expect(f.footer).toContainText("Aufwand: Σ 6");
-  await page
-    .locator(".database-tabs")
+  await viewTabs(page)
     .getByRole("button", { name: "Tabelle", exact: true })
     .click();
   await expect(f.footer).toContainText("Aufwand: Ø 2");
@@ -255,10 +244,10 @@ test("column counts, percentages, dates and formula failures show accurate previ
   await expect(
     f.footer.getByRole("button", { name: "Kehrwert: Berechnen", exact: true }),
   ).toHaveText("Kehrwert: Berechnen");
-  await (await searchField(page)).fill("No matching entry");
+  await searchView(page, "No matching entry");
   await expect(f.footer).toContainText("Einträge zählen 0");
   await expect(f.footer).toContainText("Zeitraum in Tagen Keine Werte");
-  await (await searchField(page)).fill("");
+  await searchView(page, "");
   await f.command({
     action: "page.update",
     pageId: f.source.id,

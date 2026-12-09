@@ -61,8 +61,14 @@ async function fixture(page: Page) {
 
 // Where the header sits against the body: the column "Spalte C" in the
 // header and in a row in view, the pinned title, the table and the line
-// it should stick to (the pane's top, below a stuck formatting toolbar).
+// it should stick to (the pane's top, below a stuck formatting toolbar or
+// the phone's view tools while they show).
 async function measure(page: Page, root: string) {
+  // The view's tools of a table on a phone (#1013) slide away on the way
+  // down and back on the way up: once they are in place – the header
+  // follows them on the slide's end.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.evaluate(() => Promise.all([...document.querySelectorAll(".phone-tools")].flatMap((bar) => bar.getAnimations().map((a) => a.finished.catch(() => null)))));
   // Two frames: the scroll event, then the frame that moves the header.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   return page.evaluate((root) => {
@@ -77,7 +83,7 @@ async function measure(page: Page, root: string) {
     const index = columns.indexOf("c");
     const cell = below.children[index].getBoundingClientRect();
     let line = main.top;
-    for (const bar of document.querySelectorAll<HTMLElement>(".editor-toolbar")) {
+    for (const bar of document.querySelectorAll<HTMLElement>(".editor-toolbar, .phone-tools")) {
       const r = bar.getBoundingClientRect();
       if (r.height && r.top <= line + 12 && r.bottom > line) line = r.bottom;
     }

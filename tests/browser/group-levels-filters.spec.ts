@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openAdvancedFilter } from "./database-controls";
 
 test("tables and boards nest a third group level and filters match several values and ranges", async ({
   page,
@@ -144,11 +145,7 @@ test("tables and boards nest a third group level and filters match several value
   await expect(entry).toHaveCount(0);
 
   // Filters: any of several options and a number range.
-  await page
-    .getByRole("button", { name: /^Filtern/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).first().click();
+  await openAdvancedFilter(page);
   const filter = page.getByRole("dialog", {
     name: "Filter bearbeiten",
     exact: true,
@@ -173,11 +170,7 @@ test("tables and boards nest a third group level and filters match several value
         (await read()).database.views[0].filterGroup?.rules?.[0]?.values,
     )
     .toEqual(["Nord"]);
-  await page
-    .getByRole("button", { name: /^Filtern/ })
-    .first()
-    .click();
-  await page.getByRole("button", { name: "Erweitert …", exact: true }).first().click();
+  await openAdvancedFilter(page);
   await filter
     .getByRole("button", { name: "Bedingung hinzufügen", exact: true })
     .click();

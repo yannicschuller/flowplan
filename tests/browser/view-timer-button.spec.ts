@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { viewTabs } from "./database-controls";
 
 // #963: "Zeiterfassung-Knopf zeigen" in "Configure view" puts ▶️ on every
 // record; ▶️ starts the record's timer, the button turns into ⏹️ with the
@@ -68,7 +69,7 @@ test("#963: time tracking button in a database view", async ({ page }, info) => 
   // After a reload the running record still shows ⏹️; on the board as well.
   await page.reload();
   await expect(stop).toBeVisible({ timeout: 30_000 });
-  await page.locator(".database-tabs").getByText("Board", { exact: true }).click();
+  await viewTabs(page).getByText("Board", { exact: true }).click();
   const board = page.locator(".record-card-wrap").filter({ hasText: "Angebot" });
   await expect(board.getByRole("button", { name: "Zeiterfassung stoppen: Angebot", exact: true })).toBeVisible({ timeout: 15_000 });
   // ▶️ on another card moves my one timer there.

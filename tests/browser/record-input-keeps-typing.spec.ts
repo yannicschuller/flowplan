@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { newRecordButton } from "./database-controls";
 
 // What was typed stays: Escape in a record's title or a property closes the
 // dialog and keeps the text, Enter in a number cell saves it, and a
@@ -47,7 +48,7 @@ test("Escape on a record's title keeps what was typed", async ({ page }, info) =
   await expect(page.locator(".database")).toBeVisible();
 
   // A new record: the title is focused, typed, and Escape closes.
-  await page.getByRole("button", { name: "Neu", exact: true }).first().click();
+  await (await newRecordButton(page)).click();
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   const title = entry.getByRole("textbox", { name: "Titel des Eintrags" });
   await expect(title).toBeFocused({ timeout: 15000 });

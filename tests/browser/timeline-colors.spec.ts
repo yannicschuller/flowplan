@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { viewTabs } from "./database-controls";
 
 // #868: a timeline with "Farbe nach" shows its bars in the colours of the
 // chips in the table – for a select whose options got their colours when
@@ -7,7 +8,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 const optClass = async (chip: Locator) => /\bopt-([a-z]+)\b/.exec((await chip.getAttribute("class")) || "")?.[1];
 
 async function openView(page: Page, viewId: string) {
-  await page.locator(`.database-tabs [data-view-id="${viewId}"]`).first().click();
+  await viewTabs(page).locator(`[data-view-id="${viewId}"]`).first().click();
 }
 
 test("timeline bars take the colour of the option's chip, also for tags", async ({ page }, info) => {
