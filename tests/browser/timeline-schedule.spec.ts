@@ -195,7 +195,9 @@ test("readers and read-only date properties cannot schedule by pointer; phones k
   }
 
   // A date property this person may not change: no gesture.
-  await page.route(`**/api/pages/${f.page.id}`, async (route) => {
+  // The page itself, also with the app's ?rows=… (components/page-rows.ts).
+  const pageAnswer = (url: URL) => url.pathname === `/api/pages/${f.page.id}`;
+  await page.route(pageAnswer, async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), readOnlyFields: ["end"] } });
   });
@@ -205,8 +207,8 @@ test("readers and read-only date properties cannot schedule by pointer; phones k
   await expect(line(f.rows.a.id).locator(".timeline-name")).not.toHaveClass(/is-placeable/);
 
   // A reader: the button is disabled, nothing drags, a click sets nothing.
-  await page.unroute(`**/api/pages/${f.page.id}`);
-  await page.route(`**/api/pages/${f.page.id}`, async (route) => {
+  await page.unroute(pageAnswer);
+  await page.route(pageAnswer, async (route) => {
     const response = await route.fetch();
     await route.fulfill({ response, json: { ...(await response.json()), role: "viewer" } });
   });

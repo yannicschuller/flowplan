@@ -67,9 +67,14 @@ export async function relatedData(user: Identity, root: Page, options: { rootRow
 // (pageContent: `rows`), its entry stays empty as with relatedData(…,
 // { rootRows: false }). Exports, dashboards and MCP keep relatedData().
 const ALL = Symbol("all");
-export async function relatedForView(user: Identity, root: Page) {
+// `ownRows`: a relation of the view leads back into this database (a
+// relation to itself, or a rollup of a related database over its relation
+// back here) – its computed cells need every record of this database, so a
+// large one is not loaded in windows (lib/row-window.ts).
+export async function relatedForView(user: Identity, root: Page): Promise<{ related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]>; ownRows: boolean }> {
   const related: Record<string, Row[]> = {},
     relatedSchemas: Record<string, Field[]> = {};
+  let ownRows = false;
   // Readable databases of the root's workspace by id: the page and its
   // visible properties (null: not readable – the view shows #ACCESS).
   const schemas = new Map<string, { page: Page; fields: Field[] } | null>();
@@ -89,7 +94,7 @@ export async function relatedForView(user: Identity, root: Page) {
   }
   related[root.id] = [];
   const own = await schemaOf(root.id);
-  if (!own) return { related, relatedSchemas };
+  if (!own) return { related, relatedSchemas, ownRows };
   relatedSchemas[root.id] = own.fields;
   // The cells needed per related database ('' for none: the records only).
   const needs = new Map<string, Set<string> | typeof ALL>();
@@ -108,10 +113,12 @@ export async function relatedForView(user: Identity, root: Page) {
       const relation = fields.find((f) => f.id === field.relationField && f.type === "relation");
       if (relation) work.push([databaseId, relation.id]);
       if (relation?.relationPage) work.push([relation.relationPage, field.rollupField || ""]);
+      if (relation?.relationPage === root.id) ownRows = true;
     } else if (field.type === "progress") work.push([databaseId, ALL]);
   };
   for (const field of own.fields) {
     if (field.type === "relation" && field.relationPage) work.push([field.relationPage, "title"]);
+    if (field.type === "relation" && field.relationPage === root.id) ownRows = true;
     if (field.type === "rollup") expand(own.fields, root.id, field);
   }
   while (work.length) {
@@ -150,7 +157,7 @@ export async function relatedForView(user: Identity, root: Page) {
       }),
     ));
   }
-  return { related, relatedSchemas };
+  return { related, relatedSchemas, ownRows };
 }
 export async function validateDatabaseRelations(
   user: Identity,

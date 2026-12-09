@@ -96,6 +96,9 @@ function offlineKind(request, url) {
     url.pathname.startsWith("/fonts/")
   )
     return "static";
+  // Windows of a large database and its CSV export (lib/row-window.ts):
+  // never kept – each window and query would be an entry of its own.
+  if (/^\/api\/pages\/[^/]+\/rows$/.test(url.pathname)) return null;
   if (
     url.pathname === "/api/bootstrap" ||
     url.pathname.startsWith("/api/pages/") ||
@@ -164,13 +167,32 @@ async function networkFirst(request, cacheName, key, anyCache = false) {
       } catch {}
       return response;
     }
-    if (response.ok && response.type === "basic" && !(await signedOut(request, response))) await store(cacheName, key, response);
+    const rows = appRows(key);
+    const keptAs = rows ? rows.keep(response.headers.get("X-Flowplan-Rows")) : key;
+    if (response.ok && response.type === "basic" && keptAs && !(await signedOut(request, response))) await store(cacheName, keptAs, response);
     return response;
   } catch (error) {
-    const cached = anyCache ? await caches.match(key) : await (await caches.open(cacheName)).match(key);
-    if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
+    const rows = appRows(key);
+    for (const lookup of rows ? rows.lookups : [key]) {
+      const cached = anyCache ? await caches.match(lookup) : await (await caches.open(cacheName)).match(lookup);
+      if (cached && (request.mode !== "navigate" || (await pageComplete(cached)))) return cached;
+    }
     throw error;
   }
+}
+// The app asks for pages with `?rows=…` (lib/row-delta.ts): a page that is
+// no database answers as without it (no X-Flowplan-Rows) and is kept under
+// its plain address; a database's answer with every record (X-Flowplan-Rows:
+// all) is kept as `?rows=slim`; deltas and windows are not kept. Offline,
+// the page's kept answer serves – the full one of the offline copy first.
+// Mirrors appRowsKeys in lib/offline-kind.ts (tests/offline-app.test.ts).
+function appRows(key) {
+  const [path, search = ""] = key.split("?");
+  if (!PAGE_EXACT.test(path) || !new URLSearchParams(search).has("rows")) return null;
+  return {
+    keep: (rowsHeader) => (!rowsHeader ? path : rowsHeader === "all" ? `${path}?rows=slim` : null),
+    lookups: [path, `${path}?rows=slim`],
+  };
 }
 // draw.io's files (#454): those of one version never change – from the
 // cache first; its page and settings from the network first. Only

@@ -41,7 +41,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 195;
+export const SCHEMA_VERSION = 196;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1904,6 +1904,9 @@ function migrate(d: DatabaseSync) {
   // Schema 195 – versions of a database stored compressed
   // (lib/version-payload.ts): snapshots.html_gzip and snapshots.html_bytes.
   migrateVersionCompression(d);
+  // Schema 196 – what changed in a database's records since a tab last
+  // loaded them (lib/row-delta.ts): row_seq, row_changes and their triggers.
+  migrateRowChanges(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -3496,6 +3499,44 @@ export function migrateVersionCompression(d: DatabaseSync) {
   const columns = (d.prepare("PRAGMA table_info(snapshots)").all() as { name: string }[]).map((c) => c.name);
   if (!columns.includes("html_gzip")) d.exec("ALTER TABLE snapshots ADD COLUMN html_gzip BLOB");
   if (!columns.includes("html_bytes")) d.exec("ALTER TABLE snapshots ADD COLUMN html_bytes INTEGER");
+}
+// Schema 196 – the change log of a database's records (lib/row-delta.ts):
+// an open tab fetches only the records changed, added or removed since its
+// last answer instead of all of them.
+// row_seq – per database a counter, raised by every write to one of its
+//   records, and `reset`: the counter at a change a delta cannot describe
+//   (the creator of a private record changed) – older cursors load all.
+// row_changes – per database and record (also one deleted, moved to another
+//   database or to the trash) the counter of its last change; `open_seq` the
+//   last counter at which it was not private (seen by everyone who reads the
+//   database), `creator` its creator then. A delta names a record that is
+//   gone or hidden only to whoever may have seen it (lib/row-delta.ts).
+// Written by triggers on rows and row_grants, whatever writes them. A
+// record deleted with its database (the cascade) leaves nothing; the
+// entries of a deleted database go with it. An older version would leave
+// the log behind its writes, hence the number.
+export function migrateRowChanges(d: DatabaseSync) {
+  const bump = (page: string) => `INSERT INTO row_seq(page_id,seq) VALUES(${page},1) ON CONFLICT(page_id) DO UPDATE SET seq=row_seq.seq+1;`;
+  const note = (page: string, row: string, open: string, creator: string) =>
+    `INSERT INTO row_changes(page_id,row_id,seq,open_seq,creator) SELECT s.page_id,${row},s.seq,CASE WHEN ${open} THEN s.seq ELSE 0 END,${creator} FROM row_seq s WHERE s.page_id=${page}
+       ON CONFLICT(page_id,row_id) DO UPDATE SET seq=excluded.seq,open_seq=CASE WHEN excluded.open_seq>row_changes.open_seq THEN excluded.open_seq ELSE row_changes.open_seq END,creator=excluded.creator;`;
+  const open = (r: string) => `COALESCE(${r}.access,'inherit')<>'private'`;
+  // A grant of a record changed: the record (its `grants`) for the delta.
+  const grant = (r: string) =>
+    `INSERT INTO row_seq(page_id,seq) SELECT page_id,1 FROM rows WHERE id=${r}.row_id ON CONFLICT(page_id) DO UPDATE SET seq=row_seq.seq+1;
+     INSERT INTO row_changes(page_id,row_id,seq,open_seq,creator) SELECT r.page_id,r.id,s.seq,CASE WHEN ${open("r")} THEN s.seq ELSE 0 END,r.created_by FROM rows r JOIN row_seq s ON s.page_id=r.page_id WHERE r.id=${r}.row_id
+       ON CONFLICT(page_id,row_id) DO UPDATE SET seq=excluded.seq,open_seq=CASE WHEN excluded.open_seq>row_changes.open_seq THEN excluded.open_seq ELSE row_changes.open_seq END,creator=excluded.creator;`;
+  d.exec(`CREATE TABLE IF NOT EXISTS row_seq(page_id TEXT PRIMARY KEY,seq INTEGER NOT NULL DEFAULT 0,reset INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS row_changes(page_id TEXT NOT NULL,row_id TEXT NOT NULL,seq INTEGER NOT NULL,open_seq INTEGER NOT NULL DEFAULT 0,creator TEXT,PRIMARY KEY(page_id,row_id));
+    CREATE INDEX IF NOT EXISTS row_changes_seq ON row_changes(page_id,seq);
+    CREATE TRIGGER IF NOT EXISTS row_changes_insert AFTER INSERT ON rows BEGIN ${bump("NEW.page_id")} ${note("NEW.page_id", "NEW.id", open("NEW"), "NEW.created_by")} END;
+    CREATE TRIGGER IF NOT EXISTS row_changes_update AFTER UPDATE ON rows BEGIN ${bump("NEW.page_id")} ${note("NEW.page_id", "NEW.id", `${open("NEW")} OR ${open("OLD")}`, "NEW.created_by")} END;
+    CREATE TRIGGER IF NOT EXISTS row_changes_move AFTER UPDATE OF page_id ON rows WHEN NEW.page_id IS NOT OLD.page_id BEGIN ${bump("OLD.page_id")} ${note("OLD.page_id", "OLD.id", open("OLD"), "OLD.created_by")} END;
+    CREATE TRIGGER IF NOT EXISTS row_changes_creator AFTER UPDATE OF created_by ON rows WHEN NEW.created_by IS NOT OLD.created_by AND COALESCE(OLD.access,'inherit')='private' BEGIN ${bump("NEW.page_id")} UPDATE row_seq SET reset=seq WHERE page_id=NEW.page_id; END;
+    CREATE TRIGGER IF NOT EXISTS row_changes_delete AFTER DELETE ON rows WHEN EXISTS(SELECT 1 FROM pages WHERE id=OLD.page_id) BEGIN ${bump("OLD.page_id")} ${note("OLD.page_id", "OLD.id", open("OLD"), "OLD.created_by")} END;
+    CREATE TRIGGER IF NOT EXISTS row_changes_grant_insert AFTER INSERT ON row_grants BEGIN ${grant("NEW")} END;
+    CREATE TRIGGER IF NOT EXISTS row_changes_grant_delete AFTER DELETE ON row_grants BEGIN ${grant("OLD")} END;
+    CREATE TRIGGER IF NOT EXISTS row_changes_page_delete AFTER DELETE ON pages BEGIN DELETE FROM row_changes WHERE page_id=OLD.id; DELETE FROM row_seq WHERE page_id=OLD.id; END;`);
 }
 // Schema 194 – rows_page_position: a database's records in their order
 // (`WHERE page_id=? ORDER BY position`, every opening of a database) and the

@@ -20,7 +20,7 @@
 // preview made anew): the same function on the request thread. The links
 // table of the backlinks, which typing elsewhere keeps marking, is brought
 // up to date here first (lib/text-links.ts).
-import { pageData } from "./api";
+import { pageData, type PageRowsOptions } from "./api";
 import { requirePage } from "./permissions";
 import { notePresence, pagePresence } from "./page-presence";
 import { withActivity } from "./page-activity";
@@ -34,22 +34,30 @@ import type { Identity } from "./types";
 
 // `body`: the JSON as UTF-8 – encoded in the worker, and moved to the
 // request thread rather than copied (lib/worker-pool.ts transferables).
-export type OpenedDatabase = { body: Uint8Array; etag: string };
+export type OpenedDatabase = { body: Uint8Array; etag: string; rows: RowsKind | null };
+// What the app's answer with `rows` holds (lib/row-delta.ts), for its
+// header X-Flowplan-Rows; null for the API's answer.
+export type RowsKind = "all" | "delta" | "window";
+export function rowsKind(data: unknown): RowsKind | null {
+  if (!data || typeof data !== "object" || !("rowsCursor" in data)) return null;
+  return "rowsDelta" in data ? "delta" : "rowsPaged" in data ? "window" : "all";
+}
 // `present`: who is on the page; `activity`: the fields withActivity() adds.
 // null: not the plain answer of a database after all.
-export async function openedDatabaseJson(user: Identity, pageId: string, present: unknown, activity: Record<string, unknown>): Promise<OpenedDatabase | null> {
-  const data = (await pageData(user, pageId, { presence: false })) as Record<string, unknown> & { page: { kind: string } };
+// `rows`: the app's records (lib/row-delta.ts), as the request asked.
+export async function openedDatabaseJson(user: Identity, pageId: string, present: unknown, activity: Record<string, unknown>, rows: PageRowsOptions = {}): Promise<OpenedDatabase | null> {
+  const data = (await pageData(user, pageId, { presence: false, ...rows })) as Record<string, unknown> & { page: { kind: string } };
   if (data.page.kind !== "database" || !("database" in data) || !("present" in data) || "locked" in data) return null;
   // An existing key keeps its place; the activity's come last, as with
   // withActivity()'s spread.
   data.present = present;
   const body = Buffer.from(JSON.stringify(Object.assign(data, activity)));
-  return { body, etag: contentTag(body) };
+  return { body, etag: contentTag(body), rows: rowsKind(data) };
 }
 
 // The answer of opening the page with its ETag, or null: not a database
 // (or not its plain answer) – the caller builds it as before.
-export async function openDatabase(user: Identity, pageId: string, presence: boolean): Promise<OpenedDatabase | null> {
+export async function openDatabase(user: Identity, pageId: string, presence: boolean, rows: PageRowsOptions = {}): Promise<OpenedDatabase | null> {
   const page = await requirePage(user, pageId);
   // A protected database (#950) is built on the request thread, where its
   // opening keeps the space unlocked (lib/protected-pages.ts).
@@ -60,5 +68,5 @@ export async function openDatabase(user: Identity, pageId: string, presence: boo
   // The backlinks' table brought up to date here (it writes; the worker
   // takes it as it is).
   await drainTextLinks();
-  return await offThread("page.database", [user, pageId, present, activity], () => openedDatabaseJson(user, pageId, present, activity), { ifFree: true });
+  return await offThread("page.database", [user, pageId, present, activity, rows], () => openedDatabaseJson(user, pageId, present, activity, rows), { ifFree: true });
 }

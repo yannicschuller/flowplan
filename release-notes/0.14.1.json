@@ -110,6 +110,12 @@
       "issues": [
         1017
       ]
+    },
+    {
+      "de": "Große Datenbanken: Ab 10.000 Einträgen laden Tabellen und Listen nur die Einträge, zu denen du scrollst – Anzahl, Spaltenberechnungen, „Alle auswählen“ und CSV-Export gelten weiter für alle. Ändert jemand etwas, holen offene Tabs nur die geänderten Einträge statt aller.",
+      "en": "Large databases: from 10,000 records, tables and lists load only the records you scroll to – the count, column calculations, “Select all” and the CSV export still cover all of them. When someone changes something, open tabs fetch just the changed records instead of all.",
+      "fr": "Grandes bases de données : à partir de 10 000 enregistrements, tableaux et listes ne chargent que ceux vers lesquels vous défilez – le nombre, les calculs de colonne, « Tout sélectionner » et l’export CSV portent toujours sur tous. Les onglets ouverts ne récupèrent ensuite que les modifications.",
+      "zh": "大型数据库：超过 10,000 条记录时，表格和列表只加载你滚动到的记录——计数、列计算、“全选”和 CSV 导出仍涵盖全部记录。有人修改后，已打开的标签页只获取改动的记录，而不是全部。"
     }
   ],
   "fixes": [

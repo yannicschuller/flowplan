@@ -349,6 +349,9 @@ import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
+import { useRowWindow, type RowsUpdate } from "./row-window";
+import type { RowWindowInfo } from "./page-rows";
+import { downloadExport } from "./export-download";
 // Loads when the dialog opens (#788): neither the shell nor the database
 // view carries the icon tabs.
 const IconChoice = dynamic(() => loadView(() => import("./icon-choice").then((m) => ({ default: m.IconChoice }))), { ssr: false });
@@ -387,6 +390,12 @@ export type DatabaseData = {
   // A linked view in a record's content (#649): the record it sits in, for
   // "Relation = this record" (lib/this-record.ts).
   thisRecord?: ThisRecord;
+  // A large database (lib/row-delta.ts, components/row-window.ts): the
+  // records' cursor; `rowsPaged` when the page came without records, and
+  // what the view loaded into `rows` since.
+  rowsCursor?: string;
+  rowsPaged?: { total: number };
+  rowsWindow?: RowWindowInfo;
 };
 // i18n-table: 1 – [German, English] pairs
 const fieldNames: Record<FieldType, [string, string]> = {
@@ -564,7 +573,11 @@ function DatabaseViewBody({
   onFilesDrop,
   onFilesPick,
   onSortInbox,
+  onRows,
 }: {
+  // Where a large database's records go that the view loads itself
+  // (components/row-window.ts); without it the page has all of them.
+  onRows?: (update: RowsUpdate) => void;
   // The database is the person's capture inbox (#940): "Sortieren" opens
   // the sort view (components/inbox-sort.tsx).
   onSortInbox?: () => void;
@@ -660,7 +673,7 @@ function DatabaseViewBody({
   const [viewId, setViewId] = useState((data.database.views.find((v) => v.default) || data.database.views[0]).id),
     [query, setQuery] = useState(""),
     // Large databases: rows are drawn in steps (see MoreRows).
-    [rowLimit, setRowLimit] = useState(ROW_STEP),
+    [rowSteps, setRowLimit] = useState(ROW_STEP),
     [groupLimits, setGroupLimits] = useState<Record<string, number>>({}),
     [config, setConfig] = useState(false),
     // "Ansicht konfigurieren": the section shown; every opening starts at "Allgemein".
@@ -1084,7 +1097,8 @@ function DatabaseViewBody({
       .length > FORMULA_MAX_LENGTH;
   // The search as applied to the records: after a pause in typing in a
   // large database (components/use-applied-search.ts).
-  const appliedQuery = useAppliedSearch(query, data.rows.length);
+  // A paged database (#383) searches on the server: also after a pause.
+  const appliedQuery = useAppliedSearch(query, data.rowsPaged ? Number.MAX_SAFE_INTEGER : data.rows.length);
   // Computed cells, search texts and sort ranks kept between searches
   // (lib/database.ts QueryCache).
   const [queryCache] = useState(createQueryCache);
@@ -1095,7 +1109,13 @@ function DatabaseViewBody({
   // The next placeholder of this database has the shape of this view.
   useEffect(() => rememberViewShape(page.id, view.type), [page.id, view.type]);
   const activeFilterCount = filterCount(effectiveFilterGroup(view));
-  const selectionRows = data.rows.filter((r) => selection.has(r.id));
+  // In a window, "select all" may hold records not loaded: as id and version.
+  const selectionRows = data.rowsPaged
+    ? (() => {
+        const byId = new Map(data.rows.map((r) => [r.id, r]));
+        return [...selection].map(([rid, version]) => byId.get(rid) ?? ({ id: rid, version, cells: {} } as Row));
+      })()
+    : data.rows.filter((r) => selection.has(r.id));
   // Bulk actions run all or nothing on the server, up to ROWS_BULK_MAX
   // records (#675): above it they are disabled instead of failing.
   const tooManyRows = selectionRows.length > ROWS_BULK_MAX;
@@ -1191,9 +1211,28 @@ function DatabaseViewBody({
     hasRelativeFilters(effectiveFilterGroup(view)) ||
       hasClockFormulas(fields, data.relatedSchemas),
   );
+  // A large database (#383): the table and list views show windows loaded
+  // from the server; the other views (and grouped ones) every record
+  // (components/row-window.ts).
+  const paging = useRowWindow({
+    pageId: page.id,
+    paged: !!data.rowsPaged,
+    cursor: data.rowsCursor,
+    role: data.role,
+    viewId: view.id,
+    query: appliedQuery,
+    all: !["table", "list"].includes(view.type) || !!groupingField(fields, view),
+    info: data.rowsWindow,
+    loaded: data.rows.length,
+    rowId,
+    onRows,
+  });
+  // Drawn in steps of ROW_STEP; a window is drawn whole (the next one
+  // loads on scrolling).
+  const rowLimit = paging.window ? Number.MAX_SAFE_INTEGER : rowSteps;
   const shown = useMemo(
     () =>
-      queryRows(
+      !paging.ready ? [] : queryRows(
         data.rows,
         fields,
         resolveThisRecord(view, fields, data.thisRecord),
@@ -1204,8 +1243,10 @@ function DatabaseViewBody({
         { members, sprints: data.database.settings?.sprints },
         queryCache,
       ),
-    [data, fields, view, appliedQuery, filterNow, members, related, queryCache],
+    [data, fields, view, appliedQuery, filterNow, members, related, queryCache, paging.ready],
   );
+  // How many records the view shows: all of them, also beyond the window.
+  const shownCount = paging.window && paging.total !== null ? paging.total : shown.length;
   // How the event settings' preview names people, related records and sprints (#844).
   const eventLabels = useMemo(
     () => ({
@@ -1221,7 +1262,8 @@ function DatabaseViewBody({
     }),
     [fields, members, data.database.settings?.sprints, related, data.relatedSchemas, page.id],
   );
-  const selected = data.rows.find((r) => r.id === rowId);
+  // (Outside a large database's window: loaded on its own.)
+  const selected = data.rows.find((r) => r.id === rowId) ?? paging.extra ?? undefined;
   const rowIdNow = useRef(rowId);
   rowIdNow.current = rowId;
   // Records whose creation the server has not answered yet (#608, createRow):
@@ -4637,7 +4679,7 @@ function DatabaseViewBody({
     const all = groupedCards ? [] : viewOrder();
     return (
       <section className="phone-cards" aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
-        {!shown.length && (
+        {paging.ready && !shown.length && (
           <div className="phone-cards-empty">
             {appliedQuery || activeFilterCount ? <MagnifyingGlass size={28} aria-hidden /> : <Rows size={28} aria-hidden />}
             <p>{appliedQuery || activeFilterCount ? t("Keine Einträge passen zur Suche oder zu den Filtern.", "No records match the search or the filters.") : t("Noch keine Einträge.", "No records yet.")}</p>
@@ -4685,6 +4727,7 @@ function DatabaseViewBody({
             <>
               {all.slice(0, rowLimit).map((r) => phoneCard(r))}
               {all.length > rowLimit && <MoreRows auto remaining={all.length - rowLimit} onMore={() => setRowLimit((l) => l + ROW_STEP)} />}
+              {paging.window && shownCount > data.rows.length && <MoreRows auto remaining={shownCount - data.rows.length} onMore={() => void paging.loadMore()} />}
             </>
           )}
         {phoneQuickAdd()}
@@ -4732,12 +4775,17 @@ function DatabaseViewBody({
             onError={onError}
             onQrLabels={() => setQrLabels({ rowIds: selection.size ? [...selection.keys()] : null })}
             onCsv={() =>
-              download(
-                `${page.title}.csv`,
-                // The view's columns, people and records by name (lib/database-csv.ts).
-                databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
-                "text/csv",
-              )
+              paging.window
+                ? // Every record of the view, written by the server (lib/row-window.ts).
+                  void downloadExport(paging.csvUrl(viewCsvFields(view, fields, visibleFields).map((f) => f.id)), `${page.title}.csv`).catch((error) =>
+                    onError(error instanceof Error ? error.message : String(error)),
+                  )
+                : download(
+                    `${page.title}.csv`,
+                    // The view's columns, people and records by name (lib/database-csv.ts).
+                    databaseCsv(viewCsvFields(view, fields, visibleFields), fields, shown, csvContext()),
+                    "text/csv",
+                  )
             }
           />
           {recordLayout.card === "contact" && (
@@ -4835,7 +4883,7 @@ function DatabaseViewBody({
         sheetBody={(sheet) =>
           sheet === "search" ? (
             <p className="phone-search-count muted" role="status">
-              {shown.length === 1 ? t("1 Eintrag", "1 record") : t(`${shown.length} Einträge`, `${shown.length} records`)}
+              {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
             </p>
           ) : sheet === "filter" ? (
             <FilterChipBody
@@ -5251,18 +5299,28 @@ function DatabaseViewBody({
                           aria-label={t("Alle sichtbaren Einträge auswählen", "Select all visible records")}
                           disabled={bulkBusy}
                           checked={
-                            selectableRows.length > 0 &&
-                            selectableRows.every((r) => selection.has(r.id))
+                            paging.window
+                              ? shownCount > 0 && selection.size >= Math.min(shownCount, ROWS_BULK_MAX + 1)
+                              : selectableRows.length > 0 &&
+                                selectableRows.every((r) => selection.has(r.id))
                           }
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            // A window: every record of the view, from the server.
+                            if (paging.window && e.target.checked) {
+                              void paging
+                                .selectAll()
+                                .then((ids) => setSelection(new Map(ids.map((r) => [r.id, r.version]))))
+                                .catch((error) => onError(error instanceof Error ? error.message : String(error)));
+                              return;
+                            }
                             setSelection(
                               e.target.checked
                                 ? new Map(
                                     selectableRows.map((r) => [r.id, r.version]),
                                   )
                                 : new Map(),
-                            )
-                          }
+                            );
+                          }}
                         />
                       </label>
                     </div>
@@ -5462,6 +5520,15 @@ function DatabaseViewBody({
                     onMore={() => setRowLimit((l) => l + ROW_STEP)}
                   />
                 )}
+                {paging.window && shownCount > data.rows.length && (
+                  <MoreRows
+                    table
+                    auto
+                    colSpan={Math.max(1, visibleFields.length + (editable ? 2 : 0))}
+                    remaining={shownCount - data.rows.length}
+                    onMore={() => void paging.loadMore()}
+                  />
+                )}
               </tbody>
             )}
 
@@ -5477,7 +5544,7 @@ function DatabaseViewBody({
                     )}
                     {/* With no records the empty state below says so (#606). */}
                     {shown.length > 0 && (
-                      <span className="record-count">{shown.length} {t("Einträge", "records")}</span>
+                      <span className="record-count">{shownCount} {t("Einträge", "records")}</span>
                     )}
                   </div>
                 </td>
@@ -5485,11 +5552,14 @@ function DatabaseViewBody({
               <tr className="table-count column-calculations">
                 {editable && <td />}
                 {visibleFields.map((f) => {
-                  const summary = columnSummary(
-                    f,
-                    shown,
-                    calculationFor(view.calculations, f.id),
-                  );
+                  // A window: over every record of the view, from the server.
+                  const summary = paging.window
+                    ? ((paging.summaries?.[f.id] as ReturnType<typeof columnSummary> | undefined) ?? null)
+                    : columnSummary(
+                        f,
+                        shown,
+                        calculationFor(view.calculations, f.id),
+                      );
                   return (
                     <td key={f.id}>
                       <button
@@ -5947,6 +6017,9 @@ function DatabaseViewBody({
                     onMore={() => setRowLimit((l) => l + ROW_STEP)}
                   />
                 ),
+                paging.window && shownCount > data.rows.length && (
+                  <MoreRows key="window" auto remaining={shownCount - data.rows.length} onMore={() => void paging.loadMore()} />
+                ),
               ]}
         </div>
       )}
@@ -6038,7 +6111,13 @@ function DatabaseViewBody({
           version={data.database.version}
         />
       )}
-      {shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && (
+      {!paging.ready && (
+        // A large database: the view's records are on their way.
+        <p className="database-loading muted" role="status" aria-busy="true">
+          {paging.failed ? t("Die Einträge konnten nicht geladen werden.", "The records could not be loaded.") : t("Einträge werden geladen …", "Loading records …")}
+        </p>
+      )}
+      {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && (
         // The view's one empty state (#717): the timeline and the feed show
         // no notice of their own. The funnel only while a search or filter
         // hides records; "Add your first record" is a button.

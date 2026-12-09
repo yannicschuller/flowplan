@@ -1,0 +1,166 @@
+// Large databases (#383, lib/row-delta.ts, lib/row-window.ts):
+// - above the threshold (lowered for this test through the hook file in the
+//   server's data folder) the table loads windows of the view from the
+//   server: the count, the footer's sum, "select all" and the CSV cover
+//   every record; scrolling loads more, the search runs on the server, a
+//   board loads every record;
+// - another tab gets only what changed (rowsDelta), not every record.
+import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const dataDir = process.env.FLOWPLAN_DATA_DIR;
+const hook = dataDir ? join(dataDir, "test-rows-page-threshold") : null;
+const areas = new Map<string, { id: string; name: string }>();
+
+async function removeArea(request: APIRequestContext, area: { id: string; name: string }) {
+  const boot = await (await request.get("/api/bootstrap")).json();
+  const space = [...boot.managedSpaces, ...(boot.trashedSpaces || [])].find((s: { id: string }) => s.id === area.id);
+  if (!space) return;
+  let version = space.version;
+  for (const action of space.deleted_at ? ["space.purge"] : ["space.delete", "space.purge"]) {
+    const r = await request.post("/api/command", { headers: { origin }, data: { action, spaceId: area.id, version, confirmName: area.name } });
+    expect(r.ok(), await r.text()).toBe(true);
+    version++;
+  }
+}
+test.afterEach(async ({ request }, info) => {
+  if (hook) rmSync(hook, { force: true });
+  const area = areas.get(info.testId);
+  if (!area) return;
+  await request.post("/api/auth/demo", { headers: { origin } });
+  await removeArea(request, area);
+  areas.delete(info.testId);
+});
+
+async function fixture(page: Page, kind: string, count: number) {
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const r = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(r.ok(), await r.text()).toBe(true);
+    return r.json();
+  };
+  const name = `Groß ${kind} ${test.info().project.name} ${Date.now()}`;
+  const area = await command({ action: "space.create", workspaceId: boot.workspace.id, name, private: true });
+  areas.set(test.info().testId, { id: area.id, name });
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: area.id, kind: "database", title: name });
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: 1,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "n", name: "Menge", type: "number" },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Fertig"] },
+    ],
+    views: [
+      { id: "table", name: "Tabelle", type: "table", filters: [], sorts: [{ field: "n", direction: "asc" }] },
+      { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [] },
+    ],
+  });
+  await command({
+    action: "rows.import",
+    pageId: db.id,
+    rows: Array.from({ length: count }, (_, i) => ({ title: `Zeile ${String(i + 1).padStart(3, "0")}`, n: String(count - i), status: i % 2 ? "Offen" : "Fertig" })),
+  });
+  return { id: db.id as string, name, command };
+}
+const tableRows = (page: Page) => page.locator(".data-table tbody tr:not(.more-rows-row)");
+
+test("above the threshold a table loads windows of the view from the server", async ({ page }) => {
+  test.skip(!hook, "needs the server's data folder (FLOWPLAN_DATA_DIR) for the threshold hook");
+  writeFileSync(hook!, "50");
+  const db = await fixture(page, "Fenster", 450);
+  const windows: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname === `/api/pages/${db.id}/rows`) windows.push(url.search);
+  });
+  const opened = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/pages/${db.id}` && r.request().method() === "GET");
+  await page.goto(`/#page=${db.id}`);
+  const answer = await (await opened).json();
+  // The page came without records.
+  expect(answer.rows).toEqual([]);
+  expect(answer.rowsPaged.total).toBe(450);
+  // The first window, in the view's order (Menge ascending).
+  await expect(tableRows(page)).toHaveCount(200);
+  await expect(tableRows(page).first()).toContainText("Zeile 450");
+  // The count and the footer's sum are of every record.
+  await expect(page.locator(".record-count")).toHaveText("450 Einträge");
+  await expect(page.locator(".column-calculations")).toContainText(`Menge: Σ ${(450 * 451) / 2}`.replace(/\B(?=(\d{3})+(?!\d))/g, "."));
+  // Scrolling loads the next window.
+  await page.locator(".more-rows").last().scrollIntoViewIfNeeded();
+  await expect(tableRows(page)).toHaveCount(400);
+  expect(windows.some((w) => w.includes("offset=200"))).toBe(true);
+  // "Select all": every record of the view, from the server.
+  await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).check();
+  await expect(page.getByText("450 ausgewählt")).toBeVisible();
+  expect(windows.some((w) => w.includes("select=ids"))).toBe(true);
+  await page.getByRole("checkbox", { name: "Alle sichtbaren Einträge auswählen" }).uncheck();
+  // The CSV export: every record of the view, written by the server.
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exportieren", exact: true }).click();
+  await page.getByRole("menuitem", { name: "CSV (aktuelle Ansicht)" }).click();
+  const csv = await (await download).createReadStream();
+  let text = "";
+  for await (const chunk of csv) text += chunk;
+  expect(text.trim().split(/\r?\n/)).toHaveLength(451);
+  // The search runs on the server.
+  const search = page.getByPlaceholder("Suchen …", { exact: true });
+  if (!(await search.isVisible())) await page.locator("button.toolbar-chip", { hasText: "Suchen" }).click();
+  await search.fill("Zeile 12");
+  await expect(tableRows(page)).toHaveCount(11);
+  await expect(page.locator(".record-count")).toHaveText("11 Einträge");
+  expect(windows.some((w) => w.includes("q=Zeile+12"))).toBe(true);
+  await search.fill("");
+  await expect(tableRows(page)).toHaveCount(200);
+  // A change elsewhere: the window loads anew and shows it.
+  const first = (await (await page.request.get(`/api/pages/${db.id}/rows?view=table&limit=1`)).json()).rows[0];
+  await db.command({ action: "row.update", pageId: db.id, rowId: first.id, version: first.version, cells: { title: "Zeile 450 geändert", n: first.cells.n, status: first.cells.status } });
+  await expect(tableRows(page).first()).toContainText("Zeile 450 geändert", { timeout: 15_000 });
+  // A board needs every record: loaded at once.
+  const all = page.waitForResponse((r) => r.url().includes(`/api/pages/${db.id}/rows?all=1`));
+  await page.locator(".database-tabs").getByRole("button", { name: "Board", exact: true }).click();
+  expect((await (await all).json()).rows).toHaveLength(450);
+});
+
+test("another tab gets only what changed", async ({ browser, page }) => {
+  const db = await fixture(page, "Delta", 30);
+  await page.goto(`/#page=${db.id}`);
+  await expect(tableRows(page)).toHaveCount(30);
+  // The second tab: another browser, the same person.
+  const other = await browser.newContext({ storageState: await page.context().storageState() });
+  const tab = await other.newPage();
+  try {
+    await tab.goto(`/#page=${db.id}`);
+    await expect(tableRows(tab)).toHaveCount(30);
+    const deltas: { url: string; body: { rows?: unknown[]; rowsDelta?: { changed: { id: string }[]; removed: string[] } } }[] = [];
+    tab.on("response", async (r) => {
+      const url = new URL(r.url());
+      if (url.pathname !== `/api/pages/${db.id}` || !url.searchParams.has("rowsSince") || r.status() !== 200) return;
+      deltas.push({ url: r.url(), body: await r.json().catch(() => ({})) });
+    });
+    const rows = (await (await page.request.get(`/api/pages/${db.id}`)).json()).rows as { id: string; version: number; cells: Record<string, unknown> }[];
+    const target = rows.find((r) => r.cells.title === "Zeile 005")!;
+    // Changed in the first tab's session.
+    await db.command({ action: "row.update", pageId: db.id, rowId: target.id, version: target.version, cells: { ...target.cells, title: "Zeile 005 neu" } });
+    await expect(tab.locator(`[data-row-id="${target.id}"]`).first()).toContainText("Zeile 005 neu", { timeout: 15_000 });
+    await expect.poll(() => deltas.some((d) => d.body.rowsDelta?.changed.some((r) => r.id === target.id))).toBe(true);
+    // Only the record, never all of them.
+    expect(deltas.every((d) => !d.body.rows)).toBe(true);
+    // Deleted: gone in the other tab.
+    const gone = rows.find((r) => r.cells.title === "Zeile 010")!;
+    await db.command({ action: "row.delete", pageId: db.id, rowId: gone.id });
+    await expect(tab.locator(`[data-row-id="${gone.id}"]`)).toHaveCount(0, { timeout: 15_000 });
+    await expect(tableRows(tab)).toHaveCount(29);
+    await expect.poll(() => deltas.some((d) => d.body.rowsDelta?.removed.includes(gone.id))).toBe(true);
+    // Added: there in the other tab.
+    await db.command({ action: "row.create", pageId: db.id, cells: { title: "Zeile neu", n: 0, status: "Offen" } });
+    await expect(tableRows(tab)).toHaveCount(30, { timeout: 15_000 });
+    await expect(tab.getByText("Zeile neu")).toBeVisible();
+  } finally {
+    await other.close();
+  }
+});

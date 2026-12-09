@@ -12,6 +12,7 @@
 // server does not count them as a visit or as presence on the page.
 import { appCache, pageKey, recordCachePolicy, rowKey, type CachePolicy } from "@/lib/swr-cache";
 import { parsePageLocation } from "@/lib/page-location";
+import { pageRequest, withPageRows } from "./page-rows";
 
 export const PREFETCH_HEADER = "X-Flowplan-Prefetch";
 export const INTENT_DELAY = 80;
@@ -58,7 +59,8 @@ async function load(job: Job) {
   }
   const text = await response.text();
   if (text.length > MAX_BYTES) return;
-  const value = JSON.parse(text);
+  // A database's records as the app loads them (components/page-rows.ts).
+  const value = withPageRows(JSON.parse(text), null);
   appCache().set(job.key, value, { version: job.version, policy: job.policy(value) });
   return value;
 }
@@ -98,7 +100,7 @@ export function prefetchPage(pageId: string) {
   context.preload?.(info.kind);
   // Workflow pages are not kept for offline use: only their code loads ahead.
   if (info.kind === "workflow") return;
-  enqueue({ key: pageKey(pageId), url: `/api/pages/${pageId}`, policy: context.policy, version: info.version });
+  enqueue({ key: pageKey(pageId), url: pageRequest(pageId, null), policy: context.policy, version: info.version });
 }
 
 export function prefetchRecord(pageId: string, rowId: string) {

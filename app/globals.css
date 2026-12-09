@@ -22556,6 +22556,11 @@ button.task-assignee {
   padding: 4px 0;
   background: none;
 }
+/* A large database's records on their way (components/row-window.ts). */
+.database-loading {
+  margin: 16px 10px;
+  font-size: 13px;
+}
 
 .chart-measures {
   display: grid;

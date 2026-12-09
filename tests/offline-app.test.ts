@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { offlineKind } from "../lib/offline-kind";
+import { appRowsKeys, offlineKind } from "../lib/offline-kind";
 import { appOfflineFetch } from "../lib/offline-app";
 import {
   appStore,
@@ -78,6 +78,10 @@ test("the page asks for the same requests the service worker answers", () => {
     { url: "/api/pages/x", method: "POST" },
     { url: "/api/search?q=a" },
     { url: "/api/bootstrap", header: "1" },
+    // The app's page request and a large database's windows (lib/row-delta.ts, lib/row-window.ts).
+    { url: "/api/pages/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f?rows=window&rowsSince=3.abcdefghijklmnop" },
+    { url: "/api/pages/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f/rows?view=v&offset=200&limit=200" },
+    { url: "/api/pages/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f/rows?format=csv&view=v" },
     { url: "https://elsewhere.example/_next/static/chunks/a.js" },
   ];
   for (const c of cases) {
@@ -93,6 +97,25 @@ test("the page asks for the same requests the service worker answers", () => {
       c.url,
     );
   }
+});
+
+test("the app's page requests are kept and found under the same keys as by the service worker", () => {
+  const context: Record<string, unknown> = { self: { addEventListener() {}, location: { origin: ORIGIN } }, URL, URLSearchParams };
+  runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.appRows = appRows;`, context);
+  const worker = (context.self as { appRows: typeof appRowsKeys }).appRows;
+  const page = "/api/pages/0b7f7c56-0f3d-4f39-8d4c-8a2b9c3d4e5f";
+  for (const key of [page, `${page}?rows=window`, `${page}?rows=slim&rowsSince=4.abcdefghijklmnop`, `${page}/rows/x?rows=1`, "/api/bootstrap?rows=1"]) {
+    const ours = appRowsKeys(key),
+      theirs = worker(key);
+    assert.equal(!!ours, !!theirs, key);
+    if (!ours || !theirs) continue;
+    assert.deepEqual(ours.lookups, [...theirs.lookups], key);
+    for (const header of [null, "all", "delta", "window"]) assert.equal(ours.keep(header), theirs.keep(header), `${key} ${header}`);
+  }
+  const keys = appRowsKeys(`${page}?rows=window`)!;
+  // A document (no header) under its plain address, every record as ?rows=slim, a delta or window never.
+  assert.deepEqual([keys.keep(null), keys.keep("all"), keys.keep("delta"), keys.keep("window")], [page, `${page}?rows=slim`, null, null]);
+  assert.deepEqual(keys.lookups, [page, `${page}?rows=slim`]);
 });
 
 test("entries keep status, headers and every byte", async () => {
