@@ -12,13 +12,14 @@ export function chromiumCandidates() {
 }
 
 // The first candidate that starts, or the reason none did. `env`: the
-// browser process's environment (default: this one's).
-export async function launchChromium({ env } = {}) {
+// browser process's environment (default: this one's); `args`: extra
+// command-line switches.
+export async function launchChromium({ env, args } = {}) {
   const { chromium } = await import("@playwright/test");
   let last;
   for (const executablePath of chromiumCandidates()) {
     try {
-      return { browser: await chromium.launch({ executablePath, headless: true, env }), executablePath };
+      return { browser: await chromium.launch({ executablePath, headless: true, env, ...(args ? { args } : {}) }), executablePath };
     } catch (error) {
       last = error;
     }

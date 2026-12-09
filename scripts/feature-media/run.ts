@@ -132,7 +132,9 @@ async function main() {
         const boot = await (await api.get("/api/bootstrap")).json();
         const ids: DemoIds = { userId: boot.user.id, ...base };
         const storage = await api.storageState();
-        const launched = await launchChromium({ env: { ...process.env, ...L.env } });
+        // Chromium's fake camera and microphone, allowed without asking:
+        // the calls and guest-link demos join calls (no real devices).
+        const launched = await launchChromium({ env: { ...process.env, ...L.env }, args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
         if (!launched.browser) throw new Error(`No Chromium starts: ${launched.error}`);
         browser = launched.browser as Browser;
         for (const demo of demos)
@@ -141,7 +143,7 @@ async function main() {
             const t0 = Date.now();
             try {
               const serverNow = () => FIXED_TIME.getTime() + (Date.now() - serverEpoch);
-              const r = await recordOne(browser, demo, { lang, theme, origin, api, command, ids, storage, ai, serverNow, work, keepFrames: options.keepFrames });
+              const r = await recordOne(browser, demo, { lang, theme, origin, dataDir: server.data, api, command, ids, storage, ai, serverNow, work, keepFrames: options.keepFrames });
               done.push({ id: demo.id, lang, theme, ...r });
               console.log(`✓ ${label}: ${r.seconds.toFixed(1)} s, loop ${kb(r.video)}, still ${kb(r.still)} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
             } catch (e) {
@@ -178,6 +180,7 @@ type RecordOptions = {
   lang: MediaLocale;
   theme: MediaTheme;
   origin: string;
+  dataDir: string;
   api: DemoContext["api"];
   command: DemoContext["command"];
   ids: DemoIds;
@@ -212,6 +215,7 @@ async function recordOne(browser: Browser, demo: Demo, o: RecordOptions) {
   const dir = join(o.work, `${demo.id}-${o.lang}-${o.theme}`);
   mkdirSync(dir, { recursive: true });
   let stillPng: Buffer | null = null;
+  let demoCtx: DemoContext | null = null;
   try {
     const page = await context.newPage();
     const errors: string[] = [];
@@ -223,6 +227,7 @@ async function recordOne(browser: Browser, demo: Demo, o: RecordOptions) {
       lang: o.lang,
       theme: o.theme,
       origin: o.origin,
+      dataDir: o.dataDir,
       ids: o.ids,
       api: o.api,
       tx: (de, en) => (o.lang === "de" ? de : en),
@@ -253,6 +258,7 @@ async function recordOne(browser: Browser, demo: Demo, o: RecordOptions) {
         await page.evaluate(() => document.getElementById("demo-pointer")?.style.removeProperty("visibility"));
       },
     };
+    demoCtx = ctx;
     resetPointer();
     await demo.prepare(page, ctx);
     await installPointer(page);
@@ -276,6 +282,7 @@ async function recordOne(browser: Browser, demo: Demo, o: RecordOptions) {
     if (o.keepFrames) await context.pages()[0]?.screenshot({ path: join(dir, "failed.png") }).catch(() => {});
     throw error;
   } finally {
+    if (demoCtx && demo.after) await demo.after(demoCtx).catch((e) => console.warn(`  after: ${String((e as Error)?.message || e).split("\n")[0]}`));
     await context.close().catch(() => {});
     for (const id of created) await o.command({ action: "page.delete", pageId: id }).catch(() => {});
     if (!o.keepFrames) rmSync(dir, { recursive: true, force: true });

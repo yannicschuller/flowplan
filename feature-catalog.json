@@ -1077,7 +1077,7 @@
       "media": {
         "still": "/features/en/chat.webp",
         "video": "/features/en/chat.webm",
-        "made": false,
+        "made": true,
         "fallback": "en",
         "files": {
           "de": {
@@ -1123,7 +1123,7 @@
       "media": {
         "still": "/features/en/calls.webp",
         "video": "/features/en/calls.webm",
-        "made": false,
+        "made": true,
         "fallback": "en",
         "files": {
           "de": {
@@ -1189,7 +1189,7 @@
       "media": {
         "still": "/features/en/scheduling.webp",
         "video": "/features/en/scheduling.webm",
-        "made": false,
+        "made": true,
         "fallback": "en",
         "files": {
           "de": {
@@ -1238,7 +1238,7 @@
       "media": {
         "still": "/features/en/guestlinks.webp",
         "video": "/features/en/guestlinks.webm",
-        "made": false,
+        "made": true,
         "fallback": "en",
         "files": {
           "de": {

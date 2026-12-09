@@ -1,4 +1,8 @@
-import type { Locator, Page } from "@playwright/test";
+import { request, type BrowserContext, type Locator, type Page } from "@playwright/test";
+import { createHash, randomBytes } from "node:crypto";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { FIXED_TIME } from "../../tests/visual/shared";
 import type { Demo, DemoContext } from "./types";
 import { clickOn, dragAlong, glideTo } from "./record";
 
@@ -48,7 +52,18 @@ async function reveal(page: Page, target: Locator, gap = 10) {
   }, gap);
   await page.waitForTimeout(150);
 }
-const button = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
+// Scrolls what holds `target` smoothly – by `by` pixels, or back to its
+// top with "top" – while the recording runs.
+async function scrollWithin(page: Page, target: Locator, by: number | "top", ms = 500) {
+  await target.evaluate((el, by) => {
+    let box: HTMLElement | null = el.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    const scroller = box ?? document.scrollingElement!;
+    scroller.scrollTo({ top: by === "top" ? 0 : scroller.scrollTop + by, behavior: "smooth" });
+  }, by);
+  await page.waitForTimeout(ms);
+}
+const button =(scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: typeof name === "string" });
 const rx = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
 async function readPage(ctx: DemoContext, id: string) {
   return (await ctx.api.get(`/api/pages/${id}`)).json();
@@ -147,6 +162,104 @@ function flowchartSvg(ctx: DemoContext) {
   );
 }
 const attr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+// ------------------------------------------------------------------ colleagues
+
+// The demo account's colleagues (chat, calls, meetings): members of its
+// workspace, written into the throwaway server's database with a session
+// each – as tests/browser/calls.spec.ts does –, the same ids on every
+// recording (a second recording finds them there already).
+const COLLEAGUES = {
+  lena: { id: "0d000000-0000-4000-8000-0000000c0001", name: "Lena Hoffmann" },
+  ben: { id: "0d000000-0000-4000-8000-0000000c0002", name: "Ben Okafor" },
+  jonas: { id: "0d000000-0000-4000-8000-0000000c0003", name: "Jonas Weber" },
+} as const;
+type Colleague = { id: string; name: string; token: string; command: (data: Record<string, unknown>) => Promise<any> };
+// What a demo opened besides its page; closed by closeColleagues().
+type Browsed = { context: BrowserContext; page: Page };
+const opened = new Set<{ dispose: () => Promise<void> }>();
+
+async function colleague(ctx: DemoContext, who: keyof typeof COLLEAGUES): Promise<Colleague> {
+  const person = COLLEAGUES[who];
+  const token = randomBytes(32).toString("hex");
+  const db = new DatabaseSync(join(ctx.dataDir, "flowplan.sqlite"));
+  try {
+    db.exec("PRAGMA busy_timeout=10000");
+    db.prepare("INSERT OR IGNORE INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(person.id, person.id, person.name, `${who}@example.test`, Date.now());
+    db.prepare("INSERT OR IGNORE INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(ctx.ids.workspaceId, person.id);
+    db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), person.id, "[]", Date.now() + 3_600_000);
+  } finally {
+    db.close();
+  }
+  const api = await request.newContext({ baseURL: ctx.origin, extraHTTPHeaders: { origin: ctx.origin, cookie: `flowplan_session=${token}`, "Accept-Language": ctx.tx("de-DE", "en-US") } });
+  opened.add(api);
+  return {
+    ...person,
+    token,
+    command: async (data) => {
+      const response = await api.post("/api/command", { data });
+      if (!response.ok()) throw new Error(`${person.name} ${data.action}: ${response.status()} ${(await response.text()).slice(0, 300)}`);
+      return response.json();
+    },
+  };
+}
+
+// A browser of a colleague's own (signed in) or of a guest (null), with
+// the demo's clock, language and the fake camera and microphone, at `path`.
+async function otherBrowser(page: Page, ctx: DemoContext, who: Colleague | null, path: string): Promise<Browsed> {
+  const context = await page.context().browser()!.newContext({
+    viewport: { width: 1100, height: 760 },
+    locale: ctx.tx("de-DE", "en-US"),
+    timezoneId: "Europe/Berlin",
+    colorScheme: ctx.theme,
+    permissions: ["camera", "microphone"],
+    extraHTTPHeaders: { "Accept-Language": ctx.tx("de-DE,de;q=0.9", "en-US,en;q=0.9") },
+    storageState: { cookies: [], origins: [{ origin: ctx.origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }] }] },
+  });
+  opened.add({ dispose: () => context.close() });
+  if (who) await context.addCookies([{ name: "flowplan_session", value: who.token, url: ctx.origin }]);
+  context.setDefaultTimeout(15_000);
+  const other = await context.newPage();
+  await other.clock.setFixedTime(FIXED_TIME);
+  await other.goto(`${ctx.origin}${path}`);
+  await other.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  return { context, page: other };
+}
+async function closeColleagues() {
+  for (const o of [...opened]) {
+    opened.delete(o);
+    await o.dispose().catch(() => {});
+  }
+}
+
+// A colleague joins the call running on the page she has open – straight
+// in, muted, camera off.
+async function joinFrom(other: Page, ctx: DemoContext) {
+  await other.getByRole("button", { name: ctx.tx("Anruf läuft – beitreten", "Call running – join") }).click({ timeout: 20_000 });
+  await other.locator(".side-panel-call").getByRole("button", { name: ctx.tx("Direkt beitreten", "Join right away") }).click();
+  await other.locator(".side-panel-call .call-tile").first().waitFor({ timeout: 20_000 });
+}
+async function raiseHand(other: Page, ctx: DemoContext) {
+  const panel = other.locator(".side-panel-call");
+  await panel.getByRole("button", { name: ctx.tx("Reagieren oder Hand heben", "React or raise your hand") }).click();
+  await panel.getByRole("menuitem", { name: ctx.tx("Hand heben", "Raise hand") }).click();
+}
+
+// Meetings of the demo account (local times in Berlin); cancelMeetings()
+// removes every one and its minutes page, so each recording starts alike.
+async function planMeeting(ctx: DemoContext, o: { title: string; start: string; duration: number; agenda?: string; members?: string[]; poll?: string[]; guestLink?: boolean }) {
+  const m = await ctx.command({ action: "scheduling.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, timeZone: "Europe/Berlin", remindMin: 0, members: [], ...o });
+  return m.id as string;
+}
+async function cancelMeetings(ctx: DemoContext) {
+  const from = FIXED_TIME.getTime() - 7 * 86_400_000;
+  const list = await (await ctx.api.get(`/api/scheduling/meetings?workspace=${ctx.ids.workspaceId}&from=${from}&to=${from + 60 * 86_400_000}`)).json();
+  for (const m of list.meetings ?? []) {
+    const detail = await (await ctx.api.get(`/api/scheduling/meeting?id=${m.id}`)).json().catch(() => null);
+    if (detail?.pageId) await ctx.command({ action: "page.delete", pageId: detail.pageId }).catch(() => {});
+    await ctx.command({ action: "scheduling.cancel", meetingId: m.id }).catch(() => {});
+  }
+}
 
 // ------------------------------------------------------------------ demos
 
@@ -576,54 +689,211 @@ export const DEMOS: Demo[] = [
       await clickOn(page, button(page, ctx.tx("Kommentar senden", "Send comment")), { pause: 700 });
     },
   },
-  // Chat (#951): its pictures are still pending (lib/feature-media.ts
-  // MEDIA_PENDING) – this demo makes them with
-  // `npm run feature-media -- --only chat`, then "chat" leaves that list.
+  // ---- Team (#951–#953, #974): colleagues of the demo account write,
+  // answer and sit in the calls (colleague(), with browsers of their own).
   {
     id: "chat",
-    shows: "A message with a mention goes to the space's General channel and gets a reaction.",
+    shows: "A channel with colleagues' messages: a reply with a mention, a reaction.",
     prepare: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
-      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
-      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
-      await ctx.command({ action: "chat.send", channelId: general.id, text: ctx.tx("Die Roadmap für Oktober steht – Feedback bis Freitag?", "The roadmap for October is ready – feedback by Friday?") });
-      await ctx.open(`#chat/${general.id}`);
-      await page.locator("[data-chat-message]").first().waitFor();
+      const [lena, ben] = [await colleague(ctx, "lena"), await colleague(ctx, "ben")];
+      // A channel of its own on every recording (removed afterwards).
+      const channel = await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "website-relaunch", topic: ctx.tx("Alles zum Start der neuen Website", "Everything about the new website's launch") });
+      ctx.state.channel = channel.id;
+      await lena.command({ action: "chat.send", channelId: channel.id, text: ctx.tx("Guten Morgen! Die Roadmap für Oktober steht – Feedback bis Freitag?", "Good morning! The roadmap for October is ready – feedback by Friday?") });
+      const press = await ben.command({ action: "chat.send", channelId: channel.id, text: ctx.tx("Die Pressemappe ist fertig, die Screenshots kommen heute Nachmittag.", "The press kit is ready, the screenshots follow this afternoon.") });
+      await lena.command({ action: "chat.react", messageId: press.message.id, emoji: "🎉" });
+      await ctx.open(`#chat/${channel.id}`);
+      await page.locator("[data-chat-message]").nth(1).waitFor();
+      await ctx.settle();
     },
     play: async (page, ctx) => {
       const field = page.getByRole("combobox", { name: rx(ctx.tx("Nachricht an #", "Message #")) });
-      await clickOn(page, field, { pause: 300 });
-      await typeText(page, ctx.tx("Sieht gut aus, ich schaue heute drauf! ", "Looks good, I'll have a look today! "), 30);
-      await ctx.still();
+      await clickOn(page, field, { pause: 250 });
+      // A mention: @Le, the suggestion, Enter.
+      await typeText(page, "@Le", 60);
+      await page.getByRole("listbox").getByRole("option").first().waitFor();
+      await pause(page, 250);
       await page.keyboard.press("Enter");
-      await pause(page, 600);
+      await typeText(page, ctx.tx(" sieht gut aus, ich schaue heute drauf!", " looks good, I'll have a look today!"), 26);
+      await page.keyboard.press("Enter");
+      await pause(page, 500);
       const first = page.locator("[data-chat-message]").first();
       await first.hover();
-      await clickOn(page, button(first, ctx.tx("Reagieren", "React")), { pause: 300 });
-      await clickOn(page, button(first, ctx.tx("Mit 👍 reagieren", "React with 👍")), { pause: 800 });
+      await clickOn(page, button(first, ctx.tx("Reagieren", "React")), { pause: 250 });
+      await clickOn(page, button(first, ctx.tx("Mit 👍 reagieren", "React with 👍")), { pause: 600 });
+      await glideTo(page, { x: 640, y: 120 }, { ms: 400 });
+      await pause(page, 300);
+      await ctx.still();
+    },
+    after: async (ctx) => {
+      if (ctx.state.channel) await ctx.command({ action: "chat.channel.delete", channelId: ctx.state.channel }).catch(() => {});
+      await closeColleagues();
     },
   },
   {
     id: "calls",
-    shows: "A call starts on a whiteboard and docks beside it; a hand goes up, a reaction rises.",
+    shows: "A call starts on a whiteboard and docks beside it; two colleagues join, a hand goes up, a reaction rises.",
     prepare: async (page, ctx) => {
       // Calls are off until the workspace switches them on (#952).
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await page.context().grantPermissions(["camera", "microphone"], { origin: ctx.origin });
       const id = await ctx.fixture({ kind: "whiteboard", title: ctx.tx("Retro Sprint 14", "Sprint 14 retro") });
+      // Lena and Ben have the board open in browsers of their own.
+      const others = [];
+      for (const who of ["lena", "ben"] as const) others.push(await otherBrowser(page, ctx, await colleague(ctx, who), `/#page=${id}`));
+      ctx.state.others = others;
       await ctx.open(`#page=${id}`);
       await page.locator(".wb-canvas").first().waitFor({ timeout: 20_000 });
       await loaded(page);
+      // The retro's first notes, a little zoomed out, in the part of the
+      // board that stays in view once the call docks beside it.
+      for (let i = 0; i < 3; i++) await page.getByRole("button", { name: ctx.tx("Verkleinern", "Zoom out"), exact: true }).click();
+      for (const [x, y, text] of [
+        [170, 262, ctx.tx("Onboarding klappt", "Onboarding works")],
+        [300, 262, ctx.tx("Kürzere Dailys", "Shorter dailies")],
+        [235, 392, ctx.tx("Demo-Freitag?", "Demo Fridays?")],
+      ] as const) {
+        await page.mouse.dblclick(x, y);
+        await pause(page, 250);
+        await page.keyboard.type(text);
+        await page.keyboard.press("Escape");
+        await page.keyboard.press("Escape");
+        await pause(page, 150);
+      }
+      await page.mouse.click(420, 470);
       await button(page, ctx.tx("Anruf starten", "Start a call")).waitFor({ timeout: 20_000 });
+      await ctx.settle();
     },
     play: async (page, ctx) => {
-      await clickOn(page, button(page, ctx.tx("Anruf starten", "Start a call")), { pause: 900 });
+      const others = ctx.state.others as Browsed[];
+      await clickOn(page, button(page, ctx.tx("Anruf starten", "Start a call")), { pause: 500 });
       const panel = page.locator(".side-panel-call");
+      // The device check: straight in (muted, camera off).
+      await clickOn(page, button(panel, ctx.tx("Direkt beitreten", "Join right away")), { pause: 300 });
       await panel.locator(".call-tile").first().waitFor({ timeout: 20_000 });
-      await clickOn(page, button(panel, ctx.tx("Hand heben", "Raise hand")), { pause: 500 });
-      await clickOn(page, button(panel, ctx.tx("Reagieren", "React")), { pause: 300 });
-      await clickOn(page, panel.locator(".call-reaction").nth(4), { pause: 500 });
+      // The others join as soon as they see the call.
+      await Promise.all(others.map((o) => joinFrom(o.page, ctx)));
+      await panel.locator(".call-tile").nth(2).waitFor({ timeout: 20_000 });
+      await pause(page, 500);
+      // Lena raises her hand.
+      await raiseHand(others[0].page, ctx);
+      await panel.locator(".call-badge.hand").first().waitFor({ timeout: 10_000 });
+      // The People tab's moderator buttons whole above the control bar.
+      await button(panel, ctx.tx("Alle Hände senken", "Lower all hands")).evaluate((el) => el.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+      await pause(page, 450);
+      await clickOn(page, button(panel, ctx.tx("Reagieren oder Hand heben", "React or raise your hand")), { pause: 300 });
+      await clickOn(page, panel.getByRole("menuitem").filter({ hasText: "🎉" }).first(), { pause: 950 });
+      // The reaction has risen above the moderator buttons.
       await ctx.still();
+      await pause(page, 400);
+    },
+    after: closeColleagues,
+  },
+  {
+    id: "scheduling",
+    shows: "The Meetings screen: today's and tomorrow's meetings and a poll beside a meeting with its agenda, then its minutes page.",
+    prepare: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls", "scheduling"] });
+      const people = { lena: await colleague(ctx, "lena"), ben: await colleague(ctx, "ben"), jonas: await colleague(ctx, "jonas") };
+      await cancelMeetings(ctx);
+      const all = [people.lena.id, people.ben.id, people.jonas.id];
+      await planMeeting(ctx, { title: ctx.tx("Daily Stand-up", "Daily stand-up"), start: "2026-10-15T09:15", duration: 30, members: all });
+      const client = await planMeeting(ctx, {
+        title: ctx.tx("Kundentermin Website-Relaunch", "Client call: website relaunch"),
+        start: "2026-10-15T11:00",
+        duration: 60,
+        members: all,
+        agenda: ctx.tx("Stand der neuen Startseite\nTexte und Bilder: was fehlt noch?\nTermin für den Livegang", "Status of the new landing page\nCopy and images: what is still missing?\nDate for the launch"),
+      });
+      await planMeeting(ctx, { title: ctx.tx("1:1 mit Lena", "1:1 with Lena"), start: "2026-10-15T14:30", duration: 30, members: [people.lena.id] });
+      await planMeeting(ctx, { title: ctx.tx("Sprint-Review", "Sprint review"), start: "2026-10-16T10:00", duration: 45, members: all });
+      await planMeeting(ctx, { title: ctx.tx("Team-Frühstück", "Team breakfast"), start: "2026-10-20T08:30", duration: 60, members: all, poll: ["2026-10-20T08:30", "2026-10-21T08:30", "2026-10-22T08:30"] });
+      await people.lena.command({ action: "scheduling.respond", meetingId: client, response: "accepted" });
+      await people.ben.command({ action: "scheduling.respond", meetingId: client, response: "tentative" });
+      // Opened already: the list beside the meeting (opening one first
+      // shows "Loading …" while its details come).
+      await ctx.open(`#meeting/${client}`);
+      await page.locator(".meetings-list").waitFor({ timeout: 20_000 });
+      await page.locator(".meeting-detail").getByRole("heading", { name: ctx.tx("Kundentermin Website-Relaunch", "Client call: website relaunch") }).waitFor({ timeout: 20_000 });
+      await ctx.settle();
+    },
+    play: async (page, ctx) => {
+      const detail = page.locator(".meeting-detail");
+      await pause(page, 300);
+      await glideTo(page, page.locator(".meetings-item-open[aria-current]"), { ms: 500 });
+      await pause(page, 300);
+      // Down to the agenda, the meeting's title still in view.
+      const last = detail.getByText(ctx.tx("Termin für den Livegang", "Date for the launch")).first();
+      await scrollWithin(page, last, 110, 600);
+      await glideTo(page, last, { ms: 600 });
+      await pause(page, 400);
+      await ctx.still();
+      await clickOn(page, button(detail, ctx.tx("Protokoll", "Minutes")), { pause: 400 });
+      await documentReady(page);
       await pause(page, 900);
+    },
+    after: async (ctx) => {
+      await cancelMeetings(ctx);
+      await closeColleagues();
+    },
+  },
+  {
+    id: "guestlinks",
+    shows: "A running meeting's guest link: a guest without an account knocks, the waiting room shows her, she is let in.",
+    prepare: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls", "scheduling", "guestlinks"] });
+      const lena = await colleague(ctx, "lena");
+      await cancelMeetings(ctx);
+      const id = await planMeeting(ctx, {
+        title: ctx.tx("Kundentermin Website-Relaunch", "Client call: website relaunch"),
+        agenda: ctx.tx("Stand der neuen Startseite\nTermin für den Livegang", "Status of the new landing page\nDate for the launch"),
+        start: "2026-10-15T09:15",
+        duration: 60,
+        members: [lena.id],
+        guestLink: true,
+      });
+      await planMeeting(ctx, { title: ctx.tx("1:1 mit Lena", "1:1 with Lena"), start: "2026-10-15T14:30", duration: 30, members: [lena.id] });
+      await planMeeting(ctx, { title: ctx.tx("Sprint-Review", "Sprint review"), start: "2026-10-16T10:00", duration: 45, members: [lena.id] });
+      await lena.command({ action: "scheduling.respond", meetingId: id, response: "accepted" });
+      const detail = await (await ctx.api.get(`/api/scheduling/meeting?id=${id}`)).json();
+      // The guest: no account, a browser of her own, her name typed in.
+      const guest = await otherBrowser(page, ctx, null, detail.guest.url.replace(/^https?:\/\/[^/]+/, ""));
+      await guest.page.getByRole("textbox", { name: ctx.tx("Dein Name", "Your name") }).fill("Clara Jensen");
+      ctx.state.others = [guest];
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: ctx.origin });
+      // The link as on a real server (this one listens on 127.0.0.1).
+      await page.route(/\/api\/scheduling\/meeting\?/, async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replaceAll(ctx.origin, "https://flowplan.example.com") });
+      });
+      await ctx.open(`#meeting/${id}`);
+      await page.locator(".meeting-detail .mv-link-field").waitFor({ timeout: 20_000 });
+      await ctx.settle();
+      // The guest link in view.
+      await reveal(page, page.locator(".meeting-detail .mv-guest"), 70);
+    },
+    play: async (page, ctx) => {
+      const [guest] = ctx.state.others as Browsed[];
+      const detail = page.locator(".meeting-detail");
+      await glideTo(page, detail.locator(".mv-link-field"), { ms: 600 });
+      await clickOn(page, button(detail.locator(".mv-guest"), ctx.tx("Kopieren", "Copy")), { pause: 300 });
+      // She knocks; back up to the waiting room at the top of the meeting.
+      await guest.page.getByRole("button", { name: ctx.tx("In den Warteraum", "Enter the waiting room") }).click();
+      const banner = page.getByRole("region", { name: ctx.tx("Warteraum", "Waiting room") });
+      await banner.waitFor({ timeout: 15_000 });
+      // "Link copied" closed, so it covers nothing.
+      const close = page.getByRole("button", { name: ctx.tx("Meldung schließen", "Close message") }).first();
+      if (await close.isVisible()) await clickOn(page, close, { pause: 150 });
+      await scrollWithin(page, banner, "top", 700);
+      await glideTo(page, button(banner, ctx.tx("Hereinlassen", "Admit")), { ms: 500 });
+      await pause(page, 300);
+      await ctx.still();
+      await clickOn(page, button(banner, ctx.tx("Hereinlassen", "Admit")), { pause: 900 });
+    },
+    after: async (ctx) => {
+      await cancelMeetings(ctx);
+      await closeColleagues();
     },
   },
   {
