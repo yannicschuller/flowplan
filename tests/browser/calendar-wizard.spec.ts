@@ -38,7 +38,13 @@ async function account(browser: Browser, phone: boolean) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
+  // The first visit gives the new account its workspace.
+  const first = await context.newPage();
+  await first.goto(`${origin}/#home`);
+  await first.locator("aside.sidebar, .topbar").first().waitFor({ timeout: 30_000 });
+  await first.close();
   const boot = await (await api.get(`${origin}/api/bootstrap`)).json();
+  expect(boot.workspace?.id, "the account's workspace").toBeTruthy();
   return { context, api, command, boot };
 }
 const currentStep = (dialog: Locator) => dialog.getByRole("navigation", { name: "Schritte" }).locator('li[aria-current="step"]');
