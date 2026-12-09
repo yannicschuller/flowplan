@@ -47,8 +47,8 @@ export function slimRow(row: Row & Record<string, unknown>, role: Role | null): 
   const out: Record<string, unknown> = {};
   for (const key in row) {
     const value = row[key];
-    if (key === "page_id") continue;
-    if (value === null || value === undefined) continue;
+    if (key === "page_id" || value === undefined) continue;
+    if (key === "number" && value === null) continue;
     if (value === "" && (SLIM_TEXTS as readonly string[]).includes(key)) continue;
     if (key === "access" && value === "inherit") continue;
     if (key === "role" && value === role) continue;

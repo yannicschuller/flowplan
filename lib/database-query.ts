@@ -34,6 +34,7 @@ import { relatedData } from "./related-data";
 import { rowRoleResolver } from "./row-access";
 import { hiddenFieldsFor, stripCells } from "./field-access";
 import { pageRole } from "./permissions";
+import { recordPreviews } from "./record-previews";
 import type { Field, Filter, FilterGroup, Identity, Page, Role, Row, View } from "./types";
 
 type Fragment = { sql: string; params: Param[] };
@@ -347,6 +348,9 @@ export type DatabaseQuery = {
   countOnly?: boolean;
   // The reader's role on the database page, when known.
   role?: Role | null;
+  // The records with their stored cells (as visibleRows() gives them), not
+  // computed – the app computes them itself (lib/row-window.ts).
+  stored?: boolean;
 };
 type Light = {
   id: string;
@@ -402,6 +406,7 @@ export async function queryDatabaseRows(
       return rowRole ? [{ ...r, cells: stripCells(JSON.parse(r.cells) as Row["cells"], hidden), role: rowRole }] : [];
     });
   const compute = async (rows: (Row & { role: Role })[]) => {
+    if (options.stored) return rows;
     const { related: rel, relatedSchemas } = await loadRelated();
     return rows.map((r) => ({ ...r, cells: computedCells(r, fields, rel, relatedSchemas, now) }));
   };
@@ -411,9 +416,18 @@ export async function queryDatabaseRows(
     // Computed cells or a search: the records SQL let through, whole, through
     // queryRows() itself.
     const rows = await full(where ? ` AND id IN (SELECT r.id FROM ${d.from}${condition})` : "", where ? params : []);
+    // The search also finds a record by its text, as in the view
+    // (queryRows() reads the preview the records carry there).
+    if (query) {
+      const { previews } = await recordPreviews(page.id, rows);
+      for (const r of rows) r.preview = previews.get(r.id) ?? r.preview;
+    }
     const { related: rel, relatedSchemas } = await loadRelated();
     const shown = queryRows(rows, fields, view as View, query, rel, relatedSchemas, now, options.labels);
-    return { total: shown.length, rows: options.countOnly ? [] : slice(shown) };
+    if (options.countOnly) return { total: shown.length, rows: [] };
+    if (!options.stored) return { total: shown.length, rows: slice(shown) };
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return { total: shown.length, rows: slice(shown).map((r) => byId.get(r.id)!) };
   }
 
   if (!filterCount(group) && !sorts.length && !view.rowOrder?.length) {

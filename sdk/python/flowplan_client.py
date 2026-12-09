@@ -3911,6 +3911,17 @@ ImportMarkdownRecordsForm = TypedDict("ImportMarkdownRecordsForm", {
     "updateExisting": Literal["0", "1"],
 }, total=False)
 
+ListRowsQuery = TypedDict("ListRowsQuery", {
+    "view": str,  # View ID (not with `all=1`)
+    "q": str,  # Search text, as the view's search box
+    "offset": int,  # First record, from 0
+    "limit": int,  # Records per window (default 200, at most 1,000)
+    "all": Literal["1"],  # 1: every record you may see
+    "select": Literal["ids"],  # ids: only the IDs and versions
+    "format": Literal["csv"],  # csv: the records as a CSV file
+    "columns": str,  # With `format=csv`: property IDs, comma-separated
+}, total=False)
+
 RowSnapshotChangesQuery = TypedDict("RowSnapshotChangesQuery", {
     "against": str,  # Compare with this version instead
 }, total=False)
@@ -4763,6 +4774,10 @@ class FlowplanClient:
     def import_markdown_records(self, page_id: str, form: "ImportMarkdownRecordsForm", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
         """Markdown files as records of a database — One or more `.md` files or a ZIP (100 MB together); frontmatter becomes properties. `dryRun=1` only reports what would change. (POST /api/pages/{pageId}/import-markdown)"""
         return self._json("POST", "/api/pages/" + _p(page_id) + "/import-markdown", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
+
+    def list_rows(self, page_id: str, query: Optional["ListRowsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view. `all=1` gives every record you may see (no view needed); `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows)"""
+        return self._json("GET", "/api/pages/" + _p(page_id) + "/rows", query=dict(query) if query else None, headers=headers)
 
     def get_row(self, page_id: str, row_id: str, headers: Optional[dict[str, str]] = None) -> "RowDocument":
         """A record with its document — The header `X-Flowplan-Visit: 1` records the opening in your own quick-search history (not for API tokens). (GET /api/pages/{pageId}/rows/{rowId})"""

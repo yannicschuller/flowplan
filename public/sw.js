@@ -96,6 +96,9 @@ function offlineKind(request, url) {
     url.pathname.startsWith("/fonts/")
   )
     return "static";
+  // Windows of a large database and its CSV export (lib/row-window.ts):
+  // never kept – each window and query would be an entry of its own.
+  if (/^\/api\/pages\/[^/]+\/rows$/.test(url.pathname)) return null;
   if (
     url.pathname === "/api/bootstrap" ||
     url.pathname.startsWith("/api/pages/") ||

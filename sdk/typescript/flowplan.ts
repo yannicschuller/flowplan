@@ -6657,6 +6657,33 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("POST", `/api/pages/${encodeURIComponent(pageId)}/import-markdown`, { form, idempotent: true }, options);
   }
 
+  /** Records of a database view, in windows — Since 0.14.1. The records a view shows – its filters, sorts and saved order and the search `q` applied on the server, exactly as the view does – from `offset`, at most `limit` (up to 1,000) at a time, slim as with `GET /api/pages/{pageId}?rows=slim` (computed properties such as formulas and rollups are not sent: compute them or read them through `getPage`). `total` counts every record of the view. The first window of a table view also carries `summaries`: the footer's calculations over every record of the view. `all=1` gives every record you may see (no view needed); `select=ids` the IDs and versions of the view's records (at most 501 – one more than a bulk change takes); `format=csv` the view's records as CSV, with the columns `columns` (property IDs, comma-separated; hidden properties are left out). Records and properties hidden from you are never part of any answer. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/rows) */
+  async listRows(pageId: string, query?: { view?: string; q?: string; offset?: number; limit?: number; all?: "1"; select?: "ids"; format?: "csv"; columns?: string }, options?: RequestOptions): Promise<{
+    total: number;
+    offset?: number;
+    rows?: Record<string, unknown>[];
+    /** The records' state, as `rowsCursor` of getPage */
+    cursor: string;
+    summaries?: Record<string, unknown>;
+    ids?: {
+      id: string;
+      version: number;
+    }[];
+  }> {
+    return this.json<{
+    total: number;
+    offset?: number;
+    rows?: Record<string, unknown>[];
+    /** The records' state, as `rowsCursor` of getPage */
+    cursor: string;
+    summaries?: Record<string, unknown>;
+    ids?: {
+      id: string;
+      version: number;
+    }[];
+  }>("GET", `/api/pages/${encodeURIComponent(pageId)}/rows`, { query }, options);
+  }
+
   /** A record with its document — The header `X-Flowplan-Visit: 1` records the opening in your own quick-search history (not for API tokens). (GET /api/pages/{pageId}/rows/{rowId}) */
   async getRow(pageId: string, rowId: string, options?: RequestOptions): Promise<RowDocument> {
     return this.json<RowDocument>("GET", `/api/pages/${encodeURIComponent(pageId)}/rows/${encodeURIComponent(rowId)}`, {}, options);

@@ -5,6 +5,7 @@ import { e2eFailure, failForE2e } from "@/lib/e2e-failure";
 import { CSV_FORMULA } from "@/lib/cell-text";
 import { jsonTextWithTag, jsonWithTag } from "@/lib/etag";
 import { openDatabase, rowsKind, type RowsKind } from "@/lib/page-open";
+import { windowCsv, windowRows } from "@/lib/row-window";
 import { bootstrapResponse } from "@/lib/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/lib/kept-answers";
 import { linkTargets } from "@/lib/link-targets";
@@ -1039,6 +1040,47 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           z.uuid().parse(path[3]),
         ),
       );
+    // A large database's records in windows of a view, "select all" and
+    // the CSV export of the view (lib/row-window.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "rows") {
+      const pageId = z.uuid().parse(path[1]);
+      const params = url.searchParams;
+      const number = (name: string) => (params.get(name) === null ? undefined : z.coerce.number().int().min(0).max(10_000_000).parse(params.get(name)));
+      if (params.get("format") === "csv") {
+        const out = await windowCsv(user, pageId, {
+          view: params.get("view") || undefined,
+          query: params.get("q") || undefined,
+          columns: (params.get("columns") || "").split(",").filter(Boolean).slice(0, 500),
+        });
+        const encoder = new TextEncoder();
+        const chunks = out.chunks();
+        const body = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            const next = chunks.next();
+            if (next.done) controller.close();
+            else controller.enqueue(encoder.encode(next.value));
+          },
+        });
+        return new Response(body, {
+          headers: {
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(out.name)}`,
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+      return NextResponse.json(
+        await windowRows(user, pageId, {
+          view: params.get("view") || undefined,
+          query: params.get("q") || undefined,
+          offset: number("offset"),
+          limit: number("limit"),
+          all: params.get("all") === "1",
+          ids: params.get("select") === "ids",
+        }),
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (path[0] === "pages" && path[2] === "rows" && path[3]) {
       const data = await rowDocumentData(user, path[1], path[3]);
       // Opening a record (dialog or full page, X-Flowplan-Visit) counts for
